@@ -32,7 +32,7 @@ comment on column public.lab_import_lote.formato is 'LAB3b · «paquete» = las 
 comment on column public.lab_import_lote.via is 'LAB3b · Por dónde llega: un fichero subido o la conexión con Cegid.';
 comment on column public.lab_import_lote.mapeo is 'LAB3b · Qué es cada columna del listado: {hoja: {columna del fichero: dato}}.';
 
-alter table public.lab_import_fila add column if not exists company_id uuid null references public.company(id);
+alter table public.lab_import_fila add column if not exists company_id uuid null references public.company(id) on delete set null;
 alter table public.lab_import_fila add column if not exists party_id uuid null references public.party(id) on delete set null;
 alter table public.lab_import_fila add column if not exists accion text null
   check (accion in ('crear', 'completar', 'igual', 'espera_empresa', 'duda', 'ignorar'));
@@ -65,10 +65,12 @@ create policy acc_limite on public.lab_import_mapeo as restrictive for all to au
   with check ((select public._acc_libre()) or (select public._acc_lee_tabla('lab_import_mapeo')));
 
 -- ═════════════════════════ 2 · Ayudas para leer ═════════════════════════
--- Un código de Cegid, para comparar: Excel quita los ceros de delante o le pone «.0» detrás.
+-- Un código de Cegid, para comparar: Excel quita los ceros de delante, le pone «.0» detrás o separa los miles («1.000» es el 1000).
 create or replace function public._lab_cod(t text) returns text language sql immutable parallel safe as $$
   select case when s = '' then null when s ~ '^0+$' then '0' else ltrim(s, '0') end
-    from (select regexp_replace(upper(btrim(coalesce(t, ''))), '^([0-9]+)[.,]0+$', '\1') s) x
+    from (select case when c ~ '^[1-9][0-9]{0,2}([.,][0-9]{3})+([.,]0{1,2})?$' then regexp_replace(regexp_replace(c, '[.,]0{1,2}$', ''), '[.,]', '', 'g')
+                      else regexp_replace(c, '^([0-9]+)[.,]0{1,2}$', '\1') end s
+            from (select upper(btrim(coalesce(t, ''))) c) y) x
 $$;
 -- NIF sin separadores, sin «ES» delante y con los ceros que quita Excel.
 create or replace function public._lab_listado_nif(t text) returns text language sql immutable parallel safe as $$
@@ -81,17 +83,29 @@ create or replace function public._lab_naf_valido(t text) returns boolean langua
     else (case when substr(t, 3, 8)::bigint < 10000000 then substr(t, 1, 2)::bigint * 10000000 + substr(t, 3, 8)::bigint
                else substr(t, 1, 10)::bigint end) % 97 = substr(t, 11, 2)::int end
 $$;
+-- Una fecha del listado. Fuera de 1900–2100 no se cree: quien llama avisa. Cuatro o seis cifras seguidas no son una fecha segura.
 create or replace function public._lab_listado_fecha(t text) returns date language plpgsql immutable as $$
-declare s text := btrim(split_part(btrim(coalesce(t, '')), ' ', 1));
+declare s text := split_part(replace(btrim(coalesce(t, '')), 'T', ' '), ' ', 1); v date;
 begin
   if s ~ '^\d{1,2}[-.]\d{1,2}[-.]\d{4}$' then s := translate(s, '-.', '//'); end if;
-  if s ~ '^(19|20)\d{6}$' then s := substr(s, 1, 4) || '-' || substr(s, 5, 2) || '-' || substr(s, 7, 2); end if;
-  return public._lab_fecha(s);
+  if s ~ '^(19|20)\d{2}(0[1-9]|1[0-2])\d{2}$' then s := substr(s, 1, 4) || '-' || substr(s, 5, 2) || '-' || substr(s, 7, 2);
+  elsif s ~ '^\d{2}(0[1-9]|1[0-2])(19|20)\d{2}$' then s := substr(s, 1, 2) || '/' || substr(s, 3, 2) || '/' || substr(s, 5, 4); end if;
+  if s ~ '^\d+$' and length(s) <> 5 then return null; end if;
+  v := public._lab_fecha(s);
+  return case when v > date '1900-01-01' and v < date '2100-01-01' then v end;
 end $$;
--- La fila del fichero, por datos: {dato: texto}. Lo vacío no sale.
+-- Un número del listado, con «€», «h» o miles. p_miles: «18.000» son dieciocho mil (un salario); si no, es un decimal (un coeficiente).
+create or replace function public._lab_listado_num(t text, p_miles boolean) returns numeric language sql immutable as $$
+  select case when p_miles and s ~ '^-?[1-9][0-9]{0,2}([.][0-9]{3})+(,[0-9]+)?$' then replace(replace(s, '.', ''), ',', '.')::numeric
+              when p_miles and s ~ '^-?[1-9][0-9]{0,2}(,[0-9]{3})+([.][0-9]+)?$' then replace(s, ',', '')::numeric
+              else public._lab_num(s) end
+    from (select regexp_replace(regexp_replace(lower(coalesce(t, '')), '(€|eur(os?)?|h(oras?|rs?)?|%)[.]?\s*$', ''), '\s', '', 'g') s) x
+$$;
+-- La fila del fichero, por datos: {dato: texto}. Lo vacío no sale, ni las fechas con las que un programa dice «sin fecha» (00/00/0000, 31/12/9999…).
 create or replace function public._lab_listado_leer(p_datos jsonb, p_mapeo jsonb) returns jsonb language sql immutable parallel safe as $$
-  select coalesce(jsonb_object_agg(m.value, btrim(p_datos ->> m.key)) filter (where nullif(btrim(p_datos ->> m.key), '') is not null), '{}'::jsonb)
-    from jsonb_each_text(coalesce(p_mapeo, '{}'::jsonb)) m
+  select coalesce(jsonb_object_agg(m.value, m.v) filter (where m.v <> '' and not (m.value in ('nacimiento', 'alta', 'baja', 'antiguedad', 'contrato_alta', 'contrato_fin', 'contrato_baja')
+             and (m.v ~ '^[-/.0]+( [0:]+)?$' or m.v ~ '9999' or m.v ~ '^(0?1[-/.]0?1[-/.](0001|1900)|(0001|1900)-01-01)'))), '{}'::jsonb)
+    from (select x.value, btrim(coalesce(p_datos ->> x.key, '')) v from jsonb_each_text(coalesce(p_mapeo, '{}'::jsonb)) x) m
 $$;
 -- Los datos que se pueden decir de una columna, con el nombre que enseña la pantalla. «hace_falta»: la empresa y el trabajador, por su código o por
 -- su NIF (uno de los dos), y el nombre. Lo demás, si viene.
@@ -177,6 +191,27 @@ end $$;
 
 -- Un trabajador de una empresa no puede estar dos veces con el mismo código de Cegid. Sin empresa o sin código, no se mira.
 create unique index if not exists lab_persona_codigo_uq on public.lab_persona (account_id, company_id, public._lab_cod(codigo_cegid));
+-- Lo mismo, dicho con palabras. Y al cambiar a alguien de empresa: si en la nueva ese código es de otro, se le quita (era de la empresa de antes) y queda apuntado.
+create or replace function public._lab_codigo_libre() returns trigger language plpgsql security definer set search_path = public as $$
+declare v_cod text := public._lab_cod(new.codigo_cegid); v_otro uuid;
+begin
+  if new.company_id is null or v_cod is null then return new; end if;
+  if tg_op = 'UPDATE' and new.company_id is not distinct from old.company_id and v_cod is not distinct from public._lab_cod(old.codigo_cegid) then return new; end if;
+  -- Escrita para que use el índice único (una persona como mucho): se mira en cada alta.
+  select p.employee_id into v_otro from public.lab_persona p
+   where p.account_id = new.account_id and p.company_id = new.company_id and public._lab_cod(p.codigo_cegid) = v_cod;
+  if v_otro is null or v_otro = new.employee_id then return new; end if;
+  if tg_op = 'UPDATE' and new.company_id is distinct from old.company_id and new.codigo_cegid is not distinct from old.codigo_cegid then
+    insert into public.lab_cambio (account_id, employee_id, tabla, registro_id, campo, antes, fecha_efecto, motivo, quien)
+    values (new.account_id, new.employee_id, 'lab_persona', new.employee_id, 'codigo_cegid', to_jsonb(old.codigo_cegid), (now() at time zone 'Europe/Madrid')::date,
+            'Cambio de empresa: en la nueva, ese código de Cegid es de otra persona', auth.uid());
+    new.codigo_cegid := null;
+    return new;
+  end if;
+  raise exception 'El código de Cegid % ya es de % en esa empresa.', new.codigo_cegid, (select e.name from public.employees e where e.id = v_otro) using errcode = '23505', hint = 'Cada trabajador de una empresa tiene su código. Revisa cuál de los dos es el bueno.';
+end $$;
+drop trigger if exists trg_zz_lab3b_codigo on public.lab_persona;
+create trigger trg_zz_lab3b_codigo before insert or update of codigo_cegid, company_id, employee_id on public.lab_persona for each row execute function public._lab_codigo_libre();
 
 -- ═════════════════════════ 3 · Quién y qué lote ═════════════════════════
 -- Trae personas de todas las empresas: solo el administrador del despacho abierto, y sin límites.
@@ -197,6 +232,8 @@ declare
   v_acc uuid := public._lab_listado_cuenta();
   v_lote public.lab_import_lote;
 begin
+  -- El cerrojo del despacho, siempre antes que el lote: así dos personas a la vez esperan y no se cruzan.
+  perform pg_advisory_xact_lock(hashtext('lab_listado:' || v_acc::text));
   select * into v_lote from public.lab_import_lote where id = p_lote and account_id = v_acc and formato = 'listado' for update;
   if v_lote.id is null then
     raise exception 'NO_AUTORIZADO' using errcode = '42501', hint = 'Ese listado no es de este despacho.';
@@ -354,6 +391,22 @@ begin
   return coalesce(v_elegido, '{}'::jsonb);
 end $$;
 
+-- El centro del listado, en Sumied: por empresa, porque dos clientes pueden llamar igual a los suyos. Después se ensaya otra vez.
+create or replace function public.lab_listado_centro(p_lote uuid, p_company uuid, p_centro text, p_location uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_lote public.lab_import_lote := public._lab_listado_lote(p_lote, array['abierto', 'ensayado', 'aplicado']);
+begin
+  if nullif(btrim(p_centro), '') is null then raise exception 'SIN_CENTRO' using errcode = '22023'; end if;
+  if not exists (select 1 from public.locations l join public.company c on c.id = p_company and c.account_id = v_lote.account_id
+                  where l.id = p_location and l.account_id = v_lote.account_id and l.company_id = p_company) then
+    raise exception 'CENTRO_DE_OTRA_EMPRESA' using errcode = '22023', hint = 'Ese centro no es de esa empresa.';
+  end if;
+  insert into public.lab_centro_local (account_id, company_id, centro, location_id, confirmado_por)
+  values (v_lote.account_id, p_company, btrim(p_centro), p_location, auth.uid())
+  on conflict (account_id, company_id, centro) do update set location_id = excluded.location_id, confirmado_por = excluded.confirmado_por, confirmado_at = now();
+  return jsonb_build_object('company_id', p_company, 'centro', btrim(p_centro), 'location_id', p_location);
+end $$;
+
 -- ═════════════════════════ 5 · Mirar: qué pasaría con cada fila ═════════════════════════
 -- No escribe en ninguna ficha: solo en las filas del lote. La usan el ensayo y, otra vez, el traer, para que hagan lo mismo.
 create or replace function public._lab_listado_mirar(p_lote uuid)
@@ -387,7 +440,8 @@ begin
     por_cod as (select cod, count(*) n, min(nd) nd from desp where cod is not null group by 1),
     por_nif as (select nif, count(*) n, min(nd) nd from desp where nif is not null group by 1),
     a as (
-      select x.id, x.fila_n, x.hoja, x.elegido, public._lab_listado_leer(x.datos, v_lote.mapeo -> x.hoja) d from public.lab_import_fila x where x.lote_id = p_lote),
+      select x.id, x.fila_n, x.hoja, x.elegido, (select t.id from public.employees t where t.id = (x.antes ->> 'persona')::uuid and t.account_id = v_acc) traida,
+             public._lab_listado_leer(x.datos, v_lote.mapeo -> x.hoja) d from public.lab_import_fila x where x.lote_id = p_lote),
     b as (
       -- Repetida: lo que se lee de ella es igual que lo de otra (lo de las columnas sin decir no cuenta).
       select a.*, a.d <> '{}'::jsonb and row_number() over w > 1 as repetida, min(a.fila_n) over w as repetida_de,
@@ -415,12 +469,15 @@ begin
            row_number() over w_persona as puesto_n,
            first_value(b.fila_n) over w_persona as principal,
            min(b.nif) over g_persona as nif_min, max(b.nif) over g_persona as nif_max,
-           count(*) over (partition by b.hoja, b.fuera, b.ek, b.pk, b.desde, b.d ->> 'contrato_numero') as mismo_contrato
+           count(*) over (partition by b.hoja, b.fuera, b.ek, b.pk, b.desde, b.d ->> 'contrato_numero') as mismo_contrato,
+           count(*) over (partition by b.hoja, b.fuera, b.ek, b.pk, public._lab_cod(b.d ->> 'contrato_numero')) as mismo_numero,
+           min(b.pk) over w_nombre is distinct from max(b.pk) over w_nombre as otro_igual
       from q b
       left join (select distinct x.ek, x.pk from q x where x.hoja = 'contratos' and not x.fuera and x.ek is not null and x.pk is not null) aparte
         on aparte.ek = b.ek and aparte.pk = b.pk and b.hoja = 'trabajadores'
     window w_persona as (partition by b.hoja, b.fuera, b.ek, b.pk order by b.desde desc nulls last, b.fila_n),
-           g_persona as (partition by b.hoja, b.fuera, b.ek, b.pk)
+           g_persona as (partition by b.fuera, b.ek, b.pk),
+           w_nombre as (partition by b.hoja, b.fuera, b.ek, public._lab_norm(concat_ws(' ', b.d ->> 'nombre', b.d ->> 'apellido1', b.d ->> 'apellido2')))
     order by b.hoja desc, puesto_n, b.fila_n
   loop
     d := f.d; v_msg := '{}'; v_accion := null; v_emp := null; v_nuevo := false; v_principal := null; v_plan := '{}'; v_dif := '[]';
@@ -443,6 +500,8 @@ begin
       v_accion := 'duda'; v_msg := array['El trabajador ' || (d ->> 'trabajador_codigo') || ' sale en el listado con dos NIF distintos.'];
     elsif f.mismo_contrato > 1 then
       v_accion := 'duda'; v_msg := array[coalesce('El trabajador ' || f.ct, 'El NIF ' || f.nif) || ' sale ' || f.mismo_contrato || ' veces con la misma fecha y otros datos. Aparta las que sobren.'];
+    elsif d ? 'contrato_numero' and f.mismo_numero > 1 then
+      v_accion := 'duda'; v_msg := array['El contrato ' || (d ->> 'contrato_numero') || ' de este trabajador sale ' || f.mismo_numero || ' veces con fechas distintas. Aparta las que sobren.'];
     elsif f.ct_min is distinct from f.ct_max then
       v_accion := 'duda'; v_msg := array['El mismo NIF sale en esta empresa con los códigos ' || f.ct_min || ' y ' || f.ct_max || '. Aparta el que no valga.'];
     elsif f.company_id is null then
@@ -455,6 +514,8 @@ begin
        where p.account_id = v_acc and p.company_id = f.company_id and public._lab_cod(p.codigo_cegid) = coalesce(f.ct, f.ct_min);
       if e.id is not null and f.nif is not null and public._lab_listado_nif(e.dni) is not null and public._lab_listado_nif(e.dni) <> f.nif then
         v_accion := 'duda'; v_msg := array['En Sumied el código ' || coalesce(f.ct, f.ct_min) || ' es ' || e.name || ', con otro NIF.'];
+      elsif e.id is not null and f.nif is not null and exists (select 1 from public.employees x where x.account_id = v_acc and x.company_id = f.company_id and x.id <> e.id and public._lab_listado_nif(x.dni) = f.nif) then
+        v_accion := 'duda'; v_msg := array['El código ' || coalesce(f.ct, f.ct_min) || ' es de ' || e.name || ', pero ese NIF está en otra ficha de la misma empresa.'];
       elsif e.id is null and f.nif is not null then
         select array_agg(x.id) into v_ids from public.employees x where x.account_id = v_acc and x.company_id = f.company_id and public._lab_listado_nif(x.dni) = f.nif;
         if cardinality(v_ids) > 1 then
@@ -471,6 +532,9 @@ begin
       end if;
     end if;
     v_emp := e.id;
+    if v_accion is null and f.traida is not null and v_emp is distinct from f.traida then
+      v_accion := 'duda'; v_msg := array['De esta fila ya se trajo una ficha, y ahora tiene otra empresa, otro código u otro NIF. No se crea otra.'];
+    end if;
 
     -- ── El contrato de una fila que no es la del trabajador: su persona está en Sumied o viene en este listado ──
     if v_accion is null and v_emp is null and (f.hoja = 'contratos' or f.puesto_n > 1) then
@@ -522,18 +586,21 @@ begin
            and (l.company_id is null or l.company_id = f.company_id) limit 1;
         if v_loc is null then v_sin_centro := v_sin_centro || jsonb_build_object('company_id', f.company_id, 'centro', d ->> 'centro'); end if;
       end if;
-      v_n := public._lab_num(d ->> 'horas_semana');
+      if d ? 'coef_parcial' and public._lab_listado_num(d ->> 'coef_parcial', false) is null then v_msg := v_msg || ('No se entiende el coeficiente de parcialidad: «' || (d ->> 'coef_parcial') || '».'); end if;
+      v_n := public._lab_listado_num(d ->> 'horas_semana', false);
       if d ? 'horas_semana' and (v_n is null or v_n <= 0 or v_n > 168) then v_msg := v_msg || ('No se entienden las horas a la semana: «' || (d ->> 'horas_semana') || '».'); v_n := null; end if;
 
       -- ── La ficha y lo privado (solo la fila del trabajador) ──
       if f.hoja = 'trabajadores' and f.puesto_n = 1 then
+        if f.otro_igual then v_msg := v_msg || 'En el listado hay otro trabajador de esta empresa con el mismo nombre. Si es el mismo, aparta una fila.'::text; end if;
+        if d ? 'salario_anual' and public._lab_listado_num(d ->> 'salario_anual', true) is null then v_msg := v_msg || ('No se entiende el salario: «' || (d ->> 'salario_anual') || '».'); end if;
         if f.nif is null then v_msg := v_msg || 'No trae NIF.'::text;
         elsif not public._verifactu_nif_es_valido(f.nif) then v_msg := v_msg || ('El NIF ' || f.nif || ' no es correcto.'); end if;
         v_ficha := jsonb_strip_nulls(jsonb_build_object(
           'name', regexp_replace(concat_ws(' ', d ->> 'nombre', d ->> 'apellido1', d ->> 'apellido2'), '\s+', ' ', 'g'), 'dni', f.nif,
           'birth_date', public._lab_listado_fecha(d ->> 'nacimiento'), 'phone', coalesce(d ->> 'movil', d ->> 'telefono'), 'email', lower(d ->> 'email'),
           'position', d ->> 'puesto', 'start_date', v_alta, 'end_date', v_baja, 'location_id', v_loc, 'weekly_hours', v_n, 'contracted_hours_week', round(v_n, 2),
-          'salary', public._lab_num(d ->> 'salario_anual')));
+          'salary', nullif(public._lab_listado_num(d ->> 'salario_anual', true), 0)));
         v_t := regexp_replace(coalesce(d ->> 'naf', ''), '[^0-9]', '', 'g');
         if v_t <> '' then
           v_t := lpad(v_t, 12, '0');
@@ -575,8 +642,8 @@ begin
           'cno', d ->> 'ocupacion', 'categoria', d ->> 'categoria', 'puesto', d ->> 'puesto', 'convenio_codigo', d ->> 'convenio', 'location_id', v_loc,
           'centro_cegid', d ->> 'centro', 'cuenta_cotizacion', d ->> 'cuenta_cotizacion',
           'jornada', case when v_t like '%parcial%' then 'parcial' when v_t like '%completa%' then 'completa'
-                          when public._lab_num(d ->> 'coef_parcial') in (0, 1, 100, 1000) then 'completa' when public._lab_num(d ->> 'coef_parcial') is not null then 'parcial' end,
-          'coef_parcial', public._lab_num(d ->> 'coef_parcial'), 'horas_semana', v_n));
+                          when public._lab_listado_num(d ->> 'coef_parcial', false) in (0, 1, 100, 1000) then 'completa' when public._lab_listado_num(d ->> 'coef_parcial', false) is not null then 'parcial' end,
+          'coef_parcial', public._lab_listado_num(d ->> 'coef_parcial', false), 'horas_semana', v_n));
       end if;
 
       if v_nuevo then
@@ -595,14 +662,18 @@ begin
               'viene', case when v_activa then 'De alta' else 'De baja' || coalesce(' desde el ' || to_char(v_baja, 'DD/MM/YYYY'), '') end);
           end if;
           if v_loc is not null and e.location_id is not null and e.location_id <> v_loc then
-            v_ficha := v_ficha - 'location_id'; v_msg := v_msg || 'En Cegid está en otro centro que en Sumied.'::text;
+            v_ficha := v_ficha - 'location_id';
+            if v_pisar ? 'employees.location_id' then v_plan := jsonb_set(v_plan, '{situacion}', coalesce(v_plan -> 'situacion', '{}'::jsonb) || jsonb_build_object('location_id', v_loc)); end if;
+            v_dif := v_dif || jsonb_build_object('campo', 'employees.location_id', 'elegida', v_pisar ? 'employees.location_id',
+              'hay', (select l.name from public.locations l where l.id = e.location_id), 'viene', (select l.name from public.locations l where l.id = v_loc));
           end if;
           r := public._lab_listado_comparar('employees', to_jsonb(e), v_ficha, v_pisar);
           v_plan := v_plan || jsonb_build_object('employees', (r -> 'poner') || coalesce(v_plan -> 'situacion', '{}'::jsonb)); v_dif := v_dif || (r -> 'diferencias');
           r := public._lab_listado_comparar('lab_persona', coalesce((select to_jsonb(p) from public.lab_persona p where p.employee_id = e.id), '{}'::jsonb), v_persona, v_pisar);
           v_plan := (v_plan - 'situacion') || jsonb_build_object('lab_persona', r -> 'poner'); v_dif := v_dif || (r -> 'diferencias');
         end if;
-        if v_con is not null then
+        -- Con hoja de contratos para esta persona, los contratos salen solo de ella.
+        if v_con is not null and not f.contratos_aparte then
           v_numero := d ->> 'contrato_numero';
           if v_emp is not null then
             -- El mismo día es el mismo contrato, aunque aún no se supiera su número; si hay varios de ese día, el del número.
@@ -624,11 +695,11 @@ begin
           else
             -- Con un contrato abierto que empieza otro día y sin número de contrato, no se sabe si es otro: se enseña y no se crea solo.
             select x.fecha_alta into v_fecha from public.lab_contrato x where x.employee_id = v_emp and x.fecha_baja is null order by x.fecha_alta desc nulls last limit 1;
-            v_abierto := found and v_numero is null and f.hoja = 'trabajadores' and not f.contratos_aparte;
+            v_abierto := found and v_numero is null and f.hoja = 'trabajadores';
             if v_abierto then
               v_dif := v_dif || jsonb_build_object('campo', 'lab_contrato.nuevo', 'elegida', v_pisar ? 'lab_contrato.nuevo', 'hay', 'Un contrato desde el ' || coalesce(to_char(v_fecha, 'DD/MM/YYYY'), '(sin fecha)'), 'viene', 'Otro desde el ' || to_char(v_desde, 'DD/MM/YYYY'));
             end if;
-            if not f.contratos_aparte and (not v_abierto or v_pisar ? 'lab_contrato.nuevo') then
+            if not v_abierto or v_pisar ? 'lab_contrato.nuevo' then
               v_plan := v_plan || jsonb_build_object('contrato', jsonb_build_object('numero', v_numero, 'campos', v_con, 'condicion', v_cond));
             end if;
           end if;
@@ -641,12 +712,27 @@ begin
 
     update public.lab_import_fila x
        set company_id = f.company_id, party_id = f.party_id, accion = v_accion, mensajes = v_msg,
-           plan = v_plan || jsonb_build_object('clave', f.ek || '|' || f.pk, 'principal', f.hoja = 'trabajadores' and f.puesto_n = 1 and not f.fuera, 'fila_principal', v_principal -> 'fila', 'despacho', f.desp_id, 'diferencias', v_dif),
-           destino_tabla = case when v_emp is not null then 'employees' end, destino_id = v_emp,
+           plan = v_plan || jsonb_build_object('clave', f.ek || '|' || f.pk, 'principal', f.hoja = 'trabajadores' and f.puesto_n = 1 and not f.fuera and f.ek is not null and f.pk is not null, 'fila_principal', v_principal -> 'fila', 'despacho', f.desp_id, 'diferencias', v_dif),
+           destino_tabla = case when coalesce(f.traida, v_emp) is not null then 'employees' end, destino_id = coalesce(f.traida, v_emp),
            estado = case when v_accion = 'duda' then 'error' when v_accion = 'ignorar' then 'ignorada'
                          when cardinality(v_msg) > 0 or v_dif <> '[]'::jsonb then 'aviso' else 'ok' end
      where x.id = f.id;
   end loop;
+
+  -- ── Dos filas que acaban en la misma ficha por caminos distintos, o en el mismo contrato: ninguna manda sobre la otra ──
+  update public.lab_import_fila x set accion = 'duda', estado = 'error', mensajes = array[s.porque],
+         plan = (x.plan - 'employees' - 'lab_persona' - 'contrato' - 'situacion') || '{"diferencias": []}'::jsonb
+    from (
+      with y as materialized (
+        select z.id, z.destino_id, z.plan ->> 'clave' clave, z.plan #>> '{contrato,id}' contrato from public.lab_import_fila z
+         where z.lote_id = p_lote and z.accion in ('completar', 'igual') and z.destino_id is not null),
+      w as (
+        select y.id, min(y.clave) over (partition by y.destino_id) is distinct from max(y.clave) over (partition by y.destino_id) dos_claves,
+               y.contrato is not null and count(*) over (partition by y.contrato) > 1 dos_contratos from y)
+      select w.id, case when w.dos_claves then 'Varias filas del listado van a la misma ficha de Sumied, unas por su código y otras por su NIF. Pon los dos datos en todas o aparta las que sobren.'
+                        else 'Varias filas del listado van al mismo contrato de Sumied. Aparta las que sobren.' end porque
+        from w where w.dos_claves or w.dos_contratos) s
+   where x.id = s.id;
 
   return (
     with x as materialized (select * from public.lab_import_fila where lote_id = p_lote),
@@ -672,14 +758,19 @@ begin
       from x);
 end $$;
 
-create or replace function public.lab_listado_ensayar(p_lote uuid)
-returns jsonb language plpgsql security definer set search_path = public as $$
+-- p_filas: cuántas filas tiene el fichero. Si no han llegado todas, se dice en vez de dar por perdida a la gente que falta.
+-- El tiempo se alarga porque la API corta a los 8 segundos.
+create or replace function public.lab_listado_ensayar(p_lote uuid, p_filas int default null)
+returns jsonb language plpgsql security definer set search_path = public set statement_timeout = '55s' as $$
 declare
   v_lote public.lab_import_lote := public._lab_listado_lote(p_lote, array['abierto', 'ensayado', 'aplicado']);
   v_res jsonb;
 begin
   if v_lote.mapeo is null then raise exception 'SIN_MAPEO' using errcode = '22023', hint = 'Primero di qué es cada columna.'; end if;
   if not exists (select 1 from public.lab_import_fila where lote_id = v_lote.id) then raise exception 'SIN_FILAS' using errcode = '22023'; end if;
+  if p_filas is distinct from (select count(*) from public.lab_import_fila where lote_id = v_lote.id) and p_filas is not null then
+    raise exception 'FALTAN_FILAS' using errcode = '22023', hint = 'No han llegado todas las filas del fichero. Vuelve a subirlo.';
+  end if;
   v_res := public._lab_listado_mirar(v_lote.id);
   update public.lab_import_lote set estado = case when estado = 'aplicado' then estado else 'ensayado' end,
          resumen = resumen || jsonb_build_object('ensayo', v_res) where id = v_lote.id;
@@ -689,14 +780,13 @@ end $$;
 -- ═════════════════════════ 6 · Traer ═════════════════════════
 -- p_resumen_visto: lo que devolvió el ensayo que se tiene delante. Si algo ha cambiado desde entonces, se niega y no toca nada.
 create or replace function public.lab_listado_aplicar(p_lote uuid, p_resumen_visto jsonb)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public set statement_timeout = '55s' as $$
 declare
   v_lote public.lab_import_lote := public._lab_listado_lote(p_lote, array['ensayado', 'aplicado']);
   v_acc uuid := v_lote.account_id;
   v_res jsonb; v_total jsonb; f record; v_emp uuid; v_con uuid; v_cond uuid; v_num text; v_pasos jsonb; v_pl jsonb;
   v_n int := coalesce((v_lote.resumen ->> 'pasos')::int, 0);
 begin
-  perform pg_advisory_xact_lock(hashtext('lab_listado:' || v_acc::text));
   v_res := public._lab_listado_mirar(v_lote.id);
   if p_resumen_visto ->> 'huella' is null or v_res ->> 'huella' is distinct from p_resumen_visto ->> 'huella' then
     raise exception 'RESUMEN_CAMBIADO' using errcode = '22023', hint = 'Algo ha cambiado desde que lo revisaste. Vuelve a revisarlo antes de traer.';
@@ -767,7 +857,7 @@ begin
            (now() at time zone 'Europe/Madrid')::date, 'Listado de Cegid', auth.uid()
       from jsonb_array_elements(v_pasos) p where p ->> 'tipo' = 'cambio' and nullif(p ->> 'antes', '') is not null;
     update public.lab_import_fila set destino_tabla = 'employees', destino_id = v_emp,
-           antes = jsonb_build_object('pasos', coalesce(antes -> 'pasos', '[]'::jsonb) || v_pasos) where id = f.id;
+           antes = jsonb_build_object('persona', v_emp, 'pasos', coalesce(antes -> 'pasos', '[]'::jsonb) || v_pasos) where id = f.id;
   end loop;
 
   v_total := jsonb_build_object('at', now(), 'por', auth.uid(), 'creadas', v_res #> '{acciones,crear}', 'empresas', v_res #> '{empresas,crear}',
@@ -794,19 +884,20 @@ begin
          and a.atttypid = 'uuid'::regtype and a.attname in ('employee_id', 'matched_employee_id') and c.relname !~ '^_') x
      where x.tabla not in ('lab_persona', 'lab_contrato', 'public.lab_persona', 'public.lab_contrato')
   loop
-    return query execute format('select distinct q.%1$I, %2$L::text from %3$s q where q.%1$I = any ($1)', t.col, t.tabla, t.tabla) using p_ids;
+    -- Lo que el propio listado apunta en el historial no es que alguien la haya usado (y si la cambió otro listado, ya no está como se creó).
+    return query execute format('select distinct q.%1$I, %2$L::text from %3$s q where q.%1$I = any ($1) %4$s', t.col, t.tabla, t.tabla,
+      case when t.tabla in ('lab_cambio', 'public.lab_cambio') then 'and q.motivo is distinct from ''Listado de Cegid''' end) using p_ids;
   end loop;
 end $$;
 
 -- Borra lo creado y devuelve lo cambiado, solo donde nadie ha tocado después. Lo que no se puede, lo dice y lo deja.
 -- Un listado del que no se ha traído a nadie se descarta y se borran sus filas.
 create or replace function public.lab_listado_deshacer(p_lote uuid)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public set statement_timeout = '55s' as $$
 declare
   v_lote public.lab_import_lote := public._lab_listado_lote(p_lote, array['abierto', 'ensayado', 'aplicado']);
   v_no jsonb := '[]'; v_ids uuid[]; v_mal uuid[]; p record; v_hay jsonb; v_borradas int; v_devueltos int := 0; v_quitados int := 0; v_clave text;
 begin
-  perform pg_advisory_xact_lock(hashtext('lab_listado:' || v_lote.account_id::text));
   if not exists (select 1 from public.lab_import_fila where lote_id = v_lote.id and antes is not null) then
     delete from public.lab_import_fila where lote_id = v_lote.id;
     update public.lab_import_lote set estado = 'descartado', resumen = '{}'::jsonb where id = v_lote.id;
@@ -814,7 +905,7 @@ begin
   end if;
 
   -- 1 · Los cambios, del último al primero.
-  for p in select s.v ->> 'tabla' tabla, (s.v ->> 'id')::uuid id, s.v ->> 'campo' campo, s.v -> 'antes' antes, s.v -> 'despues' despues, f.destino_id
+  for p in select s.v ->> 'tabla' tabla, (s.v ->> 'id')::uuid id, s.v ->> 'campo' campo, s.v -> 'antes' antes, s.v -> 'despues' despues, (f.antes ->> 'persona')::uuid persona
              from public.lab_import_fila f, jsonb_array_elements(f.antes -> 'pasos') s(v)
             where f.lote_id = v_lote.id and s.v ->> 'tipo' = 'cambio' order by (s.v ->> 'n')::int desc loop
     v_clave := case p.tabla when 'lab_persona' then 'employee_id' else 'id' end;
@@ -824,14 +915,14 @@ begin
       perform public._lab_listado_poner(p.tabla, p.id, jsonb_build_object(p.campo, p.antes), 0);
       v_devueltos := v_devueltos + 1;
     else
-      v_no := v_no || jsonb_build_object('employee_id', p.destino_id, 'campo', p.tabla || '.' || p.campo, 'porque', 'Se ha cambiado después.');
+      v_no := v_no || jsonb_build_object('employee_id', p.persona, 'campo', p.tabla || '.' || p.campo, 'porque', 'Se ha cambiado después.');
     end if;
   end loop;
 
   -- 2 · Las fichas creadas: solo si siguen como se crearon y nadie las ha usado.
   create temp table if not exists _lab_creado (tabla text, id uuid, foto jsonb, employee_id uuid) on commit drop;
   truncate _lab_creado;
-  insert into _lab_creado select s.v ->> 'tabla', (s.v ->> 'id')::uuid, s.v -> 'foto', f.destino_id
+  insert into _lab_creado select s.v ->> 'tabla', (s.v ->> 'id')::uuid, s.v -> 'foto', (f.antes ->> 'persona')::uuid
     from public.lab_import_fila f, jsonb_array_elements(f.antes -> 'pasos') s(v) where f.lote_id = v_lote.id and s.v ->> 'tipo' = 'creado';
   select coalesce(array_agg(c.id), '{}') into v_ids from _lab_creado c join public.employees e on e.id = c.id where c.tabla = 'employees';
   with mal as (
@@ -858,8 +949,9 @@ begin
     end if;
   end loop;
 
-  update public.lab_import_fila f set destino_id = null, destino_tabla = null, accion = null, plan = null, antes = null
-   where f.lote_id = v_lote.id and not exists (select 1 from jsonb_array_elements(v_no) n where (n ->> 'employee_id')::uuid = f.destino_id);
+  -- Las filas llevan datos personales y ya no sirven: solo se guardan las de quien no se ha podido deshacer.
+  delete from public.lab_import_fila f
+   where f.lote_id = v_lote.id and not exists (select 1 from jsonb_array_elements(v_no) n where (n ->> 'employee_id')::uuid = (f.antes ->> 'persona')::uuid);
   v_hay := jsonb_build_object('estado', 'deshecho', 'at', now(), 'por', auth.uid(), 'borradas', v_borradas, 'devueltos', v_devueltos, 'contratos_quitados', v_quitados,
     'sin_deshacer', (select coalesce(jsonb_agg(n || jsonb_build_object('nombre', (select e.name from public.employees e where e.id = (n ->> 'employee_id')::uuid))), '[]'::jsonb) from jsonb_array_elements(v_no) n));
   update public.lab_import_lote set estado = 'deshecho', resumen = resumen || jsonb_build_object('deshecho', v_hay) where id = v_lote.id;
@@ -912,14 +1004,14 @@ end;
 $function$;
 
 -- ═════════════════════════ 9 · Quién las llama ═════════════════════════
-revoke all on function public._lab_cod(text), public._lab_listado_nif(text), public._lab_naf_valido(text), public._lab_listado_fecha(text),
+revoke all on function public._lab_cod(text), public._lab_listado_nif(text), public._lab_naf_valido(text), public._lab_listado_fecha(text), public._lab_listado_num(text, boolean), public._lab_codigo_libre(),
   public._lab_listado_leer(jsonb, jsonb), public._lab_listado_datos(), public._lab_listado_igual(text, text, text), public._lab_listado_comparar(text, jsonb, jsonb, jsonb),
   public._lab_listado_poner(text, uuid, jsonb, int), public._lab_listado_creado(text, uuid, int), public._lab_listado_como_se_creo(text, uuid, jsonb),
   public._lab_listado_cuenta(), public._lab_listado_lote(uuid, text[]), public._lab_listado_mirar(uuid), public._lab_listado_usadas(uuid[]),
   public._lab_sin_acceso_en_despacho(uuid, uuid) from public, anon, authenticated;
 revoke all on function public.lab_listado_abrir(text, text, jsonb, text), public.lab_listado_cargar(uuid, jsonb, boolean), public.lab_listado_mapear(uuid, jsonb),
-  public.lab_listado_elegir(uuid, uuid, text, text[]), public.lab_listado_ensayar(uuid), public.lab_listado_aplicar(uuid, jsonb),
+  public.lab_listado_centro(uuid, uuid, text, uuid), public.lab_listado_elegir(uuid, uuid, text, text[]), public.lab_listado_ensayar(uuid, int), public.lab_listado_aplicar(uuid, jsonb),
   public.lab_listado_deshacer(uuid), public.lab_listado_esperan() from public, anon;
 grant execute on function public.lab_listado_abrir(text, text, jsonb, text), public.lab_listado_cargar(uuid, jsonb, boolean), public.lab_listado_mapear(uuid, jsonb),
-  public.lab_listado_elegir(uuid, uuid, text, text[]), public.lab_listado_ensayar(uuid), public.lab_listado_aplicar(uuid, jsonb),
+  public.lab_listado_centro(uuid, uuid, text, uuid), public.lab_listado_elegir(uuid, uuid, text, text[]), public.lab_listado_ensayar(uuid, int), public.lab_listado_aplicar(uuid, jsonb),
   public.lab_listado_deshacer(uuid), public.lab_listado_esperan() to authenticated;

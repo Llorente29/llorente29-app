@@ -264,7 +264,7 @@ begin
   perform pg_temp.igual('4 · contratos', (select string_agg(hoja || fila_n || accion, ' ' order by hoja desc, fila_n) from public.lab_import_fila where lote_id = v), 'trabajadores1crear contratos1completar contratos2completar contratos3duda');
   perform pg_temp.aplicar('e1', v, r);
   r := pg_temp.ensayar('e1', v);
-  perform pg_temp.igual('4 · otra vez, 0 cambios', concat_ws('/', r #>> '{acciones,crear}', r #>> '{acciones,completar}'), '0/0');
+  perform pg_temp.igual('4 · otra vez, 0 cambios', concat_ws('/', r #>> '{acciones,crear}', r #>> '{acciones,completar}', r #>> '{acciones,igual}', r #>> '{acciones,duda}'), '0/0/3/1');
   select id into e from public.employees where name = 'Olga Inventada';
   perform pg_temp.igual('4 · sus dos contratos', (select string_agg(concat_ws(' ', fecha_alta, coalesce(fecha_baja::text, '-'), clave), ' | ' order by fecha_alta) from public.lab_contrato where employee_id = e), '2023-01-01 2023-12-31 402 | 2025-01-01 - 100');
   -- Un contrato que entró sin número lo recibe de otro listado, sin duplicarse.
@@ -320,6 +320,103 @@ begin
   perform pg_temp.como('e1', format('select public.lab_listado_cargar(%L, %L)', v, jsonb_build_array(pg_temp.fila(1, '{"NIF empresa":"B00000666","NIF":"12345678Z","Código":"9","Nombre":"Quique Inventado","Alta":"2025-01-01"}'))));
   perform pg_temp.aplicar('e1', v, pg_temp.ensayar('e1', v));
   perform pg_temp.igual('4b · el código llega después', (select string_agg(concat_ws('/', p.codigo_cegid, e.start_date, (select count(*) from public.lab_contrato k where k.employee_id = e.id)), ' ') from public.employees e join public.lab_persona p on p.employee_id = e.id where e.name = 'Quique Inventado'), '9/2025-01-01/1');
+end $$;
+
+-- ═══ 4c · Lo raro que puede traer un fichero (revisión independiente) ═══
+do $$
+declare q text;
+begin
+  perform pg_temp.igual('4c · códigos', (select string_agg(coalesce(public._lab_cod(c), '-'), ' ' order by n) from unnest(array['0012', '12.0', '12,00', '1.000', '12.000', '1.000,00', '000', 'A-07', '1.5', '']) with ordinality x(c, n)), '12 12 12 1000 12000 1000 0 A-07 1.5 -');
+  perform pg_temp.igual('4c · fechas', (select string_agg(coalesce(public._lab_listado_fecha(c)::text, '-'), ' ' order by n) from unnest(array['01/03/2024', '1-3-2024', '2024-03-01T00:00:00', '20240301', '01032024', '45352', '00/00/0000', '31/12/9999', '2024', '010324', '32/01/2024', 'ayer']) with ordinality x(c, n)),
+    '2024-03-01 2024-03-01 2024-03-01 2024-03-01 2024-03-01 2024-03-01 - - - - - -');
+  perform pg_temp.igual('4c · números', concat_ws(' ', public._lab_listado_num('18.000 €', true), public._lab_listado_num('1.234.567', true), public._lab_listado_num('18.000,50', true), public._lab_listado_num('18000', true), public._lab_listado_num('0.500', false), public._lab_listado_num('37,5 h', false), coalesce(public._lab_listado_num('medio', false)::text, '-')), '18000 1234567 18000.50 18000 0.500 37.5 -');
+  -- Una fecha «vacía» no es una fecha ni un aviso.
+  perform pg_temp.igual('4c · sin fecha', public._lab_listado_leer('{"a":"00/00/0000","b":"31/12/9999","c":"-","d":"ayer"}', '{"a":"baja","b":"contrato_fin","c":"nacimiento","d":"alta"}')::text, '{"alta": "ayer"}');
+end $$;
+do $$
+declare v uuid; r jsonb; ana uuid; bea uuid; n int;
+begin
+  -- Un total, o una fila sin empresa, con hoja de contratos: se dice en su fila y el resto sigue. El mismo número de contrato con dos fechas, y otro NIF en la otra hoja: dudas.
+  insert into public.employees (id, account_id, company_id, name, dni) values (pg_temp.i('41'), pg_temp.i('a0'), pg_temp.i('c1'), 'Fina Inventada', '');
+  insert into public.lab_persona (employee_id, account_id, codigo_cegid) values (pg_temp.i('41'), pg_temp.i('a0'), '61');
+  v := pg_temp.traer('e1', 'raro 1', jsonb_build_array(
+    pg_temp.fila(1, '{"Quién":"TOTAL"}'), pg_temp.fila(2, '{"Cód. Emp.":"12","Quién":"Sin Código"}'),
+    pg_temp.fila(3, '{"Cód. Emp.":"12","Cód. Trab.":"60","Quién":"Ana Editada","Desde":"2025-01-01","Hasta":"00/00/0000"}'),
+    pg_temp.fila(4, '{"Cód. Emp.":"12","Cód. Trab.":"61","Quién":"Fina Inventada","Desde":"2025-01-01"}'),
+    pg_temp.fila(5, '{"Cód. Emp.":"12","Cód. Trab.":"62","Quién":"Gil Inventado","Desde":"2025-01-01"}'),
+    pg_temp.fila(1, '{"E":"12","T":"62","N":"1","Ini":"2024-01-01"}', 'contratos'), pg_temp.fila(2, '{"E":"12","T":"62","N":"01","Ini":"2025-01-01"}', 'contratos')), true);
+  perform pg_temp.falla('e1', format('select public.lab_listado_ensayar(%L, 8)', v), 'FALTAN_FILAS');
+  r := pg_temp.como('e1', format('select public.lab_listado_ensayar(%L, 7)', v));
+  perform pg_temp.igual('4c · un total no para nada', (select string_agg(left(hoja, 1) || fila_n || accion, ' ' order by hoja desc, fila_n) from public.lab_import_fila where lote_id = v), 't1ignorar t2duda t3crear t4completar t5crear c1duda c2duda');
+  perform pg_temp.aplicar('e1', v, r);
+  select id into ana from public.employees where name = 'Ana Editada';
+  perform pg_temp.igual('4c · 00/00/0000 no es una baja', (select concat_ws('/', active, end_date) from public.employees where id = ana), 't');
+  -- Deshacer mira a quién trajo cada fila, aunque después se aparte o ya no case.
+  update public.employees set phone = '600111222' where id = ana;
+  update public.employees set company_id = pg_temp.i('c2') where name = 'Gil Inventado';
+  perform pg_temp.como('e1', format('select public.lab_listado_elegir(%L, %L, %L)', v, (select id from public.lab_import_fila where lote_id = v and hoja = 'trabajadores' and fila_n = 3), 'ignorar'));
+  perform pg_temp.como('e1', format('select public.lab_listado_elegir(%L, %L, %L)', v, (select id from public.lab_import_fila where lote_id = v and hoja = 'trabajadores' and fila_n = 4), 'ignorar'));
+  perform pg_temp.ensayar('e1', v);
+  perform pg_temp.igual('4c · quien cambió de empresa no se crea otra vez', pg_temp.accion(v, 5), 'duda');
+  r := pg_temp.como('e1', format('select public.lab_listado_deshacer(%L)', v));
+  perform pg_temp.igual('4c · la editada se queda y se dice', concat_ws('/', (select count(*) from public.employees where id = ana), (select string_agg(x ->> 'nombre', ',' order by x ->> 'nombre') from jsonb_array_elements(r -> 'sin_deshacer') x)), '1/Ana Editada,Gil Inventado');
+  perform pg_temp.igual('4c · a la ficha previa se le quita su contrato', (select count(*)::text from public.lab_contrato where employee_id = pg_temp.i('41')), '0');
+  perform pg_temp.igual('4c · solo quedan las filas de quien no se ha deshecho', (select string_agg(fila_n::text, ' ' order by fila_n) from public.lab_import_fila where lote_id = v), '3 5');
+end $$;
+do $$
+declare v uuid; r jsonb; e uuid;
+begin
+  -- La misma ficha por su código y por su NIF; un código con el NIF de otra ficha; dos con el mismo nombre; otro NIF en la otra hoja.
+  insert into public.employees (id, account_id, company_id, name, dni) values (pg_temp.i('42'), pg_temp.i('a0'), pg_temp.i('c2'), 'Hugo Inventado', '11111111H'), (pg_temp.i('43'), pg_temp.i('a0'), pg_temp.i('c2'), 'Ines Inventada', '');
+  insert into public.lab_persona (employee_id, account_id, codigo_cegid) values (pg_temp.i('42'), pg_temp.i('a0'), '71'), (pg_temp.i('43'), pg_temp.i('a0'), '72');
+  v := pg_temp.traer('e1', 'raro 2', jsonb_build_array(
+    pg_temp.fila(1, '{"Cód. Emp.":"7","Cód. Trab.":"71","Quién":"Hugo Inventado","Desde":"2025-01-01"}'), pg_temp.fila(2, '{"Cód. Emp.":"7","D.N.I.":"11111111H","Quién":"Hugo Inventado","Desde":"2025-01-01"}'),
+    pg_temp.fila(3, '{"Cód. Emp.":"7","Cód. Trab.":"74","Quién":"Juana Inventada"}'), pg_temp.fila(4, '{"Cód. Emp.":"7","Cód. Trab.":"75","Quién":"JUANA INVENTADA"}'),
+    pg_temp.fila(5, '{"Cód. Emp.":"7","Cód. Trab.":"1.000","Quién":"Kiko Inventado"}'), pg_temp.fila(6, '{"Cód. Emp.":"7","Cód. Trab.":"1","Quién":"Luz Inventada"}')));
+  r := pg_temp.ensayar('e1', v);
+  perform pg_temp.igual('4c · la misma ficha por dos caminos (y el 1.000 no es el 1, que ya está)', (select string_agg(fila_n || accion, ' ' order by fila_n) from public.lab_import_fila where lote_id = v), '1duda 2duda 3crear 4crear 5crear 6igual');
+  perform pg_temp.igual('4c · el mismo nombre, se avisa', (pg_temp.msg(v, 3) like '%mismo nombre%' and pg_temp.msg(v, 4) like '%mismo nombre%' and pg_temp.msg(v, 5) not like '%mismo nombre%')::text, 'true');
+  v := pg_temp.traer('e1', 'raro 3', jsonb_build_array(pg_temp.fila(1, '{"Cód. Emp.":"7","Cód. Trab.":"72","D.N.I.":"11111111H","Quién":"Ines Inventada"}')));
+  perform pg_temp.ensayar('e1', v);
+  perform pg_temp.igual('4c · ese NIF es de otra ficha', pg_temp.accion(v, 1), 'duda');
+
+  -- Un código, una persona: se dice con su nombre, y al cambiar de empresa no choca.
+  begin update public.lab_persona set codigo_cegid = '071' where employee_id = pg_temp.i('43'); raise exception 'FALLA: dos personas con el mismo código';
+  exception when unique_violation then perform pg_temp.igual('4c · código de otra persona', sqlerrm, 'El código de Cegid 071 ya es de Hugo Inventado en esa empresa.'); end;
+  insert into public.employees (id, account_id, company_id, name, dni) values (pg_temp.i('44'), pg_temp.i('a0'), pg_temp.i('c1'), 'Marta Inventada', '');
+  insert into public.lab_persona (employee_id, account_id, codigo_cegid) values (pg_temp.i('44'), pg_temp.i('a0'), '71');
+  update public.employees set company_id = pg_temp.i('c2') where id = pg_temp.i('44');
+  perform pg_temp.igual('4c · cambiar de empresa', (select concat_ws('/', company_id = pg_temp.i('c2'), coalesce(codigo_cegid, 'sin código'), (select count(*) from public.lab_cambio h where h.employee_id = p.employee_id and h.campo = 'codigo_cegid')) from public.lab_persona p where employee_id = pg_temp.i('44')), 't/sin código/1');
+
+  -- El centro, por empresa. Si ya tenía otro, se enseña y se elige.
+  insert into public.locations (id, account_id, company_id, name) values (pg_temp.i('93'), pg_temp.i('a0'), pg_temp.i('c1'), 'Centro A2');
+  update public.employees set location_id = pg_temp.i('91') where id = pg_temp.i('41');
+  v := pg_temp.traer('e1', 'raro 4', jsonb_build_array(pg_temp.fila(1, '{"Cód. Emp.":"12","Cód. Trab.":"61","Quién":"Fina Inventada","Centro":"Tienda 9"}')));
+  perform pg_temp.ensayar('e1', v);
+  perform pg_temp.falla('e1', format('select public.lab_listado_centro(%L, %L, %L, %L)', v, pg_temp.i('c2'), 'Tienda 9', pg_temp.i('93')), 'CENTRO_DE_OTRA_EMPRESA');
+  perform pg_temp.falla('e2', format('select public.lab_listado_centro(%L, %L, %L, %L)', v, pg_temp.i('c1'), 'Tienda 9', pg_temp.i('93')), 'NO_AUTORIZADO');
+  perform pg_temp.como('e1', format('select public.lab_listado_centro(%L, %L, %L, %L)', v, pg_temp.i('c1'), 'Tienda 9', pg_temp.i('93')));
+  perform pg_temp.ensayar('e1', v);
+  perform pg_temp.igual('4c · otro centro, se enseña', (select plan #>> '{diferencias,0,hay}' || ' → ' || (plan #>> '{diferencias,0,viene}') from public.lab_import_fila where lote_id = v), 'Centro A → Centro A2');
+  perform pg_temp.como('e1', format('select public.lab_listado_elegir(%L, %L, null, %L)', v, (select id from public.lab_import_fila where lote_id = v), '{employees.location_id}'));
+  perform pg_temp.aplicar('e1', v, pg_temp.ensayar('e1', v));
+  perform pg_temp.igual('4c · y si se elige, se cambia', (select location_id::text from public.employees where id = pg_temp.i('41')), pg_temp.i('93')::text);
+
+  -- Traer dos veces el mismo listado (el número del contrato llega después) no impide deshacerlo.
+  v := pg_temp.traer('e1', 'raro 5', jsonb_build_array(pg_temp.fila(1, '{"Cód. Emp.":"12","Cód. Trab.":"80","Quién":"Nora Inventada","Desde":"2025-01-01"}')), true);
+  perform pg_temp.aplicar('e1', v, pg_temp.ensayar('e1', v));
+  perform pg_temp.como('e1', format('select public.lab_listado_cargar(%L, %L)', v, jsonb_build_array(pg_temp.fila(1, '{"E":"12","T":"80","N":"5","Ini":"2025-01-01"}', 'contratos'))));
+  perform pg_temp.aplicar('e1', v, pg_temp.ensayar('e1', v));
+  perform pg_temp.igual('4c · su contrato ya tiene número', (select string_agg(k.numero, ',') from public.lab_contrato k join public.employees x on x.id = k.employee_id where x.name = 'Nora Inventada'), '5');
+  r := pg_temp.como('e1', format('select public.lab_listado_deshacer(%L)', v));
+  perform pg_temp.igual('4c · deshacer lo traído en dos veces', concat_ws('/', r ->> 'borradas', jsonb_array_length(r -> 'sin_deshacer')), '1/0');
+
+  -- Una empresa nombrada en un listado se puede borrar.
+  insert into public.company (id, account_id, legal_name, tax_id) values (pg_temp.i('c8'), pg_temp.i('a0'), 'Empresa Que Se Borra Inventada', 'B00000888');
+  update public.lab_import_fila set company_id = pg_temp.i('c8') where id = (select id from public.lab_import_fila where account_id = pg_temp.i('a0') limit 1);
+  delete from public.conta_despacho_empresa where company_id = pg_temp.i('c8');
+  delete from public.company where id = pg_temp.i('c8');
+  perform pg_temp.igual('4c · la empresa se borra', (select count(*)::text from public.company where id = pg_temp.i('c8')), '0');
 end $$;
 
 -- ═══ 5 · Dos mil filas en menos de diez segundos ═══

@@ -8,7 +8,8 @@ do $$ begin
 end $$;
 select public._restaurar_funcion('public.trg_assign_onboarding_training_on_employee_insert()', '20261227T0700_casogr_lab3b_importador_listados');
 select public._restaurar_funcion('public.trg_assign_onboarding_training_on_employee_update()', '20261227T0700_casogr_lab3b_importador_listados');
-drop function if exists public.lab_listado_esperan(), public.lab_listado_deshacer(uuid), public.lab_listado_aplicar(uuid, jsonb), public.lab_listado_ensayar(uuid),
+drop trigger if exists trg_zz_lab3b_codigo on public.lab_persona;
+drop function if exists public._lab_codigo_libre(), public.lab_listado_centro(uuid, uuid, text, uuid), public._lab_listado_num(text, boolean), public.lab_listado_esperan(), public.lab_listado_deshacer(uuid), public.lab_listado_aplicar(uuid, jsonb), public.lab_listado_ensayar(uuid, int),
   public.lab_listado_elegir(uuid, uuid, text, text[]), public.lab_listado_mapear(uuid, jsonb), public.lab_listado_cargar(uuid, jsonb, boolean),
   public.lab_listado_abrir(text, text, jsonb, text), public._lab_sin_acceso_en_despacho(uuid, uuid), public._lab_listado_usadas(uuid[]), public._lab_listado_mirar(uuid),
   public._lab_listado_lote(uuid, text[]), public._lab_listado_cuenta(), public._lab_listado_como_se_creo(text, uuid, jsonb), public._lab_listado_creado(text, uuid, int),
