@@ -422,6 +422,10 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
       : <>desde la factura <b>{f.numero || 'sin número'}</b> {f.recibida?.aprobada ? `aprobada en Compras el ${fechaEs(f.recibida.aprobada)}` : 'que está en Compras'}.{propuesto.deProveedor ? ' Grupo: el de sus últimas facturas.' : ''}</>) : null
   const pareceF = f && !emitidas ? pareceFactura(f) : { si: true, porque: null }
 
+  const noFacturas = r.datos?.noFacturas ?? []
+  const papeles = r.datos?.papeles ?? 0
+  const sueltos = noFacturas.length + papeles
+
   return (
     <div className="au au-in" data-prueba={`facturas-${tipo}`}>
       <header className="au-cab au-in-cab">
@@ -669,21 +673,20 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                 </button>
               )}
               {lasMarcadas.length > 0 && <button type="button" className="au-hb" data-tipo="pri" disabled={guardando} onClick={() => setConfirmando(true)}><Save aria-hidden /> Guardar {lasMarcadas.length} {lasMarcadas.length === 1 ? 'marcada' : 'marcadas'}</button>}
-              {/* REC1 · Lo subido que no es factura, en la misma línea (no quita filas a la lista); los nombres, al pasar el ratón. */}
-              {!emitidas && (r.datos?.noFacturas.length ?? 0) > 0 && (
+              {/* REC1 y AUT2 · Lo que llegó y no es factura, o aún no se sabe, en la misma línea (no quita filas a la lista) y en un solo
+                  aviso: con dos, en un portátil no cabía «Propuestas por Sumied». Los nombres, al pasar el ratón. */}
+              {sueltos > 0 && (
                 <button type="button" className="au-chip au-no-facturas" data-tono="az" data-prueba="no-son-facturas"
-                  title={`No entran como gasto: ${r.datos!.noFacturas.map((x) => x.nombre).join(', ')}. La cuota de autónomos o un seguro se apuntan en «Otros gastos». Pulsa para verlos.`}
-                  onClick={() => navegar(rutaPapelesSueltos())}>
-                  {r.datos!.noFacturas.length} {r.datos!.noFacturas.length === 1 ? 'subido no es factura' : 'subidos no son facturas'} · Ver
+                  title={[
+                    papeles > 0 && `Por aclarar: ${papeles}. ${papeles === 1 ? 'Llegó' : 'Llegaron'} y aún no ${papeles === 1 ? 'es' : 'son'} una factura: un correo sin PDF o un documento que no se ha podido leer.`,
+                    noFacturas.length > 0 && `No entran como gasto: ${noFacturas.map((x) => x.nombre).join(', ')}. La cuota de autónomos o un seguro se apuntan en «Otros gastos».`,
+                    'Pulsa para verlos.',
+                  ].filter(Boolean).join(' ')}
+                  onClick={() => navegar(rutaPapelesSueltos(noFacturas.length === 0))}>
+                  {sueltos} sin factura · Ver
                 </button>
               )}
-              {!emitidas && (r.datos?.papeles ?? 0) > 0 && (
-                <button type="button" className="au-chip au-no-facturas" data-tono="az" data-prueba="papeles-sueltos" title="Llegaron y aún no son una factura: un correo sin PDF o un documento que no se ha podido leer. Pulsa para aclararlos."
-                  onClick={() => navegar(rutaPapelesSueltos())}>
-                  {r.datos!.papeles} {r.datos!.papeles === 1 ? 'documento por aclarar' : 'documentos por aclarar'} · Ver
-                </button>
-              )}
-              {!lasMarcadas.length && !emitidas && !(r.datos?.noFacturas.length) && <span className="au-leyenda"><i aria-hidden /> Propuesto por Sumied</span>}
+              {!lasMarcadas.length && !emitidas && !sueltos && <span className="au-leyenda"><i aria-hidden /> Propuesto por Sumied</span>}
             </div>
             {traer && (
               <VentanaTraer ocupada={traer.fase === 'mirando' || traer.fase === 'trayendo'} alCerrar={() => setTraer(null)} botones={<>

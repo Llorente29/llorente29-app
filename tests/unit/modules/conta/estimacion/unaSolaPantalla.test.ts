@@ -18,7 +18,7 @@ describe('las direcciones de antes llevan a la del libro', () => {
     for (const ver of ['por-revisar', 'para-mirar', 'por-aclarar']) expect(destinoDeLaLista(q(`ver=${ver}`))).toBe(`${LIBRO}?ver=propuestas`)
   })
   it('los documentos que aún no son factura se quedan en su lista, sin vuelta sin fin', () => {
-    expect(destinoDeLaLista(q(rutaPapelesSueltos().split('?')[1]))).toBeNull()
+    for (const solo of [true, false]) expect(destinoDeLaLista(q(rutaPapelesSueltos(solo).split('?')[1]))).toBeNull()
   })
   it('una factura se abre en su año; el de hoy no se dice', () => {
     expect(rutaRecibidaDelLibro('f1', '2026-11-20', '2026-12-27')).toBe(`${LIBRO}?factura=f1`)

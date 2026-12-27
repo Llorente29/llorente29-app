@@ -16,8 +16,8 @@ const conConsulta = (q: Record<string, string | null>) => {
   return `${rutaConta(CONTA.rutas.estRecibidas)}${p.toString() ? `?${p.toString()}` : ''}`
 }
 
-/** «Lo que llegó y aún no es una factura», de un autónomo de libros. */
-export const rutaPapelesSueltos = (): string => `${rutaConta(CONTA.rutas.documentos)}?sin-factura=1&ver=por-aclarar`
+/** «Lo que llegó y no es una factura», de un autónomo de libros: solo lo que está por aclarar, o también lo ya descartado. */
+export const rutaPapelesSueltos = (soloPorAclarar: boolean): string => `${rutaConta(CONTA.rutas.documentos)}?sin-factura=1${soloPorAclarar ? '&ver=por-aclarar' : ''}`
 
 /** Corregir lo leído de una recibida (proveedor, número, fecha e importes) antes de guardarla en el libro. */
 export const rutaCorregirRecibida = (id: string): string => `${rutaConta(CONTA.rutas.revisarFactura, { invoiceId: id })}?corregir=1`

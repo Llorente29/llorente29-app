@@ -59,6 +59,8 @@ async function simular(page: Page, Q: string) {
   })
   await page.route(/\/rest\/v1\/conta_grupo_estimacion\?/, (r) => json(r, (r.request().url().includes('tipo=eq.gastos') ? GG : [['01', 'INGRESOS DE EXPLOTACIÓN', 'Ingresos de explotación', '01', false]])
     .map(([codigo, descripcion, tipo_oficial, casilla_130, no_computa]) => ({ codigo, descripcion, tipo_oficial, casilla_130, no_computa }))))
+  // Las facturas son simuladas: la base no las conoce y por qué esperan tampoco (IVA1); aquí se mide la ficha sin ese aviso.
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_espera/, (r) => json(r, { espera: false }))
   await page.route(/\/rest\/v1\/company_activity\?/, (r) => (r.request().method() !== 'GET' ? r.fallback() : json(r, [{
     id: ACT, account_id: CUENTA_A.id, company_id: Q, kind: 'professional', iae_code: '2_774', cnae_version: '2025', cnae_code: null, description: 'Actividad de ejemplo',
     started_on: '2019-03-01', ended_on: null, is_main: true, created_at: '2026-01-01T00:00:00Z', created_by: null, erp10_number: 1, vat_regime: 'general', income_group: '01', expense_group: '03',
@@ -185,9 +187,10 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
     await expect(lista.locator('tr', { hasText: 'SV-0904' })).toContainText('Guardada')
     await expect(lista.locator('tr', { hasText: 'TM-1031' }).getByTitle('De Compras')).toHaveText('Compras')
     await expect(lista.locator('tr', { hasText: 'BANCO DE EJEMPLO' })).toContainText('¿Factura?')
-    await expect(rec.locator('[data-prueba="no-son-facturas"]')).toHaveText('1 subido no es factura · Ver')
+    await expect(rec.locator('[data-prueba="no-son-facturas"]')).toHaveText('3 sin factura · Ver')
     await expect(rec.locator('[data-prueba="no-son-facturas"]')).toHaveAttribute('title', /extracto-tarjeta-noviembre\.pdf/)
-    await expect(rec.locator('[data-prueba="papeles-sueltos"]')).toHaveText('2 documentos por aclarar · Ver')
+    await expect(rec.locator('[data-prueba="no-son-facturas"]')).toHaveAttribute('title', /Por aclarar: 2\./)
+    expect(await rec.getByRole('group', { name: 'Qué facturas' }).evaluate((g) => g.scrollWidth <= g.clientWidth + 1), `a ${ancho}, «Propuestas por Sumied» se ve entera`).toBe(true)
     await expect(rec.getByRole('button', { name: 'Subir factura' })).toBeVisible()
     expect(await fichaEntera(), `a ${ancho}, la ficha se ve entera: retención y total sin scroll`).toBe(true)
     if (ancho === 1366) expect(await aLaVista(), 'a 1366, «Últimas facturas» enseña al menos 4 filas').toBeGreaterThanOrEqual(4)
