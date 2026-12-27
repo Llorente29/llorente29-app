@@ -396,7 +396,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const pareceF = f && !emitidas ? pareceFactura(f) : { si: true, porque: null }
 
   return (
-    <div className="au au-in" data-prueba={`facturas-${tipo}`}>
+    <div className="au au-in" data-llena="si" data-prueba={`facturas-${tipo}`}>
       <header className="au-cab au-in-cab">
         <h1>{titulo}</h1>
         <span className="au-sepv" />

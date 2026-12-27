@@ -268,3 +268,20 @@
 .au-in-ficha > .au-reparto { flex: none; margin: -3px 0 -18px auto; position: relative; z-index: 1; background: #fff; padding: 0 6px; font-size: 11.5px; line-height: 16px; max-width: calc(100% - 140px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .au-reparto[data-tono='mal'] { color: var(--au-mal, #B42318); font-weight: 600; }
 .au-varios { color: var(--au-accion); font-weight: 600; text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+/* 27/12 · En un portátil el menú de la izquierda ya se lleva 196 px: con el documento a 470 px, a la ficha le quedaban ~640 px y
+ * los suplidos tapaban la cuota de la retención. La ficha se arrima a los bordes, el documento baja a 380 px (se lee entero, y
+ * «Ver grande» sigue ahí) y la retención tiene el sitio de sus cuatro casillas. */
+.au-b-ret { min-width: 314px; }
+.au-in-lista-cab b { white-space: nowrap; }
+@media (min-width: 961px) and (max-width: 1500px) {
+  .au.au-in { margin: -8px -12px -8px; flex: 1; }
+  .cx.cxm .k-zona .au.au-in { margin: 0; }
+  .au-in-lista-cab { gap: 8px; }
+  .au-in-lista-cab button { padding-left: 8px; padding-right: 8px; font-size: 12px; white-space: nowrap; }
+  .au-in-ficha > .au-fila > .au-campo:has(> .au-hb-campo) { flex: none; }
+  .au-in-ficha .au-hb-campo { padding: 0 7px; }
+  .au-in-tabla td.au-corta { max-width: 106px; }
+  .au-pdf { width: 380px; }
+  .au-pdf-barra { gap: 4px; padding: 8px; }
+  .au-pdf-zoom { min-width: 98px; }
+}

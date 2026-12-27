@@ -7,6 +7,7 @@
   --linea:#DCE3EB;--campo:#C3CDD9;--rojo:#C2362B;--rojo-f:#FDECEA;--ok:#1E7B4E;--ok-f:#E6F4EA;
   --sans:"Geist",Inter,system-ui,sans-serif;--mono:"Geist Mono","JetBrains Mono","DejaVu Sans Mono",ui-monospace,monospace;
   position:relative;height:100%;min-height:0;display:flex;flex-direction:column;background:var(--sup);font-family:var(--sans);font-size:12.5px;color:var(--tinta);line-height:1.35;overflow:hidden}
+section.e9:focus-visible{outline:0 !important}
 .e9 *{box-sizing:border-box}
 .e9 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .e9 button[aria-disabled="true"],.e9 button:disabled{cursor:not-allowed;opacity:.55}
@@ -333,3 +334,29 @@
 .e9 .dlg-sinfac .nchip.bien{background:var(--ok-f);color:var(--ok);padding:2px 9px}
 .e9 .dlg-sinfac .puede{display:flex;gap:4px;align-items:center;color:#8A4B00}
 .e9 .dlg-sinfac .puede svg{width:12px;height:12px;flex-shrink:0}
+/* 27/12 · En un portátil, con el menú a la izquierda: la ventana se arrima a los bordes y el recibo elegido tiene más sitio. */
+@media (min-width:961px) and (max-width:1500px){
+  .e9{margin:-8px -12px 0}
+  .k-zona .e9{margin:0}
+  .e9 .panelR{grid-template-columns:178px minmax(0,1.3fr) minmax(0,1fr)}
+  .e9 .cifras{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.15fr) minmax(0,.85fr)}
+  .e9 .filtros .w200{width:160px}
+  .e9 .filtros .w90{width:80px}
+  .e9 .filtros .incluir{flex-basis:240px}
+}
+/* La lista enseña siempre al menos tres recibos: si con «Impagados» no cabe todo, rueda la página, y no desaparece la lista. */
+@media (min-width:961px){
+  :root[data-cinta='si'] .e9{flex:1 0 auto;height:auto}
+  :root[data-cinta='si'] .e9 .rej-wrap{contain:size;min-height:126px}
+  :root[data-cinta='si'] .e9 .panelR{height:226px}
+}
+/* A 768 de alto se recorta el aire de arriba: lo que se ahorra es para las filas de la lista, con el recibo elegido debajo. */
+@media (min-width:961px) and (max-height:800px){
+  :root[data-cinta='si'] .e9 .wt{padding:6px 12px 4px}
+  :root[data-cinta='si'] .e9 .wt h1{font-size:17px}
+  .e9 .cifras{padding-top:6px}
+  .e9 .cif{padding:4px 11px}
+  .e9 .reparto{padding-bottom:4px}
+  .e9 .reparto p:not(.dobles){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .e9 .rl td{padding:1px 8px;height:32px}
+}

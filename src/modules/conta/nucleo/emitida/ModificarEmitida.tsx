@@ -440,7 +440,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
         <div className="e8-cuerpo">
           <div className="e8-izq">
             <Recuadro nombre="Factura">
-              <Fila columnas="minmax(110px,0.9fr) 70px minmax(150px,1.3fr) 120px 120px 120px minmax(150px,1.1fr)">
+              <Fila columnas="minmax(110px,0.9fr) 70px minmax(150px,1.3fr) 120px 120px 120px minmax(150px,1.1fr)" estrechas="110px 60px minmax(0,1.3fr) 92px 112px 112px minmax(0,1fr)">
                 <Campo rotulo="Tipo de introducción" como={como('fijo')}><input readOnly tabIndex={-1} value="Factura emitida" /></Campo>
                 <Campo rotulo="Periodo" como={como('fijo')}><input readOnly tabIndex={-1} value={antes.fecha.slice(0, 4)} /></Campo>
                 {conLista
@@ -557,7 +557,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             )}
 
             <Recuadro nombre="Importes">
-              <Fila columnas="100px 60px 90px 60px 76px minmax(110px,1fr) 56px 80px 90px minmax(110px,0.9fr)">
+              <Fila columnas="100px 60px 90px 60px 76px minmax(110px,1fr) 56px 80px 90px minmax(110px,0.9fr)" estrechas="78px 48px 72px 46px 60px minmax(96px,1fr) 42px 66px 70px minmax(104px,1.1fr)">
                 <Campo rotulo="Base imponible" como={como('calc')} cambio={cmp && c.base !== redondear(antes.lineas.reduce((a, l) => a + importeLinea(l), 0))}><input className="pl-num" readOnly tabIndex={-1} value={euros(dif ? dif.base : c.base)} /></Campo>
                 <Campo rotulo="% IVA" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={ivaUnico ? `${ivaUnico.pct} %` : c.porTipo.length ? 'varios' : ''} /></Campo>
                 <Campo rotulo="Cuota" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={cifra(dif ? dif.iva : c.iva)} /></Campo>

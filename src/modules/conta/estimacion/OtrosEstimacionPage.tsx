@@ -100,7 +100,7 @@ export default function OtrosEstimacionPage({ tipo }: { tipo: 'ingreso' | 'gasto
   const tercero = ingreso ? 'Cliente' : 'Proveedor'
 
   return (
-    <div className="au au-in" data-prueba={`otros-${tipo}`}>
+    <div className="au au-in" data-llena="si" data-prueba={`otros-${tipo}`}>
       <header className="au-cab au-in-cab">
         <h1>{titulo}</h1>
         <span className="au-sepv" />

@@ -50,3 +50,13 @@ export async function loQueSeCorta(page: Page, ficha: string): Promise<string[]>
     return l
   })
 }
+
+/** Las casillas de la ficha que se pisan entre sí («total x cuota»). Con el menú a la izquierda la ficha es más estrecha. */
+export async function loQueSePisa(page: Page, raiz: string): Promise<string[]> {
+  return page.locator(raiz).first().evaluate((r) => {
+    const c = [...r.querySelectorAll<HTMLElement>('.kr-lienzo .kr-c')].filter((e) => e.offsetWidth > 0)
+      .map((e) => ({ sitio: e.dataset.sitio ?? '', b: e.getBoundingClientRect() }))
+    return c.flatMap((x, i) => c.slice(i + 1).filter((y) => x.b.left < y.b.right - 1 && y.b.left < x.b.right - 1 && x.b.top < y.b.bottom - 1 && y.b.top < x.b.bottom - 1)
+      .map((y) => `${x.sitio} x ${y.sitio}`))
+  })
+}

@@ -122,6 +122,12 @@
   background-image: none;
   min-height: 100%;
 }
+/* 27/12 · Las que se hicieron para llenar la ventana (data-llena: Recibos y cobros, las de los autónomos) miden lo que queda de
+   pantalla y se desplaza su lista, no la página: el recibo elegido, o la ficha de la factura, no se va de la vista. */
+@media (min-width: 961px) {
+  .c360 .c360-pagina.cx:has([data-llena]) { height: 100%; }
+  .c360 .c360-pagina.cx > .s-principal:has([data-llena]) { height: 100%; min-height: 560px; box-sizing: border-box; padding-bottom: 8px; }
+}
 .c360-periodo:empty { display: none; }
 /* Aquí fuera no hay fichas del sistema: las que usa el selector de periodo (marco/marco.css), con lo de la cinta. */
 .c360-periodo {
