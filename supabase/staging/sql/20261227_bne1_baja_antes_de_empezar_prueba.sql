@@ -51,6 +51,24 @@ do $$ declare f text := pg_temp.baja('nueva', 0); begin
 end $$;
 reset role;
 update public.conta_gc_suscripcion set estado = 'cancelled' where gc_id = 'SBBNE1A' and company_id = (select v from _b where clave = 'empresa');
+-- Cancelada, pero con un cobro ya creado; anulado el cobro, con un precio de unos meses; sin nada de eso, sí.
+insert into public.conta_gc_cobro (company_id, gc_id, account_id, suscripcion_gc_id, estado, fecha, importe, moneda)
+select v, 'PMBNE1', 'c01a0000-0000-4000-8000-00000000000a', 'SBBNE1A', 'pending_submission', (select desde + 3 from public.conta_linea where id = (select v from _b where clave = 'nueva')), 24.20, 'EUR'
+  from _b where clave = 'empresa';
+set local role authenticated;
+do $$ declare f text := pg_temp.baja('nueva', 0); begin
+  if f not like 'ERROR 23514 GoCardless ya tiene hecho un cobro%' then raise exception 'PRUEBA bne1 · 2: con un cobro vivo dice «%».', f; end if;
+end $$;
+reset role;
+update public.conta_gc_cobro set estado = 'cancelled' where gc_id = 'PMBNE1' and company_id = (select v from _b where clave = 'empresa');
+insert into public.conta_linea_precio_mes (account_id, company_id, party_id, linea_id, desde, importe, motivo)
+select account_id, company_id, party_id, id, desde, 20, 'prueba' from public.conta_linea where id = (select v from _b where clave = 'nueva');
+set local role authenticated;
+do $$ declare f text := pg_temp.baja('nueva', 0); begin
+  if f not like 'ERROR 23514 Esta cuota tiene apuntado un precio%' then raise exception 'PRUEBA bne1 · 2: con un precio de unos meses dice «%».', f; end if;
+end $$;
+reset role;
+delete from public.conta_linea_precio_mes where linea_id = (select v from _b where clave = 'nueva');
 set local role authenticated;
 do $$ declare f text := pg_temp.baja('nueva', 0); begin
   if f not like 'Baja de nueva en servicio bne1 de Cliente BNE1: empezaba en %, así que no se cobra ningún mes.%' then raise exception 'PRUEBA bne1 · 2: la frase es «%».', f; end if;
@@ -61,7 +79,7 @@ do $$ begin
   if (select count(*) from public.conta_gestoria_cambio where registro_id = (select v from _b where clave = 'nueva') and accion = 'borrado'
         and antes->>'importe_propio' = '24.20' and quien = 'c01a0000-0000-4000-8000-0000000000a1' and quien_name <> 'GoCardless') <> 1 then
     raise exception 'PRUEBA bne1 · 2: no queda en el historial con quién la quitó.'; end if;
-  raise notice 'PRUEBA bne1 · 2: con la suscripción cancelada se quita, y queda guardada con quién.';
+  raise notice 'PRUEBA bne1 · 2: con un cobro vivo o un precio de unos meses, no; con la suscripción cancelada y nada más, se quita y queda guardada con quién.';
 end $$;
 
 -- 3 · Lo demás, como siempre.

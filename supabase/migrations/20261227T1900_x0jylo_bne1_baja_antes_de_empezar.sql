@@ -7,7 +7,9 @@
 --   · Solo una cuota que viene de GoCardless (con su suscripción): si el último mes cobrado es justo el de antes de que empiece, y su primer mes aún
 --     no ha llegado, la cuota no se cobra nunca: se quita.
 --     Queda entera en conta_gestoria_cambio («borrado»), con quién la quitó, y el candado de las cuotas aprobadas sigue mirando quién puede.
---   · Si GoCardless la sigue cobrando, no se quita: la lectura de la noche la volvería a crear.
+--   · Solo se quita si GoCardless ya no la cobra: su suscripción leída como cancelada o acabada, y ningún cobro suyo vivo desde que empieza (cancelar
+--     la suscripción no anula un cobro ya creado). Quitada, la lectura de la noche no la vuelve a crear.
+--   · Con un precio de unos meses apuntado, tampoco: se iría con ella sin quedar en el historial.
 --   · Todo lo demás (también lo que piden el portal y la pestaña de Bitrix24 sobre una cuota sin suscripción), igual que antes, con los mismos textos.
 -- No cambia el importe de ninguna cuota. No toca GoCardless, cobros, recibos ni facturas; nada va a clientes.
 -- Vuelta atrás: supabase/vuelta-atras/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.down.sql
@@ -28,9 +30,17 @@ begin
   select name into v_cliente from public.party where id = v_l.party_id;
   v_quien := coalesce(v_l.empleado_nombre, nullif(v_l.detalle, ''), v_serv);
   if v_no_empieza then
-    if exists (select 1 from public.conta_gc_suscripcion g where g.company_id = v_l.company_id and g.gc_id = v_l.suscripcion_gc_id
-                and coalesce(g.estado, '') not in ('cancelled', 'finished')) then
+    if not exists (select 1 from public.conta_gc_suscripcion g where g.company_id = v_l.company_id and g.gc_id = v_l.suscripcion_gc_id
+                    and g.estado in ('cancelled', 'finished')) then
       raise exception 'GoCardless todavía la cobra: cancélala allí, pulsa «Leer ahora» y vuelve a darla de baja.' using errcode = '23514';
+    end if;
+    if exists (select 1 from public.conta_gc_cobro b where b.company_id = v_l.company_id and b.suscripcion_gc_id = v_l.suscripcion_gc_id and b.fecha >= v_l.desde
+                and coalesce(b.estado, '') not in ('cancelled', 'failed', 'customer_approval_denied')) then
+      raise exception 'GoCardless ya tiene hecho un cobro de esta cuota desde %: anúlalo allí, pulsa «Leer ahora» y vuelve a darla de baja.',
+        public._conta_gestoria_mes(v_l.desde) using errcode = '23514';
+    end if;
+    if exists (select 1 from public.conta_linea_precio_mes m where m.linea_id = p_linea) then
+      raise exception 'Esta cuota tiene apuntado un precio de unos meses y no se puede quitar desde aquí.' using errcode = '23514';
     end if;
     -- Primero se firma, para que el historial diga quién la quitó.
     update public.conta_linea set updated_at = now(), updated_by_name = public.conta_nombre_actor() where id = p_linea;
