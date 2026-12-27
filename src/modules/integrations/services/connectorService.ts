@@ -166,7 +166,7 @@ export interface ListConnectorsOptions {
  * Integraciones ni en el Marketplace de Folvy. ERP10 se conecta en Sumied, en Libros ›
  * Cierre › Salida a ERP10 («Conexión con ERP10»). La fila del catálogo sigue en la base.
  */
-export const CONECTORES_DE_SUMIED = ['erp10'] as const
+export const CONECTORES_DE_SUMIED = ['erp10', 'erp10_empresas', 'erp10_laboral'] as const
 
 export async function listConnectors(
   opts?: ListConnectorsOptions
