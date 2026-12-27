@@ -1,6 +1,6 @@
 -- scripts/conta/laboral/vara-extraer.sql
 --
--- LA VARA DE LA NÓMINA (NOM2a) · saca de producción lo que lee vara.ts. SOLO LEE. Son tres consultas y tres ficheros.
+-- LA VARA DE LA NÓMINA (NOM2a y NOM2b) · saca de producción lo que lee vara.ts. SOLO LEE. Son cuatro consultas y cuatro ficheros.
 -- Las 160 nóminas que Cegid ya calculó están en lab_import_fila. Salen SIN nombre, NIF ni afiliación: cada persona es un número.
 -- Aun así son sueldos de verdad: los ficheros van a /tmp y se borran. Nunca al repositorio, a una prueba, a un PR ni a un registro.
 
@@ -30,5 +30,14 @@ select json_agg(json_build_object('clave', clave, 'ambito', ambito, 'valor', val
 -- 3 · conceptos.json: cómo cotiza y tributa cada concepto que sale en ellas, y los de base que vienen sin código.
 select json_agg(to_jsonb(k) - 'cambios')
   from public._lab_concepto_resolver((select account_id from public.lab_import_fila where hoja = 'nominas' limit 1), date '2026-09-30') k
- where k.codigo in ('it_prestacion', 'anticipo', 'otro_descuento')
+ where k.codigo in ('it_prestacion', 'anticipo', 'otro_descuento', 'prorrata_pagas')
     or k.codigo in (select datos->>'concepto_codigo' from public.lab_import_fila where hoja = 'nominas_conceptos');
+
+-- 4 · contratos.txt: persona|número|alta|baja|jornada|coeficiente. La persona lleva el mismo número que en la 1.
+with p as (select datos->>'trabajador' as t, row_number() over (order by (datos->>'trabajador')::int) as n from public.lab_import_fila where hoja = 'trabajadores')
+select string_agg(concat_ws('|', p.n, c.numero, c.fecha_alta, coalesce(c.fecha_baja::text, ''), k.jornada, k.coef_parcial), E'\n' order by p.n, c.fecha_alta)
+  from public.lab_contrato c
+  join public.lab_persona x on x.employee_id = c.employee_id
+  join p on p.t = x.codigo_cegid
+  join public.lab_contrato_condicion k on k.contrato_id = c.id
+ where c.lote_id is not null;

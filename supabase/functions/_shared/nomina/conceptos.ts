@@ -48,6 +48,8 @@ export interface FilaConcepto {
 export interface Entrada {
   codigo: string
   importe?: number
+  /** La parte de la jornada, si el importe es el de jornada completa (el de una tabla). Así se redondea una sola vez. */
+  jornada?: number | string
   precio?: number
   unidades?: number | string
 }
@@ -134,7 +136,7 @@ export function calcularConceptos(filas: readonly FilaConcepto[], entradas: read
   }
   const calcular = (c: FilaConcepto, e: Entrada | undefined): Valor => {
     const datos: Datos = { ...delMes }
-    if (e?.importe !== undefined) datos.importe = Fraccion.centimos(e.importe)
+    if (e?.importe !== undefined) datos.importe = e.jornada === undefined ? Fraccion.centimos(e.importe) : Fraccion.centimos(e.importe).por(Fraccion.leer(e.jornada))
     if (e?.precio !== undefined) datos.precio = Fraccion.centimos(e.precio)
     if (e?.unidades !== undefined) datos.unidades = Fraccion.leer(e.unidades)
     if (datos.importe && datos.precio && datos.unidades && datos.unidades.por(datos.precio).aCentimos() !== e?.importe) {
@@ -146,7 +148,8 @@ export function calcularConceptos(filas: readonly FilaConcepto[], entradas: read
     // Un importe ya cerrado (el total de unas horas, lo que manda un juzgado) vale sin fórmula si no viene su precio.
     if (c.formula === null || (c.formula === IMPORTE_FIJO && datos.importe && !datos.precio)) {
       if (!datos.importe) return { faltan: [`Falta el importe de «${c.nombre}».`] }
-      return { v: datos.importe, cuenta: escribirCentimos(datos.importe.aCentimos()), factor: true }
+      const suyo = e?.jornada === undefined ? '' : ` × ${escribirNumero(Fraccion.leer(e.jornada))}`
+      return { v: datos.importe, cuenta: `${escribirCentimos(e?.importe ?? 0)}${suyo}`, factor: true }
     }
     let f = formulas.get(c.codigo)
     if (!f) {
