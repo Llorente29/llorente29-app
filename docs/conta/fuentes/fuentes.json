@@ -513,6 +513,7 @@
       "nombre": "BOCM 171, de 19 de julio de 2025: convenio colectivo de transportes de mercancías por carretera y operadores de transporte de la Comunidad de Madrid (código 28004115011982)",
       "tipo": "pdf",
       "url": "https://www.bocm.es/boletin/CM_Orden_BOCM/2025/07/19/BOCM-20250719-3.PDF",
+      "ocr": true,
       "debeContener": "28004115011982",
       "nota": "NOM1c. Vigente hasta que otro lo sustituya (art. 2); la tabla sube sola cada 1 de enero. El de logística y paquetería (BOCM 280, de 21/11/2026) es otro."
     }

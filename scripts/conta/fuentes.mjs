@@ -166,13 +166,32 @@ async function descargarPdf(f) {
         const pdf = join(dir, 'f.pdf')
         await writeFile(pdf, Buffer.from(await r.arrayBuffer()))
         const texto = execFileSync('pdftotext', ['-layout', '-enc', 'UTF-8', pdf, '-'], { maxBuffer: 64 * 1024 * 1024 }).toString('utf8')
-        return { url: f.url, http, titulo: f.nombre, actualizadoEnFuente: r.headers.get('last-modified'), texto, ext: 'txt' }
+        return { url: f.url, http, titulo: f.nombre, actualizadoEnFuente: r.headers.get('last-modified'), texto, ext: 'txt', leido: f.ocr && modo === 'descargar' ? leerImagenes(pdf, dir) : null }
       }
       if (r.status < 500) break
     } catch (e) { if (intento === 2) return { url: f.url, http, titulo: f.nombre, texto: '', ext: 'txt', error: String(e) } }
     await espera(3000 * (intento + 1))
   }
   return { url: f.url, http, titulo: f.nombre, texto: '', ext: 'txt', error: `HTTP ${http}` }
+}
+
+/**
+ * NOM1c: hay boletines que publican el anexo como imagen (el de mercancías de
+ * Madrid). Con «ocr» en la fuente se lee cada página DOS veces, a distinto
+ * tamaño y con distinto reparto, y las dos lecturas van a <clave>.ocr.txt: una
+ * cifra vale si las dos dicen lo mismo. La huella sigue siendo la del texto del
+ * PDF, así que «comparar» no lee imágenes ni necesita tesseract.
+ */
+function leerImagenes(pdf, dir) {
+  try { execFileSync('tesseract', ['--version'], { stdio: 'ignore' }) } catch { execFileSync('sudo', ['apt-get', 'install', '-y', '-qq', 'tesseract-ocr', 'tesseract-ocr-spa'], { stdio: 'ignore' }) }
+  const paginas = Number((execFileSync('pdfinfo', [pdf]).toString('utf8').match(/^Pages:\s+(\d+)/m) ?? [])[1] ?? 0)
+  const salida = []
+  for (const [ppp, reparto] of [['300', '6'], ['400', '4']]) for (let n = 1; n <= paginas; n++) {
+    execFileSync('pdftoppm', ['-r', ppp, '-gray', '-png', '-singlefile', '-f', String(n), '-l', String(n), pdf, join(dir, 'pagina')])
+    const texto = execFileSync('tesseract', [join(dir, 'pagina.png'), '-', '-l', 'spa', '--psm', reparto, '-c', 'preserve_interword_spaces=1'], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] }).toString('utf8')
+    salida.push(`## ${ppp} ppp · página ${n}\n${texto.replace(/\n{3,}/g, '\n\n').trimEnd()}\n`)
+  }
+  return salida.join('\n')
 }
 
 /** Las celdas de un .xlsx como texto: «## Hoja: <nombre>» y una fila por línea, celdas separadas por tabuladores. Sin dependencias: `unzip`. */
@@ -355,6 +374,7 @@ async function main() {
     if (ok && antes && antes !== huella) cambios.push(`- **${f.nombre}** (${d.url}): la huella pasa de \`${antes.slice(0, 12)}…\` a \`${huella.slice(0, 12)}…\`. Actualizada en la fuente: ${d.actualizadoEnFuente ?? 'no lo dice'}.`)
     if (!ok) cambios.push(`- **${f.nombre}**: NO se ha podido comprobar (HTTP ${d.http}${contiene ? '' : ', no contiene «' + f.debeContener + '»'}${d.error ? ', ' + d.error : ''})${conservar ? '; se queda la copia anterior' : ''}.`)
     if (modo === 'descargar' && ok) await writeFile(join(DIR, fichero), d.texto)
+    if (modo === 'descargar' && ok && d.leido) await writeFile(join(DIR, `textos/${f.clave}.ocr.txt`), d.leido)
     console.log(`${ok ? 'OK ' : 'MAL'} ${f.clave.padEnd(18)} HTTP ${d.http} · ${d.texto.length} car. · ${d.titulo?.slice(0, 80) ?? ''}`)
   }
 
