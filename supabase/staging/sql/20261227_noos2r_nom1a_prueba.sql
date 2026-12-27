@@ -75,7 +75,12 @@ begin
   exception when sqlstate '23P01' then null; end;
 end $$;
 
--- Quien tiene sesión lee y no escribe; sin sesión, nada
+-- Quien tiene sesión lee (por la política, no solo por el permiso) y no escribe; sin sesión, nada
+set local role authenticated;
+do $$ begin
+  if (select count(*) from public.lab_regla_en(date '2026-06-01') where clave = 'comunes') <> 2 then raise exception 'NOM1a · quien tiene sesión no lee las reglas'; end if;
+end $$;
+reset role;
 do $$ begin
   if not has_table_privilege('authenticated', 'public.lab_regla', 'select') or has_table_privilege('authenticated', 'public.lab_regla', 'insert,update,delete')
      or has_table_privilege('anon', 'public.lab_regla', 'select') then raise exception 'NOM1a · permisos de lab_regla'; end if;

@@ -5,7 +5,7 @@
 --   · Cada año se cierra el 31/12: en enero no vale lo de diciembre. Si falta un valor, el lector (_shared/nomina/reglas.ts) dice cuál y no calcula.
 --
 -- De dónde sale cada cifra (leída el 27/12/2026) y qué significa su estado:
---   publicado       leída en el BOE. Los textos están en docs/conta/fuentes/textos (orden-cotizacion-*, smi-*, rdl-3-2026, rdl-46-2026, lgss); las tablas
+--   publicado       leída en el BOE. Los textos están en docs/conta/fuentes/textos (orden-cotizacion-*, smi-*, rdl-3-2026, rdl-46-2026, rdl-2-2023); las tablas
 --                   (bases por grupo, mínimas por hora y tarifa de accidentes), que esos textos no recogen, en los PDF del BOE.
 --   proyecto        leída en el proyecto de Orden de cotización de 2027 (Ministerio de Inclusión). La Orden no está publicada.
 --   sin_contrastar  vista solo en una fuente que no es oficial. Son dos cosas: de 2027, las mínimas por hora de cada grupo y las cuotas de los

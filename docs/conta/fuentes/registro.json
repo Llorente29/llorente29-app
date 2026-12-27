@@ -1077,23 +1077,6 @@
       "error": null,
       "idBoe": "BOE-A-2026-2548",
       "nota": null
-    },
-    "lgss": {
-      "nombre": "Real Decreto Legislativo 8/2015, Ley General de la Seguridad Social: equidad, solidaridad y tarifa de accidentes (NOM1a)",
-      "url": "BOE-A-2015-11724",
-      "urlDatos": null,
-      "http": 404,
-      "titulo": "",
-      "actualizadoEnFuente": null,
-      "fecha": "2026-12-27T06:18:45.025Z",
-      "comprobado": "2026-12-27T06:18:45.025Z",
-      "sha256": null,
-      "bytes": 0,
-      "contieneLoEsperado": false,
-      "fichero": null,
-      "error": "No encontrada. Probado: BOE-A-2015-11724: «»",
-      "idBoe": null,
-      "nota": null
     }
   }
 }

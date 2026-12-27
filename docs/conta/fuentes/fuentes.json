@@ -493,11 +493,11 @@
       "debeContener": "Seguridad Social"
     },
     {
-      "clave": "lgss",
-      "nombre": "Real Decreto Legislativo 8/2015, Ley General de la Seguridad Social: equidad, solidaridad y tarifa de accidentes (NOM1a)",
+      "clave": "rdl-2-2023",
+      "nombre": "Real Decreto-ley 2/2023: equidad y solidaridad, año a año (disposiciones transitorias 42ª y 43ª de la Ley General de la Seguridad Social) (NOM1a)",
       "tipo": "boe",
-      "id": "BOE-A-2015-11724",
-      "debeContener": "Ley General de la Seguridad Social"
+      "id": "BOE-A-2023-6967",
+      "debeContener": "Seguridad Social"
     }
   ]
 }
