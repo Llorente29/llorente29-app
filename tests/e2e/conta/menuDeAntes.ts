@@ -8,8 +8,8 @@
 // ninguno: una prueba nueva va por el menú nuevo (menuNuevo.ts).
 
 /**
- * Solo prueban cómo es el menú de antes: no se pasan al nuevo, se borran con él. Lo que miran de paso y no es del menú (en m01 y en
- * s01/esqueleto) se saca antes a su propio fichero.
+ * Solo prueban cómo es el menú de antes: no se pasan al nuevo, se borran con él. Lo que miraban y no es del menú ya tiene su
+ * prueba con el nuevo (s01/de-la-empresa, c00/barra-de-folvy, e5b, e5d, k04b/emisor, n10/diario).
  */
 const SE_BORRAN_CON_EL_MENU: readonly string[] = [
   'd6/aspecto-de-serie.spec.ts',
