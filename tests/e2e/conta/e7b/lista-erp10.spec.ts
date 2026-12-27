@@ -17,7 +17,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
-import { elMarco, ventanaSeleccion } from '../empresa'
+import { abrirSeleccion, elMarco, ventanaSeleccion } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/e7b'
@@ -108,7 +108,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await entrar(page, ancho, alto)
 
     // 1 · La ventana (un despacho la ve al entrar).
-    const v = ventanaSeleccion(page)
+    const v = await abrirSeleccion(page)
     await expect(v).toBeVisible({ timeout: 30_000 })
     await expect(v.locator('[data-prueba="al-dia-erp10"]')).toHaveText('Lista del despacho al día con ERP10 · hace 4 min')
     await expect(v.getByRole('button', { name: 'Laboral' })).not.toHaveAttribute('aria-disabled', 'true')

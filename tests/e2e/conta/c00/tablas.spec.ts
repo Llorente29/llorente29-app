@@ -12,6 +12,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, entrarComo } from '../sesion'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
+import { enElArea } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c00'
 
@@ -29,12 +30,7 @@ test('cuenta B (Canarias, sin interruptor ni Cocina): impuestos con el IGIC arri
   await expect(page.getByRole('main').locator('.cx-antetitulo').first()).toHaveText('Definiciones')
   await expect(page.getByRole('navigation', { name: 'Ajustes' })).toHaveCount(0)
   await expect(page.getByRole('main').getByRole('link', { name: /^Impuestos/ })).toHaveAttribute('aria-current', 'page')
-  // S02: Definiciones es una página de Contabilidad en la barra (antes, una pestaña de la
-  // cabecera): el apartado abierto («estás dentro», 'true') y su página marcada. Y las tablas
-  // también están en el selector «Ver» de la fila de acciones (lo que antes iba en la cinta).
-  const barra = page.getByRole('navigation', { name: 'Menú de contabilidad' })
-  await expect(barra.getByRole('link', { name: 'Contabilidad', exact: true })).toHaveAttribute('aria-current', 'true')
-  await expect(barra.getByRole('list', { name: 'Páginas de Contabilidad' }).getByRole('link', { name: 'Definiciones', exact: true })).toHaveAttribute('aria-current', 'page')
+  await enElArea(page, 'ajustes')
   await expect(page.getByRole('toolbar', { name: 'Acciones de Definiciones' }).getByRole('button', { name: 'Ver: Impuestos. Cambiar' })).toBeVisible()
 
   // Abre con TODAS (D5): «Todos» pulsado, y las dos separaciones a la vista.

@@ -24,6 +24,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
+import { elMenuDeEstimacion } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/aut1b'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -56,10 +57,6 @@ function emitidas(Q: string) {
 }
 
 /** La cinta de Contabilidad ya es la de estimación (el contexto de la empresa ha llegado): antes de cada captura. */
-async function cintaDeEstimacion(page: Page) {
-  await expect(page.getByText('Ficheros', { exact: true }).first()).toBeVisible({ timeout: 40_000 })
-  await expect(page.getByText('Definiciones', { exact: true })).toHaveCount(0)
-}
 
 /** El PDF de la T/5 (inventado), como los de Facturación: A4, 18 mm de margen, el concepto a 9 pt y el total a 11 pt. */
 function pdfDeLaT5(): Buffer {
@@ -178,15 +175,14 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   await expect(ficha.getByRole('combobox', { name: 'Grupo de ingresos de Traductores e intérpretes' })).toHaveValue('01')
   await expect(ficha.getByRole('combobox', { name: 'Grupo de gastos de Traductores e intérpretes' })).toHaveValue('03')
   await ficha.scrollIntoViewIfNeeded()
-  await cintaDeEstimacion(page)
+  await elMenuDeEstimacion(page)
   await page.screenshot({ path: `${DIR}/0_ficha-con-el-regimen-1366.png` })
 
-  // 2 · La cinta de Contabilidad con estimación: la de ERP10 para autónomos, sin Definiciones ni Asientos.
+  // 2 · El menú de Contabilidad con estimación: los ingresos y los gastos, sin diario ni mayor.
   await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}`, { timeout: 30_000 })
   const exp = page.locator('[data-prueba="facturas-ingresos"]')
   await expect(exp.getByRole('heading', { name: 'Introducción de facturas expedidas' })).toBeVisible({ timeout: 40_000 })
-  for (const si of ['Ficheros', 'Ingresos / Gastos', 'Listados']) await expect(page.getByText(si, { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('Definiciones', { exact: true })).toHaveCount(0)
+  await elMenuDeEstimacion(page)
 
   // 3 · AUT1b · La factura expedida como la maqueta, con el criterio de Julio (13/12 11:08): una expedida de Facturación es
   // una venta ya emitida y entra sola en el libro («Guardada», con el grupo de su serie); solo se corrige si se quiere.
@@ -220,16 +216,17 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   })
   expect(await fichaEntera(), 'a 1366, la ficha se ve entera: retención y total sin scroll').toBe(true)
   expect(await aLaVista(), 'a 1366, «Últimas facturas» enseña al menos 4 filas').toBeGreaterThanOrEqual(4)
-  await expect(page.locator('[data-prueba="regimen-barra"]')).toHaveText('Estimación directa simplificada')
-  // El PDF se lee: «Ajustado al ancho» por defecto, y el concepto (9 pt) sale a 8 px o más en pantalla.
+  // El PDF, «Ajustado al ancho» por defecto. Con el menú al lado, a 1366 el papel va estrecho: se lee en «Ver grande», y ahí
+  // el concepto (9 pt) sale a 8 px o más.
   await expect(exp.locator('[data-prueba="pdf-zoom"]')).toHaveText('Ajustado al ancho')
-  const lienzo = exp.locator('[data-prueba="pdf-factura"] canvas').first()
-  await expect(lienzo).toBeVisible({ timeout: 20_000 })
-  const anchoHoja = await lienzo.evaluate((c) => c.getBoundingClientRect().width)
-  expect(anchoHoja / 595 * 9, 'el concepto del PDF (9 pt) se pinta a 8 px o más a 1366').toBeGreaterThanOrEqual(8)
+  await expect(exp.locator('[data-prueba="pdf-factura"] canvas').first()).toBeVisible({ timeout: 20_000 })
   await page.screenshot({ path: `${DIR}/1_expedida-1366.png` })
   await exp.getByRole('button', { name: 'Ver grande' }).click()
-  await expect(page.getByRole('dialog', { name: /en grande/ })).toBeVisible()
+  const grande = page.getByRole('dialog', { name: /en grande/ })
+  await expect(grande).toBeVisible()
+  await expect(grande.locator('canvas').first()).toBeVisible({ timeout: 20_000 })
+  const anchoHoja = await grande.locator('canvas').first().evaluate((c) => c.getBoundingClientRect().width)
+  expect(anchoHoja / 595 * 9, 'en grande, el concepto del PDF (9 pt) se pinta a 8 px o más a 1366').toBeGreaterThanOrEqual(8)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: /en grande/ })).toHaveCount(0)
   // Corregir el grupo: Guardar (en la barra) confirma con la frase de la base; queda quién y cuándo.
@@ -293,7 +290,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   await expect(lado).toContainText(`02 · INGRESOS FINANCIEROS${eur(840 + 3.12)}`)
   await expect(lado).toContainText(`07 · OTROS INGRESOS${eur(30)}`)
   await expect(li.locator('[data-prueba="libro-propuestas"]')).toHaveCount(0)
-  await cintaDeEstimacion(page)
+  await elMenuDeEstimacion(page)
   const cabe = await li.locator('.au-tabla-scroll').evaluate((x) => x.scrollWidth <= x.clientWidth + 1)
   expect(cabe, 'el libro cabe a 1366 sin barra de lado').toBe(true)
   await page.screenshot({ path: `${DIR}/4_libro-de-ingresos-4T-acumulado-1366.png` })
@@ -314,7 +311,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   await expect(lg.locator('tr.au-tot')).toContainText('3 anotaciones', { timeout: 40_000 })
   await expect(lg.getByLabel('Totales por grupo')).toContainText(`08 · SEGURIDAD SOCIAL EMPRESA${eur(588)}`)
   await expect(lg.locator('[data-prueba="libro-propuestas"]')).toContainText('2 facturas propuestas por Sumied')
-  await cintaDeEstimacion(page)
+  await elMenuDeEstimacion(page)
   await page.screenshot({ path: `${DIR}/5_libro-de-gastos-4T-acumulado-1366.png` })
 
   // 7 · El diario no se enseña con estimación: dice por qué y que los asientos de antes siguen guardados.

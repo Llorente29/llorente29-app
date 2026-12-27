@@ -15,6 +15,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_C, entrarComo } from '../sesion'
 import { FLOTANTES_CONTA, loQueTapanSinPregunta } from '../solapes'
+import { abrirArea, cerrarElMenu } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/d01'
 // El de la semilla: los 30 primeros caracteres del id de su cuenta y «0000d1».
@@ -57,15 +58,11 @@ test('C · cuenta solo de contabilidad: ni Liquidaciones, ni «Sus tiendas», ni
   await expect(page.getByRole('link', { name: new RegExp(NOMBRE) }).first()).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('button', { name: 'Plataformas' })).toHaveCount(0)
   await sinPlataforma(page, 'la lista')
-  if (movil) {
-    // S01d: en el móvil, el menú de la contabilidad va en su cajón.
-    await page.getByRole('button', { name: 'Abrir el menú' }).click()
-    await expect(page.getByRole('dialog', { name: 'Menú' })).toBeVisible()
-    await sinPlataforma(page, 'el cajón del menú')
-    await page.getByRole('button', { name: 'Cerrar el menú' }).click()
-  } else {
-    const mas = page.getByRole('button', { name: /Más ▾/ })
-    if (await mas.count()) { await mas.first().click(); await sinPlataforma(page, 'el «Más ▾» del menú'); await page.keyboard.press('Escape') }
+  // El menú, en las áreas que podrían nombrarlas (en el móvil, en su cajón).
+  for (const area of ['facturas', 'ajustes']) {
+    await abrirArea(page, area)
+    await sinPlataforma(page, `el menú de ${area}`)
+    await cerrarElMenu(page)
   }
 
   // 2 · Su ficha: sin pestaña ni apartado Liquidaciones, y el menú de la ficha sin «plataforma de reparto».

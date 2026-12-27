@@ -16,6 +16,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO, zonaActiva } from '../k02/comun'
 import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -82,8 +83,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     await entrar(page)
 
-    await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Definiciones' }).click()
-    await page.locator('[data-boton="parametros"]').click()
+    await irPorElMenu(page, 'contabilidad', 'parametros')
     const v = zonaActiva(page).locator('[data-pantalla="parametros-empresa"]')
     await expect(v).toBeVisible({ timeout: 30_000 })
     const pestanas = v.getByRole('tablist', { name: 'Partes de los parámetros' }).getByRole('tab')
