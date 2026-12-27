@@ -13,6 +13,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
+import { estasEn, irPorElMenu, pantallasDe } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c02'
 
@@ -62,25 +63,17 @@ test('cuenta A: el árbol, «qué se apunta aquí», buscar, añadir y deshacer,
   await planActivado(page)
 
   // S01e: el plan es Contabilidad › Definiciones (la miga, el título y el menú dicen lo mismo).
-  // S02: en el ordenador, Ajustes ya no lleva índice lateral: sus páginas van en la barra, debajo
-  // del apartado, y el plan NO está entre ellas (una cosa, un solo sitio). La cifra real del plan
-  // (D2) la sigue diciendo el índice de Ajustes del móvil: se mira en la prueba del móvil.
+  // El plan no está entre las pantallas de Ajustes (una cosa, un solo sitio): está en Contabilidad.
   await page.goto('/conta/ajustes')
-  const barra = page.getByRole('navigation', { name: 'Menú de contabilidad' })
-  const deAjustes = barra.getByRole('list', { name: 'Páginas de Ajustes' })
-  await expect(deAjustes.getByRole('link', { name: 'Tu empresa', exact: true })).toHaveAttribute('aria-current', 'page')
+  await estasEn(page, 'ajustes', 'empresa')
   await expect(page.getByRole('navigation', { name: 'Ajustes' })).toHaveCount(0)
-  await expect(deAjustes.getByRole('link', { name: 'Plan contable' })).toHaveCount(0)
-  // Nada de Cocina en los Ajustes de contabilidad.
-  for (const cocina of ['Quién reparte', 'Locales', 'Marcas']) await expect(deAjustes.getByText(cocina)).toHaveCount(0)
-  // Al plan, por la barra: Contabilidad se abre con sus páginas y Definiciones lleva al plan.
-  await barra.getByRole('link', { name: 'Contabilidad', exact: true }).click()
-  const deContabilidad = barra.getByRole('list', { name: 'Páginas de Contabilidad' })
-  await expect(deContabilidad.getByRole('link', { name: 'Definiciones', exact: true })).toHaveAttribute('href', /^\/conta\/ajustes\/plan(\?|$)/)
-  await deContabilidad.getByRole('link', { name: 'Definiciones', exact: true }).click()
+  const deAjustes = await pantallasDe(page, 'ajustes')
+  // Ni nada de Cocina en los Ajustes de contabilidad.
+  for (const fuera of ['Plan contable', 'Quién reparte', 'Locales', 'Marcas']) expect(deAjustes).not.toContain(fuera)
+  await irPorElMenu(page, 'contabilidad', 'plan')
   await expect(page).toHaveURL(/\/conta\/ajustes\/plan(\?|$)/)
   await expect(page.getByRole('heading', { level: 1, name: 'Plan contable' })).toBeVisible()
-  await expect(deContabilidad.getByRole('link', { name: 'Definiciones', exact: true })).toHaveAttribute('aria-current', 'page')
+  await estasEn(page, 'contabilidad', 'plan')
   // El título sale UNA vez, y encima dice dónde estás.
   await expect(page.getByRole('heading', { name: 'Plan contable', exact: true })).toHaveCount(1)
   await expect(page.getByRole('main').locator('.cx-antetitulo').first()).toHaveText('Definiciones')
@@ -249,21 +242,14 @@ test('cuenta A: el índice de Ajustes (N6), con «aún no» donde aún no hay pa
   test.skip(info.project.name === 'movil', 'El móvil va en su prueba')
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/ajustes/certificados')
-  // S02: en el ordenador, el índice de Ajustes son sus páginas en la barra, debajo del apartado
-  // abierto; ya no hay índice lateral con grupos ni líneas de resumen (los grupos, la Numeración,
-  // el plan y el ejercicio con su resumen se miran en el índice del móvil, en su prueba). Aquí: las
-  // páginas en su orden, la de ahora marcada, y sin lo que es de Contabilidad › Definiciones.
+  // En el ordenador, el índice de Ajustes es su desplegable en el menú: la de ahora marcada, y sin lo que es de Contabilidad.
   await expect(page.getByRole('navigation', { name: 'Ajustes' })).toHaveCount(0)
-  const barra = page.getByRole('navigation', { name: 'Menú de contabilidad' })
-  await expect(barra.getByRole('link', { name: 'Ajustes', exact: true })).toHaveAttribute('aria-current', 'true')
-  const indice = barra.getByRole('list', { name: 'Páginas de Ajustes' })
-  // V03 E2 (26/10): entra Facturación › Verifactu. PC01 E4 (27/10): Cobros. S01c (29/10): Correo de facturas.
-  // DM1 · PR 1 (30/10): «Personas y asesor» ya tiene pantalla y se llama «Usuarios».
-  // S01o (#433, 01/11): «Apuntar solo lo seguro». R06 (#717, 18/11): «Ventas por día» (la A es de hostelería: le sale siempre).
-  await expect(indice.locator('.s-barra-nombre')).toHaveText(['Tu empresa', 'Tus impuestos', 'Socios y cargos', 'Ejercicio', 'Apuntar solo lo seguro', 'Certificados y accesos', 'Correo de facturas', 'Verifactu', 'Cobros', 'Ventas por día', 'Usuarios', 'Avisos', /^Lo que ha hecho /])
-  await expect(indice.getByRole('link', { name: 'Certificados y accesos', exact: true })).toHaveAttribute('aria-current', 'page')
+  await estasEn(page, 'ajustes', 'certificadosAccesos')
+  const nombres = await pantallasDe(page, 'ajustes')
+  // «Ventas por día»: la A es de hostelería, le sale siempre.
+  for (const n of ['Datos de la empresa', 'Socios y cargos', 'Ejercicio', 'Certificados y accesos', 'Usuarios de la empresa', 'Tus impuestos', 'Tablas de IVA y retención', 'Numeración', 'Apuntar solo lo seguro', 'Ajustes de cobros', 'Ventas por día', 'Correo de facturas', 'Avisos', 'Color del programa']) expect(nombres).toContain(n)
+  expect(nombres).not.toContain('Plan contable')
   await expect(page.getByText('Aún no.')).toBeVisible()
-  for (const deDefiniciones of ['Plan contable', 'Tablas generales', 'Numeración']) await expect(indice.getByRole('link', { name: deDefiniciones })).toHaveCount(0)
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: `${DIR}/ajustes-ordenador.png`, fullPage: true })
 })

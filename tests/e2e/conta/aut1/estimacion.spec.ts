@@ -216,7 +216,6 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   })
   expect(await fichaEntera(), 'a 1366, la ficha se ve entera: retención y total sin scroll').toBe(true)
   expect(await aLaVista(), 'a 1366, «Últimas facturas» enseña al menos 4 filas').toBeGreaterThanOrEqual(4)
-  await expect(page.locator('[data-prueba="regimen-barra"]')).toHaveText('Estimación directa simplificada')
   // El PDF se lee: «Ajustado al ancho» por defecto, y el concepto (9 pt) sale a 8 px o más en pantalla.
   await expect(exp.locator('[data-prueba="pdf-zoom"]')).toHaveText('Ajustado al ancho')
   const lienzo = exp.locator('[data-prueba="pdf-factura"] canvas').first()

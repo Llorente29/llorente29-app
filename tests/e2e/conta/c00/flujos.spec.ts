@@ -54,11 +54,11 @@ async function borrarRestos(s: Sesion) {
 }
 
 async function cambiarA(page: Page, nombre: RegExp) {
-  // M01: la empresa va arriba, también en el móvil (y solo ahí: Ajustes ya no
+  // La empresa va arriba, también en el móvil (y solo ahí: Ajustes ya no
   // repite la suya). Un solo botón. S02: en la cabecera (en el móvil, en la fila
   // de debajo); su nombre accesible acaba en «Cambiar de empresa», con la razón
   // social si es otra. E7a: abre «Selección de empresa» (en el móvil, en tarjetas), y ahí se busca y se abre.
-  await expect(page.getByRole('button', { name: /Cambiar de empresa/ })).toHaveCount(1)
+  await expect(page.locator('[data-prueba="cambiar-empresa"]')).toHaveCount(1)
   await elegirEmpresa(page, nombre)
 }
 

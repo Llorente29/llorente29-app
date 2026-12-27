@@ -18,7 +18,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
 import { abierta, botonDeLaCinta, cargada, EMPRESA, GESTORIA, noRueda, NUCLEO } from './comun'
-import { abrirSeleccion, elegirEmpresa, empresaAbierta, ventanaSeleccion, elMarco } from '../empresa'
+import { abrirSeleccion, elegirEmpresa, empresaAbierta, ventanaSeleccion, elMarco, conNombre } from '../empresa'
 
 const DIR = 'docs/conta/capturas/k02'
 
@@ -75,7 +75,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(page.getByRole('tab', { name: 'Inicio', exact: true })).toHaveAttribute('aria-selected', 'true')
     // El logo (K10, #773): una imagen; se comprueba por su nombre.
     await expect(page.getByRole('link', { name: 'Sumied: al inicio' })).toBeVisible()
-    await expect(empresaAbierta(page)).toContainText(EMPRESA)
+    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(EMPRESA))
     await expect(page.getByRole('button', { name: 'Ejercicio 2026. Cambiar de ejercicio' })).toBeVisible()
     await abierta(page, 'Inicio')
     const modulos = page.getByRole('navigation', { name: 'Módulos' })
@@ -94,7 +94,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
 
     // Cambiar de empresa: la de gestoría, como la verá una gestoría. Trae Despacho (arreglo 4) y los datos de la semilla.
     await elegirEnArriba(page, new RegExp(`^${GESTORIA}`))
-    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
     await expect(modulos.getByRole('button', { name: 'Despacho', exact: true })).toBeEnabled({ timeout: 30_000 })
     // A01 (#991): la gestoría es una asesoría, así que también lleva A, Administración (Importación empresa).
     expect(await modulos.locator('.k-modulo:not([disabled])').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')))).toEqual(['Administración', 'Despacho', 'Personal', 'Contabilidad', 'Facturación', 'Impuestos'])
@@ -196,7 +196,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
 
     // Y se vuelve a la general.
     await elegirEnArriba(page, new RegExp(`^${EMPRESA}`))
-    await expect(empresaAbierta(page)).toContainText(EMPRESA, { timeout: 30_000 })
+    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(EMPRESA), { timeout: 30_000 })
 
     expect(errores, 'errores de la página').toEqual([])
   })

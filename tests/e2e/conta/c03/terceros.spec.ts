@@ -20,6 +20,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, entrarComo, pedirSesion, type Sesion, enCarril } from '../sesion'
 import { borrarProveedor, cifInventado, rest } from '../api'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
+import { estasEn, pantallasDe } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c03'
 const CATERING = enCarril('c0300000-0000-4000-8000-000000000011')
@@ -54,18 +55,11 @@ test('lista de clientes y proveedores: papeles, filtros y archivados', async ({ 
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   await page.goto('/conta/clientes-y-proveedores')
-  // S01 · paso 3: Contactos, con sus papeles (Plataformas y Socios, con hostelería: A lo es).
-  // S02: los papeles ya no son pestañas de la cabecera: son las páginas de Contactos, debajo del
-  // apartado en la barra; en el móvil, la barra va en el cajón y hay que abrirlo (al elegir una
-  // página se cierra solo).
+  // Los papeles son pantallas de Facturas en el menú (Plataformas y Socios, con hostelería: A lo es).
   await expect(page.getByRole('heading', { level: 1, name: 'Contactos' })).toHaveCount(1)
-  const papeles = page.getByRole('navigation', { name: 'Menú de contabilidad' }).getByRole('list', { name: 'Páginas de Contactos' })
-  const abrirMenu = async () => { if (lado(page) === 'movil') await page.getByRole('button', { name: 'Abrir el menú' }).click() }
-  await abrirMenu()
-  // Por su nombre (.s-barra-nombre): «Todos» puede llevar al lado su contador, que no es parte del nombre.
-  await expect(papeles.locator('.s-barra-nombre')).toHaveText(['Todos', 'Clientes', 'Proveedores', 'Plataformas', 'Socios de marca'])
-  await expect(papeles.getByRole('link', { name: 'Todos', exact: true })).toHaveAttribute('aria-current', 'page')
-  if (lado(page) === 'movil') await page.getByRole('button', { name: 'Cerrar el menú' }).click()
+  await estasEn(page, 'facturas', 'terceros')
+  const papeles = await pantallasDe(page, 'facturas')
+  for (const n of ['Clientes y proveedores', 'Plataformas', 'Socios de marca']) expect(papeles).toContain(n)
   const plataforma = page.getByRole('link', { name: /Plataforma Norte/ })
   await expect(plataforma).toBeVisible()
   await expect(page.getByRole('link', { name: /Marcas del Sur/ })).toBeVisible()

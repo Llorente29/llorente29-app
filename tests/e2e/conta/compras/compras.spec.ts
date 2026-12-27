@@ -21,7 +21,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo, enCarril } from '../sesion'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
-import { barraAbiertaSiPlegada } from '../barra'
+import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/compras'
 const VERDURAS = enCarril('c0c00000-0000-4000-8000-000000000001')
@@ -62,24 +62,8 @@ test('Compras: lo que hay que mirar, lo que espera factura y las liquidaciones',
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   await page.goto('/conta/compras')
-  // S02: «Por revisar» es ahora «Recepciones del local», con su h1 a la vista y
-  // sus migas: cuelga de Facturas recibidas, que es de donde salen esas facturas.
   await expect(page.getByRole('heading', { level: 1, name: 'Recepciones del local' })).toHaveCount(1)
-  const migas = page.getByRole('navigation', { name: 'Estás en' })
-  await expect(migas.getByRole('link', { name: 'Compras y gastos' })).toBeVisible()
-  await expect(migas.getByRole('link', { name: 'Facturas recibidas' })).toBeVisible()
-  await expect(migas.locator('[aria-current="page"]')).toHaveText('Recepciones del local')
-  // S02: las pestañas de la cabecera ya no existen: las páginas del apartado
-  // salen debajo de él, en la barra (en el móvil, en el cajón), y la marcada es
-  // Facturas recibidas, de la que cuelga esta pantalla.
-  if (lado(page) === 'movil') await page.getByRole('button', { name: 'Abrir el menú' }).click()
-  else await barraAbiertaSiPlegada(page)
-  await expect(page.getByRole('navigation', { name: 'Menú de contabilidad' }).getByRole('list', { name: 'Páginas de Compras y gastos' })
-    .getByRole('link', { name: 'Facturas recibidas' })).toHaveAttribute('aria-current', 'page')
-  if (lado(page) === 'movil') {
-    await page.getByRole('button', { name: 'Cerrar el menú' }).click()
-    await expect(page.getByRole('dialog', { name: 'Menú' })).toHaveCount(0)
-  }
+  await estasEn(page, 'facturas', 'recepciones')
   await expect(page.getByRole('heading', { name: 'Qué tienes que mirar' })).toBeVisible()
   // Una fila por decisión. Lo que le falta a la ficha, todo junto:
   const ficha = page.locator('.cxc-cosa', { hasText: /^A Verduras del Huerto Prueba, S\.L\. le faltan/ })
@@ -111,26 +95,6 @@ test('Compras: lo que hay que mirar, lo que espera factura y las liquidaciones',
   await expect(buscar.getByRole('option', { name: /Carnes Prueba del Valle/ })).toBeVisible()
   await buscar.getByRole('button', { name: 'Cancelar' }).click()
   await expect(buscar).toBeHidden()
-  // S01: lo que hay por mirar de todos los productos va debajo de Inicio («N por
-  // revisar»), y la cuenta de Compras está dentro (en ordenador; en el móvil el
-  // menú va abajo). El número no cambia el nombre del enlace: va como su descripción.
-  if (lado(page) === 'ordenador') {
-    const filas = await page.locator('.cxc-mirar > .cxc-cosa').count()
-    const menu = page.getByRole('navigation', { name: 'Menú de contabilidad' })
-    // S02: el apartado dice «estás dentro» ('true') cuando estás en una de sus páginas.
-    await expect(menu.getByRole('link', { name: 'Compras y gastos', exact: true })).toHaveAttribute('aria-current', 'true')
-    if (filas > 0) {
-      // S02: el logo de arriba también se llama «Inicio»: se coge el apartado.
-      const inicio = menu.locator('a.s-barra-item').filter({ has: page.locator('.s-barra-nombre', { hasText: /^Inicio$/ }) })
-      await expect(inicio).toHaveAccessibleDescription(/^\d+ por revisar$/)
-      const total = Number((await inicio.locator('.s-barra-chip').textContent())!.trim())
-      expect(total).toBeGreaterThanOrEqual(filas)
-    }
-    // Ventas ya no está: la sustituye Facturación (S01). S02 · PR 2: Facturación ya
-    // tiene pantalla (Facturas emitidas) y sale, entre Contabilidad y Compras y gastos.
-    // S02: «Favoritos» también es un .s-barra-item, pero es un botón: se cuentan los apartados (enlaces).
-    await expect(menu.locator('a.s-barra-item .s-barra-nombre')).toHaveText(['Inicio', 'Contabilidad', 'Ventas', 'Compras y gastos', 'Bancos', 'Contactos', 'Ajustes'])
-  }
   // S01c (#396): «Qué está esperando factura» es una lista, albarán a albarán, ya no una tabla.
   await expect(page.getByRole('list', { name: 'Qué está esperando factura' }).getByText(/Carnes Prueba del Valle, S\.L\./).first()).toBeVisible()
   await expect(page.getByText('Ha llegado: falta mirarla y confirmarla.')).toBeVisible()

@@ -17,6 +17,7 @@ import { CUENTA_A, entrarComo } from '../sesion'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
 import { crearBancos, emparejar, leerYCuadrar } from '@/modules/conta/services/bancosNucleo'
 import { BANCOS_B01, EMPRESA_A, FICHERO, baseDeA, conLimpieza } from './datos'
+import { estasEn, pantallasDe, irPorElMenu } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/b01/pantallas'
 const NORTE = BANCOS_B01[0]
@@ -96,16 +97,12 @@ test.describe('B01 · Bancos, las pantallas', () => {
       // el nombre de la página («Movimientos»), no el del apartado.
       const encabezado = page.locator('header.s-encabezado')
       await expect(page.getByRole('heading', { level: 1, name: 'Movimientos' })).toBeVisible()
-      // S02: las pestañas de la cabecera ya no existen; las páginas de Bancos salen debajo del
-      // apartado, en la barra, todas a la vista y en el orden del mapa. PR 2: «Cierre del mes» ya
-      // no es de Bancos (vive en Contabilidad › Cierre y Registro › Cerrar el mes).
-      const paginas = page.getByRole('navigation', { name: 'Menú de contabilidad' }).getByRole('list', { name: 'Páginas de Bancos' })
-      await expect(paginas.getByRole('link')).toHaveText(['Movimientos', 'Préstamos y aplazamientos', 'Cuentas y extractos', 'Reglas'])
-      for (const l of await paginas.getByRole('link').all()) await expect(l).toBeVisible()
+      await estasEn(page, 'bancos', 'casar')
+      const enBancos = await pantallasDe(page, 'bancos')
+      for (const n of ['Casar movimientos', 'Préstamos', 'Cuentas y conexión', 'Reglas del banco']) expect(enBancos).toContain(n)
       // El mes, en el botón del periodo de la cabecera (S02: «Octubre 2026», el formato de todas).
       await expect(page.locator('.s-cab-periodo').getByRole('combobox', { name: 'Mes' })).toHaveValue('2026-10')
       await expect(page.locator('.s-cab-periodo').getByRole('combobox', { name: 'Mes' }).locator('option:checked')).toHaveText('Octubre 2026')
-      await expect(paginas.getByRole('link', { name: 'Movimientos' })).toHaveAttribute('aria-current', 'page')
       // S02 · PR 2: las acciones, en el encabezado (bancos/acciones.ts). «Tus bancos» es un selector
       // (solo en Movimientos, la única página de UN banco); «Subir extracto», el principal; «Reglas»
       // y «Lo que he hecho», los dos blancos. «Casados solos» no sale aquí: en Movimientos es una
@@ -146,9 +143,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
       for (const c of ['Según el banco', 'En contabilidad', 'Te falta por casar']) await expect(page.locator('.cxb-cifra-etiqueta', { hasText: c })).toBeVisible()
       await expect(page.getByText(/· tarjeta de Ana Prueba \(···0937\)/)).toBeVisible()
       await expect(page.getByText(/Tarjeta de Ana \(···0937\)|pídele el ticket a Ana/).first()).toBeVisible()
-      // Las migas, sin caracteres raros; un solo botón principal por fila; y la banda del agente.
-      // S02 · PR 2: las migas son las del encabezado (Bancos › Movimientos); el banco y el mes, en su frase.
-      await expect(encabezado.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Bancos', 'Movimientos'])
+      // Un solo botón principal por fila; y la banda del agente. El banco y el mes, en su frase.
       await expect(encabezado.locator('.s-frase-pagina')).toHaveText('Banco B01 · Norte ···0011, octubre: lo que trae el banco, para casarlo con contabilidad.')
       await expect(page.locator('.cxn-fila', { hasText: 'Comision mantenimiento' }).getByRole('button', { name: 'Sí', exact: true })).toHaveClass('cx-boton')
       await expect(page.locator('.cxn-fila', { hasText: 'Transferencia recibida' }).getByRole('button', { name: 'Decirlo yo' })).toHaveClass('cx-boton')
@@ -182,8 +177,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
       await capturar(page, 'tarjeta-desconocida')
 
       // Reglas.
-      // S02: la página Reglas, en la barra (no el botón blanco «Reglas» del encabezado, que lleva su número).
-      await paginas.getByRole('link', { name: 'Reglas' }).click()
+      await irPorElMenu(page, 'bancos', 'reglas')
       // S02 · PR 2: el título es el h1 del encabezado. Una página no se ofrece a sí misma (sin el
       // blanco «Reglas»), y el selector de bancos y el mes solo salen donde se leen (Movimientos).
       await expect(page.getByRole('heading', { name: 'Reglas', level: 1 })).toBeVisible()

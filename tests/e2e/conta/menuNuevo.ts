@@ -41,3 +41,18 @@ export async function cerrarElMenu(page: Page): Promise<void> {
   await page.keyboard.press('Escape')
   await expect(page.locator('[data-prueba^="menu-panel-"]')).toHaveCount(0)
 }
+
+/** Dónde estás, según el menú: el área de la izquierda marcada y, en su desplegable, la pantalla. */
+export async function estasEn(page: Page, area: string, pantalla: string): Promise<void> {
+  const panel = await abrirArea(page, area)
+  await expect(page.locator(`[data-prueba="menu-${area}"]`)).toHaveAttribute('aria-current', 'page')
+  await expect(panel.locator(`[data-prueba="menu-ir-${pantalla}"]`)).toHaveAttribute('aria-current', 'page')
+  await cerrarElMenu(page)
+}
+
+/** Las pantallas de un área, por su nombre y en su orden, tal como salen en el desplegable. */
+export async function pantallasDe(page: Page, area: string): Promise<string[]> {
+  const nombres = await (await abrirArea(page, area)).locator('[data-prueba^="menu-ir-"]').allInnerTexts()
+  await cerrarElMenu(page)
+  return nombres.map((x) => x.trim())
+}

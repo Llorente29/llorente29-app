@@ -29,6 +29,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, HERMANOS_RUIZ, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
+import { estasEn } from '../menuNuevo'
 
 const PDF_PRUEBA = 'tests/e2e/conta/s01d/factura-prueba-s01d.pdf'
 const NOMBRE_PDF = 'factura-prueba-s01d.pdf'
@@ -145,7 +146,7 @@ test('S01d · recibida a mano (cuenta A): sin base ni local no guarda; con base 
     await page.goto('/conta/libros/diario/recibidas?nueva=a-mano')
     await expect(page).toHaveURL(/\/conta\/documentos\/nueva$/, { timeout: 30_000 })
     await expect(page.getByRole('heading', { level: 1, name: 'Nueva recibida a mano' })).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Compras y gastos', 'Facturas recibidas', 'Nueva recibida a mano'])
+    await estasEn(page, 'facturas', 'recibidaAMano')
     // El proveedor: Hermanos Ruiz, de la semilla; si no saliera, el primero de la lista.
     const proveedor = page.getByLabel('Proveedor', { exact: true })
     const valores = await proveedor.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value))
