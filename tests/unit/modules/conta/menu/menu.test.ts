@@ -200,6 +200,15 @@ describe('Menú nuevo · los detalles', () => {
     expect(faltanEn(conta, base)).toContain('Amortizar')
     expect(faltanEn(conta, { ...base, estimacion: true })).not.toContain('Amortizar')
   })
+  it('AUT2 · una sola «Facturas recibidas»: la del libro si lleva libros, la de los asientos si lleva plan general', () => {
+    const recibidas = (ctx: Contexto) => todasLasQueSalen(areasQueSalen(ctx)).map((x) => x.pantalla).filter((x) => /recibidas/i.test(x.nombre) && !/importar|pedir/i.test(x.nombre)).map((x) => x.id)
+    expect(recibidas({ ...base, estimacion: true })).toEqual(['estRecibidas'])
+    expect(recibidas(base)).toContain('recibidas')
+    expect(recibidas(base)).not.toContain('estRecibidas')
+    const una = todasLasQueSalen(areasQueSalen({ ...base, estimacion: true })).map((x) => x.pantalla).find((x) => x.id === 'estRecibidas')
+    expect(una?.nombre).toBe('Facturas recibidas')
+    expect(una?.cuenta).toEqual(['recibidas', 'aclarar'])
+  })
   it('las letras de la empresa', () => {
     expect(['Talleres Ficticio, S.L.', 'Ñandú', '', null].map(letrasDeEmpresa)).toEqual(['TF', 'Ñ', '·', '·'])
   })

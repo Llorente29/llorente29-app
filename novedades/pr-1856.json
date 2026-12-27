@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1856-1",
+  "pr": 1856,
+  "fecha": "2026-12-27T08:26:17Z",
+  "producto": "sumied",
+  "apartado": "Clientes y proveedores",
+  "frase": "«Ficha completa», con sus contactos, documentos e historial, y para archivar o unir dos fichas.",
+  "ruta": null
+ },
+ {
+  "id": "1856-2",
+  "pr": 1856,
+  "fecha": "2026-12-27T08:26:17Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas",
+  "frase": "el justificante del pago se descarga o se manda desde la ficha.",
+  "ruta": null
+ }
+]

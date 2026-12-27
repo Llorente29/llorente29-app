@@ -100,6 +100,12 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='obs'] > span:first-child { top: 14px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd > .kr-hd-der { position: absolute; right: var(--krp-d); top: 6px; padding: 0; font-size: 11.5px; color: var(--pl-gris); }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd > .kr-hd-der[data-ambar='si'] { color: var(--pl-ambar); }
+/* Lo que queda por pagar y el ⊕ de otro pago, en la línea de los rótulos: donde irían «Nombre» y «Concepto», que se leen solos. */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der { left: calc(var(--krp-g) + 128px); right: auto; align-items: center; height: 16px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der > span { line-height: 16px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der svg { width: 16px; height: 16px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo:has(.kr-hd[data-k='pago'] > .kr-hd-der) .kr-c[data-sitio='p1-n'] > .kr-rot,
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo:has(.kr-hd[data-k='pago'] > .kr-hd-der) .kr-c[data-sitio='p1-6'] > .kr-rot { visibility: hidden; }
 
 /* ── Una casilla: 26 px, el rótulo encima en gris, la lupa dentro a la derecha ───────────────────────────────────────── */
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c { height: var(--krp-c); }
@@ -256,8 +262,8 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-7'] { right: calc(var(--krp-d) + 160px); left: auto; width: 92px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-s1'] { right: calc(var(--krp-d) + 64px); left: auto; width: 54px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-3'] { right: var(--krp-d); left: auto; width: 58px; }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-botones { left: calc(100% + 4px); top: 1px; }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-botones .kr-boton { width: 20px; height: 24px; border: 1px solid var(--pl-linea); border-radius: 4px; background: #fff; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-botones { left: calc(100% + 2px); top: 1px; gap: 1px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-pago-botones .kr-boton { width: 18px; min-width: 0; padding: 0; height: 24px; border: 1px solid var(--pl-linea); border-radius: 4px; background: #fff; }
 
 /* ── OBSERVACIONES, de todo el ancho ──────────────────────────────────────────────────────────────────────────────── */
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='obs-1'] { top: var(--krp-obs); left: var(--krp-g); right: var(--krp-d); width: auto; }
@@ -327,10 +333,10 @@
   :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-5'] { left: calc(var(--krp-g) + 344px); width: 60px; }
   :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-6'] { left: calc(var(--krp-g) + 408px); width: 100px; }
   :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-4'] { width: 112px; }
-  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-n'] { left: calc(var(--krp-g) + 118px); width: calc((100% - var(--krp-g) - var(--krp-d) - 118px - 317px) * .5); }
-  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-6'] { left: calc(var(--krp-g) + 124px + (100% - var(--krp-g) - var(--krp-d) - 118px - 317px) * .5); right: calc(var(--krp-d) + 311px); }
-  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-5'] { right: calc(var(--krp-d) + 215px); width: 90px; }
-  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-7'] { right: calc(var(--krp-d) + 126px); width: 84px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-n'] { left: calc(var(--krp-g) + 118px); width: calc((100% - var(--krp-g) - var(--krp-d) - 118px - 335px) * .5); }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-6'] { left: calc(var(--krp-g) + 124px + (100% - var(--krp-g) - var(--krp-d) - 118px - 335px) * .5); right: calc(var(--krp-d) + 329px); }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-5'] { right: calc(var(--krp-d) + 233px); width: 90px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-7'] { right: calc(var(--krp-d) + 144px); width: 84px; }
   :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-s1'] { right: calc(var(--krp-d) + 54px); width: 48px; }
   :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-3'] { width: 48px; }
 }

@@ -49,3 +49,6 @@
 .ft-suma { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 600; }
 .ft-hoja-mayor { width: 10px; height: 13px; border-radius: 1px; background: #f2b632; display: inline-block; }
 .ft-barra-facturas { margin-left: 8px; }
+
+/* De la ficha completa a la de contabilidad. */
+.ft-volver { display: inline-block; margin-bottom: 8px; font-size: 13px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }

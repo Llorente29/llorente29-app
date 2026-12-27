@@ -33,16 +33,16 @@
 // reparte la base en proporción, y el total de la factura no cambia. Como en ERP10, cinco grupos como mucho. En la lista,
 // una factura repartida dice «Varios grupos» y, al pasar el ratón, cada grupo con su importe.
 
-import { useMemo, useState, type ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CheckSquare, ChevronLeft, ChevronRight, Download, FilePlus2, Save, Undo2, UserRoundPlus, X } from 'lucide-react'
-import { rutaConta, CONTA } from '@/config/navegacion'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { CheckSquare, ChevronLeft, ChevronRight, Download, FilePlus2, Save, Undo2, Upload, UserRoundPlus, X } from 'lucide-react'
+import { rutaConta, rutaRecibidaAMano, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { urlDelPdf } from '@/modules/conta/services/ventasService'
 import { getReceiptFileUrl } from '@/modules/supply/services/goodsReceiptService'
 import {
-  guardarFactura, guardarVarias, importeParaLaBase, leerCargosBanco, leerEmitidas, leerExtrasEmitidas, leerGruposPuestos, leerNoFacturas, leerRecibidas, quitarDeLosLibros, quitarVarias,
+  contarPapelesSueltos, guardarFactura, guardarVarias, importeParaLaBase, leerCargosBanco, leerEmitidas, leerExtrasEmitidas, leerGruposPuestos, leerNoFacturas, leerRecibidas, quitarDeLosLibros, quitarVarias,
   type CobroAGuardar, type ExtraEmitida, type LineaAGuardar, type NoFactura,
 } from '@/modules/conta/services/estimacionService'
 import { guardarProrrataRecibida, leerProrrataDelAnio } from '@/modules/conta/services/prorrataService'
@@ -61,6 +61,9 @@ import { EsperaDeLaFactura } from '@/modules/conta/documentos/EsperaDeLaFactura'
 import { faltaContestarIva } from '@/modules/conta/lib/esperaFactura'
 import { ivaDudosoDe } from '@/modules/conta/services/esperaFacturaService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
+import { subirFacturas } from '@/modules/conta/services/documentosService'
+import { anioDe, desdeDeLasRecibidas, rutaCorregirRecibida, rutaPapelesSueltos, type LlegadaAlLibro } from './unaSolaPantalla'
 import './estimacion.css'
 
 type Estado = 'propuesta' | 'guardada'
@@ -103,14 +106,29 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const emitidas = tipo === 'ingresos'
   const documento = emitidas ? 'emitida' : 'recibida'
   const titulo = emitidas ? 'Introducción de facturas expedidas' : 'Introducción de facturas recibidas'
-  const anio = hoyTrimestre(hoyEnMadrid()).anio
+  const [consulta] = useSearchParams()
+  // AUT2 · Se llega también desde Hoy, el buscador o un enlace de antes: con su factura, su año o «lo que falta por guardar» ya puestos.
+  const { key: llegadaDeAhora, state: alLlegar } = useLocation()
+  const llega = alLlegar as LlegadaAlLibro | null
+  const avisoDeAntes = llega?.aviso ?? null
+  const anioDeHoy = hoyTrimestre(hoyEnMadrid()).anio
+  const anio = emitidas ? anioDeHoy : anioDe(consulta, anioDeHoy)
   const [vuelta, setVuelta] = useState(0)
-  const [elegida, setElegida] = useState<string | null>(null)
-  const [pestana, setPestana] = useState<'todas' | 'propuestas'>('todas')
+  const [elegida, setElegida] = useState<string | null>(emitidas ? null : consulta.get('factura'))
+  const [pestana, setPestana] = useState<'todas' | 'propuestas'>(!emitidas && consulta.get('ver') === 'propuestas' ? 'propuestas' : 'todas')
   const [deTercero, setDeTercero] = useState<string | null>(null)
   const [edicion, setEdicion] = useState<{ id: string; lineas: LineaAGuardar[]; actividad: string; cobro: CobroAGuardar } | null>(null)
   const [guardando, setGuardando] = useState(false)
-  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string; deshacer?: string[] } | null>(null)
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string; deshacer?: string[] } | null>(avisoDeAntes ? { tono: 'ok', texto: avisoDeAntes } : null)
+  // AUT2 · Ya abierta y se llega otra vez desde fuera (se corrigió una factura, o el buscador lleva a otra): abre lo que pide y se relee.
+  const [llegada, setLlegada] = useState(llegadaDeAhora)
+  if (llegada !== llegadaDeAhora) {
+    setLlegada(llegadaDeAhora)
+    if (!emitidas && (llega?.abrir || llega?.aviso)) {
+      setElegida(consulta.get('factura')); setPestana(consulta.get('ver') === 'propuestas' ? 'propuestas' : 'todas'); setDeTercero(null)
+      setEdicion(null); setAviso(avisoDeAntes ? { tono: 'ok', texto: avisoDeAntes } : null); setVuelta((v) => v + 1)
+    }
+  }
   // AUT1b · Trabajo en bloque en «Últimas facturas» (como el banco: nada uno a uno): las marcadas, y el resumen antes de guardar.
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [confirmando, setConfirmando] = useState(false)
@@ -119,25 +137,29 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const [conRecargo, setConRecargo] = useState(false)
   // REC1 · «Traer de ERP10»: primero lo que entraría (ensayo), después traer.
   // Con «?traer=1» (el botón «Traer de ERP10» de Importaciones) la ventana sale ya abierta.
-  const [consulta] = useSearchParams()
+  // AUT2 · «Subir factura», aquí mismo.
+  const ficheros = useRef<HTMLInputElement>(null)
+  const [subiendo, setSubiendo] = useState<{ i: number; de: number } | null>(null)
   const [traer, setTraer] = useState<{ fase: 'pedir' | 'mirando' | 'visto' | 'trayendo'; res?: TraidoDeErp10; error?: string } | null>(consulta.get('traer') === '1' ? { fase: 'pedir' } : null)
 
   // Las facturas del año, las guardadas y lo que Sumied sabe de cada una (las emitidas: su cobro, su vencimiento, su PDF).
   const r = useLeer(e.accountId && e.companyId ? async () => {
     const a = e.accountId!, c = e.companyId!
-    const desde = `${anio - 1}-12-01`, hasta = `${anio}-12-31`
+    const desde = emitidas ? `${anio - 1}-12-01` : desdeDeLasRecibidas(anio, hoyEnMadrid()), hasta = `${anio}-12-31`
     // Lo guardado, solo de las facturas del periodo (por sus ids): sin ellos leía las 21.117 emitidas de ERP10 desde 2018 de
     // una autónoma y la base cortaba la lectura (18/12: «Leyendo las facturas…» sin fin).
     const facturasDelPeriodo = emitidas ? leerEmitidas(a, c, desde, hasta) : leerRecibidas(a, c, desde, hasta)
-    const [facturas, puestos, noFacturas, cargos] = await Promise.all([
+    const [facturas, puestos, noFacturas, cargos, papeles] = await Promise.all([
       facturasDelPeriodo,
       facturasDelPeriodo.then((fs) => leerGruposPuestos(a, c, documento, fs.map((x) => x.id))),
       emitidas ? Promise.resolve([] as NoFactura[]) : leerNoFacturas(a, c),
       // REC1 · Los cargos del banco del año (y los días de después en que se puede pagar una factura de diciembre).
       emitidas ? Promise.resolve([] as CargoBanco[]) : leerCargosBanco(a, c, desde, `${anio + 1}-03-01`),
+      // AUT2 · Lo que llegó y aún no es una factura. Es un aviso: si no se puede contar, la pantalla sale igual.
+      emitidas ? Promise.resolve(0) : contarPapelesSueltos(a, c).catch(() => 0),
     ])
     const extras = emitidas ? await leerExtrasEmitidas(a, c, facturas.map((f) => f.id)) : new Map<string, ExtraEmitida>()
-    return { facturas, puestos, extras, noFacturas, cargos }
+    return { facturas, puestos, extras, noFacturas, cargos, papeles }
   } : null, `${e.companyId}:facturas:${tipo}:${anio}:${vuelta}`)
 
   const todas = useMemo(() => [...(r.datos?.facturas ?? [])].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.numero.localeCompare(a.numero, 'es', { numeric: true })), [r.datos])
@@ -308,6 +330,22 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   }
   const hayFicha = emitidas ? !!extra?.partyId : !!f?.recibida?.proveedorId
 
+  /** AUT2 · Se vuelve a leer, y con ello la cuenta del menú: lo guardado deja de esperar. */
+  const releer = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
+  async function subir(elegidos: FileList | null) {
+    const fs = elegidos ? [...elegidos] : []
+    if (!fs.length || !e.accountId || !e.companyId) return
+    setAviso(null); setSubiendo({ i: 0, de: fs.length })
+    try {
+      const hechas = await subirFacturas(e.accountId, e.companyId, fs, userName ?? null, (k) => setSubiendo({ i: k, de: fs.length }))
+      setAviso({ tono: hechas.every((x) => x.bien) ? 'ok' : 'mal', texto: hechas.map((x) => x.texto).join(' ') })
+      const primera = hechas.find((x) => x.factura)?.factura
+      if (primera) setElegida(primera)
+      releer()
+    } catch (err) {
+      setAviso({ tono: 'mal', texto: `No se ha subido: ${err instanceof Error ? err.message : String(err)}` })
+    } finally { setSubiendo(null); if (ficheros.current) ficheros.current.value = '' }
+  }
   async function guardar() {
     if (!f || !e.companyId || !grupo) return
     if (preguntaIva) { setAviso({ tono: 'mal', texto: 'Di antes si su IVA se deduce: te lo pregunto arriba. No he guardado nada.' }); return }
@@ -315,7 +353,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     try {
       const x = await guardarFactura(e.companyId, documento, f.id, lineas, actividadId || null, cobro)
       setAviso({ tono: 'ok', texto: x.texto })
-      setEdicion(null); setElegida(f.id); setVuelta((v) => v + 1)
+      setEdicion(null); setElegida(f.id); releer()
     } catch (err) {
       setAviso({ tono: 'mal', texto: `No se ha guardado: ${err instanceof Error ? err.message : String(err)}` })
     } finally { setGuardando(false) }
@@ -326,7 +364,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     setGuardando(true); setAviso(null)
     try {
       const texto = await quitarDeLosLibros(e.companyId, documento, f.id)
-      setAviso({ tono: 'ok', texto }); setEdicion(null); setVuelta((v) => v + 1)
+      setAviso({ tono: 'ok', texto }); setEdicion(null); releer()
     } catch (err) {
       setAviso({ tono: 'mal', texto: `No se ha quitado: ${err instanceof Error ? err.message : String(err)}` })
     } finally { setGuardando(false) }
@@ -350,7 +388,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     try {
       const x = await guardarVarias(e.companyId, documento, lasMarcadas.map((y) => ({ id: y.id, grupo: grupoPropuesto(y) ?? '', actividad: resoluciones.get(y.id)?.actividadId ?? null, cobro: cobroSabido(y).c })))
       setAviso({ tono: 'ok', texto: x.texto, deshacer: x.ids })
-      setMarcadas(new Set()); setConfirmando(false); setVuelta((v) => v + 1)
+      setMarcadas(new Set()); setConfirmando(false); releer()
     } catch (err) {
       setAviso({ tono: 'mal', texto: `No se ha guardado ninguna: ${err instanceof Error ? err.message : String(err)}` })
     } finally { setGuardando(false) }
@@ -360,7 +398,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     setGuardando(true)
     try {
       const texto = await quitarVarias(e.companyId, documento, ids)
-      setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1)
+      setAviso({ tono: 'ok', texto }); releer()
     } catch (err) {
       setAviso({ tono: 'mal', texto: `No se ha deshecho: ${err instanceof Error ? err.message : String(err)}` })
     } finally { setGuardando(false) }
@@ -395,16 +433,20 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
       : <>desde la factura <b>{f.numero || 'sin número'}</b> {f.recibida?.aprobada ? `aprobada en Compras el ${fechaEs(f.recibida.aprobada)}` : 'que está en Compras'}.{propuesto.deProveedor ? ' Grupo: el de sus últimas facturas.' : ''}</>) : null
   const pareceF = f && !emitidas ? pareceFactura(f) : { si: true, porque: null }
 
+  const noFacturas = r.datos?.noFacturas ?? []
+  const papeles = r.datos?.papeles ?? 0
+  const sueltos = noFacturas.length + papeles
+
   return (
     <div className="au au-in" data-llena="si" data-prueba={`facturas-${tipo}`}>
       <header className="au-cab au-in-cab">
         <h1>{titulo}</h1>
         <span className="au-sepv" />
         <button type="button" className="au-ib" title="Guardar" aria-label="Guardar la factura" onClick={() => void guardar()} disabled={!listo}><Save aria-hidden /></button>
-        <button type="button" className="au-ib" title={emitidas ? (puesto ? 'Quitar la corrección: vuelve al grupo y la actividad de su serie' : 'Una factura emitida se anula en Facturación, no aquí') : puesto ? 'Borrar: quitarla de los libros (vuelve a propuesta)' : 'Una factura recibida se descarta en Compras, no aquí'}
+        <button type="button" className="au-ib" title={emitidas ? (puesto ? 'Quitar la corrección: vuelve al grupo y la actividad de su serie' : 'Una factura emitida se anula en Facturación, no aquí') : puesto ? 'Borrar: quitarla de los libros (vuelve a propuesta)' : 'Una propuesta que no es una factura se descarta en «Corregir los datos»'}
           aria-label="Borrar" onClick={() => void borrar()} disabled={!puesto || guardando || deErp10}><X aria-hidden /></button>
-        <button type="button" className="au-ib" title={emitidas ? 'Nueva: las facturas se emiten en Facturación' : 'Nueva: sube el PDF en Documentos y llega aquí como propuesta'} aria-label="Nueva"
-          onClick={() => navegar(rutaConta(emitidas ? CONTA.rutas.nuevaFacturaVenta : 'documentos'))}><FilePlus2 aria-hidden /></button>
+        <button type="button" className="au-ib" title={emitidas ? 'Nueva: las facturas se emiten en Facturación' : 'Nueva: escribir una factura recibida a mano, sin PDF'} aria-label="Nueva"
+          onClick={() => navegar(emitidas ? rutaConta(CONTA.rutas.nuevaFacturaVenta) : rutaRecibidaAMano())}><FilePlus2 aria-hidden /></button>
         <span className="au-sepv" />
         <button type="button" className="au-ib" title="Anterior" aria-label="Anterior" disabled={i <= 0} onClick={() => ir(-1)}><ChevronLeft aria-hidden /></button>
         <button type="button" className="au-ib" title="Siguiente" aria-label="Siguiente" disabled={i < 0 || i >= lista.length - 1} onClick={() => ir(1)}><ChevronRight aria-hidden /></button>
@@ -412,6 +454,12 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
         <button type="button" className="au-hb" disabled={!hayFicha} title={hayFicha ? undefined : `Esta factura no tiene ficha de ${tercero.toLowerCase()} en Sumied`} onClick={fichaTercero}>
           <UserRoundPlus aria-hidden /> Ficha {tercero.toLowerCase()}
         </button>
+        {!emitidas && <>
+          <input ref={ficheros} type="file" multiple hidden accept="application/pdf,image/jpeg,image/png,image/webp" aria-label="Elegir facturas para subir" data-prueba="subir-ficheros"
+            onChange={(x) => void subir(x.target.files)} />
+          <button type="button" className="au-hb" disabled={!!subiendo} title="Subir el PDF o la foto de una o varias facturas: Sumied las lee y quedan propuestas aquí"
+            onClick={() => ficheros.current?.click()}><Upload aria-hidden /> {subiendo ? `Leyendo ${subiendo.i + 1} de ${subiendo.de}…` : 'Subir factura'}</button>
+        </>}
         {!emitidas && (
           <button type="button" className="au-hb" disabled={!!traer && traer.fase !== 'pedir'} title="Traer las facturas recibidas y los otros gastos que ya están en el ERP10 del despacho"
             onClick={() => setTraer({ fase: 'pedir' })}><Download aria-hidden /> Traer de ERP10</button>
@@ -426,7 +474,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
               </div>
             )}
             {r.error && <div className="au-caja" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{r.error}</div></div>}
-            {!f && r.datos && <div className="au-caja" data-tono="info"><span className="au-ic">i</span><div>Sin facturas {emitidas ? 'expedidas' : 'recibidas'} en {anio}. {emitidas ? 'Las facturas se emiten en Facturación y llegan aquí como propuesta.' : 'Sube los PDF en Documentos y llegan aquí como propuesta, con lo leído ya puesto; lo que ya está en el ERP10 del despacho, con «Traer de ERP10».'}</div></div>}
+            {!f && r.datos && <div className="au-caja" data-tono="info"><span className="au-ic">i</span><div>Sin facturas {emitidas ? 'expedidas' : 'recibidas'} en {anio}. {emitidas ? 'Las facturas se emiten en Facturación y llegan aquí como propuesta.' : 'Sube los PDF con «Subir factura» y quedan aquí como propuesta, con lo leído ya puesto; lo que ya está en el ERP10 del despacho, con «Traer de ERP10».'}</div></div>}
             {f && emitidas && (
               <div className="au-caja au-emitida" data-tono="info" data-prueba="aviso-emitida"><span className="au-ic">i</span>
                 <div>Emitida en Facturación el {fechaEs(extra?.emitidaEl?.slice(0, 10) ?? f.fecha)} · entra sola en el libro de ingresos{puesto ? <>, corregida{puesto.quien ? ` por ${puesto.quien}` : ''}{puesto.cuando ? ` el ${fechaEs(puesto.cuando.slice(0, 10))}` : ''}</> : null}{resolucion?.actividadId ? <>, en la actividad {[numAct(actPropuesta(f)), actPropuesta(f)?.descripcion].filter((x) => x != null && x !== '').join(' · ')} ({resolucion.porque})</> : null}.{' '}
@@ -439,7 +487,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                 <div><b>Propuesta por Sumied</b> {deDonde} Hasta <b>Guardar</b> no entra en los libros.{' '}
                   {emitidas
                     ? <button type="button" className="au-enlace" onClick={() => navegar(rutaConta(CONTA.rutas.facturaVenta.replace(':facturaId', f.id)))}>Ver en Facturación</button>
-                    : <button type="button" className="au-enlace" onClick={() => navegar(rutaConta('documentos'))}>{f.recibida?.origen === 'pdf' ? 'Ver en Documentos' : 'Ver en Compras'}</button>}</div>
+                    : <button type="button" className="au-enlace" onClick={() => navegar(rutaCorregirRecibida(f.id))}>Corregir los datos</button>}</div>
                 <div className="au-propuesta-botones">
                   <button type="button" className="au-hb" data-tipo="pri" onClick={() => void guardar()} disabled={!listo}><Save aria-hidden /> {guardando ? 'Guardando…' : 'Guardar'}</button>
                 </div>
@@ -456,12 +504,12 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
             )}
             {f && prop && !pareceF.si && (
               <div className="au-caja" data-tono="rev" data-prueba="aviso-no-factura"><span className="au-ic">?</span>
-                <div><b>¿Es una factura?</b> Sumied la ha leído del PDF, pero {pareceF.porque}. Si es un extracto de la tarjeta, un recibo del banco o un justificante (el de la cuota de autónomos, por ejemplo), no es un gasto con factura: márcalo «No es factura» en Documentos; la cuota de autónomos se apunta en «Otros gastos».{' '}
-                  <button type="button" className="au-enlace" onClick={() => navegar(rutaConta('documentos'))}>Ver en Documentos</button></div>
+                <div><b>¿Es una factura?</b> Sumied la ha leído del PDF, pero {pareceF.porque}. Si es un extracto de la tarjeta, un recibo del banco o un justificante (el de la cuota de autónomos, por ejemplo), no es un gasto con factura: márcalo «No es una factura» en «Corregir los datos»; la cuota de autónomos se apunta en «Otros gastos».{' '}
+                  <button type="button" className="au-enlace" onClick={() => navegar(rutaCorregirRecibida(f.id))}>Corregir los datos</button></div>
               </div>
             )}
             {f && prop && f.recibida?.sinFecha && (
-              <div className="au-caja" data-tono="rev"><span className="au-ic">!</span><div>Sumied no leyó la <b>fecha de la factura</b> (la de arriba es la del día que llegó): ponla en Compras y vuelve; sin fecha no se puede guardar.</div></div>
+              <div className="au-caja" data-tono="rev"><span className="au-ic">!</span><div>Sumied no leyó la <b>fecha de la factura</b> (la de arriba es la del día que llegó): sin fecha no se puede guardar. <button type="button" className="au-enlace" onClick={() => navegar(rutaCorregirRecibida(f.id))}>Ponerla</button></div></div>
             )}
             {f && (
               <>
@@ -636,15 +684,20 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                 </button>
               )}
               {lasMarcadas.length > 0 && <button type="button" className="au-hb" data-tipo="pri" disabled={guardando} onClick={() => setConfirmando(true)}><Save aria-hidden /> Guardar {lasMarcadas.length} {lasMarcadas.length === 1 ? 'marcada' : 'marcadas'}</button>}
-              {/* REC1 · Lo subido que no es factura, en la misma línea (no quita filas a la lista); los nombres, al pasar el ratón. */}
-              {!emitidas && (r.datos?.noFacturas.length ?? 0) > 0 && (
+              {/* REC1 y AUT2 · Lo que llegó y no es factura, o aún no se sabe, en la misma línea (no quita filas a la lista) y en un solo
+                  aviso: con dos, en un portátil no cabía «Propuestas por Sumied». Los nombres, al pasar el ratón. */}
+              {sueltos > 0 && (
                 <button type="button" className="au-chip au-no-facturas" data-tono="az" data-prueba="no-son-facturas"
-                  title={`No entran como gasto: ${r.datos!.noFacturas.map((x) => x.nombre).join(', ')}. La cuota de autónomos o un seguro se apuntan en «Otros gastos». Pulsa para verlos en Documentos.`}
-                  onClick={() => navegar(rutaConta('documentos'))}>
-                  {r.datos!.noFacturas.length} {r.datos!.noFacturas.length === 1 ? 'subido no es factura' : 'subidos no son facturas'} · Ver
+                  title={[
+                    papeles > 0 && `Por aclarar: ${papeles}. ${papeles === 1 ? 'Llegó' : 'Llegaron'} y aún no ${papeles === 1 ? 'es' : 'son'} una factura: un correo sin PDF o un documento que no se ha podido leer.`,
+                    noFacturas.length > 0 && `No entran como gasto: ${noFacturas.map((x) => x.nombre).join(', ')}. La cuota de autónomos o un seguro se apuntan en «Otros gastos».`,
+                    'Pulsa para verlos.',
+                  ].filter(Boolean).join(' ')}
+                  onClick={() => navegar(rutaPapelesSueltos(noFacturas.length === 0))}>
+                  {sueltos} sin factura · Ver
                 </button>
               )}
-              {!lasMarcadas.length && !emitidas && !(r.datos?.noFacturas.length) && <span className="au-leyenda"><i aria-hidden /> Propuesto por Sumied</span>}
+              {!lasMarcadas.length && !emitidas && !sueltos && <span className="au-leyenda"><i aria-hidden /> Propuesto por Sumied</span>}
             </div>
             {traer && (
               <VentanaTraer ocupada={traer.fase === 'mirando' || traer.fase === 'trayendo'} alCerrar={() => setTraer(null)} botones={<>
