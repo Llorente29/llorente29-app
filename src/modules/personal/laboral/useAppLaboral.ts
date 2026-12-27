@@ -6,7 +6,7 @@
 
 import { useCallback, useMemo } from 'react'
 import { useApp } from '@/context/AppContext'
-import type { Employee } from '@/types'
+import type { Employee, Location } from '@/types'
 import { deLaEmpresa, useProductoLaboral } from './productoLaboral'
 
 export function useAppLaboral() {
@@ -19,9 +19,16 @@ export function useAppLaboral() {
   const ids = useMemo(() => new Set(staff.map((e) => e.id)), [staff])
   /** ¿Es de la empresa abierta? Para las listas que llegan de la base por cuenta (solicitudes, cambios, fichajes…). */
   const esDeAqui = useCallback((employeeId: string) => !empresaId || ids.has(employeeId), [empresaId, ids])
+  // LSE1c · Centros: solo los de la empresa abierta (los sin empresa, si es la única que se ve).
+  const locations = useMemo(
+    () => (empresaId ? app.locations.filter((l) => deLaEmpresa(l.companyId, { empresaId, unaEmpresa })) : app.locations),
+    [app.locations, empresaId, unaEmpresa],
+  )
+  /** El centro nuevo nace en la empresa abierta. */
+  const saveLocation = (l: Location) => app.saveLocation(empresaId && !l.companyId ? { ...l, companyId: empresaId } : l)
   /** El alta nueva nace en la empresa abierta. */
   const createEmployee = (locationId: string): Employee => (
     empresaId ? { ...app.createEmployee(locationId), companyId: empresaId } : app.createEmployee(locationId)
   )
-  return { ...app, staff, createEmployee, esDeAqui }
+  return { ...app, staff, locations, saveLocation, createEmployee, esDeAqui }
 }

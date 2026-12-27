@@ -1,0 +1,5 @@
+# LSE1c · Laboral · cada centro es de una empresa: locations.company_id, disparadores, políticas y cuatro funciones. Desde la rama, solo en ROLLBACK.
+# Su prueba (ROLLBACK): centros y trabajadores por empresa, el administrador limitado, liberar fases, el cambio de empresa, el 190 de dos
+# empresas, Folvy igual que antes y la vuelta atrás.
+supabase/migrations/20261227T0400_4wdf92_lse1c_centros_por_empresa.sql
+supabase/staging/sql/20261227_4wdf92_lse1c_centros_prueba.sql

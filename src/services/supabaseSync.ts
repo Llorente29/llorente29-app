@@ -45,6 +45,7 @@ interface LocationRow {
   hours_balance_sync_with_gestoria: boolean | null
   clock_radius_m: number | null
   clock_geofence_mode: string | null
+  company_id?: string | null // LSE1c
   // NOTA: account_id e is_billable existen en BBDD pero NO se exponen al cliente.
   // - account_id: scope server-side, el cliente no debe verlo en el tipo Location.
   // - is_billable: deuda apuntada para módulo Reportes (ver CONTEXTO §11).
@@ -63,6 +64,7 @@ function rowToLocation(r: LocationRow): Location {
     hoursBalanceSyncWithGestoria: r.hours_balance_sync_with_gestoria ?? true,
     clockRadiusM: r.clock_radius_m ?? 200,
     clockGeofenceMode: (r.clock_geofence_mode === 'warn' ? 'warn' : 'block'),
+    companyId: r.company_id ?? null,
   }
 }
 
@@ -87,7 +89,9 @@ function locationToRow(accountId: string, l: Location): LocationInsert {
     clock_radius_m: l.clockRadiusM ?? 200,
     clock_geofence_mode: l.clockGeofenceMode ?? 'block',
     // is_billable: omitido → toma DEFAULT true de BBDD.
-  }
+    // LSE1c: solo si la sabemos; sin mandarla, la base conserva la que tenga (o pone la única).
+    ...(l.companyId ? { company_id: l.companyId } : {}),
+  } as LocationInsert
 }
 
 /**
@@ -455,6 +459,30 @@ export async function ponerEmpresaAEmpleado(id: string, companyId: string): Prom
   const { data, error } = await supabase.from('employees').update({ company_id: companyId } as never).eq('id', id).select('id')
   if (error) return error.message
   return data && data.length > 0 ? null : 'no tienes permiso para cambiar esta ficha.'
+}
+
+/** LSE1c · Lo que se movería al corregir la empresa: contratos y nóminas. Lanza si no se puede leer. */
+export async function contarHistorialDeEmpleado(id: string): Promise<{ contratos: number; nominas: number }> {
+  if (!supabase) throw new Error('sin conexión con la base.')
+  const [k, n] = await Promise.all([
+    // lab_contrato es de LSE y no está entera en database.ts.
+    supabase.from('lab_contrato' as never).select('id', { count: 'exact', head: true }).eq('employee_id', id),
+    supabase.from('payroll_cost').select('id', { count: 'exact', head: true }).eq('employee_id', id),
+  ])
+  const error = k.error ?? n.error
+  if (error) throw new Error(error.message)
+  return { contratos: k.count ?? 0, nominas: n.count ?? 0 }
+}
+
+/** LSE1c · «Estaba mal puesta»: cambia la empresa arrastrando contratos y nóminas, y queda apuntado. */
+export async function corregirEmpresaDeEmpleado(id: string, companyId: string, motivo: string): Promise<{ contratos: number; nominas: number; sinCentro: boolean }> {
+  if (!supabase) throw new Error('sin conexión con la base.')
+  // La función es de LSE1c y aún no está en database.ts.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase.rpc as any)('lab_empresa_corregir', { p_employee: id, p_company: companyId, p_motivo: motivo })
+  if (error) throw new Error(error.hint || error.message)
+  const r = data as { contratos: number; nominas: number; sin_centro: boolean }
+  return { contratos: r.contratos, nominas: r.nominas, sinCentro: r.sin_centro }
 }
 
 /**

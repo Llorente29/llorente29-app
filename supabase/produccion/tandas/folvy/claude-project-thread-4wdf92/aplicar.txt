@@ -1,0 +1,9 @@
+# LSE1c · Laboral · cada centro es de una empresa. Rama claude/project-thread-4wdf92 (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/LAB_especificacion.md.
+#
+#   0400  AÑADE locations.company_id (nula, SIN relleno) y su índice; disparadores en locations y employees; lab_empresa_corregir;
+#         políticas restrictivas por empresa en locations, open_shifts, open_shift_requests, schedules, shift_templates y course_assignment;
+#         y cambia un texto en release_phase_for_group, lab_confirmar_centro, lab_volcar_lote y conta_impuesto_190_calcular.
+#         Ninguna fila cambia. En Folvy (sin límites de acceso y centros sin empresa) no cambia lo que se ve.
+supabase/migrations/20261227T0400_4wdf92_lse1c_centros_por_empresa.sql
+cuenta: scripts/conta/produccion/cuentas/lse1c-centros-por-empresa.sql
