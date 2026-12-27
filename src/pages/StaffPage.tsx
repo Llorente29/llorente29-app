@@ -14,6 +14,7 @@ import SendMessageModal from '../components/personal/SendMessageModal'
 import AccesoTrabajadorPanel from '../components/personal/AccesoTrabajadorPanel'
 import InsightsPage from './InsightsPage'
 import { useProductoLaboral, enVocabulario } from '@/modules/personal/laboral/productoLaboral'
+import { PORTAL_APAGADO, usePortalApagado } from '@/modules/personal/laboral/portalApagado'
 import AltaCorta from '@/modules/personal/laboral/AltaCorta'
 import { fetchStaffRoles, type StaffRole } from '../services/staffRoleService'
 import { mensajeDeFalloDeFichaje } from '../services/supabaseSync'
@@ -454,6 +455,7 @@ function EmployeeModal({ employee, onClose, onSave, onDelete, locations, gestori
   addClockEntry: (employeeId: string, entry: ClockEntry) => Promise<void>
 }) {
   const voc = useProductoLaboral()
+  const portalCerrado = usePortalApagado()
   const [emp, setEmp] = useState<Employee>({ ...employee, clockEntries: [...employee.clockEntries] })
   // L00 (27/10/2026): el PIN ya no llega al cliente; solo si lo tiene.
   const [tienePin, setTienePin] = useState<boolean | null>(null)
@@ -1462,7 +1464,10 @@ function EmployeeModal({ employee, onClose, onSave, onDelete, locations, gestori
                 <Mail size={14} /> Enviar mensaje
               </Button>
             )}
-            {canManageEmployees && emp.active && (
+            {canManageEmployees && emp.active && portalCerrado && (
+              <p className="self-center text-xs text-text-secondary" data-prueba="portal-apagado">{PORTAL_APAGADO}</p>
+            )}
+            {canManageEmployees && emp.active && !portalCerrado && (
               <Button
                 variant="outline"
                 size="sm"
@@ -1480,10 +1485,10 @@ function EmployeeModal({ employee, onClose, onSave, onDelete, locations, gestori
                 <UserPlus size={14} /> Dar acceso a la app
               </Button>
             )}
-            {canManageEmployees && emp.active && (
+            {canManageEmployees && emp.active && !portalCerrado && (
               <AccesoTrabajadorPanel employeeId={emp.id} employeeName={emp.name} />
             )}
-            {canManageEmployees && emp.active && (
+            {canManageEmployees && emp.active && !portalCerrado && (
               <Button
                 variant="outline"
                 size="sm"
