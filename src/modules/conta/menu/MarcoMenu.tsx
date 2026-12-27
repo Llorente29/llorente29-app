@@ -193,7 +193,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   // no tapa la pregunta. Después del clic, no durante: quitar el enlace a medias dejaría la navegación en manos del navegador.
   useEffect(() => {
     if (!algoAbierto) return
-    const alClic = (e: MouseEvent) => { if (destinoDelClic(e)) window.setTimeout(() => { setPanel(null); setCajonEn(null) }) }
+    const alClic = (e: globalThis.MouseEvent) => { if (destinoDelClic(e)) window.setTimeout(() => { setPanel(null); setCajonEn(null) }) }
     window.addEventListener('click', alClic, true)
     return () => window.removeEventListener('click', alClic, true)
   }, [algoAbierto])
