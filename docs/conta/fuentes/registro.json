@@ -959,23 +959,6 @@
       "idBoe": "BOE-A-2026-7296",
       "nota": null
     },
-    "proyecto-orden-cotizacion-2027": {
-      "nombre": "Proyecto de Orden de cotización de 2027 (NOM1a): se cambia por la Orden cuando salga en el BOE",
-      "url": "https://participacion.inclusion.gob.es/participacion/downloadFile?blob=Texto+Orden+cotizacion+2027.pdf&amp=&norma=2026033",
-      "urlDatos": null,
-      "http": 0,
-      "titulo": "Proyecto de Orden de cotización de 2027 (NOM1a): se cambia por la Orden cuando salga en el BOE",
-      "actualizadoEnFuente": null,
-      "fecha": "2026-12-27T06:14:11.222Z",
-      "comprobado": "2026-12-27T06:14:11.222Z",
-      "sha256": null,
-      "bytes": 0,
-      "contieneLoEsperado": false,
-      "fichero": null,
-      "error": "TypeError: fetch failed",
-      "idBoe": null,
-      "nota": null
-    },
     "smi-2023": {
       "nombre": "Real Decreto 99/2023, salario mínimo de 2023 (NOM1a)",
       "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2023-3982",
@@ -1093,23 +1076,6 @@
       "fichero": "textos/rdl-3-2026.txt",
       "error": null,
       "idBoe": "BOE-A-2026-2548",
-      "nota": null
-    },
-    "ley-42-2006": {
-      "nombre": "Ley 42/2006, tarifa de accidentes por CNAE-2009, hasta 2025 (NOM1a)",
-      "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2006-22865",
-      "urlDatos": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2006-22865/texto",
-      "http": 200,
-      "titulo": "Ley 42/2006, de 28 de diciembre, de Presupuestos Generales del Estado para el año 2007.",
-      "actualizadoEnFuente": "20261111T092719Z",
-      "fecha": "2026-12-27T06:14:11.222Z",
-      "comprobado": "2026-12-27T06:14:11.222Z",
-      "sha256": "632f645ff9de1072e855bdfe2fc357598b470803a249b8a06fb6d5b303e28ee6",
-      "bytes": 813462,
-      "contieneLoEsperado": true,
-      "fichero": "textos/ley-42-2006.txt",
-      "error": null,
-      "idBoe": "BOE-A-2006-22865",
       "nota": null
     }
   }

@@ -444,13 +444,6 @@
       "debeContener": "cotización a la Seguridad Social"
     },
     {
-      "clave": "proyecto-orden-cotizacion-2027",
-      "nombre": "Proyecto de Orden de cotización de 2027 (NOM1a): se cambia por la Orden cuando salga en el BOE",
-      "tipo": "pdf",
-      "url": "https://participacion.inclusion.gob.es/participacion/downloadFile?blob=Texto+Orden+cotizacion+2027.pdf&amp=&norma=2026033",
-      "debeContener": "5.341,20"
-    },
-    {
       "clave": "smi-2023",
       "nombre": "Real Decreto 99/2023, salario mínimo de 2023 (NOM1a)",
       "tipo": "boe",
@@ -500,11 +493,11 @@
       "debeContener": "Seguridad Social"
     },
     {
-      "clave": "ley-42-2006",
-      "nombre": "Ley 42/2006, tarifa de accidentes por CNAE-2009, hasta 2025 (NOM1a)",
+      "clave": "lgss",
+      "nombre": "Real Decreto Legislativo 8/2015, Ley General de la Seguridad Social: equidad, solidaridad y tarifa de accidentes (NOM1a)",
       "tipo": "boe",
-      "id": "BOE-A-2006-22865",
-      "debeContener": "Presupuestos Generales del Estado"
+      "id": "BOE-A-2015-11724",
+      "debeContener": "Ley General de la Seguridad Social"
     }
   ]
 }

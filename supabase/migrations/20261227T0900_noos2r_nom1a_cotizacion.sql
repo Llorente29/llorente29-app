@@ -5,11 +5,12 @@
 --   · Cada año se cierra el 31/12: en enero no vale lo de diciembre. Si falta un valor, el lector (_shared/nomina/reglas.ts) dice cuál y no calcula.
 --
 -- De dónde sale cada cifra (leída el 27/12/2026) y qué significa su estado:
---   publicado       leída en el texto del BOE: en su propia web o en la copia de su PDF que guarda una administración (Diputación de Barcelona,
---                   Universidad de Cantabria, Seguridad Social).
+--   publicado       leída en el BOE. Los textos están en docs/conta/fuentes/textos (orden-cotizacion-*, smi-*, rdl-3-2026, rdl-46-2026, lgss); las tablas
+--                   (bases por grupo, mínimas por hora y tarifa de accidentes), que esos textos no recogen, en los PDF del BOE.
 --   proyecto        leída en el proyecto de Orden de cotización de 2027 (Ministerio de Inclusión). La Orden no está publicada.
 --   sin_contrastar  vista solo en una fuente que no es oficial. Son dos cosas: de 2027, las mínimas por hora de cada grupo y las cuotas de los
---                   formativos (el proyecto se cortaba antes de los arts. 39 y 46); y la tarifa de accidentes por CNAE-2009, de 2023 a 2025.
+--                   formativos (el proyecto se cortaba antes de los arts. 39 y 46); y las cifras de la tarifa de accidentes por CNAE-2009, tomadas de una
+--                   mutua (la redacción es la que estuvo vigente de 2019 a 2025, la del Real Decreto-ley 28/2018).
 -- Todo lo que no es «publicado» hace que la nómina salga «Provisional».
 -- Los tipos van en tanto por ciento (4.70 es el 4,70 %). «empresa» y «trabajador» es quien paga.
 -- Vuelta atrás: supabase/vuelta-atras/20261227T0900_noos2r_nom1a_cotizacion.down.sql
@@ -96,7 +97,7 @@ v(clave, ambito, unidad, art_a, art_b, v23, v24, v25, v26, v27, estado27) as (va
 anual as (
   select v.clave, v.ambito, x.valor, v.unidad, make_date(x.anio, 1, 1) desde, make_date(x.anio, 12, 31) hasta,
          case when x.anio = 2027 and v.clave = 'equidad' then 'Real Decreto-ley 46/2026 (disposición transitoria 43ª de la Ley General de la Seguridad Social), convalidado: BOE-A-2026-27038' else o.norma end norma,
-         case when x.anio = 2027 and v.clave = 'equidad' then 'art. 3' when x.anio <= 2024 then v.art_a else v.art_b end articulo,
+         case when x.anio = 2027 and v.clave = 'equidad' then 'art. 3.2' when x.anio <= 2024 then v.art_a else v.art_b end articulo,
          case when x.anio = 2027 and v.clave = 'equidad' then 'https://www.boe.es/buscar/act.php?id=BOE-A-2026-26373' else o.enlace end enlace,
          case when x.anio = 2027 then v.estado27 else 'publicado' end estado
     from v
