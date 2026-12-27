@@ -104,13 +104,13 @@ export function textoCorto(a: Accion): string {
 }
 
 /** Qué pasa con cada acción, para el resumen antes de procesar. */
-export function quePasa(a: Accion, para: string | null): string {
+export function quePasa(a: Accion, para: string | null, sale = false): string {
   switch (a) {
     case 'gasto': case 'ingreso': case 'aprobar': return 'Entran en el libro y en el 130, cada uno con su grupo, casados con su cargo.'
     case 'personal': return 'Se apartan. No van al libro.'
     case 'no_gasto': return 'Se apartan (impuestos, traspasos, préstamos…). No van al libro.'
     case 'no_ingreso': return 'Se apartan (traspaso, devolución…). No van al libro.'
-    case 'pedir': return `Un solo correo${para ? ` a ${para}` : ''} con todos. El envío de correos aún no está activado: el correo queda preparado y cada cargo, marcado como pedido. Al llegar la factura, quedan «Por aprobar».`
+    case 'pedir': return `Un solo correo${para ? ` a ${para}` : ''} con todos. ${sale ? 'Sale al procesar.' : 'NO se envía: queda guardado en «Facturas pedidas» hasta que alguien lo envíe.'} Al llegar cada factura, queda «Por aprobar».`
     case 'buscar': return 'Se casan con las facturas que ya están en el libro: solo las marca como pagadas. Si no hay ninguna, se quedan sin casar.'
   }
 }
@@ -380,11 +380,14 @@ export function saludo(razonSocial: string | null | undefined): string {
 
 export interface CargoPedido { fecha: string; proveedor: string; importe: number }
 
+/** Un cargo en el correo. La misma línea se guarda para el recordatorio, que lleva solo las que sigan faltando. */
+export const lineaPedida = (c: CargoPedido) => `${fechaEs(c.fecha)} · ${c.proveedor} · ${eur(Math.abs(c.importe))} €`
+
 /** El correo de «Pedir la factura»: asunto y cuerpo, tal cual le llega al autónomo. */
 export function correoPedir(o: { razonSocial: string | null; cuenta: string; despacho: string; cargos: readonly CargoPedido[] }): { asunto: string; cuerpo: string } {
   const n = o.cargos.length
   const asunto = n === 1 ? 'Nos falta 1 factura de tu banco' : `Nos faltan ${n} facturas de tu banco`
-  const lineas = o.cargos.map((c) => `  · ${fechaEs(c.fecha)} · ${c.proveedor} · ${eur(Math.abs(c.importe))} €`)
+  const lineas = o.cargos.map((c) => `  · ${lineaPedida(c)}`)
   const cuerpo = [
     saludo(o.razonSocial), '',
     `En tu ${o.cuenta} hay ${n === 1 ? 'este cargo del que' : 'estos cargos de los que'} no tenemos factura:`, '',

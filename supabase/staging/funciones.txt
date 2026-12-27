@@ -39,3 +39,5 @@ conta-renta-papeles
 conta-crm-papeles
 # 3B4 · La identificación de un cliente nuevo (26/12), nueva, de la rama claude/project-thread-3b4gtr: no manda nada a nadie.
 conta-identificacion
+# PED1 · Lo que contesta un cliente a «Pedir la factura» (27/12), nueva, de la rama claude/project-thread-duc8e9: no manda nada a nadie.
+conta-banco-respuestas

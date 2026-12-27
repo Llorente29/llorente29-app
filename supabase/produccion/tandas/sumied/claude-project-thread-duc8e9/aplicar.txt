@@ -1,0 +1,5 @@
+# PED1 · «Pedir la factura» sale de verdad, y dice lo que falta. Rama claude/project-thread-duc8e9. Se ensaya y se aplica desde main, antes de fusionar.
+#   0700  AÑADE dos tablas, columnas vacías en conta_banco_peticion, sus funciones y dos pasadas. El envío nace apagado: lo enciende un administrador.
+#         CAMBIA, con su respaldo, conta_banco_est_procesar (misma firma). No cambia ninguna fila y no manda nada a nadie. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-duc8e9.sql
+supabase/migrations/20261227T0700_duc8e9_ped1_pedir_facturas_sale.sql
