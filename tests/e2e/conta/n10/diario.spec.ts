@@ -34,10 +34,10 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await abierta(page, 'Libro diario')
     await expect(zonaActiva(page).locator('.cxa-izq')).toHaveCount(0)
 
-    // El Diario resumido: a libros/diario/resumido, en su pestaña, con su título.
+    // El Diario resumido: a libros/diario/resumido, en su pantalla.
     await page.goto('/conta/libros/diario/diario-resumido', { timeout: 30_000 })
     await expect(page).toHaveURL(/\/conta\/libros\/diario\/resumido(\?|$)/, { timeout: 30_000 })
-    await expect(zonaActiva(page).getByRole('heading', { name: 'Diario resumido', level: 1 })).toBeVisible({ timeout: 30_000 })
+    await expect(zonaActiva(page).getByRole('button', { name: 'Ver como se imprime' })).toBeVisible({ timeout: 30_000 })
     await expect(zonaActiva(page).locator('.cxa-izq')).toHaveCount(0)
     await abierta(page, 'Diario resumido')
 
