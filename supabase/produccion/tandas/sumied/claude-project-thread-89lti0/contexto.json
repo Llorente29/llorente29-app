@@ -1,0 +1,8 @@
+{
+ "_que": "LAB9a · la tanda solo AÑADE (tabla lab_vencimiento_visto, dos funciones, dos filas en lab_regla y dos en conta_acceso_recurso). Medido en SOLO LECTURA el 27/12: ni la tabla, ni las funciones, ni las reglas existen.",
+ "medido": "2026-12-27T08:02Z",
+ "tanda": {
+  "supabase/migrations/20261227T1500_fv_lab9a_vencimientos.sql": "9ac6e92226825fe6cacdc5704607f969"
+ },
+ "contexto": {"tablas":["public.conta_acceso_recurso","public.lab_regla"],"funciones":[],"filas":{"public.conta_acceso_recurso":2247,"public.lab_regla":978},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}
