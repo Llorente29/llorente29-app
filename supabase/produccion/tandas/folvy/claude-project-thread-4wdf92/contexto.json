@@ -1,0 +1,27 @@
+{
+ "_que": "LSE1c · contexto de producción medido en SOLO LECTURA el 27/12. employees, locations y open_shift_requests existen; las funciones nuevas no. Nada de la tanda en el historial.",
+ "medido": "2026-12-27T00:35Z",
+ "tanda": {
+  "supabase/migrations/20261227T0400_4wdf92_lse1c_centros_por_empresa.sql": "b2274c332e35cbe1ff14ebd14d6a44c4"
+ },
+ "contexto": {
+  "tablas": [
+   "public.employees",
+   "public.locations",
+   "public.open_shift_requests"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.employees": 38,
+   "public.locations": 13,
+   "public.open_shift_requests": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
