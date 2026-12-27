@@ -17,6 +17,7 @@ import { tabla, mensaje } from '@/modules/conta/services/bd'
 import { rutaAsiento, rutaMayor, rutaRevisarFactura } from '@/config/navegacion'
 import { NOMBRE_SERIE, type Serie } from '@/modules/conta/lib/libro'
 import { diaMesCorto, eurosExactos } from '@/modules/conta/lib/formato'
+import { signoRecibida } from '@/modules/conta/lib/signoRecibida'
 import { rutaDeTercero, type Papel } from '@/modules/conta/lib/terceros'
 import { paraIlike, POR_GRUPO, vivoPrimero, type Consulta, type Resultado, type TipoResultado } from '@/modules/conta/marco/nuevo/buscar'
 
@@ -67,14 +68,15 @@ export async function buscarFacturas(accountId: string, companyId: string, c: Co
     ? (await filas(tabla('supplier').select('id').eq('account_id', accountId).ilike('name', `%${t}%`).limit(20), 'en los proveedores')).map((f) => txt(f.id))
     : []
   const o = [`invoice_number.ilike."*${t}*"`, `issuer_name.ilike."*${t}*"`, `issuer_tax_id.ilike."*${t}*"`]
-  if (c.importe !== null) o.push(`grand_total.eq.${c.importe}`)
+  if (c.importe !== null) o.push(`grand_total.eq.${c.importe}`, `grand_total.eq.${-c.importe}`)   // ABO2: un abono, con o sin signo
   if (proveedores.length) o.push(`supplier_id.in.(${proveedores.join(',')})`)
-  const r = await filas(tabla('supplier_invoice').select('id, invoice_number, invoice_date, grand_total, issuer_name, supplier(name)')
+  const r = await filas(tabla('supplier_invoice').select('id, invoice_number, invoice_date, doc_kind, grand_total, issuer_name, supplier(name)')
     .eq('account_id', accountId).eq('company_id', companyId).or(o.join(','))
     .order('invoice_date', { ascending: false, nullsFirst: false }).limit(POR_GRUPO), 'en las facturas')
   return r.map((f) => {
     const prov = (f.supplier && typeof f.supplier === 'object' ? txt((f.supplier as Fila).name) : '') || txt(f.issuer_name)
-    const total = num(f.grand_total)
+    const guardado = num(f.grand_total)
+    const total = guardado === null ? null : guardado * signoRecibida(f.doc_kind, guardado)
     return {
       clave: `factura:${txt(f.id)}`, tipo: 'factura' as const, ruta: rutaRevisarFactura(txt(f.id)),
       titulo: prov || 'Proveedor sin leer',

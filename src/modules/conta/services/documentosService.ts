@@ -19,6 +19,7 @@ import { fraseDe, falloDeLlamada, FRASE_DOCUMENTO, type ClaseFallo } from '../..
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, hayBase, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
+import { signoRecibida } from '@/modules/conta/lib/signoRecibida'
 import { validar } from '@/modules/conta/services/diarioService'
 import { enviarADiez, urlDocumento } from '@/modules/conta/services/conDiezService'
 import { leerEnvioEmpresa } from '@/modules/conta/services/envioDiezService'
@@ -45,8 +46,19 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16)
 const sha256 = async (b: ArrayBuffer) => hex(await crypto.subtle.digest('SHA-256', b))
 const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-export function leerDocumentos(companyId: string, desde: string, hasta: string): Promise<DatosDocumentos> {
-  return rpc<DatosDocumentos>('conta_documentos_recibidos', { p_company: companyId, p_desde: desde, p_hasta: hasta })
+/** ABO2 · La función da el total tal cual se guarda: los abonos traídos de ERP10, en positivo. Aquí restan, como en los libros. */
+export async function leerDocumentos(companyId: string, desde: string, hasta: string): Promise<DatosDocumentos> {
+  const [d, abonos] = await Promise.all([
+    rpc<DatosDocumentos>('conta_documentos_recibidos', { p_company: companyId, p_desde: desde, p_hasta: hasta }),
+    leerTodas<{ id: string }>((a, b) => tabla('supplier_invoice').select('id').eq('company_id', companyId).eq('doc_kind', 'credit_note').gt('grand_total', 0)
+      .order('id').range(a, b), 'los abonos de proveedor'),
+  ])
+  return abonos.length ? { ...d, filas: abonosRestan(d.filas, new Set(abonos.map((x) => String(x.id)))) } : d
+}
+
+/** Las filas, con el total de esos abonos en negativo. */
+export function abonosRestan(filas: DatosDocumentos['filas'], abonos: ReadonlySet<string>): DatosDocumentos['filas'] {
+  return filas.map((f) => (f.tipo === 'factura' && f.total !== null && abonos.has(f.id) ? { ...f, total: -Math.abs(f.total) } : f))
 }
 
 // ── N23 ─────────────────────────────────────────────────────────────────────
@@ -495,7 +507,7 @@ export async function leerExtrasFacturas(accountId: string, ids: readonly string
   if (ids.length === 0) return fuera
   const filas: Record<string, unknown>[] = []
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await tabla('supplier_invoice').select('id, code, tax_base_total, tax_total, withholding_amount, paid_at, paid_method, location_id')
+    const { data, error } = await tabla('supplier_invoice').select('id, code, doc_kind, grand_total, tax_base_total, tax_total, withholding_amount, paid_at, paid_method, location_id')
       .eq('account_id', accountId).in('id', ids.slice(i, i + 200))
     if (error) throw new Error(mensaje('No se han podido leer la base, el IVA y el pago de las facturas', error))
     filas.push(...((data ?? []) as Record<string, unknown>[]))
@@ -510,8 +522,10 @@ export async function leerExtrasFacturas(accountId: string, ids: readonly string
   const num = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number(x))
   for (const f of filas) {
     const localId = typeof f.location_id === 'string' ? f.location_id : null
+    const signo = signoRecibida(f.doc_kind, f.grand_total)
+    const imp = (x: unknown) => { const v = num(x); return v ? v * signo : v }
     fuera.set(String(f.id), {
-      base: num(f.tax_base_total), iva: num(f.tax_total), retencion: num(f.withholding_amount),
+      base: imp(f.tax_base_total), iva: imp(f.tax_total), retencion: imp(f.withholding_amount),
       pagada: typeof f.paid_at === 'string' ? f.paid_at : null, comoPagada: typeof f.paid_method === 'string' ? f.paid_method : null,
       localId, local: localId ? nombres.get(localId) ?? null : null,
       codigo: typeof f.code === 'string' ? f.code : null,

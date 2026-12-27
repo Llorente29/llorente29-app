@@ -16,6 +16,7 @@ import { comprobacionesSinContradecir } from './RevisarFacturaPage.textos'
 import { TITULO_PREPARANDO, veredictoFactura, type Comprobacion } from './veredicto'
 import { cargoDeLaTarjeta, duplicadas, faltaDocumento, textoDuplicada, type CargoBanco } from './paraValidar'
 import type { FilaDocumento } from './documentos'
+import { signoRecibida } from '@/modules/conta/lib/signoRecibida'
 
 export interface ParaValidar {
   lista: boolean
@@ -50,7 +51,7 @@ export async function leerParaValidar(accountId: string, companyId: string, fila
   if (facturas.length === 0) return fuera
   const ids = facturas.map((x) => x.id)
   const [detalle, vistas] = await Promise.all([
-    leerEnTrozos('id, supplier_id, invoice_number, invoice_date, grand_total, status, source, raw_document_url, no_document_at, reading, supplier(name, tax_id)', 'id', ids, accountId, 'las facturas'),
+    leerEnTrozos('id, supplier_id, invoice_number, invoice_date, doc_kind, grand_total, status, source, raw_document_url, no_document_at, reading, supplier(name, tax_id)', 'id', ids, accountId, 'las facturas'),
     verPropuestasFacturas(accountId, companyId, desde, hasta, ids, loComun),
   ])
   const proveedores = [...new Set(detalle.map((f) => s(f.supplier_id)).filter((x): x is string => !!x))]
@@ -68,7 +69,8 @@ export async function leerParaValidar(accountId: string, companyId: string, fila
       .map((c) => ({ ...c, grave: (lectura?.comprobaciones ?? []).find((y) => y.id === c.id)?.grave }))
     const p = vistas.propuestas.get(x.id)
     const e = extras.get(x.id)
-    const total = n(f.grand_total)
+    const guardado = n(f.grand_total)
+    const total = guardado === null ? null : guardado * signoRecibida(f.doc_kind, guardado)   // ABO2: con el signo de los extras
     const cuadra = e?.base !== null && e?.base !== undefined && e.iva !== null && total !== null ? Math.abs(e.base + e.iva - total) <= 0.011 : null
     const d = dup.get(x.id)
     const v = veredictoFactura({

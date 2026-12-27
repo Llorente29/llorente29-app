@@ -42,6 +42,18 @@ describe('recibidas: lo que se compara', () => {
     expect(d.tramos).toEqual([{ base: -10000, pct: 2100, cuota: -2100, recargo: 0 }])
     expect(campos([d], [filaRec({ Base1: -100, Cuota1: -21, Total: -121, ImporteGasto1: -100 })])).toEqual([])
   })
+  it('ABO2 · un abono con tramos de los dos signos cuadra con ERP10: se les da la vuelta a todos', () => {
+    const e = entrada({
+      facturas: [rec({ doc_kind: 'credit_note', tax_base_total: 10, tax_total: 2.1, grand_total: 12.1 })],
+      tramos: new Map([['r1', [{ vat_pct: 21, base: -70, vat_amount: -14.7 }, { vat_pct: 21, base: 80, vat_amount: 16.8 }]]]),
+    })
+    const [d] = docsRecibidasSumied(e)
+    expect(d.tramos.map((t) => [t.base, t.cuota]).sort((a, b) => a[0] - b[0])).toEqual([[-8000, -1680], [7000, 1470]])
+    expect(campos([d], [filaRec({ Base1: 70, Cuota1: 14.7, Base2: -80, Iva2: 21, Cuota2: -16.8, Total: -12.1, ImporteGasto1: -10 })])).toEqual([])
+    // El leído de su PDF, ya en negativo, se queda como está.
+    const pdf = entrada({ facturas: [rec({ doc_kind: 'credit_note', tax_base_total: -100, tax_total: -21, grand_total: -121 })], tramos: new Map([['r1', [{ vat_pct: 21, base: -100, vat_amount: -21 }]]]) })
+    expect(docsRecibidasSumied(pdf)[0].tramos).toEqual([{ base: -10000, pct: 2100, cuota: -2100, recargo: 0 }])
+  })
   it('el recargo se compara por factura, caiga en el tramo que caiga', () => {
     const e = entrada({ facturas: [rec({ surcharge_total: 5.2, grand_total: 126.2 })] })
     expect(campos(docsRecibidasSumied(e), [filaRec({ CuotaRecargo1: 5.2, Total: 126.2 })])).toEqual([])
