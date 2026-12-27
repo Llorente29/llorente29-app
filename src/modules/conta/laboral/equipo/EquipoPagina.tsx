@@ -4,7 +4,7 @@
 // o Facturas; de la maqueta aprobada por Julio el 27/12 valen el contenido y la disposición: la cuenta a la vista («12 trabajadores: 9 de alta,
 // 1 pendiente de empezar, 2 de baja»), un solo botón principal («Dar de alta»), filtros que suman, tabla (no tarjetas con avatar) y, al lado,
 // lo próximo. Los datos laborales de la empresa siguen debajo hasta ASP5. Folvy no pasa por aquí. No escribe nada.
-// Faltan a propósito las columnas que la base aún no guarda por persona (número, Seguridad Social, convenio): no se simulan.
+// Nº, Seguridad Social y convenio salen de lab_persona y del contrato vigente (lab_contrato_condicion); si no están, la casilla va vacía.
 
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -39,6 +39,46 @@ async function leerAutonomos(ids: string[]): Promise<Set<string>> {
   return new Set((data as { employee_id: string }[]).map((f) => f.employee_id))
 }
 
+interface DatosLab { codigo: string; naf: string; convenio: string }
+
+/** Nº de trabajador, afiliación y convenio de cada persona (lab_persona y su contrato vigente). Solo lo lee quien ve Laboral (RLS). */
+async function leerDatosLab(ids: string[]): Promise<Map<string, DatosLab>> {
+  const fuera = new Map<string, DatosLab>()
+  if (!supabase || !ids.length) return fuera
+  // Las tablas lab_* aún no están en database.ts.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const de = (t: string) => (supabase!.from as any)(t)
+  const ok = <T,>(r: { data: T[] | null; error: { message: string } | null }): T[] => { if (r.error) throw new Error(r.error.message); return r.data ?? [] }
+  const personas = ok<{ employee_id: string; naf: string | null; codigo_cegid: string | null }>(await de('lab_persona').select('employee_id, naf, codigo_cegid').in('employee_id', ids))
+  const contratos = ok<{ id: string; employee_id: string; fecha_alta: string | null; fecha_baja: string | null }>(await de('lab_contrato').select('id, employee_id, fecha_alta, fecha_baja').in('employee_id', ids))
+  // El contrato de cada persona: el que no tiene baja y, si no, el último.
+  const elegido = new Map<string, (typeof contratos)[number]>()
+  for (const c of contratos) {
+    const a = elegido.get(c.employee_id)
+    if (!a || (!c.fecha_baja && a.fecha_baja) || (!!c.fecha_baja === !!a.fecha_baja && (c.fecha_alta ?? '') > (a.fecha_alta ?? ''))) elegido.set(c.employee_id, c)
+  }
+  const cids = [...elegido.values()].map((c) => c.id)
+  const conds = cids.length
+    ? ok<{ contrato_id: string; convenio_codigo: string | null; vigente_desde: string; vigente_hasta: string | null }>(
+      await de('lab_contrato_condicion').select('contrato_id, convenio_codigo, vigente_desde, vigente_hasta').in('contrato_id', cids))
+    : []
+  const convenios = new Map(ok<{ codigo: string; nombre: string | null }>(await de('lab_convenio').select('codigo, nombre')).map((c) => [c.codigo, c.nombre ?? c.codigo]))
+  const condDe = new Map<string, (typeof conds)[number]>()
+  for (const k of conds) {
+    const a = condDe.get(k.contrato_id)
+    if (!a || (!k.vigente_hasta && a.vigente_hasta) || (!!k.vigente_hasta === !!a.vigente_hasta && k.vigente_desde > a.vigente_desde)) condDe.set(k.contrato_id, k)
+  }
+  for (const p of personas) fuera.set(p.employee_id, { codigo: p.codigo_cegid ?? '', naf: p.naf ?? '', convenio: '' })
+  for (const [emp, c] of elegido) {
+    const cod = condDe.get(c.id)?.convenio_codigo
+    if (!cod) continue
+    const d = fuera.get(emp) ?? { codigo: '', naf: '', convenio: '' }
+    d.convenio = convenios.get(cod) ?? cod
+    fuera.set(emp, d)
+  }
+  return fuera
+}
+
 export default function EquipoPagina({
   personas, centros, avisos, hoy, centro, alElegirCentro, contratos, abrirPersona, puedeGestionar, arriba, sinNadie,
 }: {
@@ -60,6 +100,8 @@ export default function EquipoPagina({
   const movil = useIsMobile()
   const ids = personas.map((p) => p.id)
   const autonomos = useLeer(() => leerAutonomos(ids), `${ids.join(',')}:equipo-autonomos`)
+  const datosLab = useLeer(() => leerDatosLab(ids), `${ids.join(',')}:equipo-datoslab`)
+  const lab = (id: string): DatosLab | undefined => datosLab.datos?.get(id)
 
   const [buscar, setBuscar] = useState('')
   const [contrato, setContrato] = useState('todos')
@@ -90,6 +132,7 @@ export default function EquipoPagina({
   const columnas: ColumnaLista<PersonaConFoto>[] = [
     { id: 'nombre', titulo: 'Trabajador', prioridad: 1, minimo: 220, celda: (p) => <strong className="lab-eq-nombre">{p.name || 'Sin nombre'}</strong> },
     { id: 'situacion', titulo: 'Situación', prioridad: 1, minimo: 90, celda: (p) => <Chip tono={situacionHoy(p, hoy) === 'activo' ? 'seguro' : 'neutro'}>{textoSituacion(p)}</Chip> },
+    { id: 'numero', titulo: 'Nº', prioridad: 3, minimo: 70, celda: (p) => lab(p.id)?.codigo ?? '' },
     { id: 'puesto', titulo: 'Puesto', prioridad: 2, celda: (p) => p.position || sinPoner('Sin puesto') },
     { id: 'avisos', titulo: 'Avisos', prioridad: 2, minimo: 120, celda: avisosDe },
     { id: 'empieza', titulo: 'Empieza', prioridad: 3, minimo: 90, celda: (p) => diaMesAno(p.startDate) },
@@ -97,6 +140,8 @@ export default function EquipoPagina({
     { id: 'contrato', titulo: 'Contrato', prioridad: 4, minimo: 120, celda: (p) => p.contractType || sinPoner('Sin poner') },
     { id: 'jornada', titulo: 'Jornada', prioridad: 4, minimo: 110, celda: (p) => (p.weeklyHours > 0 ? `${p.weeklyHours.toLocaleString('es-ES')} h` : sinPoner('Sin poner')) },
     { id: 'centro', titulo: 'Centro', prioridad: 5, minimo: 120, celda: (p) => nombreCentro(p.locationId) || sinPoner('Sin centro') },
+    { id: 'naf', titulo: 'Seguridad Social', prioridad: 5, minimo: 150, celda: (p) => lab(p.id)?.naf ?? '' },
+    { id: 'convenio', titulo: 'Convenio', prioridad: 5, minimo: 160, celda: (p) => lab(p.id)?.convenio ?? '' },
     { id: 'nif', titulo: 'NIF', prioridad: 5, minimo: 100, celda: (p) => p.dni },
   ]
 
