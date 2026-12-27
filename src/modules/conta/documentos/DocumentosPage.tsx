@@ -320,8 +320,10 @@ export default function DocumentosPage() {
       <span className="s-lista-pie-totales">
         <span>Base <strong className="s-cifra">{eurosExactos(t.base)}</strong></span>
         <span>IVA <strong className="s-cifra">{eurosExactos(t.iva)}</strong></span>
+        {t.autoliquidado !== 0 && <span title="IVA autoliquidado: se declara, pero no se paga al proveedor">IVA que no se paga <strong className="s-cifra">{eurosExactos(-t.autoliquidado)}</strong></span>}
         {t.retencion !== 0 && <span>Retención <strong className="s-cifra">{eurosExactos(-t.retencion)}</strong></span>}
-        {t.otros !== 0 && <span title="Suplidos y lo que no está en la base ni en el IVA">Suplidos y otros <strong className="s-cifra">{eurosExactos(t.otros)}</strong></span>}
+        {t.otros !== 0 && <span title="Suplidos, recargo de equivalencia y lo que no está en la base ni en el IVA">Suplidos y otros <strong className="s-cifra">{eurosExactos(t.otros)}</strong></span>}
+        {t.sinDesglose !== 0 && <span title="Documentos de los que no se tiene la base ni el IVA">Sin desglose <strong className="s-cifra">{eurosExactos(t.sinDesglose)}</strong></span>}
         <span>Total <strong className="s-cifra">{eurosExactos(t.total)}</strong></span>
       </span>
     </>
