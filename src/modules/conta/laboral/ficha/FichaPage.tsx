@@ -44,7 +44,7 @@ import {
   oficialSiDistinto, pais, porcentaje, proximoTrienio, finDePrueba, avisosDeLaFicha, vacacionesDelConvenio,
 } from './fichaTextos'
 
-type Pestana = 'resumen' | 'quien' | 'contrato' | 'irpf' | 'nominas' | 'tiempo' | 'papeles'
+type Pestana = 'resumen' | 'quien' | 'contrato' | 'irpf' | 'nominas' | 'tiempo' | 'historia'
 const PESTANAS: { id: Pestana; texto: string }[] = [
   { id: 'resumen', texto: 'Resumen' },
   { id: 'quien', texto: 'Quién es' },
@@ -52,7 +52,7 @@ const PESTANAS: { id: Pestana; texto: string }[] = [
   { id: 'irpf', texto: 'Impuestos (IRPF)' },
   { id: 'nominas', texto: 'Nóminas y coste' },
   { id: 'tiempo', texto: 'Tiempo e incidencias' },
-  { id: 'papeles', texto: 'Papeles e historia' },
+  { id: 'historia', texto: 'Documentos e historia' },
 ]
 
 const PENDIENTE_SS = 'Pendiente · Sumied lo hará cuando conecte con la Seguridad Social'
@@ -210,7 +210,7 @@ export default function FichaPage() {
           {datos?.condicion && <TarjetaHorario horario={datos.condicion.horario as never} puede guardar={guardar} />}
           <TodaviaNo titulo="Bajas, permisos, anticipos y embargos" que="Todo lo que le pase, con sus fechas y su efecto en la nómina." cuando="las incidencias del mes" />
         </div>}
-        {pestana === 'papeles' && <Papeles ficha={ficha} docs={docs} datos={datos} />}
+        {pestana === 'historia' && <Papeles ficha={ficha} docs={docs} datos={datos} />}
       </PantallaLaboral>
     </div>
   )
@@ -668,7 +668,7 @@ function Nominas({ ficha }: { ficha: Ficha }) {
   )
 }
 
-// ─── Papeles e historia ─────────────────────────────────────────────────────
+// ─── Documentos e historia ─────────────────────────────────────────────────────
 
 function Papeles({ ficha, docs, datos }: { ficha: Ficha; docs: DocumentFile[] | null; datos: Datos | null }) {
   return (
@@ -692,7 +692,7 @@ function Papeles({ ficha, docs, datos }: { ficha: Ficha; docs: DocumentFile[] | 
           </ul>
         )}
       </Caja>
-      <TodaviaNo titulo="Contrato, prórroga y hoja de condiciones en papel" que="Listos para firmar, con los datos de la ficha." cuando="los documentos laborales" />
+      <TodaviaNo titulo="Contrato, prórroga y hoja de condiciones" que="Listos para firmar, con los datos de la ficha." cuando="los documentos laborales" />
     </div>
   )
 }
