@@ -1,0 +1,7 @@
+# LAB9b · Laboral · prorrogar, pasar a indefinido y dar de baja (la base). Rama claude/project-thread-dodgvl (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La LAB9a (#1857, #1863) y la NOM2c (#1867) ya están puestas.
+#
+#   1800  AÑADE dos columnas vacías a lab_contrato, sus funciones y una tarea diaria (apaga la ficha el día de una baja puesta con fecha).
+#         CAMBIA _nom_personas: un mes de antes de una transformación se calcula con la clave de entonces. Sin transformaciones, da lo mismo que hoy.
+supabase/migrations/20261227T1800_dodgvl_lab9b_decidir.sql
+cuenta: scripts/conta/produccion/cuentas/lab9b-decidir.sql

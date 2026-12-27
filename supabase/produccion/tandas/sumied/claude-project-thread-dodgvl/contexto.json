@@ -1,0 +1,8 @@
+{
+ "_que": "LAB9b base · la tanda añade dos columnas nulas y funciones, y cambia en caliente _nom_personas. Medido en SOLO LECTURA el 27/12: existen lab_contrato (31), conta_acceso_recurso y _nom_personas (la de la NOM2c); ninguna de las funciones nuevas ni nada de la tanda en el historial.",
+ "medido": "2026-12-27T10:36Z",
+ "tanda": {
+  "supabase/migrations/20261227T1800_dodgvl_lab9b_decidir.sql": "9aa28aa523014093e8023bb9940f409f"
+ },
+ "contexto": {"tablas":["public.conta_acceso_recurso","public.lab_contrato"],"funciones":["public._nom_personas(uuid,uuid,int,int,uuid[])"],"filas":{"public.conta_acceso_recurso":2287,"public.lab_contrato":31},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

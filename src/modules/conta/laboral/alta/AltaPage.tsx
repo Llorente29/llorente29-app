@@ -105,7 +105,7 @@ export default function AltaPage() {
     if (fallos.length > 0) {
       setErrores(Object.fromEntries(fallos.map((f) => [f.campo, f.mensaje])))
       const donde = bloqueDe(fallos.map((f) => f.campo)); if (donde) setBloque(donde)
-      setError(`Falta o está mal: ${fallos.map((f) => f.mensaje.replace(/\.$/, '').toLowerCase()).join(' · ')}.`)
+      setError(`Falta o está mal: ${fallos.map((f) => f.mensaje.replace(/\.$/, '').replace(/^./, (c) => c.toLowerCase())).join(' · ')}.`)
       return
     }
     setGuardando(true)

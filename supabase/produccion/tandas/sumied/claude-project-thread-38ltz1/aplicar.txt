@@ -1,0 +1,7 @@
+# NOM2d (base) · Laboral · confirmar sueldo y retención antes de calcular, y el mes anterior. Rama claude/project-thread-38ltz1 (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  Una tabla nueva y vacía y cuatro funciones nuevas. Reemplaza, sin cambiar su firma, _nom_personas (LAB9b), _nom_motor y nom_mes_ver (NOM2c), que hoy no
+#         llama ninguna pantalla: en producción no hay ningún mes calculado. No toca ninguna fila.
+supabase/migrations/20261227T2100_38ltz1_nom2d_base.sql
+cuenta: scripts/conta/produccion/cuentas/nom2d-base.sql

@@ -95,6 +95,9 @@
 .cx .lab-barra [data-tono='gris'], .cx .lab-leyenda [data-tono='gris'] { background: #B9C9C0; }
 .cx .lab-barra [data-tono='falta'], .cx .lab-leyenda [data-tono='falta'] { background: #C0392B; }
 .cx .lab-barra [data-tono='azul'], .cx .lab-leyenda [data-tono='azul'] { background: #4A7FD1; }
+.cx .lab-barra [data-tono='medio'], .cx .lab-leyenda [data-tono='medio'] { background: #4FB58A; }
+.cx .lab-barra [data-tono='claro'], .cx .lab-leyenda [data-tono='claro'] { background: #B9D9CB; }
+.cx .lab-barra [data-tono='naranja'], .cx .lab-leyenda [data-tono='naranja'] { background: #E58A1F; }
 
 .cx .lab-plegado { background: var(--lab-suave); border-radius: 14px; }
 .cx .lab-plegado > summary { list-style: none; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 13px 16px; border-radius: 14px; cursor: pointer; }

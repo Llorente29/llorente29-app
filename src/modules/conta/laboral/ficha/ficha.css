@@ -1,0 +1,36 @@
+/* La ficha del trabajador con el aspecto aprobado el 27/12: las piezas comunes son de ../piezas; aquí solo lo suyo. */
+.cx .ficha-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px; }
+.cx .ficha-foto { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 5px solid #fff; }
+.cx .ficha-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 200px; }
+.cx .ficha-chips .lab-chip { background: rgba(0, 0, 0, .18); color: #fff; }
+.cx .ficha-cabecera .s-persona-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.cx .ficha-cabecera .s-persona-menu-lista { color: var(--lab-tinta); z-index: 5; }
+.cx .ficha-vecinos, .cx .ficha-empresa { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 0; }
+.cx .ficha-vecinos { padding: 10px 16px; border-radius: 14px; background: #fff; }
+.cx .ficha-vecinos:empty { display: none; }
+.cx .ficha-vecinos a:last-child { margin-left: auto; }
+.cx .ficha-pestanas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
+.cx .ficha-pestanas button { border: 0; border-radius: 99px; min-height: 44px; padding: 0 20px; background: #E1EAE5; color: #33483F; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.cx .ficha-pestanas button[aria-selected='true'] { background: var(--lab-tinta); color: #fff; }
+.cx .ficha-columna { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cx .ficha-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.cx .ficha-caja-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cx .ficha-caja-cabeza h2 { margin: 0; font-size: 21px; font-weight: 700; color: var(--lab-tinta); }
+.cx .ficha-datos { display: grid; margin: 0; }
+.cx .ficha-datos > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--lab-raya); }
+.cx .ficha-datos dt { color: var(--lab-gris); }
+.cx .ficha-datos dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.cx .ficha-vacio { color: var(--lab-gris); font-weight: 400; margin: 0; }
+.cx .ficha-form { display: flex; flex-direction: column; gap: 16px; }
+.cx .ficha-casillas { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; align-items: end; }
+.cx .ficha-fila { padding-bottom: 14px; border-bottom: 1px solid var(--lab-raya); }
+.cx .ficha-botones { display: flex; flex-wrap: wrap; gap: 10px; }
+.cx .ficha-lista, .cx .ficha-historial { list-style: none; margin: 0; padding: 0; }
+.cx .ficha-lista li { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 10px 0; border-bottom: 1px solid var(--lab-raya); font-weight: 600; }
+.cx .ficha-lista small { display: block; font-weight: 400; color: var(--lab-gris); }
+.cx .ficha-historial li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--lab-raya); overflow-wrap: anywhere; }
+.cx .ficha-historial small { color: var(--lab-gris); }
+.cx .ficha-grande { margin: 0; font-size: 46px; font-weight: 750; line-height: 1; letter-spacing: -.02em; }
+.cx .ficha-horas { display: grid; grid-template-columns: 90px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
+@container (max-width: 860px) { .cx .ficha-dos { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 560px) { .cx .ficha-horas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cx .ficha-horas b { grid-column: 1 / -1; } }
