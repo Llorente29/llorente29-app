@@ -45,3 +45,10 @@
 .s-ficha .ficha-notas { padding: var(--s-2) var(--s-3); width: 100%; min-height: 12rem; resize: vertical; font: inherit; }
 .s-ficha .s-persona-sin-foto { color: var(--s-apoyo); }
 @media (max-width: 60rem) { .s-ficha .ficha-dos { grid-template-columns: minmax(0, 1fr); } .s-ficha .ficha-horas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .s-ficha .ficha-horas b { grid-column: 1 / -1; } }
+
+/* ASP3b · Lo que se hace con el contrato: grupos en columnas, como los accesos de la maqueta. */
+.s-ficha .ficha-acciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--s-4); }
+.s-ficha .ficha-acciones b { display: block; margin-bottom: var(--s-1); color: var(--s-tinta); font-weight: var(--s-peso-fuerte); }
+.s-ficha .ficha-lista-simple { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.s-ficha .ficha-lista-simple .s-persona-enlace { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.s-ficha .ficha-subtitulo { margin: 0 0 var(--s-1); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); }

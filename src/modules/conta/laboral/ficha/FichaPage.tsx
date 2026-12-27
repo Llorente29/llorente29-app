@@ -26,7 +26,7 @@ import { TarjetaDatos, TarjetaHorario, TarjetaLista, type Guardar } from './Tarj
 import { Pendiente } from './Pendiente'
 import { PESTANAS, pestanaDe, type Pestana } from './pestanas'
 import {
-  ANTIGUEDAD, CONTRATO, COTIZACION, CUENTAS, DISC145, DOCUMENTO, DOMICILIO, LIMITES, MODELO_145, OTROS, QUIEN_ES, SEPE, TODOS,
+  ANTIGUEDAD, CONTRATO_DATOS, COTIZACION, PUESTO, CUENTAS, DISC145, DOCUMENTO, DOMICILIO, LIMITES, MODELO_145, OTROS, QUIEN_ES, SEPE, TODOS,
   enPalabras, nombreDe, type Campo, type Datos, type Fila, type Listas,
 } from './campos'
 import '../alta/alta.css'
@@ -42,7 +42,7 @@ import type { DocumentFile } from '@/types/personal'
 import TiempoPestana from './tiempo/TiempoPestana'
 import { cambiarPermisoLaboral, guardarDatos, leerDatos, leerFicha, ponerIban, type Ficha } from './fichaService'
 import {
-  DE_DONDE, conCodigo, euros, fecha, frasesMinimo, ibanBonito, jornada, mesesDePagas,
+  conCodigo, euros, fecha, frasesMinimo, ibanBonito, jornada, mesesDePagas,
   oficialSiDistinto, pais, porcentaje, proximoTrienio, finDePrueba, avisosDeLaFicha, vacacionesDelConvenio,
 } from './fichaTextos'
 
@@ -229,7 +229,7 @@ function FichaDe() {
         ))}
       </div>
 
-      {pestana === 'contrato' && <ContratoYSalario ficha={ficha} datos={datos} listas={listas} guardar={guardar} />}
+      {pestana === 'contrato' && <ContratoYSalario ficha={ficha} datos={datos} listas={listas} guardar={guardar} irA={irA} />}
       {pestana === 'persona' && <Persona ficha={ficha} datos={datos} listas={listas} guardar={guardar} docs={docs} irA={irA} alCambiar={recargar} setHecho={setHecho} />}
       {pestana === 'nominas' && (
         <div className="ficha-columna">
@@ -430,7 +430,7 @@ interface Editar { datos: Datos | null; listas: Listas; guardar: Guardar }
 /** De baja, las condiciones (categoría, grupo, jornada…) se ven, pero la base ya no deja cambiarlas. */
 const DE_BAJA = { es: (c: Campo) => c.sec === 'condicion', porque: 'Está de baja: su puesto, su categoría y su jornada ya no se cambian.' }
 
-function ContratoYSalario({ ficha, datos, listas, guardar }: Editar & { ficha: Ficha }) {
+function ContratoYSalario({ ficha, datos, listas, guardar, irA }: Editar & { ficha: Ficha; irA: (p: Pestana) => void }) {
   const ct = ficha.contrato, s = ficha.salario, p = ficha.persona
   const hoy = hoyISO()
   if (!ct) return <Tarjeta titulo="Aún no hay contrato en Sumied"><p className="s-apoyo">Cuando se pase su contrato desde Cegid o se dé de alta, saldrá aquí.</p></Tarjeta>
@@ -446,13 +446,24 @@ function ContratoYSalario({ ficha, datos, listas, guardar }: Editar & { ficha: F
     <>
           {!s ? <p className="s-apoyo">{SOLO_CON_PERMISO}.</p> : mensuales.length === 0 ? <p className="s-apoyo"><Falta>Aún no tiene conceptos de salario.</Falta></p> : (
             <>
-              <table className="s-tabla s-persona-conceptos" data-prueba="ficha-conceptos">
-                <thead><tr><th>Concepto</th><th>De dónde sale</th><th className="s-num">€ al mes</th></tr></thead>
-                <tbody>
-                  {mensuales.map((c) => <tr key={`${c.origen}-${c.codigo}`}><td>{c.nombre ?? c.codigo}</td><td>{DE_DONDE[c.origen]}</td><td className="s-num">{euros(c.importe)}</td></tr>)}
-                </tbody>
-                <tfoot><tr><th colSpan={2}>Total bruto</th><th className="s-num">{euros(s.bruto_mes)}</th></tr></tfoot>
-              </table>
+              <div className="ficha-dos" data-prueba="ficha-conceptos">
+                {([['convenio', 'Por su categoría'], ['pactado', 'Solo de este trabajador']] as const).map(([origen, titulo]) => {
+                  const filas = mensuales.filter((c) => c.origen === origen)
+                  return (
+                    <div key={origen}>
+                      <p className="ficha-subtitulo">{titulo}</p>
+                      {filas.length === 0 ? <p className="ficha-vacio">Ninguno.</p> : (
+                        <table className="s-tabla s-persona-conceptos">
+                          <thead><tr><th>Concepto</th><th>Clave</th><th className="s-num">€ al mes</th></tr></thead>
+                          <tbody>{filas.map((c) => <tr key={`${c.origen}-${c.codigo}`}><td>{c.nombre ?? c.codigo}</td><td>{c.codigo}</td><td className="s-num">{euros(c.importe)}</td></tr>)}</tbody>
+                          <tfoot><tr><th colSpan={2}>Suma</th><th className="s-num">{euros(filas.reduce((t, c) => t + Number(c.importe), 0))}</th></tr></tfoot>
+                        </table>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+              <p className="s-persona-nota"><b>Total bruto al mes: {euros(s.bruto_mes)}</b></p>
               {extras > 0 && <p className="s-persona-nota">Además, {extras} {extras === 1 ? 'paga extra' : 'pagas extra'}: se cobran aparte{meses ? `, en ${meses}` : ''}.</p>}
             </>
           )}
@@ -481,11 +492,13 @@ function ContratoYSalario({ ficha, datos, listas, guardar }: Editar & { ficha: F
 
     </>
   )
+  const accesos = <AccesosContrato irA={irA} />
   const parte = <Pendiente titulo="El parte de la Seguridad Social" que="Alta, baja y variaciones, con su fecha y su respuesta." cuando="el envío a la Seguridad Social" />
 
   // Sin permiso de Laboral: lo que se puede ver, sin casillas.
   if (!datos) return (
     <div className="ficha-columna">
+      {accesos}
       <div className="s-persona-columnas">
         <div className="s-persona-principal">
         <Tarjeta titulo="El contrato">
@@ -535,19 +548,18 @@ function ContratoYSalario({ ficha, datos, listas, guardar }: Editar & { ficha: F
   const vacaciones = vacacionesDelConvenio(ct.convenio?.vacaciones)
   return (
     <div className="ficha-columna">
+      {accesos}
       <div className="ficha-dos">
-        <div className="ficha-columna">
-          <TarjetaDatos titulo="Su contrato" prueba="ficha-contrato" campos={CONTRATO} fijos={ct.baja ? DE_BAJA : undefined} datos={datos} listas={conNombres} puede guardar={guardar}>
-            <p className="ficha-vacio">{[prueba?.texto && `Periodo de ${prueba.texto}`, vacaciones && `Vacaciones: ${vacaciones}, según convenio`].filter(Boolean).join(' · ')}</p>
-          </TarjetaDatos>
-        </div>
-        <div className="ficha-columna">
-          <TarjetaLista titulo="Lo que cobra cada mes" prueba="ficha-salario" filas={datos.conceptos.map((c) => ({ ...c, nombre: c.nombre ?? c.codigo }))} puede={editable} guardar={guardar} vista={tablaSalario}
-            columnas={[{ col: 'nombre', etiqueta: 'Concepto' }, { col: 'importe', etiqueta: 'Importe (€)', clase: 'numero' }, { col: 'periodicidad', etiqueta: 'Se paga', opciones: [{ valor: 'mes', texto: 'Al mes' }, { valor: 'paga', texto: 'Por paga' }] }]}
-            anadir="Añadir concepto" vacio="Sin salario ni conceptos." enviar={(filas) => (sinCambios(filas, datos.conceptos) ? {} : { conceptos: filas })} />
-          {lateral}
-        </div>
+        <TarjetaDatos titulo="Contrato" prueba="ficha-contrato" campos={CONTRATO_DATOS} datos={datos} listas={conNombres} puede guardar={guardar}>
+          <p className="ficha-vacio">{[prueba?.texto && `Periodo de ${prueba.texto}`, vacaciones && `Vacaciones: ${vacaciones}, según convenio`].filter(Boolean).join(' · ')}</p>
+        </TarjetaDatos>
+        <TarjetaDatos titulo="Puesto y convenio" prueba="ficha-puesto" campos={PUESTO} fijos={ct.baja ? DE_BAJA : undefined} datos={datos} listas={conNombres} puede={!ct.baja} guardar={guardar}>
+          {ct.baja && <p className="s-apoyo">{DE_BAJA.porque}</p>}
+        </TarjetaDatos>
       </div>
+      <TarjetaLista titulo={`Lo que cobra cada mes${s ? `: ${euros(s.bruto_mes)} brutos` : ''}`} prueba="ficha-salario" filas={datos.conceptos.map((c) => ({ ...c, nombre: c.nombre ?? c.codigo }))} puede={editable} guardar={guardar} vista={tablaSalario}
+        columnas={[{ col: 'nombre', etiqueta: 'Concepto' }, { col: 'importe', etiqueta: 'Importe (€)', clase: 'numero' }, { col: 'periodicidad', etiqueta: 'Se paga', opciones: [{ valor: 'mes', texto: 'Al mes' }, { valor: 'paga', texto: 'Por paga' }] }]}
+        anadir="Añadir concepto" vacio="Sin salario ni conceptos." enviar={(filas) => (sinCambios(filas, datos.conceptos) ? {} : { conceptos: filas })} />
       <div className="ficha-dos">
         <TarjetaDatos titulo="Cotización y situaciones especiales" prueba="ficha-cotizacion" campos={COTIZACION} datos={datos} listas={listas} puede={editable} guardar={guardar} />
         <TarjetaLista titulo="Bonificaciones" prueba="ficha-bonificaciones" filas={(datos.condicion?.bonificaciones as Fila[] | undefined) ?? []} puede={editable} guardar={guardar}
@@ -556,8 +568,27 @@ function ContratoYSalario({ ficha, datos, listas, guardar }: Editar & { ficha: F
         <TarjetaDatos titulo="El contrato en el SEPE" prueba="ficha-sepe" campos={SEPE} datos={datos} listas={listas} puede guardar={guardar} />
         <TarjetaDatos titulo="Antigüedad" prueba="ficha-antiguedad" campos={ANTIGUEDAD} datos={datos} listas={listas} puede guardar={guardar} />
       </div>
+      <div className="ficha-dos">{lateral}</div>
       {parte}
     </div>
+  )
+}
+
+/** Lo que se hace con este contrato: lo que ya existe lleva a su sitio; lo que no, dice cuándo llega. */
+function AccesosContrato({ irA }: { irA: (p: Pestana) => void }) {
+  const aqui = (texto: string, a: Pestana) => <li key={texto}><button type="button" className="s-persona-enlace" onClick={() => irA(a)}>{texto}</button></li>
+  const luego = (texto: string, cuando: string) => <li key={texto}><span className="s-apoyo">{texto} · pendiente, llega con {cuando}</span></li>
+  const grupos: [string, ReactNode[]][] = [
+    ['Este contrato', [aqui('Tipo de IRPF', 'nominas'), aqui('Su nómina', 'nominas'), luego('Coste del año', 'las nóminas de Cegid'), luego('Hoja del trabajador', 'los informes de Laboral')]],
+    ['Contrato y prórroga', [luego('Sacar el contrato', 'los documentos laborales'), luego('Comunicar el contrato', 'la comunicación al SEPE'), luego('Sacar la prórroga', 'los documentos laborales')]],
+    ['Trámites', [luego('Seguridad Social', 'el envío a la Seguridad Social'), aqui('Sus documentos', 'persona')]],
+  ]
+  return (
+    <Tarjeta titulo="Qué hacer con este contrato">
+      <div className="ficha-acciones" data-prueba="ficha-accesos">
+        {grupos.map(([t, filas]) => <div key={t}><b>{t}</b><ul className="ficha-lista-simple">{filas}</ul></div>)}
+      </div>
+    </Tarjeta>
   )
 }
 
