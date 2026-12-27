@@ -10,6 +10,6 @@ export const PESTANAS: { id: Pestana; texto: string }[] = [
   { id: 'notas', texto: 'Notas' },
 ]
 /** Las direcciones de antes (siete pestañas) siguen abriendo lo que tenían, en la pestaña donde ahora vive. */
-const DE_ANTES: Record<string, Pestana> = { resumen: 'contrato', quien: 'persona', irpf: 'persona', historia: 'persona', tiempo: 'nominas' }
+const DE_ANTES: Record<string, Pestana> = { resumen: 'contrato', quien: 'persona', irpf: 'nominas', historia: 'persona', tiempo: 'nominas' }
 export const pestanaDe = (v: string | null): Pestana => PESTANAS.find((p) => p.id === v)?.id ?? (v ? DE_ANTES[v] : undefined) ?? 'contrato'
 

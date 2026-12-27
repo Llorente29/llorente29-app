@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
+import { supabase } from '@/lib/supabase'
 import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { NavegaFicha } from '@/modules/conta/diseno/plantillas'
 import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
@@ -42,7 +43,7 @@ import TiempoPestana from './tiempo/TiempoPestana'
 import { cambiarPermisoLaboral, guardarDatos, leerDatos, leerFicha, ponerIban, type Ficha } from './fichaService'
 import {
   DE_DONDE, conCodigo, euros, fecha, frasesMinimo, ibanBonito, jornada, mesesDePagas,
-  oficialSiDistinto, porcentaje, proximoTrienio, finDePrueba, avisosDeLaFicha, vacacionesDelConvenio,
+  oficialSiDistinto, pais, porcentaje, proximoTrienio, finDePrueba, avisosDeLaFicha, vacacionesDelConvenio,
 } from './fichaTextos'
 
 const PENDIENTE_SS = 'Pendiente · Sumied lo hará cuando conecte con la Seguridad Social'
@@ -63,7 +64,13 @@ function Dato({ etiqueta, children, oficial, prueba }: { etiqueta: string; child
 }
 const Falta = ({ children = 'Falta' }: { children?: ReactNode }) => <span className="s-persona-falta">{children}</span>
 
+/** Una ficha por persona: al pasar a otra con las flechas se monta de nuevo y no queda nada escrito de la anterior. */
 export default function FichaPage() {
+  const { id = '' } = useParams<{ id: string }>()
+  return <FichaDe key={id} />
+}
+
+function FichaDe() {
   const { id = '' } = useParams<{ id: string }>()
   const [params, setParams] = useSearchParams()
   const pestana = pestanaDe(params.get('pestana'))
@@ -103,8 +110,10 @@ export default function FichaPage() {
   // Lo que se puede cambiar: los datos tal como se guardan (null sin permiso de Laboral) y sus listas.
   const { accountId } = useCuentaConta()
   const { locations } = useApp()
-  const [datos, setDatos] = useState<Datos | null>(null)
+  const [leidos, setDatos] = useState<Datos | null>(null)
   const privado = ficha?.privado === true
+  // Sin el permiso de Laboral no se enseña nada de lo leído antes.
+  const datos = privado ? leidos : null
   const codigo = (datos?.persona.codigo_cegid as string | null) ?? null
   useEffect(() => {
     let vivo = true
@@ -281,7 +290,18 @@ function Persona({ ficha, datos, listas, guardar, docs, irA, alCambiar, setHecho
   return (
     <div className="s-persona-columnas">
       <div className="s-persona-principal">
-        {!datos && <Tarjeta titulo="Quién es"><p className="s-apoyo">{priv ? 'Leyendo sus datos…' : `${SOLO_CON_PERMISO}.`}</p></Tarjeta>}
+        {!datos && (
+          <Tarjeta titulo="Quién es">
+            {priv ? <p className="s-apoyo">Leyendo sus datos…</p> : (
+              <dl className="s-persona-datos">
+                <Dato etiqueta="Nacionalidad">{pais(ficha.persona.nacionalidad) ?? <Falta />}</Dato>
+                <Dato etiqueta="Móvil">{ficha.persona.movil ?? <Falta />}</Dato>
+                <Dato etiqueta="Correo">{ficha.persona.correo ?? <Falta />}</Dato>
+                <Dato etiqueta="Documento, nacimiento, Seguridad Social y domicilio"><Falta>{SOLO_CON_PERMISO}</Falta></Dato>
+              </dl>
+            )}
+          </Tarjeta>
+        )}
         {t('Quién es', 'ficha-quien', QUIEN_ES)}
         {t('Domicilio por partes', 'ficha-domicilio', DOMICILIO)}
         {t('Nombre y documento', 'ficha-documento', DOCUMENTO)}
@@ -314,7 +334,7 @@ function Persona({ ficha, datos, listas, guardar, docs, irA, alCambiar, setHecho
           )}
           {priv && m && <p className="s-persona-nota">{m.firmado_at ? `Lo firmó el ${fecha(m.firmado_at)}.` : 'Sin firmar.'} Vale desde el {fecha(m.efecto_desde)}.</p>}
         </Tarjeta>
-        <Foto ficha={ficha} guardar={guardar} />
+        {datos && <Foto ficha={ficha} guardar={guardar} />}
         <Papeles ficha={ficha} docs={docs} datos={datos} />
       </div>
     </div>
@@ -350,21 +370,27 @@ function ContratoEnVigor({ ficha, irA }: { ficha: Ficha; irA: (p: Pestana) => vo
 
 /** Notas internas de la persona (employees.notes, las mismas que la ficha de antes). */
 function Notas({ id, puede }: { id: string; puede: boolean }) {
-  const { staff, saveEmployee } = useApp()
+  const { staff } = useApp()
   const emp = staff.find((s) => s.id === id)
   // Lo escrito sin guardar; null = lo guardado.
   const [editado, setTexto] = useState<string | null>(null)
-  const texto = editado ?? emp?.notes ?? ''
+  const [guardadas, setGuardadas] = useState<string | null>(null)
+  const base = guardadas ?? emp?.notes ?? ''
+  const texto = editado ?? base
   const [ocupado, setOcupado] = useState(false)
   const [dicho, setDicho] = useState<{ tono: 'seguro' | 'falta'; texto: string } | null>(null)
   if (!emp) return <Tarjeta titulo="Notas"><p className="s-apoyo">No se encuentra a esta persona en la lista.</p></Tarjeta>
   if (!puede) return <Tarjeta titulo="Notas"><p className="s-apoyo" data-prueba="ficha-notas">Solo las ve quien gestiona a los trabajadores.</p></Tarjeta>
-  const cambiado = texto !== (emp.notes ?? '')
+  const cambiado = texto !== base
   async function guardarNotas() {
     if (!emp) return
     setOcupado(true); setDicho(null)
     try {
-      await saveEmployee({ ...emp, notes: texto })
+      // Solo la columna de las notas, y se comprueba que la base ha escrito la fila (no se pisa nada más de la persona).
+      const { data, error } = await supabase!.from('employees').update({ notes: texto }).eq('id', emp.id).select('id, notes')
+      if (error) throw new Error(error.message)
+      if (!data || data.length !== 1) throw new Error('La base no ha guardado las notas: no tienes permiso para cambiarlas.')
+      setGuardadas(texto)
       setTexto(null)
       setDicho({ tono: 'seguro', texto: texto.trim() ? `Notas guardadas (${texto.trim().length} caracteres). Las ve quien gestiona a los trabajadores.` : 'Notas vaciadas.' })
     } catch (e) {

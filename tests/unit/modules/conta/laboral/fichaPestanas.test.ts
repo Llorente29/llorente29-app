@@ -16,7 +16,7 @@ describe('pestañas de la ficha', () => {
   it('las direcciones de antes llevan a donde ahora vive cada cosa', () => {
     expect(pestanaDe('resumen')).toBe('contrato')
     expect(pestanaDe('quien')).toBe('persona')
-    expect(pestanaDe('irpf')).toBe('persona')
+    expect(pestanaDe('irpf')).toBe('nominas')
     expect(pestanaDe('historia')).toBe('persona')
     expect(pestanaDe('tiempo')).toBe('nominas')
   })
