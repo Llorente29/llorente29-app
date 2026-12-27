@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1815-1",
+  "pr": 1815,
+  "fecha": "2026-12-27T04:47:08Z",
+  "producto": "sumied",
+  "apartado": "Menú",
+  "frase": "«Cerrar sesión» te lleva a la entrada (antes dejaba la pantalla en blanco), y el organigrama sale en Nexo › Organización y en «Buscar todo».",
+  "ruta": null
+ },
+ {
+  "id": "1815-2",
+  "pr": 1815,
+  "fecha": "2026-12-27T04:47:08Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas",
+  "frase": "en las que Sumied apunta solo, el botón «Deshacer» se ve siempre.",
+  "ruta": null
+ },
+ {
+  "id": "1815-3",
+  "pr": 1815,
+  "fecha": "2026-12-27T04:47:08Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "las ventanas ya no se cortan en pantallas bajas.",
+  "ruta": null
+ }
+]
