@@ -12,7 +12,7 @@
 // que espera el cargo.
 
 export type FormaPago = 'transfer' | 'direct_debit' | 'card' | 'cash' | 'prepaid' | null
-export type EstadoPago = 'por_pagar' | 'vence_semana' | 'vencida' | 'sin_vencimiento' | 'pagada_parte' | 'pagada' | 'en_remesa'
+export type EstadoPago = 'a_favor' | 'por_pagar' | 'vence_semana' | 'vencida' | 'sin_vencimiento' | 'pagada_parte' | 'pagada' | 'en_remesa'
 
 export interface FilaPago {
   id: string
@@ -64,8 +64,12 @@ export function filaPago(f: Record<string, unknown>): FilaPago {
 /** Lo que le queda sin remesa (lo que se puede pagar hoy). */
 export const libre = (f: FilaPago) => Math.round((f.pendiente - (f.remesa?.importe ?? 0)) * 100) / 100
 
+/** ABO3 · Un abono traído de ERP10 en estimación: su pendiente va en negativo, resta de lo que se debe y nunca se paga. */
+export const esAbonoAFavor = (f: FilaPago) => f.estadoBase === 'a_favor'
+
 /** El estado de la fila: el de la base, salvo que todo lo pendiente ya esté en una remesa. */
 export function estadoPago(f: FilaPago): EstadoPago {
+  if (esAbonoAFavor(f)) return 'a_favor'
   if (f.estadoBase === 'pagada' || f.pendiente < 0.005) return 'pagada'
   if (f.remesa && libre(f) < 0.005) return 'en_remesa'
   if (f.estadoBase === 'vencida' || f.estadoBase === 'vence_semana' || f.estadoBase === 'sin_vencimiento' || f.estadoBase === 'pagada_parte') return f.estadoBase
@@ -74,11 +78,12 @@ export function estadoPago(f: FilaPago): EstadoPago {
 
 export const NOMBRE_ESTADO: Record<EstadoPago, string> = {
   por_pagar: 'Por pagar', vence_semana: 'Vence esta semana', vencida: 'Vencida', sin_vencimiento: 'Sin vencimiento',
-  pagada_parte: 'Pagada en parte', pagada: 'Pagada', en_remesa: 'En la remesa',
+  pagada_parte: 'Pagada en parte', pagada: 'Pagada', en_remesa: 'En la remesa', a_favor: 'Abono · a tu favor',
 }
 
 /** El chip del estado (tablero 15): rojo vencida, ámbar lo que pide algo, verde pagada o en remesa. */
 export function chipEstado(f: FilaPago): { texto: string; tono: 'falta' | 'duda' | 'seguro' | 'neutro' } {
+  if (esAbonoAFavor(f)) return { texto: NOMBRE_ESTADO.a_favor, tono: 'seguro' }
   if (f.porRevisar) return { texto: 'Por revisar · apruébala para pagarla', tono: 'duda' }
   const e = estadoPago(f)
   if (e !== 'en_remesa' && e !== 'pagada' && !seCargaSola(f)) {
@@ -108,6 +113,7 @@ export const nombreForma = (f: FormaPago) => (f ? NOMBRE_FORMA[f] : 'Sin decir')
 
 /** Por qué no se puede meter en una remesa (null = sí se puede). */
 export function porQueNoEnRemesa(f: FilaPago): string | null {
+  if (esAbonoAFavor(f)) return 'es un abono: resta de lo que le debes, no se paga'
   if (f.porRevisar) return 'está por revisar: apruébala para pagarla'
   if (estadoPago(f) === 'pagada') return 'ya está pagada'
   if (libre(f) < 0.005) return `ya está en la remesa ${f.remesa!.codigo}`
@@ -161,7 +167,9 @@ export const leerPestana = (s: string | null): PestanaPagos => (PESTANAS_PAGOS.s
 // ── Cifras de arriba ───────────────────────────────────────────────────────
 
 export interface CifrasPagos {
+  /** Lo que se debe: las facturas menos los abonos a tu favor (`n`, solo las facturas). */
   porPagar: { importe: number; n: number }
+  abonos: { importe: number; n: number }
   semana: { importe: number; n: number }
   vencido: { importe: number; n: number; dias: number | null }
   pagadoMes: { importe: number; n: number }
@@ -175,10 +183,12 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 export function cifrasPagos(filas: readonly FilaPago[], pagadoMes: number, pagadasMes: number): CifrasPagos {
   const rev = filas.filter((f) => f.porRevisar && estadoPago(f) !== 'pagada')
   const vivas = filas.filter((f) => !f.porRevisar && estadoPago(f) !== 'pagada')
+  const abonos = vivas.filter(esAbonoAFavor)
   const venc = vivas.filter((f) => f.estadoBase === 'vencida')
   const sem = vivas.filter((f) => f.estadoBase === 'vence_semana')
   return {
-    porPagar: { importe: r2(vivas.reduce((t, f) => t + f.pendiente, 0)), n: vivas.length },
+    porPagar: { importe: r2(vivas.reduce((t, f) => t + f.pendiente, 0)), n: vivas.length - abonos.length },
+    abonos: { importe: r2(abonos.reduce((t, f) => t + f.pendiente, 0)), n: abonos.length },
     semana: { importe: r2(sem.reduce((t, f) => t + f.pendiente, 0)), n: sem.length },
     vencido: { importe: r2(venc.reduce((t, f) => t + f.pendiente, 0)), n: venc.length, dias: venc.length ? Math.max(...venc.map((f) => f.diasVencida ?? 0)) : null },
     pagadoMes: { importe: r2(pagadoMes), n: pagadasMes },
@@ -214,7 +224,8 @@ export function cumpleBuscar(f: FilaPago, q: string): boolean {
   if (!t) return true
   // Con coma, el punto es de los miles («1.105,30»); sin coma, el punto es el de los decimales («1105.30»).
   const comoNumero = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t)
-  if (Number.isFinite(comoNumero) && /\d/.test(t) && (Math.abs(f.total - comoNumero) < 0.005 || Math.abs(f.pendiente - comoNumero) < 0.005)) return true
+  if (Number.isFinite(comoNumero) && /\d/.test(t) && (Math.abs(f.total - comoNumero) < 0.005 || Math.abs(f.pendiente - comoNumero) < 0.005
+    || (esAbonoAFavor(f) && Math.abs(f.total + comoNumero) < 0.005))) return true
   return f.proveedor.toLowerCase().includes(t) || (f.numero ?? '').toLowerCase().includes(t)
 }
 
@@ -228,7 +239,7 @@ export function filtrar(filas: readonly FilaPago[], p: PestanaPagos, fl: Filtros
 export type ColumnaOrdenPagos = 'vence' | 'proveedor' | 'pendiente' | 'estado'
 export interface OrdenPagos { columna: ColumnaOrdenPagos; sentido: 'asc' | 'desc' }
 export const ORDEN_PAGOS_DEFECTO: OrdenPagos = { columna: 'vence', sentido: 'asc' }
-const PESO_ESTADO: Record<EstadoPago, number> = { vencida: 0, vence_semana: 1, por_pagar: 2, pagada_parte: 3, sin_vencimiento: 4, en_remesa: 5, pagada: 6 }
+const PESO_ESTADO: Record<EstadoPago, number> = { vencida: 0, vence_semana: 1, por_pagar: 2, pagada_parte: 3, sin_vencimiento: 4, en_remesa: 5, a_favor: 6, pagada: 7 }
 
 /**
  * Cola 1d · Ordenar por una columna, en los dos sentidos. Por defecto, por

@@ -1,0 +1,4 @@
+# POR1a · El cerrojo del portal del trabajador en cuentas con marca. Desde la rama, solo en ROLLBACK.
+# Su prueba (ROLLBACK): alta con ficha queda inactiva y no lee nada, no se puede activar, manager rechazado, despacho y Folvy igual, vuelta atrás.
+supabase/migrations/20261227T0500_3vyijk_por1a_cerrojo.sql
+supabase/staging/sql/20261227_3vyijk_por1a_prueba.sql

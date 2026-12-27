@@ -1,0 +1,7 @@
+# POR1a · El cerrojo: en una cuenta con marca, un perfil con ficha nace y se queda inactivo. Rama claude/project-thread-3vyijk (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/POR1_especificacion.md.
+#
+#   0500  CAMBIA el comportamiento de user_profiles: disparador trg_por1a_cerrojo y _portal_abierto (hoy siempre «no»).
+#         Ninguna fila cambia. En Folvy (cuentas sin marca) no cambia nada. Medido: 0 perfiles con ficha en cuentas con marca.
+supabase/migrations/20261227T0500_3vyijk_por1a_cerrojo.sql
+cuenta: scripts/conta/produccion/cuentas/por1a-cerrojo.sql

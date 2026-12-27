@@ -1,0 +1,2 @@
+# QBO · recibos repetidos de noviembre. En ROLLBACK, con su prueba (la migración entra dentro).
+supabase/staging/sql/20261227_1qnhb9_recibos_repetidos_prueba.sql
