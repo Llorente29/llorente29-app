@@ -56,7 +56,7 @@ import { cabeceraVista, chipReclamar, conceptoPago, cualAviso, desgloseNoCuadra,
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
   DIAS_DICE_QUE_HA_PAGADO, FILTROS_DEVUELTOS, loQueHara, operacionesDe, type Operacion,
-  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, nombreDelMes, textoLeido, euros, ddmm,
+  FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, reparto, frasesReparto, cuotasDobles, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, nombreDelMes, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
 import CobradoSinFacturaDialogo from './CobradoSinFacturaDialogo'
@@ -163,6 +163,9 @@ export default function RecibosCobrosPage() {
   const cif = useMemo(() => calcularCifras(filas), [filas])
   // E9d · En el mes de hoy, «Devuelto: te deben» tiene que ser «Te deben hoy» del informe; si no, se dice.
   const noCuadra = useMemo(() => (datos ? teDebenNoCuadra(cif, datos.impagados, datos.recibos.mes) : null), [cif, datos])
+  // Regla 9 · El reparto que suma las cifras de arriba, y las cuotas contadas dos veces.
+  const rep = useMemo(() => frasesReparto(reparto(filas), mes), [filas, mes])
+  const dobles = useMemo(() => cuotasDobles(filas), [filas])
   // SEL3 · Los filtros del recobro (camino, aviso, deuda, antigüedad, promesa) y la marca de «Hoy toca».
   const [filtrosR, setFiltrosR] = useState<FiltrosRecobro>(FILTROS_RECOBRO_VACIOS)
   const ponerR = <K extends keyof FiltrosRecobro>(k: K, v: FiltrosRecobro[K]) => setFiltrosR((f) => ({ ...f, [k]: v }))
@@ -557,6 +560,16 @@ export default function RecibosCobrosPage() {
         {cifra('devuelto', 'Devuelto: te deben', cif.devuelto.cent, `${cif.devuelto.recibos} recibos · sin pagar por ninguna vía`, 'dev')}
         {cifra('recuperado', 'Recuperado este mes', cif.recuperado.cent, 'de devueltos de antes', '')}
       </div>
+      {datos && filas.length > 0 && (
+        <div className="reparto" data-reparto="">
+          <p>{rep.delMes}{rep.teDeben && ` ${rep.teDeben}`} «Cobrado y facturado» es lo que ha entrado con estos recibos: suma atrasos y recargos y no cuenta lo pagado por otra vía.</p>
+          {dobles.cuotas > 0 && (
+            <p className="dobles" role="alert" data-dobles={dobles.cuotas} title={dobles.nombres.join('\n')}>
+              <AlertTriangle aria-hidden="true" />{dobles.cuotas === 1 ? '1 cuota sale' : `${dobles.cuotas} cuotas salen`} en dos recibos (un cliente con dos fichas): las cifras de arriba cuentan {euros(dobles.sobraCent)} de más.
+            </p>
+          )}
+        </div>
+      )}
 
       <div className="filtros">
         <fieldset>

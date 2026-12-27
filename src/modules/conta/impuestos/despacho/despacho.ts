@@ -41,6 +41,8 @@ export interface ModeloCliente {
   presentada: string | null
   por: 'sumied' | 'outside' | null
   desde_sumied: boolean
+  /** El 202 que está pagado en los libros y sin justificante (impuestos/pagoVisto). */
+  pago_visto?: { fecha: string; importe: number }
 }
 
 export interface ClienteDespacho {
@@ -77,6 +79,8 @@ export interface ResumenDespacho {
   para_revisar: number
   vencen: number
   atrasados: number
+  /** Los 202 pagados a los que les falta el justificante: ni atrasados ni presentados. */
+  pagados_sin_justificante?: number
   filtros: { con_avisos: number; listos: number; sin_certificado: number; domiciliados: number }
 }
 
@@ -170,6 +174,7 @@ export function chipDeModelo(m: ModeloCliente): VistaChip {
   const titulo = `${m.nombre ?? m.modelo} · ${m.estado_texto}${m.plazo_suyo ? ` · plazo ${ddmm(m.plazo_suyo)}${m.domicilia ? ' (domiciliado)' : ''}` : ''}`
   if (m.estado === 'presentado') return { tono: 'seguro', texto: `${nombre} ✓`, titulo }
   if (m.estado === 'no_hace_falta') return { tono: 'neutro', texto: `${nombre} · no hace falta`, titulo }
+  if (m.pago_visto) return { tono: 'duda', texto: `${nombre} · pagado ${ddmm(m.pago_visto.fecha)}, falta el justificante`, titulo: `${titulo} · ${eurosExactos(m.pago_visto.importe)} pagados` }
   if (m.urgente && m.estado !== 'listo') {
     const cuando = m.dias === null ? '' : m.dias < 0 ? `venció el ${ddmm(m.plazo_suyo)}` : m.dias === 0 ? 'vence hoy' : m.dias === 1 ? 'vence mañana' : `vence en ${m.dias} días`
     return { tono: 'falta', texto: `${nombre} ${cuando}`.trim(), titulo }

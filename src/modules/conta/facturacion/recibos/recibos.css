@@ -120,6 +120,10 @@
 .e9 .rl td.sig{width:100%;max-width:0}
 .e9 .rl td.ant small{display:block;font-size:10.5px;color:var(--rojo)}
 .e9 .fase{display:inline-flex;font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px;white-space:nowrap}
+.e9 .reparto{flex-shrink:0;padding:0 12px 6px;font-size:11.5px;color:var(--gris)}
+.e9 .reparto p{margin:0}
+.e9 .reparto .dobles{display:flex;gap:5px;align-items:center;color:#9A3412}
+.e9 .reparto .dobles svg{width:13px;height:13px;flex-shrink:0}
 .e9 .fase.aviso{background:#FFE8D6;color:#9A3412}
 .e9 .fase.dice{background:#FFF3DA;color:#8A5300}
 .e9 .fase.decide{background:#ECEFF3;color:#3B4656}

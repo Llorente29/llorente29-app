@@ -5,6 +5,8 @@
 // hasta el I01a se usaban para proponer los modelos y se tiraban, y los
 // modelos que salen de las reglas de la base.
 
+import { calendarioConPagosVistos, mesesPorMirar } from '@/modules/conta/impuestos/pagoVisto'
+import { leerPagosACuenta } from '@/modules/conta/services/pagosCuentaService'
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { Cadencia, Calendario, Estado } from '@/modules/conta/impuestos/calendario'
@@ -64,8 +66,10 @@ export async function calcularObligaciones(companyId: string): Promise<{ modelos
 
 
 /** Lo que pinta Impuestos › Calendario (conta_impuesto_calendario). */
-export function leerCalendario(companyId: string, hoy?: string): Promise<Calendario> {
-  return rpc<Calendario>('conta_impuesto_calendario', { p_company: companyId, ...(hoy ? { p_hoy: hoy } : {}) })
+export async function leerCalendario(companyId: string, hoy?: string): Promise<Calendario> {
+  const c = await rpc<Calendario>('conta_impuesto_calendario', { p_company: companyId, ...(hoy ? { p_hoy: hoy } : {}) })
+  const pagos = await Promise.all(mesesPorMirar(c).map((mes) => leerPagosACuenta([companyId], mes)))
+  return calendarioConPagosVistos(c, companyId, pagos.flat())
 }
 
 /** «+ Añadir otro impuesto»: con su motivo, queda quién y cuándo (conta_impuesto_obligacion_decidir). */
