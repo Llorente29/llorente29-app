@@ -89,7 +89,7 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
                 <b>Traer por la conexión con Cegid</b>
                 <span>{conexion.datos?.conClaves ? 'Claves puestas. Traer los trabajadores está en preparación.' : conexion.datos ? 'Sin conectar.' : 'En preparación.'}</span>
               </div>
-              <Boton onClick={() => navegar(rutaConta(CONTA.rutas.despachoEmpresas))}>Conexión con Cegid</Boton>
+              <Boton onClick={() => navegar(rutaConta(CONTA.rutas.despachoConexionCegid))}>Conexión con Cegid</Boton>
             </div>
           )}
           <div className="l-revisar-fila">
