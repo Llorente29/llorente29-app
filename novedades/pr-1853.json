@@ -2,10 +2,10 @@
  {
   "id": "1853-1",
   "pr": 1853,
-  "fecha": "2026-12-27T07:40:00Z",
+  "fecha": "2026-12-27T07:51:02Z",
   "producto": "sumied",
   "apartado": "Laboral › Dar de alta",
-  "frase": "el alta de un trabajador con su contrato, su salario y lo que falta para cada trámite. Sumied aún no lo comunica a la Seguridad Social ni al SEPE.",
-  "ruta": "laboral/alta"
+  "frase": "el alta de un trabajador con su contrato, salario y qué falta para cada trámite.",
+  "ruta": null
  }
 ]
