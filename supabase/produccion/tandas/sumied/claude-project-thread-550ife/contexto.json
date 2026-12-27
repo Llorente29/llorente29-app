@@ -1,0 +1,19 @@
+{
+ "_que": "ALT1a · la tanda solo AÑADE (tabla lab_regla y funciones nuevas). Medido en SOLO LECTURA el 27/12: ni lab_regla ni lab_alta_guardar existen. Nada de la tanda en el historial.",
+ "medido": "2026-12-27T06:40Z",
+ "tanda": {
+  "supabase/migrations/20261227T0800_alt1a_alta_completa_base.sql": "9f8d4bf45b90bd4d6769eb46f5dafc96"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
