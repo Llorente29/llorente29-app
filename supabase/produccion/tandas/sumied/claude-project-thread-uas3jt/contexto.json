@@ -1,0 +1,19 @@
+{
+ "_que": "AUT2 · contexto sin medir en producción: solo añade una función de lectura (_conta_recibida_en_libros). El de verdad lo mide el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-27T06:30Z",
+ "tanda": {
+  "supabase/migrations/20261227T0720_uas3jt_aut2_ya_en_los_libros.sql": "9e735a129c08611f2b8fde7fa5df4cb2"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

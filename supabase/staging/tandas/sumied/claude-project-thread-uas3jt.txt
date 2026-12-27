@@ -1,0 +1,2 @@
+# AUT2 · la función de lectura.
+supabase/migrations/20261227T0720_uas3jt_aut2_ya_en_los_libros.sql
