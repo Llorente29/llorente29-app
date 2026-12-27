@@ -11,7 +11,7 @@ import { Building2, Download, Plus } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { useApp } from '@/context/AppContext'
-import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { Boton, Selector } from '@/modules/conta/diseno'
 import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
@@ -58,7 +58,7 @@ export default function EquipoPagina({
 }) {
   const { activeAccountId } = useApp()
   const { empresaId } = useProductoLaboral()
-  const { empresas } = useEmpresas()
+  const empresas = useEmpresasSiHay()?.empresas ?? []
   const empresa = empresas.find((e) => e.id === empresaId)?.nombre ?? ''
   const soy = useLeer(activeAccountId ? () => leerSoyAsesoria(activeAccountId) : null, `${activeAccountId}:equipo-soy`)
   const ids = personas.map((p) => p.id)
