@@ -303,6 +303,8 @@ begin
   perform pg_temp.igual('14 · ninguna ficha nueva con cursos', (select count(*)::text from public.training_path_progress p join public.employees e on e.id = p.employee_id where e.account_id = pg_temp.i('a0')), '0');
 end $$;
 
+-- La regla de prueba de arriba no es de la siembra: se quita, o la vuelta atrás se para (a propósito).
+delete from public.lab_regla where norma = 'x';
 -- La vuelta atrás deja la base como estaba: sin las funciones ni la tabla.
 \i supabase/vuelta-atras/20261227T0800_alt1a_alta_completa_base.down.sql
 select (to_regclass('public.lab_regla') is null and to_regprocedure('public.lab_alta_guardar(jsonb)') is null and to_regprocedure('public.lab_alta_falta(uuid)') is null) as quitado \gset
