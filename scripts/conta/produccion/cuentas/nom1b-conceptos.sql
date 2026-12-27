@@ -13,5 +13,5 @@ select 'lab_concepto · traídos de Cegid', count(*) || ' · ' || md5(string_agg
 union all
 select 'conceptos · ' || t.nombre, case when to_regclass('public.' || t.nombre) is null then 'no está'
          else (xpath('/row/n/text()', query_to_xml('select count(*) as n from public.' || t.nombre, false, true, '')))[1]::text end
-  from (values ('lab_concepto_base'), ('lab_concepto_version')) t(nombre)
+  from (values ('lab_concepto_base'), ('lab_concepto_version')) t(nombre) -- quieta: las crea la tanda y nadie las escribe aún (sin pantalla)
 order by 1;
