@@ -1,12 +1,14 @@
 {
- "_que": "AUT2 · contexto sin medir en producción: solo añade una función de lectura (_conta_recibida_en_libros). El de verdad lo mide el ensayo. Nada en el camino del pedido.",
+ "_que": "AUT2 · contexto: cambia una función que solo lee, conta_documentos_recibidos(uuid,date,date). Nada en el camino del pedido. El de verdad lo mide el ensayo.",
  "medido": "2026-12-27T06:30Z",
  "tanda": {
-  "supabase/migrations/20261227T0720_uas3jt_aut2_ya_en_los_libros.sql": "9e735a129c08611f2b8fde7fa5df4cb2"
+  "supabase/migrations/20261227T0720_uas3jt_aut2_guardada_en_el_libro.sql": "b8c8f9aa864425eaa535bba05db2dc32"
  },
  "contexto": {
   "tablas": [],
-  "funciones": [],
+  "funciones": [
+   "public.conta_documentos_recibidos(uuid,date,date)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

@@ -36,48 +36,40 @@ with emp as materialized (
     from emp e left join sem s using (id) left join item i using (id) left join ren r using (id) left join ven v using (id) left join mf using (id) left join act using (id)
 )
 select clave, valor::text from (
-  select 1 o, 'Personas físicas' clave, count(*)::text valor from j
-  union all select 2, 'ERP10 dice directa (1)', count(*)::text from j where tipo = 1
-  union all select 3, 'ERP10 dice módulos (2)', count(*)::text from j where tipo = 2
-  union all select 4, 'ERP10 dice otra cosa (3, 4…)', count(*)::text from j where tipo not in (1, 2)
-  union all select 5, 'Sin lectura de ERP10', count(*)::text from j where tipo is null
-  union all select 6, 'Directa o módulos: coincide con la ficha', count(*)::text from j where erp10 = 'coincide'
-  union all select 7, 'Directa o módulos: no coincide', count(*)::text from j where erp10 = 'no_coincide'
-  union all select 8, 'Códigos de los que no coinciden', coalesce(string_agg(coalesce(codigo, '?') || '=' || tipo || '/' || regimen, ' ' order by codigo), '-') from j where erp10 = 'no_coincide'
-  union all select 9, 'Sin régimen puesto: código, y lo que dice ERP10', coalesce(string_agg(coalesce(codigo, 'sin código') || '=' || coalesce(tipo::text, 'nada'), ' '), '-') from j where regimen = 'sin_poner'
-  union all select 10, 'Sin lectura de ERP10: con código en la conexión', count(*)::text from j where tipo is null and exists (select 1 from public.account_connector ac where ac.company_id = j.id and ac.external_account_id ~ '^[0-9]+$')
-  union all select 11, 'Entraron por el alta en bloque', count(*)::text from j where pedido is not null
-  union all select 12, 'De esos, pedidos en simplificada', count(*)::text from j where pedido = 'simplificada'
-  union all select 13, 'De esos, pedidos en normal', count(*)::text from j where pedido = 'normal'
-  union all select 14, 'De esos, sin elegir por defecto (tramo 6)', count(*)::text from j where pedido is not null and tramo = 6
-  union all select 15, 'Personas que confirmaron las altas en bloque', count(distinct ok_por)::text from j where pedido is not null
-  union all select 16, 'Ventas de 2025 de más de 600.000 € (normal obligada en 2026)', count(*)::text from j where v25 > 600000
-  union all select 17, 'Sus códigos y régimen', coalesce(string_agg(coalesce(codigo, '?') || '=' || regimen, ' '), '-') from j where v25 > 600000
-  union all select 18, 'Ventas de 2026 de más de 600.000 € (normal obligada en 2027)', count(*)::text from j where v26 > 600000
-  union all select 19, 'Con ventas de 2025 en Sumied', count(*)::text from j where v25 > 0
-  union all select 20, 'Con Renta anterior cargada', count(*)::text from j where exists (select 1 from ren where ren.id = j.id)
-  union all select 21, 'Renta anterior: directa', count(*)::text from j where renta = 'directa'
-  union all select 22, 'Renta anterior: módulos', count(*)::text from j where renta = 'objetiva'
-  union all select 23, 'Renta anterior: módulos y ficha en directa', count(*)::text from j where renta = 'objetiva' and regimen like 'directa%'
-  union all select 24, 'Sus códigos', coalesce(string_agg(coalesce(codigo, '?'), ' '), '-') from j where renta = 'objetiva' and regimen like 'directa%'
-  union all select 25, 'Con 130 presentado en Sumied', count(*)::text from j where m130
-  union all select 26, 'Con 131 presentado en Sumied', count(*)::text from j where m131
-  union all select 27, 'Con pago fraccionado traído de ERP10', count(*)::text from j where de_erp10
-  union all select 28, 'Exportaciones SDMEST importadas', count(*)::text from public.conta_erp10_empresa_importada where aplicacion = 'estimacion'
-  union all select 30, 'Autónomos en la lista leída de ERP10: tipo y cuántos', coalesce(string_agg(t || ':' || n, ' ' order by t), '-') from (select coalesce(tipo_contabilidad::text, 'sin leer') t, count(*) n from public.conta_semaforo_autonomo group by 1) z
-  union all select 40, 'I.V.A. mensual en la ficha', count(*)::text from j where vat_period <> 'quarterly'
-  union all select 41, 'SII en la ficha', count(*)::text from j where sii
-  union all select 42, 'Territorio distinto de península', count(*)::text from j where tax_territory <> 'peninsula_baleares'
-  union all select 43, 'Sin provincia en la ficha', count(*)::text from j where coalesce(fiscal_province, '') = ''
-  union all select 44, 'ERP10 tiene ventas o facturas en criterio de caja propio y la ficha no', count(*)::text from j where ev ? 'caja' and not coalesce((ev -> 'caja' ->> 'solo_proveedor')::boolean, false) and not coalesce(caja, false)
-  union all select 45, 'Sus códigos', coalesce(string_agg(codigo, ' '), '-') from j where ev ? 'caja' and not coalesce((ev -> 'caja' ->> 'solo_proveedor')::boolean, false) and not coalesce(caja, false)
-  union all select 46, 'ERP10 tiene gastos con prorrata y la ficha no', count(*)::text from j where ev ? 'prorrata' and not coalesce(prorrata, false)
-  union all select 47, 'Sus códigos', coalesce(string_agg(codigo, ' '), '-') from j where ev ? 'prorrata' and not coalesce(prorrata, false)
-  union all select 48, 'ERP10 tiene recargo de equivalencia y ni la ficha ni la actividad', count(*)::text from j where ev ? 'recargo' and not coalesce(recargo, false) and not coalesce(act_recargo, false)
-  union all select 49, 'Sus códigos', coalesce(string_agg(codigo, ' '), '-') from j where ev ? 'recargo' and not coalesce(recargo, false) and not coalesce(act_recargo, false)
-  union all select 50, 'ERP10 tiene retenciones de alquiler y la ficha no lleva el 115', count(*)::text from j where ev ? 'alquiler_paga' and not '115' = any (forms)
-  union all select 51, 'ERP10 tiene retenciones de profesionales o sueldos y la ficha no lleva el 111', count(*)::text from j where (ev ? 'profesionales_paga' or ev ? 'trabajadores') and not '111' = any (forms)
-  union all select 52, 'ERP10 tiene operaciones con la UE y la ficha no lleva el 349', count(*)::text from j where (ev ? 'ue_compras' or ev ? 'ue_ventas') and not '349' = any (forms)
-  union all select 53, 'La ficha no lleva el 347', count(*)::text from j where not '347' = any (forms)
-  union all select 54, 'Activas', count(*)::text from j where is_active
+  select 1 o, 'Personas físicas' clave, count(*) valor from j
+  union all select 2, 'ERP10 dice directa', count(*) from j where tipo = 1
+  union all select 3, 'ERP10 dice módulos', count(*) from j where tipo = 2
+  union all select 4, 'ERP10: directa o módulos, coincide con la ficha', count(*) from j where erp10 = 'coincide'
+  union all select 5, 'ERP10: directa o módulos, no coincide', count(*) from j where erp10 = 'no_coincide'
+  union all select 6, 'Alta en bloque en simplificada', count(*) from j where pedido = 'simplificada'
+  union all select 7, 'Alta en bloque en normal', count(*) from j where pedido = 'normal'
+  union all select 8, 'Más de 300.000 € el último año (tramo 6)', count(*) from j where tramo = 6
+  union all select 9, 'Renta anterior con actividad en directa', count(*) from j where renta = 'directa'
+  union all select 10, 'Renta anterior con actividad en módulos', count(*) from j where renta = 'objetiva'
+  union all select 11, 'Paga alquiler con retención y la ficha no lleva el 115', count(*) from j where ev ? 'alquiler_paga' and not '115' = any (forms)
+  union all select 12, 'De esos, activos', count(*) from j where is_active and ev ? 'alquiler_paga' and not '115' = any (forms)
+  union all select 13, 'De esos, con alquiler de 2026', count(*) from j where is_active and coalesce((ev -> 'alquiler_paga' -> 'por_ejercicio' ->> '2026')::int, 0) > 0 and not '115' = any (forms)
+  union all select 14, 'Paga a profesionales con retención en 2026 y la ficha no lleva el 111', count(*) from j where is_active and coalesce((ev -> 'profesionales_paga' -> 'por_ejercicio' ->> '2026')::int, 0) > 0 and not '111' = any (forms)
+  union all select 15, 'Con sueldos en 2026 y la ficha no lleva el 111', count(*) from j where is_active and coalesce((ev -> 'trabajadores' -> 'por_ejercicio' ->> '2026')::int, 0) > 0 and not '111' = any (forms)
+  union all select 16, 'Operaciones con la UE en 2026 y la ficha no lleva el 349', count(*) from j where is_active
+     and coalesce((ev -> 'ue_compras' -> 'por_ejercicio' ->> '2026')::int, 0) + coalesce((ev -> 'ue_ventas' -> 'por_ejercicio' ->> '2026')::int, 0) > 0 and not '349' = any (forms)
+  union all select 17, 'Fichas sin el 347', count(*) from j where not '347' = any (forms)
+  union all select 18, 'Fichas sin provincia', count(*) from j where coalesce(fiscal_province, '') = ''
+  -- El que no tiene régimen: de cuándo es y qué tiene dentro (sin decir quién es).
+  union all select 20, 'Sin régimen puesto', count(*) from j where regimen = 'sin_poner'
+  union all select 21, 'Sin régimen · alta (aaaammdd)', max(to_char(created_at, 'YYYYMMDD')::int) from j where regimen = 'sin_poner'
+  union all select 22, 'Sin régimen · activa', count(*) from j where regimen = 'sin_poner' and is_active
+  union all select 23, 'Sin régimen · asientos', (select count(*) from public.journal_entry x join j on j.id = x.company_id where j.regimen = 'sin_poner')
+  union all select 24, 'Sin régimen · recibidas', (select count(*) from public.supplier_invoice x join j on j.id = x.company_id where j.regimen = 'sin_poner')
+  union all select 25, 'Sin régimen · emitidas', (select count(*) from public.customer_invoice x join j on j.id = x.company_id where j.regimen = 'sin_poner')
+  union all select 26, 'Sin régimen · en la misma cuenta que el resto', (select count(*) from j where regimen = 'sin_poner' and account_id = (select account_id from j group by 1 order by count(*) desc limit 1))
+  -- Los códigos del despacho de lo que hay que mirar, uno por fila.
+  union all select 1000 + row_number() over (order by codigo::int), 'Criterio de caja propio en ERP10 y no en la ficha · ' || row_number() over (order by codigo::int), codigo::int from j
+     where codigo ~ '^[0-9]+$' and ev ? 'caja' and not coalesce((ev -> 'caja' ->> 'solo_proveedor')::boolean, false) and not coalesce(caja, false)
+  union all select 2000 + row_number() over (order by codigo::int), 'Prorrata en ERP10 y no en la ficha · ' || row_number() over (order by codigo::int), codigo::int from j
+     where codigo ~ '^[0-9]+$' and ev ? 'prorrata' and not coalesce(prorrata, false)
+  union all select 3000 + row_number() over (order by codigo::int), 'Recargo en ERP10 y no en la ficha ni en la actividad · ' || row_number() over (order by codigo::int), codigo::int from j
+     where codigo ~ '^[0-9]+$' and ev ? 'recargo' and not coalesce(recargo, false) and not coalesce(act_recargo, false)
+  union all select 4000 + row_number() over (order by codigo::int), 'Alquiler de 2026 con retención y sin el 115 · ' || row_number() over (order by codigo::int), codigo::int from j
+     where codigo ~ '^[0-9]+$' and is_active and coalesce((ev -> 'alquiler_paga' -> 'por_ejercicio' ->> '2026')::int, 0) > 0 and not '115' = any (forms)
 ) x order by o;

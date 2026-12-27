@@ -1,5 +1,5 @@
-# AUT2 · Medir cuántas facturas de los autónomos salen como pendientes estando ya en su libro (Julio, 27/12). Rama claude/project-thread-uas3jt.
-#   AÑADE una función de lectura. Ninguna pantalla cambia, ninguna fila cambia. Se lanza el ENSAYO para medir; el real, solo con el visto bueno de Julio.
-cuenta: scripts/conta/produccion/cuentas/aut2-ya-en-los-libros.sql
+# AUT2 · Lo que un autónomo ya tiene guardado en su libro deja de salir como pendiente (Julio, 27/12: «Sí, hazlo»). Rama claude/project-thread-uas3jt.
+#   CAMBIA una función que solo lee (conta_documentos_recibidos). Ninguna fila cambia. La segunda cuenta solo mide el régimen de las fichas.
+cuenta: scripts/conta/produccion/cuentas/aut2-guardada-en-el-libro.sql
 cuenta: scripts/conta/produccion/cuentas/aut2-regimen.sql
-supabase/migrations/20261227T0720_uas3jt_aut2_ya_en_los_libros.sql
+supabase/migrations/20261227T0720_uas3jt_aut2_guardada_en_el_libro.sql
