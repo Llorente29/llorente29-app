@@ -1,3 +1,3 @@
-# EMC10 · la vuelta atrás: fuera el cron y las cinco funciones. Lo ya apuntado se devuelve con el botón «Deshacer» de cada una.
+# EMC10 · la vuelta atrás: fuera el cron y las seis funciones, y _conta_erp10_parecido como estaba. Lo ya apuntado se devuelve con el botón «Deshacer» de cada una.
 cuenta: scripts/conta/produccion/cuentas/emc10-del-despacho-en-sociedades.sql
 supabase/vuelta-atras/20261229T0230_lfbg0u_emc10_del_despacho_en_sociedades.down.sql

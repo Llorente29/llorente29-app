@@ -1,6 +1,6 @@
 -- scripts/conta/produccion/cuentas/emc10-del-despacho-en-sociedades.sql
 --
--- EMC10 (0230) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. Añade cinco funciones y un cron; al aplicarse no apunta nada: lo hace el cron después.
+-- EMC10 (0230) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. Añade seis funciones y un cron y cambia una; al aplicarse no apunta nada: lo hace el cron después.
 -- Sin nombres ni N.I.F.: el código de la empresa en el despacho, el número de la factura y las cuentas.
 with por as materialized (
   select v.id, v.invoice_number n, (select min(d.codigo) from public.conta_despacho_empresa d where d.company_id = v.company_id) cod
