@@ -1,17 +1,13 @@
 {
- "_que": "SOC5 · la tanda cambia una regla de supplier_invoice. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
- "medido": "2026-12-28T21:11Z",
+ "_que": "ALT9 · conta_alta_bloque_crear, conta_semaforo_guardar_lectura y la regla de la modalidad en conta_alta_bloque_item. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-28T22:20Z",
  "tanda": {
-  "supabase/migrations/20261228T2215_d5szpu_soc5_abono_con_retencion.sql": "f9a0b887da3704329d1d28d44fee126e"
+  "supabase/migrations/20261228T2345_d5szpu_alt9_modulos_en_bloque.sql": "5422af488f23c153e59a631a2b33c6c0"
  },
  "contexto": {
-  "tablas": [
-   "public.supplier_invoice"
-  ],
+  "tablas": [],
   "funciones": [],
-  "filas": {
-   "public.supplier_invoice": 59925
-  },
+  "filas": {},
   "otras": {},
   "camino": {
    "tablas": [],

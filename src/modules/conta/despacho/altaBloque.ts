@@ -10,7 +10,7 @@ export const TOPE_LOTE = 2000
 /** Tramo de facturación «Más de 300.000 €» (semaforo.ts NOMBRE_TRAMO[6]): sin modalidad por defecto, la elige una persona. */
 export const TRAMO_SIN_DEFECTO = 6
 
-export type Modalidad = 'simplificada' | 'normal'
+export type Modalidad = 'simplificada' | 'normal' | 'modulos'
 export type EstadoLote = 'esperando' | 'en_marcha' | 'frenado' | 'acabado' | 'anulado'
 export type EstadoItem = 'pendiente' | 'en_curso' | 'en_prueba' | 'en_salida' | 'saltado' | 'fallo' | 'anulado'
 
@@ -36,13 +36,12 @@ export type Eleccion = {
   porQueNo: string
 }
 
-/** Por qué no se puede marcar. 23/12 (Julio): los de módulos se ven, pero todavía no entran en bloque; el color no deja a nadie fuera. */
+/** Por qué no se puede marcar. El color no deja a nadie fuera; desde el 28/12 (Julio), los de módulos tampoco se quedan fuera. */
 export function porQueNoSePuede(x: FilaCalculada, hoy: Date): string {
   const f = x.fila
   if (!f.leido_en) return 'Sin leer de ERP10'
   if (f.error) return 'La última lectura de ERP10 falló'
-  if (f.tipo_contabilidad === 2) return 'Módulos: todavía no se dan de alta en bloque'
-  if (f.tipo_contabilidad !== 1) return 'ERP10 no dice si va en directa o en módulos'
+  if (![1, 2, 3].includes(f.tipo_contabilidad ?? 0)) return 'ERP10 no dice si va en directa o en módulos'
   if ((diasDesde(f.leido_en, hoy) ?? 99) >= 30) return 'Leído hace 30 días o más: hay que volver a leerlo'
   return ''
 }
@@ -70,8 +69,14 @@ export function porMirar(x: FilaCalculada): string {
   return [rojo && `Sumied aún no lo hace: ${rojo}`, ambar && `por confirmar: ${ambar}`].filter(Boolean).join('; ')
 }
 
-/** Modalidad por defecto: simplificada; en el tramo de más de 300.000 € no hay valor por defecto (§7). */
-export const modalidadPorDefecto = (tramo: number | undefined): Modalidad | '' => (tramo === TRAMO_SIN_DEFECTO ? '' : 'simplificada')
+/** Las modalidades que admite cada uno: módulos (2) y directa normal (3) las dice ERP10; en la directa simplificada (1) elige la persona. */
+export const modalidades = (tipo: number | null | undefined): Modalidad[] => (tipo === 2 ? ['modulos'] : tipo === 3 ? ['normal'] : ['simplificada', 'normal'])
+/** Modalidad por defecto: la que dice ERP10 o, en directa, simplificada; en el tramo de más de 300.000 € no hay valor por defecto (§7). */
+export const modalidadPorDefecto = (tramo: number | undefined, tipo?: number | null): Modalidad | '' => {
+  const m = modalidades(tipo)
+  return m.length === 1 ? m[0] : tramo === TRAMO_SIN_DEFECTO ? '' : 'simplificada'
+}
+export const NOMBRE_MODALIDAD: Readonly<Record<Modalidad, string>> = { simplificada: 'Simplificada', normal: 'Normal', modulos: 'Módulos' }
 
 /** La frase exacta que se confirma y que queda guardada con el OK (la misma que enseña la ventana). */
 export const fraseDeConfirmacion = (n: number): string =>
