@@ -1,3 +1,3 @@
-# LAB3i · vuelta atrás: la espera queda como estaba y se quita la función nueva. No toca ninguna fila.
-supabase/vuelta-atras/20261228T1800_4y92tj_nominas_cegid_ceden_a_sociedades.down.sql
+# LAB3j · vuelta atrás: las cinco funciones quedan como estaban y se quita la nueva. No toca ninguna fila.
+supabase/vuelta-atras/20261228T1900_4y92tj_nominas_cegid_cuenta_propia.down.sql
 cuenta: scripts/conta/produccion/cuentas/lab3g-nominas-cegid.sql
