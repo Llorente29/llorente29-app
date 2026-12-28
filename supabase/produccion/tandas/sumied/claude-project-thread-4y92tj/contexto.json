@@ -2,7 +2,7 @@
  "_que": "LAB3h · la tanda añade una columna vacía y tres funciones del servidor, y cambia la cola de lectura sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
  "medido": "2026-12-28T14:20Z",
  "tanda": {
-  "supabase/migrations/20261228T1600_4y92tj_nominas_cegid_pedir.sql": "6ef6653805ad9e9a3f1cb9d01cab7a81"
+  "supabase/migrations/20261228T1600_4y92tj_nominas_cegid_pedir.sql": "121daa73ca14c7e0cf5fc109e25ec96b"
  },
  "contexto": {
   "tablas": [

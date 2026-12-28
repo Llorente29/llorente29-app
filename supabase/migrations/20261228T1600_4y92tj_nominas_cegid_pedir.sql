@@ -2,7 +2,7 @@
 -- La lectura es la de siempre (20261228T1300): aquí solo se apunta que alguien la ha pedido, y la cola la atiende aunque no sean sus horas ni esté
 -- encendida cada noche. Lo pedido vale doce horas y nunca se lee de 00:00 a 7:00 de Madrid, que es del cuadre nocturno.
 -- Solo para el servidor: quién puede pedirlo lo mira la función que atiende el botón.
--- cambia: public._lab_nominas_cegid_cola · prueba: supabase/staging/sql/20261228_4y92tj_nominas_cegid_pedir_prueba.sql
+-- cambia: _lab_nominas_cegid_cola · prueba: supabase/staging/sql/20261228_4y92tj_nominas_cegid_pedir_prueba.sql
 set local lock_timeout = '10s';
 do $$ begin
   if to_regprocedure('public._lab_nominas_cegid_cola(boolean)') is null then raise exception 'LAB3h necesita antes LAB3g.'; end if;
