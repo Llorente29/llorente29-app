@@ -1,5 +1,5 @@
 {
-  "descargado": "2026-12-28T08:27:17.075Z",
+  "descargado": "2026-12-28T08:46:09.609Z",
   "fuentes": {
     "ley-37-1992": {
       "nombre": "Ley 37/1992, del Impuesto sobre el Valor Añadido",
@@ -1211,6 +1211,23 @@
       "contieneLoEsperado": true,
       "fichero": "textos/aeat-retenciones-ayuda-2026.txt",
       "error": null,
+      "idBoe": null,
+      "nota": null
+    },
+    "rdl-38-2026": {
+      "nombre": "Real Decreto-ley 38/2026, la rebaja de la retención cerca del salario mínimo en 2027 (NOM3)",
+      "url": "BOE-A-2026-24120",
+      "urlDatos": null,
+      "http": 404,
+      "titulo": "",
+      "actualizadoEnFuente": null,
+      "fecha": "2026-12-28T08:46:09.609Z",
+      "comprobado": "2026-12-28T08:46:09.609Z",
+      "sha256": null,
+      "bytes": 0,
+      "contieneLoEsperado": false,
+      "fichero": null,
+      "error": "No encontrada. Probado: BOE-A-2026-24120: «Real Decreto-ley 38/2026, de 17 de noviembre, por el que se »",
       "idBoe": null,
       "nota": null
     }
