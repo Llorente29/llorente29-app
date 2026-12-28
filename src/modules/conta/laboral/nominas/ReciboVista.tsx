@@ -9,13 +9,8 @@ import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { Atras, Cuenta, DePrueba, Dicho, Pagina, type Aviso } from './comun'
 import { leerRecibo, type Recibo } from './nominasService'
-import { calculadas, contraElAnterior, nombreMes, sumaMeses, tituloMes, type DelRecibo, type Mes, type VistaMes } from './nominas'
+import { calculadas, contraElAnterior, nombreCuota, nombreMes, sumaMeses, tituloMes, type DelRecibo, type Mes, type VistaMes } from './nominas'
 
-const CONTINGENCIA: Record<string, string> = {
-  comunes: 'Contingencias comunes', desempleo: 'Desempleo', formacion: 'Formación profesional', mei: 'Equidad entre generaciones (MEI)', accidentes: 'Accidentes de trabajo',
-  accidentes_it: 'Accidentes de trabajo (baja)', accidentes_ims: 'Accidentes de trabajo (invalidez y muerte)', fogasa: 'Garantía salarial (FOGASA)', horas_extra: 'Horas extra',
-}
-const contingencia = (c: string) => CONTINGENCIA[c] ?? (c.charAt(0).toUpperCase() + c.slice(1)).replace(/_/g, ' ')
 
 interface Renglon { clave: string; texto: string; importe: number; de: string }
 
@@ -37,7 +32,7 @@ function Renglones({ renglones, abierto, abrir }: { renglones: Renglon[]; abiert
 
 function renglonesDe(r: Recibo) {
   const gana: Renglon[] = r.lineas.filter((l) => l.clase !== 'deduccion').map((l) => ({ clave: `g${l.orden}`, texto: l.nombre, importe: Number(l.importe), de: l.explicacion }))
-  const cuotas = (quien: 'trabajador' | 'empresa') => r.cuotas.filter((c) => c.paga === quien).map((c) => ({ clave: `${quien[0]}${c.orden}`, texto: contingencia(c.contingencia), importe: Number(c.importe), de: c.explicacion }))
+  const cuotas = (quien: 'trabajador' | 'empresa') => r.cuotas.filter((c) => c.paga === quien).map((c) => ({ clave: `${quien[0]}${c.orden}`, texto: nombreCuota(c.contingencia), importe: Number(c.importe), de: c.explicacion }))
   const resta: Renglon[] = [
     ...cuotas('trabajador'),
     { clave: 'irpf', texto: 'IRPF', importe: Number(r.irpf), de: r.detalle?.retencion?.map((x) => x.cuenta).join(' · ') || `Sobre ${eurosExactos(Number(r.base_irpf))}.` },

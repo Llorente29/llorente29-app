@@ -118,3 +118,35 @@ test('ASP6b · cómo va el mes y resumen: las mismas cifras que el mes', async (
   await page.screenshot({ path: `${DIR}/resumen-${info.project.name}.png`, fullPage: true })
   expect(errores, 'errores de la página').toEqual([])
 })
+
+test('ASP6c · de un trabajador y los tres totales: las mismas cifras que el mes', async ({ page }, info) => {
+  test.setTimeout(150_000)
+  mkdirSync(DIR, { recursive: true })
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await abrir(page, info.project.name === 'movil')
+  await page.route(/\/rest\/v1\/nom_cuota\?/, (r) => json(r, [{ ...CUOTA, recibo_id: id(11) }]))
+  // Solo diciembre tiene nóminas: los demás meses, sin nadie.
+  const VACIO = { ...MES, estado: null, recibos: 0, personas: 0, calculados: 0, sin_calcular: 0, provisionales: 0, filas: [], anterior: null, totales: { devengado: 0, ss_trabajador: 0, irpf: 0, otros: 0, liquido: 0, ss_empresa: 0, pago_delegado: 0, coste: 0 } }
+  await page.unroute(/\/rest\/v1\/rpc\/nom_mes_ver/)
+  await page.route(/\/rest\/v1\/rpc\/nom_mes_ver/, (r) => json(r, r.request().postDataJSON().p_mes === 12 ? MES : VACIO))
+  const ir = async (pagina: string) => {
+    await page.goto(`/conta/laboral/${pagina}?anio=2026`, { timeout: 30_000 })
+    const p = page.locator(`[data-prueba="laboral-${pagina}"]`)
+    await expect(p.locator('table')).toBeVisible({ timeout: 40_000 })
+    await page.screenshot({ path: `${DIR}/${pagina}-${info.project.name}.png`, fullPage: true })
+    return p
+  }
+  const una = await ir('nominas-trabajador')
+  await expect(una.locator('[data-fila="liquido"]')).toContainText('1.222,50')
+  await expect(una.locator('[data-fila="q:comunes"]')).toContainText('97,50')
+  const total = await ir('nominas-total')
+  await expect(total.locator('[data-fila="total"]')).toContainText('2.445,00')
+  await expect(total.locator('[data-fila="total"]')).toContainText('3.960,00')
+  const detalle = await ir('nominas-total-detalle')
+  await expect(detalle.locator('[data-fila="liquido"]')).toContainText('2.445,00')
+  await expect(detalle.locator('[data-fila="nomina"]')).toContainText('2')
+  const medida = await ir('nominas-total-medida')
+  await expect(medida.locator('[data-fila="total"]')).toContainText('2.445,00')
+  expect(errores, 'errores de la página').toEqual([])
+})
