@@ -1,6 +1,6 @@
 // src/modules/conta/laboral/importar/LeerDeCegid.tsx
 //
-// LAB3f · Primer paso de «Traer de Cegid»: elegir una empresa abierta en Sumied y leer a sus trabajadores por la conexión.
+// LAB3f · De otra forma: elegir una empresa abierta en Sumied y leer a sus trabajadores por la conexión, para mirarlos antes.
 // Solo elige; quien lee es TraerListadoCegid. Sin claves guardadas lo dice y lleva a ponerlas.
 
 import { useState } from 'react'
@@ -10,7 +10,7 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import type { EmpresaAbierta } from './conexionCegid'
 import { norm } from './listadoCegid'
 
-export default function LeerDeCegid({ empresas, conClaves, error, empresa, alElegir, conBajas, alCambiarBajas, ocupado, alTraerTodas }: {
+export default function LeerDeCegid({ empresas, conClaves, error, empresa, alElegir, conBajas, alCambiarBajas, ocupado, alLeer }: {
   /** null: aún se están leyendo. */
   empresas: EmpresaAbierta[] | null
   conClaves: boolean | null
@@ -20,7 +20,7 @@ export default function LeerDeCegid({ empresas, conClaves, error, empresa, alEle
   conBajas: boolean
   alCambiarBajas: (si: boolean) => void
   ocupado: boolean
-  alTraerTodas: () => void
+  alLeer: () => void
 }) {
   const [buscar, setBuscar] = useState('')
   const q = norm(buscar)
@@ -58,8 +58,7 @@ export default function LeerDeCegid({ empresas, conClaves, error, empresa, alEle
                   <span>Leer también a los que están de baja</span>
                 </label>
                 <div className="lab-traer-fila">
-                  <Boton onClick={alTraerTodas} disabled={ocupado} data-prueba="conexion-todas">Traer todas las empresas</Boton>
-                  <span className="lab-traer-gris">Las {empresas.length} abiertas en Sumied, con los de alta, los de baja y sus contratos anteriores.</span>
+                  <Boton onClick={alLeer} disabled={ocupado || !empresa} data-prueba="conexion-leer">Leer esta empresa</Boton>
                 </div>
               </>
             )}

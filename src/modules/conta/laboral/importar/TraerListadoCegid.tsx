@@ -1,7 +1,7 @@
 // src/modules/conta/laboral/importar/TraerListadoCegid.tsx
 //
-// LAB3f · Laboral › Traer de Cegid. Lo normal, por la conexión con el laboral: se elige una empresa, se lee de Cegid y se
-// pasa directamente a «Revisar» (3 y 4). De reserva, con un listado:
+// LAB3f · Laboral › Traer de Cegid. Lo normal, «Actualizar con Cegid» (ActualizarCegid.tsx): todas las empresas, en el servidor.
+// Aquí, las otras formas, plegadas: una empresa por la conexión, mirando persona a persona antes de traerla (3 y 4), y con un listado:
 // LAB3c · «Un listado de Cegid», en cuatro pasos:
 //   1. Subir el listado (Excel o CSV; se lee en el navegador).
 //   2. Qué es cada columna (propuesto por el nombre; lo recuerda por cabeceras).
@@ -31,7 +31,7 @@ import {
 } from './listadoService'
 import { avisosDeLectura, filasPorAclarar, listadoDeLectura, resumenDeVacios, sueldoEnCegid, type EmpresaAbierta } from './conexionCegid'
 import { ensayarLectura, guardarLectura, porDecidirDeLectura } from './traerConexion'
-import TraerTodas from './TraerTodas'
+import ActualizarCegid from './ActualizarCegid'
 import LeerDeCegid from './LeerDeCegid'
 import { leerConexionLaboral, leerTrabajadoresCegid, type LecturaCegid } from '@/modules/conta/services/erp10LaboralService'
 import { desgloseDelEnsayo, estaPorDecidir, faltaPorDecir, filasSinContratoNiAfiliacion, filtrarFilas, textoDeTraidas, type EstadoFila, type EstadoGrupo } from './listadoRevision'
@@ -91,9 +91,6 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   const [conBajas, setConBajas] = useState(false)
   const [lectura, setLectura] = useState<LecturaCegid | null>(null)
   const [contratosNuevos, setContratosNuevos] = useState(0)
-  // «Todas las empresas» se queda montada mientras se mira una sola: lo leído de las demás no se pierde.
-  const [todas, setTodas] = useState(false)
-  const [hayTodas, setHayTodas] = useState(false)
 
   useEffect(() => {
     if (!activeAccountId || !asesoria) return
@@ -118,11 +115,6 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   async function elegirOtra() {
     setConfirmando(false); setError(''); setOcupado('Quitando lo leído…')
     try { await descartarLectura(); setPaso('subir') } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido quitar lo leído.') } finally { setOcupado('') }
-  }
-
-  async function volverATodas() {
-    setError(''); setOcupado('Volviendo a todas las empresas…')
-    try { await descartarLectura(); setPaso('subir'); setTodas(true) } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido quitar lo leído.') } finally { setOcupado('') }
   }
 
   // ── 1 · Leer de Cegid por la conexión: las columnas ya se saben, así que va directamente a revisar ──
@@ -316,7 +308,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   const empresasEnviadas = new Set(cEmpresa ? filasEnviadas.map((f) => f.datos[cEmpresa]).filter(Boolean) : []).size
   const reconocidas = leido ? leido.columnas.filter((c) => mapeo[c]).length : 0
 
-  const apoyo = paso === 'subir' ? (asesoria ? 'Elige una empresa: se leen sus trabajadores de Cegid y ves qué pasaría con cada uno antes de traerlos.' : 'Un listado de Cegid con todas tus empresas y cada persona queda en la suya, con su contrato.')
+  const apoyo = paso === 'subir' ? 'Un listado de Cegid con todas tus empresas y cada persona queda en la suya, con su contrato.'
     : paso === 'columnas' && leido ? `Reconocidas ${num(reconocidas)} de ${num(leido.columnas.length)} columnas. Lo que dejes sin asignar no se usa.`
       : paso === 'revisar' ? 'Esto es lo que va a pasar, fila a fila. No se crea ni se cambia ninguna ficha hasta que pulses «Traer», nadie recibe usuario, acceso, correo ni curso, y se puede deshacer.'
         : deshecho ? 'Deshecho: todo vuelve a como estaba.'
@@ -341,8 +333,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   ) : paso === 'hecho' && traidas ? (
     <BotonEnlace a={rutaConta(CONTA.rutas.laboral)} variante="principal">Ver el equipo</BotonEnlace>
   ) : undefined
-  const secundarios = hayTodas && (lectura || paso === 'subir') ? <Boton onClick={() => void volverATodas()} disabled={!!ocupado} data-prueba="volver-a-todas">Volver a todas las empresas</Boton>
-    : paso === 'columnas' ? <Boton onClick={() => { setPaso('subir'); setLeido(null) }}>Cambiar de listado</Boton>
+  const secundarios = paso === 'columnas' ? <Boton onClick={() => { setPaso('subir'); setLeido(null) }}>Cambiar de listado</Boton>
     : paso === 'revisar' ? (
       <>
         {lectura ? <Boton onClick={() => void elegirOtra()} disabled={!!ocupado}>Elegir otra empresa</Boton>
@@ -351,15 +342,53 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
       </>
     ) : undefined
 
+  const conListado = (
+    <div className="lab-traer-dos">
+      <Tarjeta titulo="Sube el listado de trabajadores" apoyo="Excel o CSV de Cegid (.xls, .xlsx, .csv). Un PDF no sirve.">
+        <label className="lab-traer-suelta" data-encima={encima || undefined}
+          onDragOver={(e) => { e.preventDefault(); setEncima(true) }}
+          onDragLeave={() => setEncima(false)}
+          onDrop={(e) => { e.preventDefault(); setEncima(false); if (!ocupado) void subir(e.dataTransfer.files?.[0] ?? null) }}>
+          <Upload size={24} aria-hidden="true" />
+          <b>Suelta aquí el listado o pulsa para elegirlo</b>
+          <input type="file" accept=".xls,.xlsx,.csv,.txt" disabled={!!ocupado} data-prueba="listado-fichero" aria-label="Listado de trabajadores"
+            onChange={(e) => { void subir(e.target.files?.[0] ?? null); e.target.value = '' }} />
+        </label>
+      </Tarjeta>
+      <Tarjeta titulo="Cómo sacarlo de Cegid">
+        <ol className="lab-traer-guia">
+          <li><b>Listado de trabajadores</b><span>En la parte laboral, con todas las empresas marcadas.</span></li>
+          <li><b>Marca «Incluir autónomos»</b><span>Y los datos que quieras traer.</span></li>
+          <li><b>Pulsa el botón XLS</b><span>Se descarga y lo sueltas aquí.</span></li>
+        </ol>
+        <p className="lab-traer-escudo"><ShieldCheck size={18} aria-hidden="true" />
+          <span><b>El fichero no sale de tu ordenador.</b> Se lee en este navegador; a Sumied van solo las filas, y las ve el administrador.</span></p>
+      </Tarjeta>
+    </div>
+  )
+  if (asesoria && paso === 'subir') {
+    return (
+      <ActualizarCegid otrasFormas={(
+        <details className="lab-traer-paquete" data-prueba="traer-otras-formas" open={ocupado || error ? true : undefined}>
+          <summary><b>De otra forma</b><small>Una sola empresa, mirando a cada persona antes de traerla; o un fichero de Cegid</small></summary>
+          <div className="lab-traer-cuerpo">
+            {ocupado && <p className="lab-traer-gris" role="status" data-prueba="listado-ocupado">{ocupado}</p>}
+            {error && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="listado-error">{error}</p>}
+            <LeerDeCegid empresas={empresasCegid} conClaves={conClaves} error={errorConexion} empresa={empresaCegid} alElegir={setEmpresaCegid}
+              conBajas={conBajas} alCambiarBajas={setConBajas} ocupado={!!ocupado} alLeer={() => void leerDeCegid()} />
+            <details className="lab-traer-paquete" data-prueba="traer-modo-listado">
+              <summary><b>Con un listado de Cegid</b><small>De reserva, si la conexión no va: el «Listado de trabajadores» en Excel o CSV</small></summary>
+              {conListado}
+            </details>
+            {otroOrigen}
+          </div>
+        </details>
+      )} />
+    )
+  }
+
   return (
-    <>
-    {hayTodas && activeAccountId && empresasCegid && (
-      <div style={{ display: todas ? 'contents' : 'none' }}>
-        <TraerTodas cuenta={activeAccountId} empresas={empresasCegid} visible={todas} alSalir={() => setTodas(false)}
-          alRevisar={(id) => { setTodas(false); setEmpresaCegid(id); void leerDeCegid(true, id) }} />
-      </div>
-    )}
-    {!todas && <div className="s-pagina lab-traer" data-prueba="laboral-importar">
+    <div className="s-pagina lab-traer" data-prueba="laboral-importar">
       <EncabezadoPagina titulo="Traer de Cegid" frase={apoyo} principal={principal} secundarios={secundarios} />
       <ol className="lab-traer-pasos" aria-label="Pasos" data-prueba="listado-pasos" data-tres={pasos.length === 3 || undefined}>
         {pasos.map((p, i) => (
@@ -370,44 +399,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
       {error && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="listado-error">{error}</p>}
 
       <div className="lab-traer-cuerpo" data-prueba="listado-cegid">
-        {paso === 'subir' && (() => {
-          const conListado = (
-            <div className="lab-traer-dos">
-              <Tarjeta titulo="Sube el listado de trabajadores" apoyo="Excel o CSV de Cegid (.xls, .xlsx, .csv). Un PDF no sirve.">
-                <label className="lab-traer-suelta" data-encima={encima || undefined}
-                  onDragOver={(e) => { e.preventDefault(); setEncima(true) }}
-                  onDragLeave={() => setEncima(false)}
-                  onDrop={(e) => { e.preventDefault(); setEncima(false); if (!ocupado) void subir(e.dataTransfer.files?.[0] ?? null) }}>
-                  <Upload size={24} aria-hidden="true" />
-                  <b>Suelta aquí el listado o pulsa para elegirlo</b>
-                  <input type="file" accept=".xls,.xlsx,.csv,.txt" disabled={!!ocupado} data-prueba="listado-fichero" aria-label="Listado de trabajadores"
-                    onChange={(e) => { void subir(e.target.files?.[0] ?? null); e.target.value = '' }} />
-                </label>
-              </Tarjeta>
-              <Tarjeta titulo="Cómo sacarlo de Cegid">
-                <ol className="lab-traer-guia">
-                  <li><b>Listado de trabajadores</b><span>En la parte laboral, con todas las empresas marcadas.</span></li>
-                  <li><b>Marca «Incluir autónomos»</b><span>Y los datos que quieras traer.</span></li>
-                  <li><b>Pulsa el botón XLS</b><span>Se descarga y lo sueltas aquí.</span></li>
-                </ol>
-                <p className="lab-traer-escudo"><ShieldCheck size={18} aria-hidden="true" />
-                  <span><b>El fichero no sale de tu ordenador.</b> Se lee en este navegador; a Sumied van solo las filas, y las ve el administrador.</span></p>
-              </Tarjeta>
-            </div>
-          )
-          if (!asesoria) return <>{conListado}{otroOrigen}</>
-          return (
-            <>
-              <LeerDeCegid empresas={empresasCegid} conClaves={conClaves} error={errorConexion} empresa={empresaCegid} alElegir={setEmpresaCegid}
-                conBajas={conBajas} alCambiarBajas={setConBajas} ocupado={!!ocupado} alTraerTodas={() => { setError(''); setHayTodas(true); setTodas(true) }} />
-              <details className="lab-traer-paquete" data-prueba="traer-modo-listado">
-                <summary><b>Con un listado de Cegid</b><small>De reserva, si la conexión no va: el «Listado de trabajadores» en Excel o CSV</small></summary>
-                {conListado}
-              </details>
-              {otroOrigen}
-            </>
-          )
-        })()}
+        {paso === 'subir' && <>{conListado}{otroOrigen}</>}
 
         {paso === 'columnas' && leido && (
           <>
@@ -641,8 +633,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
         )}
       </div>
       {principal && <BotonPulgar>{principal}</BotonPulgar>}
-    </div>}
-    </>
+    </div>
   )
 }
 

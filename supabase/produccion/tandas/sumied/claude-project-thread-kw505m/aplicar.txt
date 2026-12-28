@@ -1,0 +1,7 @@
+# LAB3f · Laboral · «Actualizar con Cegid»: un botón que lee todas las empresas y trae a sus trabajadores, en el servidor. Rama claude/project-thread-kw505m (28/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1530  Dos tablas vacías y su cola, que no hace nada hasta que alguien pulsa el botón. Cambia una función sin tocar su firma, _lab_listado_cuenta, para que el
+#         servidor pueda usar las mismas lab_listado_* que la pantalla. No toca ninguna fila.
+supabase/migrations/20261228T1530_kw505m_actualizar_desde_cegid.sql
+cuenta: scripts/conta/produccion/cuentas/lab3f-actualizar-cegid.sql

@@ -1,0 +1,3 @@
+# LAB3f · vuelta atrás: repone la función y quita la cola y las dos tablas. Las personas ya traídas se quedan; se quitan con «Deshacer».
+supabase/vuelta-atras/20261228T1530_kw505m_actualizar_desde_cegid.down.sql
+cuenta: scripts/conta/produccion/cuentas/lab3f-actualizar-cegid.sql
