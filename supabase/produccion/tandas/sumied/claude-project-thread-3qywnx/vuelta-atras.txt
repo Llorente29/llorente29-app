@@ -1,0 +1,3 @@
+# La vuelta atrás de la 1000: las cuatro funciones como estaban, fuera las tres nuevas y QBO sin días de espera.
+cuenta: scripts/conta/produccion/cuentas/qbo-espera-devoluciones.sql
+supabase/vuelta-atras/20261228T1000_3qywnx_qbo_espera_devoluciones.down.sql

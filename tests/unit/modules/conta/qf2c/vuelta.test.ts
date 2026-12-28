@@ -23,7 +23,7 @@ function piezas(o: Partial<PiezasVuelta> & { facturas?: FacturaParaPedir[] } = {
   const p: PiezasVuelta = {
     trabajoEnMarcha: async () => false,
     apuntarMes: async () => '3 cobros entran',
-    armar: async () => lote(o.facturas ?? [fac(1, ['PM1']), fac(2, ['PM2']), fac(3, ['PM3'])]),
+    armar: async () => ({ lote: lote(o.facturas ?? [fac(1, ['PM1']), fac(2, ['PM2']), fac(3, ['PM3'])]), apartado: { esperan: [], devueltos: { n: 0, cent: 0 } } }),
     controlQf1: async () => [],
     como: async (que, args) => {
       llamadas.push({ que, args })
@@ -52,6 +52,14 @@ describe('QF2c · emitirSola', () => {
     const { p, llamadas } = piezas({ trabajoEnMarcha: async () => true, apuntarMes: apuntar })
     const r = await emitirSola(p)
     expect(r.estado).toBe('parado'); expect(apuntar).not.toHaveBeenCalled(); expect(llamadas).toHaveLength(0)
+  })
+  it('si la base manda esperar a lo del mes anterior no es un fallo; si lo para por otra cosa, sí', async () => {
+    const con = (frena: Record<string, unknown>) => piezas({ como: async (que) => (que === 'comprobar' ? { ok: true } : { pedido: false, frena, quitadas: [] }) }).p
+    const espera = await emitirSola(con({ espera: true, porque: 'Queda por facturar del mes anterior.' }))
+    expect(espera).toMatchObject({ estado: 'espera', n: 0, trabajo: null })
+    const p = parteEmitido({ empresa: 'Prueba', mes: '2027-02', vuelta: espera, rematado: null, fallos: [] })
+    expect(p.mensaje).toContain('Hoy no se pide nada: Queda por facturar del mes anterior.'); expect(p.asunto).not.toContain('revisar')
+    expect((await emitirSola(con({ espera: false, porque: 'GoCardless no se ha leído hoy.' }))).estado).toBe('parado')
   })
   it('apunta, comprueba, lee ERP10 y pide: lo pedido suma lo cobrado', async () => {
     const { p, llamadas } = piezas()
@@ -209,14 +217,14 @@ describe('QF2c · rematar', () => {
 describe('QF2c · parteEmitido', () => {
   it('dice lo pedido, lo enviado y lo de fuera con su motivo; nada parado no es «revisar»', () => {
     const p = parteEmitido({ empresa: 'QBO de prueba', mes: '2027-01', fallos: [],
-      vuelta: { estado: 'pedido', porque: null, apuntado: '3 cobros entran', n: 2, cent: 12100, fuera: [{ cliente: 3, total_cent: 6050, porque: 'cargo devuelto' }], trabajo: 'T1' },
+      vuelta: { estado: 'pedido', porque: null, apuntado: '3 cobros entran', n: 2, cent: 12100, fuera: [{ cliente: 3, total_cent: 6050, porque: 'cargo devuelto' }], trabajo: 'T1', apartado: { esperan: [{ saleEl: '2027-01-12', n: 1, cent: 6050 }], devueltos: { n: 0, cent: 0 } } },
       rematado: { trabajo: 'hecho', trabajoTexto: null, emitidas: 2, emitidasCent: 12100, pdfHechos: 2, pdfFallos: [], enviadas: 2, sinEnviar: [], envioApagado: false, quedan: 0, apartadas: [], corte: null, esperan: 0 } })
     expect(p.asunto).toContain('2 facturas, 121,00 €')
     expect(p.mensaje).toContain('cargo devuelto'); expect(p.mensaje).toContain('Enviadas: 2')
   })
   it('una vuelta parada pide revisar', () => {
     const p = parteEmitido({ empresa: 'QBO de prueba', mes: '2027-01', fallos: [], rematado: null,
-      vuelta: { estado: 'parado', porque: 'ERP10 va por delante', apuntado: null, n: 0, cent: 0, fuera: [], trabajo: null } })
+      vuelta: { estado: 'parado', porque: 'ERP10 va por delante', apuntado: null, n: 0, cent: 0, fuera: [], trabajo: null, apartado: null } })
     expect(p.asunto).toContain('revisar'); expect(p.mensaje).toContain('NO SE HA PEDIDO NADA: ERP10 va por delante')
   })
 })
