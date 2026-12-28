@@ -6,7 +6,7 @@
 // acabar. Que su papel está en dólares se AÑADE a las dos lecturas que lo dicen (conta_factura_para_revisar y
 // conta_factura_espera), y guardar los euros se simula: las columnas solo van en ROLLBACK a staging desde la rama.
 // La cuenta de verdad (bases, cuotas, retención, repetidas, autónomos) la hace la prueba de staging.
-//   · la franja lo dice y lo pregunta: «Está en dólares. El papel pone 20,00 USD»;
+//   · la franja lo dice y lo pregunta: «Está en dólares. La factura pone 20,00 USD»;
 //   · sin escribir nada no deja guardar (que no se contabiliza sin ellos lo prueban la de staging y las unitarias);
 //   · «Guardar los euros» manda 18,59 y dice lo que ha guardado (regla 8);
 //   · en el móvil no se sale de la pantalla.
@@ -21,7 +21,7 @@ const DIR = 'docs/conta/capturas/mon1'
 const EMPRESA_A = enCarril('3b34403a-a7d6-4a48-a8d7-737e8cababdc')
 const LOCAL_A = enCarril('c01a0000-0000-4000-8000-0000000000a2')
 const PROVEEDOR = enCarril('d0100000-0000-4000-8000-000000000001')
-const MOTIVO = 'Está en dólares (USD), no en euros: el papel pone 20,00 USD; pon lo que se cargó en el banco o en la tarjeta.'
+const MOTIVO = 'Está en dólares (USD), no en euros: la factura pone 20,00 USD; pon lo que se cargó en el banco o en la tarjeta.'
 const DICHO = 'Guardado: 18,59 €, lo que se cargó por 20,00 USD. Ya se puede contabilizar.'
 
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -63,7 +63,7 @@ test('MON1 · una factura en dólares pregunta lo que se cargó en euros, y sin 
     const ficha = page.locator('[data-prueba="ficha-recibida"]')
     await expect(ficha).toBeVisible({ timeout: 30_000 })
     await expect(ficha.getByText('Está en dólares.').first()).toBeVisible({ timeout: 30_000 })
-    await expect(ficha.getByText('El papel pone 20,00 USD. ¿Cuánto se cargó en el banco o en la tarjeta?').first()).toBeVisible()
+    await expect(ficha.getByText('La factura pone 20,00 USD. ¿Cuánto se cargó en el banco o en la tarjeta?').first()).toBeVisible()
     const guardar = ficha.getByRole('button', { name: 'Guardar los euros' })
     await expect(guardar).toBeDisabled()
 

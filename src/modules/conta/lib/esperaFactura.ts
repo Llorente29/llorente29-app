@@ -113,7 +113,7 @@ export function filasDeEspera(e: EsperaFactura, o: { cuenta: string | null; hayP
   if (e.moneda) {
     const { codigo, total } = e.moneda
     filas.push({ id: 'moneda', tono: 'mira', fuerte: `Está en ${NOMBRE_MONEDA[codigo] ?? codigo}.`, pideEuros: true, botones: [],
-      texto: `${total === null ? '' : `El papel pone ${enSuMoneda(total, codigo)}. `}¿Cuánto se cargó en el banco o en la tarjeta?` })
+      texto: `${total === null ? '' : `La factura pone ${enSuMoneda(total, codigo)}. `}¿Cuánto se cargó en el banco o en la tarjeta?` })
   }
   if (e.iva) {
     filas.push({ id: 'iva', tono: 'mira', fuerte: '¿Se deduce su IVA?', texto: e.iva.texto,

@@ -90,7 +90,7 @@ begin
     perform public._conta_recibida_en_euros(x.id, x.euros, quien);
     update public.supplier_invoice
        set before_start_answer = 'es_nueva', before_start_answered_at = now(), before_start_answered_by_name = 'Sumied (no está en Cegid)',
-           notes = format('El papel pone 20,00 USD; la tarjeta cobró %s € el %s.', replace(x.euros::text, '.', ','), x.dia), updated_at = now()
+           notes = format('La factura pone 20,00 USD; la tarjeta cobró %s € el %s.', replace(x.euros::text, '.', ','), x.dia), updated_at = now()
      where id = x.id;
   end loop;
   perform public._conta_motivo_al_dia(v.id) from public.supplier_invoice v where v.company_id = q and v.supplier_id = prov and v.original_currency = 'USD';

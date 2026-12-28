@@ -61,7 +61,7 @@ export interface DatosComprobar {
   /** El total de lo escrito y el del documento (null si no hay documento leído). */
   total: number
   totalDocumento: number | null
-  /** MON1 · El papel en otra moneda: su total no se compara con los euros. */
+  /** MON1 · la factura en otra moneda: su total no se compara con los euros. */
   moneda?: { codigo: string; total: number | null; euros_en: string | null; euros_por: string | null } | null
   /** Las comprobaciones de la lectura del PDF que fallan (id, texto, grave). */
   lectura: readonly { id: string; ok: boolean; grave: boolean; texto: string }[]
@@ -96,7 +96,7 @@ export function comprobacionesDe(d: DatosComprobar): UnaComprobacion[] {
   // 4 · Bases y cuotas suman el total del documento.
   if (d.moneda) {
     const papel = d.moneda.total === null ? d.moneda.codigo : enSuMoneda(d.moneda.total, d.moneda.codigo)
-    l.push(d.moneda.euros_en ? { id: 'suma', tono: 'bien', texto: `${papel} en el papel, en euros lo que se cargó` } : { id: 'suma', tono: 'rojo', texto: `${papel}: faltan los euros` })
+    l.push(d.moneda.euros_en ? { id: 'suma', tono: 'bien', texto: `${papel} en la factura, en euros lo que se cargó` } : { id: 'suma', tono: 'rojo', texto: `${papel}: faltan los euros` })
   } else if (d.totalDocumento !== null && Math.round(d.totalDocumento * 100) !== Math.round(d.total * 100)) {
     l.push({ id: 'suma', tono: 'ambar', texto: `Base + IVA = ${cifra(d.total)}, y la factura dice ${cifra(d.totalDocumento)}` })
   } else if (d.total > 0) l.push({ id: 'suma', tono: 'bien', texto: 'Bases y cuotas suman el total' })

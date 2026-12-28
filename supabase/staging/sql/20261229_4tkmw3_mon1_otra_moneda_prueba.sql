@@ -57,7 +57,7 @@ begin
   -- En dólares: guarda el papel, espera y lo dice en todas las puertas.
   usd := pg_temp.pon('D-1', 'usd', '[{"p":0,"b":20,"c":0}]', 20);
   t := public._conta_otra_moneda(usd);
-  if t is distinct from 'Está en dólares (USD), no en euros: el papel pone 20,00 USD; pon lo que se cargó en el banco o en la tarjeta.' then raise exception 'PRUEBA 3: %', t; end if;
+  if t is distinct from 'Está en dólares (USD), no en euros: la factura pone 20,00 USD; pon lo que se cargó en el banco o en la tarjeta.' then raise exception 'PRUEBA 3: %', t; end if;
   if not exists (select 1 from public.conta_recibida_motivos(usd) m where m.codigo = 'otra_moneda' and m.motivo = t) then raise exception 'PRUEBA 4: se podría contabilizar por 20,00.'; end if;
   if exists (select 1 from public.conta_recibida_motivos(eur) m where m.codigo = 'otra_moneda') then raise exception 'PRUEBA 5'; end if;
   j := public._conta_iva_dudoso_frena(usd, '{"seguro": true}');
@@ -115,6 +115,7 @@ do $$
 declare v uuid := pg_temp.pon('D-7', 'USD', '[{"p":0,"b":50,"c":0}]', 50); t text; j jsonb;
 begin
   perform set_config('request.jwt.claims', '{"role":"authenticated","sub":"7a0c2000-0000-4000-8000-0000000000ff"}', true);
+  set local role authenticated;
   t := pg_temp.falla(format('select public.conta_recibida_en_euros(%L, 44, null)', v));
   if t <> 'Esa factura no es de tu cuenta.' then raise exception 'PRUEBA 25: %', t; end if;
   if has_function_privilege('anon', 'public.conta_recibida_en_euros(uuid, numeric, text)', 'execute') or has_function_privilege('authenticated', 'public._conta_recibida_en_euros(uuid, numeric, text)', 'execute') then raise exception 'PRUEBA 26'; end if;
@@ -131,6 +132,7 @@ begin
   else
     raise exception 'PRUEBA MON1: la persona inventada no entra en su cuenta: la prueba no prueba nada.';
   end if;
+  reset role;
   perform set_config('request.jwt.claims', '', true);
 end $$;
 

@@ -1,4 +1,5 @@
 -- supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql
+-- sin hueco: no retira ningún asiento contabilizado ni resumen del día al aplicarse; al poner los euros quita solo la PROPUESTA de esa factura (sin número) y su asiento se propone de nuevo al contabilizarla.
 -- cambia: public.supplier_invoice · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
 -- cambia: public.conta_estimacion_grupo · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
 -- cambia: public.conta_recibida_motivos(uuid,uuid) · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
@@ -41,7 +42,7 @@ create or replace function public._conta_otra_moneda(p_invoice uuid)
 returns text language sql stable security definer set search_path = public as $$
   select format('Está en %s, no en euros: %spon lo que se cargó en el banco o en la tarjeta.',
            case v.original_currency when 'USD' then 'dólares (USD)' when 'GBP' then 'libras (GBP)' when 'CHF' then 'francos suizos (CHF)' else v.original_currency end,
-           coalesce('el papel pone ' || replace(to_char(v.original_total, 'FM999999990.00'), '.', ',') || ' ' || v.original_currency || '; ', ''))
+           coalesce('la factura pone ' || replace(to_char(v.original_total, 'FM999999990.00'), '.', ',') || ' ' || v.original_currency || '; ', ''))
     from public.supplier_invoice v
    where v.id = p_invoice and v.original_currency is not null and v.euros_set_at is null
 $$;
@@ -97,7 +98,7 @@ begin
     raise exception 'Ya no está por revisar: su importe no se cambia desde aquí.' using errcode = '22023';
   end if;
   if p_total is null or round(p_total, 2) = 0 then raise exception 'Pon lo que se cargó en euros.' using errcode = '22023'; end if;
-  if coalesce(v.grand_total, 0) = 0 then raise exception 'No tiene el total del papel: ponlo antes en sus bases.' using errcode = '22023'; end if;
+  if coalesce(v.grand_total, 0) = 0 then raise exception 'No tiene el total de la factura: ponlo antes en sus bases.' using errcode = '22023'; end if;
   -- El signo lo pone el papel: un abono sigue siendo un abono.
   v_total := sign(v.grand_total) * abs(round(p_total, 2));
   f := v_total / v.grand_total;
@@ -105,7 +106,7 @@ begin
   -- ¿La cuota va dentro del total? Dentro, lo de siempre; fuera, la que declara quien compra (inversión del sujeto pasivo o de otro país de la UE).
   v_dentro := abs(v.grand_total - (coalesce(v.tax_base_total, 0) + coalesce(v.tax_total, 0) + coalesce(v.surcharge_total, 0) - coalesce(v.withholding_amount, 0))) <= 0.01;
   if not v_dentro and abs(v.grand_total - (coalesce(v.tax_base_total, 0) - coalesce(v.withholding_amount, 0))) > 0.01 then
-    raise exception 'Sus bases y su IVA no suman el total del papel: corrígelos antes de pasarla a euros.' using errcode = '22023';
+    raise exception 'Sus bases y su IVA no suman el total de la factura: corrígelos antes de pasarla a euros.' using errcode = '22023';
   end if;
 
   update public.supplier_invoice_tax t set base = round(t.base * f, 2), vat_amount = round(t.vat_amount * f, 2), surcharge_amount = round(coalesce(t.surcharge_amount, 0) * f, 2)

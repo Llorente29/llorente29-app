@@ -2,8 +2,8 @@
  "_que": "MON1 · una factura en otra moneda no se toma por euros, y las de OpenAI de QBO · medido en SOLO LECTURA en producción el 28/12/2026 a las 20:24Z, ANTES de la tanda. La 0100 añade columnas vacías, dos disparadores y cinco funciones y cambia seis con su respaldo (huellas de producción iguales a las de main). La 0110 cambia datos de la empresa de QBO, con respaldo y autorizo. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
  "medido": "2026-12-28T20:24Z",
  "tanda": {
-  "supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql": "bec089de598ff6b88a9cdeee43bca5cd",
-  "supabase/migrations/20261229T0110_4tkmw3_mon1_openai_qbo.sql": "62655676792c78c66dfd5ac5837e562b"
+  "supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql": "7756a676a6e7a437bb53f1657139ab4e",
+  "supabase/migrations/20261229T0110_4tkmw3_mon1_openai_qbo.sql": "554523b86dab682cb002a794cc571988"
  },
  "contexto": {
   "tablas": [
