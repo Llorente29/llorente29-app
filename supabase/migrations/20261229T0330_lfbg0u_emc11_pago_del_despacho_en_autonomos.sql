@@ -4,7 +4,8 @@
 -- Hasta hoy la factura entraba en su libro de gastos y el pago se quedaba solo en los libros del despacho.
 --
 -- De dónde sale el pago, por este orden: los cobros de la factura (customer_invoice_payment), sus cargos de GoCardless cobrados y, si la factura
--- vino de Cegid, los haberes de la cuenta del cliente que la nombran con su número entero. Solo si suman EXACTAMENTE el total; si no, no se pone.
+-- vino de Cegid, los haberes de la cuenta del cliente que la nombran con su número entero
+-- (con el día del recibo de GoCardless, si se sabe cuál es). Solo si suman EXACTAMENTE el total; si no, no se pone.
 -- Nunca se pisa lo que ya hay (una persona, el banco del cliente o Cegid), lo que quita una persona no vuelve, y un recibo devuelto quita el pago.
 -- Solo desde el 01/10/2026 y con el periodo del pago abierto. No cambia ningún importe, ninguna factura ni nada que se mande al cliente.
 
@@ -36,7 +37,7 @@ comment on table public.conta_emitida_a_cliente_pago is
 -- Cómo se ha cobrado una factura emitida: null si no consta cobrada entera al céntimo.
 create or replace function public._conta_emitida_como_se_cobro(p_emitida uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare i public.customer_invoice; d record; v_cobros jsonb := '[]'::jsonb; v_quita int; v_suma numeric; v_fecha date; v_medio text; v_datos text;
+declare i public.customer_invoice; d record; v_cobros jsonb := '[]'::jsonb; v_quita int; v_recibo date; v_suma numeric; v_fecha date; v_medio text; v_datos text;
 begin
   select * into i from public.customer_invoice where id = p_emitida;
   if i.id is null or i.status <> 'emitida' or i.total <= 0 then return null; end if;
@@ -69,10 +70,28 @@ begin
      where l.company_id = i.company_id and l.party_id = i.party_id and split_part(btrim(l.concept), '-', 1) = i.number_text and e.entry_date >= i.issue_date - 60
        and exists (select 1 from public.journal_line b join public.company_account ba on ba.id = b.company_account_id where b.entry_id = e.id and ba.code like '57%');
     if exists (select 1 from jsonb_array_elements(v_cobros) x where (x->>'importe')::numeric <= 0) then return null; end if;
+    -- En Cegid el cobro lleva el día en que el equipo lo pasó (hasta dos semanas después). El del cliente es el de su recibo de GoCardless, si se sabe cuál es:
+    -- uno solo con ese importe, los de un día que suman la factura o los de un día que suman todas las suyas de esa tanda.
+    if (select sum((x->>'importe')::numeric) from jsonb_array_elements(v_cobros) x) = i.total then
+      select max((x->>'fecha')::date) into v_fecha from jsonb_array_elements(v_cobros) x;
+      with g as (
+        select c.fecha, c.importe from public.conta_gc_cliente k
+          join public.conta_gc_mandato m on m.company_id = k.company_id and m.gc_cliente_id = k.gc_id
+          join public.conta_gc_cobro c on c.company_id = m.company_id and c.mandato_gc_id = m.gc_id
+         where k.company_id = i.company_id and k.party_id = i.party_id and c.estado in ('confirmed', 'paid_out') and c.devuelto_el is null and coalesce(c.moneda, 'EUR') = 'EUR'
+           and c.fecha between v_fecha - 25 and v_fecha and not exists (select 1 from public.conta_gc_cobro_factura y where y.company_id = c.company_id and y.gc_id = c.gc_id)
+      ), dia as (select fecha, sum(importe) s from g group by fecha),
+      suyas as (select o.id, o.total from public.customer_invoice o where o.company_id = i.company_id and o.party_id = i.party_id and o.origin = 'traida' and o.status = 'emitida' and o.total > 0 and o.issue_date between i.issue_date - 20 and i.issue_date + 20)
+      select case when (select count(*) from g where importe = i.total) = 1 and (select count(*) from suyas where total = i.total) = 1 then (select fecha from g where importe = i.total)
+                  when (select count(*) from dia where s = i.total) = 1 and (select count(*) from suyas where total = i.total) = 1 then (select fecha from dia where s = i.total)
+                  when (select count(*) from dia where s = (select sum(total) from suyas)) = 1 then (select fecha from dia where s = (select sum(total) from suyas)) end
+        into v_recibo;
+      if v_recibo is not null then v_cobros := jsonb_build_array(jsonb_build_object('fecha', v_recibo, 'importe', i.total, 'medio', 'Domiciliación')); end if;
+    end if;
   end if;
 
   select sum(q.s), max(q.fecha), (array_agg(q.medio order by q.fecha desc, q.s desc))[1],
-         string_agg(format('%s %s %s', coalesce(q.medio, 'Cobrada'), to_char(q.fecha, 'DD/MM/YYYY'), public._conta_banco_est_eur(q.s)), ' + ' order by q.fecha, q.medio)
+         string_agg(format('%s %s %s', coalesce(q.medio, 'cobrada y apuntada el'), to_char(q.fecha, 'DD/MM/YYYY'), public._conta_banco_est_eur(q.s)), ' + ' order by q.fecha, q.medio)
     into v_suma, v_fecha, v_medio, v_datos
     from (select (x->>'fecha')::date as fecha, x->>'medio' as medio, sum((x->>'importe')::numeric) as s from jsonb_array_elements(v_cobros) x group by 1, 2) q;
   if v_suma is null or v_fecha is null or abs(v_suma - i.total) >= 0.005 then return null; end if;

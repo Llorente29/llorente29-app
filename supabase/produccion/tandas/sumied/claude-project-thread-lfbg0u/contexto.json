@@ -2,10 +2,10 @@
  "_que": "EMC11 · el pago de la factura del despacho en los libros de sus clientes autónomos · medido en SOLO LECTURA en producción el 28/12/2026 a las 22:46Z, ANTES de la tanda: no existen su tabla, sus tres funciones ni su cron. De 413 facturas en libros de autónomos, 407 constan cobradas al céntimo y ninguna lleva su pago. Al aplicarse no escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
  "medido": "2026-12-28T22:46Z",
  "tanda": {
-  "supabase/migrations/20261229T0330_lfbg0u_emc11_pago_del_despacho_en_autonomos.sql": "a19558abae236eb8a7e937be44eaa295"
+  "supabase/migrations/20261229T0330_lfbg0u_emc11_pago_del_despacho_en_autonomos.sql": "5fe9bc5e7417f1f8d672a81b52589be3"
  },
  "contexto": {
-  "tablas": ["public.accounts", "public.company", "public.company_account", "public.conta_emitida_a_cliente", "public.conta_estimacion_grupo", "public.conta_gc_cobro", "public.conta_gc_cobro_factura", "public.customer_invoice", "public.customer_invoice_payment", "public.fiscal_period_lock", "public.journal_entry", "public.journal_line", "public.supplier_invoice"],
+  "tablas": ["public.accounts", "public.company", "public.company_account", "public.conta_emitida_a_cliente", "public.conta_estimacion_grupo", "public.conta_gc_cobro", "public.conta_gc_cobro_factura", "public.conta_gc_cliente", "public.conta_gc_mandato", "public.customer_invoice", "public.customer_invoice_payment", "public.fiscal_period_lock", "public.journal_entry", "public.journal_line", "public.supplier_invoice"],
   "funciones": ["public._conta_banco_est_eur(numeric)", "public._conta_traida_libros_presentado(uuid,date,date)", "public.conta_hoy()"],
   "filas": {},
   "otras": {},

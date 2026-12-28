@@ -6,13 +6,14 @@ begin;
 alter table public.customer_invoice disable trigger user;
 do $$
 declare
-  a uuid := gen_random_uuid(); em uuid := gen_random_uuid(); c uuid := gen_random_uuid(); p uuid := gen_random_uuid(); f uuid[] := '{}'; s uuid[] := '{}'; k int; r jsonb; g public.conta_estimacion_grupo; j uuid; cli uuid; ban uuid; x text;
-  n constant int := 14;
+  a uuid := gen_random_uuid(); em uuid := gen_random_uuid(); c uuid := gen_random_uuid(); p uuid := gen_random_uuid(); p2 uuid := gen_random_uuid(); f uuid[] := '{}'; s uuid[] := '{}'; k int; r jsonb; g public.conta_estimacion_grupo; j uuid; cli uuid; ban uuid; x text;
+  n constant int := 15;
   -- 1 un recibo · 2 dos cobros en días distintos · 3 sin cobrar entera · 4 devuelta y sin cobrar · 5 devuelta y pagada después · 6 cargos de GoCardless, sin cobro apuntado
   -- 7 traída de Cegid, cobrada en su asiento · 8 ya tiene su pago puesto por una persona · 9 cobrada antes del 01/10 · 10 traída, cobrada dos veces
   -- 11 devuelta y cobrada otra vez el mismo día · 12 en dos recibos, devuelto el primero (por su referencia) y vuelto a cobrar · 13 traída con un recibo fallido enlazado · 14 con un enlace de pago, por Bizum
-  dia constant date[] := array['2026-11-04', '2026-11-20', null, null, '2026-11-24', '2026-11-05', '2026-11-03', '2026-11-30', null, null, '2026-11-10', '2026-11-25', '2026-11-03', '2026-11-05'];
-  medio constant text[] := array['Domiciliación', 'Transferencia', null, null, 'Transferencia', 'Domiciliación', null, 'Bizum', null, null, 'Domiciliación', 'Domiciliación', null, 'Bizum'];
+  -- 15 traída, apuntada en Cegid el 03/11 y cobrada por recibo el 20/10
+  dia constant date[] := array['2026-11-04', '2026-11-20', null, null, '2026-11-24', '2026-11-05', '2026-11-03', '2026-11-30', null, null, '2026-11-10', '2026-11-25', '2026-11-03', '2026-11-05', '2026-10-20'];
+  medio constant text[] := array['Domiciliación', 'Transferencia', null, null, 'Transferencia', 'Domiciliación', null, 'Bizum', null, null, 'Domiciliación', 'Domiciliación', null, 'Bizum', 'Domiciliación'];
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   insert into public.accounts (id, name, slug) values (a, 'Despacho inventado', 'emc11-' || left(a::text, 8));
@@ -28,7 +29,7 @@ begin
   for k in 1..n loop
     f := f || gen_random_uuid(); s := s || gen_random_uuid();
     insert into public.customer_invoice (id, account_id, company_id, party_id, status, series_code, fiscal_year, number, number_text, issue_date, customer, base, tax, withholding_amount, total, origin)
-    values (f[k], a, em, p, 'emitida', '1', 2026, 9200 + k, '2026/1/' || (9200 + k), '2026-11-30', '{"nif":"B00000101"}', 100, 21, 0, 121, case when k in (7, 10, 13) then 'traida' else 'a_mano' end);
+    values (f[k], a, em, p, 'emitida', '1', 2026, 9200 + k, '2026/1/' || (9200 + k), '2026-11-30', '{"nif":"B00000101"}', 100, 21, 0, 121, case when k in (7, 10, 13, 15) then 'traida' else 'a_mano' end);
     insert into public.supplier_invoice (id, account_id, company_id, status, invoice_number, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, grand_total, doc_kind)
     values (s[k], a, c, 'aprobada', '2026/1/' || (9200 + k), '2026-11-30', 'Gestoría Inventada SL', 'B99999997', 100, 21, 121, 'invoice');
     insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo, numero) values (a, c, 'recibida', s[k], '16', k);
@@ -44,16 +45,22 @@ begin
     (a, em, f[12], '2026-11-04', 60.5, 'GoCardless', 'GoCardless PMINVA'), (a, em, f[12], '2026-11-15', 60.5, 'GoCardless', 'GoCardless PMINVB'), (a, em, f[12], '2026-11-20', -60.5, 'GoCardless', 'GoCardless PMINVA · devuelto'), (a, em, f[12], '2026-11-25', 60.5, 'GoCardless', 'GoCardless PMINVC');
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, estado, fecha, importe, moneda) values (em, 'PMINV1', a, 'paid_out', '2026-11-05', 100, 'EUR'), (em, 'PMINV2', a, 'confirmed', '2026-11-05', 21, 'EUR'), (em, 'PMINV3', a, 'failed', '2026-11-01', 121, 'EUR');
   insert into public.conta_gc_cobro_factura (company_id, account_id, gc_id, invoice_id) values (em, a, 'PMINV1', f[6]), (em, a, 'PMINV2', f[6]), (em, a, 'PMINV3', f[13]);
+  -- La 15 es de otro cliente, con su recibo.
+  insert into public.party (id, account_id, name) values (p2, a, 'Otro Inventado');
+  update public.customer_invoice set party_id = p2 where id = f[15];
+  insert into public.conta_gc_cliente (company_id, gc_id, account_id, party_id) values (em, 'CUINV', a, p2);
+  insert into public.conta_gc_mandato (company_id, gc_id, account_id, gc_cliente_id, estado) values (em, 'MDINV', a, 'CUINV', 'active');
+  insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, estado, fecha, importe, moneda) values (em, 'PMINV4', a, 'MDINV', 'paid_out', '2026-10-20', 121, 'EUR');
   update public.conta_estimacion_grupo set cobro_fecha = '2026-11-30', cobro_medio = 'Bizum', cobro_importe = 121 where documento_id = s[8];
-  foreach k in array array[7, 10, 10, 13] loop
+  foreach k in array array[7, 10, 10, 13, 15] loop
     insert into public.journal_entry (account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, status) values (a, em, (select id from public.fiscal_year y where y.company_id = em and '2026-11-03' between y.starts_on and y.ends_on), '1', '2026-11-03', 'Cobro', 'manual', 'borrador') returning id into j;
     insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit, concept, party_id) values
-      (a, em, j, 1, ban, 121, 0, '2026/1/' || (9200 + k) || '-AUTONOMO INVENTADO', null), (a, em, j, 2, cli, 0, 121, '2026/1/' || (9200 + k) || '-AUTONOMO INVENTADO', p);
+      (a, em, j, 1, ban, 121, 0, '2026/1/' || (9200 + k) || '-AUTONOMO INVENTADO', null), (a, em, j, 2, cli, 0, 121, '2026/1/' || (9200 + k) || '-AUTONOMO INVENTADO', case when k = 15 then p2 else p end);
     perform public._journal_entry_validar(j, 'Prueba');
   end loop;
 
   r := public.conta_del_despacho_pagos_poner(1000);
-  if r->>'puestos' <> '9' or r->>'fallos' <> '0' then raise exception 'EMC11 · 1: la pasada: %', r; end if;
+  if r->>'puestos' <> '10' or r->>'fallos' <> '0' then raise exception 'EMC11 · 1: la pasada: %', r; end if;
   for k in 1..n loop
     select * into g from public.conta_estimacion_grupo where documento_id = s[k];
     if g.cobro_fecha is distinct from dia[k] or g.cobro_medio is distinct from medio[k] or g.cobro_importe is distinct from (case when dia[k] is not null then 121 end) then
