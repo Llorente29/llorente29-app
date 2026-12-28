@@ -23,6 +23,7 @@
 -- destruye: update en supplier_invoice (cuatro tiques se apartan y una factura se aprueba), journal_entry (el 4/658, anulado), bank_movement (uno se aparta) y
 --           conta_banco_decision; borra UNA propuesta de asiento sin validar y lo anota en journal_dismissal. Con su respaldo (conta_respaldo_o8phjc_claros). Nada en el camino del pedido.
 -- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra, y a los minutos está en ERP10. Uno mal puesto se deshace en Bancos.
+-- OJO: el que lleva los 1.000,00 a la cuenta de suplidos espera, como esperaba el 4/658, a que cuadre noviembre en «Facturas del mes» (_conta_erp10_factura_frenada).
 
 create table if not exists public.conta_respaldo_o8phjc_claros (
   id       uuid primary key,
@@ -122,14 +123,15 @@ begin
   if v_mal is not null then raise exception 'QBO · claros 28/12: puede que ya estén apuntados: %.', v_mal; end if;
   -- La factura que se cobra, sin cobrar; las rectificativas, sin devolver: son todo el saldo de su cliente.
   if not exists (select 1 from public.customer_invoice c where c.id = '3b4ba58d-c922-48ba-88fd-d499e0f307cf' and c.company_id = v_e and c.status = 'emitida' and c.total = 300
-                    and not exists (select 1 from public.customer_invoice_payment p where p.invoice_id = c.id)) then
+                    and not exists (select 1 from public.customer_invoice_payment p where p.invoice_id = c.id))
+     or exists (select 1 from public.conta_banco_decision d where d.company_id = v_e and d.clave = 'mov:b84ed489-9125-49f4-8c24-3296c167d7d0') then
     raise exception 'QBO · claros 28/12: la factura 2026/1/3137 no está como se midió (emitida, 300,00, sin cobrar).';
   end if;
   select count(*) into v_n from (values ('43000756', 300.00), ('43000447', -48.40), ('43000780', -72.60), ('40000012', -255.00), ('41000022', -23.97), ('40000037', -1038.97), ('41000019', 0.00),
-                                        ('40000044', -76.44), ('40000337', -17.54), ('26000000', 2430.00), ('52100082', -1000.00), ('55500024', -249.79)) x(code, saldo)
+                                        ('40000044', -76.44), ('40000337', -17.54), ('26000000', 2430.00), ('52100082', -1000.00), ('55500024', -249.79), ('40000002', 411.27), ('55500000', 2747.28)) x(code, saldo)
    where x.saldo = (select coalesce(sum(l.debit - l.credit), 0) from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
                      where j.company_id = v_e and j.status in ('validado', 'anulado') and a.code = x.code);
-  if v_n <> 12 then raise exception 'QBO · claros 28/12: de las 12 cuentas que se saldan o se mueven, % tienen el saldo medido.', v_n; end if;
+  if v_n <> 14 then raise exception 'QBO · claros 28/12: de las 14 cuentas que se saldan o se mueven, % tienen el saldo medido.', v_n; end if;
   -- Las facturas de proveedor: 6 aprobadas y sin pagar, una por revisar, y 4 tiques (3 por revisar y uno aprobado, con su propuesta de asiento).
   select count(*) into v_n from _oc k join public.supplier_invoice i on i.id = k.factura
    where k.grupo in ('P', 'O', 'N') and i.id <> v_boston and i.company_id = v_e and i.status = 'aprobada' and i.journal_entry_id is not null and i.discarded_at is null and i.paid_at is null
@@ -146,7 +148,7 @@ begin
     raise exception 'QBO · claros 28/12: los tiques no tienen una sola propuesta de asiento.';
   end if;
   if not exists (select 1 from public.supplier_invoice i where i.id = v_boston and i.company_id = v_e and i.status = 'en_revision' and i.journal_entry_id is null and i.discarded_at is null
-                    and i.grand_total = 100.76 and i.tax_base_total = 83.27 and i.tax_total = 17.49 and i.reading_confidence = 'seguro' and i.vat_non_deductible is not true
+                    and i.grand_total = 100.76 and i.tax_base_total = 83.27 and i.tax_total = 17.49 and i.reading ->> 'confianza' = 'seguro' and i.vat_non_deductible is not true
                     and public.conta_recibida_repetida(i.id) is null and public._bank_recibida_pagado(i.id) = 0
                     and not exists (select 1 from public.journal_entry j where j.source_type = 'supplier_invoice' and j.source_id = i.id)) then
     raise exception 'QBO · claros 28/12: la factura de 100,76 no está como se midió.';
@@ -220,6 +222,12 @@ begin
       'seguro', v_porque, '[]'::jsonb, 'folvy', null);
     update public.conta_respaldo_o8phjc_claros set entry_id = (v_r ->> 'asiento')::uuid where id = r.id;
   end loop;
+
+  -- El cobro de la 2026/1/3137, también en «Facturas del mes», donde seguía «falta saber qué paga» (como la 20261203T0910).
+  insert into public.conta_banco_decision (company_id, account_id, clave, decision, cliente, factura, quien, antes)
+  select v_e, v_c.account_id, 'mov:b84ed489-9125-49f4-8c24-3296c167d7d0', 'paga_factura',
+         (select min(k.codigo_cliente) from public.conta_cobro_cliente k where k.company_id = v_e and k.party_id = c.party_id), '1/3137', v_quien, jsonb_build_object('tanda', '20261228T2130_o8phjc')
+    from public.customer_invoice c where c.id = '3b4ba58d-c922-48ba-88fd-d499e0f307cf';
 
   -- 3 · OCTUBRE -----------------------------------------------------------------------------------------------------------
   -- Los que ya estaban apuntados en ERP10: se enlazan, sin ningún asiento nuevo.
@@ -321,7 +329,7 @@ begin
     select v.code, v.saldo, (select coalesce(sum(l.debit - l.credit), 0) from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
                               where j.company_id = v_e and j.status in ('validado', 'anulado') and a.code = v.code) hay
       from (values ('43000756', 0.00), ('43000447', 0.00), ('43000780', 0.00), ('40000012', 0.00), ('41000022', 0.00), ('40000037', 0.00), ('41000019', 0.00), ('40000044', 0.00), ('40000337', 0.00),
-                   ('26000000', 0.00), ('52100082', 0.00), ('55500024', -249.79)) v(code, saldo)) x where x.hay <> x.saldo;
+                   ('26000000', 0.00), ('52100082', 0.00), ('55500024', -249.79), ('40000002', 610.90), ('55500000', 2488.54)) v(code, saldo)) x where x.hay <> x.saldo;
   if v_mal is not null then raise exception 'QBO · claros 28/12: hay cuentas con otro saldo del esperado: %.', v_mal; end if;
   -- El IVA nuevo es solo el de la factura.
   select coalesce(sum(l.debit - l.credit), 0) into v_iva from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id

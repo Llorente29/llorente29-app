@@ -1,7 +1,8 @@
 # QBO · 28 movimientos claros del 4T y un ingreso repetido. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
 #
 #   2130  DATOS de QBO: concilia 19 movimientos y aparta uno (con 4 asientos del 01/11 y una factura contabilizada), dice el documento de 22, y anula el 4/658 (1.000,00 €
-#         apuntados dos veces). AUTORIZO con su nombre. Para si algo no está como se midió el 28/12. Encargo de Julio del 28/12. Salen después solos a ERP10.
+#         apuntados dos veces). AUTORIZO con su nombre. Para si algo no está como se midió el 28/12. Encargo de Julio del 28/12. Salen después solos a ERP10, menos el de los
+#         1.000,00 a la cuenta de suplidos, que espera a que cuadre noviembre en «Facturas del mes».
 # Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
 cuenta: scripts/conta/produccion/cuentas/qbo-claros-o8phjc.sql
 supabase/migrations/20261228T2130_o8phjc_qbo_movimientos_claros.sql

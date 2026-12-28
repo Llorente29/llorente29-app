@@ -2,7 +2,7 @@
  "_que": "QBO · movimientos claros del 4T · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-28T21:05Z",
  "tanda": {
-  "supabase/migrations/20261228T2130_o8phjc_qbo_movimientos_claros.sql": "470a60cfda6f3a1b32c0a8a215d5a772"
+  "supabase/migrations/20261228T2130_o8phjc_qbo_movimientos_claros.sql": "8b7a45f5a3c9d2c065f46d7bb421de02"
  },
  "contexto": {
   "tablas": [
