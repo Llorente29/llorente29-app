@@ -17,7 +17,7 @@ export function CuerpoCinta({ children, entera, densidad, movil = false, lado, d
   deLaEmpresa?: boolean
   /** El nombre del listado que no lleva sus propias salidas, y cuáles le faltan de Pantalla, Imprimir, PDF, XLS y Correo. */
   salidas?: { titulo: string; cuales: CualesSalidas } }) {
-  const dentro = deLaEmpresa ? <SiEstaInactiva>{children}</SiEstaInactiva> : children
+  const dentro = <SiEstaInactiva aplica={deLaEmpresa}>{children}</SiEstaInactiva>
   if (entera) return <div className="c360-entera">{children}</div>
   // 21/12 · El Inicio de la cinta es Hoy del despacho, que pinta con las fichas del sistema (--s-*): sin esta caja
   // no las tiene (fuera de .cx no existen) y sale sin estilos.

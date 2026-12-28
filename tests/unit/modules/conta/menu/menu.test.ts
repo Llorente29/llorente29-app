@@ -282,3 +282,9 @@ describe('ASP1 · el menú de Laboral', () => {
     expect(en('laboral/nominas-pdf')).toEqual(['Nóminas', 'Nómina del mes', 'nominas', false])
   })
 })
+
+describe('La pantalla no se monta dos veces', () => {
+  it('lo de la empresa inactiva va siempre puesto: al saber de quién es la pantalla no se pierde lo elegido (e2e 52333417774)', () => {
+    expect(readFileSync('src/modules/conta/cinta360/CuerpoCinta.tsx', 'utf8')).toContain('<SiEstaInactiva aplica={deLaEmpresa}>{children}</SiEstaInactiva>')
+  })
+})

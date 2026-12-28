@@ -43,12 +43,15 @@ export function DialogoActivar({ empresa, alCerrar, alActivada }: {
   )
 }
 
-/** La franja y, debajo, la pantalla solo para leer, si la empresa abierta está inactiva. */
-export function SiEstaInactiva({ children }: { children: ReactNode }) {
+/**
+ * La franja y, debajo, la pantalla solo para leer, si la empresa abierta está inactiva y la pantalla es suya (`aplica`). Va
+ * siempre puesta: si se pusiera al saber de quién es la pantalla, la pantalla se montaría otra vez y perdería lo elegido.
+ */
+export function SiEstaInactiva({ aplica, children }: { aplica: boolean; children: ReactNode }) {
   const { activa, recargar } = useEmpresas()
   const [preguntando, setPreguntando] = useState(false)
   const [hecho, setHecho] = useState('')
-  if (!activa?.inactiva) return <>{children}</>
+  if (!aplica || !activa?.inactiva) return <>{children}</>
   return (
     <>
       <p className="cx-franja-inactiva" role="note" data-prueba="franja-inactiva">
