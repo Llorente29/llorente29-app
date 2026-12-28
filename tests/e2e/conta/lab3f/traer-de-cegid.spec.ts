@@ -46,6 +46,7 @@ test('LAB3f · una empresa por la conexión: se lee por tandas, se revisa lo vac
     if (que === 'aplicar') return json(r, { creadas: 1, empresas: 1, completadas: 0, iguales: 1, esperan: 0, dudas: 0, apartadas: 0, filas: 2 })
     return json(r, {})
   })
+  await page.route(/\/rest\/v1\/rpc\/lab_cegid_estado/, (r) => json(r, { conexion: true, abre: true, vuelta: null, empresas: [], revisar: [] }))
   await page.route(/\/rest\/v1\/lab_import_lote\?/, (r) => json(r, []))
   // La hoja de contratos sale cuando la pantalla ya la ha cargado: los dos de la nueva se crean; el de la que ya estaba, igual.
   await page.route(/\/rest\/v1\/lab_import_fila\?/, (r) => {
@@ -55,6 +56,7 @@ test('LAB3f · una empresa por la conexión: se lee por tandas, se revisa lo vac
   })
 
   await page.goto('/conta/laboral/importar-historial', { timeout: 30_000 })
+  await page.locator('[data-prueba="traer-otras-formas"] > summary').click({ timeout: 40_000 })
   await page.locator('[data-prueba="conexion-empresa"]').waitFor({ timeout: 40_000 })
   await page.locator('[data-prueba="conexion-buscar"]').fill('1140')
   await page.locator('[data-prueba="conexion-leer"]').first().click()
@@ -80,54 +82,43 @@ test('LAB3f · una empresa por la conexión: se lee por tandas, se revisa lo vac
   expect(pedido.aplicar[0]).toMatchObject({ p_resumen_visto: { huella: 'h' } })
 })
 
-test('LAB3f · todas las empresas: la que falla no es «sin trabajadores», se repite sola, y se trae con un solo sí', async ({ page }) => {
-  const OTRA = EMPRESA.replace(/11$/, '12')
-  const aplicados: string[] = []
-  const lotes = new Map<string, number>()
-  let falla = true
+test('LAB3f · «Actualizar con Cegid»: un botón, el avance, una cifra que suma y un sí o un no por persona', async ({ page }) => {
+  const cuenta = { personas: 3, deAlta: 2, deBaja: 1, crear: 2, completar: 0, igual: 0, revisar: 1, noTraer: 0, contratos: 4, otroContrato: 0, situacion: 0, sinCentro: 0, vacios: { IBAN: 2 } }
+  const empresa = (codigo: string, nombre: string, x: object) => ({ id: EMPRESA.replace(/11$/, codigo.padStart(2, '0').slice(-2)), codigo, nombre, estado: 'hecha', motivo: null, cuenta: null, hecha_en: '2026-12-28T10:05:00Z', traidos: [], ...x })
+  const persona = { empresa: EMPRESA.replace(/11$/, '40'), codigo: 7, que: 'sin_contrato', motivo: 'En Cegid no tiene contrato ni número de afiliación.', nombre: 'PERSONA INVENTADA SIETE', alta: '2024-03-01', baja: null, dicho: false }
+  // 0, sin pedir; 1, en marcha; 2, acabada; 3, dicho que no y acabada.
+  let paso = 0
+  const dicho: unknown[] = []
   await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => json(r, { asesoria: true, clientes: 1, puede_gestionar: true, puede_marcar: false }))
-  await page.route(/\/rest\/v1\/connector\?.*erp10_laboral/, (r) => json(r, { id: EMPRESA }))
-  await page.route(/\/rest\/v1\/account_connector\?/, (r) => json(r, { id: EMPRESA }))
-  await page.route(/\/functions\/v1\/connector-credentials/, (r) => json(r, { ok: true, hasCredentials: true }))
-  await page.route(/\/rest\/v1\/conta_despacho_empresa\?/, (r) => json(r, [[EMPRESA, '1140', 'Empresa Inventada, S.L.'], [OTRA, '17', 'Otra Inventada, S.L.']]
-    .map(([id, codigo, legal_name]) => ({ id, codigo, company_id: id, company: { legal_name, trade_name: null } }))))
-  await page.route(/\/functions\/v1\/conta-erp10-laboral/, (r) => {
-    const x = r.request().postDataJSON() as { empresa: string; bajas: boolean }
-    expect(x.bajas, 'con los de baja').toBe(true)
-    if (x.empresa === OTRA && falla) { falla = false; return r.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'Cegid no contesta.' }) }) }
-    return json(r, { ok: true, columnas: COLUMNAS, columnasContratos: COLUMNAS_CONTRATOS, empresa: { codigo: 1, nombre: 'x', nif: null }, empresaLeida: true, total: 1, deAlta: 1, deBaja: 0, pedidos: 1, avisos: [], filas: [PERSONAS[0]], sigue: null })
-  })
-  await page.route(/\/rest\/v1\/lab_import_lote\?/, (r) => json(r, []))
-  await page.route(/\/rest\/v1\/rpc\/lab_listado_(\w+)/, (r) => {
-    const que = r.request().url().match(/lab_listado_(\w+)/)![1]
-    const x = r.request().postDataJSON() as { p_lote: string; p_nombre: string; p_filas: { hoja: string }[] }
-    if (que === 'abrir') return json(r, { id: x.p_nombre.includes('(17)') ? OTRA : EMPRESA, repetido: false, estado: 'abierto', subido_at: '2026-12-28T08:00:00Z', filas: 0, mapeo: null, recordado: false, datos: [] })
-    if (que === 'cargar' && x.p_filas[0].hoja === 'contratos') lotes.set(x.p_lote, x.p_filas.length)
-    if (que === 'ensayar') return json(r, { ...RESUMEN, filas: 1, acciones: { ...RESUMEN.acciones, igual: 0 } })
-    if (que === 'aplicar') { aplicados.push(x.p_lote); return json(r, {}) }
-    return json(r, {})
-  })
-  await page.route(/\/rest\/v1\/lab_import_fila\?/, (r) => {
-    const u = new URL(r.request().url())
-    const fila = { mensajes: [], elegido: null, plan: null }
-    if (u.searchParams.get('hoja') !== 'eq.contratos') return json(r, [{ ...fila, id: 'f1', fila_n: 1, accion: 'crear' }])
-    return json(r, Array.from({ length: lotes.get(u.searchParams.get('lote_id')!.slice(3)) ?? 0 }, (_, i) => ({ ...fila, id: `c${i}`, fila_n: 1000 + i, accion: 'completar', plan: { contrato: {} } })))
+  await page.route(/\/rest\/v1\/conta_despacho_empresa\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/rpc\/lab_cegid_(\w+)/, (r) => {
+    const que = r.request().url().match(/lab_cegid_(\w+)/)![1]
+    if (que === 'actualizar') { paso = 1; return json(r, true) }
+    if (que === 'decidir') { dicho.push(r.request().postDataJSON()); paso = 3; return json(r, null) }
+    const estado = {
+      conexion: true, abre: true, nominas: null,
+      vuelta: paso === 0 ? null : { pedida_en: '2026-12-28T10:00:00Z', acabada_en: paso === 1 ? null : '2026-12-28T10:10:00Z', automatica: false, cada_dia: true, espera_hasta: null },
+      empresas: paso === 0 ? [] : [
+        empresa('1140', 'Empresa Inventada, S.L.', { cuenta: paso === 3 ? { ...cuenta, revisar: 0, noTraer: 1 } : cuenta, traidos: ['l1'] }),
+        paso === 1 ? empresa('17', 'Otra Inventada, S.L.', { estado: 'pendiente' }) : empresa('17', 'Otra Inventada, S.L.', { estado: 'fallo', motivo: 'Cegid no contesta.' }), empresa('18', 'Sin Nadie Inventada, S.L.', { estado: 'sin_nadie' })],
+      revisar: paso === 1 || paso === 2 ? [persona] : [],
+    }
+    // En marcha solo una vez: la lectura siguiente la encuentra acabada.
+    if (paso === 1) paso = 2
+    return json(r, estado)
   })
 
   await page.goto('/conta/laboral/importar-historial', { timeout: 30_000 })
-  await page.locator('[data-prueba="conexion-todas"]').click({ timeout: 40_000 })
-  await page.locator('[data-prueba="todas-leer"]').first().click()
-  const empresas = page.locator('[data-prueba="todas-empresas-suma"]')
-  await expect(empresas).toContainText('1 con trabajadores + 0 sin ninguno en Cegid + 0 traídas antes + 1 que no se han podido + 0 por leer = 2', { timeout: 20_000 })
-  await page.getByRole('tab', { name: /^No se han podido/ }).or(page.getByRole('button', { name: /^No se han podido/ })).first().click()
-  await page.locator('[data-prueba="todas-otra-vez"]').click()
-  await expect(empresas).toContainText('2 con trabajadores', { timeout: 20_000 })
-  await expect(page.locator('[data-prueba="todas-suma"]')).toContainText('2 se crean + 0 se completan + 0 ya están igual + 0 por decidir + 0 con dudas = 2')
-  await page.locator('[data-prueba="todas-traer"]').first().click()
-  expect(aplicados, 'sin confirmar no se trae a nadie').toEqual([])
-  await page.locator('[data-prueba="todas-traer-si"]').click()
-  await expect(page.locator('[data-prueba="todas-hecho"]')).toContainText('2 fichas creadas y 0 completadas en 2 empresas, con 4 contratos', { timeout: 20_000 })
-  expect(aplicados).toEqual([EMPRESA, OTRA])
+  await page.locator('[data-prueba="cegid-actualizar"]').first().click({ timeout: 40_000 })
+  await expect(page.locator('[data-prueba="cegid-avance"]')).toContainText('Miradas 2 de 3 empresas', { timeout: 20_000 })
+  await expect(page.locator('[data-prueba="cegid-cuando"]')).toContainText('Actualizado el 28 de diciembre', { timeout: 20_000 })
+  await expect(page.locator('[data-prueba="cegid-suma"]')).toHaveText('2 están en Sumied + 1 por revisar = 3')
+  await expect(page.locator('[data-prueba="cegid-fallos"]')).toContainText('1 empresa no se ha podido leer')
+  await expect(page.locator('[data-prueba="cegid-empresas"] summary')).toContainText('1 con trabajadores + 1 sin ninguno + 1 que no se han podido = 3 empresas')
+  await page.locator('[data-prueba="cegid-no"]').click()
+  await expect(page.locator('[data-prueba="cegid-hecho"]')).toContainText('PERSONA INVENTADA SIETE: no se trae', { timeout: 20_000 })
+  await expect(page.locator('[data-prueba="cegid-suma"]')).toHaveText('2 están en Sumied + 0 por revisar + 1 que has dicho que no = 3')
+  expect(dicho).toEqual([{ p_empresa: persona.empresa, p_codigo: 7, p_traer: false }])
 })

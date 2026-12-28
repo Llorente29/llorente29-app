@@ -22,6 +22,7 @@ import {
   diaCorto, diaMesAno, enCuanto, filasDeExcel, filtrarEquipo, loProximo, ordenarEquipo,
   type Aviso, type FiltroAutonomos, type PersonaDelEquipo,
 } from './equipo'
+import { BotonActualizarCegid } from '../importar/ActualizarCegid'
 import './equipo.css'
 
 export type PersonaConFoto = PersonaDelEquipo & { photo: string; fichando: boolean }
@@ -211,7 +212,7 @@ export default function EquipoPagina({
         secundarios={(
           <>
             {puedeGestionar && <Boton onClick={excel} disabled={!visibles.length} data-prueba="equipo-excel">Excel</Boton>}
-            <BotonEnlace a={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'importar-historial' })}>Traer de Cegid</BotonEnlace>
+            <BotonActualizarCegid />
           </>
         )} />
       {arriba}

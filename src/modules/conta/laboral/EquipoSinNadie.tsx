@@ -9,10 +9,10 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
-import { leerConexionLaboral } from '@/modules/conta/services/erp10LaboralService'
 import { Boton, Tarjeta } from '@/modules/conta/diseno'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { leerPersonasDelDespacho } from './despachoPersonasService'
+import { BotonActualizarCegid } from './importar/ActualizarCegid'
 import { mesDe, mesYAno, resumir, type ClientePersonas, type Persona } from './despachoPersonas'
 
 const cuando = (p: Persona, hoy: string): string => (
@@ -33,7 +33,6 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
   const navegar = useNavigate()
   const hoy = hoyEnMadrid()
   const lista = useLeer(accountId && bajas === 0 ? () => leerPersonasDelDespacho() : null, `${accountId}:${empresaId}:lab3a`)
-  const conexion = useLeer(accountId && lista.datos?.filas ? () => leerConexionLaboral(accountId) : null, `${accountId}:lab3a-conexion:${lista.datos?.filas ? 1 : 0}`)
 
   // ALT1b · El alta entera: con la empresa (y el nombre, si viene de la cuota) ya puestos. El NIF lo escribe quien da el alta.
   const irAlAlta = (nombre?: string) => {
@@ -90,17 +89,8 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
         <div className="l-revisar">
           {despacho && (
             <div className="l-revisar-fila">
-              <div className="l-revisar-texto"><b>Traer de Cegid con un fichero</b><span>Sube el «Listado de trabajadores» de Cegid y revisa qué se crea.</span></div>
-              <Boton onClick={() => navegar(rutaConta(CONTA.rutas.laboralPagina, { pagina: 'importar-historial' }))} data-prueba="equipo-traer-fichero">Subir fichero</Boton>
-            </div>
-          )}
-          {despacho && (
-            <div className="l-revisar-fila">
-              <div className="l-revisar-texto">
-                <b>Traer por la conexión con Cegid</b>
-                <span>{conexion.datos?.conClaves ? 'Claves puestas. Traer los trabajadores está en preparación.' : conexion.datos ? 'Sin conectar.' : 'En preparación.'}</span>
-              </div>
-              <Boton onClick={() => navegar(rutaConta(CONTA.rutas.despachoConexionCegid))}>Conexión con Cegid</Boton>
+              <div className="l-revisar-texto"><b>Traerlos de Cegid</b><span>Con la conexión, todas las empresas de una vez. Sin ella, con el «Listado de trabajadores» de Cegid.</span></div>
+              <BotonActualizarCegid />
             </div>
           )}
           <div className="l-revisar-fila">

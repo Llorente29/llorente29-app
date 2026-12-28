@@ -7,6 +7,9 @@ import { supabase } from '@/lib/supabase'
 import { enTrozos } from './leerFilas'
 import type { FilaListado } from './listadoCegid'
 import { codigoDelNombre, empresasDeLaConexion, type EmpresaAbierta } from './conexionCegid'
+import { COLUMNAS_ENSAYADAS, filaEnsayada, type FilaEnsayada, type HojaListado, type ResumenEnsayo } from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
+
+export type { FilaEnsayada, HojaListado, ResumenEnsayo } from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
 
 const MENSAJES: Record<string, string> = {
   NO_AUTORIZADO: 'Solo el administrador de la cuenta puede traer trabajadores.',
@@ -52,8 +55,6 @@ export interface LoteAbierto {
   mapeo: Record<string, Record<string, string>> | null; recordado: boolean; datos: DatoPosible[]
 }
 
-export type HojaListado = 'trabajadores' | 'contratos'
-
 export const abrirListado = (nombre: string, huella: string, columnas: string[], via: 'fichero' | 'conexion' = 'fichero', contratos?: string[]) =>
   llamar<LoteAbierto>('lab_listado_abrir', { p_nombre: nombre, p_huella: huella, p_cabeceras: { trabajadores: columnas, ...(contratos ? { contratos } : {}) }, p_via: via })
 
@@ -97,17 +98,6 @@ export const mapearListado = (lote: string, mapeo: Record<string, string>, contr
   llamar<{ mapeo: Record<string, Record<string, string>>; sin_asignar: { hoja: string; columna: string }[] }>(
     'lab_listado_mapear', { p_lote: lote, p_mapeo: { trabajadores: mapeo, ...(contratos ? { contratos } : {}) } })
 
-export interface ResumenEnsayo {
-  filas: number
-  acciones: { crear: number; completar: number; igual: number; espera_empresa: number; duda: number; ignorar: number }
-  empresas: { crear: number; completar: number; espera_empresa: number }
-  con_diferencias: number
-  con_avisos: number
-  centros_sin_casar: { company_id: string | null; centro: string; filas: number }[]
-  ya_no_vienen: { employee_id: string; nombre: string; company_id: string }[]
-  huella: string
-}
-
 export const ensayarListado = (lote: string, filas: number) => llamar<ResumenEnsayo>('lab_listado_ensayar', { p_lote: lote, p_filas: filas })
 
 export interface Traidas {
@@ -126,21 +116,6 @@ export const deshacerListado = (lote: string) => llamar<Deshecho>('lab_listado_d
 export const apartarFila = (lote: string, fila: string, accion: 'ignorar' | 'crear' | null) =>
   llamar('lab_listado_elegir', { p_lote: lote, p_fila: fila, p_accion: accion, p_pisar: [] })
 
-export interface FilaEnsayada {
-  id: string
-  fila_n: number
-  accion: 'crear' | 'completar' | 'igual' | 'espera_empresa' | 'duda' | 'ignorar' | null
-  mensajes: string[]
-  diferencias: number
-  /** Ya hay otro contrato abierto en Sumied con otra fecha: no se crea ninguno sin que alguien lo diga. */
-  otroContrato: boolean
-  /** En Sumied está de alta y en Cegid de baja, o al revés: no se cambia sin que alguien lo diga. */
-  situacion: boolean
-  /** Lo que se haría con el contrato de esa fila. */
-  contrato: 'crear' | 'completar' | null
-  elegido: { accion?: string } | null
-}
-
 /** Qué pasaría con cada fila, tal como lo dejó el último ensayo (de mil en mil). */
 export async function leerFilasEnsayadas(lote: string, hoja: HojaListado = 'trabajadores'): Promise<FilaEnsayada[]> {
   if (!supabase) return []
@@ -149,35 +124,32 @@ export async function leerFilasEnsayadas(lote: string, hoja: HojaListado = 'trab
     // lab_import_fila no está en database.ts; solo la lee el administrador (RLS).
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase.from as any)('lab_import_fila')
-      .select('id, fila_n, accion, mensajes, elegido, plan').eq('lote_id', lote).eq('hoja', hoja)
+      .select(COLUMNAS_ENSAYADAS).eq('lote_id', lote).eq('hoja', hoja)
       .order('fila_n').range(desde, desde + 999)
     if (error) throw new Error(mensajeDeListado(error))
-    type F = { id: string; fila_n: number; accion: FilaEnsayada['accion']; mensajes: string[] | null; elegido: FilaEnsayada['elegido']; plan: { diferencias?: { campo?: string }[]; contrato?: { id?: string } | null } | null }
-    const trozo = (data ?? []) as F[]
-    for (const f of trozo) {
-      out.push({
-        id: f.id, fila_n: f.fila_n, accion: f.accion, mensajes: f.mensajes ?? [], diferencias: f.plan?.diferencias?.length ?? 0, elegido: f.elegido,
-        otroContrato: (f.plan?.diferencias ?? []).some((d) => d.campo === 'lab_contrato.nuevo'),
-        situacion: (f.plan?.diferencias ?? []).some((d) => d.campo === 'employees.situacion'), contrato: f.plan?.contrato ? (f.plan.contrato.id ? 'completar' : 'crear') : null,
-      })
-    }
+    const trozo = (data ?? []) as unknown[]
+    for (const f of trozo) out.push(filaEnsayada(f))
     if (trozo.length < 1000) break
   }
   return out
 }
 
-export interface LoteConexion { id: string; codigo: string; estado: string; aplicado_at: string | null }
+export interface LoteConexion {
+  id: string; codigo: string; estado: string; aplicado_at: string | null
+  /** false: lo leyó el servidor en «Actualizar con Cegid». */
+  deAlguien: boolean
+}
 /** LAB3f · Lo leído de Cegid por la conexión que sigue en la base: lo ya traído y lo que se quedó a medias. */
 export async function leerLotesConexion(cuenta: string): Promise<LoteConexion[]> {
   if (!supabase) return []
   const out: LoteConexion[] = []
   for (let desde = 0; ; desde += 1000) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data, error } = await (supabase.from as any)('lab_import_lote').select('id, fichero_nombre, estado, aplicado_at')
+    const { data, error } = await (supabase.from as any)('lab_import_lote').select('id, fichero_nombre, estado, aplicado_at, subido_por')
       .eq('account_id', cuenta).eq('formato', 'listado').eq('via', 'conexion').in('estado', ['abierto', 'ensayado', 'aplicado']).order('id').range(desde, desde + 999)
     if (error) throw new Error(mensajeDeListado(error))
-    const trozo = (data ?? []) as { id: string; fichero_nombre: string; estado: string; aplicado_at: string | null }[]
-    for (const l of trozo) out.push({ id: l.id, codigo: codigoDelNombre(l.fichero_nombre), estado: l.estado, aplicado_at: l.aplicado_at })
+    const trozo = (data ?? []) as { id: string; fichero_nombre: string; estado: string; aplicado_at: string | null; subido_por: string | null }[]
+    for (const l of trozo) out.push({ id: l.id, codigo: codigoDelNombre(l.fichero_nombre), estado: l.estado, aplicado_at: l.aplicado_at, deAlguien: l.subido_por !== null })
     if (trozo.length < 1000) break
   }
   return out
