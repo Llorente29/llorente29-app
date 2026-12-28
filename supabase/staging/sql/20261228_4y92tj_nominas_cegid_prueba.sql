@@ -155,11 +155,10 @@ select pg_temp.falla('e1', format('select public._lab_nominas_cegid_guardar(%L, 
 select pg_temp.falla('e1', format('select to_jsonb(x) from public._lab_nominas_cegid_filas(%L) x', pg_temp.i('c1')), 'permission denied');
 
 -- ── Lo que Cegid no da no cuenta como cero, y lo exento no tapa a un paquete que lo dice ──
-savepoint huecos;
 update public.lab_nomina_cegid set irpf = null where company_id = pg_temp.i('c1') and mes = 4;
 select pg_temp.igual('sin lo retenido, ese mes falta', pg_temp.anio(), '5/cegid/1200/60/120');
 select pg_temp.igual('y en la ficha va sin valor', (select concat_ws('/', coalesce(x ->> 'irpf', '-'), coalesce(x ->> 'otros', '-')) from jsonb_array_elements(pg_temp.ficha('e2', '11')) x where x ->> 'mes' = '4'), '-/-');
-rollback to savepoint huecos;
+update public.lab_nomina_cegid set irpf = 100 where company_id = pg_temp.i('c1') and mes = 4;
 update public.lab_nomina_cegid set base_irpf = 0, irpf = 0 where company_id = pg_temp.i('c1') and mes = 5 and recibo = 2;
 select pg_temp.igual('un recibo sin base: no se adivina si es exento, el mes falta', pg_temp.anio(), '4/cegid/1000/60/100');
 insert into public.lab_import_lote (id, account_id, company_id, fichero_nombre, fichero_huella, estado, subido_at, resumen) values (pg_temp.i('72'), pg_temp.i('a0'), pg_temp.i('c1'), 'exento.xlsx', 'h2', 'leido', now() - interval '2 days', '{"volcado": {}}');
@@ -167,7 +166,8 @@ insert into public.lab_import_fila (lote_id, account_id, hoja, fila_n, datos, hu
 select pg_temp.i('72'), pg_temp.i('a0'), 'nominas', r, jsonb_build_object('trabajador', 7, 'nif', '00000007F', 'anio', 2026, 'mes', 5, 'recibo', r, 'Devengado', 1000, 'Exento', (r - 1) * 1000, 'Base I.R.P.F.', (2 - r) * 1000, 'S.S.Trab.', 0, 'Retención', (2 - r) * 100), 'e' || r
   from generate_series(1, 2) r;
 select pg_temp.igual('si un paquete lo dice, vale el paquete aunque sea más viejo', pg_temp.anio(), '4/cegid/1000/60/100 5/cegid/1000/0/100');
-rollback to savepoint huecos;
+update public.lab_nomina_cegid set base_irpf = 200, irpf = 20 where company_id = pg_temp.i('c1') and mes = 5 and recibo = 2;
+delete from public.lab_import_lote where id = pg_temp.i('72');
 
 -- ── Volver a leer un mes ──
 update public.lab_nomina_cegid_mes set en_cegid = 2 where company_id = pg_temp.i('c1') and mes = 5;
