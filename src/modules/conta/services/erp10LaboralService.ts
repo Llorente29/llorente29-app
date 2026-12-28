@@ -10,9 +10,13 @@ import { leerConexionLista, type ClaveLista, type ConexionLista } from '@/module
 /** Lo que devuelve la acción «traer»: total = deAlta + deBaja; filas, una por persona. */
 export interface LecturaCegid {
   empresa: { codigo: number; nombre: string | null; nif: string | null }
+  /** false: Cegid no ha dado la ficha de la empresa (va sin su NIF ni su cuenta de cotización). */
+  empresaLeida: boolean
   total: number; deAlta: number; deBaja: number; pedidos: number
   columnas: [columna: string, dato: string][]
-  filas: { codigo: number; datos: Record<string, string>; vacio: string[]; avisos: string[]; aparta: string | null }[]
+  columnasContratos: [columna: string, dato: string][]
+  /** contratos: el que está en vigor (o el último) y los que ya acabaron, del más nuevo al más antiguo. */
+  filas: { codigo: number; datos: Record<string, string>; contratos: Record<string, string>[]; vacio: string[]; avisos: string[]; aparta: string | null }[]
   avisos: string[]
 }
 
@@ -54,7 +58,7 @@ export async function leerTrabajadoresCegid(
     const t = await llamar({ despacho, empresa, accion: 'traer', bajas: conBajas, desde }) as (LecturaCegid & { ok?: boolean; sigue: number | null }) | null
     if (!t?.ok || !Array.isArray(t.filas)) throw new Error('Cegid no ha dado los trabajadores de esa empresa.')
     if (todo && t.pedidos !== todo.pedidos) throw new Error('La lista de trabajadores ha cambiado en Cegid mientras se leía. Vuelve a leerla.')
-    todo = { ...t, filas: todo ? [...todo.filas, ...t.filas] : t.filas, avisos: [...new Set([...(todo?.avisos ?? []), ...t.avisos])] }
+    todo = { ...t, empresaLeida: t.empresaLeida && (todo?.empresaLeida ?? true), filas: todo ? [...todo.filas, ...t.filas] : t.filas, avisos: [...new Set([...(todo?.avisos ?? []), ...t.avisos])] }
     alAvanzar?.(todo.filas.length, todo.pedidos)
     if (t.sigue === null || t.sigue === undefined) break
     if (t.sigue <= desde) throw new Error('Cegid no avanza en la lista de trabajadores. Vuelve a leerla.')

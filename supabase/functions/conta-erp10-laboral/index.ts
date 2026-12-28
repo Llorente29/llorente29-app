@@ -10,7 +10,7 @@
 //     x-cron-secret (CRON_SECRET). Lee hasta 10 trabajadores, su última nómina y un PDF, y devuelve SOLO nombres de campo
 //     y en cuántas filas vienen rellenos: ningún valor, nada se guarda.
 //   · { despacho, empresa, accion: 'traer', bajas, desde }: LAB3f. Los trabajadores de una empresa abierta en Sumied, en las
-//     columnas de un listado (_shared/erp10LaboralTraer.ts), para que la pantalla «Traer de Cegid» los ensaye. Mismo permiso
+//     columnas de un listado y con sus contratos anteriores (_shared/erp10LaboralTraer.ts), para que la pantalla «Traer de Cegid» los ensaye. Mismo permiso
 //     que lab_listado_*: administrador sin límites, en la cuenta que tiene abierta. No guarda nada ni apunta datos en el
 //     registro. Por tandas: si «sigue» no es null, se vuelve a llamar con ese código en «desde».
 // Nada la llama sola: ni cron ni otra función. Sin claves guardadas no sale nada hacia Cegid.
@@ -24,7 +24,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { ClienteDiezNom, codigoDiezNom, FalloDiezNom, fraseProbadoLaboral, inventarioLaboral } from "../_shared/erp10Laboral.ts";
-import { COLUMNAS_CONEXION, leerTrabajadores } from "../_shared/erp10LaboralTraer.ts";
+import { COLUMNAS_CONEXION, COLUMNAS_CONTRATOS, leerTrabajadores } from "../_shared/erp10LaboralTraer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
       const desde = typeof b.desde === "number" && Number.isInteger(b.desde) && b.desde > 0 ? b.desde : 0;
       const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
       const t = await leerTrabajadores(api, { empresa: codigo, nombre, conBajas: b.bajas === true, desde, hoy, queda: () => Date.now() < limite });
-      return json({ ok: true, columnas: COLUMNAS_CONEXION, ...t });
+      return json({ ok: true, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS, ...t });
     }
     const p = await api.probar();
     return json({ ok: true, frase: fraseProbadoLaboral(codigo, nombre, p.trabajadores) });

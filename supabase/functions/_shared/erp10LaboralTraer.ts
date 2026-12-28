@@ -2,7 +2,8 @@
 //
 // LAB3f · LOS TRABAJADORES DE UNA EMPRESA POR LA CONEXIÓN CON EL LABORAL DE CEGID, SOLO LEYENDO (erp10Laboral.ts).
 // Llena las mismas columnas que un listado: de aquí salen filas para lab_listado_cargar, y ninguna regla nueva.
-//   · Una fila por persona, con su contrato en vigor. Sus otros contratos se cuentan y se dicen; no se traen.
+//   · Una fila por persona, con su contrato en vigor, y aparte una por contrato: el en vigor y los que ya acabaron (su historial).
+//     Los que aún no han empezado y los que están en vigor a la vez que otro no se traen, y se dice.
 //   · Lo que Cegid trae vacío o a CERO no se manda: va en «vacio», para enseñarlo. Un 0 de Cegid no es un dato. Lo demás que
 //     hay que saber de una persona va en «avisos», y lo que impide saber si está de alta, en «aparta»: no entra sin que alguien lo diga.
 //   · Las claves sin confirmar (sexo, nacionalidad, parcialidad) se guardan en columnas sin asignar: no pasan a la ficha.
@@ -30,11 +31,20 @@ export const COLUMNAS_CONEXION = [
   ['Convenio', 'convenio'], ['Puesto', 'puesto'], ['Centro', 'centro'], ['Cuenta de cotización', 'cuenta_cotizacion'],
   ['Sexo (clave de Cegid)', ''], ['IRPF del contrato (%)', ''], ['Sueldo del contrato', ''], ['Última nómina', ''], ['Vacío o a cero en Cegid', ''], ['Avisos', ''],
 ] as const
+/** Las columnas de la hoja «contratos» del mismo lote: el contrato en vigor y los anteriores. */
+export const COLUMNAS_CONTRATOS = [
+  ['Empresa', 'empresa_codigo'], ['Código', 'trabajador_codigo'], ['NIF', 'nif'], ['Número de contrato', 'contrato_numero'], ['Contrato', 'contrato_codigo'],
+  ['Inicio del contrato', 'contrato_alta'], ['Final del contrato', 'contrato_baja'], ['Antigüedad', 'antiguedad'], ['Grupo de cotización', 'grupo_cotizacion'],
+  ['Ocupación', 'ocupacion'], ['Categoría', 'categoria'], ['Convenio', 'convenio'], ['Puesto', 'puesto'], ['Centro', 'centro'], ['Cuenta de cotización', 'cuenta_cotizacion'],
+] as const
+export type DatosContrato = Partial<Record<(typeof COLUMNAS_CONTRATOS)[number][0], string>>
 export type ColumnaConexion = (typeof COLUMNAS_CONEXION)[number][0]
 export type DatosConexion = Partial<Record<ColumnaConexion, string>>
 
 export interface FilaConexion {
   codigo: number; datos: DatosConexion
+  /** El contrato en vigor (o el último) y los que ya acabaron, del más nuevo al más antiguo. Vacío si no se sabe cuándo empezó. */
+  contratos: DatosContrato[]
   /** Lo que Cegid trae vacío o a cero. */
   vacio: string[]
   avisos: string[]
@@ -160,8 +170,6 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
     if (estado === 'por empezar') avisos.push(`Su contrato empieza el ${dia(fechaErp10(k.fechaAlta) ?? '')}.`)
     if (estado === 'en vigor' && futuros.length) avisos.push(`Tiene otro contrato que empieza el ${dia(fechaErp10(futuros[futuros.length - 1].fechaAlta) ?? '')}: no se trae hasta entonces.`)
     if (vivos > 1) avisos.push(`Tiene ${vivos} contratos en vigor a la vez: se trae el último.`)
-    const otros = contratos.length - 1 - (vivos > 1 ? vivos - 1 : 0) - (estado === 'en vigor' ? futuros.length : estado === 'por empezar' ? futuros.length - 1 : 0)
-    if (otros > 0) avisos.push(otros === 1 ? 'Tiene otro contrato ya acabado, que no se trae.' : `Tiene otros ${otros} contratos ya acabados, que no se traen.`)
     const n = e.nominas?.get(`${codigo}|${ent(k.numeroContratacion) ?? ''}`)
     if (n) {
       d['Última nómina'] = JSON.stringify(n)
@@ -170,13 +178,58 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
   }
   const convenio = ent(f.convenio)
   poner('Convenio', convenio ? String(convenio) : '', 'convenio')
+  let aparta = sit.aparta
+  const inicioK = d['Inicio del contrato'], finalK = d['Final del contrato'] ?? (k ? d.Baja : undefined)
+  if (inicioK && finalK && finalK < inicioK) {
+    // Un contrato no acaba antes de empezar: el final no se manda, y lo mira una persona.
+    delete d['Final del contrato']
+    aparta ??= `En Cegid su contrato empieza el ${dia(inicioK)} y acaba antes, el ${dia(finalK)}.`
+  }
   const numeroCentro = ent(k?.centroTrabajo) ?? ent(f.centroTrabajo)
   const centro = numeroCentro ? e.centros.get(numeroCentro) : undefined
   poner('Centro', txt(centro?.nombreCentro) || (numeroCentro ? `Centro ${numeroCentro}` : ''), 'centro de trabajo')
   poner('Cuenta de cotización', e.cuentaPorCentro ? txt(centro?.cuentaCotizacion) : e.cuenta || txt(centro?.cuentaCotizacion), e.cuenta === null ? undefined : 'cuenta de cotización')
+  const { filas: historial, fuera } = k ? historialDe(k, contratos, d, e, hoy) : { filas: [], fuera: 0 }
+  if (fuera) avisos.push(`${fuera === 1 ? 'Un contrato anterior no se trae' : `${fuera} contratos anteriores no se traen`}: sin fechas claras o con el mismo inicio que otro.`)
   if (vacio.length) d['Vacío o a cero en Cegid'] = vacio.join(', ')
   if (avisos.length) d.Avisos = avisos.join(' ')
-  return { codigo, datos: d, vacio, avisos, aparta: sit.aparta }
+  return { codigo, datos: d, contratos: historial, vacio, avisos, aparta }
+}
+
+/**
+ * El contrato que se trae y los que ya acabaron. Dos con el mismo inicio serían el mismo para la base: entra uno (el que está en
+ * vigor o el de número mayor). De un contrato anterior se dice solo lo suyo: ni el convenio ni el centro de ahora se le ponen.
+ */
+function historialDe(k: Fila, contratos: Fila[], d: DatosConexion, e: ContextoEmpresa, hoy: string): { filas: DatosContrato[]; fuera: number } {
+  const inicio = d['Inicio del contrato'] ?? d.Alta
+  if (!inicio) return { filas: [], fuera: contratos.length - 1 }
+  const final = d['Final del contrato'] ?? d.Baja
+  const quien: DatosContrato = { Empresa: d.Empresa, 'Código': d['Código'], NIF: d.NIF }
+  const limpia = (x: DatosContrato) => Object.fromEntries(Object.entries(x).filter(([, v]) => v)) as DatosContrato
+  const filas: DatosContrato[] = [limpia({
+    ...quien, 'Número de contrato': d['Número de contrato en Cegid'], Contrato: d.Contrato, 'Inicio del contrato': inicio, 'Final del contrato': final && final >= inicio ? final : '',
+    'Antigüedad': d['Antigüedad'], 'Grupo de cotización': d['Grupo de cotización'], 'Ocupación': d['Ocupación'], 'Categoría': d['Categoría'], Convenio: d.Convenio, Puesto: d.Puesto,
+    Centro: d.Centro, 'Cuenta de cotización': d['Cuenta de cotización'],
+  })]
+  const inicios = new Set([inicio])
+  const numeros = new Set([ent(k.numeroContratacion)])
+  let fuera = 0
+  const acabados = contratos.filter((c) => c !== k && (txt(c.fechaBaja) ? (fechaErp10(c.fechaBaja) ?? '') < hoy : false))
+    .sort((a, b) => (fechaErp10(b.fechaAlta) ?? '').localeCompare(fechaErp10(a.fechaAlta) ?? '') || (ent(b.numeroContratacion) ?? 0) - (ent(a.numeroContratacion) ?? 0))
+  for (const c of acabados) {
+    const alta = fechaErp10(c.fechaAlta), baja = fechaErp10(c.fechaBaja), numero = ent(c.numeroContratacion)
+    if (!alta || !baja || baja < alta || inicios.has(alta)) { fuera++; continue }
+    inicios.add(alta)
+    const grupo = ent(c.grupoCotizacion), cno = ent(c.codigoOcupacion), clave = ent(c.codigoContrato)
+    const numeroCentro = ent(c.centroTrabajo), centro = numeroCentro ? e.centros.get(numeroCentro) : undefined
+    filas.push(limpia({
+      ...quien, 'Número de contrato': numero && !numeros.has(numero) ? String(numero) : '', Contrato: clave ? String(clave).padStart(3, '0') : '', 'Inicio del contrato': alta, 'Final del contrato': baja,
+      'Grupo de cotización': grupo && grupo <= 11 ? String(grupo) : '', 'Ocupación': cno && cno >= 1000 && cno <= 9999 ? String(cno) : '', 'Categoría': ent(c.codigoCategoria) ? String(ent(c.codigoCategoria)) : '',
+      Puesto: txt(c.puestoTrabajo), Centro: txt(centro?.nombreCentro) || (numeroCentro ? `Centro ${numeroCentro}` : ''), 'Cuenta de cotización': e.cuentaPorCentro ? txt(centro?.cuentaCotizacion) : '',
+    }))
+    numeros.add(numero)
+  }
+  return { filas, fuera }
 }
 
 /** La lista corta ENTERA de la empresa, sin repetidos. Si no llegan todos los que dice Cegid, falla. */
@@ -229,6 +282,8 @@ async function ultimasNominas(api: ClienteDiezNom, empresa: number, hoy: string)
 
 export interface TandaConexion {
   empresa: { codigo: number; nombre: string | null; nif: string | null }
+  /** false: Cegid no ha dado la ficha de la empresa (sin su NIF, sus centros ni su cuenta de cotización). */
+  empresaLeida: boolean
   /** En Cegid: total = deAlta + deBaja. */
   total: number; deAlta: number; deBaja: number
   /** Cuántos se piden en total, y los de esta tanda. */
@@ -247,6 +302,10 @@ export async function leerTrabajadores(api: ClienteDiezNom, o: {
   const deAlta = todos.filter((t) => situacion(t, o.hoy).deAlta)
   const elegidos = (o.conBajas ? todos : deAlta).map((t) => codigoDiezNom(t.codigo)!)
   const avisos: string[] = []
+  // Sin nadie que leer no se pide nada más: al mirar todas las empresas, la mayoría no tiene laboral.
+  if (!elegidos.length) {
+    return { empresa: { codigo: o.empresa, nombre: o.nombre, nif: null }, empresaLeida: true, total: todos.length, deAlta: deAlta.length, deBaja: todos.length - deAlta.length, pedidos: 0, filas: [], sigue: null, avisos }
+  }
 
   let emp: Fila | null = null
   const centros = new Map<number, Fila>()
@@ -278,7 +337,7 @@ export async function leerTrabajadores(api: ClienteDiezNom, o: {
     filas.push(filaDeFicha(f, ctx, o.hoy))
   }
   return {
-    empresa: { codigo: ctx.codigo, nombre: ctx.nombre, nif }, total: todos.length, deAlta: deAlta.length, deBaja: todos.length - deAlta.length,
+    empresa: { codigo: ctx.codigo, nombre: ctx.nombre, nif }, empresaLeida: !!emp, total: todos.length, deAlta: deAlta.length, deBaja: todos.length - deAlta.length,
     pedidos: elegidos.length, filas, sigue, avisos,
   }
 }
