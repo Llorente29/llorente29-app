@@ -1,6 +1,5 @@
 // LAB9a · Los textos, el recuento que suma, los filtros, las columnas, la lista vacía y el Excel de los vencimientos.
 import { describe, expect, it } from 'vitest'
-import { totalDePartes } from '@/modules/conta/laboral/piezas/piezas'
 import {
   MIOS, SIN_ASIGNAR, SIN_FILTROS, claseVista, columnas, diasEntre, excelDeVencimientos, filtrar, partes, personas, queHacer, urgentes, vacia, type Vencimiento,
 } from '@/modules/conta/laboral/vencimientos/vencimientos'
@@ -21,7 +20,7 @@ describe('LAB9a · vencimientos', () => {
     const filas = [v({}), v({ limite: '2027-03-16' }), v({ clase: 'terminado', employee_id: 'e2' })]
     expect(claseVista(filas[1], HOY)).toBe('avisar')
     expect(claseVista(filas[1], '2027-03-20')).toBe('fin_contrato')
-    expect(totalDePartes(partes(filas, HOY))).toBe(3)
+    expect(partes(filas, HOY).reduce((s, p) => s + p.cantidad, 0)).toBe(3)
     expect(personas(filas)).toBe(2)
   })
   it('urgente: sin ver, pasado o a 7 días por la fecha que manda', () => {
