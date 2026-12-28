@@ -68,6 +68,18 @@ select pg_temp.igual('la ficha la encuentra', (select count(*)::text from public
 -- Si después entra la otra persona en su cuenta, ese mes se vuelve a leer.
 insert into public.employees (id, account_id, company_id, name, dni, created_at) values (pg_temp.i('13'), pg_temp.i('a1'), pg_temp.i('c1'), 'Persona Inventada Tres', '00000012N', now() + interval '1 minute');
 select pg_temp.igual('entra quien faltaba: se relee', public._lab_nominas_cegid_indice(pg_temp.i('c1'), 2, '[{"anio": 2024, "mes": 5, "nominas": 2}]')::text, '1');
+-- Otro despacho que también la lleve no la lee mientras la lea el primero; si el primero la deja, sí.
+insert into public.accounts (id, name, slug, product_brand) values (pg_temp.i('a3'), 'Otro Despacho Inventado', 'prueba-lab3j-3', 'sumied');
+insert into public.conta_despacho_empresa (account_id, codigo, company_id) values (pg_temp.i('a3'), '55', pg_temp.i('c1'));
+insert into public.account_connector (account_id, connector_id, scope) select pg_temp.i('a3'), c.id, 'account' from public.connector c where c.code = 'erp10_laboral';
+select pg_temp.igual('la lee otro despacho', public._lab_nominas_cegid_pedir(pg_temp.i('a3'))::text, '0');
+select pg_temp.igual('y sigue siendo del primero', (select account_id::text from public.lab_nomina_cegid_empresa where company_id = pg_temp.i('c1')), pg_temp.i('a0')::text);
+-- Una nómina guardada en otra cuenta (la empresa ha cambiado de cuenta) pasa a la suya, con su PDF.
+update public.lab_nomina_cegid set account_id = pg_temp.i('a0'), pdf_ruta = 'r/x.pdf', pdf_en = now() where company_id = pg_temp.i('c1');
+select public._lab_nominas_cegid_indice(pg_temp.i('c1'), 2, '[{"anio": 2024, "mes": 5, "nominas": 2}]');
+select pg_temp.igual('va con su empresa', (select account_id::text || ' ' || pdf_ruta from public.lab_nomina_cegid where company_id = pg_temp.i('c1')), pg_temp.i('a1')::text || ' r/x.pdf');
+delete from public.conta_despacho_empresa where account_id = pg_temp.i('a0') and company_id = pg_temp.i('c1');
+select pg_temp.igual('el primero la deja: la lee el otro', public._lab_nominas_cegid_pedir(pg_temp.i('a3'))::text, '1');
 
 -- La del despacho, como siempre.
 select public._lab_nominas_cegid_indice(pg_temp.i('c0'), 1, '[{"anio": 2024, "mes": 5, "nominas": 1}]');

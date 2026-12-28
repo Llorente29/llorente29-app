@@ -2,7 +2,7 @@
  "_que": "LAB3j · la tanda añade una función del servidor y cambia cinco sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
  "medido": "2026-12-28T17:10Z",
  "tanda": {
-  "supabase/migrations/20261228T1900_4y92tj_nominas_cegid_cuenta_propia.sql": "c1c435c5c0c04bfc0bf6a3420d7eb242"
+  "supabase/migrations/20261228T1900_4y92tj_nominas_cegid_cuenta_propia.sql": "e1792054ea05443032d80aedc50021f8"
  },
  "contexto": {
   "tablas": [],

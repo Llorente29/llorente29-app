@@ -18,10 +18,13 @@ select public._respaldar_funcion('public._lab_nominas_cegid_guardar(uuid,int,int
 select public._respaldar_funcion('public._lab_nominas_cegid_estado(uuid)', '20261228T1900');
 
 -- En qué cuenta está la gente de una empresa que lleva el despacho: la de la empresa. Si no es la del despacho, solo si tiene marca; si no, ninguna.
+-- Tampoco si ya la lee otro despacho que la sigue llevando: el laboral de cada uno tiene sus meses, y uno vaciaría los del otro.
 create or replace function public._lab_nominas_cegid_cuenta(p_company uuid, p_despacho uuid) returns uuid
 language sql stable security definer set search_path = public as $$
   select c.account_id from public.company c join public.accounts a on a.id = c.account_id
    where c.id = p_company and (c.account_id = p_despacho or a.product_brand is not null)
+     and not exists (select 1 from public.lab_nomina_cegid_empresa x join public.conta_despacho_empresa o on o.company_id = x.company_id and o.account_id = x.account_id
+                      where x.company_id = p_company and x.account_id <> p_despacho)
 $$;
 revoke all on function public._lab_nominas_cegid_cuenta(uuid, uuid) from public, anon, authenticated;
 grant execute on function public._lab_nominas_cegid_cuenta(uuid, uuid) to service_role;
@@ -39,6 +42,11 @@ begin
        'where e.account_id = public._lab_nominas_cegid_cuenta(p_company, v_cuenta) and e.company_id = p_company'),
       ('public._lab_nominas_cegid_indice(uuid,int,jsonb)', 'where p.account_id = v_cuenta and p.company_id = p_company',
        'where p.account_id = public._lab_nominas_cegid_cuenta(p_company, v_cuenta) and p.company_id = p_company'),
+      -- Si la empresa ha cambiado de cuenta, sus nóminas van con ella: la ficha y el PDF las buscan allí.
+      ('public._lab_nominas_cegid_indice(uuid,int,jsonb)', '  update public.lab_nomina_cegid_empresa set indice_en = now(), trabajadores',
+       $t$  update public.lab_nomina_cegid n set account_id = c.cuenta from (select public._lab_nominas_cegid_cuenta(p_company, v_cuenta) as cuenta) c where n.company_id = p_company and n.account_id <> c.cuenta;
+  update public.lab_nomina_cegid_empresa set indice_en = now(), trabajadores$t$),
+      ('public._lab_nominas_cegid_guardar(uuid,int,int,jsonb)', '    contrato = excluded.contrato, liquidacion = excluded.liquidacion,', '    account_id = excluded.account_id, contrato = excluded.contrato, liquidacion = excluded.liquidacion,'),
       ('public._lab_nominas_cegid_guardar(uuid,int,int,jsonb)', $t$  select x.account_id into strict v_cuenta from public.lab_nomina_cegid_empresa x where x.company_id = p_company;$t$,
        $t$  select public._lab_nominas_cegid_cuenta(x.company_id, x.account_id) into strict v_cuenta from public.lab_nomina_cegid_empresa x where x.company_id = p_company;
   if v_cuenta is null then raise exception 'LAB3j: esa empresa es de una cuenta sin marca. No se guarda.' using errcode = 'P0001'; end if;$t$),
