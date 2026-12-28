@@ -12,7 +12,9 @@ export interface LecturaCegid {
   empresa: { codigo: number; nombre: string | null; nif: string | null }
   total: number; deAlta: number; deBaja: number; pedidos: number
   columnas: [columna: string, dato: string][]
-  filas: { codigo: number; datos: Record<string, string>; vacio: string[]; avisos: string[]; aparta: string | null }[]
+  columnasContratos: [columna: string, dato: string][]
+  /** contratos: el que está en vigor (o el último) y los que ya acabaron, del más nuevo al más antiguo. */
+  filas: { codigo: number; datos: Record<string, string>; contratos: Record<string, string>[]; vacio: string[]; avisos: string[]; aparta: string | null }[]
   avisos: string[]
 }
 

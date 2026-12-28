@@ -63,6 +63,7 @@ export function textoDeTraidas(t: Traidas): string {
   const partes = [
     `${t.creadas === 1 ? 'Creada 1 ficha' : `Creadas ${num(t.creadas)} fichas`} en ${num(t.empresas)} ${t.empresas === 1 ? 'empresa' : 'empresas'}.`,
     t.completadas ? `${num(t.completadas)} ${t.completadas === 1 ? 'ficha completada' : 'fichas completadas'}.` : '',
+    t.contratos ? `${num(t.contratos)} ${t.contratos === 1 ? 'contrato' : 'contratos'}, contando los que ya acabaron.` : '',
     t.iguales ? `${num(t.iguales)} ya estaban igual.` : '',
     t.esperan ? `${num(t.esperan)} ${t.esperan === 1 ? 'espera' : 'esperan'} a que su empresa esté en Sumied.` : '',
     t.dudas ? `${num(t.dudas)} con dudas.` : '',

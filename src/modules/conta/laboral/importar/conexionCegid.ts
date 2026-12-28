@@ -4,7 +4,8 @@
 // para que siga el mismo camino de ensayar, revisar, traer y deshacer. Sin red ni base.
 
 import type { LecturaCegid } from '@/modules/conta/services/erp10LaboralService'
-import type { ListadoLeido } from './listadoCegid'
+import type { FilaListado, ListadoLeido } from './listadoCegid'
+import type { FilaEnsayada, ResumenEnsayo } from './listadoService'
 
 export interface EmpresaAbierta { id: string; codigo: string; nombre: string }
 
@@ -20,7 +21,61 @@ export function listadoDeLectura(l: LecturaCegid): { leido: ListadoLeido; mapeo:
 
 /** Lo que da nombre al contenido: si Cegid no ha cambiado, es el mismo lote de la otra vez. */
 export const contenidoDeLectura = (l: LecturaCegid): string =>
-  JSON.stringify([l.empresa.codigo, l.columnas, l.filas.map((f) => Object.entries(f.datos).sort(([a], [b]) => (a < b ? -1 : 1)))])
+  JSON.stringify([l.empresa.codigo, l.columnas, l.columnasContratos, l.filas.map((f) => [f.datos, ...f.contratos].map((d) => Object.entries(d).sort(([a], [b]) => (a < b ? -1 : 1))))])
+
+/** El nombre del lote, con el código de la empresa al final: por él se sabe de qué empresa es. */
+export const nombreDeLectura = (e: Pick<EmpresaAbierta, 'nombre' | 'codigo'>): string => `Conexión con Cegid · ${e.nombre} (${e.codigo})`
+export const codigoDelNombre = (nombre: string): string => /\((\d+)\)$/.exec(nombre.trim())?.[1] ?? ''
+
+/** Hasta cuántos contratos caben por persona: la fila de un contrato es la de su persona por mil, más su orden. */
+const POR_PERSONA = 1000
+/** De qué persona es la fila de un contrato. */
+export const personaDeContrato = (fila: number): number => Math.floor(fila / POR_PERSONA)
+
+/**
+ * Los contratos de esas personas, como filas de la hoja «contratos». El número de Cegid se pone solo a quien se crea: en una ficha
+ * que ya estaba, los contratos llevan la numeración de Sumied, y el 1 de aquí no tiene por qué ser el 1 de allí.
+ */
+export function filasDeContratos(l: LecturaCegid, personas: ReadonlyMap<number, { nueva: boolean }>): FilaListado[] {
+  if (l.filas.length >= 9999 || l.filas.some((f) => f.contratos.length >= POR_PERSONA)) throw new Error('Son demasiados contratos para traerlos de una vez.')
+  return l.filas.flatMap((f, i) => {
+    const p = personas.get(i + 1)
+    if (!p) return []
+    return f.contratos.map((c, j) => {
+      const datos = { ...c }
+      if (!p.nueva) delete datos['Número de contrato']
+      return { fila: (i + 1) * POR_PERSONA + j, datos }
+    })
+  })
+}
+
+/** Cada persona con lo suyo y lo de sus contratos: si algo de ellos cambia, la persona se completa; si uno no entra, se dice en su fila. */
+export function juntarContratos(personas: readonly FilaEnsayada[], contratos: readonly FilaEnsayada[]): { personas: FilaEnsayada[]; nuevos: number } {
+  const de = new Map<number, FilaEnsayada[]>()
+  for (const c of contratos) { const p = personaDeContrato(c.fila_n); de.set(p, [...(de.get(p) ?? []), c]) }
+  let nuevos = 0
+  const juntas = personas.map((p) => {
+    const suyos = (de.get(p.fila_n) ?? []).filter((c) => c.elegido?.accion !== 'ignorar')
+    const seTrae = p.accion === 'crear' || p.accion === 'completar' || p.accion === 'igual'
+    if (!seTrae) return p
+    const cambian = suyos.filter((c) => c.accion === 'completar')
+    nuevos += cambian.filter((c) => c.contrato === 'crear').length
+    const aparte = p.otroContrato ? ['En Sumied ya tiene abierto un contrato con otra fecha: sus contratos de Cegid no se traen.'] : []
+    const mensajes = [...aparte, ...new Set(suyos.flatMap((c) => c.mensajes.map((m) => (c.accion === 'duda' ? `Un contrato suyo no entra: ${m}` : m))))].filter((m) => !p.mensajes.includes(m))
+    return {
+      ...p, accion: p.accion === 'igual' && cambian.length ? 'completar' as const : p.accion, mensajes: [...p.mensajes, ...mensajes],
+      diferencias: p.diferencias + suyos.reduce((n, c) => n + c.diferencias, 0),
+    }
+  })
+  return { personas: juntas, nuevos: nuevos + personas.filter((p) => p.contrato === 'crear' && (p.accion === 'crear' || p.accion === 'completar')).length }
+}
+
+/** Cuántas personas hay en cada grupo. */
+export function contarAcciones(personas: readonly FilaEnsayada[]): ResumenEnsayo['acciones'] {
+  const n = { crear: 0, completar: 0, igual: 0, espera_empresa: 0, duda: 0, ignorar: 0 }
+  for (const p of personas) n[p.accion ?? 'duda']++
+  return n
+}
 
 /** Lo que hay que decir de cada persona, por su fila: lo que no deja saber si está de alta, los avisos y lo vacío. */
 export const avisosDeLectura = (l: LecturaCegid): Map<number, string[]> => new Map(l.filas.map((f, i) => [i + 1, [
