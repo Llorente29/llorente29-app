@@ -1,15 +1,30 @@
 {
- "_que": "LAB3f · la tanda cambia _lab_cegid_pedir sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
- "medido": "2026-12-28T15:47Z",
+ "_que": "LAB3f · la tanda cambia ocho funciones de la lectura de Cegid sin tocar su firma, y pone la marca de una cuenta y la empresa de sus cuatro locales. Medido en SOLO LECTURA el 28/12.",
+ "medido": "2026-12-28T17:25Z",
  "tanda": {
-  "supabase/migrations/20261228T1700_kw505m_cegid_cuenta_propia.sql": "0c74ed57b01cf1be3a34484c7c6253ab"
+  "supabase/migrations/20261228T1900_kw505m_cegid_en_su_cuenta.sql": "2be46f082c22e50d15f2ac3fe2b1695a"
  },
  "contexto": {
-  "tablas": [],
-  "funciones": [
-   "public._lab_cegid_pedir(uuid,uuid,boolean)"
+  "tablas": [
+   "public.accounts",
+   "public.locations",
+   "public.lab_cegid_vuelta"
   ],
-  "filas": {},
+  "funciones": [
+   "public._lab_listado_cuenta()",
+   "public._lab_listado_mirar(uuid)",
+   "public._lab_cegid_pedir(uuid,uuid,boolean)",
+   "public._lab_cegid_tomar(uuid)",
+   "public._lab_cegid_listado(uuid,text,jsonb)",
+   "public._lab_cegid_traido(lab_cegid_empresa)",
+   "public._lab_cegid_situacion(lab_cegid_empresa)",
+   "public.lab_cegid_estado()"
+  ],
+  "filas": {
+   "public.accounts": 9,
+   "public.locations": 13,
+   "public.lab_cegid_vuelta": 1
+  },
   "otras": {},
   "camino": {
    "tablas": [],
