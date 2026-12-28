@@ -53,7 +53,7 @@ export const HACIENDA: Campo[] = [
   { col: 'regimen_fiscal', etiqueta: 'Régimen fiscal', clase: 'lista', opciones: REGIMEN_FISCAL },
   { col: 'irpf_regulariza', etiqueta: 'El IRPF se regulariza', clase: 'lista', opciones: REGULARIZA },
 ]
-export const CENTRO: Campo[] = [
+export const CENTRO_DATOS: Campo[] = [
   { col: 'numero', etiqueta: 'Número', clase: 'numero' },
   { col: 'codigo_postal', etiqueta: 'Código postal' },
   { col: 'poblacion', etiqueta: 'Población' },
@@ -61,11 +61,15 @@ export const CENTRO: Campo[] = [
   { col: 'municipio_codigo', etiqueta: 'Código de municipio' },
   { col: 'telefono', etiqueta: 'Teléfono' },
   { col: 'responsable', etiqueta: 'Responsable' },
+]
+/** Lo que un centro puede tener distinto de su empresa. */
+export const CENTRO_PROPIO: Campo[] = [
   { col: 'convenio_codigo', etiqueta: 'Convenio, si es otro', clase: 'convenio' },
   { col: 'calendario', etiqueta: 'Calendario, si es otro' },
   { col: 'cnae', etiqueta: 'CNAE, si es otro' },
   { col: 'cuenta_cotizacion', etiqueta: 'Cuenta de cotización, si es otra' },
 ]
+export const CENTRO: Campo[] = [...CENTRO_DATOS, ...CENTRO_PROPIO]
 
 const vacio = (v: unknown) => v === null || v === undefined || v === ''
 
