@@ -17,10 +17,13 @@ import { CUENTA_A, entrarComo } from '../sesion'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
 import { crearBancos, emparejar, leerYCuadrar } from '@/modules/conta/services/bancosNucleo'
 import { BANCOS_B01, EMPRESA_A, FICHERO, baseDeA, conLimpieza } from './datos'
+import { enElArea, pantallasDe, irPorElMenu } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/b01/pantallas'
 const NORTE = BANCOS_B01[0]
 const MERCADO = BANCOS_B01[2]
+/** «Lo que he hecho» va por el día en que se hizo, no por el del movimiento: el mes de hoy. */
+const ESTE_MES = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date()).slice(0, 7)
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
 
 /** Una pieza sola (la banda del agente), para verla de cerca. */
@@ -91,21 +94,17 @@ test.describe('B01 · Bancos, las pantallas', () => {
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
-      await page.goto(`/conta/bancos?banco=${NORTE}&mes=2026-10`)
+      await page.goto(`/conta/bancos/movimientos?banco=${NORTE}&mes=2026-10`)
       // S02 · PR 2: cada página de Bancos pinta su encabezado (EncabezadoPagina); el h1, visible, es
       // el nombre de la página («Movimientos»), no el del apartado.
       const encabezado = page.locator('header.s-encabezado')
       await expect(page.getByRole('heading', { level: 1, name: 'Movimientos' })).toBeVisible()
-      // S02: las pestañas de la cabecera ya no existen; las páginas de Bancos salen debajo del
-      // apartado, en la barra, todas a la vista y en el orden del mapa. PR 2: «Cierre del mes» ya
-      // no es de Bancos (vive en Contabilidad › Cierre y Registro › Cerrar el mes).
-      const paginas = page.getByRole('navigation', { name: 'Menú de contabilidad' }).getByRole('list', { name: 'Páginas de Bancos' })
-      await expect(paginas.getByRole('link')).toHaveText(['Movimientos', 'Préstamos y aplazamientos', 'Cuentas y extractos', 'Reglas'])
-      for (const l of await paginas.getByRole('link').all()) await expect(l).toBeVisible()
+      await enElArea(page, 'bancos')
+      const enBancos = await pantallasDe(page, 'bancos')
+      for (const n of ['Casar movimientos', 'Préstamos', 'Cuentas y conexión', 'Reglas del banco']) expect(enBancos).toContain(n)
       // El mes, en el botón del periodo de la cabecera (S02: «Octubre 2026», el formato de todas).
-      await expect(page.locator('.s-cab-periodo').getByRole('combobox', { name: 'Mes' })).toHaveValue('2026-10')
-      await expect(page.locator('.s-cab-periodo').getByRole('combobox', { name: 'Mes' }).locator('option:checked')).toHaveText('Octubre 2026')
-      await expect(paginas.getByRole('link', { name: 'Movimientos' })).toHaveAttribute('aria-current', 'page')
+      await expect(page.getByRole('combobox', { name: 'Mes' })).toHaveValue('2026-10')
+      await expect(page.getByRole('combobox', { name: 'Mes' }).locator('option:checked')).toHaveText('Octubre 2026')
       // S02 · PR 2: las acciones, en el encabezado (bancos/acciones.ts). «Tus bancos» es un selector
       // (solo en Movimientos, la única página de UN banco); «Subir extracto», el principal; «Reglas»
       // y «Lo que he hecho», los dos blancos. «Casados solos» no sale aquí: en Movimientos es una
@@ -146,9 +145,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
       for (const c of ['Según el banco', 'En contabilidad', 'Te falta por casar']) await expect(page.locator('.cxb-cifra-etiqueta', { hasText: c })).toBeVisible()
       await expect(page.getByText(/· tarjeta de Ana Prueba \(···0937\)/)).toBeVisible()
       await expect(page.getByText(/Tarjeta de Ana \(···0937\)|pídele el ticket a Ana/).first()).toBeVisible()
-      // Las migas, sin caracteres raros; un solo botón principal por fila; y la banda del agente.
-      // S02 · PR 2: las migas son las del encabezado (Bancos › Movimientos); el banco y el mes, en su frase.
-      await expect(encabezado.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Bancos', 'Movimientos'])
+      // Un solo botón principal por fila; y la banda del agente. El banco y el mes, en su frase.
       await expect(encabezado.locator('.s-frase-pagina')).toHaveText('Banco B01 · Norte ···0011, octubre: lo que trae el banco, para casarlo con contabilidad.')
       await expect(page.locator('.cxn-fila', { hasText: 'Comision mantenimiento' }).getByRole('button', { name: 'Sí', exact: true })).toHaveClass('cx-boton')
       await expect(page.locator('.cxn-fila', { hasText: 'Transferencia recibida' }).getByRole('button', { name: 'Decirlo yo' })).toHaveClass('cx-boton')
@@ -164,7 +161,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
       // «Sí» confirma con contenido, y «Deshacer» lo devuelve (regla 8).
       const comision = page.locator('.cxn-fila', { hasText: 'Comision mantenimiento' })
       await comision.getByRole('button', { name: 'Sí', exact: true }).click()
-      await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText('Casado: Comisión del banco')
+      await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText(/Casado: Comisi(ón|ones) del banco/)
       await page.locator('.cxn-fila', { hasText: 'Comision mantenimiento' }).getByRole('button', { name: 'Deshacer' }).click()
       await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText('Deshecho: el movimiento del 03/10')
 
@@ -182,14 +179,13 @@ test.describe('B01 · Bancos, las pantallas', () => {
       await capturar(page, 'tarjeta-desconocida')
 
       // Reglas.
-      // S02: la página Reglas, en la barra (no el botón blanco «Reglas» del encabezado, que lleva su número).
-      await paginas.getByRole('link', { name: 'Reglas' }).click()
+      await irPorElMenu(page, 'bancos', 'reglas')
       // S02 · PR 2: el título es el h1 del encabezado. Una página no se ofrece a sí misma (sin el
       // blanco «Reglas»), y el selector de bancos y el mes solo salen donde se leen (Movimientos).
       await expect(page.getByRole('heading', { name: 'Reglas', level: 1 })).toBeVisible()
       await expect(encabezado.getByRole('link', { name: /^Reglas/ })).toHaveCount(0)
       await expect(encabezado.getByRole('button', { name: /^Tus bancos: / })).toHaveCount(0)
-      await expect(page.locator('.s-cab-periodo').getByRole('combobox', { name: 'Mes' })).toHaveCount(0)
+      await expect(page.getByRole('combobox', { name: 'Mes' })).toHaveCount(0)
       await expect(encabezado.getByRole('button', { name: 'Subir extracto' })).toHaveClass(/s-boton-principal/)
       await expect(page.getByRole('form', { name: 'Regla nueva' })).toBeVisible()
       await expect(page.getByText('Mirando lo que se repite…')).toHaveCount(0, { timeout: 30_000 })
@@ -239,16 +235,15 @@ test.describe('B01 · Bancos, las pantallas', () => {
       // S02 · PR 2: el cierre del mes del banco se mudó a Contabilidad › Cierre y Registro › Cerrar
       // el mes, junto al de la contabilidad; la dirección de antes lleva allí con su mes y su banco.
       await irAlCierreDelBanco(page)
-      await expect(page.getByText('Octubre aún no ha terminado: el banco se cierra a partir del día 1 del mes siguiente.')).toBeVisible()
       await expect(page.getByRole('article', { name: 'Cierre de Banco B01 · Norte' })).toContainText('la explican los movimientos sin casar')
       // El banco por el que se llega va el primero.
       await expect(page.getByTestId('cierre-bancos').getByRole('article').first()).toHaveAttribute('aria-label', 'Cierre de Banco B01 · Norte')
       expect(await importesCortados(page)).toEqual([])
       await capturar(page, 'cierre')
-      await page.goto(`/conta/bancos/hecho?banco=${NORTE}&mes=2026-10`)
+      await page.goto(`/conta/bancos/hecho?banco=${NORTE}&mes=${ESTE_MES}`)
       await expect(page.getByRole('heading', { name: 'Lo que he hecho', level: 1 })).toBeVisible()
       // S02 · PR 2: «Lo que he hecho» lee el mes (sale en la cabecera) y es de todos los bancos (sin selector).
-      await expect(page.locator('.s-cab-periodo').getByRole('combobox', { name: 'Mes' })).toHaveValue('2026-10')
+      await expect(page.getByRole('combobox', { name: 'Mes' })).toHaveValue(ESTE_MES)
       await expect(encabezado.getByRole('button', { name: /^Tus bancos: / })).toHaveCount(0)
       await expect(page.getByRole('button', { name: 'Deshacer' }).first()).toBeVisible()
       await capturar(page, 'hecho-por-folvy')
@@ -264,7 +259,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
-      await page.goto(`/conta/bancos?banco=${NORTE}&mes=2026-10`)
+      await page.goto(`/conta/bancos/movimientos?banco=${NORTE}&mes=2026-10`)
       // S02 · PR 2: se fue la portada por niveles del móvil (PortadaMovil, sus apartados y «‹ Bancos»):
       // el móvil abre Movimientos, con su encabezado, en «Para confirmar». Las páginas, en el cajón;
       // el principal, abajo, bajo el pulgar; los blancos, dentro de «Más acciones».

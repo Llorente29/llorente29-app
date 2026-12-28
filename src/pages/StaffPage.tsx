@@ -1,7 +1,8 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { rutaFichaPersona } from '@/config/navegacion'
+import { CONTA, rutaConta, rutaFichaPersona } from '@/config/navegacion'
 import PermisosLaboralTarjeta from '@/modules/conta/laboral/permisos/PermisosLaboralTarjeta'
+import EquipoSinNadie from '@/modules/conta/laboral/EquipoSinNadie'
 import { useApp } from '../context/AppContext'
 import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useLocationScope } from '@/modules/multitenancy/hooks/useLocationScope'
@@ -15,7 +16,6 @@ import AccesoTrabajadorPanel from '../components/personal/AccesoTrabajadorPanel'
 import InsightsPage from './InsightsPage'
 import { useProductoLaboral, enVocabulario } from '@/modules/personal/laboral/productoLaboral'
 import { PORTAL_APAGADO, usePortalApagado } from '@/modules/personal/laboral/portalApagado'
-import AltaCorta from '@/modules/personal/laboral/AltaCorta'
 import { fetchStaffRoles, type StaffRole } from '../services/staffRoleService'
 import { mensajeDeFalloDeFichaje } from '../services/supabaseSync'
 import {
@@ -51,6 +51,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import ParaRevisar from '@/modules/personal/laboral/ParaRevisar'
+import EquipoPagina from '@/modules/conta/laboral/equipo/EquipoPagina'
 
 const PHASE_ORDER_INDEX: Record<TrainingPhaseName, number> = { dia_1: 0, dias_30: 1, dias_90: 2 }
 const PHASE_SHORT_LABEL: Record<TrainingPhaseName, string> = {
@@ -130,7 +131,7 @@ function findCorrectionTarget(
 
 export default function StaffPage() {
   const voc = useProductoLaboral()
-  const { staff, locations, createEmployee, saveEmployee, removeEmployee, gestoriaConfig, activeAccountId, userProfile, addClockEntry, roleInActiveAccount } = useAppLaboral()
+  const { staff, locations, createEmployee, saveEmployee, removeEmployee, gestoriaConfig, activeAccountId, userProfile, addClockEntry, roleInActiveAccount, lastSync } = useAppLaboral()
   const [mainTab, setMainTab] = useState<'insights' | 'list'>(voc.hosteleria ? 'insights' : 'list')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // N1 · PR 2 (02/11): en Sumied, pulsar una persona abre su ficha nueva; la de
@@ -189,20 +190,82 @@ export default function StaffPage() {
   })
 
   const workingNow = staff.filter(e => e.clockEntries[0]?.type === 'entrada').length
-
+  const hoyStaff = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
   // Detectar empleados con contrato o periodo de prueba próximos a vencer
   const expiringEvents = useMemo(() => {
     return getExpiringEvents(staff)
   }, [staff])
+
+  // La ficha de antes (?employee=): se abre igual en las dos pantallas.
+  const fichaDeAntes = selectedId && staff.find(e => e.id === selectedId) && (
+    <EmployeeModal
+      employee={staff.find(e => e.id === selectedId)!}
+      onClose={() => setSelectedId(null)}
+      onSave={async emp => {
+        await saveEmployee(emp)
+        setSelectedId(null)
+      }}
+      onDelete={async id => {
+        await removeEmployee(id)
+        setSelectedId(null)
+      }}
+      locations={locations}
+      gestoriaEmail={gestoriaConfig?.gestoriaEmail ?? ''}
+      canSeeSalaries={canSeeSalaries}
+      canManageEmployees={canManageEmployees}
+      accountId={activeAccountId}
+      senderEmployeeId={userProfile?.employeeId ?? null}
+      senderName={userProfile?.displayName ?? null}
+      addClockEntry={addClockEntry}
+    />
+  )
+
+  // Sumied › Laboral › Equipo, con el aspecto aprobado (27/12). Folvy sigue debajo, como siempre.
+  if (voc.sumied) {
+    return (
+      <>
+        <EquipoPagina
+          personas={staff.map(e => ({
+            id: e.id, name: e.name, active: e.active, startDate: e.startDate, endDate: e.endDate, position: e.position,
+            contractType: e.contractType, weeklyHours: e.weeklyHours, dni: e.dni, locationId: e.locationId,
+            photo: e.photo, fichando: e.active && e.clockEntries[0]?.type === 'entrada',
+          }))}
+          centros={locations}
+          avisos={expiringEvents}
+          hoy={hoyStaff}
+          centro={locFilter}
+          alElegirCentro={setLocFilter}
+          contratos={CONTRACT_TYPES}
+          abrirPersona={abrirPersona}
+          puedeGestionar={canManageEmployees}
+          arriba={<>
+            {/* L1a · PR 2: «Para revisar», arriba (jornadas imposibles, fuera del radio, desacuerdos). */}
+            <ParaRevisar />
+          </>}
+          // N1 · PR 2 (02/11): el administrador ve quién tiene el permiso de Laboral; va debajo de la lista, no delante.
+          abajo={roleInActiveAccount === 'admin' ? <PermisosLaboralTarjeta /> : null}
+          sinNadie={lastSync ? (verBajas) => (
+            <EquipoSinNadie
+              bajas={staff.length}
+              verBajas={verBajas}
+              hayCentro={locations.length > 0}
+              darDeAlta={canManageEmployees ? () => navegar(`${rutaConta(CONTA.rutas.laboralPagina, { pagina: 'alta' })}${voc.empresaId ? `?empresa=${voc.empresaId}` : ''}`) : null}
+            />
+          ) : null}
+        />
+        {fichaDeAntes}
+      </>
+    )
+  }
 
   return (
     <div className="space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h1 className="text-2xl font-display text-text-primary">{voc.sumied ? 'Equipo' : 'Personal'}</h1>
+          <h1 className="text-2xl font-display text-text-primary">Personal</h1>
           <p className="text-sm text-text-secondary mt-0.5">
-            {staff.length} empleados · {staff.filter(e => e.active).length} activos · {workingNow} trabajando ahora
+            {`${staff.length} empleados · ${staff.filter(e => e.active).length} activos`} · {workingNow} trabajando ahora
           </p>
         </div>
         {canManageEmployees && (
@@ -213,9 +276,8 @@ export default function StaffPage() {
               setShowNewEmployeeModal(true)
             }}
             disabled={locations.length === 0}
-            data-prueba="equipo-alta"
           >
-            {voc.sumied ? '+ Dar de alta a una persona' : '+ Nuevo Empleado'}
+            + Nuevo Empleado
           </Button>
         )}
       </div>
@@ -261,8 +323,6 @@ export default function StaffPage() {
 
       {mainTab === 'list' && (
         <>
-          {/* N1 · PR 2 (02/11): en Sumied, el administrador ve quién tiene el permiso de Laboral. */}
-          {voc.sumied && roleInActiveAccount === 'admin' && <PermisosLaboralTarjeta />}
           {/* Banner de contratos / periodos de prueba próximos a vencer */}
           {expiringEvents.length > 0 && (
             <div className="bg-warning-bg border-2 border-warning/30 rounded-lg p-3 space-y-2">
@@ -326,7 +386,7 @@ export default function StaffPage() {
           {/* Employee list */}
           {locations.length === 0 ? (
             <Card className="p-8 text-center">
-              <p className="text-text-secondary">{voc.sumied ? 'Primero da de alta un centro de trabajo en «Centros».' : 'Primero crea un local en la sección Locales'}</p>
+              <p className="text-text-secondary">Primero crea un local en la sección Locales</p>
             </Card>
           ) : filtered.length === 0 ? (
             <Card className="p-8 text-center">
@@ -342,7 +402,6 @@ export default function StaffPage() {
                   <Card
                     key={emp.id}
                     onClick={() => abrirPersona(emp.id)}
-                    data-prueba="equipo-persona"
                     className={`p-4 flex items-center gap-4 cursor-pointer hover:shadow-md transition-base ${!emp.active ? 'opacity-60' : ''}`}
                   >
                     <EmployeeAvatar employee={emp} size="md" showWorkingDot={isWorking} />
@@ -373,39 +432,10 @@ export default function StaffPage() {
         </>
       )}
 
-      {/* Employee Detail Modal (siempre disponible, abierto desde cualquier pestaña) */}
-      {selectedId && staff.find(e => e.id === selectedId) && (
-        <EmployeeModal
-          employee={staff.find(e => e.id === selectedId)!}
-          onClose={() => setSelectedId(null)}
-          onSave={async emp => {
-            await saveEmployee(emp)
-            setSelectedId(null)
-          }}
-          onDelete={async id => {
-            await removeEmployee(id)
-            setSelectedId(null)
-          }}
-          locations={locations}
-          gestoriaEmail={gestoriaConfig?.gestoriaEmail ?? ''}
-          canSeeSalaries={canSeeSalaries}
-          canManageEmployees={canManageEmployees}
-          accountId={activeAccountId}
-          senderEmployeeId={userProfile?.employeeId ?? null}
-          senderName={userProfile?.displayName ?? null}
-          addClockEntry={addClockEntry}
-        />
-      )}
+      {fichaDeAntes}
 
       {/* Modal "Nuevo Empleado": pide datos mínimos y crea cuenta con Magic Link */}
-      {/* LS1: en Sumied, el alta corta (lo justo y su acceso al portal). */}
-      {showNewEmployeeModal && voc.sumied && (
-        <AltaCorta
-          alCerrar={() => setShowNewEmployeeModal(false)}
-          alCrear={() => setMainTab('list')}
-        />
-      )}
-      {showNewEmployeeModal && !voc.sumied && (
+      {showNewEmployeeModal && (
         <NewEmployeeModal
           locations={locations}
           onCancel={() => setShowNewEmployeeModal(false)}

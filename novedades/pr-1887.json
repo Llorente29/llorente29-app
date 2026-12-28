@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1887-1",
+  "pr": 1887,
+  "fecha": "2026-12-27T22:29:29Z",
+  "producto": "sumied",
+  "apartado": "Ficha del trabajador",
+  "frase": "tiene el mismo aspecto que el resto de Sumied, con cuatro pestañas: Contrato, Persona, Nóminas y ausencias y Notas.",
+  "ruta": null
+ },
+ {
+  "id": "1887-2",
+  "pr": 1887,
+  "fecha": "2026-12-27T22:29:29Z",
+  "producto": "sumied",
+  "apartado": "Notas",
+  "frase": "notas internas de cada trabajador, que se guardan y dicen que se han guardado.",
+  "ruta": null
+ },
+ {
+  "id": "1887-3",
+  "pr": 1887,
+  "fecha": "2026-12-27T22:29:29Z",
+  "producto": "folvy",
+  "apartado": "Ficha del trabajador",
+  "frase": "sin cambios visibles; la pantalla es de Sumied y Folvy no pasa por ella.",
+  "ruta": null
+ }
+]

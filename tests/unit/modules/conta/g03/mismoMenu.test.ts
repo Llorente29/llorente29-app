@@ -21,7 +21,12 @@ import { foto, medir, type Empresa } from './medirMenu'
 import { HOY } from './poblacion'
 
 const ANTES = JSON.parse(readFileSync(join(__dirname, 'foto-antes.json'), 'utf8')) as ReturnType<typeof foto>
-const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => [c, conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))]))
+/** Las asesorías de la población: las únicas a las que LAB3a les cambia el menú. */
+const ASESORIAS = new Set(HOY.filter((e) => e.asesoria).map((e) => e.quien))
+const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => {
+  const v = conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))
+  return [c, conConvenios(conVencimientos(conAlta(ASESORIAS.has(quien) ? conLab3a(v) : v)))]
+}))
 
 /**
  * G04 (maqueta del 08/11) · El único cambio que se quiere en el menú: «Clientes
@@ -83,6 +88,50 @@ function conFp1(v: unknown): unknown {
   const ordenes = [...x.ordenes]
   const i = ordenes.indexOf('ir.ajustes.cobros')
   if (i >= 0) ordenes.splice(i + 1, 0, 'ir.ajustes.pagos')
+  return { ...x, menu, ordenes }
+}
+
+/**
+ * LAB3a (27/12) · Y otro: en una asesoría, Laboral empieza por «Todas las empresas» (la gente de todos sus clientes), en el
+ * menú y en el buscador. Solo en la asesoría: a las demás empresas no les cambia nada.
+ */
+/**
+ * LAB9a (27/12) · Y «Vencimientos», para quien tiene Laboral: justo delante de «Equipo», en el menú y en el buscador.
+ */
+function conVencimientos(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
+  const menu = x.menu.map((l) => l.replace(/^(laboral: (?:empresas )?)equipo /, '$1vencimientos equipo '))
+  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.equipo' ? ['ir.laboral.vencimientos', o] : [o]))
+  return { ...x, menu, ordenes }
+}
+
+/**
+ * ALT1b (27/12) · Y otro más, para quien tiene Laboral: «Dar de alta» justo detrás de «Equipo», en el menú y en el buscador.
+ */
+function conAlta(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
+  const menu = x.menu.map((l) => l.replace(/^(laboral: (?:empresas )?equipo) /, '$1 alta '))
+  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.equipo' ? [o, 'ir.laboral.alta'] : [o]))
+  return { ...x, menu, ordenes }
+}
+function conLab3a(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
+  const menu = x.menu.map((l) => l.replace(/^laboral: /, 'laboral: empresas '))
+  const ordenes = [...x.ordenes]
+  const i = ordenes.findIndex((o) => o.startsWith('ir.laboral.'))
+  if (i >= 0) ordenes.splice(i, 0, 'ir.laboral.empresas')
+  return { ...x, menu, ordenes }
+}
+
+/** ASP7 (28/12) · «Convenios», para quien tiene Laboral: detrás de «Portal del empleado», en el menú y en el buscador. */
+function conConvenios(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
+  const menu = x.menu.map((l) => (l.startsWith('laboral: ') ? l.replace(/ portal /, ' portal convenios ') : l))
+  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.portal' ? [o, 'ir.laboral.convenios'] : [o]))
   return { ...x, menu, ordenes }
 }
 

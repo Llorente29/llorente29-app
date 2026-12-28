@@ -21,6 +21,7 @@
 
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
+import { emitirServicio, nuevaSinIva } from './emitirEnLaFicha'
 import { CARRIL, CUENTA_D, STAGING_URL, anonKey, correoDePrueba, enCarril, entrarComo, pedirSesion } from '../sesion'
 import { rest } from '../api'
 import { clienteSuizo } from './clienteSuizo'
@@ -62,17 +63,7 @@ async function emitirUnaDeD(page: Page) {
     await expect(page.getByText(`Abierto el ejercicio ${ano}.`)).toBeVisible({ timeout: 30_000 })
   }
   const cliente = await clienteSuizo(s, 'e2e V03 E3')
-  await page.goto(`/conta/ventas/facturas/nueva?cliente=${cliente}`)
-  await expect(page.getByRole('heading', { level: 1, name: 'Nueva factura' })).toBeVisible({ timeout: 30_000 })
-  await page.getByLabel('Concepto de la línea 1').fill('Asesoría de cocina')
-  await page.getByLabel('Precio de la línea 1').fill('2150')
-  await page.getByLabel('IVA de la línea 1').selectOption({ label: 'Sin IVA' })
-  await page.locator('[data-prueba="porque-sin-iva"]').getByRole('radio', { name: /Un servicio a una empresa/ }).check()
-  await page.getByRole('button', { name: /Guardar cambios/ }).click()
-  await expect(page).toHaveURL(/\/conta\/ventas\/facturas\/[0-9a-f-]{36}$/, { timeout: 30_000 })
-  await page.getByRole('button', { name: 'Emitir', exact: true }).first().click()
-  await page.getByRole('dialog', { name: 'Emitir la factura' }).getByRole('button', { name: 'Emitir' }).click()
-  await expect(page.locator('[data-prueba="resultado-emitir"]')).toContainText(/Emitida la F-\d{4}\/\d+/, { timeout: 60_000 })
+  await emitirServicio(page, await nuevaSinIva(page, cliente))
 }
 
 /** D en pruebas, con su última emitida «recibida» por Hacienda (en el carril, si no tiene, se emite una). */
@@ -94,6 +85,9 @@ async function emitidaDeD(page: Page) {
   })
   return { ...f, hace }
 }
+
+/** Lo que ha pasado: en la ficha del ordenador, arriba (se vuelve a abrir con ello); en la del móvil, junto a Hacienda. */
+const loQueHaPasado = (page: Page) => page.locator(lado(page) === 'movil' ? '[data-prueba="aviso-reenvio"]' : '[data-prueba="aviso-ficha"]').first()
 
 test('«Me he equivocado en…»: cada camino dice antes qué pasa, y después qué ha pasado', async ({ page }) => {
   const errores = vigilar(page)
@@ -149,7 +143,7 @@ test('«Me he equivocado en…»: cada camino dice antes qué pasa, y después q
   await page.evaluate(() => document.fonts.ready)
   await foto(page, 'e3-anular-antes')
   await boton.click()
-  await expect(page.locator('[data-prueba="aviso-reenvio"]')).toContainText(`Anulada la ${num}: su asiento nº 7 queda deshecho con el nº 8 (mismo día)`, { timeout: 30_000 })
+  await expect(loQueHaPasado(page)).toContainText(`Anulada la ${num}: su asiento nº 7 queda deshecho con el nº 8 (mismo día)`, { timeout: 30_000 })
   expect(anulada).toMatchObject({ p_invoice: id, p_motivo: 'La hice dos veces', p_confirmacion: 'ANULAR' })
 
   // Subsanar: sin cambios no se puede; con otra descripción, dice qué cambia.
@@ -161,7 +155,7 @@ test('«Me he equivocado en…»: cada camino dice antes qué pasa, y después q
   await dialogo.getByLabel('Descripción de la operación (opcional)').fill('Menú del día')
   await expect(dialogo.locator('[data-prueba="previsto-cambios"]')).toContainText('La descripción: «Comidas» → «Menú del día»', { timeout: 10_000 })
   await dialogo.getByRole('button', { name: 'Mandar el registro nuevo' }).click()
-  await expect(page.locator('[data-prueba="aviso-reenvio"]')).toContainText(`Subsanada la ${num} en Hacienda: sale un registro nuevo en el próximo envío, que cambia la descripción.`, { timeout: 30_000 })
+  await expect(loQueHaPasado(page)).toContainText(`Subsanada la ${num} en Hacienda: sale un registro nuevo en el próximo envío, que cambia la descripción.`, { timeout: 30_000 })
   expect(subsanada).toMatchObject({ p_invoice: id, p_descripcion: 'Menú del día' })
   expect(pedidos.map((p) => p.p_accion)).toEqual(expect.arrayContaining(['rectificar', 'anular', 'subsanar']))
   expect(errores).toEqual([])
@@ -193,9 +187,11 @@ test('«Comprobar con Hacienda» en Facturas › Más: esperando y el resultado,
   await page.route(/\/rest\/v1\/rpc\/verifactu_cuadre_pedir\b/, (r) => { pedido = cuerpo(r); return json(r, { id: 'cu1', ya_estaba: false, entorno: 'pruebas', estado: 'pedido' }) })
   await entrarComo(page, CUENTA_D.email)
   await page.goto('/conta/ventas/facturas')
-  await expect(page.getByRole('heading', { level: 1, name: 'Facturas' })).toBeVisible({ timeout: 30_000 })
-  await page.locator('header.s-encabezado').getByRole('button', { name: 'Más acciones', exact: true }).click()
-  await page.getByRole('group', { name: 'Más acciones', exact: true }).getByText('Comprobar con Hacienda').click()
+  if (lado(page) === 'movil') {
+    await expect(page.getByRole('heading', { level: 1, name: 'Facturas' })).toBeVisible({ timeout: 30_000 })
+    await page.locator('header.s-encabezado').getByRole('button', { name: 'Más acciones', exact: true }).click()
+    await page.getByRole('group', { name: 'Más acciones', exact: true }).getByText('Comprobar con Hacienda').click()
+  } else await page.getByRole('button', { name: 'Comprobar con Hacienda' }).click({ timeout: 30_000 })
   const dialogo = page.getByRole('dialog', { name: 'Comprobar con Hacienda' })
   await expect(dialogo.locator('[data-prueba="cuadre"]')).toContainText('Ese mes todavía no se ha comprobado.', { timeout: 20_000 })
   await dialogo.getByRole('button', { name: 'Preguntar a Hacienda' }).click()

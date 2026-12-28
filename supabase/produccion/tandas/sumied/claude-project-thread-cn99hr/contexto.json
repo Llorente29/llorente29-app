@@ -1,0 +1,19 @@
+{
+ "_que": "Ficha del trabajador: solo funciones nuevas.",
+ "medido": "2026-12-27T10:55Z",
+ "tanda": {
+  "supabase/migrations/20261227T1900_cn99hr_ficha_datos.sql": "bfc893de202ee94a5511b4d02eb068a9"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

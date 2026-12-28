@@ -13,7 +13,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, enCarril, entrarComo, type Sesion } from '../sesion'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -42,10 +42,10 @@ async function rpc<T>(s: Sesion, nombre: string, cuerpo: unknown): Promise<T> {
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }
@@ -131,9 +131,9 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await recibida(page).getByRole('button', { name: 'Quitar el tipo 10 %' }).click()
     await recibida(page).locator('#kf-cuenta-0').fill('62800000')
     await page.getByRole('option', { name: /^62800000 · / }).click()
-    // El local, con su lupa (K11b · 4): «Común» e Intro; apagada (sin locales), no se toca.
+    // El local, con su lupa (K11b · 4): «Común» e Intro; sin locales no sale, o sale apagada, y no se toca.
     const local = recibida(page).getByRole('textbox', { name: 'Local', exact: true })
-    if (await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
+    if (await local.count() > 0 && await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
     await recibida(page).getByRole('checkbox', { name: 'Guardarla sin documento' }).check()
     await recibida(page).getByRole('textbox', { name: 'Por qué no tiene documento' }).fill('Prueba e2e X27: escrita a mano, sin documento')
     await expect(async () => {

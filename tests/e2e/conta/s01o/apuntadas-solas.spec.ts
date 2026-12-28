@@ -21,7 +21,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, HERMANOS_RUIZ, enCarril, entrarComo } from '../sesion'
 import { abierta, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 const DIR = 'docs/conta/capturas/s01o'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -237,10 +237,10 @@ test.describe('IVA1 · por qué espera, dentro de la factura', () => {
       })
       await entrarComo(page, NUCLEO.email, { aspecto })
       await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-      await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+      await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
       await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
       await elegirEmpresa(page, new RegExp(`^${EMPRESA}`))
-      await expect(empresaAbierta(page)).toContainText(EMPRESA, { timeout: 30_000 })
+      await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(EMPRESA), { timeout: 30_000 })
       await abierta(page, 'Inicio')
       await page.goto(`/conta/documentos/recibidas/${FACTURA}?ver=por-revisar`, { timeout: 30_000 })
 

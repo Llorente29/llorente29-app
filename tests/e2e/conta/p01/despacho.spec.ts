@@ -19,6 +19,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { CARRIL, STAGING_URL, anonKey, correoDePrueba, enCarril, entrarComo, pedirSesion, type Sesion } from '../sesion'
+import { abrirArea, cerrarElMenu, estasEn } from '../menuNuevo'
 
 test.skip(CARRIL === null, 'La asesoría de demo vive en el carril: sin él habría que tocar la plantilla, que es de todos.')
 
@@ -92,18 +93,17 @@ test('1 · Todos los filtros apagados: las cifras, los 8 clientes y lo que vence
   await expect(lista(page).getByText('303 vence en 2 días')).toBeVisible()
   await expect(lista(page).getByText('Certificado caduca en', { exact: false })).toBeVisible()
   await expect(page.getByText('8 clientes con permiso')).toBeVisible()
-  // S02: la cartera ya no es la pestaña «Tus clientes» de Impuestos: es el apartado «Clientes del
-  // despacho» de la barra, arriba del todo y solo en una cuenta asesoría (la ruta es la misma). Sin
-  // páginas propias, el apartado dice «estás aquí» ('page'). En el móvil, la barra va en el cajón.
-  if (esMovil(page)) await page.getByRole('button', { name: 'Abrir el menú' }).click()
-  const menu = page.getByRole('navigation', { name: 'Menú de contabilidad' })
-  await expect(menu.getByRole('link', { name: 'Clientes del despacho', exact: true })).toHaveAttribute('aria-current', 'page')
-  await expect(menu.locator('.s-barra-apartado .s-barra-nombre').first()).toHaveText('Clientes del despacho')
-  await expect(menu.getByRole('link', { name: 'Tus clientes' })).toHaveCount(0)
-  if (esMovil(page)) {
-    await page.getByRole('button', { name: 'Cerrar el menú' }).click()
-    await expect(page.getByRole('dialog', { name: 'Menú' })).toHaveCount(0)
+  // La cartera es del despacho, no una pestaña «Tus clientes» de los Impuestos de una empresa: con el menú nuevo está en
+  // Clientes › «Impuestos de todos», marcada como «estás aquí» en el menú y, en el ordenador, en sus vecinas de arriba.
+  await estasEn(page, 'clientes', 'impuestosClientes')
+  if (!esMovil(page)) {
+    await expect(page.getByRole('navigation', { name: 'Impuestos de todos' }).getByRole('link', { name: 'Impuestos de todos', exact: true })).toHaveAttribute('aria-current', 'page')
   }
+  const deLaEmpresa = await abrirArea(page, 'impuestos')
+  await expect(deLaEmpresa.locator('[data-prueba="menu-ir-trimestre"]')).toBeVisible()
+  await expect(deLaEmpresa.locator('[data-prueba="menu-ir-impuestosClientes"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Tus clientes' })).toHaveCount(0)
+  await cerrarElMenu(page)
   await sinDesbordar(page, 'Todos')
   await foto(page, '1-todos')
   expect(errores).toEqual([])
@@ -123,6 +123,7 @@ test('2 · Filtro «con avisos»: dos clientes, y el pie dice de cuántos', asyn
 })
 
 test('3 y 4 · Dos clientes elegidos, la barra de lotes y la confirmación con la puerta cerrada', async ({ page }) => {
+  test.setTimeout(120_000)
   const errores = vigilar(page)
   await abrir(page)
   await elegir(page, 'Talleres de Prueba Ruiz').check()
@@ -144,6 +145,21 @@ test('3 y 4 · Dos clientes elegidos, la barra de lotes y la confirmación con l
   await page.waitForTimeout(300)
   await foto(page, '4-confirmar-puerta-cerrada', false)
   await dialogo.getByRole('button', { name: 'Volver' }).click()
+  // Con Nexo (26/12), el resultado sale por él pidiendo el visto bueno: a quién va cada uno, sin mandar nada.
+  await barra.getByRole('button', { name: 'Mandar el resultado y pedir su visto bueno' }).click()
+  const visto = page.getByRole('dialog', { name: 'Mandar el resultado a los clientes' })
+  await expect(visto.getByRole('list', { name: 'A quién se manda' }).getByRole('listitem')).toHaveCount(2)
+  await expect(visto.getByText('Buscando su correo…')).toHaveCount(0, { timeout: 30_000 })
+  await visto.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(visto).toHaveCount(0)
+  // Sin el visto bueno (la base contesta que no lo tiene), el resumen de siempre: sigue en la pantalla y se mira igual.
+  await page.route(/\/rest\/v1\/rpc\/conta_impuesto_visto_leer/, (r) => r.fulfill({
+    status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'sin conta_impuesto_visto_leer (e2e P01)' }),
+  }))
+  await page.reload()
+  await cargada(page)
+  await elegir(page, 'Talleres de Prueba Ruiz').check()
+  await elegir(page, 'Bar de Prueba Esquina').check()
   // El resumen a los clientes: a su administración, con el «responder a» de la
   // asesoría. En staging el freno de send-email lo tiene cerrado: se pide de
   // verdad, el servidor lo para y la pantalla lo dice (regla 8).

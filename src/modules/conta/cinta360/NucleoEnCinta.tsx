@@ -23,10 +23,15 @@ export function NucleoEnCinta({ children }: { children: ReactNode }) {
   const raiz = useRef<HTMLDivElement>(null)
   const [arriba, setArriba] = useState(0)
   useLayoutEffect(() => {
-    const medir = () => setArriba(Math.max(0, Math.round(raiz.current?.getBoundingClientRect().top ?? 0)))
+    // Lo que hay encima cambia sin cambiar la ventana del navegador («También abiertas» sale o se va): se mira la caja que
+    // la contiene, y se descuenta lo que se haya bajado, para que la ventana llegue siempre justo hasta abajo.
+    const caja = raiz.current?.closest<HTMLElement>('.c360-cuerpo') ?? null
+    const medir = () => setArriba(Math.max(0, Math.round((raiz.current?.getBoundingClientRect().top ?? 0) + (caja?.scrollTop ?? 0))))
     medir()
+    const vigia = caja && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(medir) : null
+    if (caja) vigia?.observe(caja)
     window.addEventListener('resize', medir)
-    return () => window.removeEventListener('resize', medir)
+    return () => { vigia?.disconnect(); window.removeEventListener('resize', medir) }
   }, [])
   const conPiel = useVaEnLaCinta() === 'cinta' && !APAGADO_PARA_TODOS
   useLayoutEffect(() => {
@@ -42,7 +47,7 @@ export function NucleoEnCinta({ children }: { children: ReactNode }) {
         <div className="k-trabajo">
           <div className="k-panel bxn-panel">
             <div className="k-ventana bxn-ventana" data-maximizada="si" data-titulo-propio="si">
-              <div className="k-zona cx-principal">{children}</div>
+              <div className="k-zona cx-principal" data-activa="si">{children}</div>
             </div>
           </div>
         </div>

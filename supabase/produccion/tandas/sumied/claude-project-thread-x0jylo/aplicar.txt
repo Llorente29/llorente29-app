@@ -1,5 +1,5 @@
-# LGC1 · La lectura de GoCardless de QBO se caía por tiempo (21, 24 y 26/12): el repaso «Revisada al decidir» pasa de una vez por ficha a una por guardado.
-# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No escribe filas, no toca cobros, cuotas ni
-# clientes y no habla con GoCardless. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/lgc1-lectura-gocardless-una-vez.sql
-supabase/migrations/20261226T0700_x0jylo_lgc1_lectura_gocardless_una_vez.sql
+# BNE1: «Dar de baja» quita una cuota que aún no ha empezado y que GoCardless ya no cobra. Solo cambia la función conta_gestoria_baja_linea.
+# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No mueve ninguna cuota ni importe.
+# Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/bne1-baja-antes-de-empezar.sql
+supabase/migrations/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.sql

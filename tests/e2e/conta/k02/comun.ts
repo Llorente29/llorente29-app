@@ -21,8 +21,8 @@ export const NUCLEO = { id: enCarril('c0e20000-0000-4000-8000-0000000000e0'), em
 export const EMPRESA = 'Empresa de Ejemplo Núcleo, S.L.'
 export const GESTORIA = 'Gestoría de Ejemplo Núcleo, S.L.'
 
-/** La zona de la pestaña de trabajo que se ve (las demás siguen montadas, escondidas). */
-export const zonaActiva = (page: Page): Locator => page.locator('.k-zona[data-activa="si"]')
+/** La zona donde está la pantalla: la pestaña de trabajo que se ve (las demás siguen montadas, escondidas) o, en el menú nuevo, su hueco. */
+export const zonaActiva = (page: Page): Locator => page.locator('.k-zona[data-activa="si"], .m-marco .c360-cuerpo:not(:has(.k-zona))')
 
 /** Lo que dice «todavía cargando»: el hueco de una lista, el esqueleto y la pestaña de una lista sin contar. */
 const CARGANDO = '[aria-busy="true"], .cx-hueso, [data-prueba="pestana-sin-numero"], .s-lista-cargando'

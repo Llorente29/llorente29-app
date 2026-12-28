@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1882-1",
+  "pr": 1882,
+  "fecha": "2026-12-27T19:32:55Z",
+  "producto": "sumied",
+  "apartado": "Certificados y accesos",
+  "frase": "vuelve el botón «Añadir un certificado».",
+  "ruta": null
+ },
+ {
+  "id": "1882-2",
+  "pr": 1882,
+  "fecha": "2026-12-27T19:32:55Z",
+  "producto": "sumied",
+  "apartado": "Calendario de impuestos",
+  "frase": "vuelven «Ya presenté uno fuera» y «Revisar y presentar».",
+  "ruta": null
+ }
+]

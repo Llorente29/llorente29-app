@@ -109,7 +109,7 @@ async function hastaLaActividad(page: Page, nombre: string) {
   await page.getByLabel('Calle').fill('Calle del Ensayo')
   await page.getByLabel('Número').fill('7')
   await page.getByLabel('Código postal').fill('28001')
-  await page.getByLabel('Población').fill('Madrid')
+  await expect(page.getByLabel('Población')).toHaveValue('Madrid') // la pone el código postal
   await page.getByRole('button', { name: 'Es esta' }).click()
   await expect(log(page).getByText('Apuntada la dirección: Calle del Ensayo 7, 28001 Madrid.')).toBeVisible()
 }
@@ -194,7 +194,7 @@ test('cuenta C, sin empresa: el alta a pantalla completa, con «Lo que llevamos�
     await page.getByLabel('Calle').fill('Calle de la Vuelta')
     await page.getByLabel('Número').fill('9')
     await page.getByLabel('Código postal').fill('28002')
-    await page.getByLabel('Población').fill('Madrid')
+    await expect(page.getByLabel('Población')).toHaveValue('Madrid') // la pone el código postal
     await page.getByRole('button', { name: 'Es esta' }).click()
     await expect(log(page).getByText('Apuntada la dirección: Calle de la Vuelta 9, 28002 Madrid.')).toBeVisible()
     await expect(log(page).getByText(PREGUNTA_CUENTAS).last()).toBeVisible()
@@ -506,7 +506,7 @@ test('cuenta A: otra empresa en la ventana, con píldoras; cerrar guarda; y lo q
     await page.getByLabel('Calle').fill('Calle del Ensayo')
     await page.getByLabel('Número').fill('8')
     await page.getByLabel('Código postal').fill('28001')
-    await page.getByLabel('Población').fill('Madrid')
+    await expect(page.getByLabel('Población')).toHaveValue('Madrid') // la pone el código postal
     await page.getByRole('button', { name: 'Es esta' }).click()
     await expect(log(page).getByText(/¿Presentas el IVA cada tres meses\?/).last()).toBeVisible()
 

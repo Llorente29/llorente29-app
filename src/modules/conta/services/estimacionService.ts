@@ -423,6 +423,22 @@ export async function leerTraidas(accountId: string, companyId: string, tipo: 'r
 }
 
 /** REC1 · Lo subido a Documentos que no es una factura (un extracto, un recibo, un justificante): no entra como gasto. */
+/** AUT2 · De qué empresa y de qué día es una recibida, para abrirla en la pantalla de quien es. null: no está o no se ve. */
+export async function leerEmpresaDeRecibida(accountId: string, id: string): Promise<{ companyId: string | null; fecha: string } | null> {
+  const { data, error } = await tabla('supplier_invoice').select('company_id, invoice_date, created_at').eq('account_id', accountId).eq('id', id).maybeSingle()
+  if (error) throw new Error(mensaje('No se ha podido leer de qué empresa es la factura', error))
+  const f = data as Fila | null
+  return f ? { companyId: txt(f.company_id), fecha: String(f.invoice_date ?? f.created_at).slice(0, 10) } : null
+}
+
+/** AUT2 · Lo que llegó y aún no es una factura ni se ha descartado (un correo sin PDF, un papel sin leer): cuántos esperan. */
+export async function contarPapelesSueltos(accountId: string, companyId: string): Promise<number> {
+  const { count, error } = await tabla('document_inbox').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('company_id', companyId)
+    .is('supplier_invoice_id', null).not('status', 'in', '(descartado,no_es_factura,repetida)')
+  if (error) throw new Error(mensaje('No se han podido contar los documentos por aclarar', error))
+  return count ?? 0
+}
+
 export interface NoFactura { id: string; nombre: string; llegada: string; porque: string | null }
 export async function leerNoFacturas(accountId: string, companyId: string): Promise<NoFactura[]> {
   const { data, error } = await tabla('document_inbox').select('id, file_name, created_at, reason')

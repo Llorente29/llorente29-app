@@ -38,6 +38,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { rutaDocumentos, rutaFichaProveedor, rutaMayor, rutaRecibidaAMano, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { BotonJustificante } from '@/modules/conta/pagos/Justificante'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -87,6 +88,11 @@ import { BorradoDocumentos } from '../serie/BorradoDocumentos'
 import { seOfreceTicket } from '../serie/ticket'
 import { ticketAGasto } from '../serie/ticketServicio'
 import { leerDeQuien } from '@/modules/conta/services/deQuienService'
+import { PreguntaDeQuien } from '@/modules/conta/documentos/PreguntaDeQuien'
+import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
+import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
+import { PasadaSola } from '@/modules/conta/documentos/PasadaSola'
+import { leerPasadaSola } from '@/modules/conta/services/pasadaSolaService'
 import { cifra } from '../ficha/textos'
 import { useUltimo } from '../ficha/useUltimo'
 import { modificarRecibidaEntera, sePuedeModificar } from './modificarServicio'
@@ -159,7 +165,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const seVe = useSeVe()
   const piel = useAspectoNuevo()
   const { accountId, userId, userName } = useCuentaConta()
-  const { activa } = useEmpresas()
+  const { activa, empresas } = useEmpresas()
   // K13r · Local, Marca y Plataforma salen en la contrapartida solo encendidos en la empresa (Julio, 05/12; Definiciones › Analítica).
   // F25 · Y no se inventan: mientras no se sabe la analítica de la empresa, la ficha espera (sin pintar Local/Marca «por si
   // acaso» y quitarlos después, que movía todo lo de debajo mientras se escribía).
@@ -205,6 +211,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // K07 · Su asiento validado (X40: de él salen las contrapartidas de la ficha, las que de verdad están en el asiento).
   const asientoId = validada ? fac?.asiento?.id ?? null : null
   const asientoReal = useLeer(accountId && asientoId ? () => leerAsiento(accountId, asientoId) : null, `${accountId}:${asientoId}:asiento-real:${vuelta}`).datos ?? null
+  // X10f · Si su asiento ha salido a ERP10 (solo en empresas conectadas).
+  const erp10 = useLineaErp10({ accountId, companyId: fac?.company_id ?? null, entryId: asientoId ?? null, validado: fac?.asiento?.estado === 'validado', fecha: asientoReal?.fecha ?? null })
   const empresa = activa?.id ?? fac?.company_id ?? null
   const filtros = filtrosDe(query)
   const { desde, hasta } = ventanaDe(filtros.mes, hoy)
@@ -220,8 +228,10 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const serieDocs = useUltimo(serieLeida.datos, `${empresa}:${anioSerie}`)
   const [localizar, setLocalizar] = useState(false)
   const [verBorrado, setVerBorrado] = useState<string | null>(null)
-  // E2 · ¿A nombre de quién va? (para ofrecer «Es un ticket sin nuestro nombre»).
+  // E03 · ¿A nombre de quién va? Con la pregunta sin contestar no se contabiliza (y E2: para ofrecer «Es un ticket sin nuestro nombre»).
   const deQuien = useLeer(id ? () => leerDeQuien(id) : null, `${id}:de-quien:${vuelta}`)
+  // E04 · Si Sumied la pasó sola a esta sociedad: se dice, con «Deshacer».
+  const pasadaSola = useLeer(id ? () => leerPasadaSola(id) : null, `${id}:pasada-sola:${vuelta}`)
   const localPropuesto = ficha ? ficha.localId ?? ficha.recepcion?.localId ?? null : undefined
   const papel = useLeer(fac && ficha ? async () => ({ url: await urlDelPapel(fac, ficha.lectura?.ruta ?? null) }) : null, `${id}:papel:${ficha ? 'f' : '-'}:${fac?.llegada?.ruta ?? fac?.papel ?? ''}`)
   const plazo = useLeer(fac?.proveedor?.id && accountId ? () => plazoDeLaFicha(accountId, fac.proveedor!.id) : null, `${accountId}:${fac?.proveedor?.id}:plazo`).datos
@@ -649,6 +659,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
       setAviso({ tono: 'falta', texto: modo === 'contabilizada' ? 'Ya está contabilizada: no hay nada que guardar. Pasa a la siguiente con ›.' : 'Está descartada: no se guarda. Si es una factura, «Más › Recuperarla».' }); return
     }
     if (guardandoCab) { setAviso({ tono: 'falta', texto: 'Aún estoy guardando la cabecera (el tipo, el trimestre, el concepto…): vuelve a pulsar en un momento. No he validado nada.' }); return }
+    // E03 · Antes que nada, de quién es: a nombre de otro, su IVA puede no deducirse, o la factura ser de otra sociedad.
+    if (!aMano && deQuien.datos?.pregunta) { setAviso({ tono: 'falta', texto: 'Di antes de quién es esta factura: lo pregunto en la franja ámbar. No he validado nada.' }); return }
     if (leyendoPago) { setAviso({ tono: 'falta', texto: 'Aún estoy leyendo cómo se paga (la cuenta del pago que propongo): vuelve a pulsar en un momento. No he guardado nada.' }); return }
     if (textoPago !== null && textoPago.trim() !== '' && textoPago.trim() !== pagoCuenta) {
       setAviso({ tono: 'falta', texto: `La cuenta del pago «${textoPago.trim()}» no está elegida: elígela de la lista o vacía la casilla (pendiente de pagar). No he guardado nada.` }); return
@@ -982,6 +994,11 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
       setAviso({ tono: 'falta', campo: 'c1-1', texto: `No se ha hecho: ${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}.` })
     }
   }
+  /** E03, E04 · Pasada (o devuelta) a otra sociedad: a la siguiente de la bandeja, o aquí, con lo que ha pasado. */
+  const yaNoEsDeEsta = (texto: string) => {
+    refrescarCuentasMenu()
+    if (siguiente) ir(siguiente, texto); else { setAviso({ tono: 'ok', texto }); setVuelta((v) => v + 1) }
+  }
   // E2 · El documento en la serie: el número que se ve (el de ERP10 si salió) y adónde llevan ← y →.
   const enSerie: DocumentoSerie | null = fac?.asiento?.id ? (serieDocs ?? []).find((d) => d.id === fac.asiento!.id) ?? null : null
   const numeroDoc = numeroQueSeVe({ numero: fac?.asiento?.numero ?? null, erp10Documento: enSerie?.erp10Documento ?? null })
@@ -1113,6 +1130,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 {provId
                   ? <Link className="kp-barra-texto kr-barra-prov" to={rutaFichaProveedor(provId)} data-prueba="ficha-proveedor">Ficha proveedor <Personas /></Link>
                   : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor <Personas /></span>}
+                {/* 27/12 · El justificante del pago (PDF, WhatsApp y correo al proveedor): solo estaba en la ficha de antes. */}
+                {fac && <BotonJustificante facturaId={fac.id} numero={b.numero || null} empresa={activa?.nombre ?? ''} quien={userName ?? null} />}
                 {!cargando && modo === 'contabilizada' && !enModificar && (
                   <button type="button" className="kp-barra-texto" data-prueba="modificar" disabled={!sePuede.datos?.puede}
                     title={porqueNoModificar(sePuede.datos ?? (sePuede.error ? { puede: false, porque: sePuede.error } : null)) ?? TITULO_MODIFICAR}
@@ -1141,6 +1160,15 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
             {aviso && aviso.tono !== 'ok' && <p className="kr-falta-linea" role="alert" data-prueba="falta-linea">{aviso.texto}</p>}
             {/* IVA1 · Con el diseño nuevo, por qué espera va en una franja debajo de la barra de los datos; en el de antes, con las dudas. */}
             {piel && <div className="kr-por-que-espera"><EsperaDeLaFactura espera={espera} /></div>}
+            {!cargando && !aMano && <FranjaErp10 linea={erp10.linea} companyId={fac?.company_id ?? null} entryId={fac?.asiento?.id ?? null} fecha={asientoReal?.fecha ?? null} quien={userName ?? null} releer={erp10.releer} />}
+            {!aMano && fac && modo !== 'descartada' && (
+              <div className="kr-de-quien">
+                <PasadaSola invoiceId={fac.id} p={pasadaSola.datos ?? null} quien={userName ?? null} alDevolver={(t) => yaNoEsDeEsta(t)} />
+                <PreguntaDeQuien invoiceId={fac.id} q={deQuien.datos ?? null} quien={userName ?? null}
+                  sociedades={empresas.map((e) => ({ id: e.id, nombre: e.nombre }))} actual={fac.company_id ?? null}
+                  alContestar={(t) => { setAviso({ tono: 'ok', texto: t }); setVuelta((v) => v + 1) }} alPasar={(t) => yaNoEsDeEsta(t)} />
+              </div>
+            )}
             {confirmarDoc?.de === invoiceId && (
               <div data-prueba="confirmar-documento"><Duda fuerte="Confirma." texto={<>{docAccion?.que === 'cambiar_contabilizada' ? docAccion.confirmar : ''} El nuevo: «{confirmarDoc.file.name}». El asiento no cambia.</>}
                 principal={{ texto: 'Cambiarlo', hacer: () => void cambiarYa(confirmarDoc.file) }}
@@ -1682,10 +1710,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 )}
 
                 {/* ── Visualización del asiento (17b): recuadro rojo hasta abajo; la cabecera fija y las líneas que se desplazan ── */}
-                {(piel ? (
+                {(piel ? (<>
+                  {/* Si cuadra o qué falta: a la vista lo dice el pie del asiento; esto, para el lector de pantalla (como en la expedida). */}
+                  <span className="kr-oculto" data-prueba="cuadra" title={porqueSinPropuesta ?? undefined}>
+                    {modo === 'contabilizada' ? etiquetaValidado(fac?.asiento?.numero ?? null) : etiqueta.texto}
+                  </span>
                   <AsientoQueSeGenera grupos={gruposPiel} nota={porqueSinPropuesta} vivo={modo === 'escribir' || enModificar} aviso={enModificar ? 'Modificándola: el mismo asiento' : undefined} fecha={fechaCorta(otrosL?.fechaContable ?? b.fecha)}
                     editar={editarPiel} />
-                ) : (<>
+                </>) : (<>
                   <h2 className="kr-hd" data-pieza="bloque" data-prueba="titulo-visual"><span>Visualización del asiento</span></h2>
                   <div className="kf-asiento kr-visual-marco" aria-label="El asiento que sale">
                     <div className="kr-visual-cabeza">

@@ -54,6 +54,8 @@
 .kf-erp10 .kf-enlace { padding: 0; background: none; border: 0; color: var(--k-azul, #0b5281); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .kf-erp10-texto { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .kf-erp10-otra { flex-shrink: 0; font-size: 12px; }
+/* En las fichas del menú nuevo, una franja fina de lado a lado debajo de la barra. */
+.kf-franja-erp10 { flex-shrink: 0; display: flex; min-width: 0; padding: 3px 12px; border-bottom: 1px solid var(--pl-linea-suave, #e3e8ed); font-family: var(--pl-letra); }
 .kf-estado-punto { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
 .kf-estado[data-tono='ambar'] .kf-estado-punto { background: var(--k-mira); }
 .kf-estado[data-tono='gris'] .kf-estado-punto { background: var(--k-apoyo); }

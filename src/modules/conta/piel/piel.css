@@ -367,7 +367,8 @@
 .pl-recuadro-nombre { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; }
 .pl-recuadro-nombre h2 { margin: 0; padding-top: 16px; font-size: 10.5px; font-weight: 600; letter-spacing: .04em; line-height: 1.2; text-transform: uppercase; text-align: right; color: var(--pl-gris-claro, #8A95A3); }
 .pl-recuadro-filas { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.pl-fila { display: grid; gap: 8px; align-items: end; min-width: 0; }
+.pl-fila { display: grid; grid-template-columns: var(--pl-col); gap: 8px; align-items: end; min-width: 0; }
+@container ficha-piel (max-width: 980px) { .pl-fila { grid-template-columns: var(--pl-col-estrecha); column-gap: 6px; } }
 
 /* 3e · Pastillas y estados. */
 .pl-pastilla { display: inline-flex; align-items: center; padding: 1px 7px; border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 999px; font-size: 11.5px; font-weight: 500; color: var(--pl-gris, #5F6B7A); white-space: nowrap; }
@@ -404,6 +405,10 @@
 .pl-rejilla-vacia { padding: 30px !important; text-align: center; color: var(--pl-gris, #5F6B7A); }
 .pl-corta, .pl-corta > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pl-corta > b, .pl-corta > span { display: block; }
+/* Un texto largo con su botón: se acorta el texto (entero, al pasar el ratón) y el botón se ve siempre. */
+.pl-corta > .pl-con-boton { display: flex; align-items: center; gap: 8px; }
+.pl-con-boton > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pl-con-boton > button { flex: none; }
 .pl-sub { display: block; font-family: var(--pl-mono, ui-monospace, monospace); font-size: 11px; color: var(--pl-gris, #5F6B7A); }
 .pl-raya { color: #B0B7C3; }
 

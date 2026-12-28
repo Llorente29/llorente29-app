@@ -10,7 +10,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { abierta, NUCLEO, GESTORIA } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/bp1'
@@ -23,9 +23,9 @@ test('la barra partida de la recibida nueva: la acción con los datos y lo del d
   await page.setViewportSize({ width: 1366, height: 768 })
   await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
   await page.goto('/conta/documentos/nueva?aspecto=nuevo', { timeout: 30_000 })
 
@@ -51,9 +51,10 @@ test('la barra partida de la recibida nueva: la acción con los datos y lo del d
   const asa = await caja(barra(page).locator('.pl-bp-asa'))
   await page.mouse.move((asa.izq + asa.der) / 2, (asa.arriba + asa.abajo) / 2)
   await page.mouse.down()
-  await page.mouse.move((asa.izq + asa.der) / 2 - 80, (asa.arriba + asa.abajo) / 2, { steps: 5 })
+  // Hacia la derecha: a 1366 la ficha ya está en su ancho mínimo, y el documento no puede crecer.
+  await page.mouse.move((asa.izq + asa.der) / 2 + 80, (asa.arriba + asa.abajo) / 2, { steps: 5 })
   await page.mouse.up()
-  await expect.poll(async () => (await caja(barra(page).locator('.pl-bp-der'))).izq, 'el documento, más ancho').toBeLessThan(doc.izq - 40)
+  await expect.poll(async () => (await caja(barra(page).locator('.pl-bp-der'))).izq, 'el documento, más estrecho').toBeGreaterThan(doc.izq + 40)
   const despues = [await caja(barra(page).locator('.pl-bp-der')), await caja(page.locator('.kf-panel:visible').first())]
   expect(Math.abs(despues[0].izq - despues[1].izq)).toBeLessThanOrEqual(1)
 })

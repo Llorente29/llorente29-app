@@ -30,6 +30,7 @@
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, CUENTA_D, entrarComo } from '../sesion'
+import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/v02'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -170,7 +171,7 @@ test('Documentos de una empresa de hostelería: el mes, lo que no sé qué es, l
   const { llamadas } = await simular(page, { puerta: puertaHosteleria(), fuentes: fuentesHosteleria() })
   await page.goto('/conta/inicio/documentos')
   await expect(page.getByRole('heading', { level: 1, name: 'Documentos' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Inicio', 'Documentos'])
+  await estasEn(page, 'documentos', 'documentos')
   // Lo aprendido se pone al día solo, al abrir.
   await expect.poll(() => llamadas.some((x) => x.f === 'al_dia')).toBe(true)
 
@@ -268,7 +269,7 @@ test('Qué esperas cada mes: los grupos, las personas solo aquí, el local donde
   await page.getByRole('button', { name: /^Qué esperas cada mes/ }).click()
   await expect(page).toHaveURL(/\/conta\/inicio\/documentos\/que-esperas$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Qué esperas cada mes' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Inicio', 'Documentos', 'Qué esperas cada mes'])
+  await estasEn(page, 'documentos', 'esperas')
 
   await expect(page.getByRole('switch', { name: 'Avisarme cuando algo se retrase' })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByLabel('Días de margen')).toHaveValue('5')

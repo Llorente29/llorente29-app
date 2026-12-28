@@ -1,3 +1,6 @@
 # TIEMPOS3 · Lo que Revisar pregunta de cada factura, de una vez: sale lo mismo que de una en una. En ROLLBACK.
 supabase/migrations/20261226T1700_ek8c0r_recibidas_de_una_vez.sql
 supabase/staging/sql/20261226_ek8c0r_recibidas_de_una_vez_prueba.sql
+# 27/12 · A staging le falta la E5b2 (conta_parametros_efectivos), que producción tiene desde el 09/12: el run de main de la #1064
+# (48345010652) no pudo conectar con la base y nadie la repitió. Sin ella no salen los impuestos ni el alta de una empresa en las e2e.
+otra vez: supabase/migrations/20261216T1610_e5b2_valores_del_despacho.sql

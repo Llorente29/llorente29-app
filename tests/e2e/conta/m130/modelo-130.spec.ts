@@ -21,6 +21,8 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
+import { elMarco } from '../empresa'
+import { abrirArea, cerrarElMenu } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/m130'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -156,7 +158,7 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
   const casilla = (n: string) => m.getByLabel(`Casilla ${n}`, { exact: true })
   // El marco de Sumied (el de la pantalla aprobada): la prueba lo comprueba antes de medir; si no está, «marco equivocado».
   const marcoDeSumied = async (donde: string) => {
-    const cinta = page.getByRole('tablist', { name: 'La cinta' })
+    const cinta = elMarco(page)
     const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
     expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba; ¿la barra de Folvy?). No se mide el 130.`).toBe(true)
     await expect(m, `marco equivocado en ${donde}: el 130 no está dentro de la ventana de Sumied`).toBeVisible({ timeout: 40_000 })
@@ -170,8 +172,9 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
 
   // 1 · El 3T presentado: las cifras de la maqueta, DECLARADA, y el gasto que llegó después del 2T cuenta en el 3T.
   await abrir(3)
-  // En la cinta: Obligaciones › Modelos › «Modelo 130» (Pagos fraccionados), con el 131 apagado.
-  await expect(page.getByRole('tab', { name: 'Modelos' })).toBeVisible()
+  // En el menú: Impuestos › «IRPF · 130».
+  await expect((await abrirArea(page, 'impuestos')).locator('[data-prueba="menu-ir-m130"]')).toContainText('130')
+  await cerrarElMenu(page)
   await expect(casilla('01')).toHaveText('29.223,12')
   await expect(casilla('02')).toHaveText('7.303,37')
   await expect(casilla('05')).toHaveText('561,06')

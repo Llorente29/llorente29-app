@@ -210,6 +210,11 @@ verify_jwt = true
 [functions.conta-erp10-laboral]
 verify_jwt = true
 
+# (27/12) conta-nomina-calcular · NOM2c. Calcula en borrador las nóminas de una empresa en un mes, de prueba; con la sesión de quien
+# pulsa (Laboral, modificar, en esa empresa). Nada la llama sola.
+[functions.conta-nomina-calcular]
+verify_jwt = true
+
 # (30/11) conta-cp-buscar · R23h. El código postal que falta, en el callejero de CartoCiudad (IGN), como propuesta.
 # Con la sesión de quien pulsa (administrador o encargado).
 [functions.conta-cp-buscar]
@@ -735,4 +740,9 @@ verify_jwt = false
 # ALTA (26/12) conta-identificacion · El enlace con el que un cliente nuevo dice quién es y sube su documento (Ley 10/2010). No tiene cuenta: la
 # función comprueba en cada petición la llave del enlace, que se cierra al enviarlo. No manda nada a nadie.
 [functions.conta-identificacion]
+verify_jwt = false
+
+# PED1 (27/12) conta-banco-respuestas · Lo que contesta un cliente a «Pedir la factura»: sus PDF y fotos, a Facturas recibidas. Lo despierta la base con
+# x-cron-secret, que se comprueba dentro. No manda nada a nadie.
+[functions.conta-banco-respuestas]
 verify_jwt = false

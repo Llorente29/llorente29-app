@@ -14,6 +14,7 @@ import { resolve } from 'node:path'
 import { CARRIL, entrarComo, type Sesion } from '../sesion'
 import { cifInventado, rest } from '../api'
 import { NUCLEO, abierta } from '../k02/comun'
+import { irPorElMenu } from '../menuNuevo'
 
 test.skip(CARRIL === null, 'Crea una empresa en la cuenta del núcleo: necesita su carril.')
 
@@ -48,17 +49,12 @@ function vigilar(page: Page): string[] {
 }
 
 /**
- * Por el menú, hasta Ventas del día: Facturación › Ventas › Ventas del día. Desde el K13 (17b), los botones de la cinta
- * se ven siempre, también a 1366 × 768.
+ * Por el menú, hasta Ventas del día: Facturas › Ventas del día.
  */
 async function irAVentasDelDia(page: Page, empresa: string) {
   await page.addInitScript(([clave, valor]) => { window.localStorage.setItem(clave, valor) }, [`folvy.conta.empresa.${NUCLEO.id}`, empresa] as const)
   await page.goto('/conta', { waitUntil: 'load' })
-  await page.getByRole('navigation', { name: 'Módulos' }).getByRole('button', { name: 'Facturación' }).click({ timeout: 40_000 })
-  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Ventas' }).click()
-  const boton = page.locator('[data-boton="ventasDia"]')
-  await expect(boton).toBeVisible({ timeout: 30_000 })
-  await boton.click()
+  await irPorElMenu(page, 'facturas', 'ventasDia')
   await expect(page).toHaveURL(/\/conta\/ventas\/cierres/)
   await abierta(page, 'Ventas del día')
 }

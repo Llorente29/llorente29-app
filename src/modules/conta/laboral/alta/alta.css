@@ -1,0 +1,62 @@
+/* «Dar de alta» (ASP4): las tarjetas, casillas y botones son los de Sumied; aquí solo su rejilla y lo suyo. Lo de la foto lo usa también la ficha. */
+.s-alta { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.s-alta p { margin: 0; }
+.s-alta .alta-columnas { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+.s-alta .alta-columna { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.s-alta .s-tarjeta { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
+.s-alta .alta-rejilla { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--s-3); align-items: start; }
+.s-alta .alta-c2 { grid-column: span 2; } .s-alta .alta-c3 { grid-column: span 3; } .s-alta .alta-c4 { grid-column: span 4; }
+.s-alta .alta-c5 { grid-column: span 5; } .s-alta .alta-c6 { grid-column: span 6; } .s-alta .alta-c9 { grid-column: span 9; } .s-alta .alta-c12 { grid-column: span 12; }
+.s-alta [class^='alta-c'] > .s-campo, .s-alta .alta-rejilla .s-control { width: 100%; min-width: 0; }
+.s-alta [data-marca='obligado'] .s-control, .s-alta [data-marca='obligado'] .alta-opciones label { border-color: var(--s-falta); background: var(--s-falta-fondo); }
+.s-alta [data-marca='propuesto'] .s-control { border-color: var(--s-propuesto-borde); background: var(--s-propuesto); }
+.s-alta .alta-leyenda { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); color: var(--s-apoyo); }
+.s-alta .alta-leyenda span { width: 1rem; height: 0.75rem; border: 1px solid var(--s-propuesto-borde); background: var(--s-propuesto); }
+.s-alta .alta-leyenda span[data-marca='obligado'] { margin-left: var(--s-3); border-color: var(--s-falta); background: var(--s-falta-fondo); }
+.s-alta .alta-opciones { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.s-alta .alta-opciones legend { padding: 0; margin-bottom: var(--s-1); }
+.s-alta .alta-opciones label, .s-alta .alta-casilla { display: flex; align-items: center; gap: var(--s-2); min-height: var(--s-alto-control); cursor: pointer; }
+.s-alta .alta-opciones label { padding: 0 var(--s-3); border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); }
+.s-alta .alta-casilla { align-self: end; }
+.s-alta .alta-avisos { display: flex; flex-direction: column; gap: var(--s-3); scroll-margin-top: 5rem; }
+.s-alta .alta-avisos:empty { display: none; }
+.s-alta .alta-acciones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.s-alta .alta-ya { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3); border-radius: var(--s-radio-bloque); background: var(--s-duda-fondo); }
+.s-alta .alta-ya span { flex: 1; min-width: 12rem; }
+
+.s-alta .alta-mas { border-top: 1px solid var(--s-borde-decorativo); padding-top: var(--s-2); }
+.s-alta .alta-mas summary { cursor: pointer; min-height: var(--s-tactil); }
+.s-alta .alta-mas summary small { display: block; color: var(--s-apoyo); }
+.s-alta .alta-mas-dentro { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); padding: var(--s-2) 0; }
+.s-alta .alta-mas-dentro > * { max-width: 100%; }
+.s-alta .alta-g2, .s-alta .alta-g3, .s-alta .alta-familiar { display: grid; width: 100%; gap: var(--s-3); align-items: start; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.s-alta .alta-familiar { padding-bottom: var(--s-3); border-bottom: 1px solid var(--s-borde-decorativo); }
+.s-alta .alta-horario { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); width: 100%; }
+.s-alta .alta-horario-dia { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-5); width: 100%; padding-bottom: var(--s-2); border-bottom: 1px solid var(--s-borde-decorativo); }
+.s-alta .alta-horario-dia b { width: 9rem; }
+.s-alta .alta-horario-dia span { display: flex; align-items: center; gap: var(--s-2); }
+.s-alta .alta-horario .s-control { width: 7rem; }
+.s-alta .alta-conceptos { display: flex; flex-direction: column; gap: var(--s-1); width: 100%; margin: 0; padding: 0; list-style: none; }
+.s-alta .alta-conceptos li { display: grid; grid-template-columns: 3.5rem minmax(0, 1fr) auto; gap: var(--s-2); }
+.s-alta .alta-conceptos li span { color: var(--s-apoyo); }
+.s-alta .alta-conceptos li em { font-style: normal; text-align: right; }
+
+.s-alta .alta-cifra { color: var(--s-apoyo); }
+.s-alta .alta-cifra b { color: var(--s-tinta); font-size: var(--c360-t-l, 1.375rem); }
+.s-alta .alta-tramites, .s-alta .alta-guardara { list-style: none; margin: 0; padding: 0; }
+.s-alta .alta-tramites li { display: flex; flex-direction: column; padding: var(--s-2) 0; border-bottom: 1px solid var(--s-borde-decorativo); }
+.s-alta .alta-tramites span { color: var(--s-apoyo); }
+.s-alta .alta-guardara > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s-3); padding: var(--s-1) 0; }
+.s-alta .alta-guardara dt { color: var(--s-apoyo); }
+.s-alta .alta-guardara dd { margin: 0; }
+.s-alta .alta-falta-lista { margin: 0; padding-left: var(--s-4); display: flex; flex-direction: column; gap: var(--s-1); }
+
+/* La foto (también en la ficha). */
+.s-alta .alta-foto, .s-ficha .alta-foto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
+.s-alta .alta-foto img, .s-alta .alta-foto > span, .s-ficha .alta-foto img { width: 3.5rem; height: 3.5rem; border-radius: 50%; object-fit: cover; }
+.s-alta .alta-foto > span { display: grid; place-items: center; background: var(--s-neutro-fondo); color: var(--s-apoyo); }
+.s-alta .alta-foto-boton, .s-ficha .alta-foto-boton { position: relative; cursor: pointer; }
+.s-alta .alta-foto-boton input, .s-ficha .alta-foto-boton input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+@media (max-width: 70rem) { .s-alta .alta-columnas { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 40rem) { .s-alta .alta-rejilla > * { grid-column: span 12; } .s-alta .alta-rejilla > .alta-c2, .s-alta .alta-rejilla > .alta-c3 { grid-column: span 6; } }

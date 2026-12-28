@@ -23,6 +23,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { CARRIL, CUENTA_A, CUENTA_D, entrarComo } from '../sesion'
+import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/v01'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -48,7 +49,7 @@ test('la lista: cifras, pestañas, columnas y la dirección de antes', async ({ 
   await page.goto('/conta/facturacion/emitidas?ver=todas')
   await expect(page).toHaveURL(/\/conta\/ventas\/facturas\?ver=todas$/, { timeout: 30_000 })
   await expect(page.getByRole('heading', { level: 1, name: 'Facturas' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Ventas', 'Facturas'])
+  await estasEn(page, 'facturas', 'emitidas')
   for (const c of ['Por cobrar', 'Vencido', 'Cobrado en el mes', 'Borradores']) await expect(page.locator('.s-bandeja-cifra-etiqueta', { hasText: c })).toBeVisible()
   const pestanas = page.getByRole('tablist', { name: 'Estado de las facturas' })
   for (const p of ['Todas', 'Borradores', 'Por cobrar', 'Vencidas', 'Cobradas', 'Anuladas']) await expect(pestanas.getByRole('tab', { name: new RegExp(`^${p}`) })).toBeVisible()
@@ -58,9 +59,8 @@ test('la lista: cifras, pestañas, columnas y la dirección de antes', async ({ 
     await expect(cabeza.filter({ hasText: /^Número/ })).toBeVisible()
     await expect(cabeza.filter({ hasText: /^Cliente/ })).toBeVisible()
     await expect(cabeza.filter({ hasText: /^Total/ })).toBeVisible()
-    // La regla de anchos (N5, también en Ventas): a 1366 la barra se pliega sola y nada se sale de lado.
+    // A 1366, nada se sale de lado.
     await page.setViewportSize({ width: 1366, height: 900 })
-    await expect(page.getByRole('navigation', { name: 'Menú de contabilidad' })).toHaveAttribute('data-desplegada', 'no', { timeout: 10_000 })
     const sale = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(sale, 'la página no se desplaza de lado a 1366').toBeLessThanOrEqual(1)
     await page.setViewportSize({ width: 1920, height: 1080 })
@@ -71,7 +71,6 @@ test('la lista: cifras, pestañas, columnas y la dirección de antes', async ({ 
 
 test('nueva a mano: cliente nuevo, líneas, guardar; emitir, cobrar y corregir', async ({ page }) => {
   test.skip(CARRIL === null, 'Escribe facturas y clientes: solo en un carril, que se borra entero al acabar.')
-  test.skip(lado(page) === 'movil', 'Escribe en la base: en un tamaño; en el móvil se mira sin escribir.')
   test.setTimeout(180_000)
   const errores = vigilar(page)
   // En D (sin hostelería), no en A: la rectificativa que se emite aquí cae en el
@@ -185,7 +184,6 @@ test('nueva a mano: cliente nuevo, líneas, guardar; emitir, cobrar y corregir',
 
 test('un borrador se borra, sin dejar hueco', async ({ page }) => {
   test.skip(CARRIL === null, 'Escribe: solo en un carril.')
-  test.skip(lado(page) === 'movil', 'Escribe en la base: en un tamaño.')
   const errores = vigilar(page)
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/ventas/facturas/nueva')

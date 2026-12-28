@@ -1,0 +1,3 @@
+# NOM1b · Laboral · conceptos de la nómina y sus fórmulas. Desde la rama, solo en ROLLBACK. Su prueba pasa también con la migración ya puesta.
+supabase/migrations/20261227T1300_sywlkz_nom1b_conceptos.sql
+supabase/staging/sql/20261227_sywlkz_nom1b_prueba.sql

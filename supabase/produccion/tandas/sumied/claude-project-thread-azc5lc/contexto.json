@@ -1,14 +1,14 @@
 {
- "_que": "CN6 · el cuadre nocturno con las ventas del TPV. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T08:30Z",
+ "_que": "CN6 · el cuadre nocturno: el día del TPV repartido y las autoliquidadas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-27T04:20Z",
  "tanda": {
-  "supabase/migrations/20261226T1100_azc5lc_cn6_ventas_del_tpv.sql": "fda0c48003b94fa235cd63db1d02ab22"
+  "supabase/migrations/20261227T0520_azc5lc_cn6_dia_repartido_e_isp.sql": "bc50f85b363aa04e6f5e7a1e532d3cf6"
  },
  "contexto": {
   "tablas": [],
   "funciones": [
    "public.conta_erp10_cuadre_sociedad_asientos(uuid,date,date)",
-   "public.conta_erp10_cuadre_sociedad_emitidas(uuid,date,date)"
+   "public.conta_erp10_cuadre_sociedad_recibidas(uuid,date,date)"
   ],
   "filas": {},
   "otras": {},

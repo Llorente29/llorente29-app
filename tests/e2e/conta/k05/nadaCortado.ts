@@ -19,7 +19,7 @@ export async function loQueSeCorta(page: Page, ficha: string): Promise<string[]>
     for (const el of raiz.querySelectorAll<HTMLElement>(sel)) {
       if (el.offsetParent === null) continue
       // E3 (#990): lo que va escondido a propósito para el lector de pantalla (.kr-oculto, 1 × 1 px) no se ve: no se corta.
-      if (el.closest('.kr-oculto')) continue
+      if (el.closest('.kr-oculto, .pl-exp-oculto')) continue
       let corta = el.scrollWidth > el.clientWidth + 1
       // K06 · Un nombre de cuenta (textarea) puede ir en dos líneas: se corta si no le caben (más alto que su caja).
       if (el instanceof HTMLTextAreaElement) corta = corta || el.scrollHeight > el.clientHeight + 1
@@ -36,7 +36,9 @@ export async function loQueSeCorta(page: Page, ficha: string): Promise<string[]>
       }
       // K11b · En la recibida como ERP10 (.kr), lo cortado vale si su `title` lo dice entero (al pasar el ratón): la
       // maqueta aprobada corta los nombres largos («VENTAS DE MERCADE», nucleo_18b), como ERP10. Fuera de ella, como siempre.
-      if (corta && el.closest('.kr')) {
+      // En la expedida, lo que no cabe se lee entero al pasar el ratón (piel/tituloSiSeCorta.ts): se pasa, y se mira.
+      if (corta && el.closest('.pl-exp-ficha')) el.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))
+      if (corta && el.closest('.kr, .pl-exp-ficha')) {
         const visto = el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement
           ? (el instanceof HTMLSelectElement ? el.selectedOptions[0]?.text ?? '' : el.value || (el as HTMLInputElement).placeholder) : el.textContent ?? ''
         const titulo = el.getAttribute('title') ?? el.closest('[title]')?.getAttribute('title') ?? ''
@@ -48,5 +50,15 @@ export async function loQueSeCorta(page: Page, ficha: string): Promise<string[]>
       }
     }
     return l
+  })
+}
+
+/** Las casillas de la ficha que se pisan entre sí («total x cuota»). Con el menú a la izquierda la ficha es más estrecha. */
+export async function loQueSePisa(page: Page, raiz: string): Promise<string[]> {
+  return page.locator(raiz).first().evaluate((r) => {
+    const c = [...r.querySelectorAll<HTMLElement>('.kr-lienzo .kr-c')].filter((e) => e.offsetWidth > 0)
+      .map((e) => ({ sitio: e.dataset.sitio ?? '', b: e.getBoundingClientRect() }))
+    return c.flatMap((x, i) => c.slice(i + 1).filter((y) => x.b.left < y.b.right - 1 && y.b.left < x.b.right - 1 && x.b.top < y.b.bottom - 1 && y.b.top < x.b.bottom - 1)
+      .map((y) => `${x.sitio} x ${y.sitio}`))
   })
 }

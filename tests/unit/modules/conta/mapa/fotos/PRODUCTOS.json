@@ -348,6 +348,25 @@
   "grupo": "personas",
   "pestanas": [
    {
+    "id": "empresas",
+    "etiqueta": "Todas las empresas",
+    "icono": "empresa",
+    "ruta": "laboral/empresas",
+    "prefijos": [
+     "laboral/empresas"
+    ],
+    "solo": "asesoria"
+   },
+   {
+    "id": "vencimientos",
+    "etiqueta": "Vencimientos",
+    "icono": "fecha",
+    "ruta": "laboral/vencimientos",
+    "prefijos": [
+     "laboral/vencimientos"
+    ]
+   },
+   {
     "id": "equipo",
     "etiqueta": "Equipo",
     "icono": "usuarios",
@@ -355,6 +374,16 @@
     "prefijos": [
      "laboral"
     ]
+   },
+   {
+    "id": "alta",
+    "etiqueta": "Dar de alta",
+    "icono": "nuevo",
+    "ruta": "laboral/alta",
+    "prefijos": [
+     "laboral/alta"
+    ],
+    "bloque": "Personas"
    },
    {
     "id": "ahora",
@@ -535,6 +564,16 @@
     "bloque": "Personas"
    },
    {
+    "id": "convenios",
+    "etiqueta": "Convenios",
+    "icono": "documento",
+    "ruta": "laboral/convenios",
+    "prefijos": [
+     "laboral/convenios"
+    ],
+    "bloque": "Personas"
+   },
+   {
     "id": "importar",
     "etiqueta": "Importar historial",
     "icono": "importar",
@@ -553,7 +592,7 @@
      "laboral/llega/contrato"
     ],
     "bloque": "Llega pronto",
-    "llega": "Llega en noviembre"
+    "llega": "En preparación"
    },
    {
     "id": "nominasSumied",
@@ -564,7 +603,7 @@
      "laboral/llega/nominasSumied"
     ],
     "bloque": "Llega pronto",
-    "llega": "Llega en enero"
+    "llega": "En preparación"
    },
    {
     "id": "seguros",
@@ -575,7 +614,7 @@
      "laboral/llega/seguros"
     ],
     "bloque": "Llega pronto",
-    "llega": "Llega en febrero"
+    "llega": "En preparación"
    },
    {
     "id": "sepe",
@@ -586,7 +625,7 @@
      "laboral/llega/sepe"
     ],
     "bloque": "Llega pronto",
-    "llega": "Llega en febrero"
+    "llega": "En preparación"
    }
   ]
  },

@@ -230,7 +230,7 @@ export default function Modelo130Page() {
   )
 
   return (
-    <div className="au au-in" data-prueba="modelo-130">
+    <div className="au au-in" data-llena="si" data-prueba="modelo-130">
       <section className="au-ventana" aria-label="Modelo 130" style={{ border: 0, borderRadius: 0 }}>
         <header className="au-cab au-in-cab">
           <h1>Modelo 130</h1>

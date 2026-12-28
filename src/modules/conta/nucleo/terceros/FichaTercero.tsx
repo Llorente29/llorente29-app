@@ -344,6 +344,7 @@ export function FichaTercero({ tipo, id: idRuta }: { tipo: TipoTercero; id: stri
           extra={<>
             <button type="button" className="kp-barra-texto" disabled={!sub} onClick={() => setPestana('Movimientos')}>Movimientos <span className="ft-hoja-mayor" aria-hidden="true" /></button>
             {prov && <button type="button" className="kp-barra-texto ft-barra-facturas" disabled={!id} onClick={() => id && pedirSalir(() => navegar(`${rutaDocumentos()}${rutaDocumentos().includes('?') ? '&' : '?'}prov=${encodeURIComponent(id)}`))}>Facturas <span className="kp-barra-hoja" aria-hidden="true" /></button>}
+            {id && <button type="button" className="kp-barra-texto" title="Contactos, documentos, historial, archivar y unir con otra ficha" data-prueba="ficha-completa" onClick={() => pedirSalir(() => navegar(`${rutaDe(id)}/${prov ? 'resumen' : 'ficha'}`))}>Ficha completa</button>}
           </>}
           aviso={<>
             {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto}>{aviso.texto}</span>}

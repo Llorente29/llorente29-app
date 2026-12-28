@@ -90,7 +90,7 @@ test.describe('B01·20 · El cargo que el banco anula', () => {
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
-      await page.goto(`/conta/bancos?banco=${NORTE}&mes=2026-10`)
+      await page.goto(`/conta/bancos/movimientos?banco=${NORTE}&mes=2026-10`)
       await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
 
       // Antes: el aviso, con sus palabras y sus dos cifras.

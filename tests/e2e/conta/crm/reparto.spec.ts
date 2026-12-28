@@ -7,6 +7,7 @@
 // Deja la captura en el artefacto del run (docs/conta/capturas/crm, sin commitear).
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { irPorElMenu } from '../menuNuevo'
 
 test('responsables de Bitrix24: la causa con cifras y recalcular con contenido', async ({ page }, info) => {
   test.setTimeout(90_000)
@@ -21,17 +22,10 @@ test('responsables de Bitrix24: la causa con cifras y recalcular con contenido',
 
   await expect(page.getByRole('heading', { name: 'Reparto y usuarios', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page).toHaveURL(/\/conta\/crm\/responsables-bitrix$/)
-  // También se llega desde el menú del CRM (en el grupo del despacho), con su nombre y el de Cobros.
-  const menu = page.getByRole('navigation', { name: /^Menú del? / })
-  // En ordenador el menú va plegado, y el tema solo se ve con él abierto.
-  const abrirMenu = page.getByRole('button', { name: 'Dejar el menú abierto' })
-  if (await abrirMenu.isVisible()) await abrirMenu.click()
-  await expect(menu.getByRole('link', { name: /Reparto y usuarios/ })).toHaveCount(1)
-  await expect(menu.getByRole('link', { name: /Embudos/ })).toHaveCount(1)
-  await menu.screenshot({ path: `docs/conta/capturas/crm/menu-claro-${info.project.name}.png` })
-  await page.getByRole('radio', { name: 'Oscuro' }).click()
-  await menu.screenshot({ path: `docs/conta/capturas/crm/menu-oscuro-${info.project.name}.png` })
-  await page.getByRole('radio', { name: 'Claro' }).click()
+  // También se llega desde el menú: Nexo › Reparto y usuarios.
+  await page.goto('/conta/crm/copia-bitrix')
+  await irPorElMenu(page, 'crm', 'repartoBitrix')
+  await expect(page).toHaveURL(/\/conta\/crm\/responsables-bitrix$/)
   const causa = page.locator('[data-prueba="reparto-causa"]')
   await expect(causa).toHaveText(/(no traen responsable|tienen usuario en Sumied|no tienen usuario en Sumied: [\d.]+ fichas y [\d.]+ propuestas)/)
   await expect(page.getByText('Tareas abiertas sin responsable', { exact: true }).first()).toBeVisible()

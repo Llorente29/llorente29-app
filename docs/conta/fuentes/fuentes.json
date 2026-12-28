@@ -414,6 +414,108 @@
       "tipo": "boe",
       "id": "BOE-A-2026-21254",
       "debeContener": "fiestas laborales para el año 2027"
+    },
+    {
+      "clave": "orden-cotizacion-2023",
+      "nombre": "Orden PCM/74/2023, cotización a la Seguridad Social en 2023 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2023-2472",
+      "debeContener": "cotización a la Seguridad Social"
+    },
+    {
+      "clave": "orden-cotizacion-2024",
+      "nombre": "Orden PJC/51/2024, cotización a la Seguridad Social en 2024 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2024-1691",
+      "debeContener": "cotización a la Seguridad Social"
+    },
+    {
+      "clave": "orden-cotizacion-2025",
+      "nombre": "Orden PJC/178/2025, cotización a la Seguridad Social en 2025 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2025-3780",
+      "debeContener": "cotización a la Seguridad Social"
+    },
+    {
+      "clave": "orden-cotizacion-2026",
+      "nombre": "Orden PJC/297/2026, cotización a la Seguridad Social en 2026 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2026-7296",
+      "debeContener": "cotización a la Seguridad Social"
+    },
+    {
+      "clave": "smi-2023",
+      "nombre": "Real Decreto 99/2023, salario mínimo de 2023 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2023-3982",
+      "debeContener": "salario mínimo interprofesional"
+    },
+    {
+      "clave": "smi-2024",
+      "nombre": "Real Decreto 145/2024, salario mínimo de 2024 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2024-2251",
+      "debeContener": "salario mínimo interprofesional"
+    },
+    {
+      "clave": "smi-2025",
+      "nombre": "Real Decreto 87/2025, salario mínimo de 2025 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2025-2576",
+      "debeContener": "salario mínimo interprofesional"
+    },
+    {
+      "clave": "smi-2026",
+      "nombre": "Real Decreto 126/2026, salario mínimo de 2026 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2026-3815",
+      "debeContener": "salario mínimo interprofesional"
+    },
+    {
+      "clave": "smi-2027",
+      "nombre": "Real Decreto 1013/2026, salario mínimo de 2027 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2026-24189",
+      "debeContener": "salario mínimo interprofesional"
+    },
+    {
+      "clave": "rdl-46-2026",
+      "nombre": "Real Decreto-ley 46/2026, equidad y solidaridad en 2027 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2026-26373",
+      "debeContener": "Seguridad Social"
+    },
+    {
+      "clave": "rdl-3-2026",
+      "nombre": "Real Decreto-ley 3/2026, tarifa de accidentes por CNAE-2025 (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2026-2548",
+      "debeContener": "Seguridad Social"
+    },
+    {
+      "clave": "rdl-2-2023",
+      "nombre": "Real Decreto-ley 2/2023: equidad y solidaridad, año a año (disposiciones transitorias 42ª y 43ª de la Ley General de la Seguridad Social) (NOM1a)",
+      "tipo": "boe",
+      "id": "BOE-A-2023-6967",
+      "debeContener": "Seguridad Social",
+      "tituloEmpiezaPor": "Real Decreto-ley 2/2023"
+    },
+    {
+      "clave": "convenio-hosteleria-madrid-2023-2025",
+      "nombre": "BOCM 82, de 6 de abril de 2024: convenio colectivo de hostelería y actividades turísticas de la Comunidad de Madrid (código 28002085011981)",
+      "tipo": "pdf",
+      "url": "https://www.bocm.es/boletin/CM_Orden_BOCM/2024/04/06/BOCM-20240406-2.PDF",
+      "debeContener": "28002085011981",
+      "nota": "NOM1c. Vigente hasta el 31/12/2025 y prorrogado: no hay otro publicado a 27/12/2026. El de hospedaje (BOCM 121, de 23/05/2026) es otro."
+    },
+    {
+      "clave": "convenio-mercancias-madrid-2025",
+      "nombre": "BOCM 171, de 19 de julio de 2025: convenio colectivo de transportes de mercancías por carretera y operadores de transporte de la Comunidad de Madrid (código 28004115011982)",
+      "tipo": "pdf",
+      "url": "https://www.bocm.es/boletin/CM_Orden_BOCM/2025/07/19/BOCM-20250719-3.PDF",
+      "ocr": true,
+      "debeContener": "28004115011982",
+      "nota": "NOM1c. Vigente hasta que otro lo sustituya (art. 2); la tabla sube sola cada 1 de enero. El de logística y paquetería (BOCM 280, de 21/11/2026) es otro."
     }
   ]
 }

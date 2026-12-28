@@ -20,7 +20,8 @@
 // frente, los de siempre. Las cuentas A y B son las mismas para todos; la C (la
 // que vive sin empresa) es una por frente, porque el alta borra todas las suyas.
 
-import type { Page } from '@playwright/test'
+import { test, type Page } from '@playwright/test'
+import { CON_EL_MENU_DE_ANTES } from './menuDeAntes'
 
 export const STAGING_URL = 'https://oseymswjlzplqoxrfjzi.supabase.co'
 export const CLAVE_STORAGE = 'sb-oseymswjlzplqoxrfjzi-auth-token'
@@ -124,12 +125,22 @@ export function anonKey(): string {
 export interface Sesion { access_token: string; refresh_token: string; expires_at: number; user: { id: string } }
 
 /**
- * 26/12 · Desde que el menú nuevo es el de todos, cada prueba dice con qué menú entra: de fábrica, el de antes, que es el
- * marco que miran las escritas hasta ese día; las del menú nuevo piden `{ menu: 'nuevo' }`. Va en el perfil tal como lo lee
- * la app (la sesión guardada), sin escribir nada en la base. Al retirar el marco de antes, esto se quita.
+ * 26/12 · Las pruebas entran con el menú nuevo, el de todos. Las que aún miran el marco de antes están en una sola lista,
+ * menuDeAntes.ts; quien pase `{ menu }` manda sobre ella. Va en el perfil tal como lo lee la app (la sesión guardada), sin
+ * escribir nada en la base. `E2E_MENU=nuevo` pasa todas con el nuevo, para ver cuáles se pueden quitar de la lista.
  */
 export type MenuDePrueba = 'nuevo' | 'antes'
-export async function pedirSesion(email: string, { menu = 'antes' }: { menu?: MenuDePrueba } = {}): Promise<Sesion> {
+
+/** El fichero de la prueba que corre, dentro de tests/e2e/conta/. */
+const fichero = (): string => test.info().file.replaceAll('\\', '/').split('/tests/e2e/conta/')[1] ?? ''
+
+function menuDeFabrica(): MenuDePrueba {
+  const pedido = process.env.E2E_MENU
+  if (pedido === 'nuevo' || pedido === 'antes') return pedido
+  return CON_EL_MENU_DE_ANTES.has(fichero()) ? 'antes' : 'nuevo'
+}
+
+export async function pedirSesion(email: string, { menu = menuDeFabrica() }: { menu?: MenuDePrueba } = {}): Promise<Sesion> {
   const clave = process.env.CLAVE_PRUEBAS
   if (!clave) throw new Error('Falta CLAVE_PRUEBAS (la genera el workflow)')
   const r = await fetch(`${STAGING_URL}/auth/v1/token?grant_type=password`, {
@@ -139,7 +150,9 @@ export async function pedirSesion(email: string, { menu = 'antes' }: { menu?: Me
   })
   if (!r.ok) throw new Error(`No se pudo entrar como ${email}: HTTP ${r.status}`)
   const s = await r.json() as Sesion & { user: { user_metadata?: Record<string, unknown> } }
-  return { ...s, user: { ...s.user, user_metadata: { ...(s.user.user_metadata ?? {}), sumied_menu: menu } } } as Sesion
+  // Nexo sale de fábrica en el menú de un despacho; las cuentas de prueba son empresas, así que las pruebas de Nexo lo encienden.
+  const deNexo = fichero().startsWith('crm/') ? { sumied_crm: 'encendido' } : {}
+  return { ...s, user: { ...s.user, user_metadata: { ...(s.user.user_metadata ?? {}), ...deNexo, sumied_menu: menu } } } as Sesion
 }
 
 /**
@@ -157,6 +170,12 @@ export async function entrarComo(page: Page, email: string, { aspecto, menu }: {
   await page.addInitScript(([clave, valor, elegido]) => {
     window.localStorage.setItem(clave, valor)
     if (elegido) window.localStorage.setItem('sumied.aspecto', elegido)
+    // La franja «NO ES PRODUCCIÓN» va encima del menú nuevo y le quita alto. En producción no está: fuera, para medir la pantalla como la ve la persona.
+    document.addEventListener('DOMContentLoaded', () => {
+      const estilo = document.createElement('style')
+      estilo.textContent = 'html:has(.m-marco) div[role="status"].bg-warning.sticky { display: none !important; }'
+      document.head.append(estilo)
+    })
   }, [CLAVE_STORAGE, JSON.stringify(guardada), aspecto ?? ''] as const)
   return s
 }

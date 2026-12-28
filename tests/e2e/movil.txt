@@ -16,3 +16,5 @@ tests/e2e/conta/renta/prerenta.spec.ts
 tests/e2e/conta/renta/anterior.spec.ts
 tests/e2e/conta/crm/carteras.spec.ts
 tests/e2e/conta/gre1/grupos.spec.ts
+tests/e2e/conta/nom2d
+tests/e2e/conta/asp1        # ASP1: menú de Laboral en el móvil

@@ -11,23 +11,19 @@
 import { test, expect, type Page } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
-
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
 const ficha = (page: Page) => page.locator('.k-zona[data-activa="si"] [data-prueba="ficha-emitida-nucleo"]')
 
 async function entrar(page: Page) {
-  await entrarComo(page, NUCLEO.email, ANTERIOR)
+  await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
 }
 
@@ -55,17 +51,17 @@ test('E2 · la expedida: ← → por la serie 1 y la lupa del Documento, «Local
   await expect(ficha(page), 'Esc en la Localización no deja la ficha').toBeVisible()
 
   // 2 · Las flechas, por la serie 1.
-  const atras = ficha(page).locator('.kp-barra [data-boton="anterior"]')
-  const adelante = ficha(page).locator('.kp-barra [data-boton="siguiente"]')
-  await expect(atras).toHaveAttribute('title', /(de|en) la serie 1\b/, { timeout: 30_000 })
-  await expect(adelante).toHaveAttribute('title', /(de|en) la serie 1\b/)
+  const atras = ficha(page).locator('[data-boton="anterior"]')
+  const adelante = ficha(page).locator('[data-boton="siguiente"]')
+  await expect(atras).toHaveAttribute('aria-label', /(de|en) la serie 1\b/, { timeout: 30_000 })
+  await expect(adelante).toHaveAttribute('aria-label', /(de|en) la serie 1\b/)
   if (await atras.isEnabled()) {
     // En la nueva, ← es el último de la serie: se abre en esta misma ventana, con su número.
     await atras.click()
     await expect(page).toHaveURL(/\/ventas\/facturas\/asiento\//, { timeout: 30_000 })
     await expect(ficha(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
     await expect(ficha(page).locator('[data-prueba="documento"]')).not.toHaveValue('', { timeout: 30_000 })
-    await expect(ficha(page).locator('.kp-barra [data-boton="siguiente"]')).toHaveAttribute('title', /(de|en) la serie 1\b/)
+    await expect(ficha(page).locator('[data-boton="siguiente"]')).toHaveAttribute('aria-label', /(de|en) la serie 1\b/)
   }
   expect(errores, 'errores de la página').toEqual([])
 })

@@ -174,7 +174,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
       expect(larga.pdf.paginas).toBe(5)
       expect(larga.pdf.factura.lineas).toHaveLength(34)
       await abrirFicha(page, larga.factura)
-      await expect(page.locator('[data-prueba="total"]')).toContainText('1.367,75')
+      await expect(page.locator('[data-prueba="total"]')).toHaveValue('1.367,75')
       await sinLineas(page)
       // Llegan las 34 (a la factura y a su lectura): la ficha de Sumied sigue igual.
       await lleganLasLineas(s, larga, larga.pdf)
@@ -182,7 +182,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
       expect(n.datos, 'la factura tiene sus 34 líneas (para Folvy)').toHaveLength(34)
       await page.reload()
       await abrirFicha(page, larga.factura)
-      await expect(page.locator('[data-prueba="total"]')).toContainText('1.367,75')
+      await expect(page.locator('[data-prueba="total"]')).toHaveValue('1.367,75')
       await sinLineas(page)
       if (ancho === 1366) expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), 'sin scroll horizontal').toBe(false)
       await capturar(page, `larga-sumied-${ancho}`)
@@ -190,7 +190,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
       // 2 · Sin Folvy (E10b): sus líneas quedan sin leer; la ficha de Sumied, igual.
       const sinFolvy = await llega(s, empresa, { albaranes: 20, lineas: 'ninguna', estado: lineasSinLeer({ esperadas: 34, paginas: 5, desde: new Date().toISOString() }) })
       await abrirFicha(page, sinFolvy.factura)
-      await expect(page.locator('[data-prueba="total"]')).toContainText('1.367,75')
+      await expect(page.locator('[data-prueba="total"]')).toHaveValue('1.367,75')
       await sinLineas(page)
     } catch (e) {
       await contarPantalla(page, `a ${ancho}`)

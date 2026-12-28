@@ -1,0 +1,7 @@
+# LAB3a · «Todas las empresas»: los trabajadores que constan en las cuotas. Rama claude/project-thread-469j0g (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/LAB3_especificacion.md.
+#
+#   0700  AÑADE la función de solo lectura lab_despacho_personas y la clasifica en la puerta (Laboral, ver).
+#         No escribe ni una cuota, ficha, usuario ni acceso.
+supabase/migrations/20261227T0700_469j0g_lab3a_despacho_personas.sql
+cuenta: scripts/conta/produccion/cuentas/lab3a-personas.sql

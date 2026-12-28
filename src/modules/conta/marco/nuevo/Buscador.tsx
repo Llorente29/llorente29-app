@@ -12,6 +12,7 @@
 // Regla 8: cada grupo dice si está buscando o si ha fallado, y una búsqueda
 // sin nada lo dice con lo que se ha buscado.
 
+import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import type { Contexto } from '@/modules/conta/esqueleto/productos'
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -91,7 +92,8 @@ export function Buscador({ cerrar, solo, conPregunta, ctx, pantallas }: {
   function abrir(r: Resultado | undefined) {
     if (!r) return
     if (r.tipo === 'pregunta') { setAviso(TEXTO_MUY_PRONTO); return }
-    if (r.ruta) { cerrar(); navegar(r.ruta) }
+    const { ruta } = r
+    if (ruta) { cerrar(); irse(() => navegar(ruta)) }
   }
 
   function tecla(e: KeyboardEvent<HTMLInputElement>) {

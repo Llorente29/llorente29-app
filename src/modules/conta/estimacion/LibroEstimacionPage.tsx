@@ -96,7 +96,7 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const numeros = (libro?.anotaciones ?? []).map((a) => (a.origen === 'amortizacion' || a.origen === 'personal' || a.origen === 'existencias' ? '—' : a.origen === 'otro' ? `O-${a.numero}` : a.parte ? `${a.parte.i === 1 ? ++k : k}/${a.parte.i}` : String(++k)))
 
   return (
-    <div className="au" data-prueba={`libro-${tipo}`}>
+    <div className="au" data-llena="si" data-prueba={`libro-${tipo}`}>
       <section className="au-ventana" aria-label={titulo}>
         <header className="au-cab au-libro-cab">
           <h1>{titulo}</h1>

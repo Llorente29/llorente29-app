@@ -11,7 +11,7 @@
 //   2. Una a nombre de alguien de fuera: «Es de: [sociedad ▾]» con la de ahora
 //      elegida, y los dos botones del IVA en hueco; se elige la otra, sale
 //      «Pasarla a …», y la confirmación sale ARRIBA (en el móvil, sin bajar).
-//   3. En Inicio, «Lo que he hecho yo desde ayer» dice cuántas ha pasado solas, y
+//   3. En Inicio (en el ordenador, el de la empresa), «Hecho solo desde ayer» dice cuántas ha pasado solas, y
 //      su enlace abre la lista con solo esas.
 //
 // Los datos los prepara en su carril e2e_e04_preparar (semilla E04, solo staging):
@@ -142,9 +142,9 @@ test.describe('E04 · la factura de otra sociedad del grupo se pasa sola', () =>
     const p = await preparar(s, page)
     try {
       await conEmpresa(page, p.cuenta, p.otra_empresa)
-      await page.goto('/conta/inicio', { timeout: 30_000 })
+      await page.goto(lado(page) === 'movil' ? '/conta/inicio' : '/conta/inicio/resumen', { timeout: 30_000 })
       const enlace = page.locator('[data-prueba="hecho-pasadas-solas"]')
-      await expect(enlace).toContainText(/pasadas? solas? a su sociedad/, { timeout: 30_000 })
+      await expect(enlace).toContainText(lado(page) === 'movil' ? /pasadas? solas? a su sociedad/ : /He pasado \d+ facturas? a esta empresa/, { timeout: 30_000 })
       await capturar(page, 'inicio-pasadas-solas')
       await enlace.click()
       await expect(page.locator('[data-prueba="solo-pasadas"]')).toContainText('pasado sola', { timeout: 30_000 })

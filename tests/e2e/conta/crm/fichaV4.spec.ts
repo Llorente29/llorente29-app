@@ -58,36 +58,15 @@ async function desdeLaLista(page: Page, nombre: string) {
   await expect(page.getByRole('heading', { name: nombre, level: 1 })).toBeVisible({ timeout: 30_000 })
 }
 
-test('ficha v4: menú replegable, medidas de abrir y de J/K, atajos que no saltan escribiendo', async ({ page }, info) => {
+test('ficha v4: medidas de abrir y de J/K, atajos que no saltan escribiendo', async ({ page }, info) => {
   test.skip(info.project.name !== 'ordenador', 'Es de ordenador: el móvil sale en las capturas')
   test.setTimeout(180_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
 
-  // ── El menú del CRM: plegado en 56 px; al pasar el ratón, 216 px por encima del contenido, sin moverlo ──
   await page.goto('/conta/crm/clientes')
   await expect(page.getByRole('tab', { name: /^Todos \d/ })).toBeVisible({ timeout: 30_000 })
-  await borrarMenuFijo(page)
-  const menu = page.getByRole('navigation', { name: /^Menú del? / })
-  const principal = page.locator('.crm-principal')
-  await expect(page.locator('.crm-marco')).toHaveAttribute('data-menu', 'carril')
-  expect(Math.round((await menu.boundingBox())!.width)).toBe(56)
-  const xAntes = (await principal.boundingBox())!.x
-  await menu.getByRole('link', { name: 'Clientes' }).hover()
-  await expect.poll(async () => Math.round((await menu.boundingBox())!.width)).toBe(216)
-  expect((await principal.boundingBox())!.x).toBe(xAntes)   // por encima: el contenido no se mueve
-  await expect(menu.getByRole('link', { name: 'Clientes' })).toHaveAttribute('title', 'Clientes')
-  await page.screenshot({ path: `${CAPTURAS}/menu-desplegado.png` })
-  await menu.getByRole('button', { name: 'Dejar el menú abierto' }).click()
-  await expect(page.locator('.crm-marco')).toHaveAttribute('data-menu', 'fijo')
-  await page.mouse.move(900, 500)
-  await page.reload()
-  await expect(page.locator('.crm-marco')).toHaveAttribute('data-menu', 'fijo', { timeout: 30_000 })   // recordado
-  expect(Math.round((await menu.boundingBox())!.width)).toBe(216)
-  await menu.getByRole('button', { name: 'Plegar el menú' }).click()
-  await expect(page.locator('.crm-marco')).toHaveAttribute('data-menu', 'carril')
-  await page.mouse.move(900, 500)
 
   // ── De la lista a la ficha (precargada al pasar el ratón), hasta la cabecera, «Necesita atención» y Actividad pintadas ──
   await desdeLaLista(page, LLENO_NOMBRE)
@@ -237,7 +216,7 @@ test('ficha v4: cifras, accesos, las tareas a 1366 y en tableta, copiar el NIF y
   const verDatos = regionDatos.getByRole('button', { name: /^Ver los \d+ datos$/ })
   if (await verDatos.count()) await verDatos.click()
   const telDatos = ((await regionDatos.getByRole('button', { name: /^600 / }).first().textContent()) ?? '').trim()
-  await expect(page.locator('header.f4-cab a.f4-acceso', { hasText: 'Llamar' })).toHaveAttribute('href', `tel:${telDatos}`)
+  await expect(page.locator('header.f4-cab a.f4-acceso', { hasText: 'Llamar' })).toHaveAttribute('href', `tel:+34${telDatos.replace(/\D/g, '')}`)
   await expect(page.locator('header.f4-cab .f4-acceso', { hasText: 'WhatsApp' })).toBeEnabled()
   await page.getByRole('tab', { name: /^Actividad/ }).first().click()
   await page.mouse.move(700, 450)

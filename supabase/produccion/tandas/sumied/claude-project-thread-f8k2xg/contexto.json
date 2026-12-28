@@ -1,0 +1,32 @@
+{
+ "_que": "ALT1c (base) · añade columnas nulas y 2 funciones internas, y reemplaza con la misma firma lab_alta_guardar y lab_poner_categoria. Medido en SOLO LECTURA el 27/12: 31 contratos, 31 condiciones, 19 personas, 0 modelos 145.",
+ "medido": "2026-12-27T09:30Z",
+ "tanda": {
+  "supabase/migrations/20261227T1600_f8k2xg_alt1c_datos_de_cegid.sql": "f8962dcca3fd26793fba71b84efd4708"
+ },
+ "contexto": {
+  "tablas": [
+   "public.lab_persona",
+   "public.lab_contrato",
+   "public.lab_contrato_condicion",
+   "public.lab_modelo_145"
+  ],
+  "funciones": [
+   "public.lab_alta_guardar(jsonb)",
+   "public.lab_poner_categoria(uuid,text,text)"
+  ],
+  "filas": {
+   "public.lab_persona": 19,
+   "public.lab_contrato": 31,
+   "public.lab_contrato_condicion": 31,
+   "public.lab_modelo_145": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

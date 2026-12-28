@@ -14,7 +14,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, enCarril, entrarComo, type Sesion } from '../sesion'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { elegirEmpresa, empresaAbierta, elMarco, conNombre } from '../empresa'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -52,10 +52,10 @@ async function vara(s: Sesion) {
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }
@@ -90,7 +90,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await page.getByRole('option', { name: /^62800000 · / }).click()
     // El local, con su lupa (K11b · 4): «Común» e Intro; apagada (sin locales), no se toca.
     const local = ficha(page).getByRole('textbox', { name: 'Local', exact: true })
-    if (await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
+    if (await local.isEditable({ timeout: 5_000 }).catch(() => false)) { await local.fill('Común'); await local.press('Enter') }
     await ficha(page).getByRole('checkbox', { name: 'Guardarla sin documento' }).check()
     await ficha(page).getByRole('textbox', { name: 'Por qué no tiene documento' }).fill('Prueba e2e X26: escrita a mano, sin documento')
     // Si aún está leyendo cómo se paga, la ficha lo dice y no guarda: se vuelve a pulsar (e2e 44957890884).
@@ -130,11 +130,15 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await ficha(page).locator('#kf-fecha').fill('22/10/2026')
     await ficha(page).locator('#kf-fecha').press('Tab')
     // El asiento de abajo, rehecho mientras se escribe: 242 al proveedor.
-    await expect(ficha(page).locator('[aria-label="El asiento que sale"]').first()).toContainText('242,00', { timeout: 30_000 })
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"]')).toContainText('242,00', { timeout: 30_000 })
     await page.screenshot({ path: `${DIR}/modificando-${ancho}.png` })
     await ficha(page).locator('[data-guardar-y-siguiente]').click()
     await expect(aviso(page)).toContainText(`Modificada: sigue siendo el asiento ${antes.series}/${antes.number}`, { timeout: 90_000 })
     await expect(franja(page)).toContainText(`Contabilizada · asiento ${antes.number}.`, { timeout: 30_000 })
+    // 27/12 · Pendiente de pagar: el ⊕ de «Otro pago» se deja pulsar con el ratón (la caja de los pagos lo tapaba).
+    await ficha(page).getByRole('button', { name: 'Otro pago' }).click({ timeout: 30_000 })
+    await expect(ficha(page).locator('#kr-pago-importe-nuevo')).toBeVisible({ timeout: 30_000 })
+    await page.keyboard.press('Escape')
 
     // El MISMO asiento (id, serie y número), con su fecha nueva, la cuenta nueva y el total nuevo; y su historial.
     const [despues] = await pedir<{ id: string; series: number; number: number; status: string; entry_date: string; journal_line: { debit: number; credit: number; company_account: { code: string } }[] }[]>(s,

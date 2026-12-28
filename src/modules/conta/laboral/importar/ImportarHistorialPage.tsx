@@ -26,6 +26,9 @@ import { huellaDelFichero, leerCabeceras } from './leerCabeceras'
 import { leerFilas, resumenFilas, type ResultadoFilas } from './leerFilas'
 import { cargarFilas, guardarCabeceras, leerLotes, type LoteImportacion, ponerEmpresaAlLote } from './importarService'
 import VolcadoTarjeta from './VolcadoTarjeta'
+import TraerListadoCegid from './TraerListadoCegid'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
 
 const ESTADO: Record<ComparacionHoja['estado'], { texto: string; tono: 'seguro' | 'duda' | 'falta' | 'neutro' }> = {
   igual: { texto: 'Como se esperaba', tono: 'seguro' },
@@ -39,6 +42,8 @@ const fechaYHora = (iso: string) => new Date(iso).toLocaleString('es-ES', { time
 
 export default function ImportarHistorialPage() {
   const { activeAccountId } = useApp()
+  const soy = useLeer(activeAccountId ? () => leerSoyAsesoria(activeAccountId) : null, `${activeAccountId}:traer-soy`)
+  const asesoria = soy.datos?.asesoria === true
   const { empresaId } = useProductoLaboral()
   const [fichero, setFichero] = useState<File | null>(null)
   const [leyendo, setLeyendo] = useState(false)
@@ -99,8 +104,10 @@ export default function ImportarHistorialPage() {
     }
   }
 
-  return (
-    <div className="s-pagina" data-prueba="laboral-importar">
+  const paquete = (
+    <details className="lab-traer-paquete" data-prueba="traer-modo-paquete">
+      <summary><b>El paquete de nueve hojas</b><small>Cargar el historial de personal entero, leer sus cabeceras y ver los lotes ya leídos</small></summary>
+      <div className="s-pagina">
       <Tarjeta titulo="Importar el historial de personal"
         apoyo="Del paquete de Cegid (lab_paquete_personal.xlsx), en dos pasos. Primero se leen solo las cabeceras de cada hoja, para comprobar que el fichero es el que se espera. Después, si lo es, se cargan sus filas en Sumied tal cual, para pasarlas a las fichas. El fichero se lee en este navegador y no se guarda; las filas, con sus datos personales, solo las ve el administrador de la cuenta." />
 
@@ -168,6 +175,9 @@ export default function ImportarHistorialPage() {
           </ul>
         )}
       </Tarjeta>
-    </div>
+      </div>
+    </details>
   )
+
+  return <TraerListadoCegid asesoria={asesoria} otroOrigen={paquete} />
 }

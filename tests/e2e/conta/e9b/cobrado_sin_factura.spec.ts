@@ -14,6 +14,7 @@ import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { simular } from './siembra'
 import { encender } from '../d5/comun'
+import { elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/e9b'
 const json = (r: Route, cuerpo: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(cuerpo) })
@@ -44,7 +45,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await encender(page, ['conta_nucleo'])
 
     await page.goto(`/conta/ventas/recibos-y-cobros?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
-    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 40_000 })
+    await expect(elMarco(page)).toBeVisible({ timeout: 40_000 })
     const pantalla = page.locator('[data-pantalla="recibos-y-cobros"]')
     await expect(pantalla).toHaveAttribute('data-cargada', 'si', { timeout: 40_000 })
 

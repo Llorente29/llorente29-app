@@ -22,7 +22,7 @@ export default function GruposEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const r = useLeer(() => leerGrupos(tipo), `grupos:${tipo}`)
   const titulo = tipo === 'ingresos' ? 'Grupos de ingresos' : 'Grupos de gastos'
   return (
-    <div className="au" data-prueba={`grupos-${tipo}`}>
+    <div className="au" data-llena="si" data-prueba={`grupos-${tipo}`}>
       <section className="au-ventana" aria-label={titulo}>
         <header className="au-cab">
           <h1>{titulo}</h1>

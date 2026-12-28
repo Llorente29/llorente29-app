@@ -1,0 +1,6 @@
+# LAB9a · pantalla. Rama claude/project-thread-89lti0 (27/12/2026). La base (1500) ya está aplicada (#1857).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1700  Cambia solo la función de lectura lab_vencimientos: dice además el centro de cada contrato. No toca tablas ni datos.
+supabase/migrations/20261227T1700_fv_lab9a_centro.sql
+cuenta: scripts/conta/produccion/cuentas/lab9a-vencimientos.sql

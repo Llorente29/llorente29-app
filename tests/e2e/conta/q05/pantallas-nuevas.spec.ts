@@ -15,6 +15,7 @@
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, correoDePrueba, entrarComo, pedirSesion } from '../sesion'
+import { elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/q05'
 const PLATAFORMA = correoDePrueba('c06.plataforma@c06-prueba.test')
@@ -73,7 +74,7 @@ async function marcoDeLaCuenta(page: Page, nucleo: boolean) {
   await entrarComo(otra, CUENTA_A.email)
   await otra.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   if (nucleo) {
-    await expect(otra.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+    await expect(elMarco(otra)).toBeVisible({ timeout: 30_000 })
     await expect(otra.locator('.s-barra')).toHaveCount(0)
   } else {
     await expect(otra.locator('.s-barra')).toBeVisible({ timeout: 30_000 })

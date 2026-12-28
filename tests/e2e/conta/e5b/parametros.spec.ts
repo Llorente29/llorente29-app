@@ -14,7 +14,8 @@
 import { test, expect, type Page } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO, zonaActiva } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
+import { irPorElMenu, estasEn } from '../menuNuevo'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -25,11 +26,11 @@ test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 async function entrar(page: Page) {
   await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   // E7a · Como la persona: «Selección de empresa» (el desplegable de antes ya no está).
   await elegirEmpresa(page, GESTORIA)
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
 }
 
@@ -49,13 +50,12 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     await entrar(page)
 
-    // La cinta: Definiciones › Parámetros abre la ventana (antes, Analítica).
-    await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Definiciones' }).click()
-    await page.locator('[data-boton="parametros"]').click()
+    // El menú: Contabilidad › Parámetros abre la ventana (antes, Analítica).
+    await irPorElMenu(page, 'contabilidad', 'parametros')
     await expect(page).toHaveURL(/\/conta\/ajustes\/parametros/)
     const v = zonaActiva(page).locator('[data-pantalla="parametros-empresa"]')
     await expect(v).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByRole('tab', { name: /Parámetros de empresa/ })).toHaveAttribute('aria-selected', 'true')
+    await estasEn(page, 'contabilidad', 'parametros')
 
     // Las tres pestañas abajo, en el orden de ERP10; abre en Parametrización.
     const pestanas = v.getByRole('tablist', { name: 'Partes de los parámetros' }).getByRole('tab')

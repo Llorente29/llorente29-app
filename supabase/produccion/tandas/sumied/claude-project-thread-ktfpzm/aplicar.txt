@@ -1,0 +1,8 @@
+# NOM1c · Laboral · los convenios con versiones, categorías, pagas y reglas. Rama claude/project-thread-ktfpzm (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Detrás de la NOM2d (base) y de los datos laborales de la empresa: sin ellas, se para.
+#
+#   2200  Cuatro tablas nuevas, una vista y sus funciones. Las filas de convenio que trajo Cegid no se tocan: se copian en su versión, con fecha 01/01/2025. Entran, en
+#         borrador y sin cuenta, los dos convenios leídos en el boletín. Reemplaza, sin cambiar su firma, _nom_personas, _nom_motor, lab_ficha, lab_ficha_guardar,
+#         lab_poner_categoria y lab_alta_guardar: leen lo que rige ese día, que hoy es lo mismo que leían.
+supabase/migrations/20261227T2200_ktfpzm_nom1c_convenios.sql
+cuenta: scripts/conta/produccion/cuentas/nom1c-convenios.sql

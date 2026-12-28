@@ -42,7 +42,7 @@ test.describe('B01·21 · «¿Es otra cosa?»', () => {
     // La pasada del día que lanza Bancos al abrirse recarga la lista y vuelve a montar el panel (se pliega
     // «¿Es otra cosa?»): aquí no toca. Lo mismo que hace la e2e de conciliar.
     await page.route('**/rest/v1/rpc/bank_agente_toca_hoy', (ruta) => ruta.fulfill({ status: 200, contentType: 'application/json', body: 'false' }))
-    await page.goto(`/conta/bancos?banco=${NORTE}&mes=2026-10`)
+    await page.goto(`/conta/bancos/movimientos?banco=${NORTE}&mes=2026-10`)
     await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
 
     // Lo que sale: «Pago a un proveedor…».

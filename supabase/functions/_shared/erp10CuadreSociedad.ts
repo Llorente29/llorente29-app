@@ -37,6 +37,8 @@ export interface EmitidaSociedad {
   tramos: TramoSociedad[]
   retencion: number
   total: number
+  /** VEX1 · De ERP10, en una sin I.V.A.: cómo la marca (erp10Traer.ts). No se compara: se enseña si falta en el libro. */
+  marcas?: string
 }
 export interface EmitidaSumied extends EmitidaSociedad {
   facturaId: string | null
@@ -87,6 +89,7 @@ export function deFacturaT(f: FacturaT): EmitidaSociedad {
     factura: f.numero, ejercicio: fecha ? Number(fecha.slice(0, 4)) : null, serie: f.serie, documento: f.documento,
     fecha, fechaFactura: deNumero(f.fechaFactura) ?? fecha, nif: f.nif,
     tramos: f.tramos.map((t) => ({ base: t.base, tipo: t.tipo ?? 0, cuota: t.cuota })), retencion: f.retencion?.importe ?? 0, total: f.total,
+    ...(f.marcas ? { marcas: f.marcas } : {}),
   }
 }
 
@@ -335,7 +338,7 @@ export function cuadrarFacturas(libro: LibroSociedad, deSumied: readonly Emitida
     // Fuera del libro, pero con su asiento: el asiento sí se compara (en erp10CuadreAsientos.ts).
     if (asentada) sinLibro++
     else decir(null, r)
-    poner(asentada ? 'sin_libro' : 'solo_erp10', r, { valor_erp10: String(r.total), diferencia: -r.total })
+    poner(asentada ? 'sin_libro' : 'solo_erp10', r, { valor_erp10: String(r.total), diferencia: -r.total, ...(libro === 'emitida' && r.marcas ? { detalle: `En ERP10: ${r.marcas}` } : {}) })
   }
   const dudosas = sinSaber.filter((r) => !usadas.has(r))
   for (const r of dudosas) poner('sin_saber', r, { valor_erp10: String(r.total) })

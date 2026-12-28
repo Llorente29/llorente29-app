@@ -131,14 +131,16 @@ function NuevaEnLaFicha() {
   const { activa } = useEmpresas()
   const [params] = useSearchParams()
   const copiaDe = params.get('copia')
+  // Desde la ficha de un cliente («Hacer la factura»): la nueva, con él puesto.
+  const clienteId = params.get('cliente')
   const navegar = useNavigate()
   const ventanas = useVentanas()
   const pestana = usePestana()
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   if (!accountId || !activa) return <Abriendo />
   return (
-    <FichaFacturaEmitida key={`${activa.id}:${copiaDe ?? ''}`} accountId={accountId} facturaId="" quien={userName ?? null} se={SE_NUEVA} modo="nueva" vuelta={0}
-      nueva={{ companyId: activa.id, copiaDe }} aviso={aviso} verHistorial={false} alVerHistorial={() => undefined}
+    <FichaFacturaEmitida key={`${activa.id}:${copiaDe ?? clienteId ?? ''}`} accountId={accountId} facturaId="" quien={userName ?? null} se={SE_NUEVA} modo="nueva" vuelta={0}
+      nueva={{ companyId: activa.id, copiaDe, clienteId }} aviso={aviso} verHistorial={false} alVerHistorial={() => undefined}
       alModificar={() => undefined} alSalir={() => undefined} alRectificar={() => undefined} rectificando={false} alAviso={setAviso}
       alCerrar={() => (pestana?.cerrar ? pestana.cerrar() : navegar(rutaFacturasVenta()))}
       alAbrir={(r) => (ventanas ? ventanas.abrirVentana({ ruta: r }) : navegar(r))} alIr={(r) => navegar(r)}

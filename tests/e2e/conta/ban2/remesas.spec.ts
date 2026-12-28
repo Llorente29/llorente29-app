@@ -24,6 +24,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
+import { elMenuDeEstimacion } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/ban2'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -113,6 +114,7 @@ async function simular(page: Page, Q: string) {
   })
   await page.route(/\/rest\/v1\/conta_banco_regla_est\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/conta_banco_peticion\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/rpc\/conta_banco_pedir_como/, (r) => json(r, { encendido: false, puedo_encender: true, desde: null, del_despacho: [], peticiones: [], guardados: { peticiones: 0, facturas: 0 } }))
   await page.route(/\/rest\/v1\/company\?select=email/, (r) => uno(r, [{ email: 'titular@ejemplo.test' }]))
   await page.route(/\/rest\/v1\/conta_estimacion_grupo\?select=documento_id%2Cnumero/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/supplier_invoice\?select=id%2Cinvoice_number/, (r) => json(r, []))
@@ -190,7 +192,7 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
   await page.goto(`/conta/estimacion/revisar-el-banco?empresa=${Q}`, { timeout: 30_000 })
   await expect(page.getByRole('heading', { name: 'Revisar el banco' })).toBeVisible({ timeout: 40_000 })
   await expect(page.getByText('Nada entra en el libro ni en el 130 sin que alguien lo apruebe.')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('Ficheros', { exact: true }).first()).toBeVisible({ timeout: 40_000 })
+  await elMenuDeEstimacion(page)
   await expect(page.locator('.bn-aviso[data-tono="info"]')).toContainText('1 remesa de GoCardless casada con sus cobros', { timeout: 30_000 })
   expect(estado.casar).toEqual([[{ movimiento: mid(42), payout: 'PO-EJ-3' }]])
 

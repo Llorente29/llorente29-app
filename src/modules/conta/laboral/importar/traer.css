@@ -1,0 +1,49 @@
+/* src/modules/conta/laboral/importar/traer.css — «Traer de Cegid» (ASP7a): lo propio sobre las piezas de Sumied. Tokens `--s-*`. */
+.cx .lab-traer { min-width: 0; }
+.cx .lab-traer p { margin: 0; }
+.cx .lab-traer-cuerpo { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.cx .lab-traer-gris { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-traer-fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.cx .lab-traer-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: var(--s-4); align-items: start; }
+
+.cx .lab-traer-pasos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-3); list-style: none; margin: 0; padding: 0; }
+.cx .lab-traer-pasos li { padding-top: var(--s-2); border-top: 3px solid var(--s-borde-decorativo); font-size: var(--s-t-s); color: var(--s-apoyo); line-height: 1.35; }
+.cx .lab-traer-pasos li[data-hecho] { border-color: var(--s-ok); }
+.cx .lab-traer-pasos li[aria-current='step'] { border-color: var(--s-accion); color: var(--s-tinta); font-weight: var(--s-peso-fuerte); }
+
+.cx .lab-traer-suelta { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--s-2); padding: var(--s-5); border: 1.5px dashed var(--s-borde-control); border-radius: var(--s-radio-campo); text-align: center; cursor: pointer; }
+.cx .lab-traer-suelta[data-encima], .cx .lab-traer-suelta:hover { background: var(--s-suave); border-color: var(--s-accion); }
+.cx .lab-traer-suelta:focus-within { box-shadow: var(--s-foco); }
+.cx .lab-traer-suelta input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.cx .lab-traer-guia { margin: 0 0 var(--s-3); padding-left: var(--s-5); }
+.cx .lab-traer-guia li { margin-bottom: var(--s-2); }
+.cx .lab-traer-guia b, .cx .lab-traer-guia span { display: block; }
+.cx .lab-traer-guia span { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-traer-escudo { display: flex; gap: var(--s-2); font-size: var(--s-t-s); color: var(--s-apoyo); }
+.cx .lab-traer-escudo svg { flex: none; }
+
+.cx .lab-traer-columnas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: var(--s-3); margin-top: var(--s-3); }
+.cx .lab-traer-columna { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: var(--s-3); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-campo); }
+.cx .lab-traer-columna[data-sin] { background: var(--s-suave); }
+.cx .lab-traer-columna small { color: var(--s-apoyo); font-size: var(--s-t-s); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cx .lab-traer-columna select { margin-top: var(--s-2); width: 100%; }
+
+.cx .lab-traer-quien { display: flex; flex-wrap: wrap; gap: var(--s-4); margin-bottom: var(--s-3); }
+.cx .lab-traer-quien label { display: flex; gap: var(--s-2); align-items: flex-start; cursor: pointer; }
+.cx .lab-traer-quien small, .cx .lab-traer-centros small, .cx .lab-traer-estrecho { display: block; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-traer-centros { list-style: none; margin: var(--s-2) 0 var(--s-3); padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
+.cx .lab-traer-centros li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.cx .lab-traer .lab-traer-buscar { width: auto; flex: 0 1 300px; min-width: 220px; }
+.cx .lab-traer-rollo { overflow-x: auto; }
+.cx .lab-traer .lab-traer-estrecho { display: none; }
+.cx .lab-traer-tres { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: var(--s-4); margin-top: var(--s-3); }
+.cx .lab-traer-tres > div { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); }
+
+.cx .lab-traer-paquete > summary { cursor: pointer; padding: var(--s-2) 0; }
+.cx .lab-traer-paquete > summary small { display: block; color: var(--s-apoyo); font-size: var(--s-t-s); }
+
+@media (max-width: 760px) {
+  .cx .lab-traer-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx .lab-traer .lab-traer-ancho { display: none; }
+  .cx .lab-traer .lab-traer-estrecho { display: block; }
+}

@@ -54,11 +54,11 @@ async function borrarRestos(s: Sesion) {
 }
 
 async function cambiarA(page: Page, nombre: RegExp) {
-  // M01: la empresa va arriba, también en el móvil (y solo ahí: Ajustes ya no
+  // La empresa va arriba, también en el móvil (y solo ahí: Ajustes ya no
   // repite la suya). Un solo botón. S02: en la cabecera (en el móvil, en la fila
   // de debajo); su nombre accesible acaba en «Cambiar de empresa», con la razón
   // social si es otra. E7a: abre «Selección de empresa» (en el móvil, en tarjetas), y ahí se busca y se abre.
-  await expect(page.getByRole('button', { name: /Cambiar de empresa/ })).toHaveCount(1)
+  await expect(page.locator('[data-prueba="cambiar-empresa"]')).toHaveCount(1)
   await elegirEmpresa(page, nombre)
 }
 
@@ -93,7 +93,8 @@ test('cambiar de empresa, rechazar una sugerencia y cambiar un dato que puso la 
     await expect(tipo.getByRole('button', { name: 'Lo puso Folvy. Ver por qué' })).toBeVisible()
     await page.getByRole('button', { name: 'Cambiar quién eres' }).click()
     await page.getByLabel('Tipo', { exact: true }).selectOption({ label: 'Sociedad anónima' }) // no «Tipo de vía»
-    await page.getByRole('button', { name: 'Guardar' }).click()
+    // El de «Quién eres»: «Tipo de régimen» tiene el suyo, apagado.
+    await page.getByRole('button', { name: 'Guardar' }).and(page.locator(':enabled')).click()
     await expect(tipo.getByText('Sociedad anónima')).toBeVisible()
     await expect(tipo.getByRole('button', { name: 'Lo puso Folvy. Ver por qué' })).toHaveCount(0)
 

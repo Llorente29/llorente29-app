@@ -1,0 +1,8 @@
+{
+ "_que": "LAB9a pantalla · la tanda solo cambia la función de lectura lab_vencimientos (misma firma). Medido en SOLO LECTURA el 27/12: existe la de la 1500 (aplicada) y nada de la 1700 está en el historial.",
+ "medido": "2026-12-27T09:29Z",
+ "tanda": {
+  "supabase/migrations/20261227T1700_fv_lab9a_centro.sql": "fc97b881313f56a85e2d3812ffe98e87"
+ },
+ "contexto": {"tablas":[],"funciones":["public.lab_vencimientos(date,date)"],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

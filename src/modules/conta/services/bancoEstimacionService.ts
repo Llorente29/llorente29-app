@@ -10,7 +10,8 @@
 //     aprobada_por_nombre, aprobada_en, creada_por_nombre, borrada_en);
 //   · conta_banco_peticion (id, para, movimientos, estado, recordatorio_el, creada_en);
 //   · company.email (el correo de la ficha del autónomo);
-//   · las funciones conta_banco_est_pasada, _procesar, _deshacer, _regla_guardar, _regla_cambiar y _contador.
+//   · las funciones conta_banco_est_pasada, _procesar, _deshacer, _regla_guardar, _regla_cambiar y _contador;
+//   · PED1 (27/12): conta_banco_pedir_como y conta_banco_pedir_encender, de la migración 20261227T0700.
 // Lo que se aprueba entra en el libro por las funciones de siempre (conta_otro_guardar_entero, conta_estimacion_guardar).
 // BAN2 (13/12) · las remesas de GoCardless, contra producción (information_schema, 13/12, solo lectura) y la migración
 // 20261213T1835: conta_gc_payout (gc_id, estado, llegada, importe, comision, moneda, referencia, match_id), bank_match (id,
@@ -23,6 +24,7 @@ import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { paginas } from '@/modules/conta/lib/leerTodas'
 import { cent, conSignoDeAbono } from '@/modules/conta/estimacion/libro'
 import { porRevisar, sumarDias, type Accion, type FacturaLibro, type Movimiento, type Propuesta, type Regla, type ReglaDespacho, type Revision } from '@/modules/conta/estimacion/banco'
+import type { EstadoPeticion, PedirComo } from '@/modules/conta/estimacion/pedir'
 import { remesaDe, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
 
 type Fila = Record<string, unknown>
@@ -322,7 +324,11 @@ export interface LineaProcesar {
   movimiento: string; accion: Accion; grupo?: string | null; concepto?: string | null; actividad?: string | null; tercero?: string | null; nif?: string | null
   documento?: 'emitida' | 'recibida'; facturas?: string[]; proximos?: { contiene: string; margen: number }
 }
-export interface Pedir { para: string; asunto: string; cuerpo: string; recordatorio: boolean }
+export interface Pedir {
+  para: string; asunto: string; cuerpo: string; recordatorio: boolean
+  /** PED1 · Que salga ahora (si no, queda guardado sin enviar) y lo que hace falta para escribir el recordatorio solo con lo que falte. */
+  enviar?: boolean; guardar_correo?: boolean; lineas?: Record<string, string>; saludo?: string; firma?: string; cuenta?: string
+}
 
 /** BAN2 · Lo que se hace con una comisión de GoCardless: aprobarla (al libro) o apartarla (no es un gasto). */
 export interface LineaComision { comision: string; accion: 'aprobar' | 'no_gasto'; grupo?: string | null }
@@ -331,7 +337,7 @@ export interface LineaComision { comision: string; accion: 'aprobar' | 'no_gasto
  * «Procesar N marcados»: todo o nada. Con comisiones de GoCardless, todo en la misma transacción
  * (conta_banco_est_comision_procesar, que hace también lo de BAN1). Devuelve el lote (para Deshacer) y la frase (regla 8).
  */
-export async function procesar(companyId: string, lineas: LineaProcesar[], pedir: Pedir | null, comisiones: LineaComision[] = []): Promise<{ lote: string; texto: string }> {
+export async function procesar(companyId: string, lineas: LineaProcesar[], pedir: Pedir | null, comisiones: LineaComision[] = []): Promise<{ lote: string; texto: string; peticion?: string | null }> {
   const limpias = lineas.map((l) => Object.fromEntries(Object.entries(l).filter(([, v]) => v !== undefined && v !== null && v !== '')))
   if (comisiones.length > 0) {
     const r = await rpc<{ lote: string; texto: string }>('conta_banco_est_comision_procesar', {
@@ -340,9 +346,27 @@ export async function procesar(companyId: string, lineas: LineaProcesar[], pedir
     })
     return { lote: String(r.lote), texto: String(r.texto) }
   }
-  const r = await rpc<{ lote: string; texto: string }>('conta_banco_est_procesar', { p_company: companyId, p_lineas: limpias, p_pedir: pedir, p_quien_nombre: null })
-  return { lote: String(r.lote), texto: String(r.texto) }
+  const r = await rpc<{ lote: string; texto: string; peticion?: string | null; enviando?: boolean }>('conta_banco_est_procesar', { p_company: companyId, p_lineas: limpias, p_pedir: pedir, p_quien_nombre: null })
+  return { lote: String(r.lote), texto: String(r.texto), peticion: r.enviando ? txt(r.peticion) : null }
 }
+
+/** PED1 · Si los correos de «Pedir la factura» pueden salir y qué ha pasado con cada uno (conta_banco_pedir_como). */
+export async function leerPedir(companyId: string): Promise<PedirComo> {
+  const r = await rpc<Fila>('conta_banco_pedir_como', { p_company: companyId })
+  return {
+    encendido: r.encendido === true, puedoEncender: r.puedo_encender === true, desde: txt(r.desde), delDespacho: Array.isArray(r.del_despacho) ? r.del_despacho.map(String) : [],
+    peticiones: (Array.isArray(r.peticiones) ? r.peticiones as Fila[] : []).map((q) => {
+      const re = q.respuesta as Fila | null
+      return {
+        id: String(q.id), para: String(q.para), movimientos: Array.isArray(q.movimientos) ? q.movimientos.map(String) : [], creadaEn: String(q.creada_en), estado: String(q.estado) as EstadoPeticion, enviadaEn: txt(q.enviada_en), fallo: txt(q.fallo),
+        recordatorioEl: txt(q.recordatorio_el), recordadaEn: txt(q.recordada_en), recordatorioFallo: txt(q.recordatorio_fallo), contestoEn: txt(q.contesto_en), respuesta: re ? { estado: String(re.estado), texto: txt(re.texto) } : null,
+      }
+    }),
+  }
+}
+
+/** PED1 · Encender el envío (un administrador de Nexo). No manda nada de lo guardado. */
+export const encenderPedir = (companyId: string): Promise<string> => rpc<string>('conta_banco_pedir_encender', { p_company: companyId, p_si: true })
 
 /**
  * BAN2 · Quitar del libro las comisiones de GoCardless aprobadas sueltas cuyo mes ya tiene la factura de GoCardless: quedan

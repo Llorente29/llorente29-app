@@ -70,7 +70,7 @@
 .pl-exp-aviso-linea[data-tono='falta'] { background: var(--pl-ambar-suave, #FFF1DC); color: #7A4300; }
 .pl-exp-aviso-linea[data-tono='mal'] { background: var(--pl-rojo-suave, #FDECEA); color: #8E2219; }
 .pl-exp-form .pl-recuadro-nombre h2 { padding-top: 15px; }
-.pl-exp-form .pl-recuadro-nombre .pl-exp-mas { margin-top: 2px; }
+.pl-exp-form .pl-recuadro-nombre .pl-exp-mas { margin-top: 2px; flex-wrap: wrap; justify-content: flex-end; column-gap: 3px; row-gap: 0; line-height: 1.15; }
 .pl-exp-mas { display: inline-flex; align-items: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--pl-azul, #0B4F7C); font: inherit; font-size: 11.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .pl-exp-mas:disabled { color: #B0B9C4; cursor: default; }
 .pl-exp-mas small { display: block; font-size: 10px; color: var(--pl-gris-claro, #8A95A3); font-weight: 400; }
