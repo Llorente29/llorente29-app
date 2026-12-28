@@ -1,7 +1,7 @@
 // src/modules/conta/inicio/marco/useConfigInicio.ts
 //
 // D4b, D5 · Dónde se guarda el Inicio de cada persona, módulo a módulo: en su perfil (user_metadata, `sumied_inicio_<módulo>`;
-// el de Contabilidad, `sumied_inicio_conta` desde el D4b), como el interruptor del aspecto nuevo (piel/useAspecto.ts),
+// el de Contabilidad, `sumied_inicio_conta` desde el D4b),
 // copiado en este navegador para que no salte al entrar. Sin tabla nueva ni cambio en la base: es de la persona, no de la
 // empresa. Sin sesión o sin red, queda en este navegador.
 

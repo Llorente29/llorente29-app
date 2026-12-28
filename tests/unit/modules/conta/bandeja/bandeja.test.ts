@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   filtrar, hayFiltro, leerFiltro, porCliente, SIN_FILTRO, tramo,
-  itemDeAsiento, itemDeFactura, itemDeMovimiento, itemsDe, porQueNoAsiento, queCrm, quienCrm, quienFila, resumen, resumenCrm, siguiente, textoEnEspera,
+  itemDeAsiento, itemDeFactura, itemDeMovimiento, itemsDe, porQueNoAsiento, queCrm, quienCrm, resumen, resumenCrm, siguiente, textoEnEspera,
   textoResultado, totalBandeja, type BandejaEmpresa,
 } from '@/modules/conta/bandeja/bandeja'
 import type { ExternoConv, FilaBandeja } from '@/modules/conta/crm/canal'
@@ -73,7 +73,6 @@ describe('Bandeja · de todos los clientes', () => {
     expect(r).toMatchObject({ total: 3, deConfianza: 2, sinLeer: 0 })
     expect(r.clientes.map((c) => c.n)).toEqual([2, 1])
     expect(resumen(datos, 'libros').sinLeer).toBe(1)
-    expect(quienFila(r)).toBe('2 listas para aprobar; 1 factura para mirar tú · en 2 clientes')
   })
 
   it('lo que espera a hacerse ya no cuenta', () => {

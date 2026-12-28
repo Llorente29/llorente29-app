@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { CONTA } from '@/config/navegacion'
 import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
-import { cintaVisible, LETRAS, MENU_PERSONA, menuPersonaVisible, MODULOS, modulosVisibles, nombreDePestana, sitioDe, TODOS_LOS_BOTONES } from '@/modules/conta/nucleo/mapa'
+import { cintaVisible, MENU_PERSONA, menuPersonaVisible, MODULOS, modulosVisibles, nombreDePestana, sitioDe, TODOS_LOS_BOTONES } from '@/modules/conta/nucleo/mapa'
 import { PRODUCTOS, pestanasVisibles } from '@/modules/conta/esqueleto/productos'
 import type { Contexto } from '@/modules/conta/esqueleto/productos'
 
@@ -111,14 +111,7 @@ describe('K02 · el mapa del núcleo', () => {
     expect(c?.pestanas.filter((p) => p.solo !== 'plan_general').map((p) => p.etiqueta)).toEqual(['Ficheros', 'Ingresos / Gastos', 'Importaciones', 'Listados', 'Favoritos'])
     const asientos = c?.pestanas.find((p) => p.id === 'asientos')
     expect(asientos?.grupos.map((g) => g.titulo)).toEqual(['Apuntes de diario', 'Cierre y apertura', 'Utilidades'])
-    expect(asientos?.grupos[0].botones.filter((x) => !x.chico).map((x) => x.etiqueta)).toEqual(['Asientos', 'Expedidas', 'Recibidas', 'Tesorería'])
     expect(MODULOS.map((m) => m.etiqueta)).toEqual(['Contabilidad', 'Facturación', 'Impuestos', 'Personal', 'Administración', 'Despacho', 'Nexo', 'Renta'])
-    // Y la barra de la izquierda de ERP10: su letra y su nombre; S, sin módulo en Sumied (sale apagada). A, Administración: A01
-    // (Importación empresa, de un despacho) y usuarios y entrada (05/12, Usuarios, para toda cuenta).
-    // CRM07 · Y, detrás, el CRM (no es de ERP10): solo a quien lo tiene encendido, nunca apagado.
-    expect(LETRAS.map((x) => `${x.letra} ${x.nombre}`)).toEqual(['A Administración', 'D Despacho', 'L Laboral', 'C Contabilidad', 'F Facturación', 'O Obligaciones', 'S Servicios', 'R Nexo', 'R Renta'])
-    expect(LETRAS.filter((x) => x.soloSiSale).map((x) => x.modulo)).toEqual(['crm', 'renta'])
-    expect(LETRAS.filter((x) => !x.modulo).map((x) => x.letra)).toEqual(['S'])
   })
 
   it('lo que ERP10 tiene y Sumied aún no sale apagado en su sitio (Julio, 05/12; antes, decisión 7: no salía)', () => {

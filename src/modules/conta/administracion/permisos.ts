@@ -100,49 +100,6 @@ export function resumen(nombre: string, a: Pick<Acceso, 'perfil' | 'modulos' | '
   return `${nombre} · ${ETIQUETA_PERFIL[a.perfil]}: ${lista} · ${empresas}${limite}`
 }
 
-/**
- * A qué módulo y apartado va un botón de la cinta (para apagar lo que no se puede). Lo de la gestoría (cuotas, facturar el
- * mes) vive en la cinta de Despacho pero es Facturación, como decidió el P01f; los bancos de Utilidades, Tesorería.
- */
-export function accesoDeBoton(modulo: string, pestana: string, grupo: string, boton: string): [IdModuloAcceso, string | null] | null {
-  if (boton.startsWith('fav.')) return null
-  switch (modulo) {
-    case 'administracion': return ['administracion', 'usuarios']
-    case 'personal': return ['personal', 'laboral']
-    case 'impuestos': return ['impuestos', boton === 'certificados' ? 'certificados' : 'impuestos']
-    case 'facturacion': return ['facturacion', pestana === 'compras' ? 'compras' : 'ventas']
-    case 'despacho':
-      if (boton === 'despacho') return ['despacho', 'clientes']
-      if (boton === 'facturarMes') return ['facturacion', 'emitir']
-      return ['facturacion', 'cuotas']
-    case 'contabilidad':
-      if (pestana === 'favoritos') return null
-      if (pestana === 'sociedades') return ['impuestos', 'impuestos']
-      if (pestana === 'utilidades') return grupo === 'Cierre' ? ['contabilidad', 'cierre'] : grupo === 'Bancos' ? ['contabilidad', 'tesoreria'] : ['contabilidad', null]
-      if (pestana === 'asientos') return boton === 'conciliar' || boton === 'tesoreria' ? ['contabilidad', 'tesoreria'] : grupo === 'Cierre y apertura' ? ['contabilidad', 'cierre'] : ['contabilidad', 'asientos']
-      if (pestana === 'definiciones' || pestana === 'importaciones' || pestana === 'listados') return ['contabilidad', pestana]
-      return ['contabilidad', null]
-    default: return null
-  }
-}
-
-/** ¿Se puede pulsar? Sin límites, sí; con límites, si llega a ver en su módulo y apartado. */
-export function puedeBoton(mio: AccesoMio, modulo: string, pestana: string, grupo: string, boton: string): boolean {
-  if (!mio || mio.libre) return true
-  const d = accesoDeBoton(modulo, pestana, grupo, boton)
-  return !d || nivelEn(mio, d[0], d[1]) >= 1
-}
-
-/** ¿Sale el módulo en la barra? Con límites, solo si entra en algo de él (Despacho también por la gestoría). */
-export function puedeModulo(mio: AccesoMio, modulo: string): boolean {
-  if (!mio || mio.libre) return true
-  const m = MODULOS_ACCESO.find((x) => x.id === modulo)
-  if (!m) return true
-  const algo = nivelEn(mio, m.id) >= 1 || m.apartados.some((x) => nivelEn(mio, m.id, x.id) >= 1)
-  if (modulo === 'despacho') return algo || nivelEn(mio, 'facturacion', 'cuotas') >= 1 || nivelEn(mio, 'facturacion', 'emitir') >= 1
-  return algo
-}
-
 // ── La base ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 export interface PersonaAcceso { user_id: string; nombre: string; rol: string; activo: boolean; perfil: string; modulos: Modulos; apartados: Apartados; todas: boolean; empresas: number }

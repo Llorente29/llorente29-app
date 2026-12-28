@@ -18,18 +18,15 @@
 // La ventana es una ventana de trabajo (E1) de su tamaño, centrada en la zona de trabajo, como en ERP10. Debajo, las
 // empresas ya importadas con su estado y «Abrir», «Activar» y «Eliminar».
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
-import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { importarEmpresas, traerAEmpresaExistente } from '@/modules/conta/services/importarEmpresaService'
 import { rutaEliminar } from '@/modules/conta/services/empresasInactivasService'
 import { EmpresasImportadas } from './EmpresasImportadas'
 import { ComprobacionImportada } from './ComprobacionImportada'
 import { aplicarPaso, ficherosParaImportar, filaEnCola, resumen, TEXTO_NO_TRAER, textoFila, type FilaImportacion } from './progreso'
 
-/** El tamaño de la ventana de ERP10 (capturas del 05/12), en la zona de trabajo. */
-const TAMANO_VENTANA = { w: 960, h: 600 } as const
 
 function Barra({ pct, etiqueta, fuerte = false }: { pct: number; etiqueta: string; fuerte?: boolean }) {
   return (
@@ -42,9 +39,6 @@ function Barra({ pct, etiqueta, fuerte = false }: { pct: number; etiqueta: strin
 
 export default function ImportacionEmpresa() {
   const { accountId } = useCuentaConta()
-  const ventana = useVentanaDeTrabajo()
-  const tamano = ventana?.tamano
-  useLayoutEffect(() => tamano?.(TAMANO_VENTANA), [tamano])
   const input = useRef<HTMLInputElement>(null)
   const [filas, setFilas] = useState<FilaImportacion[]>([])
   const [ficheros, setFicheros] = useState<File[]>([])
@@ -153,8 +147,6 @@ export default function ImportacionEmpresa() {
     </>
   )
 
-  // Dentro de una ventana de trabajo (E1), su barra de título es la de la ventana; fuera (móvil, núcleo apagado), la suya.
-  if (ventana) return <div className="a01-dentro" aria-label="Importación empresa">{cuerpo}</div>
   return (
     <div className="a01-fondo">
       <div className="a01-ventana" role="dialog" aria-label="Importación empresa">

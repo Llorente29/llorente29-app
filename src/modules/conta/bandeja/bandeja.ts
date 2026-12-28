@@ -230,24 +230,6 @@ export function tramo(lista: readonly ItemBandeja[], desde: string | null, hasta
 export const totalBandeja = (empresas: readonly BandejaEmpresa[], fuera: ReadonlySet<string> = new Set()): number =>
   TIPOS_BANDEJA.reduce((s, t) => s + itemsDe(empresas, t, fuera).length, 0)
 
-/** «en Carpintería Olmedo» · «en 3 clientes». */
-export function enClientes(clientes: readonly { nombre: string }[]): string {
-  if (clientes.length === 0) return ''
-  return clientes.length === 1 ? `en ${clientes[0].nombre}` : `en ${n(clientes.length)} clientes`
-}
-
-/** «Quién lo preparó» de la fila: «21 las he dejado listas yo · en 3 clientes». */
-export function quienFila(r: ResumenTipo): string {
-  const t = NOMBRE_TIPO[r.tipo]
-  const partes: string[] = []
-  if (r.deConfianza === r.total) partes.push(r.total === 1 ? 'La he dejado lista yo' : 'Las he dejado listas yo')
-  else if (r.deConfianza > 0) partes.push(`${n(r.deConfianza)} listas para aprobar; ${pl(r.total - r.deConfianza, t.uno, t.varios)} para mirar tú`)
-  else partes.push('Necesito que las mires tú')
-  partes.push(enClientes(r.clientes))
-  if (r.sinLeer > 0) partes.push(`sin leer en ${pl(r.sinLeer, 'cliente', 'clientes')}`)
-  return partes.filter(Boolean).join(' · ')
-}
-
 // ── Lo que dice al aprobar (regla 8: con contenido) ──────────────────────────────────────────────
 
 const clientesDe = (xs: readonly ItemBandeja[]): string[] => [...new Set(xs.map((x) => x.empresaNombre))]

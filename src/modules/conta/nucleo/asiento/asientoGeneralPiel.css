@@ -3,7 +3,7 @@
  * D2c · La cara nueva del asiento general (la pestaña «Asiento manual» de la maqueta aprobada el 06/12). Las piezas
  * comunes vienen de piel/piel.css (piezas.tsx); aquí solo cómo se colocan en esta ventana.
  * REGLA (la vigila tests/unit/modules/conta/d2c/pielCss.test.ts): todo debajo de :root[data-piel='nueva'], que solo
- * pone ConPiel a quien lleva el aspecto nuevo. Sin el interruptor, este fichero no pinta nada.
+ * pone NucleoEnCinta.
  */
 
 /* La etiqueta junto al título de la ventana («Asiento manual»): la de cualquier ventana con la piel. */

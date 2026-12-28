@@ -22,7 +22,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type CSSProperties, type SelectHTMLAttributes } from 'react'
 import { Search } from 'lucide-react'
 import { ConDocumento } from '@/modules/conta/nucleo/piezas/Documento'
-import { parteDelPdfAlAbrir } from './aspecto'
+import { parteDelPdfAlAbrir } from './anchoPdf'
 
 const clases = (...xs: (string | false | null | undefined)[]) => xs.filter(Boolean).join(' ')
 

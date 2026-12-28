@@ -68,8 +68,6 @@
 .m1-tabla-dif { margin: 8px 0; display: grid; grid-template-columns: auto auto auto; gap: 2px 14px; font-variant-numeric: tabular-nums; }
 .m1-tabla-dif > :nth-child(3n+2), .m1-tabla-dif > :nth-child(3n) { text-align: right; }
 .m1-panel-nota { color: var(--au-apoyo); font-size: 12.5px; margin-top: 2px; }
-.m1-panel-cuerpo { flex: 1; overflow: auto; padding: 8px 22px 16px; }
-.m1-panel-pie { flex: none; padding: 12px 22px; border-top: 1px solid var(--au-borde); display: flex; gap: 8px; flex-wrap: wrap; }
 .m1-form { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; }
 @media (max-width: 1500px) { .m1-centro { padding: 12px 12px; } .m1-cas { grid-template-columns: 1fr 34px 118px 128px; } }
 @media (max-width: 760px) { .m1-cuerpo { flex-direction: column; overflow: auto; } .m1-lado { width: auto; border-left: 0; border-top: 1px solid var(--au-borde); } .m1-centro { overflow: visible; }

@@ -173,6 +173,8 @@ export default function LibrosPage({ area: areaFija, accion: accionFija }: { are
   useDatosEnCinta(ctx && trimestre ? datosDeLaCinta(estados(resumen.datos, trimestre.nombre, ctx, ejeLocal?.nombre.toLowerCase() ?? null), resumen.datos, ctx.ejercicios.length) : null)
 
   if (enLaPortada) return <Navigate to={`${rutaLibros('mayor', 'libro-mayor')}${pedido ? `?ejercicio=${encodeURIComponent(pedido)}` : ''}`} replace />
+  // En el ordenador, el Libro diario tiene su dirección, con su marco: una que no se reconoce acaba allí.
+  if (!movil && accion.id === 'libro-diario' && !accionFija) return <Navigate to={rutaLibros('diario', 'libro-diario')} replace />
   if (!accountId && !cargando) return <Vacio titulo="No hay cuenta activa." explicacion="Elige una cuenta para ver sus libros." />
   if (base.error) return <ErrorConReintento mensaje={base.error} reintentar={base.recargar} />
   if (!base.datos) return <div className="cx-tarjeta" aria-busy="true" aria-label="Cargando los libros">{[0, 1, 2].map((i) => <Hueso key={i} alto={40} />)}</div>

@@ -7,7 +7,6 @@
 :root .kp-ventana > .kp-ventana-titulo.pl-bp, :root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo.pl-bp {
   position: relative; height: 40px; gap: 8px; padding: 0 0 0 10px; border-bottom: 0; background: var(--pl-azul, #0B4F7C); color: #fff;
 }
-:root[data-piel='nueva'] .k-nucleo .k-ventana[data-activa='no'] .kp-ventana-titulo.pl-bp { background: linear-gradient(#7F98B1, #6F88A2); }
 .pl-bp > h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
 .pl-bp-accion { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
 .pl-bp-der { flex-shrink: 0; align-self: stretch; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 6px 0 0; }
@@ -34,8 +33,7 @@
   position: relative; margin-left: 6px; width: 32px; height: 28px; flex-shrink: 0; border-radius: 5px; background: none; color: #fff; font-size: 13px; line-height: 28px;
 }
 :root .pl-bp .kp-ventana-aspa.kp-ventana-aspa:hover, :root[data-piel='nueva'] .k-nucleo .k-ventana .pl-bp .kp-ventana-aspa:hover { background: var(--pl-rojo, #C2362B); }
-.pl-bp .kp-ventana-aspa::before, .pl-bp .k-ventana-botones::before { content: ''; position: absolute; left: -4px; top: 5px; bottom: 5px; width: 1px; background: rgba(255, 255, 255, .3); }
-.pl-bp .k-ventana-botones { position: relative; margin-left: 6px; }
+.pl-bp .kp-ventana-aspa::before { content: ''; position: absolute; left: -4px; top: 5px; bottom: 5px; width: 1px; background: rgba(255, 255, 255, .3); }
 
 /* ── Lo del documento, en una fila ─────────────────────────────────────────────────────────────────────────────────── */
 .pl-bp-doc {
@@ -62,8 +60,6 @@
 .pl-bp-lupa > button, .pl-bp-icono { width: 28px; height: 28px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; }
 .pl-bp-icono[data-borde='si'] { border-color: var(--bp-borde); }
 .pl-bp-lupa > button:hover:not(:disabled), .pl-bp-icono:hover, .pl-bp-icono[aria-expanded='true'] { background: var(--bp-encima); }
-.pl-bp-texto { height: 28px; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; padding: 0 9px; border: 1px solid var(--bp-borde); border-radius: 6px; background: none; }
-.pl-bp-texto:hover:not(:disabled) { background: var(--bp-encima); }
 .pl-bp-menu { position: relative; flex-shrink: 0; }
 .pl-bp-lista {
   position: absolute; right: 0; top: calc(100% + 5px); z-index: 30; min-width: 190px; display: flex; flex-direction: column; padding: 4px;

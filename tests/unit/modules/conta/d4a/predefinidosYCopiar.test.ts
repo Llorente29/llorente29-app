@@ -49,13 +49,11 @@ describe('D4a · Copiar de otro asiento', () => {
   })
 })
 
-describe('D4a · los botones, solo con la piel y en uno nuevo', () => {
+describe('D4a · los botones, solo en uno nuevo', () => {
   const src = readFileSync(resolve(__dirname, '../../../../../src/modules/conta/nucleo/asiento/AsientoGeneral.tsx'), 'utf8')
   it('ya no están apagados con «aún no está en Sumied»; se encienden en un asiento nuevo', () => {
     expect(src).not.toMatch(/apagado\('Asientos predefinidos'\)|apagado\('Copiar de otro asiento'\)/)
     expect(src).toMatch(/texto="Predefinidos"\s+disabled=\{modo !== 'nuevo'\} onClick=\{\(\) => setEligiendo\('predefinido'\)\}/)
     expect(src).toMatch(/texto="Copiar"\s+disabled=\{modo !== 'nuevo'\} onClick=\{\(\) => setEligiendo\('copiar'\)\}/)
-    // Van en la cara de la piel (pintarConPiel), antes de la de hoy.
-    expect(src.indexOf("setEligiendo('copiar')")).toBeLessThan(src.indexOf('if (pielNueva) return pintarConPiel()'))
   })
 })

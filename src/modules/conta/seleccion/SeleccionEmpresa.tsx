@@ -197,20 +197,6 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
   )
 }
 
-/** El botón de las dos flechas, arriba (estado 2): abre la ventana. */
-export function BotonCambiarEmpresa({ className = '' }: { className?: string }) {
-  const sel = useSeleccionEmpresa()
-  if (!sel) return null
-  return (
-    <button type="button" className={`e7-cambia ${className}`} data-prueba="cambiar-empresa" aria-haspopup="dialog" aria-expanded={sel.abierta}
-      aria-keyshortcuts="Control+E" title="Cambiar de empresa (Ctrl E)" aria-label="Cambiar de empresa (Ctrl E)" onClick={sel.abrirVentana}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8" /><path d="M4 3.5V8h4.5" /><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16" /><path d="M20 20.5V16h-4.5" />
-      </svg>
-    </button>
-  )
-}
-
 /** La ventana (en el móvil, la hoja con tarjetas). */
 function VentanaSeleccion({ cerrar, deEntrada }: { cerrar: () => void; deEntrada: boolean }) {
   const sel = useSeleccionEmpresa()!

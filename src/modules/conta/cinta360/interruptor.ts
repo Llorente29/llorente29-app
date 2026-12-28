@@ -5,12 +5,7 @@
 
 import { useIsMobile } from '@/shell/useIsMobile'
 
-/** La piel de esta pantalla: la nueva, salvo en el móvil. */
-export function usePiel(): 'cinta' | 'hoy' {
-  return useIsMobile() ? 'hoy' : 'cinta'
-}
-
 /** Las XSegun enseñan la pantalla del núcleo dentro de NucleoEnCinta, salvo en el móvil. */
 export function useNucleoEnCinta(): boolean {
-  return usePiel() === 'cinta'
+  return !useIsMobile()
 }

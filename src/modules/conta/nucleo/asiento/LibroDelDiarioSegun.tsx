@@ -4,9 +4,7 @@
 // libros/diario/libro-diario y libros/diario/diario-resumido (las de «Libros › Diario» por su
 // área y su acción). La ruta del asiento (libros/diario/:entryId) gana a la de Libros
 // (libros/:area/:accion) y las pintaba como un asiento que no existe, en la pestaña «Asiento».
-// Con `conta_nucleo` encendido y en el ordenador, llevan a su pantalla: el Libro diario
-// (libros/diario) y el Diario resumido (libros/diario/resumido). Apagado, o en el móvil, lo de
-// hoy, tal cual (la misma regla que el marco, cualMarco).
+// En el ordenador llevan a su pantalla: el Libro diario (libros/diario) y el Diario resumido (libros/diario/resumido).
 
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'

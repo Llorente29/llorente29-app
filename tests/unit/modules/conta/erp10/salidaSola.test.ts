@@ -3,7 +3,7 @@
 // anular lo que ya está en ERP10, la lista de hoy (lo que no ha salido, arriba) y la frase de la barra.
 
 import { describe, expect, it } from 'vitest'
-import { aSalidoHoy, avisoYaEnErp10, fraseAtascados, lineaErp10, listaDeHoy, type DatosLinea, type EnvioDeUnAsiento } from '@/modules/conta/erp10/salidaSola'
+import { aSalidoHoy, avisoYaEnErp10, lineaErp10, listaDeHoy, type DatosLinea, type EnvioDeUnAsiento } from '@/modules/conta/erp10/salidaSola'
 
 const base: DatosLinea = { validado: true, fecha: '2026-11-20', envio: null, salida: { encendida: true, desde: '2026-11-01' }, conElExcel: null, pruebaHecha: true }
 const envio = (o: Partial<EnvioDeUnAsiento>): EnvioDeUnAsiento => ({ estado: 'en_erp10', serie: '2', documento: 1234, motivo: null, intentos: 1, como: 'sola', ...o })
@@ -70,10 +70,5 @@ describe('X10f · la lista de hoy y la barra', () => {
   })
   it('una fila sin hora no tumba la pantalla: «—»', () => {
     expect(listaDeHoy([{ entryId: 'x', numero: '2/9', concepto: '', estado: 'en_erp10', documento: 9, motivo: null, intentos: 1, como: null, cuando: '' }]).map((x) => [x.hora, x.como])).toEqual([['—', '—']])
-  })
-  it('la barra: el número en ámbar, y nada con cero', () => {
-    expect(fraseAtascados(0)).toBeNull()
-    expect(fraseAtascados(1)).toEqual({ fuerte: '1 asiento', resto: 'lleva más de una hora sin salir a ERP10' })
-    expect(fraseAtascados(4)).toEqual({ fuerte: '4 asientos', resto: 'llevan más de una hora sin salir a ERP10' })
   })
 })

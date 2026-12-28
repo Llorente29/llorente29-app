@@ -27,16 +27,6 @@ export function tramoDeAncho(px: number): TramoAncho {
   return 'movil'
 }
 
-/**
- * ¿La barra va abierta? Con 1600 px o más, como la deje cada persona (su
- * preferencia). Por debajo, plegada sola; si la abre a mano, abierta mientras
- * no cambie de tramo (no se guarda: la preferencia es la de la pantalla ancha).
- */
-export function barraAbierta(tramo: TramoAncho, preferencia: boolean, aMano: boolean | null): boolean {
-  if (tramo === 'ancho') return preferencia
-  return aMano ?? false
-}
-
 /** ¿El PDF va en un panel (con un botón) en vez de al lado? De 768 a 1279 px. */
 export const documentoEnPanel = (tramo: TramoAncho): boolean => tramo === 'estrecho' || tramo === 'tableta'
 

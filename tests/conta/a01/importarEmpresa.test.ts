@@ -133,12 +133,11 @@ describe('A01 · un autónomo (Estimación)', () => {
   })
 })
 
-import { LETRAS, MODULOS, sitioDe } from '../../../src/modules/conta/nucleo/mapa'
+import { MODULOS, sitioDe } from '../../../src/modules/conta/nucleo/mapa'
 describe('A01 · la cinta de Administración de ERP10', () => {
   it('sus cuatro grupos y doce botones; funcionan «Usuarios» (usuarios y entrada), «Importación empresa» y «Eliminar empresa» (A02)', () => {
     const a = MODULOS.find((m) => m.id === 'administracion')!
     expect(a.letra).toBe('A')
-    expect(LETRAS.find((x) => x.letra === 'A')?.modulo).toBe('administracion')
     const g = a.pestanas[0].grupos
     expect(g.map((x) => x.titulo)).toEqual(['Configuración', 'Control de accesos', 'Utilidades empresas', 'Otras utilidades'])
     expect(g.flatMap((x) => x.botones.map((b) => b.etiqueta))).toEqual(['Configuración', 'Usuarios', 'Informe accesos', 'Permisos por usuario', 'Permisos por módulo',

@@ -5,7 +5,6 @@
 
 import { useContext, type CSSProperties, type ReactNode } from 'react'
 import { FaltaEn } from './faltaEn'
-import type { aVisual } from './fichaErp10'
 
 // ── K13 · Las piezas de la 17b ──
 
@@ -59,20 +58,3 @@ export function BotonMas17({ etiqueta, hacer, puede = true, abierto, titulo, lle
 /** 17d · El icono de «Ficha proveedor», como el de ERP10 (dos personas). */
 export const Personas = () => <svg viewBox="0 0 26 16" width="26" height="16" aria-hidden="true"><circle cx="8" cy="4.5" r="3.6" fill="currentColor" /><circle cx="18" cy="4.5" r="3.6" fill="currentColor" /><path d="M1 16c0-5 3-7 7-7s7 2 7 7zM11 16c0-5 3-7 7-7s7 2 7 7z" fill="currentColor" /></svg>
 
-/** K13 · La cuenta de un apunte, entre paréntesis; la que falta, «(falta)» en ámbar (Julio, 24/11: nunca «()»). */
-export function Cuenta({ codigo }: { codigo: string }) {
-  return codigo ? <i className="kp-visual-cuenta">({codigo})</i> : <i className="kp-visual-cuenta kr-falta" data-prueba="cuenta-falta">(falta)</i>
-}
-
-/** Un asiento visto como en la 17b: el debe a la izquierda («importe (cuenta) nombre») y el haber a la derecha. */
-export function AsientoVisto({ lineas, cifra: c }: { lineas: ReturnType<typeof aVisual>; cifra: (n: number) => string }) {
-  const debe = lineas.filter((l) => l.lado === 'debe')
-  const haber = lineas.filter((l) => l.lado === 'haber')
-  if (!debe.length && !haber.length) return null
-  return (
-    <div className="kr-visual-cols">
-      <div aria-label="Debe">{debe.map((l, i) => <div className="kr-al" key={i} data-falta={l.cuenta ? undefined : 'si'} title={`${l.cuenta || 'Falta la cuenta'} · ${l.nombre}`}><b className="kp-num">{c(l.importe)}</b> <Cuenta codigo={l.cuenta} /><span>{l.nombre}</span></div>)}</div>
-      <div aria-label="Haber">{haber.map((l, i) => <div className="kr-ar" key={i} data-falta={l.cuenta ? undefined : 'si'} title={`${l.cuenta || 'Falta la cuenta'} · ${l.nombre}`}><span>{l.nombre}</span><span><Cuenta codigo={l.cuenta} /> <span className="kp-num">{c(l.importe)}</span></span></div>)}</div>
-    </div>
-  )
-}

@@ -84,7 +84,6 @@
 .tpv-aviso[data-tono='ok'] { background: var(--s-ok-fondo); box-shadow: inset 4px 0 0 var(--s-ok); color: var(--s-ok); }
 .tpv-aviso p { margin: 0; }
 .tpv-aviso p + p { margin-top: var(--s-2); }
-.tpv-aviso-problemas { margin: var(--s-2) 0 0; padding-left: var(--s-5); color: var(--s-falta); font-size: var(--s-t-s); }
 
 /* «Por dentro»: tarjetas con filas de cifra a la derecha. */
 .tpv-tarjeta { border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-1); }

@@ -56,7 +56,6 @@ button:disabled { cursor: default; opacity: .6; }
 .pt-nav::-webkit-scrollbar { display: none; }
 .pt-tab { border: 0; border-bottom: 3px solid transparent; background: transparent; padding: 0 12px; height: 44px; font-weight: 500; font-size: 14px; color: var(--suave); white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .pt-tab[aria-current='page'] { border-bottom-color: var(--azul); font-weight: 700; color: var(--tinta); }
-.pt-burbuja { background: #A11B12; color: #FFF; border-radius: 999px; font-size: 11px; font-weight: 700; padding: 1px 7px; }
 
 .pt-main { padding: 16px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
 @media (min-width: 760px) { .pt-main { padding: 20px; } }

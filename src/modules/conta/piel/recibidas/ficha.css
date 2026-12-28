@@ -57,7 +57,7 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-icono[data-boton='anterior'] { margin-left: 13px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto { height: 30px; padding: 0 8px; border-radius: var(--pl-radio); color: #2E3B4C; font-family: var(--pl-letra); font-size: 12.5px; gap: 6px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto:hover:not([aria-disabled='true']):not(:disabled) { background: #E9EEF4; }
-:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto[data-boton='documento'], :root[data-piel='nueva'] .kr.kf-recibida .kr-barra-doc { margin-left: 13px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto[data-boton='documento'] { margin-left: 13px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-barra-prov { margin-left: 2px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto svg { color: #2E3B4C; width: 20px; height: 14px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto[data-prueba='descartar-piel'] { margin-left: 8px; }
@@ -279,7 +279,7 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kr-dudas { margin: 0; gap: 4px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-dudas .kf-duda { width: auto; height: 28px; margin: 0; border-radius: var(--pl-radio); font-family: var(--pl-letra); }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-dudas .kf-duda button { height: 20px; border-radius: 4px; font-family: var(--pl-letra); }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-abajo > .kp-modificar, :root[data-piel='nueva'] .kr.kf-recibida .kr-abajo > section { font-family: var(--pl-letra); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-abajo > section { font-family: var(--pl-letra); }
 .pl-fr-asiento { flex: 1; min-height: 0; display: flex; }
 .pl-fr-asiento .pl-caja-cuerpo { position: relative; }
 .pl-fr-asiento .pl-rejilla th { padding: 4px 8px; }

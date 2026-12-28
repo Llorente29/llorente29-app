@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  asientoDeLaEmitida, borradorDesdeAsiento, borradorVacio, comprobacionesEmitida, estadoDeLaEmitida, fechaDelCobro, lineasParaLaBase, nombreDePestanaEmitida,
+  asientoDeLaEmitida, borradorDesdeAsiento, borradorVacio, comprobacionesEmitida, estadoDeLaEmitida, fechaDelCobro, lineasParaLaBase,
   queHaceElCobro, textoOperacionCliente, vaciasEmitida, ventasConImporte, type BorradorEmitida, type CuentasEmitida,
 } from '@/modules/conta/nucleo/emitida/asiento'
 import { dudaDelGasto } from '@/modules/conta/nucleo/recibida/estado'
@@ -137,11 +137,6 @@ describe('K05 · de su ficha, el nombre y dónde se abre', () => {
     expect(textoOperacionCliente('export', false)).toBe('Exportaciones')
     expect(textoOperacionCliente('domestic', true)).toBe('Recargo de equivalencia')
     expect(textoOperacionCliente(null, false)).toBeNull()
-  })
-  it('la pestaña: «Factura emitida · cliente»; una que existe nunca se llama «nueva»', () => {
-    expect(nombreDePestanaEmitida('Cliente de Prueba, S.L.', true)).toBe('Factura emitida · Cliente de Prueba, S.L.')
-    expect(nombreDePestanaEmitida(null, false)).toBe('Factura emitida · nueva')
-    expect(nombreDePestanaEmitida(null, true)).toBe('Factura emitida · sin cliente')
   })
   it('F8 lleva a la emitida a mano (la contable)', () => {
     expect(VUELTA_F8[1]).toBe('ventas/facturas/a-mano')

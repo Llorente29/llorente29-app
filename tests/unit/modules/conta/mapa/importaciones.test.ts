@@ -14,11 +14,10 @@ const PERMITIDOS: RegExp[] = [
   /^@\/modules\/conta\/bancos\/marca$/,
   /^@\/marca\/marca$/, // el nombre de la marca (los textos «Lo que ha hecho …» y «Qué te avisa …» de Ajustes)
   /^@\/modules\/conta\/nucleo\/iconos$/, // solo tipos de iconos
-  /^@\/modules\/conta\/nucleo\/iconosMacizos$/, // solo tipos de iconos
   /^@\/modules\/conta\/sectores\/sectores$/, // solo el tipo Sector, de Contexto (condiciones.ts)
 ]
 
-const SOLO_TIPOS = new Set(['@/modules/conta/nucleo/iconos', '@/modules/conta/nucleo/iconosMacizos', '@/modules/conta/sectores/sectores'])
+const SOLO_TIPOS = new Set(['@/modules/conta/nucleo/iconos', '@/modules/conta/sectores/sectores'])
 
 describe('NAV1a · importaciones de mapa/', () => {
   const ficheros = readdirSync(DIR).filter((f) => f.endsWith('.ts'))

@@ -179,7 +179,6 @@
 .e7-cambia svg { width: 13px; height: 13px; stroke-width: 2.2; }
 .e7-cambia:hover, .e7-cambia[aria-expanded='true'] { background: #0B4F7C; color: #fff; border-color: #0B4F7C; }
 .e7-cambia[aria-expanded='true'] { box-shadow: 0 0 0 3px #CFE2F1; }
-.e7-vacia-arriba { color: #8A95A3; font-style: italic; }
 
 /* ── En el móvil: la hoja con tarjetas (maqueta, estado 5) ───────────────────────────────────────────────────── */
 .e7-capa[data-movil='si'] { background: rgba(22, 40, 64, .55); }

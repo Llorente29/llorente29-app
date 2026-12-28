@@ -1,8 +1,7 @@
 // src/modules/conta/nucleo/terceros/TerceroSegun.tsx
 //
-// X27 · Qué ficha de proveedor o de cliente se pinta: con `conta_nucleo` encendido y en el ordenador, la del núcleo
-// (FichaTercero, como ERP10); si no, la de hoy, tal cual (reglas comunes: «Apagado, la pantalla de hoy byte a byte.
-// Encendido en el móvil, también la de hoy»). La misma regla que el asiento (AsientoSegun). La de Cocina (Folvy) no
+// X27 · Qué ficha de proveedor o de cliente se pinta: en el ordenador, FichaTercero (como ERP10); en el móvil, la suya.
+// La misma regla que el asiento (AsientoSegun). La de Cocina (Folvy) no
 // pasa por aquí: se queda con la suya.
 // La de un tercero: solo la de un cliente (o «nuevo»). Una plataforma o una marca asociada que no es cliente sigue
 // en la ficha de hoy, que es la que sabe de sus liquidaciones.

@@ -194,9 +194,9 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect.poll(async () => (await rest<{ casar_plegado: boolean | null }[]>(s, 'GET', `conta_user_pref?select=casar_plegado&user_id=eq.${s.user.id}`)).datos?.[0]?.casar_plegado,
       { timeout: 15_000, message: 'desplegado, guardado' }).toBe(false)
 
-    // A 1920, la columna de bancos y el panel miden lo mismo que a 1366 (no se estiran).
+    // A 1920, el panel y la rejilla miden lo mismo que a 1366 (no se estiran). Los bancos no: a 1366 van arriba, a lo ancho.
     if (ancho === 1920 && medidas[1366]) {
-      for (const k of ['bancos', 'panel', 'subcuenta', 'importe']) {
+      for (const k of ['panel', 'subcuenta', 'importe']) {
         expect(Math.abs((medidas[1920][k] ?? 0) - (medidas[1366][k] ?? 0)), `${k} mide lo mismo a 1366 y a 1920`).toBeLessThanOrEqual(1)
       }
     }

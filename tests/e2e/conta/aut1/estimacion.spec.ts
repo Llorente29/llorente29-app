@@ -159,7 +159,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   await page.setViewportSize({ width: 1366, height: 768 })
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)

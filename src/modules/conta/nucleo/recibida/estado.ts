@@ -190,15 +190,6 @@ export function etiquetaDelAsiento(a: { debe: number; haber: number; cuadra: boo
 }
 
 /**
- * El nombre de la pestaña: «Factura recibida · <proveedor>»; la nueva, a mano y
- * sin proveedor, «Factura recibida · nueva». Una que ya existe nunca se llama
- * «nueva» (K04b): sin proveedor, el nombre leído del emisor; sin nada, «sin
- * proveedor».
- */
-export const nombreDePestana = (proveedor: string | null | undefined, existe = false): string =>
-  `Factura recibida · ${proveedor?.trim() || (existe ? 'sin proveedor' : 'nueva')}`
-
-/**
  * «Guardar y siguiente» se enciende siempre que quede algo por hacer: lo que no
  * se puede validar no lo apaga (se guarda, se dice por qué y no se pasa: regla
  * 8). Se apaga mientras guarda, y en una validada o descartada, que ya no se

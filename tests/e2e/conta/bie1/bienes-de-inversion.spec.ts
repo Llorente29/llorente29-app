@@ -80,7 +80,7 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   test.setTimeout(180_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
@@ -121,7 +121,7 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   }
   const abrirInm = async (ancho: number, alto: number) => {
     await page.setViewportSize({ width: ancho, height: alto })
-    await page.goto(`/conta/estimacion/inmovilizado?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+    await page.goto(`/conta/estimacion/inmovilizado?empresa=${Q}`, { timeout: 30_000 })
     await marcoDeSumied(`Inmovilizado a ${ancho}`, inm)
     await expect(inm.getByRole('row', { name: /Ordenador portátil/ })).toBeVisible({ timeout: 40_000 })
   }
@@ -171,7 +171,7 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   const lb = page.locator('[data-prueba="libro-bienes"]')
   const abrirLibro = async (ancho: number, alto: number) => {
     await page.setViewportSize({ width: ancho, height: alto })
-    await page.goto(`/conta/estimacion/libro-bienes?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+    await page.goto(`/conta/estimacion/libro-bienes?empresa=${Q}`, { timeout: 30_000 })
     await marcoDeSumied(`el libro de bienes a ${ancho}`, lb)
     await enElMenu('contabilidad', 'estLibroBienes', 'Bienes de inversión')
     await lb.getByRole('button', { name: '4T' }).click()
@@ -190,7 +190,7 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
 
   // 4 · El libro de gastos: la amortización «Calculada desde Inmovilizado», en el grupo 22.
   await page.setViewportSize({ width: 1366, height: 768 })
-  await page.goto(`/conta/estimacion/libro-gastos?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+  await page.goto(`/conta/estimacion/libro-gastos?empresa=${Q}`, { timeout: 30_000 })
   const lg = page.locator('[data-prueba="libro-gastos"]')
   await marcoDeSumied('el libro de gastos', lg)
   await lg.getByRole('button', { name: '4T' }).click()

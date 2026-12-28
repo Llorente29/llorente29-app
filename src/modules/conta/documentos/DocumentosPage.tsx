@@ -65,9 +65,6 @@ import {
   ventanaDe,
 } from '@/modules/conta/documentos/recibidas'
 import { FichaSoporte } from '@/modules/conta/documentos/FichaSoporte'
-import { usePestana } from '@/modules/conta/diseno/plantillas'
-import { useVaEnLaCinta } from '@/modules/conta/cinta360/useVaEnLaCinta'
-import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { Filtro } from '@/modules/conta/piel/piezas'
 import { ListaRecibidas } from '@/modules/conta/piel/recibidas/ListaRecibidas'
 import { OPERACIONES_FILTRO, detalleDelLibroRecibidas, filtrarPiel, filtrosPielDe, mesPorIntroduccion, ventanaPiel } from '@/modules/conta/piel/recibidas/lista'
@@ -84,12 +81,8 @@ export default function DocumentosPage() {
   const { accountId, cargando, userName, userId } = useCuentaConta()
   const { activa } = useEmpresas()
   const movil = useIsMobile()
-  // D2 · La piel nueva: la persona la lleva encendida y la lista está en una ventana del núcleo (en el ordenador).
-  const aspectoNuevo = useAspectoNuevo()
-  const enPestana = usePestana() !== null
-  // 21/12 · Y siempre en la cinta: es el diseño de esa plantilla (como EnPielNueva).
-  const enCinta = useVaEnLaCinta() === 'cinta'
-  const piel = (aspectoNuevo && enPestana && !movil) || enCinta
+  // En el ordenador, la lista de recibidas (ListaRecibidas); en el móvil, la suya.
+  const piel = !movil
   const solo = useProductoSolo()
   const producto = productoDeDocumentos(solo, MARCA.nombre)
   const { local: ejeLocal } = useAnalitica()
@@ -194,7 +187,7 @@ export default function DocumentosPage() {
   // AUT2 · «Documentos sin factura» de un autónomo de libros (?sin-factura=1): solo lo que aún no es una factura; sus facturas están en la del libro.
   const todasLasFilas = (d?.filas ?? []).filter((x) => !soloPapeles || x.tipo !== 'factura').map((x) => (correos.datos?.has(x.id) ? { ...x, correo: correos.datos.get(x.id)! } : x))
     .filter((x) => !soloPasadas || (pasadas.datos?.ids.includes(x.id) ?? true))
-  // D3 · Con la piel, los filtros de la piel antes (el mes por la fecha de introducción, la operación); sin ella, nada cambia.
+  // D3 · Con la piel, sus filtros antes (el mes por la fecha de introducción, la operación).
   const porIntro = piel && mesPorIntroduccion(f.mes, fp)
   const fl = porIntro ? { ...f, mes: '' } : f
   const enLaLista = piel ? filtrarPiel(todasLasFilas, f.mes, fp, { enSerie, detalle }) : todasLasFilas
@@ -480,7 +473,6 @@ export default function DocumentosPage() {
   const avisoPiel = falloPiel.length > 0 && (
     <p className="s-aviso-lista" data-tono="falta" role="alert">No he podido leer {falloPiel.join(', ')}: lo que sale de ahí va con «—». <button type="button" className="s-boton s-boton-enlace" onClick={() => setVuelta((v) => v + 1)}>Reintentar</button></p>
   )
-  // D2 · Con el aspecto nuevo y en una ventana del núcleo, la misma lista con la piel nueva (la v0); si no, la de hoy, igual.
   if (piel) {
     return (
       <>

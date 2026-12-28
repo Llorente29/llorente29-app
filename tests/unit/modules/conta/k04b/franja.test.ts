@@ -7,7 +7,7 @@
 // que tiene la ficha. Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { casillasVacias, comprobacionesDe, emisorDesconocido, estadoDeLaFicha, nombreDePestana } from '@/modules/conta/nucleo/recibida/estado'
+import { casillasVacias, comprobacionesDe, emisorDesconocido, estadoDeLaFicha } from '@/modules/conta/nucleo/recibida/estado'
 import { origenes } from '@/modules/conta/nucleo/recibida/origen'
 import type { UnaComprobacion } from '@/modules/conta/nucleo/ficha/piezas'
 
@@ -97,10 +97,3 @@ describe('K04b · el emisor que no se reconoce', () => {
   })
 })
 
-describe('K04b · el nombre de la pestaña', () => {
-  it('una que ya existe nunca se llama «nueva»: el emisor leído, o «sin proveedor»', () => {
-    expect(nombreDePestana('Emisor Nuevo de Prueba 1, S.L.', true)).toBe('Factura recibida · Emisor Nuevo de Prueba 1, S.L.')
-    expect(nombreDePestana(null, true)).toBe('Factura recibida · sin proveedor')
-    expect(nombreDePestana(null)).toBe('Factura recibida · nueva')
-  })
-})

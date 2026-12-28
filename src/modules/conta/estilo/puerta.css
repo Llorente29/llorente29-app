@@ -73,8 +73,6 @@
 .cxdo-enlace { border: none; background: none; padding: 0; font: inherit; color: var(--s-accion); text-decoration: underline; cursor: pointer; }
 
 /* Las dos columnas y las tarjetas de abajo */
-.cxdo-columnas, .cxdo-abajo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
-.cxdo-abajo { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
 .cxdo-columna, .cxdo-tarjeta { background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); overflow: hidden; }
 .cxdo-columna-cabeza { padding: var(--s-4) var(--s-5) var(--s-3); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
 .cxdo-columna-titulo { margin: 0; font-size: var(--s-t-xl); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); }
@@ -107,8 +105,6 @@
 .cxdo-mas-menu button { border: none; background: none; text-align: left; padding: var(--s-2) var(--s-4); font: inherit; color: var(--s-tinta); cursor: pointer; }
 .cxdo-mas-menu button:hover, .cxdo-mas-menu button:focus-visible { outline: none; background: var(--s-accion-suave); }
 .cxdo-columna-pie { display: flex; justify-content: space-between; gap: var(--s-3); margin: 0; padding: var(--s-3) var(--s-5); border-top: var(--s-linea) solid var(--s-borde-decorativo); font-size: var(--s-t-s); color: var(--s-apoyo); }
-.cxdo-truco { margin: 0; padding: var(--s-3) var(--s-5); border-top: var(--s-linea) solid var(--s-borde-decorativo); font-size: var(--s-t-s); color: var(--s-apoyo); }
-.cxdo-truco strong { color: var(--s-tinta); }
 .cxdo-vacio { margin: 0; padding: var(--s-4) var(--s-5); color: var(--s-apoyo); }
 
 .cxdo-icono {
@@ -141,7 +137,6 @@
 .cxdo[data-movil] .cxdo-banda-titulo { font-size: var(--s-t-xl); }
 .cxdo[data-movil] .cxdo-banda-pedir { flex: none; }
 .cxdo[data-movil] .cxdo-banda-boton { align-self: stretch; }
-.cxdo[data-movil] .cxdo-columnas { grid-template-columns: minmax(0, 1fr); }
 .cxdo[data-movil] .cxdo-fila { padding: var(--s-3) var(--s-4); }
 .cxdo[data-movil] .cxdo-fila-texto .cxdo-aviso { margin-top: var(--s-1); }
 .cxdo[data-movil] .cxdo-columna-cabeza { padding: var(--s-3) var(--s-4); }
@@ -178,7 +173,6 @@
 @media (max-width: 900px) {
   .cxdo-banda { flex-direction: column; align-items: stretch; }
   .cxdo-banda-pedir { flex: none; }
-  .cxdo-columnas, .cxdo-abajo { grid-template-columns: minmax(0, 1fr); }
   .cxdo-nose-fila { flex-wrap: wrap; }
   .cxqe-fila { flex-wrap: wrap; }
 }

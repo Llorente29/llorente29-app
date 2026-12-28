@@ -24,8 +24,6 @@ import {
   grupoDeCuenta, saldoDeContacto, sumaEntera, type SaldoBanco,
 } from '@/modules/conta/lib/cifrasLibro'
 import { dePendientes, deSaldoBanco, deSaldoTercero } from '@/modules/conta/services/cifrasService'
-import { chipsDelInicio } from '@/modules/conta/marco/nuevo/teTocaHoy'
-import { dudas, puntoDeMes, resumenDudas, saldoDe } from '@/modules/conta/lib/inicio'
 import { cifraPlazo, etiquetaVentana, tituloVentana, vistaDeFila, type Calendario, type Declaracion, type FilaCalendario } from '@/modules/conta/impuestos/calendario'
 import { euros, eurosExactos } from '@/modules/conta/lib/formato'
 
@@ -47,23 +45,6 @@ describe('conta_pendientes: una lista y un total, la misma vara', () => {
   it('lee las claves del contrato y Bancos es 5 + 57 = 62', () => {
     expect(c).toMatchObject({ compras: 0, recibidas: 78, aclarar: 22, libros: 0, bancos: 62, bancosConfirmar: 5, bancosAclarar: 57 })
     expect(c).not.toHaveProperty('bancosValidar')
-  })
-
-  it('«Te toca hoy» y «Pendiente de ti» suman lo mismo: 162', () => {
-    const chips = chipsDelInicio(c)
-    const enChips = chips.reduce((s, x) => s + (typeof x.numero === 'number' ? x.numero : 0), 0)
-    expect(enChips).toBe(162)
-    // Pendiente de ti: la misma lista (las claves con algo), con bancos (antes no estaba).
-    const lista = dudas([], c)
-    expect(lista.map((d) => d.id)).toEqual(chips.filter((x) => typeof x.numero === 'number' && x.numero > 0).map((x) => (x.id === 'libros' ? 'revisar' : x.id)))
-    expect(lista.map((d) => d.titulo)).toEqual(['78 facturas recibidas para revisar', '22 facturas recibidas por aclarar', '62 movimientos del banco por decidir'])
-    expect(lista.find((d) => d.id === 'bancos')?.apoyo).toBe('5 para confirmar, 57 por aclarar.')
-    // Y su total es el de los chips, no cuántas filas (antes: «3 dudas» por 164 cosas).
-    expect(resumenDudas(enChips)).toBe('162 cosas pendientes')
-  })
-
-  it('las por aclarar llevan a su pestaña', () => {
-    expect(chipsDelInicio(c).find((x) => x.id === 'aclarar')).toMatchObject({ numero: 22, ruta: '/conta/documentos?ver=por-aclarar' })
   })
 
   it('lo que no se ha podido contar no dice 0: una parte de Bancos a null, Bancos a null', () => {
@@ -183,21 +164,10 @@ describe('conta_saldos_terceros: «Te deben» y «Debes» del libro, cada lado p
     expect(Math.round((18918.62 + 4972.32) * 100) / 100).toBe(23890.94)
   })
 
-  it('antes eran netos: Te deben 19.834,75 (restaba anticipos de clientes) y Debes 39.017,58 (con la 407 y por localizar)', () => {
-    const simples = SUBCUENTAS_22_10.map(([code, , s]) => ({ code, templateCode: null, debe: s > 0 ? s : 0, haber: s < 0 ? -s : 0 }))
-    expect(saldoDe(simples, ['43', '44'], 'deudor')).toBe(19834.75)
-    expect(saldoDe(simples, ['40', '41'], 'acreedor')).toBe(39017.58)
-  })
-
   it('lo que va debajo: los anticipos de clientes y lo por localizar, dichos aparte', () => {
     const c = cifrasTerceros(TERCEROS)
     expect(apoyoTeDeben(c, euros)).toBe('aparte, 28.279,53 € de anticipos de clientes')
     expect(apoyoDebes(c, euros)).toBe('y 31.900 € de facturas por localizar')
-  })
-
-  it('las barritas del Inicio con la misma vara que la tarjeta (puntoDeMes)', () => {
-    const simples = SUBCUENTAS_22_10.map(([code, name, s]) => ({ code, name, templateCode: null, debe: s > 0 ? s : 0, haber: s < 0 ? -s : 0 }))
-    expect(puntoDeMes('2026-10-01', simples)).toMatchObject({ teDeben: 48114.28, debes: 23890.94 })
   })
 
   it('Contactos: «Te debe / Le debes» de sus subcuentas; «Nada pendiente» solo con el libro a 0', () => {

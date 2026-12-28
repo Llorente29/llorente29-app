@@ -25,8 +25,6 @@ import {
   dondeSeDecide,
 } from '@/modules/conta/lib/diario'
 import { paraRevisar } from '@/modules/conta/libro/paraRevisar'
-import { chipsDelInicio } from '@/modules/conta/marco/nuevo/teTocaHoy'
-import { rutaDocumentos } from '@/config/navegacion'
 
 function apunte(p: Partial<ApunteDiario>): ApunteDiario {
   return {
@@ -131,11 +129,5 @@ describe('el cierre: lo que espera en su sitio frena, y dice dónde', () => {
   })
   it('sin enSuSitio (el Inicio, de momento), como antes', () => {
     expect(pasosCierre({ ...fuente, enSuSitio: undefined, pendientes: 2 }).map((p) => p.texto)).toEqual(['2 asientos esperan revisión', 'Cerrar el mes'])
-  })
-})
-
-describe('«Te toca hoy»: las recibidas llevan a Compras y gastos, no a Asientos', () => {
-  it('el chip de recibidas va a Facturas recibidas › Por revisar', () => {
-    expect(chipsDelInicio({ recibidas: 3 }).find((c) => c.id === 'recibidas')?.ruta).toBe(rutaDocumentos('por-revisar'))
   })
 })

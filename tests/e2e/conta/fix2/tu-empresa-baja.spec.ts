@@ -57,7 +57,7 @@ test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920) y el 
   test.setTimeout(180_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
@@ -73,7 +73,7 @@ test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920) y el 
 
   const abrir = async (ancho: number, alto: number) => {
     await page.setViewportSize({ width: ancho, height: alto })
-    await page.goto(`/conta/ajustes/empresa?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+    await page.goto(`/conta/ajustes/empresa?empresa=${Q}`, { timeout: 30_000 })
     const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
     expect(esta, `marco equivocado a ${ancho}: no es el marco de Sumied (sin el menú).`).toBe(true)
     await elMenuDeEstimacion(page)

@@ -9,18 +9,15 @@
 // serie (el CHECK de journal_entry.series). «Listado», apagado: aún no está en Sumied. Lo decide la base
 // (conta_serie_asiento_guardar / _borrar, migración 20261214T0400).
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { FilePlus2, Printer, Save, X } from 'lucide-react'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { BarraHerramientas, BarraTeclas, BotonBarra, Campo, Casilla, Rejilla, SeparadorBarra, type Columna } from '@/modules/conta/piel/piezas'
 import { AVISO_NUEVA, porQueNoSeBorra, sePuedeGuardar, type FilaSerie } from '@/modules/conta/lib/seriesAsiento'
 import { borrarSerieAsiento, guardarSerieAsiento, leerSeriesAsiento } from '@/modules/conta/services/seriesAsientoService'
 import './seriesAsientos.css'
 
-/** La ventana de la maqueta: 760 de ancho y todo el alto de la zona de trabajo. */
-const TAMANO_SERIES = { w: 760, h: 2000 } as const
 const AUN_NO_LISTADO = 'El listado de series aún no está en Sumied.'
 // Con su punto de miles también en 4 cifras (1.284), como la maqueta: toLocaleString('es-ES') no lo pone.
 const miles = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
@@ -32,9 +29,6 @@ export default function SeriesAsientos() {
   const empresa = activa?.id ?? null
   const [params] = useSearchParams()
   const ejercicioPedido = params.get('ejercicio')
-  const ventana = useVentanaDeTrabajo()
-  const tamano = ventana?.tamano
-  useLayoutEffect(() => tamano?.(TAMANO_SERIES), [tamano])
 
   const [lista, setLista] = useState<{ clave: string; ejercicio: string | null; series: FilaSerie[] } | null>(null)
   const [error, setError] = useState<string | null>(null)

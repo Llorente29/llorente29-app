@@ -2,7 +2,7 @@
 //
 // Sumied (Julio, 26/12) · Lo que cada persona elige del menú: el color del programa y sus favoritas. Vive
 // en su perfil (user_metadata), copiado en este navegador para que no parpadee al entrar: la sigue de un ordenador a otro y
-// no toca a nadie más. El mismo patrón que el aspecto (piel/useAspecto.ts) y el CRM (crm/useCrmEnElMenu.ts), sin SQL.
+// no toca a nadie más. El mismo patrón que el CRM (crm/useCrmEnElMenu.ts), sin SQL.
 //
 //   · El menú es uno para todos: «Volver al menú de antes» se retiró el 28/12 (lo que quede guardado, `sumied_menu`, no se lee).
 //   · Leído el perfil, manda él: quien entre después en el mismo ordenador no hereda lo de la persona anterior.

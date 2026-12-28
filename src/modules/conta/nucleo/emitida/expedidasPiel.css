@@ -82,8 +82,6 @@
 .pl-exp-enlace-barra { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 7px; border-radius: 6px; color: var(--pl-azul, #0B4F7C); font-size: 12.5px; text-decoration: none; white-space: nowrap; }
 .pl-exp-enlace-barra:hover { background: #E9EEF4; }
 .pl-exp-enlace-barra[aria-disabled='true'] { color: #B7C0CA; pointer-events: none; }
-.pl-exp-doc { display: flex; align-items: center; gap: 6px; margin: 0 4px; font-size: 12px; color: var(--pl-gris, #5F6B7A); }
-.pl-exp-doc .pl-caja { width: 86px; }
 .pl-exp-barra-estado { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; color: var(--pl-gris, #5F6B7A); }
 .pl-exp-barra-estado .kf-cola { white-space: nowrap; }
 .pl-exp-oculto { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -114,8 +112,6 @@
 .pl-exp-asiento-pie b { font-family: var(--pl-mono, ui-monospace, monospace); color: var(--pl-tinta, #16202E); }
 
 /* «Otros datos»: el desglose del IVA (tipo de factura, clave, desglose), en su recuadro, plegable. */
-.pl-exp-otros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
-.pl-exp-otros .pl-campo { min-width: 0; }
 .pl-exp-marcas { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 11.5px; color: var(--pl-gris, #5F6B7A); }
 .pl-exp-marcas label { display: inline-flex; align-items: center; gap: 5px; }
 

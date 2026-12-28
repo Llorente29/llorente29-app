@@ -130,7 +130,7 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
   await page.setViewportSize({ width: 1366, height: 768 })
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
@@ -189,7 +189,7 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
   await page.setViewportSize({ width: 1366, height: 768 })
 
   // 3 · El 130 del 4T: el aviso delante y la comprobación; la cifra cuenta la por asignar (01 = 745,00).
-  await page.goto(`/conta/estimacion/modelo-130?empresa=${Q}&anio=2026&t=4&aspecto=nuevo`, { timeout: 30_000 })
+  await page.goto(`/conta/estimacion/modelo-130?empresa=${Q}&anio=2026&t=4`, { timeout: 30_000 })
   await enElNucleo(page)
   const m = page.locator('[data-prueba="modelo-130"]')
   await expect(m.locator('.m1-comp').first()).toBeVisible({ timeout: 40_000 })

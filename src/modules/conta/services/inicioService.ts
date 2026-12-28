@@ -13,33 +13,17 @@
 import { leerParametrosEfectivos } from '@/modules/conta/services/parametrosEfectivosService'
 import { tabla, mensaje } from '@/modules/conta/services/bd'
 import { pasadasSolas } from '@/modules/conta/services/pasadaSolaService'
-import { saldosCuentas, aSaldoCuenta, movimientoIva } from '@/modules/conta/services/librosService'
-import { leerAsientos, leerCierres, fuenteCierre, primerDiaAbierto } from '@/modules/conta/services/diarioService'
+import { movimientoIva } from '@/modules/conta/services/librosService'
 import { listarFacturasDeLaCuenta } from '@/modules/conta/services/proveedorService'
 import { calcularCifras } from '@/modules/conta/lib/cifras'
 import { esFirmaAutomatica } from '@/modules/conta/lib/autor'
-import { pasosCierre, pedirCierre, type PasoCierre, type CierreMes } from '@/modules/conta/lib/diario'
-import { finDeMes, mesesHasta, puntoDeMes, trimestreDe, type PuntoMes } from '@/modules/conta/lib/inicio'
+import { trimestreDe } from '@/modules/conta/lib/inicio'
 import type { PerfilFiscal } from '@/modules/conta/lib/plazosImpuestos'
 import { filtrar, ventanaParaRevisar } from '@/modules/conta/documentos/documentos'
 import { colaPorRevisar } from '@/modules/conta/documentos/recibidas'
 import { leerDocumentos } from '@/modules/conta/services/documentosService'
 
 type Fila = Record<string, unknown>
-
-/** Los saldos a fin de cada uno de los seis meses que acaban en `mes`. Un mes sin ejercicio, null. */
-export async function puntosDeSaldo(companyId: string, mes: string, hoy: string): Promise<(PuntoMes | null)[]> {
-  return Promise.all(mesesHasta(mes, 6).map(async (m) => {
-    const hasta = finDeMes(m) < hoy ? finDeMes(m) : hoy
-    if (m > hoy) return null
-    try {
-      const s = await saldosCuentas(companyId, m, hasta)
-      return puntoDeMes(m, s.map((x) => aSaldoCuenta(x, 'balance')))
-    } catch {
-      return null
-    }
-  }))
-}
 
 /** IVA del trimestre del mes: repercutido (477) − soportado (472), hasta hoy. */
 export async function ivaDelTrimestre(accountId: string, companyId: string, mes: string, hoy: string) {
@@ -50,18 +34,6 @@ export async function ivaDelTrimestre(accountId: string, companyId: string, mes:
     movimientoIva(accountId, companyId, 'received', t.desde, hasta),
   ])
   return { trimestre: t.nombre, repercutido, soportado, aPagar: Math.round((repercutido - soportado) * 100) / 100 }
-}
-
-/** El IVA de cada uno de los seis meses que acaban en `mes` (477 − 472 del mes), para las barritas. */
-export async function ivaPorMes(accountId: string, companyId: string, mes: string, hoy: string): Promise<(number | null)[]> {
-  return Promise.all(mesesHasta(mes, 6).map(async (m) => {
-    if (m > hoy) return null
-    const hasta = finDeMes(m) < hoy ? finDeMes(m) : hoy
-    try {
-      const [r, s] = await Promise.all([movimientoIva(accountId, companyId, 'issued', m, hasta), movimientoIva(accountId, companyId, 'received', m, hasta)])
-      return Math.round((r - s) * 100) / 100
-    } catch { return null }
-  }))
 }
 
 /** La fecha del próximo pago a proveedores (o la más vieja vencida), o null si no hay ninguno pendiente con fecha. */
@@ -92,16 +64,6 @@ export async function hechoDesdeAyer(companyId: string, desde: string): Promise<
     datosDeLaEmpresa: ia.count ?? 0,
     pasadasSolas: solas,
   }
-}
-
-/** El cierre de un mes: sus pasos (los del Libro diario) y si ya está cerrado. */
-/** Los pasos del cierre del mes; null si ese mes ya está cerrado fuera y no hay nada que pedir (pedirCierre). */
-export async function cierreDelMes(accountId: string, companyId: string, mes: string): Promise<{ pasos: PasoCierre[]; cierres: CierreMes[] } | null> {
-  const [cierres, primero] = await Promise.all([leerCierres(accountId, companyId), primerDiaAbierto(companyId, mes)])
-  if (!pedirCierre(mes, primero, cierres)) return null
-  const asientos = await leerAsientos(accountId, companyId, mes, finDeMes(mes))
-  const f = await fuenteCierre(accountId, companyId, mes, asientos, cierres.some((c) => c.mes === mes))
-  return { pasos: pasosCierre(f), cierres }
 }
 
 /** Ayer a las 00:00 de Madrid, en ISO con su desfase (regla 4). */
@@ -147,11 +109,6 @@ export async function perfilesFiscales(ids: readonly string[]): Promise<Map<stri
   return new Map(filas.map((f) => [f.company_id, {
     modelos: f.tax_forms ?? [], periodoIva: f.vat_period === 'monthly' ? 'monthly' : f.vat_period === 'quarterly' ? 'quarterly' : null, sii: f.sii ?? delDespacho,
   }]))
-}
-
-/** Las facturas recibidas para revisar (las de N22 «Para mirar») de los últimos 12 meses: el recorrido de Asientos › Recibida. */
-export async function recibidasParaRevisar(companyId: string, hoy: string): Promise<number> {
-  return (await recibidasPorEstado(companyId, hoy)).paraMirar
 }
 
 /**

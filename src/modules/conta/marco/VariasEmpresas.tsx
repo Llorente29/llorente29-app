@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { rutaConta } from '@/config/navegacion'
 import { gruposDeEmpresas, type CuentaMia } from '@/modules/multitenancy/lib/misEmpresas'
 import { abrirEmpresa } from '@/modules/multitenancy/services/empresasService'
-import { CuadradoEmpresa } from './Cabecera'
+import { CuadradoEmpresa } from './CuadradoEmpresa'
 import { colorDeEmpresa } from './colorEmpresa'
 
 export function VariasEmpresas({ cuentas, sociedadAbierta, elegirEnEsta, cerrar }: {

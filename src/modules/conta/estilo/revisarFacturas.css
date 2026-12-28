@@ -151,10 +151,6 @@
 .r22-revisar kbd, .r22-teclas kbd { display: inline-block; min-width: 1.4em; margin-left: 6px; padding: 0 5px; border-radius: 5px; font: inherit; font-size: 12px; font-weight: 700;
   text-align: center; border: 1px solid currentColor; opacity: 0.8; }
 .r22-teclas kbd { margin-left: 0; }
-.r22-revisar-error { display: flex; flex-direction: column; gap: 8px; }
-.r22-revisar-error label { font-size: 15px; font-weight: 600; }
-.r22-revisar-error textarea { font: inherit; font-size: 15px; padding: 10px 12px; border: 1px solid var(--s-borde-control); border-radius: 8px; background: var(--s-superficie);
-  color: var(--s-tinta); resize: vertical; }
 .r22-revisar > .r21-frase { margin: 0; }
 /* Las facturas con error, en Pendientes (FacturarMes.tsx). */
 .r21-con-error { margin-bottom: 14px; padding-bottom: 6px; }
@@ -164,7 +160,6 @@
 /* ── R22e · Los suplidos ─────────────────────────────────────────────────────── */
 /* En el panel: el botón de cada línea, lo ya marcado y la caja pequeña que pide cuánto y qué es. */
 .r22-suplido { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
-.r22-es-suplido { align-self: flex-start; font-size: 13px; }
 .r22-suplido-hay { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 8px 10px; border-radius: 8px;
   background: var(--s-ok-fondo); color: var(--s-tinta); font-size: 13px; }
 .r22-suplido-botones { display: flex; gap: 6px; }

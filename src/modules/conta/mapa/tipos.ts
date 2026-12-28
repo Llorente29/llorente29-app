@@ -5,7 +5,6 @@
 // EntradaPersona) vivían en nucleo/mapa.ts, que los reexporta: ningún consumidor cambia su import. Núcleo puro, sin React.
 
 import type { IconoNucleo } from '@/modules/conta/nucleo/iconos'
-import type { IconoMacizo } from '@/modules/conta/nucleo/iconosMacizos'
 import type { Condicion, Interruptor } from './condiciones'
 
 export type IdModulo = 'contabilidad' | 'facturacion' | 'impuestos' | 'personal' | 'despacho' | 'administracion' | 'crm' | 'renta'
@@ -37,23 +36,12 @@ export interface Boton {
   ver?: string
   /** «Llega en …» (Laboral): lo que aún no existe y dice cuándo. */
   llega?: string
-  /** K13r · Pequeño, como los de ERP10 que van de dos en dos en una columna (icono y nombre al lado); si no, grande (el icono y el nombre debajo). */
-  chico?: boolean
   /** K13r · Lo que ERP10 tiene y Sumied aún no (Julio, 05/12): sale en su sitio, apagado; no lleva a ninguna parte. */
   apagado?: boolean
   /** Permisos (05/12): apagado porque quien entra no tiene acceso (no porque falte en Sumied). */
   sinPermiso?: boolean
-  /** 19s · Su icono macizo (iconosMacizos.tsx), en las pestañas que ya lo tienen (Asientos y Definiciones); si no, el de línea. */
-  macizo?: IconoMacizo
-  /** E4 · El nombre en dos líneas debajo del icono, como ERP10 («Balance / oficial», «E-Facturas / expedidas»). */
-  dosLineas?: boolean
   /** E4 · Solo es suyo su prefijo tal cual (la lista), no lo que cuelga de él (las fichas, de otro botón). */
   exacto?: boolean
-  /** E6p (Julio, 08/12) · Si la fila no cabe, este botón pasa a «Más ▾» ANTES que los demás: lo de menos uso. El 1, el primero.
-   *  Los que no lo llevan pasan después, del último al primero, como siempre. */
-  aMasAntes?: number
-  /** E6p (Julio, 08/12) · Nunca pasa a «Más ▾»: lo que vende Sumied («Análisis») se ve siempre en su pestaña. */
-  siempreALaVista?: boolean
 }
 
 export interface Grupo { titulo: string; botones: Boton[] }
@@ -130,7 +118,7 @@ type Base = { orden: number; id?: string; etiqueta?: string }
 export type Colocacion =
   | (Base & {
       menu: 'cinta'; modulo: IdModulo; pestana: string; grupo: string
-      atajo?: true; icono?: IconoNucleo; chico?: true; macizo?: IconoMacizo; dosLineas?: true; aMasAntes?: number; siempreALaVista?: true
+      atajo?: true; icono?: IconoNucleo
     })
   | (Base & { menu: 'persona' })
   | (Base & { menu: 'ajustes'; grupo: string })
