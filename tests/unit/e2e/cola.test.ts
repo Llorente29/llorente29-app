@@ -244,7 +244,7 @@ describe('la e2e de un push corre también las pruebas que cambia el PR', () => 
   it('el #338: el juego común y las dos que arreglaba', () => {
     const r = queCorre('conta/e2e-b01-pc01-pasos', { cambiados: PR_338, existe })
     expect(r.entera).toBe(false)
-    expect(r.pruebas).toEqual([...PR_338, 'tests/e2e/conta/c00/marco.spec.ts', 'tests/e2e/conta/rls.spec.ts'])
+    expect(r.pruebas).toEqual([...PR_338, 'tests/e2e/conta/menu/menu.spec.ts', 'tests/e2e/conta/rls.spec.ts'])
     // Las dos que arreglaba son suyas: un fallo en ellas bloquea, sea por lo que sea.
     expect(r.propias).toEqual(PR_338)
     expect(r.porque).toContain('las que cambia el PR: tests/e2e/conta/b01/motor.spec.ts, tests/e2e/conta/pc01/cobros-y-pagos.spec.ts')
@@ -252,13 +252,13 @@ describe('la e2e de un push corre también las pruebas que cambia el PR', () => 
 
   it('lo que ya está en la zona no se repite; una prueba borrada no se corre', () => {
     const r = queCorre('conta/b02-recargas', { cambiados: [...PR_338, 'tests/e2e/conta/c09/borrada.spec.ts'], existe })
-    expect(r.pruebas).toEqual(['tests/e2e/conta/b01', 'tests/e2e/conta/pc01/cobros-y-pagos.spec.ts', 'tests/e2e/conta/c00/marco.spec.ts', 'tests/e2e/conta/rls.spec.ts'])
+    expect(r.pruebas).toEqual(['tests/e2e/conta/b01', 'tests/e2e/conta/pc01/cobros-y-pagos.spec.ts', 'tests/e2e/conta/menu/menu.spec.ts', 'tests/e2e/conta/rls.spec.ts'])
   })
 
   it('con lo común: la zona, las que cambia el PR y la rápida; nunca la entera', () => {
     const r = queCorre('conta/x', { cambiados: ['src/App.tsx', ...PR_338], existe })
     expect(r.entera).toBe(false)
-    expect(r.pruebas).toEqual([...PR_338, 'tests/e2e/conta/c00/marco.spec.ts', 'tests/e2e/conta/rls.spec.ts', 'tests/e2e/conta/humo/pantallas.spec.ts'])
+    expect(r.pruebas).toEqual([...PR_338, 'tests/e2e/conta/menu/menu.spec.ts', 'tests/e2e/conta/rls.spec.ts', 'tests/e2e/conta/humo/pantallas.spec.ts'])
   })
 
   it('solo .spec.ts de tests/e2e: los ayudantes y las unitarias no', () => {

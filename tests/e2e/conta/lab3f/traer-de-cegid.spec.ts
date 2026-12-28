@@ -26,7 +26,7 @@ const RESUMEN = {
 test('LAB3f · una empresa por la conexión: se lee por tandas, se revisa lo vacío y se trae con confirmación', async ({ page }) => {
   const pedido: Record<string, unknown[]> = {}
   const apunta = (que: string, r: Route) => { (pedido[que] ??= []).push(r.request().postDataJSON()) }
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => json(r, { asesoria: true, clientes: 1, puede_gestionar: true, puede_marcar: false }))
   await page.route(/\/rest\/v1\/connector\?.*erp10_laboral/, (r) => json(r, { id: EMPRESA }))
@@ -89,7 +89,7 @@ test('LAB3f · «Actualizar con Cegid»: un botón, el avance, una cifra que sum
   // 0, sin pedir; 1, en marcha; 2, acabada; 3, dicho que no y acabada.
   let paso = 0
   const dicho: unknown[] = []
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => json(r, { asesoria: true, clientes: 1, puede_gestionar: true, puede_marcar: false }))
   await page.route(/\/rest\/v1\/conta_despacho_empresa\?/, (r) => json(r, []))

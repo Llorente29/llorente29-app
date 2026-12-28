@@ -11,8 +11,6 @@ import { BANDEJAS, bandejaDe, cuadreDe, enBandeja } from '@/modules/conta/lib/co
 import { NOMBRE_SITIO, seDecideEnSuSitio } from '@/modules/conta/lib/diario'
 import { YA_CONTABILIZADO, textoConfirmados } from '@/modules/conta/bancos/textosBancos'
 import { porRevisar } from '@/modules/conta/nucleo/bancos/rejilla'
-import { cuentasDePendientes } from '@/modules/conta/lib/cifrasLibro'
-import { frasesDeLaBarra } from '@/modules/conta/esqueleto/cuentasBarra'
 
 let n = 0
 function mov(estado: MovimientoBanco['estado'], p: Partial<MovimientoBanco> = {}, porQuien: 'folvy' | 'persona' = 'folvy', asientoEstado: 'propuesto' | 'validado' = 'validado'): MovimientoBanco {
@@ -53,15 +51,6 @@ describe('lo que dice al conciliar: ya está contabilizado', () => {
     expect(textoConfirmados(2)).toBe('Confirmados los 2: sus asientos ya están contabilizados.')
     expect(textoConfirmados(1)).toBe('Confirmado: su asiento ya está contabilizado.')
     expect(YA_CONTABILIZADO).toBe('Su asiento ya está contabilizado')
-  })
-})
-
-describe('el número de Bancos en el menú y el Inicio: para confirmar y por aclarar', () => {
-  it('el chip: para confirmar y por aclarar, sin «por validar»', () => {
-    const c = cuentasDePendientes({ comprasDecidir: 0, facturasParaMirar: 0, facturasPorAclarar: 0, asientosPorValidar: 0, bancosConfirmar: 5, bancosAclarar: 57 })
-    expect(c.bancos).toBe(62)
-    expect(c).not.toHaveProperty('bancosValidar')
-    expect(frasesDeLaBarra(c).bancos).toBe('5 para confirmar, 57 por aclarar')
   })
 })
 

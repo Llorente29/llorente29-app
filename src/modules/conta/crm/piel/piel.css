@@ -318,7 +318,7 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
 .crm-nav-boton { border: 0; background: none; width: 100%; font-family: inherit; color: inherit; cursor: pointer; text-align: left; }
 @media (max-width: 900px) { .crm-nav-boton { width: auto; } }
 
-/* 21/12 · Dentro de la cinta (cinta360/EnLaCinta.tsx): ocupa el hueco que deja, y sin «Volver a Sumied» ni la marca, que ya están arriba. */
+/* 21/12 · Dentro del menú (menu/MarcoMenu.tsx, `entera`): ocupa el hueco que deja, y sin «Volver a Sumied» ni la marca, que ya están arriba. */
 :root[data-cinta='si'] .crm-raiz { height: 100%; min-height: 0; }
 :root[data-cinta='si'] .crm-lado :is(.crm-volver, .crm-marca) { display: none; }
 /* AVI1 · Ni su campana: la de la franja de la cinta es la misma. */

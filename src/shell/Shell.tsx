@@ -42,7 +42,6 @@ import AvisoNuevaVersion from './version/AvisoNuevaVersion'
 import { usePendingBoard } from '../modules/pendientes/hooks/usePendingBoard'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import { MARCA } from '@/marca/marca'
-import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
 import { abrirEmpresa } from '@/modules/multitenancy/services/empresasService'
 
@@ -57,8 +56,7 @@ export default function Shell() {
   const location = useLocation()
   const { userProfile, accounts, activeAccount, activeAccountId, setActiveAccountId } = useApp()
   const { isPlatformAdmin } = usePlatformAdmin()
-  const nucleoEncendido = useNucleoEncendido()
-  const { account: cuentaPlataforma } = useFeatureGate()
+  const { account: cuentaPlataforma, ready: conInterruptores, has: tieneInterruptor } = useFeatureGate()
   const soloContabilidad = !!cuentaPlataforma?.product_brand
   // ENCARGO CODE (14/08) Pendientes Fase 1, B.1 — un solo fetch aquí; el
   // contador se pasa al TopBar y decide el aterrizaje en Home. NUNCA cuenta
@@ -283,9 +281,9 @@ export default function Shell() {
   // encima ni su barra de módulos, ni su sidebar, ni su barra inferior, ni la
   // burbuja de Folvy AI. Los demás módulos no cambian.
   const marcoPropio = activeModule?.chrome === 'propio'
-  // 19s (Julio, 05/12): en el marco del núcleo de la contabilidad, lo que dice la banda «Estás gestionando» va en su
-  // franja de arriba (nucleo/Arriba.tsx, «Despacho: …»); aquí no se repite encima.
-  const enNucleo = marcoPropio && cualMarco({ encendido: nucleoEncendido, movil: isMobile }) === 'nucleo'
+  // 19s (Julio, 05/12): en el ordenador, las cuentas con las pantallas nuevas (`conta_nucleo`) no llevan la banda «Estás
+  // gestionando» encima de la contabilidad.
+  const sinBanda = marcoPropio && !isMobile && conInterruptores && tieneInterruptor('conta_nucleo')
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg-page)' }}>
@@ -306,7 +304,7 @@ export default function Shell() {
       {/* Banda "Estás gestionando: [cliente]" — EXCLUSIVO platform admin. Deja
           claro en qué cliente se está operando al saltar entre cuentas. Full-width
           a propósito (banner global, no contenido de página). */}
-      {isPlatformAdmin && shownAccount && !enNucleo && (
+      {isPlatformAdmin && shownAccount && !sinBanda && (
         <div
           className="flex items-center gap-2"
           style={{

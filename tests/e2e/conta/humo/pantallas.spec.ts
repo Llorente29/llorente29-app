@@ -37,7 +37,7 @@ test('cada pantalla de Sumied abre: sin error, sin quedarse cargando y dentro de
   test.setTimeout(5 * 60_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   const mal: string[] = []
   for (const ruta of PANTALLAS) {
     await test.step(ruta, async () => {

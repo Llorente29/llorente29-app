@@ -12,7 +12,6 @@ import {
 } from '@/modules/conta/nucleo/emitida/asiento'
 import { dudaDelGasto } from '@/modules/conta/nucleo/recibida/estado'
 import { VUELTA_F8 } from '@/modules/conta/nucleo/teclado'
-import { claveDe } from '@/modules/conta/nucleo/pestanas'
 
 const cuentas: CuentasEmitida = {
   cliente: { codigo: '43000012', nombre: 'Cliente de Prueba, S.L.' },
@@ -144,10 +143,7 @@ describe('K05 · de su ficha, el nombre y dónde se abre', () => {
     expect(nombreDePestanaEmitida(null, false)).toBe('Factura emitida · nueva')
     expect(nombreDePestanaEmitida(null, true)).toBe('Factura emitida · sin cliente')
   })
-  it('F8 lleva a la emitida a mano (la contable), y sus direcciones son de la pestaña de la emitida', () => {
+  it('F8 lleva a la emitida a mano (la contable)', () => {
     expect(VUELTA_F8[1]).toBe('ventas/facturas/a-mano')
-    for (const u of ['/conta/ventas/facturas/a-mano', '/conta/ventas/facturas/asiento/abc', '/conta/ventas/facturas/revisar', '/conta/ventas/facturas/f1']) expect(claveDe(u)).toBe('ficha:emitida')
-    // E4 · La lista, de Listados › Facturas emitidas.
-    expect(claveDe('/conta/ventas/facturas')).toBe('boton:facturasEmitidas')
   })
 })

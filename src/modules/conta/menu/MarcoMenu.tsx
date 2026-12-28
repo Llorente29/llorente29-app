@@ -30,7 +30,7 @@ import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { iniciales } from '@/modules/conta/piel/marco'
-import { useInstalarAplicacion, usePantallaCompleta } from '@/modules/conta/nucleo/aplicacion'
+import { PISTA_SAFARI, useInstalarAplicacion, usePantallaCompleta } from '@/modules/conta/nucleo/aplicacion'
 import { useSinContestarCrm } from '@/modules/conta/bandeja/useSinContestarCrm'
 import { useParaHoy } from '@/modules/conta/crm/hoy/useParaHoy'
 import { useCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
@@ -39,7 +39,9 @@ import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEm
 import { COLORES_DE_LAS_PANTALLAS, HOY, INICIO, MEDIDAS, NIVELES_DEL_MENU, TECLAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type SinHacer, type TipoTarjeta } from './datosMenu'
 import { apartadosDe, areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta, type Cuentas } from './modeloMenu'
 import { useAbiertas } from './pestanasAbiertas'
-import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
+import { useMiAcceso } from '@/modules/conta/administracion/useMiAcceso'
+import { conMisPermisos } from './permisosDelMenu'
+import { alternarFavorita, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import { usePorRevisar } from './usePorRevisar'
 import { useTeclasDelMenu } from './useTeclasDelMenu'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
@@ -106,7 +108,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const [ultimo, setUltimo] = useState(ctxAhora)
   if (listo && ultimo !== ctxAhora) setUltimo(ctxAhora)
   const ctx = listo ? ctxAhora : ultimo
-  const areas = useMemo(() => areasQueSalen(ctx), [ctx])
+  const mio = useMiAcceso(accountId)
+  const areas = useMemo(() => conMisPermisos(areasQueSalen(ctx), mio), [ctx, mio])
   const arriba = useMemo(() => sueltasQueSalen(ctx), [ctx])
   const despacho = llevaClientes(ctx)
   // Lo que espera, con la misma vara que cada pantalla: lo de la empresa, lo del CRM, lo de hoy y lo de todos los clientes.
@@ -395,7 +398,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
           )}
 
           <div className="m-cuerpo">
-            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado} salidas={sitio.exacta && !movil && pantalla?.salidas ? { titulo: pantalla.nombre, cuales: pantalla.salidas } : undefined}>{children}</CuerpoCinta></div>
+            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado} deLaEmpresa={area?.de === 'empresa' && !sitio.tarjeta?.deLaPersona} salidas={sitio.exacta && !movil && pantalla?.salidas ? { titulo: pantalla.nombre, cuales: pantalla.salidas } : undefined}>{children}</CuerpoCinta></div>
             {conNexo && nexo && accountId && activa && (
               <aside className="m-nexo-lado" aria-label={TEXTOS.nexo} data-prueba="menu-nexo-lado">
                 <div className="m-nexo-cabeza"><span>{ficha}<b>{activa.nombre}</b></span>
@@ -505,6 +508,7 @@ function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad, nivel, 
           <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarDensidad(otra); cambiarForma({ densidad: otra === 'comoda' ? 'comodo' : 'compacto' }) }}>{otra === 'comoda' ? 'Ver más holgado' : 'Ver más junto'}</button>
           {conOscuro && <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarForma({ tema: forma.tema === 'oscuro' ? 'claro' : 'oscuro' }) }}>{forma.tema === 'oscuro' ? 'Ver en claro' : 'Ver en oscuro'}</button>}
           {app.estado === 'instalable' && CON_MARCA && <button type="button" role="menuitem" onClick={() => { setAbierto(false); void app.instalar() }}>{`Instalar ${MARCA.nombre} en este ordenador`}</button>}
+          {app.estado === 'safari' && CON_MARCA && <span className="c360-menu-titulo">{PISTA_SAFARI}</span>}
           {pantalla.puede && app.estado !== 'instalada' && <button type="button" role="menuitem" onClick={() => { setAbierto(false); pantalla.alternar() }}>{pantalla.activa ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>}
           <div role="group" aria-label={TEXTOS.nivel} className="m-niveles">
             <span className="c360-menu-titulo">{TEXTOS.nivel}</span>
@@ -513,7 +517,6 @@ function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad, nivel, 
             ))}
           </div>
           {aFolvy && <Link role="menuitem" to="/">{TEXTOS.folvy}</Link>}
-          <button type="button" role="menuitem" data-prueba="menu-de-antes" onClick={() => cambiarMenu('antes')}>{TEXTOS.menuDeAntes}</button>
           <button type="button" role="menuitem" onClick={() => { void salir() }}>Cerrar sesión</button>
           {errorSalir && <span className="c360-menu-titulo" role="alert">{errorSalir}</span>}
         </div>

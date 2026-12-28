@@ -23,7 +23,7 @@ export const APAGADO_PARA_TODOS = apagadoParaTodos(import.meta.env.VITE_SUMIED_A
 
 /**
  * D6 · Dentro del marco de siempre (sin el núcleo, o en el móvil) no hay piel nueva que pintar (piel.css solo pinta
- * debajo del marco del núcleo): ahí todo es el aspecto de siempre, lleve la persona el que lleve. Lo pone MarcoSegun.
+ * debajo del marco del núcleo): ahí todo es el aspecto de siempre, lleve la persona el que lleve. Lo pone CuerpoCinta.
  * Sin esto, una pantalla que mira el aspecto (el libro diario, el asiento…) cambiaba de forma sin su estilo.
  */
 export const FueraDeLaPiel = createContext(false)

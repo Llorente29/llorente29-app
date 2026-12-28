@@ -1,6 +1,6 @@
 // src/modules/conta/seleccion/contexto.ts
 //
-// E7a · El contexto de «Selección de empresa» (lo da SeleccionEmpresaProveedor, en MarcoSegun): abrir la ventana, la
+// E7a · El contexto de «Selección de empresa» (lo da SeleccionEmpresaProveedor, en menu/MarcoMenu): abrir la ventana, la
 // lista que comparten la ventana y Despacho › Empresas, abrir y fijar una empresa. Y la tecla, Ctrl E.
 
 import { createContext, useContext } from 'react'

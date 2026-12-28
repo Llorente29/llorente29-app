@@ -12,8 +12,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CONTA, rutaConta, rutaFichaTercero } from '@/config/navegacion'
-import { useIsMobile } from '@/shell/useIsMobile'
-import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { FichaTercero } from './FichaTercero'
 import { NucleoEnCinta } from '@/modules/conta/cinta360/NucleoEnCinta'
@@ -25,36 +23,29 @@ function Completa({ a, children }: { a: string; children: ReactNode }) {
 }
 
 export function ProveedorSegun({ hoy }: { hoy: ReactNode }) {
-  const movil = useIsMobile()
-  const encendido = useNucleoEncendido()
   const { supplierId = '', apartado } = useParams()
   const enCinta = useNucleoEnCinta()
   // Paso 3 de Sumied (21/12) · Con la cinta, la del núcleo dentro de NucleoEnCinta (no la de antes).
   if (enCinta && apartado) return <Completa a={rutaConta(CONTA.rutas.fichaProveedor, { supplierId })}>{hoy}</Completa>
-  if (enCinta) return <NucleoEnCinta><FichaTercero key={supplierId} tipo="proveedor" id={supplierId} /></NucleoEnCinta>
-  if (cualMarco({ encendido, movil }) !== 'nucleo') return <>{hoy}</>
-  return <FichaTercero key={supplierId} tipo="proveedor" id={supplierId} />
+  return enCinta ? <NucleoEnCinta><FichaTercero key={supplierId} tipo="proveedor" id={supplierId} /></NucleoEnCinta> : <>{hoy}</>
 }
 
 export function ClienteSegun({ hoy }: { hoy: ReactNode }) {
-  const movil = useIsMobile()
-  const encendido = useNucleoEncendido()
   const { partyId = '', apartado } = useParams()
   const { accountId } = useCuentaConta()
   const enCinta = useNucleoEnCinta()
   // Paso 3 de Sumied (21/12) · Con la cinta, la del núcleo dentro de NucleoEnCinta (no la de antes).
-  const nucleo = enCinta || cualMarco({ encendido, movil }) === 'nucleo'
-  const envolver = (x: ReactNode) => (enCinta ? <NucleoEnCinta>{x}</NucleoEnCinta> : x)
+  const envolver = (x: ReactNode) => <NucleoEnCinta>{x}</NucleoEnCinta>
   const [es, setEs] = useState<{ id: string; cliente: boolean } | null>(null)
   useEffect(() => {
-    if (!nucleo || !accountId || partyId === 'nuevo') return
+    if (!enCinta || !accountId || partyId === 'nuevo') return
     let vivo = true
     esCliente(accountId, partyId).then((c) => { if (vivo) setEs({ id: partyId, cliente: c }) }, () => { if (vivo) setEs({ id: partyId, cliente: false }) })
     return () => { vivo = false }
-  }, [nucleo, accountId, partyId])
-  if (!nucleo) return <>{hoy}</>
+  }, [enCinta, accountId, partyId])
+  if (!enCinta) return <>{hoy}</>
   if (partyId === 'nuevo') return envolver(<FichaTercero key="nuevo" tipo="cliente" id="nuevo" />)
   if (es?.id !== partyId) return envolver(<div className="kp-ventana" aria-busy="true" aria-label="Cargando la ficha"><p className="ft-cargando">Abriendo la ficha…</p></div>)
-  if (es.cliente && enCinta && apartado) return <Completa a={rutaFichaTercero(partyId)}>{hoy}</Completa>
+  if (es.cliente && apartado) return <Completa a={rutaFichaTercero(partyId)}>{hoy}</Completa>
   return es.cliente ? envolver(<FichaTercero key={partyId} tipo="cliente" id={partyId} />) : <>{hoy}</>
 }

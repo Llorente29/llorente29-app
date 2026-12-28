@@ -88,9 +88,9 @@ describe('la entera en trozos', () => {
   })
 
   it('«pruebas» filtra igual que antes: carpetas o ficheros de tests/e2e', () => {
-    const b = filtrar(TODOS, ['tests/e2e/conta/b01', 'tests/e2e/conta/c00/marco.spec.ts'])
-    expect(b.every((f) => f.startsWith('conta/b01/') || f === 'conta/c00/marco.spec.ts')).toBe(true)
-    expect(b).toContain('conta/c00/marco.spec.ts')
+    const b = filtrar(TODOS, ['tests/e2e/conta/b01', 'tests/e2e/conta/c00/tablas.spec.ts'])
+    expect(b.every((f) => f.startsWith('conta/b01/') || f === 'conta/c00/tablas.spec.ts')).toBe(true)
+    expect(b).toContain('conta/c00/tablas.spec.ts')
     expect(filtrar(TODOS, [])).toEqual(TODOS)
     // Una carpeta no casa con otra que empieza igual (conta/c0 no es conta/c00).
     expect(filtrar(TODOS, ['tests/e2e/conta/c0'])).toEqual([])

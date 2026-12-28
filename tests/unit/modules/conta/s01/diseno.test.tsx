@@ -226,17 +226,3 @@ describe('Tarjeta', () => {
     expect(html(<TarjetaCifra etiqueta="Banco hoy">1</TarjetaCifra>)).toContain('Banco hoy</h3>')
   })
 })
-
-describe('el botón del usuario (S02): el círculo con su inicial y su nombre; el nivel, dentro', () => {
-  it('el nivel cambia palabras, no posiciones: el botón es el mismo en los tres', async () => {
-    const { MenuUsuario } = await import('@/modules/conta/esqueleto/MenuUsuario')
-    const { DE_SERIE, NIVELES } = await import('@/modules/conta/esqueleto/preferencias')
-    const botones = NIVELES.map((nivel) => {
-      const h = renderToStaticMarkup(<MemoryRouter><MenuUsuario nombre="Julio" prefs={{ ...DE_SERIE, nivel }} solo={false} movil={false} cambiar={() => {}} /></MemoryRouter>)
-      expect(h).toContain(`aria-label="Julio, nivel ${nivel === 'sin_experiencia' ? 'sin experiencia' : nivel}. Tus preferencias"`)
-      expect(h).toContain('<span class="s-usuario-inicial" aria-hidden="true">J</span><span class="s-usuario-nombre">Julio</span>')
-      return h.replace(/aria-label="[^"]*"/, '')
-    })
-    expect(new Set(botones).size).toBe(1)
-  })
-})

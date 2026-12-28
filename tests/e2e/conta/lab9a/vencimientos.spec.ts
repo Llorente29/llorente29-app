@@ -32,7 +32,7 @@ const LISTA = {
 const VACIA = { ...LISTA, filas: [], temporales: 0 }
 
 async function abrir(page: Page, lista: unknown, movil: boolean) {
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/lab_vencimientos/, (r) => json(r, lista))
   await page.goto('/conta/inicio/resumen', { timeout: 30_000 })

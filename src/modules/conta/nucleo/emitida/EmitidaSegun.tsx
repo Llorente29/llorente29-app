@@ -13,7 +13,6 @@ import { usePestana } from '@/modules/conta/diseno/plantillas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useIsMobile } from '@/shell/useIsMobile'
-import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import FichaEmitida from './FichaEmitida'
 import { FichaFacturaEmitida } from './ModificarEmitida'
 import { cabeceraDe, SE_NUEVA, sePuedeModificar } from './modificar'
@@ -66,36 +65,22 @@ function FacturaEnLaFicha() {
   )
 }
 
-/**
- * ¿Se sabe ya que esta pantalla va fuera del núcleo? null mientras el
- * interruptor no se ha leído: entonces el marco pinta el de hoy un momento, y
- * llevar a otra ruta (con replace) sería irse para siempre de la ficha cuando
- * el interruptor llegue encendido (lo que pasaba con la base lenta).
- */
-function useFueraDelNucleo(): boolean | null {
-  const encendido = useNucleoEncendido()
-  const movil = useIsMobile()
-  if (encendido === null) return null
-  return cualMarco({ encendido, movil }) === 'hoy'
-}
-
 const Abriendo = () => <div className="kf-ficha"><p className="kf-aviso" data-tono="ok" aria-busy>Abriendo…</p></div>
 
-/** Fuera del núcleo, la emitida de un asiento es su asiento. */
+/** En el móvil, la emitida de un asiento es su asiento. */
 export function LlevarAlAsiento() {
   const { entryId = '' } = useParams()
-  const fuera = useFueraDelNucleo()
-  if (fuera !== true) return <Abriendo />
+  const movil = useIsMobile()
+  if (!movil) return <Abriendo />
   return <Navigate to={rutaAsiento(entryId)} replace />
 }
 
-/** Asientos › «Emitidas»: la primera por revisar o, si no hay, una a mano. Fuera del núcleo, la lista de hoy. */
+/** Asientos › «Emitidas»: la primera por revisar o, si no hay, una a mano. En el móvil, la lista. */
 export function EmitidasPorRevisar() {
   const enPestana = usePestana() !== null
   const enCinta = useNucleoEnCinta()
   // 21/12 · Con la cinta, como en una pestaña del núcleo: la primera por revisar o una a mano.
   const pestana = enPestana || enCinta
-  const fuera = useFueraDelNucleo()
   const navegar = useNavigate()
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
@@ -108,7 +93,7 @@ export function EmitidasPorRevisar() {
       (e: unknown) => { if (vivo) setFallo(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
   }, [pestana, accountId, activa, navegar])
-  if (!pestana) return fuera === true ? <Navigate to={rutaFacturasVenta()} replace /> : <Abriendo />
+  if (!pestana) return <Navigate to={rutaFacturasVenta()} replace />
   const buscando = <div className="kf-ficha"><p className="kf-aviso" data-tono={fallo ? 'mal' : 'ok'} aria-busy={!fallo || undefined}>{fallo ? `No se han podido leer las emitidas por revisar: ${fallo}` : 'Buscando las emitidas por revisar…'}</p></div>
   return enPestana ? buscando : <NucleoEnCinta>{buscando}</NucleoEnCinta>
 }

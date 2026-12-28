@@ -1,18 +1,18 @@
 // tests/e2e/conta/empresa.ts
 //
-// E7a · Cambiar de empresa en una prueba, como la persona: el botón de las dos flechas (en el marco del núcleo) o el de
-// la empresa (en el de hoy) abre «Selección de empresa»; se busca y se abre con doble clic (en el móvil, tocándola).
+// E7a · Cambiar de empresa en una prueba, como la persona: el botón de la empresa, arriba, abre «Selección de
+// empresa»; se busca y se abre con doble clic (en el móvil, tocándola).
 // Sustituye al desplegable «Empresa y ejercicio» de antes.
 
 import { expect, type Locator, type Page } from '@playwright/test'
 
-/** La empresa abierta, arriba (en el marco del núcleo). */
+/** La empresa abierta, arriba. */
 export const empresaAbierta = (page: Page): Locator => page.locator('[data-prueba="empresa-abierta"]')
 
-/** El marco de Sumied: el del menú nuevo o, en las pruebas que entran con el de antes, el del núcleo. */
-export const elMarco = (page: Page): Locator => page.locator('.m-marco, .k-nucleo').first()
+/** El marco de Sumied: el menú y lo de arriba. */
+export const elMarco = (page: Page): Locator => page.locator('.m-marco').first()
 
-/** La razón social va en el `title` de los dos marcos (el menú nuevo pinta el nombre comercial). */
+/** La razón social va en el `title` (el menú pinta el nombre comercial). */
 export const conNombre = (nombre: string): RegExp => new RegExp(nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
 
 export const ventanaSeleccion = (page: Page): Locator => page.getByRole('dialog', { name: 'Selección de empresa' })
@@ -21,11 +21,7 @@ export const ventanaSeleccion = (page: Page): Locator => page.getByRole('dialog'
 export async function abrirSeleccion(page: Page): Promise<Locator> {
   const v = ventanaSeleccion(page)
   if (!(await v.isVisible())) {
-    // D6b · Se espera a cualquiera de los dos botones. Antes se miraba `count()` una sola vez: si la cabecera del núcleo
-    // aún no estaba pintada, caía al botón del marco de hoy, que con el núcleo no existe (run 48524735858, 1366).
-    const flechas = page.locator('[data-prueba="cambiar-empresa"]')
-    const deHoy = page.getByRole('button', { name: /Cambiar de empresa$/ })
-    await flechas.or(deHoy).first().click()
+    await page.locator('[data-prueba="cambiar-empresa"]').click()
   }
   await expect(v).toBeVisible({ timeout: 30_000 })
   return v

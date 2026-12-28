@@ -62,7 +62,7 @@ function leerFiltros(usuario: string | null): Filtros {
   } catch { return FILTROS_DE_FABRICA }
 }
 
-/** Envuelve el marco (MarcoSegun): la ventana, su tecla y la lista que comparten la ventana y Despacho › Empresas. */
+/** Envuelve el marco (menu/MarcoMenu): la ventana, su tecla y la lista que comparten la ventana y Despacho › Empresas. */
 export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { children: ReactNode; alEntrar?: boolean }) {
   const { accountId, userId } = useCuentaConta()
   const empresas = useEmpresasSiHay()

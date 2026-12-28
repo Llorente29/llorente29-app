@@ -1,7 +1,7 @@
 // src/modules/conta/movil/SegunMovil.tsx
 //
 // Sumied (21/12) · En el móvil con la cinta encendida (interruptor.ts), la pantalla de móvil; si no, lo
-// que había, tal cual (en el ordenador, SegunCinta decide entre la cinta y lo de siempre).
+// que había, tal cual (en el ordenador, Hoy del despacho).
 //
 // Cada lado lleva su marco (module.tsx: `movil={enMarco(...)}`); la pantalla de móvil, con las fichas del sistema
 // (FichasMovil) solo por dentro del marco de siempre, que no cambia.

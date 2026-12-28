@@ -37,7 +37,7 @@ test('ASP7 · convenios: la lista suma, la ficha enseña sueldos y no deja activ
   mkdirSync(DIR, { recursive: true })
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/lab_convenio_version\?/, (r) => json(r, VERSIONES))
   await page.route(/\/rest\/v1\/lab_convenio_importe\?/, (r) => {

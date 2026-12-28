@@ -97,9 +97,9 @@ describe('La gama de la cinta · se lee con todos los colores del selector', () 
 })
 
 describe('El CRM, dentro del menú nuevo', () => {
-  it('todas sus rutas van en EnLaCinta', () => {
+  it('todas sus rutas van en el menú, sin empresa arriba', () => {
     const module = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(module).toContain('const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>')
+    expect(module).toContain('const enCrm = (pagina: ReactNode) => <EmpresasProveedor><MarcoMenu entera>{pagina}</MarcoMenu></EmpresasProveedor>')
     for (const l of module.split('\n').filter((x) => /path: 'crm/.test(x) && !/Navigate|Ir[A-Z]/.test(x))) expect(l).toContain('enCrm(')
   })
 })
