@@ -6,6 +6,7 @@
 --   2. El diario: 1.500 de base y 250 retenidos, con las nóminas; a profesionales y a «sin modelo» no va nada.
 --   3. El 111: la [02] sube 1.500 y la [03], 250; la [08] y la [09] no cambian.
 --   4. El 190: la [02] sube 1.500 (no 2.500: el sueldo de la primera, una vez) y la [03], 250.
+--      Y el de un autónomo en estimación con trabajadores, que sale de sus libros, conserva su base: un mes de 3.000 y 200 suma 3.000 y 200.
 --   5. La 0210 son datos de QBO: en una base sin esa empresa no hace nada, dos veces.
 --   6. La vuelta atrás deja las dos funciones byte a byte como estaban; y otra vez delante, dos veces.
 \set ON_ERROR_STOP 1
@@ -18,6 +19,7 @@ create temp table prueba_o8 (k text primary key, v jsonb) on commit drop;
 grant all on prueba_o8 to authenticated;
 insert into prueba_o8 select 'huellas', jsonb_object_agg(proname, md5(pg_get_functiondef(oid))) from pg_proc
  where oid in ('public.conta_impuesto_retenciones_diario(uuid,integer,text)'::regprocedure, 'public.conta_impuesto_190_calcular(uuid,integer)'::regprocedure);
+insert into prueba_o8 select 'ya_puesta', to_jsonb(exists (select 1 from public.funcion_respaldo where migracion = '20261229T0200'));
 
 \i supabase/migrations/20261229T0200_o8phjc_111_nominas_en_su_casilla.sql
 \i supabase/migrations/20261229T0200_o8phjc_111_nominas_en_su_casilla.sql
@@ -93,6 +95,30 @@ begin
 end $$;
 reset role;
 
+-- 4b · Un autónomo en estimación con trabajadores (la gestoría de ejemplo): la base de sus libros cuenta, aunque sea de tipo «trabajo».
+select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+do $$
+declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; act constant uuid := 'a2e20000-0000-4000-8000-0000000008c4';
+  c0 jsonb; c jsonb;
+begin
+  insert into public.company_tax_profile (company_id, account_id, tax_regime) values (emp, a, 'directa_simplificada') on conflict (company_id) do update set tax_regime = 'directa_simplificada';
+  insert into public.company_activity (id, account_id, company_id, kind, cnae_version, description, is_main, vat_regime, income_group, expense_group)
+  values (act, a, emp, 'professional', '2025', 'ACTIVIDAD DE PRUEBA O8PHJC', not exists (select 1 from public.company_activity where company_id = emp and is_main), 'general', '01', '18');
+  delete from public.tax_return where company_id = emp and form_code in ('111', '190');
+  delete from public.tax_obligation where company_id = emp and form_code in ('111', '190');
+  insert into public.tax_obligation (account_id, company_id, form_code, cadence, active, origin, why, reason, valid_from, payment_mode)
+  select a, emp, f, case when f = '190' then 'annual' else 'quarterly' end, true, 'added', 'Prueba o8phjc', 'Prueba o8phjc', '2020-01-01', 'none' from unnest(array['111', '190']) f;
+  delete from public.conta_estimacion_personal where company_id = emp and ejercicio = 2026;
+  delete from public.conta_modelo_fraccionado where company_id = emp and ejercicio = 2026 and modelo = '130';
+  c0 := public.conta_impuesto_190_calcular(emp, 2026) -> 'casillas';
+  perform public.conta_estimacion_personal_guardar(emp, jsonb_build_object('actividad_id', act, 'ejercicio', 2026, 'mes', 11, 'trabajadores', 1, 'sueldo', 3000, 'base_irpf', 3000, 'cuota_irpf', 200, 'seguridad_social', 900));
+  c := public.conta_impuesto_190_calcular(emp, 2026) -> 'casillas';
+  if (c ->> '02')::numeric - coalesce((c0 ->> '02')::numeric, 0) <> 3000 or (c ->> '03')::numeric - coalesce((c0 ->> '03')::numeric, 0) <> 200 then
+    raise exception 'PRUEBA o8phjc · 4b: el 190 de un autónomo con trabajadores no sube 3.000 y 200 (antes %, ahora %).', c0, c;
+  end if;
+  raise notice 'PRUEBA o8phjc · 4b: OK';
+end $$;
+
 -- 5 · Los datos de QBO: aquí, nada.
 insert into prueba_o8 select 'asientos', to_jsonb(count(*)) from public.journal_entry;
 \i supabase/migrations/20261229T0210_o8phjc_qbo_retencion_nominas.sql
@@ -107,7 +133,7 @@ end $$;
 do $$ begin
   if (select v from prueba_o8 where k = 'huellas') is distinct from (select jsonb_object_agg(proname, to_jsonb(md5(pg_get_functiondef(oid)))) from pg_proc
         where oid in ('public.conta_impuesto_retenciones_diario(uuid,integer,text)'::regprocedure, 'public.conta_impuesto_190_calcular(uuid,integer)'::regprocedure))
-     and not exists (select 1 from public.funcion_respaldo where migracion = '20261229T0200' and guardado_at < now()) then
+     and not (select v from prueba_o8 where k = 'ya_puesta')::boolean then
     raise exception 'PRUEBA o8phjc · 6: la vuelta atrás no deja las funciones como estaban.';
   end if;
 end $$;

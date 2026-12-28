@@ -9,7 +9,8 @@
 --       El total del 111 ([28] y [30]) no cambia. Medido el 28/12: 6 asientos de 3 empresas; los de trimestres presentados no se recalculan.
 --   2 · El 190 suma las nóminas con retención y, aparte, las que mueven la 640 sin mover la 4751. Si una nómina lleva su retención en otra cuenta y un segundo
 --       asiento la pasa a la 4751 (la 20261229T0210, QBO), el sueldo saldría dos veces: una por la 640 de la nómina y otra por la base de ese asiento.
---       La base de un asiento de tipo «trabajo» sin 640 no se suma en el año: su sueldo ya entra por la 640. Lo retenido sí. Y no se le cuenta a nadie dos veces.
+--       La base de un asiento de tipo «trabajo» sin ningún gasto (grupo 6) no se suma en el año: su sueldo ya entra por la 640. Lo retenido, sí. Los autónomos en
+--       estimación no cambian: su 190 sale de los libros, no del diario.
 --
 -- Mismas firmas: se cambia un trozo de cada una sobre la función que está puesta, y se para si no es la medida.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T0200_o8phjc_111_nominas_en_su_casilla.down.sql (la de antes, byte a byte).
@@ -25,10 +26,11 @@ begin
     (2, 'public.conta_impuesto_190_calcular(uuid,integer)',
      $a$  select coalesce(sum((x->>'base')::numeric), 0), coalesce(sum((x->>'retenido')::numeric), 0) into v_nom_base, v_nom_ret
     from jsonb_array_elements(v_asientos) x where x->>'tipo' = '111_nomina';$a$,
-     $b$  -- o8phjc: un asiento de tipo «trabajo» sin 640 solo pasa la retención a la 4751; su sueldo está en la nómina, que entra abajo por la 640.
-  select coalesce(sum((x->>'base')::numeric) filter (where x->>'tipo_retencion' is distinct from 'trabajo'
+     $b$  -- o8phjc: en el diario, un asiento de tipo «trabajo» sin ningún gasto solo pasa la retención a la 4751; su sueldo está en la nómina, que entra abajo por la 640.
+  -- Lo de los libros de un autónomo (lleva «documento») no es un asiento: su base cuenta siempre.
+  select coalesce(sum((x->>'base')::numeric) filter (where x->>'tipo_retencion' is distinct from 'trabajo' or x ? 'documento'
              or exists (select 1 from public.journal_line l join public.company_account ca on ca.id = l.company_account_id
-                         where l.entry_id = (x->>'asiento')::uuid and ca.code like '640%')), 0),
+                         where l.entry_id = (x->>'asiento')::uuid and ca.code ~ '^6')), 0),
          coalesce(sum((x->>'retenido')::numeric), 0) into v_nom_base, v_nom_ret
     from jsonb_array_elements(v_asientos) x where x->>'tipo' = '111_nomina';$b$)
   ) t(n, firma, antes, ahora) order by n loop

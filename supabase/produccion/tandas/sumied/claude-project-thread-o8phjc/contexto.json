@@ -2,7 +2,7 @@
  "_que": "QBO · retención de las nóminas de octubre a diciembre, a su cuenta, y las dos funciones que la leen · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-28T22:05Z",
  "tanda": {
-  "supabase/migrations/20261229T0200_o8phjc_111_nominas_en_su_casilla.sql": "fa6c47333d6413867f6fe284228dd79b",
+  "supabase/migrations/20261229T0200_o8phjc_111_nominas_en_su_casilla.sql": "c412733976da93a6de552c12a5647f81",
   "supabase/migrations/20261229T0210_o8phjc_qbo_retencion_nominas.sql": "382722c7972fe139c22cd0b33ce9eab1"
  },
  "contexto": {
