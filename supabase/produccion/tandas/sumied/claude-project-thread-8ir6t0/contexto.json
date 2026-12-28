@@ -1,0 +1,25 @@
+{
+ "_que": "QBO · la factura de Solred de octubre y su anticipo · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-28T20:41Z",
+ "tanda": {
+  "supabase/migrations/20261228T2200_8ir6t0_qbo_solred_octubre.sql": "34137722e89d3774a8e70a33e8d5158e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.document_activity",
+   "public.supplier_invoice"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.document_activity": 5335,
+   "public.supplier_invoice": 59729
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
