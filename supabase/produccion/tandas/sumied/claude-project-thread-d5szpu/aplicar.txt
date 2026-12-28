@@ -1,5 +1,4 @@
-# SOC5 · Los abonos con retención de la 1025 y la 1299, que paran su alta. Rama claude/project-thread-d5szpu. Antes de fusionar.
-#   2215  CAMBIA una regla de supplier_invoice: la retención puede ser negativa si la base también lo es (un abono). Admite todo lo de antes; no toca filas.
-#         Bloquea la tabla lo que tarda en comprobarse (60.000 filas); si no la consigue en 4 s, se para sola. Nada en el camino del pedido.
+# ALT9 · Los autónomos en módulos y en directa normal, en el alta en bloque. Rama claude/project-thread-d5szpu. Antes de fusionar.
+#   2345  CAMBIA dos funciones (el alta en bloque y guardar la lectura del semáforo) y una regla de conta_alta_bloque_item. No escribe filas. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261228T2215_d5szpu_soc5_abono_con_retencion.sql
+supabase/migrations/20261228T2345_d5szpu_alt9_modulos_en_bloque.sql

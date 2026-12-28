@@ -43,7 +43,7 @@ const distinto0 = (x: unknown) => num(x) !== 0
 
 /** ¿El NIF lleva el prefijo de un país de la UE (no ES)? */
 export function nifConPrefijoUe(x: unknown): boolean {
-  const t = String(x ?? '').toUpperCase().replace(/[\s.\-]/g, '')
+  const t = String(x ?? '').toUpperCase().replace(/[\s.-]/g, '')
   return t.length > 2 && PREFIJOS_UE.includes(t.slice(0, 2)) && /^[A-Z]{2}/.test(t)
 }
 const paisUe = (x: unknown): boolean => typeof x === 'string' && PAISES_UE.has(x.trim().toUpperCase())
@@ -185,7 +185,8 @@ const baseDeEmitida = (f: Fila): number => [1, 2, 3, 4, 5].reduce((s, i) => s + 
 /**
  * Orden del semáforo: cuánto mueve un autónomo. Se usa el último ejercicio completo (el anterior al abierto) y, si no
  * hay emitidas en él, el abierto. `tramo` (0 = sin facturación … 6 = más de 300.000 €) y `movimientos` (documentos de
- * emitidas, recibidas y otros del ejercicio); el importe no sale de aquí.
+ * emitidas, recibidas y otros del ejercicio); `movimientos_abierto`, los del año en curso (28/12: quien se mueve este año tiene que
+ * estar en Sumied). El importe no sale de aquí.
  */
 export function actividadDeUnaEmpresa(o: {
   ejercicioAbierto: number
@@ -193,10 +194,10 @@ export function actividadDeUnaEmpresa(o: {
   recibidas: readonly Fila[]
   otrosIngresos: readonly Fila[]
   otrosGastos: readonly Fila[]
-}): { ejercicio: number; tramo: number; movimientos: number } {
+}): { ejercicio: number; tramo: number; movimientos: number; movimientos_abierto: number } {
   const delEj = (xs: readonly Fila[], e: number) => xs.filter((f) => Math.trunc(num(f.Ejercicio)) === e);
   const base = (e: number) => delEj(o.emitidas, e).reduce((s, f) => s + baseDeEmitida(f), 0);
   const ejercicio = base(o.ejercicioAbierto - 1) > 0 ? o.ejercicioAbierto - 1 : o.ejercicioAbierto;
-  const movimientos = [o.emitidas, o.recibidas, o.otrosIngresos, o.otrosGastos].reduce((s, xs) => s + delEj(xs, ejercicio).length, 0);
-  return { ejercicio, tramo: tramoDeFacturacion(base(ejercicio)), movimientos };
+  const cuantos = (e: number) => [o.emitidas, o.recibidas, o.otrosIngresos, o.otrosGastos].reduce((s, xs) => s + delEj(xs, e).length, 0);
+  return { ejercicio, tramo: tramoDeFacturacion(base(ejercicio)), movimientos: cuantos(ejercicio), movimientos_abierto: cuantos(o.ejercicioAbierto) };
 }

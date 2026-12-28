@@ -698,7 +698,7 @@ verify_jwt = true
 # (19/12) conta-erp10-semaforo · SEM1a. Lee de ERP10 (solo GET) lo que necesita el semáforo de autónomos de 1 o 2 códigos del
 # despacho y lo guarda con conta_semaforo_guardar_lectura. Solo el administrador del despacho.
 [functions.conta-erp10-semaforo]
-verify_jwt = true
+verify_jwt = false
 
 [functions.conta-erp10-pdf]
 verify_jwt = false

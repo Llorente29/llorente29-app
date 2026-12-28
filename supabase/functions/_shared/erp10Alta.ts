@@ -207,7 +207,9 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
   const p = (e.parametros ?? {}) as Fila
   const tipoCont = ent(p.TipoContabilidad)
   const enModulos = tipoCont === 2
-  if (tipoCont !== 1 && !enModulos) frenos.push(`ERP10 trae un tipo de contabilidad que Sumied no conoce (${tipoCont ?? 'vacío'}).`)
+  /** 28/12 · Tipo 3 = directa normal (la lista del despacho la llama «directa», tipoOpcionFiscal 4, uno más que aquí, como los demás). */
+  const enNormal = tipoCont === 3
+  if (tipoCont !== 1 && !enModulos && !enNormal) frenos.push(`ERP10 trae un tipo de contabilidad que Sumied no conoce (${tipoCont ?? 'vacío'}).`)
 
   // Freno 5: CIF y nombre
   const cif = cifDeParametros(e.parametros)
@@ -262,7 +264,7 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
 
   // Modalidad (§2.1): simplificada salvo > 600.000 € el año anterior; nunca se pone sola (lo confirma la persona). Módulos: la dice ERP10.
   const superaLimite = !enModulos && e.resumen.emitidasAnteriorImporte > LIMITE_SIMPLIFICADA
-  const modalidad: Modalidad = enModulos ? 'modulos' : superaLimite ? 'normal' : 'simplificada'
+  const modalidad: Modalidad = enModulos ? 'modulos' : superaLimite || enNormal ? 'normal' : 'simplificada'
   if (superaLimite) avisos.push('Más de 600.000 € de cifra de negocios el año anterior: modalidad normal obligatoria.')
 
   // Resto de la ficha (§2.4)
@@ -295,6 +297,7 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
   const deRenta = !enModulos ? ['303', '390', '130'] : todoRecargo ? ['131'] : ['303', '131']
   const modelos = [...deRenta, ...(e.resumen.recibidasConRetencion > 0 ? ['111', '190'] : [])]
   if (enModulos) avisos.push(...avisosDeModulos(actividades, e.resumen.ejercicio))
+  if (enNormal) avisos.push('ERP10 la lleva en estimación directa normal: se propone esa modalidad.')
 
   return {
     ok: true,

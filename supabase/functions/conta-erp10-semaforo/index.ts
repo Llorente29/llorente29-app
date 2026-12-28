@@ -4,13 +4,13 @@
 //   { despacho, accion: 'leer', codigos: string[] (máx. 2) }
 // Por cada código, uno detrás de otro y con tope de 50 s: lee de ERP10 (solo GET: /api/parametros, /api/actividades y los cuatro libros
 // —emitidas, recibidas, otros ingresos y otros gastos— del ejercicio en curso y el anterior), saca las pruebas con
-// _shared/erp10Semaforo.ts y las guarda con conta_semaforo_guardar_lectura. Si TipoContabilidad no es 1 ni 2, el autónomo queda
+// _shared/erp10Semaforo.ts y las guarda con conta_semaforo_guardar_lectura. Si TipoContabilidad no es 1, 2 ni 3 (directa simplificada, módulos, directa normal), el autónomo queda
 // «quitado» como «no_es_autonomo». Un error o el tope se guardan en palabras y se sigue con el siguiente.
 // Solo el administrador del despacho, con la conexión de ERP10 de la cuenta. En una cuenta de demostración, no se entra.
 // Contesta 200 con { resultados: [{ codigo, bien, texto }] } (regla 8: con contenido) o { error } en palabras.
 // En el registro, solo recuentos: nada de nombres, NIF ni importes. NUNCA escribe en ERP10 (cliente en modo alta: solo GET).
 //
-// verify_jwt = true (config.toml).
+// verify_jwt = false (config.toml): la puerta está aquí (la llave del cron, o la sesión de un administrador del despacho).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
@@ -79,9 +79,14 @@ async function leerUno(c: ClienteErp10, filaDespacho: { erp10?: Fila | null } | 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
+  // 28/12 · También la despierta la base con la llave del cron (leer a los de baja o a los que faltan, sin una persona delante). Sin llave, una persona.
+  const llave = Deno.env.get("CRON_SECRET") ?? "";
+  const deLaBase = !!llave && (req.headers.get("x-cron-secret") ?? "") === llave;
   const sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
-  const { data: u } = await sb.auth.getUser();
-  if (!u?.user) return json({ error: "no autenticado" }, 401);
+  if (!deLaBase) {
+    const { data: u } = await sb.auth.getUser();
+    if (!u?.user) return json({ error: "no autenticado" }, 401);
+  }
 
   let b: Fila = {};
   try { b = await req.json(); } catch { /* vacío */ }
@@ -91,8 +96,10 @@ Deno.serve(async (req) => {
   if (!pedidos.length) return json({ error: "Dime qué códigos leer (un número de empresa de ERP10)." }, 400);
   if (pedidos.length > MAX_CODIGOS) return json({ error: `Se leen de ${MAX_CODIGOS} en ${MAX_CODIGOS}: manda como mucho ${MAX_CODIGOS} códigos a la vez.` }, 400);
 
-  const { data: admin } = await sb.rpc("current_user_es_admin_de", { p_account: despacho });
-  if (admin !== true) return json({ error: "Solo el administrador del despacho lee de ERP10 para el semáforo." }, 403);
+  if (!deLaBase) {
+    const { data: admin } = await sb.rpc("current_user_es_admin_de", { p_account: despacho });
+    if (admin !== true) return json({ error: "Solo el administrador del despacho lee de ERP10 para el semáforo." }, 403);
+  }
   const srv: Srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   const { data: es } = await srv.from("accounts").select("id").eq("id", despacho).not("tax_advisor_since", "is", null).is("deleted_at", null).maybeSingle();
   if (!es) return json({ error: "Esa cuenta no es un despacho." }, 403);
@@ -125,7 +132,7 @@ Deno.serve(async (req) => {
       if (leido === "tarde") throw new Error("tarde");
       const { error: eg } = await srv.rpc("conta_semaforo_guardar_lectura", { p_despacho: despacho, p_codigo: codigo, p_lectura: leido.lectura, p_error: null });
       if (eg) throw new Error(`guardar: ${eg.message}`);
-      const esAuto = leido.tipo === 1 || leido.tipo === 2;
+      const esAuto = leido.tipo === 1 || leido.tipo === 2 || leido.tipo === 3;
       resultados.push({ codigo, bien: true, texto: esAuto ? `Leído: ${leido.claves} situación${leido.claves === 1 ? "" : "es"} con pruebas de uso.` : "Es de contabilidad general: no es autónomo." });
       console.log(`[semaforo] ${codigo} leido tipo=${leido.tipo} situaciones=${leido.claves}`);
     } catch (e) {

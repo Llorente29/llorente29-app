@@ -8,9 +8,9 @@ describe('actividad del semáforo', () => {
   })
   it('usa el ejercicio anterior y cuenta sus documentos; no guarda importes', () => {
     const r = actividadDeUnaEmpresa({ ejercicioAbierto: 2026, emitidas: [e(2025, 20000), e(2025, '15000,5'), e(2026, 99)], recibidas: [{ Ejercicio: 2025 }, { Ejercicio: 2026 }], otrosIngresos: [], otrosGastos: [{ Ejercicio: 2025 }] })
-    expect(r).toEqual({ ejercicio: 2025, tramo: 3, movimientos: 4 })
+    expect(r).toEqual({ ejercicio: 2025, tramo: 3, movimientos: 4, movimientos_abierto: 2 })
   })
   it('sin emitidas del anterior, el abierto', () => {
-    expect(actividadDeUnaEmpresa({ ejercicioAbierto: 2026, emitidas: [e(2026, 70000)], recibidas: [], otrosIngresos: [], otrosGastos: [] })).toEqual({ ejercicio: 2026, tramo: 4, movimientos: 1 })
+    expect(actividadDeUnaEmpresa({ ejercicioAbierto: 2026, emitidas: [e(2026, 70000)], recibidas: [], otrosIngresos: [], otrosGastos: [] })).toEqual({ ejercicio: 2026, tramo: 4, movimientos: 1, movimientos_abierto: 1 })
   })
 })

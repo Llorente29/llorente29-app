@@ -1,3 +1,3 @@
-# SOC5 · vuelta atrás: la retención, otra vez de cero o más. Se niega si ya ha entrado algún abono con retención.
+# ALT9 · vuelta atrás: el alta en bloque, otra vez solo para la directa simplificada.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/vuelta-atras/20261228T2215_d5szpu_soc5_abono_con_retencion.down.sql
+supabase/vuelta-atras/20261228T2345_d5szpu_alt9_modulos_en_bloque.down.sql

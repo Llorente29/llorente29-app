@@ -14,7 +14,7 @@ import { diaYHora } from '@/lib/fechas'
 import * as api from '@/modules/conta/despacho/api'
 import { NOMBRE_TRAMO, type FilaCalculada } from '@/modules/conta/despacho/semaforo'
 import {
-  causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidadPorDefecto, NOMBRE_ESTADO_ITEM, NOMBRE_ESTADO_LOTE,
+  causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidades, modalidadPorDefecto, NOMBRE_ESTADO_ITEM, NOMBRE_MODALIDAD, NOMBRE_ESTADO_LOTE,
   paraElegir, pasoActual, porMirar, recuentos, resumenDeEleccion, textoDelBoton, textoDelCuadre, textoDelFreno, textoDePdf, type Eleccion, type Item, type Lote, type Modalidad,
 } from '@/modules/conta/despacho/altaBloque'
 
@@ -146,7 +146,7 @@ function Elegir({ lista, marcados, alMarcar, ocupado, alAplazar }: {
 function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
   candidatos: FilaCalculada[]; ocupado: boolean; alCerrar: () => void; alConfirmar: (items: { codigo: string; regimen: Modalidad }[]) => void
 }) {
-  const [reg, setReg] = useState<Record<string, Modalidad | ''>>(() => Object.fromEntries(candidatos.map((c) => [c.fila.codigo, modalidadPorDefecto(c.fila.lectura?.actividad?.tramo)])))
+  const [reg, setReg] = useState<Record<string, Modalidad | ''>>(() => Object.fromEntries(candidatos.map((c) => [c.fila.codigo, modalidadPorDefecto(c.fila.lectura?.actividad?.tramo, c.fila.tipo_contabilidad)])))
   const sinElegir = candidatos.filter((c) => !reg[c.fila.codigo])
   return (
     <Dialogo titulo={`Dar de alta ${candidatos.length} autónomo${candidatos.length === 1 ? '' : 's'}`} alCerrar={alCerrar} cerrable>
@@ -164,8 +164,7 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
                     <select className="s-sem-campo" aria-label={`Modalidad de ${c.fila.codigo}`} value={reg[c.fila.codigo] ?? ''}
                       onChange={(e) => setReg({ ...reg, [c.fila.codigo]: e.target.value as Modalidad | '' })}>
                       <option value="">Elige…</option>
-                      <option value="simplificada">Simplificada</option>
-                      <option value="normal">Normal</option>
+                      {modalidades(c.fila.tipo_contabilidad).map((m) => <option key={m} value={m}>{NOMBRE_MODALIDAD[m]}</option>)}
                     </select>
                   </td>
                   <td>{porMirar(c) || '—'}</td>

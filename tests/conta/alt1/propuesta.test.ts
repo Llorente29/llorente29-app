@@ -24,6 +24,14 @@ describe('ALT1 · propuesta', () => {
     expect(r.ficha).toMatchObject({ entity_kind: 'self_employed', tax_id: 'X1234567L', falta_direccion: true, trade_name: null })
   })
 
+  it('TipoContabilidad 3: directa normal, con los mismos modelos; el 0 y el 4 se siguen parando', () => {
+    const r = proponerAlta(entrada({ parametros: par(3) }))
+    expect(r.ok).toBe(true)
+    expect(r.perfil).toMatchObject({ tax_regime_propuesto: 'normal' })
+    expect(r.modelos).toEqual(['303', '390', '130'])
+    for (const t of [0, 4]) expect(proponerAlta(entrada({ parametros: par(t) })).frenos.join(' ')).toMatch(/que Sumied no conoce/)
+  })
+
   it('78: epígrafe 849.5 → 1_8495 con grupos a dos cifras, y recibidas con retención añaden 111 y 190', () => {
     const r = proponerAlta(entrada({ codigo: '78', actividades: [act(1, '849.5', 1, 20180101, 0, { GrupoIngresos: 1, GrupoGastos: 1 })], resumen: resumen({ recibidasConRetencion: 11 }) }))
     expect(r.ok).toBe(true)

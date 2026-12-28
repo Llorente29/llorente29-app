@@ -117,6 +117,7 @@ export function estadoDeSituacion(
   if (!a.leido_en || a.error) return { ...base, color: 'ambar', texto: 'Sin leer de ERP10', prueba: a.error }
   if (clave === 'regimen') {
     if (a.tipo_contabilidad === 1) return { ...base, color: 'verde', texto: 'Estimación directa', prueba: null }
+    if (a.tipo_contabilidad === 3) return { ...base, color: 'verde', texto: 'Estimación directa normal', prueba: null }
     if (a.tipo_contabilidad === 2) return { ...base, color: 'rojo', texto: 'Módulos · alta a mano, sin cuadrar aún', prueba: 'ERP10 la lleva por módulos' }
     return { ...base, color: 'ambar', texto: 'Sin dato · confírmalo', prueba: null }
   }
