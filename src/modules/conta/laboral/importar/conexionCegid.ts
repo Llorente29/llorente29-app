@@ -36,7 +36,7 @@ export const personaDeContrato = (fila: number): number => Math.floor(fila / POR
  * Los contratos de esas personas, como filas de la hoja «contratos». El número de Cegid se pone solo a quien se crea: en una ficha
  * que ya estaba, los contratos llevan la numeración de Sumied, y el 1 de aquí no tiene por qué ser el 1 de allí.
  */
-export function filasDeContratos(l: LecturaCegid, personas: ReadonlyMap<number, { nueva: boolean }>): FilaListado[] {
+export function filasDeContratos(l: LecturaCegid, personas: ReadonlyMap<number, { nueva: boolean; situacion?: boolean }>): FilaListado[] {
   if (l.filas.length >= 9999 || l.filas.some((f) => f.contratos.length >= POR_PERSONA)) throw new Error('Son demasiados contratos para traerlos de una vez.')
   return l.filas.flatMap((f, i) => {
     const p = personas.get(i + 1)
@@ -44,6 +44,8 @@ export function filasDeContratos(l: LecturaCegid, personas: ReadonlyMap<number, 
     return f.contratos.map((c, j) => {
       const datos = { ...c }
       if (!p.nueva) delete datos['Número de contrato']
+      // Si Sumied y Cegid no dicen lo mismo de si sigue de alta, su final cerraría aquí el contrato sin que nadie lo haya dicho.
+      if (p.situacion && j === 0) delete datos['Final del contrato']
       return { fila: (i + 1) * POR_PERSONA + j, datos }
     })
   })
@@ -61,6 +63,7 @@ export function juntarContratos(personas: readonly FilaEnsayada[], contratos: re
     const cambian = suyos.filter((c) => c.accion === 'completar')
     nuevos += cambian.filter((c) => c.contrato === 'crear').length
     const aparte = p.otroContrato ? ['En Sumied ya tiene abierto un contrato con otra fecha: sus contratos de Cegid no se traen.'] : []
+    if (p.situacion) aparte.push('En Sumied y en Cegid no dice lo mismo de si sigue de alta: en Sumied no se cambia.')
     const mensajes = [...aparte, ...new Set(suyos.flatMap((c) => c.mensajes.map((m) => (c.accion === 'duda' ? `Un contrato suyo no entra: ${m}` : m))))].filter((m) => !p.mensajes.includes(m))
     return {
       ...p, accion: p.accion === 'igual' && cambian.length ? 'completar' as const : p.accion, mensajes: [...p.mensajes, ...mensajes],

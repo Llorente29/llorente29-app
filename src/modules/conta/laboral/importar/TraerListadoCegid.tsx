@@ -91,7 +91,9 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   const [conBajas, setConBajas] = useState(false)
   const [lectura, setLectura] = useState<LecturaCegid | null>(null)
   const [contratosNuevos, setContratosNuevos] = useState(0)
+  // «Todas las empresas» se queda montada mientras se mira una sola: lo leído de las demás no se pierde.
   const [todas, setTodas] = useState(false)
+  const [hayTodas, setHayTodas] = useState(false)
 
   useEffect(() => {
     if (!activeAccountId || !asesoria) return
@@ -116,6 +118,11 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   async function elegirOtra() {
     setConfirmando(false); setError(''); setOcupado('Quitando lo leído…')
     try { await descartarLectura(); setPaso('subir') } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido quitar lo leído.') } finally { setOcupado('') }
+  }
+
+  async function volverATodas() {
+    setError(''); setOcupado('Volviendo a todas las empresas…')
+    try { await descartarLectura(); setPaso('subir'); setTodas(true) } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido quitar lo leído.') } finally { setOcupado('') }
   }
 
   // ── 1 · Leer de Cegid por la conexión: las columnas ya se saben, así que va directamente a revisar ──
@@ -334,7 +341,8 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   ) : paso === 'hecho' && traidas ? (
     <BotonEnlace a={rutaConta(CONTA.rutas.laboral)} variante="principal">Ver el equipo</BotonEnlace>
   ) : undefined
-  const secundarios = paso === 'columnas' ? <Boton onClick={() => { setPaso('subir'); setLeido(null) }}>Cambiar de listado</Boton>
+  const secundarios = hayTodas && (lectura || paso === 'subir') ? <Boton onClick={() => void volverATodas()} disabled={!!ocupado} data-prueba="volver-a-todas">Volver a todas las empresas</Boton>
+    : paso === 'columnas' ? <Boton onClick={() => { setPaso('subir'); setLeido(null) }}>Cambiar de listado</Boton>
     : paso === 'revisar' ? (
       <>
         {lectura ? <Boton onClick={() => void elegirOtra()} disabled={!!ocupado}>Elegir otra empresa</Boton>
@@ -343,15 +351,15 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
       </>
     ) : undefined
 
-  if (todas && activeAccountId && empresasCegid) {
-    return (
-      <TraerTodas cuenta={activeAccountId} empresas={empresasCegid} alSalir={() => setTodas(false)}
-        alRevisar={(id) => { setTodas(false); setEmpresaCegid(id); void leerDeCegid(true, id) }} />
-    )
-  }
-
   return (
-    <div className="s-pagina lab-traer" data-prueba="laboral-importar">
+    <>
+    {hayTodas && activeAccountId && empresasCegid && (
+      <div style={{ display: todas ? 'contents' : 'none' }}>
+        <TraerTodas cuenta={activeAccountId} empresas={empresasCegid} visible={todas} alSalir={() => setTodas(false)}
+          alRevisar={(id) => { setTodas(false); setEmpresaCegid(id); void leerDeCegid(true, id) }} />
+      </div>
+    )}
+    {!todas && <div className="s-pagina lab-traer" data-prueba="laboral-importar">
       <EncabezadoPagina titulo="Traer de Cegid" frase={apoyo} principal={principal} secundarios={secundarios} />
       <ol className="lab-traer-pasos" aria-label="Pasos" data-prueba="listado-pasos" data-tres={pasos.length === 3 || undefined}>
         {pasos.map((p, i) => (
@@ -391,7 +399,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
           return (
             <>
               <LeerDeCegid empresas={empresasCegid} conClaves={conClaves} error={errorConexion} empresa={empresaCegid} alElegir={setEmpresaCegid}
-                conBajas={conBajas} alCambiarBajas={setConBajas} ocupado={!!ocupado} alTraerTodas={() => { setError(''); setTodas(true) }} />
+                conBajas={conBajas} alCambiarBajas={setConBajas} ocupado={!!ocupado} alTraerTodas={() => { setError(''); setHayTodas(true); setTodas(true) }} />
               <details className="lab-traer-paquete" data-prueba="traer-modo-listado">
                 <summary><b>Con un listado de Cegid</b><small>De reserva, si la conexión no va: el «Listado de trabajadores» en Excel o CSV</small></summary>
                 {conListado}
@@ -559,6 +567,8 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                                 ? <><Chip tono="falta">Por decidir</Chip><Boton onClick={() => decidir([f.id], true)} disabled={!!ocupado} data-prueba="listado-fila-traer">Traer</Boton></>
                                 : e && <Chip tono={e.tono}>{e.texto}</Chip>}
                               {sinCyA.has(f.fila_n) && f.accion !== 'ignorar' && f.accion !== 'espera_empresa' && <Boton onClick={() => decidir([f.id], false)} disabled={!!ocupado} data-prueba="listado-fila-apartar">Apartar</Boton>}
+                              {lectura && f.accion === 'duda' && <Boton onClick={() => decidir([f.id], false)} disabled={!!ocupado} data-prueba="listado-duda-apartar">Apartar</Boton>}
+                              {lectura && f.accion === 'ignorar' && f.elegido?.accion === 'ignorar' && !sinCyA.has(f.fila_n) && <Boton onClick={() => decidir([f.id], true)} disabled={!!ocupado}>No apartar</Boton>}
                               {f.diferencias > 0 && <span className="lab-traer-gris">{f.diferencias} {f.diferencias === 1 ? 'diferencia' : 'diferencias'} con Sumied</span>}
                             </div>
                             {sueldo?.contrato && <small className="lab-traer-gris lab-traer-linea" data-prueba="conexion-sueldo"><b>Contrato:</b> {sueldo.contrato}</small>}
@@ -631,7 +641,8 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
         )}
       </div>
       {principal && <BotonPulgar>{principal}</BotonPulgar>}
-    </div>
+    </div>}
+    </>
   )
 }
 

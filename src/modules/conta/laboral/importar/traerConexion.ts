@@ -54,7 +54,7 @@ export async function ensayarLectura(lote: string, l: LecturaCegid, yaDecididas:
   const fuera = new Set(aApartar.map((f) => f.fila_n))
   const conContratos = new Map(personas
     .filter((p) => !fuera.has(p.fila_n) && !p.otroContrato && (p.accion === 'crear' || p.accion === 'completar' || p.accion === 'igual'))
-    .map((p) => [p.fila_n, { nueva: p.accion === 'crear' }]))
+    .map((p) => [p.fila_n, { nueva: p.accion === 'crear', situacion: p.situacion }]))
   const yaEstan = new Set(contratos.map((c) => c.fila_n))
   const nuevos = filasDeContratos(l, conContratos).filter((f) => !yaEstan.has(f.fila))
   const quitar = contratos.filter((c) => !conContratos.has(personaDeContrato(c.fila_n)) && c.elegido?.accion !== 'ignorar')

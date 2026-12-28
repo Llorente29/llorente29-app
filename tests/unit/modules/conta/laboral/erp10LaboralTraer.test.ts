@@ -9,7 +9,7 @@ import { BASE_DIEZNOM, ClienteDiezNom } from '../../../../../supabase/functions/
 import { COLUMNAS_CONEXION, COLUMNAS_CONTRATOS, contratoDe, filaDeFicha, leerTrabajadores, situacion, type ContextoEmpresa } from '../../../../../supabase/functions/_shared/erp10LaboralTraer'
 import { avisosDeLectura, codigoDelNombre, contarAcciones, contenidoDeLectura, empresasDeLaConexion, filasDeContratos, filasPorAclarar, juntarContratos, listadoDeLectura, nombreDeLectura, personaDeContrato, resumenDeVacios, sueldoEnCegid } from '@/modules/conta/laboral/importar/conexionCegid'
 
-import { sumar } from '@/modules/conta/laboral/importar/todas'
+import { enOrden, sumar, traidosPorCodigo, type PasoEmpresa } from '@/modules/conta/laboral/importar/todas'
 
 const HOY = '2026-12-28'
 type Fila = Record<string, unknown>
@@ -132,6 +132,13 @@ describe('LAB3f · una ficha de Cegid en las columnas del listado', () => {
     expect(filaDeFicha(ficha(7, { detalleContrataciones: [] }), ctx, HOY).contratos).toEqual([])
   })
 
+  it('un contrato que acaba antes de empezar no se manda así: se aparta y se dice', () => {
+    const f = filaDeFicha(ficha(7, { detalleContrataciones: [contrato({ fechaAlta: 20250101, fechaBaja: 20240630 })] }), ctx, HOY)
+    expect(f.aparta).toContain('acaba antes')
+    expect(f.datos['Final del contrato']).toBeUndefined()
+    expect(f.contratos[0]['Final del contrato']).toBeUndefined()
+  })
+
   it('sin haber podido leer la empresa, la cuenta de cotización no se da por vacía', () => {
     const c = { ...ctx, centros: new Map(), cuenta: null }
     expect(filaDeFicha(ficha(7), c, HOY).vacio).not.toContain('cuenta de cotización')
@@ -227,6 +234,11 @@ describe('LAB3f · en la pantalla', () => {
     const f = filasDeContratos(l, new Map([[1, { nueva: true }], [3, { nueva: false }]]))
     expect(f.map((x) => [x.fila, x.datos['Número de contrato']])).toEqual([[1000, '1'], [3000, undefined]])
     expect(f.map((x) => personaDeContrato(x.fila))).toEqual([1, 3])
+    // De alta en Sumied y de baja en Cegid: su final no viaja, o cerraría aquí el contrato sin que nadie lo diga.
+    const baja = await leer(doble([ficha(1, { fechaBaja: 20250630, detalleContrataciones: [contrato({ fechaBaja: 20250630 }), contrato({ numeroContratacion: 2, fechaAlta: 20200101, fechaBaja: 20201231 })] })]), { conBajas: true })
+    const finales = (situacion: boolean) => filasDeContratos({ ...l, filas: baja.filas } as typeof l, new Map([[1, { nueva: false, situacion }]])).map((x) => x.datos['Final del contrato'])
+    expect(finales(false)).toEqual(['2025-06-30', '2020-12-31'])
+    expect(finales(true)).toEqual([undefined, '2020-12-31'])
   })
 
   it('una persona y sus contratos cuentan como una: si cambia un contrato, se completa', () => {
@@ -242,11 +254,20 @@ describe('LAB3f · en la pantalla', () => {
   })
 
   it('todas las empresas: las cuentas suman las empresas y las personas', () => {
-    const cuenta = { personas: 5, deAlta: 4, deBaja: 1, crear: 2, completar: 1, igual: 1, dudas: 0, porDecidir: 1, apartadas: 0, contratos: 6, otroContrato: 0 }
-    const { empresas, total } = sumar([{ estado: 'lista', cuenta }, { estado: 'traida', cuenta }, { estado: 'fallo', motivo: 'x' }, { estado: 'sin_nadie' }])
+    const cuenta = { personas: 5, deAlta: 4, deBaja: 1, crear: 2, completar: 1, igual: 1, dudas: 0, porDecidir: 1, apartadas: 0, contratos: 6, otroContrato: 0, situacion: 0, conAvisos: 0, sinCentro: 0 }
+    const traidos: { id: string; cuando: string | null }[] = []
+    const { empresas, total } = sumar([{ estado: 'lista', cuenta, traidos }, { estado: 'traida', cuenta, traidos }, { estado: 'fallo', motivo: 'x', traidos }, { estado: 'sin_nadie', traidos }])
     expect(empresas).toMatchObject({ lista: 1, traida: 1, fallo: 1, sin_nadie: 1, pendiente: 0 })
     expect(total.personas).toBe(total.crear + total.completar + total.igual + total.dudas + total.porDecidir + total.apartadas)
     expect(codigoDelNombre(nombreDeLectura({ nombre: 'Bar (Centro)', codigo: '1140' }))).toBe('1140')
+  })
+
+  it('primero las que faltan y después las que fallaron; lo traído, del más antiguo al más nuevo', () => {
+    const traidos: { id: string; cuando: string | null }[] = []
+    const pasos = new Map<string, PasoEmpresa>([['a', { estado: 'fallo', traidos }], ['b', { estado: 'pendiente', traidos }], ['c', { estado: 'lista', traidos }], ['d', { estado: 'pendiente', traidos }]])
+    expect(enOrden([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], pasos).map((e) => e.id)).toEqual(['b', 'd', 'a'])
+    const lote = (id: string, estado: string, aplicado_at: string | null) => ({ id, codigo: '17', estado, aplicado_at })
+    expect(traidosPorCodigo([lote('nuevo', 'aplicado', '2026-12-29'), lote('viejo', 'aplicado', '2026-12-28'), lote('otro', 'ensayado', null)]).get('17')?.map((t) => t.id)).toEqual(['viejo', 'nuevo'])
   })
 
   it('cada dato sale de una sola columna y ninguna se repite', () => {

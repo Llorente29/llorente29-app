@@ -178,6 +178,13 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
   }
   const convenio = ent(f.convenio)
   poner('Convenio', convenio ? String(convenio) : '', 'convenio')
+  let aparta = sit.aparta
+  const inicioK = d['Inicio del contrato'], finalK = d['Final del contrato'] ?? (k ? d.Baja : undefined)
+  if (inicioK && finalK && finalK < inicioK) {
+    // Un contrato no acaba antes de empezar: el final no se manda, y lo mira una persona.
+    delete d['Final del contrato']
+    aparta ??= `En Cegid su contrato empieza el ${dia(inicioK)} y acaba antes, el ${dia(finalK)}.`
+  }
   const numeroCentro = ent(k?.centroTrabajo) ?? ent(f.centroTrabajo)
   const centro = numeroCentro ? e.centros.get(numeroCentro) : undefined
   poner('Centro', txt(centro?.nombreCentro) || (numeroCentro ? `Centro ${numeroCentro}` : ''), 'centro de trabajo')
@@ -186,7 +193,7 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
   if (fuera) avisos.push(`${fuera === 1 ? 'Un contrato anterior no se trae' : `${fuera} contratos anteriores no se traen`}: sin fechas claras o con el mismo inicio que otro.`)
   if (vacio.length) d['Vacío o a cero en Cegid'] = vacio.join(', ')
   if (avisos.length) d.Avisos = avisos.join(' ')
-  return { codigo, datos: d, contratos: historial, vacio, avisos, aparta: sit.aparta }
+  return { codigo, datos: d, contratos: historial, vacio, avisos, aparta }
 }
 
 /**
@@ -196,10 +203,11 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
 function historialDe(k: Fila, contratos: Fila[], d: DatosConexion, e: ContextoEmpresa, hoy: string): { filas: DatosContrato[]; fuera: number } {
   const inicio = d['Inicio del contrato'] ?? d.Alta
   if (!inicio) return { filas: [], fuera: contratos.length - 1 }
+  const final = d['Final del contrato'] ?? d.Baja
   const quien: DatosContrato = { Empresa: d.Empresa, 'Código': d['Código'], NIF: d.NIF }
   const limpia = (x: DatosContrato) => Object.fromEntries(Object.entries(x).filter(([, v]) => v)) as DatosContrato
   const filas: DatosContrato[] = [limpia({
-    ...quien, 'Número de contrato': d['Número de contrato en Cegid'], Contrato: d.Contrato, 'Inicio del contrato': inicio, 'Final del contrato': d['Final del contrato'] ?? d.Baja,
+    ...quien, 'Número de contrato': d['Número de contrato en Cegid'], Contrato: d.Contrato, 'Inicio del contrato': inicio, 'Final del contrato': final && final >= inicio ? final : '',
     'Antigüedad': d['Antigüedad'], 'Grupo de cotización': d['Grupo de cotización'], 'Ocupación': d['Ocupación'], 'Categoría': d['Categoría'], Convenio: d.Convenio, Puesto: d.Puesto,
     Centro: d.Centro, 'Cuenta de cotización': d['Cuenta de cotización'],
   })]
@@ -274,6 +282,8 @@ async function ultimasNominas(api: ClienteDiezNom, empresa: number, hoy: string)
 
 export interface TandaConexion {
   empresa: { codigo: number; nombre: string | null; nif: string | null }
+  /** false: Cegid no ha dado la ficha de la empresa (sin su NIF, sus centros ni su cuenta de cotización). */
+  empresaLeida: boolean
   /** En Cegid: total = deAlta + deBaja. */
   total: number; deAlta: number; deBaja: number
   /** Cuántos se piden en total, y los de esta tanda. */
@@ -294,7 +304,7 @@ export async function leerTrabajadores(api: ClienteDiezNom, o: {
   const avisos: string[] = []
   // Sin nadie que leer no se pide nada más: al mirar todas las empresas, la mayoría no tiene laboral.
   if (!elegidos.length) {
-    return { empresa: { codigo: o.empresa, nombre: o.nombre, nif: null }, total: todos.length, deAlta: deAlta.length, deBaja: todos.length - deAlta.length, pedidos: 0, filas: [], sigue: null, avisos }
+    return { empresa: { codigo: o.empresa, nombre: o.nombre, nif: null }, empresaLeida: true, total: todos.length, deAlta: deAlta.length, deBaja: todos.length - deAlta.length, pedidos: 0, filas: [], sigue: null, avisos }
   }
 
   let emp: Fila | null = null
@@ -327,7 +337,7 @@ export async function leerTrabajadores(api: ClienteDiezNom, o: {
     filas.push(filaDeFicha(f, ctx, o.hoy))
   }
   return {
-    empresa: { codigo: ctx.codigo, nombre: ctx.nombre, nif }, total: todos.length, deAlta: deAlta.length, deBaja: todos.length - deAlta.length,
+    empresa: { codigo: ctx.codigo, nombre: ctx.nombre, nif }, empresaLeida: !!emp, total: todos.length, deAlta: deAlta.length, deBaja: todos.length - deAlta.length,
     pedidos: elegidos.length, filas, sigue, avisos,
   }
 }

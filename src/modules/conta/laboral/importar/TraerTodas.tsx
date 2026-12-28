@@ -14,7 +14,7 @@ import type { EmpresaAbierta } from './conexionCegid'
 import { aplicarListado, deshacerListado, leerLotesConexion, type ResumenEnsayo } from './listadoService'
 import { estaPorDecidir } from './listadoRevision'
 import { ensayarLectura, guardarLectura, porDecidirDeLectura } from './traerConexion'
-import { FALLOS_SEGUIDOS, cuentaDeEmpresa, sumar, type EstadoEmpresa, type PasoEmpresa } from './todas'
+import { FALLOS_SEGUIDOS, cuentaDeEmpresa, enOrden, sumar, traidosPorCodigo, type EstadoEmpresa, type PasoEmpresa } from './todas'
 
 const MILES = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
 const num = (n: number) => MILES.format(n)
@@ -28,61 +28,85 @@ const CHIP: Record<EstadoEmpresa, { texto: string; tono: TonoChip }> = {
 }
 type Filtro = 'con_gente' | 'por_decidir' | 'fallo' | 'sin_nadie' | 'todas'
 
-export default function TraerTodas({ cuenta, empresas, alSalir, alRevisar }: {
-  cuenta: string; empresas: EmpresaAbierta[]; alSalir: () => void
+export default function TraerTodas({ cuenta, empresas, visible, alSalir, alRevisar }: {
+  cuenta: string; empresas: EmpresaAbierta[]
+  /** false mientras se mira una sola: aquí se guarda lo leído de las demás. */
+  visible: boolean
+  alSalir: () => void
   /** Abrir una sola, para mirar a su gente fila a fila. */
   alRevisar: (id: string) => void
 }) {
-  const [pasos, setPasos] = useState<Map<string, PasoEmpresa>>(() => new Map(empresas.map((e) => [e.id, { estado: 'pendiente' }])))
+  const [pasos, setPasos] = useState<Map<string, PasoEmpresa>>(() => new Map(empresas.map((e) => [e.id, { estado: 'pendiente', traidos: [] }])))
   const [haciendo, setHaciendo] = useState<'mirando' | 'leyendo' | 'trayendo' | 'deshaciendo' | ''>('mirando')
   const [error, setError] = useState('')
-  const [confirmando, setConfirmando] = useState<'traer' | 'deshacer' | ''>('')
+  const [hecho, setHecho] = useState('')
+  /** 'traer', o las empresas que se deshacen. */
+  const [confirmando, setConfirmando] = useState<'traer' | string[] | null>(null)
   const [filtro, setFiltro] = useState<Filtro>('con_gente')
   const resumenes = useRef(new Map<string, ResumenEnsayo>())
+  // Lo mismo que «pasos», al día también dentro de los bucles y al salir.
+  const ahora = useRef(pasos)
   const parar = useRef(false)
   const vivo = useRef(true)
 
-  const poner = (id: string, p: PasoEmpresa) => { if (vivo.current) setPasos((m) => new Map(m).set(id, p)) }
+  const poner = (id: string, p: PasoEmpresa) => {
+    ahora.current = new Map(ahora.current).set(id, p)
+    if (vivo.current) setPasos(ahora.current)
+  }
 
+  // Al entrar y al volver de mirar una sola: qué empresas ya se han traído.
   useEffect(() => {
     vivo.current = true
+    if (!visible) return
+    let sigue = true
     leerLotesConexion(cuenta).then((ls) => {
-      if (!vivo.current) return
-      const traidas = new Map(ls.filter((l) => l.estado === 'aplicado').map((l) => [l.codigo, l]))
-      setPasos((m) => new Map([...m].map(([id, p]) => {
-        const l = traidas.get(empresas.find((e) => e.id === id)?.codigo ?? '')
-        return [id, l && p.estado === 'pendiente' ? { estado: 'ya_traida', lote: l.id, cuando: l.aplicado_at } : p]
-      })))
-    }).catch((e: unknown) => { if (vivo.current) setError(mensaje(e, 'No se ha podido mirar qué empresas ya se han traído.')) })
-      .finally(() => { if (vivo.current) setHaciendo('') })
-    return () => { vivo.current = false; parar.current = true }
-  }, [cuenta, empresas])
+      if (!sigue) return
+      const traidos = traidosPorCodigo(ls)
+      ahora.current = new Map([...ahora.current].map(([id, p]) => {
+        const t = traidos.get(empresas.find((e) => e.id === id)?.codigo ?? '') ?? []
+        const estado = p.estado === 'pendiente' && t.length ? 'ya_traida' : p.estado === 'ya_traida' && !t.length ? 'pendiente' : p.estado
+        return [id, { ...p, estado, traidos: t }]
+      }))
+      setPasos(ahora.current)
+    }).catch((e: unknown) => { if (sigue) setError(mensaje(e, 'No se ha podido mirar qué empresas ya se han traído.')) })
+      .finally(() => { if (sigue) setHaciendo((h) => (h === 'mirando' ? '' : h)) })
+    return () => { sigue = false }
+  }, [cuenta, empresas, visible])
+
+  // Al salir de la pantalla, lo leído y no traído se borra: lleva datos personales y se puede volver a leer.
+  useEffect(() => () => {
+    vivo.current = false; parar.current = true
+    const sobran = [...ahora.current.values()].flatMap((p) => (p.estado === 'lista' && p.lote && !p.traidos.some((t) => t.id === p.lote) ? [p.lote] : []))
+    void (async () => { for (const id of sobran) await deshacerListado(id).catch(() => undefined) })()
+  }, [])
 
   const { empresas: n, total } = useMemo(() => sumar(pasos.values()), [pasos])
   const porLeer = n.pendiente + n.fallo
-  const lotesTraidos = [...pasos.values()].filter((p) => p.estado === 'traida' && p.lote)
 
   // ── Leer y ensayar ──
   async function leerUna(e: EmpresaAbierta) {
-    poner(e.id, { estado: 'leyendo' })
+    const traidos = ahora.current.get(e.id)?.traidos ?? []
+    poner(e.id, { estado: 'leyendo', traidos })
     const l = await leerTrabajadoresCegid(cuenta, e.id, true)
-    if (!l.filas.length) { poner(e.id, { estado: 'sin_nadie' }); return }
+    if (!l.filas.length) { poner(e.id, { estado: 'sin_nadie', traidos }); return }
+    if (!l.empresaLeida) throw new Error('Cegid no ha dado la ficha de la empresa, y sin ella los trabajadores irían sin su centro ni su cuenta de cotización.')
     const lote = await guardarLectura(cuenta, e, l)
     const x = await ensayarLectura(lote.id, l, new Set())
+    if (!vivo.current) { if (lote.estado !== 'aplicado') await deshacerListado(lote.id); return }
     const apartadas = porDecidirDeLectura(l)
     resumenes.current.set(e.id, x.resumen)
-    poner(e.id, { estado: 'lista', lote: lote.id, cuenta: cuentaDeEmpresa(l, x, x.personas.filter((p) => estaPorDecidir(p, apartadas)).length) })
+    poner(e.id, { estado: 'lista', traidos, lote: lote.id, avisos: l.avisos, cuenta: cuentaDeEmpresa(l, x, x.personas.filter((p) => estaPorDecidir(p, apartadas)).length) })
   }
 
   /** De una en una: con varias a la vez, Cegid deja de contestar. Lo ya leído no se repite. */
   async function leer(cola: EmpresaAbierta[]) {
-    setError(''); setHaciendo('leyendo'); parar.current = false
+    setError(''); setHecho(''); setHaciendo('leyendo'); parar.current = false
     let seguidos = 0
     for (const e of cola) {
       if (parar.current) break
       try { await leerUna(e); seguidos = 0 } catch (x) {
         // Una que falla es «no se ha podido», nunca «sin trabajadores».
-        poner(e.id, { estado: 'fallo', motivo: mensaje(x, 'No se ha podido leer de Cegid.') })
+        poner(e.id, { estado: 'fallo', traidos: ahora.current.get(e.id)?.traidos ?? [], motivo: mensaje(x, 'No se ha podido leer de Cegid.') })
         if (++seguidos < FALLOS_SEGUIDOS) continue
         if (vivo.current) setError(`Se ha parado: ${FALLOS_SEGUIDOS} empresas seguidas sin poder leerse. La última: ${mensaje(x, 'Cegid no contesta.')} Lo leído hasta aquí vale; puedes seguir luego.`)
         break
@@ -90,45 +114,68 @@ export default function TraerTodas({ cuenta, empresas, alSalir, alRevisar }: {
     }
     if (vivo.current) setHaciendo('')
   }
-
-  const leerTodas = () => leer(empresas.filter((e) => { const p = pasos.get(e.id)?.estado; return p === 'pendiente' || p === 'fallo' }))
+  const leerTodas = () => leer(enOrden(empresas, ahora.current))
 
   // ── Traer y deshacer, de una en una ──
   async function traerTodas() {
-    setConfirmando(''); setError(''); setHaciendo('trayendo'); parar.current = false
+    setConfirmando(null); setError(''); setHecho(''); setHaciendo('trayendo'); parar.current = false
     let fallos = 0
-    for (const [id, p] of pasos) {
+    for (const [id, p] of [...ahora.current]) {
       if (parar.current) break
       const r = resumenes.current.get(id)
-      if (p.estado !== 'lista' || !p.lote || !r) continue
-      if (!p.cuenta || p.cuenta.crear + p.cuenta.completar === 0) continue
+      if (p.estado !== 'lista' || !p.lote || !r || !p.cuenta || p.cuenta.crear + p.cuenta.completar === 0) continue
+      const lote = p.lote
+      const traida = () => poner(id, { ...p, estado: 'traida', traidos: [...p.traidos.filter((t) => t.id !== lote), { id: lote, cuando: new Date().toISOString() }] })
       poner(id, { ...p, estado: 'trayendo' })
-      try { await aplicarListado(p.lote, r); poner(id, { ...p, estado: 'traida' }) }
-      catch (x) { fallos++; poner(id, { ...p, estado: 'fallo', cuenta: undefined, motivo: mensaje(x, 'No se ha podido traer.') }) }
+      try { await aplicarListado(lote, r); traida() } catch (x) {
+        // Si se cortó la red después de traerla, en la base ya está: no se da por fallida.
+        const esta = await leerLotesConexion(cuenta).then((ls) => ls.some((l) => l.id === lote && l.estado === 'aplicado')).catch(() => false)
+        if (esta && !p.traidos.some((t) => t.id === lote)) { traida(); continue }
+        fallos++; poner(id, { estado: 'fallo', traidos: p.traidos, motivo: mensaje(x, 'No se ha podido traer.') })
+      }
     }
     if (!vivo.current) return
     if (fallos) { setError(`${cuantas(fallos, 'empresa no se ha podido', 'empresas no se han podido')} traer: su motivo está en la lista. Vuelve a leerlas y a traerlas.`); setFiltro('fallo') }
     setHaciendo('')
   }
 
+  const nombreDe = (id: string) => empresas.find((e) => e.id === id)?.nombre ?? 'Una empresa'
+
+  /** Lo traído de esas empresas, de lo último a lo primero: al revés, lo nuevo no dejaría quitar lo viejo. */
   async function deshacer(ids: string[]) {
-    setConfirmando(''); setError(''); setHaciendo('deshaciendo')
+    setConfirmando(null); setError(''); setHecho(''); setHaciendo('deshaciendo')
     const quedan: string[] = []
+    let fichas = 0, datos = 0, contratos = 0
     for (const id of ids) {
-      const p = pasos.get(id)
-      if (!p?.lote) continue
-      const nombre = empresas.find((e) => e.id === id)?.nombre ?? 'Una empresa'
-      try {
-        const d = await deshacerListado(p.lote)
-        poner(id, { estado: 'pendiente' }); resumenes.current.delete(id)
-        if (d.sin_deshacer.length) quedan.push(`${nombre}: ${d.sin_deshacer.map((s) => `${s.nombre ?? 'una ficha'} (${s.porque})`).join(' · ')}`)
-      } catch (x) { quedan.push(`${nombre}: ${mensaje(x, 'no se ha podido deshacer.')}`) }
+      let traidos = ahora.current.get(id)?.traidos ?? []
+      while (traidos.length) {
+        const ultimo = traidos[traidos.length - 1]
+        try {
+          const d = await deshacerListado(ultimo.id)
+          fichas += d.borradas; datos += d.devueltos; contratos += d.contratos_quitados
+          if (d.sin_deshacer.length) quedan.push(`${nombreDe(id)}: ${d.sin_deshacer.map((s) => `${s.nombre ?? 'una ficha'} (${s.porque})`).join(' · ')}`)
+          traidos = traidos.slice(0, -1)
+          poner(id, { estado: traidos.length ? 'ya_traida' : 'pendiente', traidos })
+        } catch (x) { quedan.push(`${nombreDe(id)}: ${mensaje(x, 'no se ha podido deshacer.')}`); break }
+      }
+      resumenes.current.delete(id)
     }
     if (!vivo.current) return
+    setHecho(`Deshecho: ${cuantas(fichas, 'ficha quitada', 'fichas quitadas')}, ${cuantas(contratos, 'contrato quitado', 'contratos quitados')} de fichas que ya estaban y ${cuantas(datos, 'dato devuelto', 'datos devueltos')} a como estaba.`)
     if (quedan.length) setError(`No se ha podido deshacer todo. ${quedan.join(' — ')}`)
     setHaciendo('')
   }
 
+  function mirarUna(id: string) {
+    const p = ahora.current.get(id)
+    // Al leerla sola se borra lo leído aquí de ella; al volver se mira si ya se ha traído.
+    if (p) poner(id, { estado: p.traidos.length ? 'ya_traida' : 'pendiente', traidos: p.traidos })
+    resumenes.current.delete(id)
+    alRevisar(id)
+  }
+
+  const deAhora = [...pasos].filter(([, p]) => p.estado === 'traida').map(([id]) => id)
+  const antes = empresas.filter((e) => pasos.get(e.id)?.estado === 'ya_traida')
   const listas = [...pasos.values()].filter((p) => p.estado === 'lista' && p.cuenta && p.cuenta.crear + p.cuenta.completar > 0)
   const aTraer = sumar(listas).total
   const traido = sumar([...pasos.values()].filter((p) => p.estado === 'traida')).total
@@ -158,9 +205,11 @@ export default function TraerTodas({ cuenta, empresas, alSalir, alRevisar }: {
           <>
             <Boton onClick={alSalir} disabled={enCurso}>Volver a una empresa</Boton>
             {listas.length > 0 && n.pendiente > 0 && !enCurso && <Boton onClick={() => setConfirmando('traer')} data-prueba="todas-traer-ya">{textoTraer}</Boton>}
+            {antes.length > 0 && !enCurso && <Boton onClick={() => void leer(antes)} data-prueba="todas-releer">{`Volver a leer ${cuantas(antes.length, 'la traída antes', 'las traídas antes')}`}</Boton>}
             {listas.length > 0 && !n.pendiente && n.fallo > 0 && !enCurso && <Boton onClick={() => void leerTodas()}>{`Volver a leer ${cuantas(n.fallo, 'la que ha fallado', 'las que han fallado')}`}</Boton>}
           </>
         )} />
+      {hecho && <p className="s-aviso-lista" data-tono="seguro" role="status" data-prueba="todas-deshecho">{hecho}</p>}
       {error && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="todas-error">{error}</p>}
 
       <div className="lab-traer-cuerpo">
@@ -172,6 +221,13 @@ export default function TraerTodas({ cuenta, empresas, alSalir, alRevisar }: {
                   {num(total.crear)} se crean + {num(total.completar)} se completan + {num(total.igual)} ya están igual + {num(total.porDecidir)} por decidir + {num(total.dudas)} con dudas{total.apartadas ? ` + ${num(total.apartadas)} apartados` : ''} = {num(total.personas)}.
                 </p>
                 <p className="lab-traer-gris">En Cegid, {num(total.deAlta)} de alta y {num(total.deBaja)} de baja. Con ellos {total.contratos === 1 ? 'entra 1 contrato' : `entran ${num(total.contratos)} contratos`}, contando los que ya acabaron.{total.otroContrato > 0 && ` De ${cuantas(total.otroContrato, 'persona', 'personas')} no entra ninguno, porque en Sumied ya tiene abierto otro con otra fecha.`}</p>
+                {total.conAvisos + total.situacion + total.sinCentro > 0 && (
+                  <p className="lab-traer-gris" data-prueba="todas-avisos">Para mirar, en «Mirar una a una»: {[
+                    total.conAvisos ? `${num(total.conAvisos)} con algún aviso (contratos que no se traen, fechas raras, IRPF distinto)` : '',
+                    total.situacion ? `${num(total.situacion)} de alta en un lado y de baja en el otro, que en Sumied no se cambian` : '',
+                    total.sinCentro ? `${num(total.sinCentro)} que entran sin su centro, porque aún no se ha dicho cuál es` : '',
+                  ].filter(Boolean).join(' · ')}.</p>
+                )}
               </>
             )}
             <p className="lab-traer-gris" role="status" data-prueba="todas-empresas-suma">
@@ -185,7 +241,7 @@ export default function TraerTodas({ cuenta, empresas, alSalir, alRevisar }: {
           <div data-prueba="todas-hecho">
             <Tarjeta titulo="Ya está en Sumied">
               <AvisoHecho tono="ok">{`${cuantas(traido.crear, 'ficha creada', 'fichas creadas')} y ${cuantas(traido.completar, 'completada', 'completadas')} en ${cuantas(n.traida, 'empresa', 'empresas')}, con ${cuantas(traido.contratos, 'contrato', 'contratos')}.`}</AvisoHecho>
-              <div className="lab-traer-fila"><Boton onClick={() => setConfirmando('deshacer')} data-prueba="todas-deshacer">Deshacer todo lo de ahora</Boton></div>
+              <div className="lab-traer-fila"><Boton onClick={() => setConfirmando(deAhora)} data-prueba="todas-deshacer">Deshacer todo lo de ahora</Boton></div>
             </Tarjeta>
           </div>
         )}
@@ -211,17 +267,21 @@ export default function TraerTodas({ cuenta, empresas, alSalir, alRevisar }: {
                       <td>
                         <div className="lab-traer-fila">
                           <Chip tono={CHIP[p.estado].tono}>{CHIP[p.estado].texto}</Chip>
-                          {!enCurso && (p.estado === 'lista' || p.estado === 'ya_traida') && <Boton onClick={() => alRevisar(e.id)} data-prueba="todas-revisar">Mirar una a una</Boton>}
+                          {!enCurso && (p.estado === 'lista' || p.estado === 'ya_traida') && <Boton onClick={() => mirarUna(e.id)} data-prueba="todas-revisar">Mirar una a una</Boton>}
                           {!enCurso && p.estado === 'fallo' && <Boton onClick={() => void leer([e])} data-prueba="todas-otra-vez">Leer otra vez</Boton>}
-                          {!enCurso && (p.estado === 'traida' || p.estado === 'ya_traida') && <Boton onClick={() => void deshacer([e.id])} data-prueba="todas-deshacer-una">Deshacer</Boton>}
+                          {!enCurso && (p.estado === 'traida' || p.estado === 'ya_traida') && <Boton onClick={() => setConfirmando([e.id])} data-prueba="todas-deshacer-una">Deshacer</Boton>}
                         </div>
                         {c && <small className="lab-traer-gris lab-traer-linea">{[
                           c.crear ? `${num(c.crear)} se crean` : '', c.completar ? `${num(c.completar)} se completan` : '', c.igual ? `${num(c.igual)} ya están igual` : '',
                           c.porDecidir ? `${num(c.porDecidir)} por decidir` : '', c.dudas ? `${num(c.dudas)} con dudas` : '', c.apartadas ? `${num(c.apartadas)} apartados` : '', c.contratos ? cuantas(c.contratos, 'contrato', 'contratos') : '',
                           c.otroContrato ? `${num(c.otroContrato)} con otro contrato abierto en Sumied` : '',
                         ].filter(Boolean).join(' · ')}</small>}
+                        {c && c.conAvisos + c.situacion + c.sinCentro > 0 && <small className="lab-traer-gris lab-traer-linea">Para mirar: {[
+                          c.conAvisos ? `${num(c.conAvisos)} con aviso` : '', c.situacion ? `${num(c.situacion)} con distinta alta o baja en Sumied` : '', c.sinCentro ? `${num(c.sinCentro)} sin centro` : '',
+                        ].filter(Boolean).join(' · ')}</small>}
+                        {p.avisos && p.avisos.length > 0 && <small className="lab-traer-gris lab-traer-linea">{p.avisos.join(' ')}</small>}
                         {p.motivo && <small className="lab-traer-gris lab-traer-linea">{p.motivo}</small>}
-                        {p.estado === 'ya_traida' && p.cuando && <small className="lab-traer-gris lab-traer-linea">El {new Date(p.cuando).toLocaleDateString('es-ES')}</small>}
+                        {p.estado === 'ya_traida' && p.traidos.length > 0 && <small className="lab-traer-gris lab-traer-linea">El {p.traidos.map((t) => (t.cuando ? new Date(t.cuando).toLocaleDateString('es-ES') : '')).filter(Boolean).join(' y el ')}</small>}
                       </td>
                     </tr>
                   )
@@ -231,23 +291,23 @@ export default function TraerTodas({ cuenta, empresas, alSalir, alRevisar }: {
           </div>
         </Tarjeta>
         {confirmando === 'traer' && (
-          <Dialogo titulo="¿Traemos estas empresas?" alCerrar={() => setConfirmando('')} acciones={(
+          <Dialogo titulo="¿Traemos estas empresas?" alCerrar={() => setConfirmando(null)} acciones={(
             <>
-              <Boton onClick={() => setConfirmando('')}>Cancelar</Boton>
+              <Boton onClick={() => setConfirmando(null)}>Cancelar</Boton>
               <Boton variante="principal" onClick={() => void traerTodas()} data-prueba="todas-traer-si">Sí, traer</Boton>
             </>
           )}>
             <p data-prueba="todas-confirmar">Se van a crear {num(aTraer.crear)} fichas y completar {num(aTraer.completar)}, en {cuantas(listas.length, 'empresa', 'empresas')}.{aTraer.porDecidir + aTraer.dudas > 0 ? ` Quedan fuera ${num(aTraer.porDecidir + aTraer.dudas)} por decidir o con dudas.` : ''} Se puede deshacer.</p>
           </Dialogo>
         )}
-        {confirmando === 'deshacer' && (
-          <Dialogo titulo="¿Deshacemos lo traído ahora?" alCerrar={() => setConfirmando('')} acciones={(
+        {Array.isArray(confirmando) && (
+          <Dialogo titulo={confirmando.length === 1 ? `¿Deshacemos lo traído de ${nombreDe(confirmando[0])}?` : '¿Deshacemos lo traído ahora?'} alCerrar={() => setConfirmando(null)} acciones={(
             <>
-              <Boton onClick={() => setConfirmando('')}>Cancelar</Boton>
-              <Boton variante="principal" onClick={() => void deshacer([...pasos].filter(([, p]) => p.estado === 'traida').map(([id]) => id))} data-prueba="todas-deshacer-si">Sí, deshacer</Boton>
+              <Boton onClick={() => setConfirmando(null)}>Cancelar</Boton>
+              <Boton variante="principal" onClick={() => void deshacer(confirmando)} data-prueba="todas-deshacer-si">Sí, deshacer</Boton>
             </>
           )}>
-            <p>Se quita lo que ha entrado de {cuantas(lotesTraidos.length, 'empresa', 'empresas')}. Lo que alguien haya cambiado después se queda, y se dice.</p>
+            <p>Se quita lo que ha entrado de {cuantas(confirmando.length, 'empresa', 'empresas')}{confirmando.some((id) => (pasos.get(id)?.traidos.length ?? 0) > 1) ? ', también lo de otras veces' : ''}. Lo que alguien haya cambiado después se queda, y se dice.</p>
           </Dialogo>
         )}
       </div>

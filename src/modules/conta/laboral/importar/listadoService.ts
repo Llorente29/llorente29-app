@@ -16,6 +16,7 @@ const MENSAJES: Record<string, string> = {
   FILA_REPETIDA: 'Dos filas del listado llevan el mismo número.',
   TROZO_DEMASIADO_GRANDE: 'Un trozo de filas es demasiado grande para guardarlo de una vez.',
   LOTE_YA_TRAIDO: 'De este listado ya se ha traído gente. Deshaz el listado antes de volver a leerlo.',
+  LOTE_NO_VALE: 'Esta lectura ya no vale: se ha vuelto a leer o se ha deshecho, quizá en otra ventana. Vuelve a leer la empresa.',
   SIN_MAPEO: 'Primero di qué es cada columna.',
   SIN_FILAS: 'El listado no tiene filas todavía.',
   FALTAN_FILAS: 'No han llegado todas las filas del fichero. Vuelve a subirlo.',
@@ -133,6 +134,8 @@ export interface FilaEnsayada {
   diferencias: number
   /** Ya hay otro contrato abierto en Sumied con otra fecha: no se crea ninguno sin que alguien lo diga. */
   otroContrato: boolean
+  /** En Sumied está de alta y en Cegid de baja, o al revés: no se cambia sin que alguien lo diga. */
+  situacion: boolean
   /** Lo que se haría con el contrato de esa fila. */
   contrato: 'crear' | 'completar' | null
   elegido: { accion?: string } | null
@@ -154,7 +157,8 @@ export async function leerFilasEnsayadas(lote: string, hoja: HojaListado = 'trab
     for (const f of trozo) {
       out.push({
         id: f.id, fila_n: f.fila_n, accion: f.accion, mensajes: f.mensajes ?? [], diferencias: f.plan?.diferencias?.length ?? 0, elegido: f.elegido,
-        otroContrato: (f.plan?.diferencias ?? []).some((d) => d.campo === 'lab_contrato.nuevo'), contrato: f.plan?.contrato ? (f.plan.contrato.id ? 'completar' : 'crear') : null,
+        otroContrato: (f.plan?.diferencias ?? []).some((d) => d.campo === 'lab_contrato.nuevo'),
+        situacion: (f.plan?.diferencias ?? []).some((d) => d.campo === 'employees.situacion'), contrato: f.plan?.contrato ? (f.plan.contrato.id ? 'completar' : 'crear') : null,
       })
     }
     if (trozo.length < 1000) break
