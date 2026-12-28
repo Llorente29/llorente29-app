@@ -2038,6 +2038,16 @@
         "pestana": "Portal del empleado"
        },
        {
+        "id": "laboral.convenios",
+        "etiqueta": "Convenios",
+        "icono": "personas",
+        "ruta": "laboral/convenios",
+        "prefijos": [
+         "laboral/convenios"
+        ],
+        "pestana": "Convenios"
+       },
+       {
         "id": "laboral.importar",
         "etiqueta": "Importar historial",
         "icono": "personas",

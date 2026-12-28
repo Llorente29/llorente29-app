@@ -7,7 +7,7 @@
 
 import {
   AlarmClock, ArrowLeftRight, Banknote, Building2, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand, ListChecks, Sigma,
-  History, Hourglass, MapPin, NotebookPen, Radio, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
+  History, Hourglass, MapPin, NotebookPen, Radio, ScrollText, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
 } from 'lucide-react'
 import { CONTA } from '@/config/navegacion'
 import type { Pantalla, Tarjeta, TipoTarjeta } from './datosMenu'
@@ -58,8 +58,9 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
       { pantalla: { id: 'centros', nombre: 'Centros de trabajo', icono: MapPin, ruta: 'laboral/centros', segun: true } },
     ], 'configurar'],
     ['Convenios y categorías', [
-      { nombre: 'Convenios', llega: 'contrato', nota: 'El convenio de cada empresa y el contrato de cada persona, para que el registro de jornada y las nóminas sepan qué le toca.' },
-      'Categorías', 'Lista de categorías',
+      { pantalla: { id: 'laboralConvenios', nombre: 'Convenios', icono: ScrollText, ruta: 'laboral/convenios', segun: true } },
+      { nombre: 'Categorías', llega: 'contrato', nota: 'Las categorías y sueldos de cada convenio se ven dentro de Convenios. La lista suelta de categorías todavía no está.' },
+      'Lista de categorías',
     ], 'configurar'],
     ['Profesionales', ['Fichas de profesionales', 'Lista de profesionales']],
     ['Tablas de cálculo', ['Conceptos de nómina', 'Fórmulas', 'Tipos de cotización', 'Mejoras por baja', 'Puestos', 'Calendarios', 'Cláusulas'], 'configurar'],

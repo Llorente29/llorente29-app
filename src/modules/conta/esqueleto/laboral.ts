@@ -49,6 +49,8 @@ export const PESTANAS_LABORAL: Pestana[] = [
   lab('nominas', 'Nóminas de la gestoría', 'facturas', 'nominas', 'Personas'),
   lab('centros', 'Centros de trabajo', 'empresa', 'centros', 'Personas'),
   lab('portal', 'Portal del empleado', 'clientes', 'portal', 'Personas'),
+  // ASP7 · Los convenios del despacho y los de la biblioteca.
+  lab('convenios', 'Convenios', 'documento', 'convenios', 'Personas'),
   lab('importar', 'Importar historial', 'importar', 'importar-historial', 'Personas'),
   llega('contrato', 'Contrato y convenio', 'documento'),
   llega('nominasSumied', 'Nóminas calculadas por Sumied', 'facturas'),
