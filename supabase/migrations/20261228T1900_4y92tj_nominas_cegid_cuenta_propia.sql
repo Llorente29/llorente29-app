@@ -29,7 +29,38 @@ $$;
 revoke all on function public._lab_nominas_cegid_cuenta(uuid, uuid) from public, anon, authenticated;
 grant execute on function public._lab_nominas_cegid_cuenta(uuid, uuid) to service_role;
 
--- Solo el trozo que se nombra, sobre lo que hay puesto.
+-- El índice, entero: el mes es del despacho; la gente y las nóminas, de la cuenta de la empresa.
+create or replace function public._lab_nominas_cegid_indice(p_company uuid, p_trabajadores int, p_meses jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare v_cuenta uuid; v_suya uuid; v_n int; v_corte int := to_char((now() at time zone 'Europe/Madrid') - interval '1 month', 'YYYYMM')::int;
+begin
+  select x.account_id into strict v_cuenta from public.lab_nomina_cegid_empresa x where x.company_id = p_company;
+  v_suya := public._lab_nominas_cegid_cuenta(p_company, v_cuenta);
+  -- Una lista vacía donde ya había nóminas es un fallo de Cegid, no que se hayan borrado todas.
+  if jsonb_array_length(p_meses) = 0 and exists (select 1 from public.lab_nomina_cegid_mes m where m.company_id = p_company and m.guardadas > 0) then
+    raise exception 'LAB3g: Cegid no da ningún mes de una empresa que tenía.' using errcode = 'P0001';
+  end if;
+  insert into public.lab_nomina_cegid_mes as m (company_id, anio, mes, account_id, en_cegid)
+  select p_company, (j ->> 'anio')::smallint, (j ->> 'mes')::smallint, v_cuenta, (j ->> 'nominas')::int from jsonb_array_elements(p_meses) j
+  on conflict (company_id, anio, mes) do update set
+    pendiente = m.pendiente or m.en_cegid <> excluded.en_cegid or m.anio * 100 + m.mes >= v_corte
+      or (coalesce(m.sin_persona, 0) + coalesce(m.sin_nif, 0) > 0 and (
+            exists (select 1 from public.employees e where e.account_id = v_suya and e.company_id = p_company and greatest(e.created_at, e.updated_at) > m.leido_en)
+            or exists (select 1 from public.lab_persona p where p.account_id = v_suya and p.company_id = p_company and p.updated_at > m.leido_en))),
+    en_cegid = excluded.en_cegid, intentos = 0, fallo = null, no_esta_desde = null;
+  -- Un mes que ya no sale en la lista solo se vuelve a leer, para vaciarlo, si otro día tampoco salía.
+  update public.lab_nomina_cegid_mes m set no_esta_desde = coalesce(m.no_esta_desde, current_date), pendiente = coalesce(m.no_esta_desde < current_date, false),
+         en_cegid = case when m.no_esta_desde < current_date then 0 else m.en_cegid end, intentos = 0
+   where m.company_id = p_company and coalesce(m.leidas, 0) > 0
+     and not exists (select 1 from jsonb_array_elements(p_meses) j where (j ->> 'anio')::int = m.anio and (j ->> 'mes')::int = m.mes);
+  update public.lab_nomina_cegid_empresa set indice_en = now(), trabajadores = p_trabajadores where company_id = p_company;
+  -- Si la empresa ha cambiado de cuenta, sus nóminas van con ella: la ficha y el PDF las buscan allí.
+  update public.lab_nomina_cegid n set account_id = v_suya where n.company_id = p_company and n.account_id <> v_suya;
+  select count(*) into v_n from public.lab_nomina_cegid_mes where company_id = p_company and pendiente;
+  return v_n;
+end $$;
+
+-- En las otras cuatro, solo el trozo que se nombra, sobre lo que hay puesto.
 do $parches$
 declare p record; v_def text; v_n int;
 begin
@@ -38,14 +69,6 @@ begin
        'where e.account_id = public._lab_nominas_cegid_cuenta(d.company_id, d.account_id) and e.company_id = d.company_id'),
       ('public._lab_nominas_cegid_pedir(uuid,uuid)', 'where e.account_id = d.account_id and e.company_id = d.company_id',
        'where e.account_id = public._lab_nominas_cegid_cuenta(d.company_id, d.account_id) and e.company_id = d.company_id'),
-      ('public._lab_nominas_cegid_indice(uuid,int,jsonb)', 'where e.account_id = v_cuenta and e.company_id = p_company',
-       'where e.account_id = public._lab_nominas_cegid_cuenta(p_company, v_cuenta) and e.company_id = p_company'),
-      ('public._lab_nominas_cegid_indice(uuid,int,jsonb)', 'where p.account_id = v_cuenta and p.company_id = p_company',
-       'where p.account_id = public._lab_nominas_cegid_cuenta(p_company, v_cuenta) and p.company_id = p_company'),
-      -- Si la empresa ha cambiado de cuenta, sus nóminas van con ella: la ficha y el PDF las buscan allí.
-      ('public._lab_nominas_cegid_indice(uuid,int,jsonb)', '  select count(*) into v_n from public.lab_nomina_cegid_mes where company_id = p_company and pendiente;',
-       $t$  update public.lab_nomina_cegid n set account_id = c.cuenta from (select public._lab_nominas_cegid_cuenta(p_company, v_cuenta) as cuenta) c where n.company_id = p_company and n.account_id <> c.cuenta;
-  select count(*) into v_n from public.lab_nomina_cegid_mes where company_id = p_company and pendiente;$t$),
       ('public._lab_nominas_cegid_guardar(uuid,int,int,jsonb)', '    contrato = excluded.contrato, liquidacion = excluded.liquidacion,', '    account_id = excluded.account_id, contrato = excluded.contrato, liquidacion = excluded.liquidacion,'),
       ('public._lab_nominas_cegid_guardar(uuid,int,int,jsonb)', $t$  select x.account_id into strict v_cuenta from public.lab_nomina_cegid_empresa x where x.company_id = p_company;$t$,
        $t$  select public._lab_nominas_cegid_cuenta(x.company_id, x.account_id) into strict v_cuenta from public.lab_nomina_cegid_empresa x where x.company_id = p_company;
