@@ -25,7 +25,9 @@ export default function TrabajadorPagina() {
 
 function Suyo({ a, q, pon }: { a: Anio; q: URLSearchParams; pon: (c: Record<string, string>) => void }) {
   const gente = personas(a.meses)
-  const persona = gente.find((p) => p.id === q.get('persona')) ?? gente[0]
+  // Sin elegir a nadie, el primero que tenga alguna nómina calculada: abrir en una tabla vacía no dice nada.
+  const conNomina = new Set(hechasDelAnio(a.meses).map((f) => f.employee_id))
+  const persona = gente.find((p) => p.id === q.get('persona')) ?? gente.find((p) => conNomina.has(p.id)) ?? gente[0]
   const elegido = Number(q.get('mes'))
   const mes = Number.isInteger(elegido) && elegido >= 1 && elegido <= 12 ? elegido : 0
   const detalle = q.get('detalle') !== 'no'

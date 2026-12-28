@@ -130,14 +130,14 @@ test('ASP6c · de un trabajador y los tres totales: las mismas cifras que el mes
   const VACIO = { ...MES, estado: null, recibos: 0, personas: 0, calculados: 0, sin_calcular: 0, provisionales: 0, filas: [], anterior: null, totales: { devengado: 0, ss_trabajador: 0, irpf: 0, otros: 0, liquido: 0, ss_empresa: 0, pago_delegado: 0, coste: 0 } }
   await page.unroute(/\/rest\/v1\/rpc\/nom_mes_ver/)
   await page.route(/\/rest\/v1\/rpc\/nom_mes_ver/, (r) => json(r, r.request().postDataJSON().p_mes === 12 ? MES : VACIO))
-  const ir = async (pagina: string) => {
-    await page.goto(`/conta/laboral/${pagina}?anio=2026`, { timeout: 30_000 })
+  const ir = async (pagina: string, mas = '') => {
+    await page.goto(`/conta/laboral/${pagina}?anio=2026${mas}`, { timeout: 30_000 })
     const p = page.locator(`[data-prueba="laboral-${pagina}"]`)
     await expect(p.locator('table')).toBeVisible({ timeout: 40_000 })
     await page.screenshot({ path: `${DIR}/${pagina}-${info.project.name}.png`, fullPage: true })
     return p
   }
-  const una = await ir('nominas-trabajador')
+  const una = await ir('nominas-trabajador', `&persona=${id(1)}`)
   await expect(una.locator('[data-fila="liquido"]')).toContainText('1.222,50')
   await expect(una.locator('[data-fila="q:comunes"]')).toContainText('97,50')
   const total = await ir('nominas-total')
