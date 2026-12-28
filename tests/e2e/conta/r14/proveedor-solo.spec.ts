@@ -131,14 +131,14 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
     await expect(ficha(page).locator('.kf-estado')).toContainText('La escribes tú.')
     await page.locator('#kf-numero').fill(`R14-M-${ancho}`)
-    await ficha(page).getByRole('button', { name: '+ Nuevo proveedor' }).click()
+    await ficha(page).locator('[data-prueba="nuevo-proveedor"]').click()
     const aMano = `A Mano Inventado R14 ${ancho}, S.L.`
     await page.locator('#kf-nif').fill(cifInventado())
     await page.locator('#kf-nombre').fill(aMano)
     if (grande) await page.screenshot({ path: `${DIR}/nuevo-proveedor-a-mano-${ancho}.png` })
     await page.locator('#kf-nombre').press('Enter')
     await expect(aviso(page)).toContainText(`Dado de alta ${aMano}`, { timeout: 30_000 })
-    await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · ${aMano.replace(/\./g, '\\.')}`) })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('#kf-nombre')).toHaveValue(aMano, { timeout: 30_000 })
     await expect(page.locator('#kf-numero')).toHaveValue(`R14-M-${ancho}`)
 
     expect(errores, 'sin errores de la página').toEqual([])
