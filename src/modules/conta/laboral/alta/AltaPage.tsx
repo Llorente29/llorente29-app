@@ -81,7 +81,11 @@ export default function AltaPage() {
   const falta = faltaDe(b)
   const futuro = b.alta !== '' && b.alta > hoy
   // Desde «Completar su ficha» llega el nombre entero: no se parte solo (ALT1c).
-  const nombreEntero = !!params.get('nombre')
+  const [nombreEntero, setNombreEntero] = useState(() => !!params.get('nombre'))
+  // Si no se guarda, el porqué tiene que verse aunque se haya pulsado desde abajo (móvil).
+  const [intento, setIntento] = useState(0)
+  const avisos = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (error || pregunta) avisos.current?.scrollIntoView({ block: 'nearest' }) }, [intento, error, pregunta])
   /** Nombre y apellidos sueltos: el nombre entero es los tres juntos. */
   const parte = (k: 'nombrePila' | 'apellido1' | 'apellido2', v: string) => {
     setB((x) => {
@@ -108,7 +112,7 @@ export default function AltaPage() {
   }
 
   async function guardar(reingreso = false) {
-    setError(''); setPregunta(null)
+    setError(''); setPregunta(null); setIntento((n) => n + 1)
     const fallos = fallosDe(b, convenio?.horasDia ?? null)
     if (fallos.length > 0) {
       setErrores(Object.fromEntries(fallos.map((f) => [f.campo, f.mensaje])))
@@ -123,7 +127,7 @@ export default function AltaPage() {
         if (centroCreado.current?.empresa !== b.empresa) centroCreado.current = { empresa: b.empresa, id: await crearCentro(accountId, b.empresa, b.centroNuevo, b.centroDireccion) }
         centroId = centroCreado.current.id
       }
-      const r = await guardarAlta(cargaDe(b, { centroId, convenioHorasDia: convenio?.horasDia ?? null, reingreso }))
+      const r = await guardarAlta(cargaDe(!nombreEntero && !b.apellido1.trim() && !b.apellido2.trim() ? { ...b, nombrePila: '' } : b, { centroId, convenioHorasDia: convenio?.horasDia ?? null, reingreso }))
       if (r.ok) {
         await refreshStaff().catch(() => undefined)
         setHecho({ respuesta: r, nombre: b.nombre.trim(), empresa: empresa?.nombre ?? '', alta: b.alta })
@@ -145,7 +149,7 @@ export default function AltaPage() {
   }
 
   function otraAlta() {
-    setHecho(null); setYa(null); setError(''); setErrores({}); setNifMirado(''); centroCreado.current = null
+    setHecho(null); setYa(null); setError(''); setErrores({}); setNifMirado(''); setNombreEntero(false); centroCreado.current = null
     setB({ ...VACIO, empresa: b.empresa })
   }
 
@@ -234,6 +238,7 @@ export default function AltaPage() {
   const ayudaNif = !b.nif.trim() ? 'Miramos si ya consta' : ya ? 'Ya consta en Sumied' : nifMirado === b.nif ? 'No consta todavía: ficha nueva' : 'Al salir del campo se mira si ya consta.'
   const horas = b.jornada === 'parcial' ? numeroDe(b.horasSemana) : completa
   const sinPoner = OBLIGADOS.filter(([k]) => !String(b[k]).trim())
+  const mal = sinPoner.length > 0 ? `Para guardar falta ${unir(sinPoner.map(([, t]) => t))}` : fallosDe(b, convenio?.horasDia ?? null)[0]?.mensaje
   /** La casilla en la rejilla de doce, con su color si es obligatoria y está vacía, o si la propone Sumied. */
   const en = (ancho: number, contenido: ReactNode, marca?: 'obligado' | 'propuesto') => <div className={`alta-c${ancho}`} data-marca={marca}>{contenido}</div>
   const obligado = (k: keyof Borrador) => (String(b[k]).trim() ? undefined : 'obligado' as const)
@@ -262,21 +267,23 @@ export default function AltaPage() {
       {migas}
       <EncabezadoPagina titulo="Dar de alta" sinMigas
         frase={[empresa?.nombre ?? 'Sin empresa', nombre ? `${nombre}, sin guardar` : 'sin guardar'].join(' · ')}
-        derecha={sinPoner.length > 0 ? <Chip tono="falta">Para guardar falta {unir(sinPoner.map(([, t]) => t))}</Chip> : <Chip tono="seguro">Ya se puede guardar</Chip>}
+        derecha={mal ? <Chip tono="falta">{mal}</Chip> : <Chip tono="seguro">Ya se puede guardar</Chip>}
         secundarios={<Boton onClick={() => navegar(aTrabajadores)}>Cancelar</Boton>}
         principal={guardarBoton('alta-guardar')} />
       <BotonPulgar>{guardarBoton('alta-guardar-movil')}</BotonPulgar>
-      {error && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="alta-error">{error}</p>}
-      {cat.error && <p className="s-aviso-lista" data-tono="falta" role="alert">{cat.error}</p>}
-      {pregunta && (
-        <Tarjeta titulo={pregunta.mensaje} tono="duda"
-          apoyo={`${pregunta.fecha_baja ? `Su última baja fue el ${fechaLarga(pregunta.fecha_baja)}. ` : ''}Se abre un contrato nuevo en su misma ficha, nunca otra ficha.`}>
-          <div className="alta-acciones">
-            <Boton variante="principal" onClick={() => void guardar(true)} disabled={guardando} data-prueba="alta-reingreso">Abrir contrato nuevo</Boton>
-            <Boton onClick={() => navegar(rutaFichaPersona(pregunta.employee_id))}>Ver su ficha</Boton>
-          </div>
-        </Tarjeta>
-      )}
+      <div ref={avisos} className="alta-avisos">
+        {error && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="alta-error">{error}</p>}
+        {cat.error && <p className="s-aviso-lista" data-tono="falta" role="alert">{cat.error}</p>}
+        {pregunta && (
+          <Tarjeta titulo={pregunta.mensaje} tono="duda"
+            apoyo={`${pregunta.fecha_baja ? `Su última baja fue el ${fechaLarga(pregunta.fecha_baja)}. ` : ''}Se abre un contrato nuevo en su misma ficha, nunca otra ficha.`}>
+            <div className="alta-acciones">
+              <Boton variante="principal" onClick={() => void guardar(true)} disabled={guardando} data-prueba="alta-reingreso">Abrir contrato nuevo</Boton>
+              <Boton onClick={() => navegar(rutaFichaPersona(pregunta.employee_id))}>Ver su ficha</Boton>
+            </div>
+          </Tarjeta>
+        )}
+      </div>
       {ya && !pregunta && (
         <div className="alta-ya" role="status">
           <span>{ya.activo ? `${ya.nombre} ya está de alta en esta empresa.` : `${ya.nombre} está de baja en esta empresa: se abrirá un contrato nuevo en su misma ficha.`}</span>
@@ -289,7 +296,7 @@ export default function AltaPage() {
           <Tarjeta titulo="Quién es">
             <div className="alta-rejilla">
               {en(6, <Campo etiqueta="Empresa" error={campoDe('empresa')}>
-                {(p) => <Selector {...p} valor={b.empresa} alCambiar={(v) => { setB((x) => ({ ...x, empresa: v, centro: '', centroNuevo: VACIO.centroNuevo, centroDireccion: '', cuentaCotizacion: '', codigoTrabajador: '', cuentaContable: '' })); setYa(null); setNifMirado(''); centroCreado.current = null }}
+                {(p) => <Selector {...p} valor={b.empresa} alCambiar={(v) => { setB((x) => ({ ...x, empresa: v, centro: '', centroNuevo: VACIO.centroNuevo, centroDireccion: '', cuentaCotizacion: '', codigoTrabajador: '', cuentaContable: '' })); setYa(null); setPregunta(null); setNifMirado(''); centroCreado.current = null }}
                   opciones={[{ valor: '', texto: 'Elige la empresa…' }, ...empresas.map((e) => ({ valor: e.id, texto: e.nombre }))]} data-prueba="alta-empresa" />}
               </Campo>, obligado('empresa'))}
               {en(3, <Campo etiqueta="NIF o NIE" error={campoDe('nif')} ayuda={ayudaNif}>
@@ -450,7 +457,7 @@ export default function AltaPage() {
                       ))}
                       <Boton onClick={() => cambiar('mayores', [...b.mayores, { ...MAYOR_VACIO }])}>Añadir {b.mayores.length ? 'otro' : 'uno'}</Boton>
                     </Mas>
-                    <Mas titulo="Otras situaciones del modelo 145" resumen="Año, discapacidad, pensión, alimentos, vivienda, mudanza, Ceuta, Melilla o La Palma y otros gastos.">
+                    <Mas abierto={['pension', 'alimentos', 'ejercicio', 'rentasIrregulares', 'otrosGastos', 'prevision'].some((c) => !!errores[c])} titulo="Otras situaciones del modelo 145" resumen="Año, discapacidad, pensión, alimentos, vivienda, mudanza, Ceuta, Melilla o La Palma y otros gastos.">
                       <div className="alta-g2">
                         {lista('discapacidad145', 'Discapacidad', DISC145)}
                         {texto('pension', 'Pensión compensatoria (€)', { inputMode: 'decimal' })}

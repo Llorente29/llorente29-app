@@ -18,6 +18,8 @@
 .s-alta .alta-opciones label, .s-alta .alta-casilla { display: flex; align-items: center; gap: var(--s-2); min-height: var(--s-alto-control); cursor: pointer; }
 .s-alta .alta-opciones label { padding: 0 var(--s-3); border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); }
 .s-alta .alta-casilla { align-self: end; }
+.s-alta .alta-avisos { display: flex; flex-direction: column; gap: var(--s-3); scroll-margin-top: 5rem; }
+.s-alta .alta-avisos:empty { display: none; }
 .s-alta .alta-acciones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .s-alta .alta-ya { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3); border-radius: var(--s-radio-bloque); background: var(--s-duda-fondo); }
 .s-alta .alta-ya span { flex: 1; min-width: 12rem; }
