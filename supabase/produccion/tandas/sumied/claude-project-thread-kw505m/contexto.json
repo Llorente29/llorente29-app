@@ -2,7 +2,7 @@
  "_que": "LAB3f · la tanda cambia ocho funciones de la lectura de Cegid sin tocar su firma, y pone la marca de una cuenta y la empresa de sus cuatro locales. Medido en SOLO LECTURA el 28/12.",
  "medido": "2026-12-28T17:25Z",
  "tanda": {
-  "supabase/migrations/20261228T1900_kw505m_cegid_en_su_cuenta.sql": "2be46f082c22e50d15f2ac3fe2b1695a"
+  "supabase/migrations/20261228T1900_kw505m_cegid_en_su_cuenta.sql": "ec7aaf3588c38df73229e5ac48d86ca8"
  },
  "contexto": {
   "tablas": [

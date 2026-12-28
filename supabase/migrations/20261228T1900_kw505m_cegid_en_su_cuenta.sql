@@ -10,7 +10,8 @@
 --
 --   · Julio, 28/12: las nóminas de Piripiri las hace el despacho y sus trabajadores tienen que estar. El trabajador es siempre de la cuenta de su empresa (LSE1a):
 --     la lectura la pide el despacho, con su conexión, y cada empresa se guarda en la suya. Con las empresas de la cuenta del despacho no cambia nada.
---   · Solo cuentas de Sumied (con marca). Una cuenta de Folvy lleva allí a su gente: esa sigue sin leerse, y la pantalla dice por qué.
+--   · Solo cuentas de Sumied (con marca) que tienen dado permiso al despacho (company_tax_presenter, sin retirar): si el cliente lo retira, se deja de escribir en su
+--     cuenta. Una cuenta de Folvy lleva allí a su gente: esa sigue sin leerse. En los dos casos la pantalla dice por qué.
 --   · «Piri Piri» pasa a ser una cuenta de Sumied: solo usa la contabilidad (sin ventas, recetas, albaranes ni trabajadores, medido el 28/12) y sin la marca Laboral no
 --     funciona en ella. Sus cuatro locales quedan con su empresa, la que ya dice location_company. En una base sin esa cuenta no se toca ninguna fila.
 -- Vuelta atrás: supabase/vuelta-atras/20261228T1900_kw505m_cegid_en_su_cuenta.down.sql
@@ -36,6 +37,13 @@ create or replace function public._lab_administra(p_cuenta uuid) returns boolean
 $$;
 revoke all on function public._lab_administra(uuid) from public, anon, authenticated;
 grant execute on function public._lab_administra(uuid) to service_role;
+
+/* El cliente tiene dado permiso a ese despacho para llevar la empresa, y no lo ha retirado. */
+create or replace function public._lab_cegid_permiso(p_company uuid, p_despacho uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.company_tax_presenter t where t.company_id = p_company and t.mode = 'advisor' and t.advisor_account_id = p_despacho and t.consented_at is not null and t.revoked_at is null)
+$$;
+revoke all on function public._lab_cegid_permiso(uuid, uuid) from public, anon, authenticated;
+grant execute on function public._lab_cegid_permiso(uuid, uuid) to service_role;
 
 -- ── Las funciones que ya estaban: solo cambian estos trozos ──
 do $$
@@ -70,15 +78,17 @@ $b$, 1),
     (7, 'public._lab_cegid_pedir(uuid,uuid,boolean)',
      $a$  -- La empresa que lleva su propia cuenta en Folvy no se lee: sus trabajadores son de esa cuenta, y la base no deja (con razón) que entren por esta.
 $a$,
-     $b$  -- La empresa que lleva a su gente en Folvy no se lee.
+     $b$  -- La empresa que lleva a su gente en Folvy, o cuya cuenta no da permiso al despacho, no se lee.
 $b$, 1),
     (8, 'public._lab_cegid_pedir(uuid,uuid,boolean)',
      $a$'Tiene su propia cuenta en Folvy: sus trabajadores no se traen desde aquí, para no mezclarlos con los de allí.'$a$,
-     $b$'Lleva a sus trabajadores en Folvy: no se traen de Cegid, para no tenerlos dos veces.'$b$, 1),
+     $b$case when exists (select 1 from public.accounts a where a.id = c.account_id and a.product_brand is not null)
+           then 'Tiene su propia cuenta y no hay permiso vigente para llevarla: sus trabajadores no se traen.'
+           else 'Lleva a sus trabajadores en Folvy: no se traen de Cegid, para no tenerlos dos veces.' end$b$, 1),
     (9, 'public._lab_cegid_pedir(uuid,uuid,boolean)',
      $a$and d.id = e.empresa_id and c.account_id <> p_cuenta;$a$,
      $b$and d.id = e.empresa_id and c.account_id <> p_cuenta
-     and not exists (select 1 from public.accounts a where a.id = c.account_id and a.product_brand is not null);$b$, 1),
+     and not (public._lab_cegid_permiso(c.id, p_cuenta) and exists (select 1 from public.accounts a where a.id = c.account_id and a.product_brand is not null));$b$, 1),
     (10, 'public._lab_cegid_pedir(uuid,uuid,boolean)',
      $a$where l.account_id = p_cuenta and l.formato = 'listado' and l.via = 'conexion' and l.aplicado_at is not null$a$,
      $b$where l.account_id = public._lab_cegid_de(e.empresa_id) and l.formato = 'listado' and l.via = 'conexion' and l.aplicado_at is not null$b$, 1),
@@ -101,7 +111,7 @@ $b$, 1),
     (18, 'public.lab_cegid_estado()',
      $a$    'abre', public._lab_cegid_hora(),$a$,
      $b$    'lo_lleva', (select a.name from public.company c join public.conta_despacho_empresa d on d.company_id = c.id and d.account_id <> v_acc
-                       join public.lab_cegid_vuelta v on v.account_id = d.account_id and v.cada_dia join public.accounts a on a.id = d.account_id where c.account_id = v_acc order by a.name limit 1),
+                       join public.lab_cegid_vuelta v on v.account_id = d.account_id and v.cada_dia join public.accounts a on a.id = d.account_id where c.account_id = v_acc and public._lab_cegid_permiso(c.id, d.account_id) order by a.name limit 1),
     'abre', public._lab_cegid_hora(),$b$, 1)
   ) x(n, firma, antes, ahora, veces) order by n loop
     perform public._respaldar_funcion(r.firma, '20261228T1900');
@@ -121,7 +131,10 @@ begin
   select l.account_id into v_de from public.lab_import_lote l join public.lab_cegid_empresa e on e.account_id = v_acc and l.fichero_nombre like '%(' || e.codigo || ')' and l.account_id = public._lab_cegid_de(e.empresa_id)
    where l.id = p_lote and l.formato = 'listado' and l.via = 'conexion';
   if v_de is null then raise exception 'NO_AUTORIZADO' using errcode = '42501', hint = 'Esa lectura no es de una empresa de este despacho.'; end if;
-  perform set_config('lab.cegid_cuenta', v_de::text, true);
+  if v_de <> v_acc then
+    if not public._lab_administra(v_de) then raise exception 'EMPRESA_CON_SU_CUENTA' using errcode = '42501', hint = 'Hay que ser administrador también en la cuenta de esa empresa.'; end if;
+    perform set_config('lab.cegid_cuenta', v_de::text, true);
+  end if;
   r := public.lab_listado_deshacer(p_lote);
   perform set_config('lab.cegid_cuenta', '', true);
   return r;

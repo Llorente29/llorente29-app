@@ -47,7 +47,7 @@ export default function ImportarHistorialPage() {
   const soy = useLeer(activeAccountId ? () => leerSoyAsesoria(activeAccountId) : null, `${activeAccountId}:traer-soy`)
   const asesoria = soy.datos?.asesoria === true
   // La cuenta de un cliente: si su despacho ya le trae a los trabajadores, se dice eso y no se piden ficheros. En Folvy no hay respuesta (es solo de Sumied) y sigue igual.
-  const estado = useLeer(activeAccountId && soy.datos?.asesoria === false ? () => leerEstadoCegid().catch(() => null) : null, `${activeAccountId}:traer-lo-lleva`)
+  const estado = useLeer(activeAccountId && soy.datos?.asesoria === false ? () => leerEstadoCegid().catch(() => null) : null, `${activeAccountId}:traer-lo-lleva:${soy.datos?.asesoria}`)
   const { empresaId } = useProductoLaboral()
   const [fichero, setFichero] = useState<File | null>(null)
   const [leyendo, setLeyendo] = useState(false)

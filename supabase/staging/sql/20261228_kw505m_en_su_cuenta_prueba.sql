@@ -74,6 +74,8 @@ insert into public.company (id, account_id, legal_name, tax_id, is_active) value
 insert into auth.users (id, email) select pg_temp.i(n), n || '@prueba-lab3f-esc.example' from unnest(array['e1','e2','e3']) n;
 insert into public.user_profiles (user_id, account_id, role, active, display_name) values (pg_temp.i('e1'), pg_temp.i('a0'), 'admin', true, 'Los dos'), (pg_temp.i('e1'), pg_temp.i('b0'), 'admin', true, 'Los dos'), (pg_temp.i('e2'), pg_temp.i('a0'), 'admin', true, 'Solo despacho'), (pg_temp.i('e3'), pg_temp.i('b0'), 'admin', true, 'Solo cliente');
 insert into public.conta_despacho_empresa (id, account_id, codigo, company_id) values (pg_temp.i('d1'), pg_temp.i('a0'), '9101', pg_temp.i('c1')), (pg_temp.i('d2'), pg_temp.i('a0'), '9102', pg_temp.i('c2')), (pg_temp.i('d3'), pg_temp.i('a0'), '9103', pg_temp.i('c3'));
+insert into public.company_tax_presenter (company_id, account_id, mode, advisor_account_id, advisor_basis, consented_by, consented_by_name, consented_at) values
+  (pg_temp.i('c2'), pg_temp.i('b0'), 'advisor', pg_temp.i('a0'), 'social_collaborator', pg_temp.i('e3'), 'Solo cliente', now()), (pg_temp.i('c3'), pg_temp.i('90'), 'advisor', pg_temp.i('a0'), 'social_collaborator', pg_temp.i('e3'), 'Solo cliente', now());
 insert into public.account_connector (account_id, connector_id, scope) select pg_temp.i('a0'), c.id, 'account' from public.connector c where c.code = 'erp10_laboral';
 -- Con dos cuentas, e1 tiene abierta la del despacho.
 insert into public.user_active_account (user_id, account_id) values (pg_temp.i('e1'), pg_temp.i('a0')) on conflict (user_id) do update set account_id = excluded.account_id;
@@ -119,10 +121,10 @@ select pg_temp.igual('a quien se borró en la otra cuenta no se le crea sin preg
 select pg_temp.igual('lo traído de cada una', (select string_agg((x ->> 'codigo') || ' ' || jsonb_array_length(x -> 'traidos'), ', ' order by x ->> 'codigo') from jsonb_array_elements(pg_temp.como('e2', 'select public.lab_cegid_estado()') -> 'empresas') x), '9101 1, 9102 1, 9103 0');
 select pg_temp.igual('el cliente ve quién se lo actualiza, y nada más', (select (e ->> 'conexion') || ' ' || (e ->> 'lo_lleva') || ' ' || jsonb_array_length(e -> 'empresas') from pg_temp.como('e3', 'select public.lab_cegid_estado()') e), 'false Despacho de Prueba En Su Cuenta 0');
 select pg_temp.igual('y el despacho no se ve a sí mismo', pg_temp.como('e1', 'select public.lab_cegid_estado()') ->> 'lo_lleva', null);
-select pg_temp.falla('e2', format('select public.lab_cegid_deshacer(%L)', :'dos'), 'NO_AUTORIZADO');
+select pg_temp.falla('e2', format('select public.lab_cegid_deshacer(%L)', :'dos'), 'EMPRESA_CON_SU_CUENTA');
 select pg_temp.falla('e3', format('select public.lab_cegid_deshacer(%L)', :'uno'), 'NO_AUTORIZADO');
 insert into public.conta_acceso (account_id, user_id, perfil, modulos, todas_empresas, empresas) values (pg_temp.i('b0'), pg_temp.i('e1'), 'laboral', '{"personal": 3}', false, array[pg_temp.i('c4')]);
-select pg_temp.falla('e1', format('select public.lab_cegid_deshacer(%L)', :'dos'), 'NO_AUTORIZADO'); -- con límites en la del cliente, tampoco
+select pg_temp.falla('e1', format('select public.lab_cegid_deshacer(%L)', :'dos'), 'EMPRESA_CON_SU_CUENTA'); -- con límites en la del cliente, tampoco
 delete from public.conta_acceso where account_id = pg_temp.i('b0');
 select pg_temp.igual('quien administra las dos, sí', pg_temp.como('e1', format('select public.lab_cegid_deshacer(%L)', :'dos')) ->> 'estado', 'deshecho');
 select pg_temp.igual('y la del despacho, como siempre', pg_temp.como('e2', format('select public.lab_cegid_deshacer(%L)', :'uno')) ->> 'borradas', '1');
@@ -130,6 +132,12 @@ select pg_temp.igual('sin ajuste puesto al acabar', coalesce(current_setting('la
 update public.lab_cegid_vuelta set acabada_en = now(), turno = null, turno_en = null where account_id = pg_temp.i('a0');
 select public._lab_cegid_pedir(pg_temp.i('a0'), null, true) as v \gset
 select pg_temp.igual('lo deshecho no vuelve solo', (select string_agg(estado, ' ' order by codigo) from public.lab_cegid_empresa where account_id = pg_temp.i('a0')), 'deshecha deshecha fallo');
+-- Si el cliente retira el permiso, se deja de leer y de escribir en su cuenta.
+update public.company_tax_presenter set revoked_at = now(), revoked_by = pg_temp.i('e3') where company_id = pg_temp.i('c2');
+update public.lab_cegid_vuelta set acabada_en = now() where account_id = pg_temp.i('a0');
+select public._lab_cegid_pedir(pg_temp.i('a0'), pg_temp.i('e1'), false) as v \gset
+select pg_temp.igual('sin permiso no se lee', (select estado || ' ' || motivo from public.lab_cegid_empresa where empresa_id = pg_temp.i('d2')), 'fallo Tiene su propia cuenta y no hay permiso vigente para llevarla: sus trabajadores no se traen.');
+select pg_temp.igual('ni se le dice que se los traen', pg_temp.como('e3', 'select public.lab_cegid_estado()') ->> 'lo_lleva', null);
 -- El ajuste no le abre a nadie una cuenta que no administra.
 select set_config('lab.cegid_cuenta', pg_temp.i('b0')::text, true);
 select pg_temp.falla('e2', 'select public.lab_cegid_estado()', 'NO_AUTORIZADO');
