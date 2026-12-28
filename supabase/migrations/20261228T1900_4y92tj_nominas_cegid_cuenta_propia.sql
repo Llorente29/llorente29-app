@@ -43,9 +43,9 @@ begin
       ('public._lab_nominas_cegid_indice(uuid,int,jsonb)', 'where p.account_id = v_cuenta and p.company_id = p_company',
        'where p.account_id = public._lab_nominas_cegid_cuenta(p_company, v_cuenta) and p.company_id = p_company'),
       -- Si la empresa ha cambiado de cuenta, sus nóminas van con ella: la ficha y el PDF las buscan allí.
-      ('public._lab_nominas_cegid_indice(uuid,int,jsonb)', '  update public.lab_nomina_cegid_empresa set indice_en = now(), trabajadores',
+      ('public._lab_nominas_cegid_indice(uuid,int,jsonb)', '  select count(*) into v_n from public.lab_nomina_cegid_mes where company_id = p_company and pendiente;',
        $t$  update public.lab_nomina_cegid n set account_id = c.cuenta from (select public._lab_nominas_cegid_cuenta(p_company, v_cuenta) as cuenta) c where n.company_id = p_company and n.account_id <> c.cuenta;
-  update public.lab_nomina_cegid_empresa set indice_en = now(), trabajadores$t$),
+  select count(*) into v_n from public.lab_nomina_cegid_mes where company_id = p_company and pendiente;$t$),
       ('public._lab_nominas_cegid_guardar(uuid,int,int,jsonb)', '    contrato = excluded.contrato, liquidacion = excluded.liquidacion,', '    account_id = excluded.account_id, contrato = excluded.contrato, liquidacion = excluded.liquidacion,'),
       ('public._lab_nominas_cegid_guardar(uuid,int,int,jsonb)', $t$  select x.account_id into strict v_cuenta from public.lab_nomina_cegid_empresa x where x.company_id = p_company;$t$,
        $t$  select public._lab_nominas_cegid_cuenta(x.company_id, x.account_id) into strict v_cuenta from public.lab_nomina_cegid_empresa x where x.company_id = p_company;
