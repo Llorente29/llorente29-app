@@ -1,0 +1,3 @@
+# Laboral · la última nómina de la ficha, por NIF. Desde la rama, solo en ROLLBACK. La prueba pasa también con la migración ya puesta.
+supabase/migrations/20261228T0100_khvate_ficha_irpf_por_nif.sql
+supabase/staging/sql/20261228_khvate_ficha_irpf_prueba.sql

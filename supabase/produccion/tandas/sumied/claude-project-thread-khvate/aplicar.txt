@@ -1,0 +1,5 @@
+# Laboral · la tarjeta «Su IRPF» de la ficha busca la última nómina por NIF. Rama claude/project-thread-khvate (28/12/2026).
+#
+#   0100  Cambia un bloque de lab_ficha, sin cambiar su firma. No toca ninguna fila.
+supabase/migrations/20261228T0100_khvate_ficha_irpf_por_nif.sql
+cuenta: scripts/conta/produccion/cuentas/alt1c-datos-de-cegid.sql
