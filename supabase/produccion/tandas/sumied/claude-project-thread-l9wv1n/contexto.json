@@ -1,0 +1,26 @@
+{
+ "_que": "Equivalencia de categorías: una tabla y dos funciones nuevas; reemplaza dos funciones y una vista sin cambiar su firma. No cambia ninguna fila. Medido en SOLO LECTURA el 28/12.",
+ "medido": "2026-12-28T07:20Z",
+ "tanda": {
+  "supabase/migrations/20261228T0800_l9wv1n_equivalencia_categorias.sql": "0dbc8951d8d6847c1ebb3e75decd2625"
+ },
+ "contexto": {
+  "tablas": [
+   "public.lab_convenio_vigente"
+  ],
+  "funciones": [
+   "public._lab_convenio_tablas(uuid,text,text,date,date)",
+   "public.lab_convenio_comparar(uuid)"
+  ],
+  "filas": {
+   "public.lab_convenio_vigente": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

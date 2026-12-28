@@ -4,6 +4,7 @@
 // quién puede; aquí solo se traduce lo que contesta.
 
 import { supabase } from '@/lib/supabase'
+import type { Equivalencia } from './equivalencias'
 import { paraGuardar, type Comparacion, type Importe, type Paga, type Regla, type Version } from './convenios'
 
 const CAMPOS = 'id,account_id,convenio_codigo,codigo_oficial,nombre,desde,desde_supuesto,hasta,estado,origen,boletin,enlace,nota'
@@ -58,6 +59,14 @@ export async function leerPagasYReglas(versionId: string): Promise<{ pagas: Paga
   return { pagas: (p.data ?? []) as unknown as Paga[], reglas: (r.data ?? []) as unknown as Regla[] }
 }
 
+/** Las parejas que alguien ha decidido para un código de convenio. */
+export async function leerEquivalencias(accountId: string, codigo: string): Promise<Equivalencia[]> {
+  const { data, error } = await db().from('lab_convenio_equivalencia' as never).select('categoria,categoria_nueva')
+    .eq('account_id', accountId).eq('convenio_codigo', codigo).order('categoria').limit(1000)
+  leido(error)
+  return (data ?? []) as unknown as Equivalencia[]
+}
+
 /** Los códigos con los que el despacho ya tiene puesta gente: al copiar de la biblioteca se elige uno. */
 export async function leerCodigos(accountId: string): Promise<{ codigo: string; nombre: string }[]> {
   const { data, error } = await db().from('lab_convenio' as never).select('codigo,nombre').eq('account_id', accountId).order('codigo')
@@ -84,6 +93,8 @@ export const guardarImportes = (version: string, importes: readonly Importe[]) =
   llamar<Contestado>('lab_convenio_guardar', { p_version: version, p_datos: { importes: paraGuardar(importes) } })
 /** Como con los importes, la lista sustituye a la entera. */
 export const guardarReglas = (version: string, reglas: readonly Regla[]) => llamar<Contestado>('lab_convenio_guardar', { p_version: version, p_datos: { reglas } })
+export const emparejar = (codigo: string, parejas: readonly { categoria: string; nueva: string | null; antes: string | null }[]) =>
+  llamar<Contestado>('lab_convenio_emparejar', { p_convenio: codigo, p_parejas: parejas })
 export const comparar = (version: string) => llamar<Comparacion>('lab_convenio_comparar', { p_version: version })
 export const activar = (version: string, confirma: boolean) => llamar<Contestado>('lab_convenio_activar', { p_version: version, p_confirma: confirma })
 export const quitar = (version: string) => llamar<Contestado & { vuelve?: string | null }>('lab_convenio_quitar', { p_version: version })
