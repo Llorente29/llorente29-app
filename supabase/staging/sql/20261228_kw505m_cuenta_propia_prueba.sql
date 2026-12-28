@@ -11,6 +11,10 @@ do $$ begin
   end if;
 end $$;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select exists (select 1 from public.funcion_respaldo where firma = 'public._lab_cegid_pedir(uuid,uuid,boolean)' and migracion = '20261228T1700') as ya_esta \gset
+\if :ya_esta
+\i supabase/vuelta-atras/20261228T1700_kw505m_cegid_cuenta_propia.down.sql
+\endif
 select md5(prosrc) as antes from pg_proc where oid = 'public._lab_cegid_pedir(uuid,uuid,boolean)'::regprocedure \gset
 \i supabase/migrations/20261228T1700_kw505m_cegid_cuenta_propia.sql
 \i supabase/vuelta-atras/20261228T1700_kw505m_cegid_cuenta_propia.down.sql
@@ -37,7 +41,9 @@ insert into public.lab_import_fila (lote_id, account_id, hoja, fila_n, datos, hu
 select pg_temp.igual('se pide', public._lab_cegid_pedir(pg_temp.i('a1'), null, false)::text, 'true');
 select pg_temp.igual('la suya se lee; la que tiene cuenta propia, no, y se dice', (select string_agg(codigo || ' ' || estado || ' ' || coalesce(left(motivo, 32), '-'), ', ' order by codigo) from public.lab_cegid_empresa where account_id = pg_temp.i('a1')), '9101 pendiente -, 9102 fallo Tiene su propia cuenta en Folvy:');
 select pg_temp.igual('lo leído de ella se borra, y solo eso', (select string_agg(l.estado || ' ' || (select count(*) from public.lab_import_fila f where f.lote_id = l.id), ', ' order by l.id) from public.lab_import_lote l where l.account_id = pg_temp.i('a1')), 'ensayado 1, descartado 0');
+update public.lab_cegid_empresa set cuenta = '{"personas":1}', revisar = '[{"fila":1,"codigo":1,"que":"duda"}]' where account_id = pg_temp.i('a1');
 update public.lab_cegid_vuelta set acabada_en = now() where account_id = pg_temp.i('a1');
 select pg_temp.igual('en la de la mañana, igual', public._lab_cegid_pedir(pg_temp.i('a1'), null, true)::text || (select string_agg(' ' || estado, '' order by codigo) from public.lab_cegid_empresa where account_id = pg_temp.i('a1')), 'true pendiente fallo');
+select pg_temp.igual('y de una lectura de antes no queda nada por revisar', (select string_agg(jsonb_array_length(revisar)::text, ',' order by codigo) from public.lab_cegid_empresa where account_id = pg_temp.i('a1')), '1,0');
 
 rollback;

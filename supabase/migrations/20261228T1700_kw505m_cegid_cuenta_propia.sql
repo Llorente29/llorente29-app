@@ -31,7 +31,7 @@ begin
    where d.account_id = p_cuenta and d.company_id is not null and btrim(d.codigo) ~ '^0*[1-9][0-9]{0,8}$'
   on conflict (empresa_id) do update set account_id = excluded.account_id, codigo = excluded.codigo, estado = 'pendiente', intentos = 0, motivo = null;
   -- La empresa que lleva su propia cuenta en Folvy no se lee: sus trabajadores son de esa cuenta, y la base no deja (con razón) que entren por esta.
-  update public.lab_cegid_empresa e set estado = 'fallo', motivo = 'Tiene su propia cuenta en Folvy: sus trabajadores no se traen desde aquí, para no mezclarlos con los de allí.'
+  update public.lab_cegid_empresa e set estado = 'fallo', cuenta = null, revisar = '[]'::jsonb, lote_id = null, motivo = 'Tiene su propia cuenta en Folvy: sus trabajadores no se traen desde aquí, para no mezclarlos con los de allí.'
     from public.conta_despacho_empresa d join public.company c on c.id = d.company_id
    where e.account_id = p_cuenta and d.id = e.empresa_id and c.account_id <> p_cuenta;
   -- Lo que el servidor leyó de ellas antes de saberlo lleva datos personales y no sirve.
@@ -44,7 +44,7 @@ begin
   if p_automatica then
     -- Lo último que se hizo con lo traído de esa empresa fue deshacerlo: sola no vuelve.
     update public.lab_cegid_empresa e set estado = case when public._lab_cegid_traido(e) then 'hecha' else 'deshecha' end
-     where e.account_id = p_cuenta and (select l.estado from public.lab_import_lote l
+     where e.account_id = p_cuenta and e.estado = 'pendiente' and (select l.estado from public.lab_import_lote l
        where l.account_id = p_cuenta and l.formato = 'listado' and l.via = 'conexion' and l.aplicado_at is not null and l.fichero_nombre like '%(' || e.codigo || ')'
        order by l.aplicado_at desc limit 1) = 'deshecho';
   end if;

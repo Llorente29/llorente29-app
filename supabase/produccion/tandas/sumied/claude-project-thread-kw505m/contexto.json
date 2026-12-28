@@ -2,7 +2,7 @@
  "_que": "LAB3f · la tanda cambia _lab_cegid_pedir sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
  "medido": "2026-12-28T15:47Z",
  "tanda": {
-  "supabase/migrations/20261228T1700_kw505m_cegid_cuenta_propia.sql": "1b59389039aebb34b2f2ae49fe4bf2d9"
+  "supabase/migrations/20261228T1700_kw505m_cegid_cuenta_propia.sql": "0c74ed57b01cf1be3a34484c7c6253ab"
  },
  "contexto": {
   "tablas": [],
