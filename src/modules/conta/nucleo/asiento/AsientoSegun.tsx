@@ -8,15 +8,11 @@
 
 import { useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
-import { useIsMobile } from '@/shell/useIsMobile'
-import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import { AsientoGeneral } from './AsientoGeneral'
 import { NucleoEnCinta } from '@/modules/conta/cinta360/NucleoEnCinta'
 import { useNucleoEnCinta } from '@/modules/conta/cinta360/interruptor'
 
 export function AsientoSegun({ hoy, nuevo = false }: { hoy: ReactNode; nuevo?: boolean }) {
-  const movil = useIsMobile()
-  const encendido = useNucleoEncendido()
   const { entryId } = useParams()
   const enCinta = useNucleoEnCinta()
   // 27/12 · «La ficha completa» (la de antes), como en las facturas: corregir, descartar una propuesta, su contraasiento, Diez.
@@ -27,6 +23,5 @@ export function AsientoSegun({ hoy, nuevo = false }: { hoy: ReactNode; nuevo?: b
   }
   // Paso 3 de Sumied (21/12) · Con la cinta, la del núcleo dentro de NucleoEnCinta (no la de antes).
   if (enCinta) return <NucleoEnCinta><AsientoGeneral key={nuevo ? 'nuevo' : entryId} entryId={nuevo ? undefined : entryId} alCompleta={alCompleta} /></NucleoEnCinta>
-  if (cualMarco({ encendido, movil }) !== 'nucleo') return <>{hoy}</>
-  return <AsientoGeneral key={nuevo ? 'nuevo' : entryId} entryId={nuevo ? undefined : entryId} />
+  return <>{hoy}</>
 }

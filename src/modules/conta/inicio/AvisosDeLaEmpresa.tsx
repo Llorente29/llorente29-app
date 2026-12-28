@@ -1,8 +1,8 @@
 // src/modules/conta/inicio/AvisosDeLaEmpresa.tsx
 //
 // Lo que el Inicio de una empresa avisa arriba, antes de las cifras: el alta a medias, los pasos para traer de Diez (C06),
-// «Esta empresa está en ERP10» (X13) y la factura de comisión de plataforma que falta (D07). Lo usan el Inicio de siempre
-// (InicioPage) y el de la empresa en el menú nuevo (cinta360/InicioCinta). Cada uno sale solo si hace falta.
+// «Esta empresa está en ERP10» (X13) y la factura de comisión de plataforma que falta (D07). Lo usa el
+// resumen de la empresa (cinta360/InicioCinta). Cada uno sale solo si hace falta.
 
 import { Link } from 'react-router-dom'
 import { rutaAltaEmpresa, rutaLibros, rutaLiquidacionesVentas } from '@/config/navegacion'

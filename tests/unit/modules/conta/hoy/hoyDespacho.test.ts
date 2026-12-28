@@ -3,7 +3,6 @@
 // Paso 2 de Sumied (20/12) · «Hoy» del despacho: suma lo de cada empresa con su misma vara, no esconde lo que no ha
 // podido contar, cuenta una sola vez lo que es de la cuenta (compras) y solo sale detrás de la barra.
 
-import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Pendientes } from '@/modules/conta/lib/cifrasLibro'
 import {
@@ -78,13 +77,6 @@ describe('Hoy del despacho · lo hecho y lo que vence', () => {
   it('el chip: rojo y con texto si vence ya', () => {
     expect(estadoVencimiento(1)).toEqual({ texto: 'Vence mañana', tono: 'falta' })
     expect(estadoVencimiento(10)).toEqual({ texto: 'Quedan 10 días', tono: 'neutro' })
-  })
-})
-
-describe('Hoy del despacho · con la cinta o el menú nuevo', () => {
-  it('SegunCinta enseña Hoy del despacho con la cinta; si no, lo de siempre', () => {
-    const txt = readFileSync('src/modules/conta/cinta360/SegunCinta.tsx', 'utf8')
-    expect(txt).toContain('useMenuNuevo() ? cinta : hoy')
   })
 })
 

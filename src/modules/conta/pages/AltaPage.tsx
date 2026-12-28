@@ -13,14 +13,11 @@ import { useState } from 'react'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { ConversacionAlta } from '@/modules/conta/alta/ConversacionAlta'
-import { Marco } from '@/modules/conta/marco/Marco'
 import { MarcoMenu } from '@/modules/conta/menu/MarcoMenu'
-import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 import AjustesPage from '@/modules/conta/pages/AjustesPage'
 
 export default function AltaPage() {
   const movil = useIsMobile()
-  const menuNuevo = useMenuNuevo()
   const { empresas, cargando } = useEmpresas()
   // El marco se decide UNA vez, al cargar: al terminar la primera empresa la
   // cuenta ya «tiene otra», y cambiar de marco ahí borraría la conversación.
@@ -32,7 +29,7 @@ export default function AltaPage() {
     <>
       {/* Folvy detrás, atenuado y sin poder tocarse: la ventana manda. */}
       <div inert aria-hidden="true" className="cx-alta-detras">
-        {menuNuevo ? <MarcoMenu><AjustesPage /></MarcoMenu> : <Marco sinPregunta><AjustesPage /></Marco>}
+        <MarcoMenu><AjustesPage /></MarcoMenu>
       </div>
       <ConversacionAlta marco="ventana" />
     </>

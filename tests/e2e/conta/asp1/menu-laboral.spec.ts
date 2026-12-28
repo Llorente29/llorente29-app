@@ -18,7 +18,7 @@ test('ASP1 · cambiar de apartado no cambia de pantalla; lo que falta dice «Tod
   const movil = info.project.name === 'movil'
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/lab_vencimientos/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(VACIA) }))
   await page.goto('/conta/inicio/resumen', { timeout: 30_000 })

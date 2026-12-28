@@ -71,8 +71,6 @@ export const TEXTOS = {
   enGris: 'En gris, lo que aún no está en Sumied.',
   pendientes: 'por mirar',
   nexo: 'Lo que Nexo tiene de esta empresa',
-  menuDeAntes: 'Volver al menú de antes',
-  menuNuevo: 'Volver al menú nuevo',
   folvy: 'Volver a Folvy',
   nivel: 'Las palabras del programa',
   ayuda: 'Teclas y colores',
@@ -155,6 +153,8 @@ export interface Tarjeta {
   soloDespacho?: true
   /** Sus pantallas ya se cambian con las pestañas de la propia pantalla: no salen otra vez arriba. */
   pestanasPropias?: true
+  /** Es de quien mira, no de la empresa abierta: también se puede cambiar mirando una empresa inactiva. */
+  deLaPersona?: true
   /** Lo que se lleva al pasar de una vecina a otra (la campaña elegida). */
   conserva?: readonly string[]
 }
@@ -470,7 +470,7 @@ export const AREAS: readonly Area[] = [
       { id: 'ventasPorDia', nombre: 'Ventas por día', icono: CalendarDays, ruta: 'ajustes/ventas-por-dia', segun: true },
       { id: 'correoFacturas', nombre: 'Correo de facturas', icono: Mail, ruta: 'ajustes/correo-facturas', segun: true },
     ] },
-    { titulo: 'Avisos y aspecto', tipo: 'configurar', pantallas: [
+    { titulo: 'Avisos y aspecto', deLaPersona: true, tipo: 'configurar', pantallas: [
       { id: 'avisos', nombre: 'Avisos', icono: BellRing, ruta: 'ajustes/avisos', segun: true },
       { id: 'color', nombre: 'Color del programa', icono: Palette, ruta: 'ajustes/color' },
     ] },

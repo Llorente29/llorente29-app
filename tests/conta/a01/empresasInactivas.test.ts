@@ -7,7 +7,6 @@
 import { describe, expect, it } from 'vitest'
 import { diaMes, fraseInactiva, rutaEliminar, textoEstado, unirImportadas } from '@/modules/conta/services/empresasInactivasService'
 import { empresaQueQuedaActiva, type EmpresaResumen } from '@/modules/conta/empresa/contexto'
-import { centrada } from '@/modules/conta/nucleo/ventanas/estado'
 import { CONTA } from '@/config/navegacion'
 
 const reg = (codigo: number, company_id: string | null, estado: string, creado_en: string, nombre = `EMPRESA ${codigo}`) =>
@@ -64,14 +63,5 @@ describe('A01b · «Eliminar» lo hace A02', () => {
   it('«Eliminar» lleva a «Eliminar empresa» con la empresa elegida', () => {
     expect(CONTA.rutas.eliminarEmpresa).toBeTruthy()
     expect(rutaEliminar('ca61')).toMatch(/eliminar-empresa\?empresa=ca61$/)
-  })
-})
-
-describe('A01b · la ventana de Importación empresa, centrada', () => {
-  it('de su tamaño y en el centro de la zona de trabajo', () => {
-    expect(centrada({ width: 1200, height: 700 }, { w: 960, h: 600 })).toEqual({ x: 120, y: 50, w: 960, h: 600 })
-  })
-  it('si no cabe, del ancho y alto de la zona con su margen', () => {
-    expect(centrada({ width: 900, height: 500 }, { w: 960, h: 600 })).toEqual({ x: 12, y: 12, w: 876, h: 476 })
   })
 })

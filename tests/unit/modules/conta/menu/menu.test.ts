@@ -14,7 +14,7 @@ import {
 } from '@/modules/conta/menu/modeloMenu'
 import { funcionQueLlega, MENU_LABORAL, rutaDeFuncion } from '@/modules/conta/menu/menuLaboral'
 import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
-import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
+import { delPerfil, leerFavoritas, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
 const sinConsulta = (ruta: string): string => ruta.split('?')[0]
 const TODOS = new Set(['conta_facturacion', 'conta_laboral', 'conta_impuestos'])
@@ -149,24 +149,15 @@ describe('Menú nuevo · las pantallas abiertas', () => {
 })
 
 describe('Menú nuevo · lo de cada persona', () => {
-  const aqui = { menu: 'nuevo' as const, color: 'granate', favoritas: ['mayor'] }
-  it('es el de todos; quien eligió el de antes sigue con él; el perfil manda sobre lo de este ordenador', () => {
-    expect(delPerfil({}, { ...aqui, menu: 'antes' }, null).menu).toBe('nuevo')
-    expect(delPerfil({ sumied_menu: 'antes' }, aqui, null).menu).toBe('antes')
-    expect(delPerfil({ sumied_menu: 'nuevo' }, { ...aqui, menu: 'antes' }, null).menu).toBe('nuevo')
-    expect(delPerfil({ sumied_menu: 'nuevo' }, aqui, 'antes').menu).toBe('antes')
-  })
+  const aqui = { color: 'granate', favoritas: ['mayor'] }
   it('el color del perfil, si se entiende; si no, el de este ordenador', () => {
-    expect(delPerfil({ sumied_color: 'marino' }, aqui, null).color).toBe('marino')
-    expect(delPerfil({ sumied_color: 'nada' }, aqui, null).color).toBe('granate')
+    expect(delPerfil({ sumied_color: 'marino' }, aqui).color).toBe('marino')
+    expect(delPerfil({ sumied_color: 'nada' }, aqui).color).toBe('granate')
   })
   it('las favoritas: las de serie hasta que elige; vacío es ninguna; con tope', () => {
     expect(leerFavoritas(undefined)).toEqual(FAVORITAS_DE_SERIE)
     expect(leerFavoritas('')).toEqual([])
     expect(leerFavoritas(Array.from({ length: 60 }, (_, i) => `x${i}`).join(','))).toHaveLength(TOPE_FAVORITAS)
-  })
-  it('la dirección: ?menu=nuevo, ?menu=antes o nada', () => {
-    expect(['?menu=nuevo', '?menu=antes', '?menu=otro', ''].map(menuDeLaDireccion)).toEqual(['nuevo', 'antes', null, null])
   })
 })
 
@@ -215,11 +206,12 @@ describe('Menú nuevo · los detalles', () => {
   it('las letras de la empresa', () => {
     expect(['Talleres Ficticio, S.L.', 'Ñandú', '', null].map(letrasDeEmpresa)).toEqual(['TF', 'Ñ', '·', '·'])
   })
-  it('los marcos: el menú nuevo va antes que los de antes', () => {
-    const txt = readFileSync('src/modules/conta/nucleo/MarcoSegun.tsx', 'utf8')
-    const menu = txt.indexOf('if (menuNuevo) return <MarcoMenu>')
-    expect(menu).toBeGreaterThan(txt.indexOf('if (enPestana) return'))
-    expect(menu).toBeLessThan(txt.indexOf("cualMarco({ encendido, movil }) === 'nucleo'"))
+  it('un solo menú: todas las pantallas van dentro de él, y no hay forma de volver al de antes', () => {
+    const modulo = readFileSync('src/modules/conta/module.tsx', 'utf8')
+    expect(modulo).toContain('<EmpresasProveedor><MarcoMenu>{pagina}</MarcoMenu></EmpresasProveedor>')
+    for (const f of ['menu/MarcoMenu.tsx', 'menu/preferencias.ts', 'menu/datosMenu.ts']) {
+      expect(readFileSync(`src/modules/conta/${f}`, 'utf8'), f).not.toMatch(/cambiarMenu|menu-de-antes|menuDeAntes/)
+    }
   })
 })
 

@@ -18,7 +18,7 @@ interface Pedido { p_datos: Record<string, any> } // eslint-disable-line @typesc
 
 async function preparar(page: Page, respuestas: unknown[]): Promise<Pedido[]> {
   const pedidos: Pedido[] = []
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => json(r, { asesoria: true, clientes: 1, puede_gestionar: true, puede_marcar: false }))
   await page.route(/\/rest\/v1\/lab_catalogo\?/, (r) => json(r, [

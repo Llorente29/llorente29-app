@@ -45,7 +45,7 @@ const RECIBO = {
 }
 
 async function abrir(page: Page, movil: boolean) {
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/nom_mes_ver/, (r) => json(r, MES))
   await page.route(/\/rest\/v1\/rpc\/nom_confirmar_ver/, (r) => json(r, CONFIRMAR))

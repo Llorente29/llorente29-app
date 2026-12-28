@@ -60,11 +60,6 @@ describe('N5 · las columnas de Facturas recibidas se ocultan por prioridad, sin
 })
 
 describe('N5 · dónde se aplica (por ahora, Compras y gastos)', () => {
-  it('el marco pliega la barra solo en Compras y gastos; la preferencia guardada no se toca por debajo de 1600', () => {
-    const m = readFileSync('src/modules/conta/marco/Marco.tsx', 'utf8')
-    expect(m).toContain("const conRegla = producto?.id === 'compras'")
-    expect(m).toContain('<Barra d={datosBarra} desplegada={desplegada} alternar={alternarBarra}')
-  })
   it('las dos fichas de Compras llevan la regla; las listas, sus prioridades', () => {
     expect(readFileSync('src/modules/conta/documentos/RevisarFacturaPage.tsx', 'utf8')).toContain('usuario={userId} reglaAnchos />')
     expect(readFileSync('src/modules/conta/documentos/RecibidaAMano.tsx', 'utf8')).toContain('usuario={userId} reglaAnchos />')

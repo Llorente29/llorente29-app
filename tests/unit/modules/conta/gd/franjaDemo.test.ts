@@ -20,9 +20,9 @@ describe('GD · la franja de demo', () => {
     demo = false
     expect(renderToStaticMarkup(createElement(FranjaDemo))).toBe('')
   })
-  it('va en el marco, dentro del contenido; y no es roja ni ámbar', () => {
-    const marco = readFileSync('src/modules/conta/marco/Marco.tsx', 'utf8')
-    expect(marco).toMatch(/<main className="cx-principal[^"]*">\s*\{\/\*[^*]*\*\/\}\s*<FranjaDemo \/>/)
+  it('va en el menú, encima del contenido; y no es roja ni ámbar', () => {
+    expect(readFileSync('src/modules/conta/cinta360/CuerpoCinta.tsx', 'utf8')).toContain('<FranjaDemo />')
+    expect(readFileSync('src/modules/conta/menu/MarcoMenu.tsx', 'utf8')).toContain('<CuerpoCinta')
     const css = readFileSync('src/modules/conta/marco/marco.css', 'utf8')
     const regla = /\.cx-franja-demo \{([^}]*)\}/.exec(css)?.[1] ?? ''
     expect(regla).toMatch(/background: var\(--s-neutro-fondo\)/)

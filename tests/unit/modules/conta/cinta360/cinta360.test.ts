@@ -6,14 +6,12 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { cifraIva, lineasDeHecho, porHacer, resultadoDelLibro } from '@/modules/conta/cinta360/inicioCinta'
 
-describe('El Inicio, según el menú', () => {
-  it('module.tsx: con el menú nuevo, el Inicio es Hoy y el resumen va aparte; lo de hoy sigue siendo el Inicio de siempre', () => {
+describe('El Inicio', () => {
+  it('module.tsx: el Inicio es Hoy (en el móvil, el suyo) y el resumen va aparte', () => {
     const txt = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')")
-    expect(txt).toContain('cinta={<InicioCinta />}')
-    // Y, desde el 26/12, Ajustes › Color del programa: solo donde el color se nota.
-    expect(txt).toContain('cinta={<ColorPage />}')
-    expect(txt.match(/<SegunCinta /g)).toHaveLength(3)
+    expect(txt).toContain("enMarco(<HoyDespacho />, '¿Cuánto llevo gastado en luz?')")
+    expect(txt).toContain('path: CONTA.rutas.resumenCinta, element: enMarco(<InicioCinta />')
+    expect(txt).toContain('path: CONTA.rutas.colorPrograma, element: enMarco(<ColorPage />')
   })
 })
 

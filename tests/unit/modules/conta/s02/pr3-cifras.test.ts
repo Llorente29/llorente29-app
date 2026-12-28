@@ -24,8 +24,6 @@ import {
   grupoDeCuenta, saldoDeContacto, sumaEntera, type SaldoBanco,
 } from '@/modules/conta/lib/cifrasLibro'
 import { dePendientes, deSaldoBanco, deSaldoTercero } from '@/modules/conta/services/cifrasService'
-import { cuentasDeLaBarra, frasesDeLaBarra } from '@/modules/conta/esqueleto/cuentasBarra'
-import { contadoresDeCuentas } from '@/modules/conta/esqueleto/contadoresPestanas'
 import { chipsDelInicio } from '@/modules/conta/marco/nuevo/teTocaHoy'
 import { dudas, puntoDeMes, resumenDudas, saldoDe } from '@/modules/conta/lib/inicio'
 import { cifraPlazo, etiquetaVentana, tituloVentana, vistaDeFila, type Calendario, type Declaracion, type FilaCalendario } from '@/modules/conta/impuestos/calendario'
@@ -51,30 +49,17 @@ describe('conta_pendientes: una lista y un total, la misma vara', () => {
     expect(c).not.toHaveProperty('bancosValidar')
   })
 
-  it('Compras = decidir + para mirar + por aclarar: 0 + 78 + 22 = 100 (antes no contaba las por aclarar)', () => {
-    expect(cuentasDeLaBarra(c)).toEqual({ inicio: 162, contabilidad: 0, compras: 100, bancos: 62, contactos: 0 })
-  })
-
-  it('el chip DICE qué es lo que cuenta (regla 7): la pantalla a la que lleva tiene «Por revisar» y «Por aclarar»', () => {
-    const f = frasesDeLaBarra(c)
-    expect(f.compras).toBe('78 facturas por revisar, 22 facturas por aclarar')
-    expect(f.bancos).toBe('5 para confirmar, 57 por aclarar')
-    expect(f.contabilidad).toBeUndefined()
-    expect(contadoresDeCuentas(c)['compras.recibidas']).toEqual({ n: 100, tono: 'neutro', frase: '78 facturas por revisar, 22 facturas por aclarar', partes: [{ n: 78, frase: '78 facturas por revisar' }, { n: 22, frase: '22 facturas por aclarar' }] })
-  })
-
-  it('«Te toca hoy», la barra de Inicio y «Pendiente de ti» suman lo mismo: 162', () => {
+  it('«Te toca hoy» y «Pendiente de ti» suman lo mismo: 162', () => {
     const chips = chipsDelInicio(c)
     const enChips = chips.reduce((s, x) => s + (typeof x.numero === 'number' ? x.numero : 0), 0)
     expect(enChips).toBe(162)
-    expect(cuentasDeLaBarra(c).inicio).toBe(enChips)
     // Pendiente de ti: la misma lista (las claves con algo), con bancos (antes no estaba).
     const lista = dudas([], c)
     expect(lista.map((d) => d.id)).toEqual(chips.filter((x) => typeof x.numero === 'number' && x.numero > 0).map((x) => (x.id === 'libros' ? 'revisar' : x.id)))
     expect(lista.map((d) => d.titulo)).toEqual(['78 facturas recibidas para revisar', '22 facturas recibidas por aclarar', '62 movimientos del banco por decidir'])
     expect(lista.find((d) => d.id === 'bancos')?.apoyo).toBe('5 para confirmar, 57 por aclarar.')
-    // Y su total es el de la barra, no cuántas filas (antes: «3 dudas» por 164 cosas).
-    expect(resumenDudas(cuentasDeLaBarra(c).inicio)).toBe('162 cosas pendientes')
+    // Y su total es el de los chips, no cuántas filas (antes: «3 dudas» por 164 cosas).
+    expect(resumenDudas(enChips)).toBe('162 cosas pendientes')
   })
 
   it('las por aclarar llevan a su pestaña', () => {

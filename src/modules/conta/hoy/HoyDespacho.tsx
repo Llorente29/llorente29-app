@@ -1,7 +1,7 @@
 // src/modules/conta/hoy/HoyDespacho.tsx
 //
-// Paso 2 de Sumied (20/12) · «Hoy», del despacho entero (lienzo «El despacho que se hace solo», tablero 2). Con la
-// cinta o con el menú nuevo (SegunCinta en module.tsx); sin ellos, el Inicio de siempre.
+// Paso 2 de Sumied (20/12) · «Hoy», del despacho entero (lienzo «El despacho que se hace solo», tablero 2): el Inicio
+// en el ordenador (en el móvil, HoyMovil).
 //
 // De arriba abajo, como el lienzo:
 //   · el día y los clientes; el titular («Desde ayer he hecho N cosas; te quedan M por aprobar») y «Añadir»;
