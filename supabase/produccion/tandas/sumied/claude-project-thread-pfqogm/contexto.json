@@ -1,0 +1,6 @@
+{
+ "_que": "CHG1 · añade dos funciones del servidor, tres grupos del chat interno y su gente en Asesoría QBO. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-28T19:50Z",
+ "tanda": { "supabase/migrations/20261228T1950_pfqogm_chg1_grupos_del_equipo.sql": "cb70d71925e40e0b20d1165b01e4462b" },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

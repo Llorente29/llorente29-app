@@ -1,0 +1,4 @@
+# CHG1 · «Resumen diario», «General» y «Cobros» en el chat de Sumied, con el equipo dentro (Julio, 28/12). Rama claude/project-thread-pfqogm.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo añade. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/chg1-grupos-del-equipo.sql
+supabase/migrations/20261228T1950_pfqogm_chg1_grupos_del_equipo.sql
