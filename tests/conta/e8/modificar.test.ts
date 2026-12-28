@@ -6,7 +6,7 @@
 // 430 por el total. Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { asientoEnVivo, cifras, importeLinea, loQueCambia, type Emitida, type Linea } from '@/modules/conta/nucleo/emitida/modificar'
+import { asientoEnVivo, cifras, conCondiciones, importeLinea, loQueCambia, type Emitida, type Linea } from '@/modules/conta/nucleo/emitida/modificar'
 
 const tipos = [{ id: 'iva21', nombre: 'IVA 21 %', pct: 21, exento: false }, { id: 'exento', nombre: 'Exento', pct: 0, exento: true }]
 const l = (concepto: string, precio: number, x: Partial<Linea> = {}): Linea => ({ concepto, cantidad: 1, precio, descuento: 0, tipoId: 'iva21', pct: 21, cuentaId: 'c705', retencionId: null, ...x })
@@ -54,5 +54,28 @@ describe('E8 · cifras y asiento en vivo', () => {
   })
   it('sin tocar nada, no cambia nada', () => {
     expect(loQueCambia(antes, { cliente: antes.cliente, fecha: antes.fecha, lineas: antes.lineas, suplidos: [], retencionId: null, formaCobroId: null }, 242, nombres)).toEqual([])
+  })
+})
+
+describe('E8 · la factura nueva trae las condiciones del cliente', () => {
+  const conRecargo = [{ id: 'iva21', nombre: 'IVA 21 %', pct: 21, exento: false, recargo: 5.2 }, { id: 'iva10', nombre: 'IVA 10 %', pct: 10, exento: false, recargo: 1.4 }, { id: 'exento', nombre: 'Exento', pct: 0, exento: true, recargo: null }]
+  it('con recargo de equivalencia: se suma al total y va a la misma 477, en su apunte', () => {
+    const lineas = [l('Vino', 100), l('Pan', 50, { tipoId: 'iva10', pct: 10 }), l('Curso', 30, { tipoId: 'exento', pct: 0 })]
+    const c = cifras(lineas, [], null, () => 0, { tipos: conRecargo }, true)
+    expect([c.base, c.iva, c.recargo, c.total]).toEqual([180, 26, 5.9, 211.9])
+    const a = asientoEnVivo({ numero: 'nueva', cuenta430: '43000001', nombreCliente: 'Minorista Inventado', lineas, suplidos: [], c,
+      codigoDe: () => '70000000', nombreDe: () => '', cuenta477: (pct) => `477000${pct}`, cuenta473: null })
+    expect(a.filter((x) => x.concepto.startsWith('Recargo')).map((x) => [x.cuenta, x.haber])).toEqual([['47700021', 5.2], ['47700010', 0.7]])
+    const suma = (k: 'debe' | 'haber') => Math.round(a.reduce((t, x) => t + x[k], 0) * 100) / 100
+    expect(suma('debe')).toBe(suma('haber'))
+  })
+  it('sin recargo, las cifras son las de siempre', () => {
+    expect(cifras([l('Vino', 100)], [], null, () => 0, { tipos: conRecargo })).toMatchObject({ recargo: 0, total: 121 })
+  })
+  it('rellena lo vacío y no pisa lo escrito; el recargo, el de su ficha', () => {
+    const suyas = { retencionId: 'r15', dias: 30, formaCobroId: 'giro', correo: 'uno@prueba.test', recargo: true }
+    expect(conCondiciones({ fecha: '2026-12-27', formaCobroId: null, retencionId: null }, suyas)).toEqual({ vence: '2027-01-26', formaCobroId: 'giro', retencionId: 'r15', correo: 'uno@prueba.test', recargo: true })
+    expect(conCondiciones({ fecha: '2026-12-27', vence: '2026-12-31', formaCobroId: 'efectivo', retencionId: 'r7', correo: 'otro@prueba.test' }, suyas))
+      .toEqual({ vence: '2026-12-31', formaCobroId: 'efectivo', retencionId: 'r7', correo: 'otro@prueba.test', recargo: true })
   })
 })

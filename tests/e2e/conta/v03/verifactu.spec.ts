@@ -23,6 +23,7 @@
 // Las capturas, en docs/conta/capturas/v03 (van al artefacto del run).
 
 import { test, expect, type Page, type Route } from '@playwright/test'
+import { emitirServicio, nuevaSinIva } from './emitirEnLaFicha'
 import { CARRIL, CUENTA_D, entrarComo, pedirSesion } from '../sesion'
 import { rest } from '../api'
 import { clienteSuizo } from './clienteSuizo'
@@ -100,36 +101,18 @@ test('sin IVA a Suiza, emitiendo de verdad: sin decir qué le has vendido no se 
   }
   // El cliente de Suiza (con su país): lo da de alta Contactos; aquí, por la misma función.
   const cliente = await clienteSuizo(s, 'e2e V03')
-  await page.goto(`/conta/ventas/facturas/nueva?cliente=${cliente}`)
-  await expect(page.getByRole('heading', { level: 1, name: 'Nueva factura' })).toBeVisible({ timeout: 30_000 })
-  await page.getByLabel('Concepto de la línea 1').fill('Asesoría de cocina')
-  await page.getByLabel('Precio de la línea 1').fill('2150')
-  await page.getByLabel('IVA de la línea 1').selectOption({ label: 'Sin IVA' })
+  const ficha = await nuevaSinIva(page, cliente)
   // Sin decir qué le has vendido: falta, y no se emite.
-  const porque = page.locator('[data-prueba="porque-sin-iva"]')
-  await expect(porque).toContainText('El cliente está fuera de la UE y hay líneas sin IVA.')
-  await expect(porque.getByRole('radio')).toHaveCount(3)
-  await expect(page.locator('[data-prueba="falta-para-emitir"]')).toContainText('decir por qué va sin IVA')
-  await expect(page.getByRole('button', { name: 'Guardar y emitir' }).first()).toBeDisabled()
+  const porque = ficha.locator('[data-prueba="e8-porque"]')
+  await expect(porque).toContainText('El cliente está fuera de la UE y hay conceptos sin IVA: ¿qué le has vendido?')
+  await expect(porque.locator('option')).toHaveText(['Elige…', /^Un servicio a una empresa/, /^Mercancía que sale de España/, /^Una actividad exenta/])
+  await expect(ficha.locator('[data-boton="emitir"]')).toBeDisabled()
   await foto(page, 'sin-iva-falta-el-porque')
-  await porque.getByRole('radio', { name: /Un servicio a una empresa/ }).check()
-  await expect(porque).toContainText('Operación no sujeta a IVA en España por reglas de localización')
-  await page.getByRole('button', { name: /Guardar cambios/ }).click()
-  // Con cambios, el fallo sale dentro de la barra («· No se ha guardado: …»); guardado, en la ficha.
-  const guardado = page.getByText(/Guardado el borrador|No se ha guardado/).first()
-  await expect(guardado).toBeVisible({ timeout: 30_000 })
-  const t = (await guardado.textContent()) ?? ''
-  test.skip(/aún no se puede facturar aquí/.test(t), 'Staging aún no tiene la 0146 (cambia en caliente): se prueba en la prueba de staging de la tanda, en ROLLBACK, hasta que se aplique y se fusione.')
-  await expect(page).toHaveURL(/\/conta\/ventas\/facturas\/[0-9a-f-]{36}$/, { timeout: 30_000 })
-  await page.getByRole('button', { name: 'Emitir', exact: true }).first().click()
-  await page.getByRole('dialog', { name: 'Emitir la factura' }).getByRole('button', { name: 'Emitir' }).click()
-  const resultado = page.locator('[data-prueba="resultado-emitir"]')
-  await expect(resultado).toContainText(/Emitida la F-\d{4}\/\d+ · 2\.150,00 €\./, { timeout: 60_000 })
-  await expect(resultado).toContainText('Su PDF, hecho y guardado.')
-  const asiento = page.getByRole('table', { name: 'Su asiento' })
-  await expect(asiento).toContainText('2.150,00')
-  await expect(asiento).not.toContainText('477')
-  await expect(page.locator('[data-prueba="porque-sin-iva-leer"]')).toContainText('no sujeta a IVA en España')
+  await emitirServicio(page, ficha)
+  const emitida = page.locator('[data-prueba="ficha-emitida-nucleo"]').last()
+  await expect(emitida.locator('[data-prueba="e8-total-cifra"]')).toHaveText('2.150,00')
+  await expect(emitida.locator('[data-prueba="e8-asiento"]')).not.toContainText('477')
+  await expect(emitida.locator('[data-prueba="porque-sin-iva-leer"]')).toContainText('no sujeta a IVA en España')
   await foto(page, 'sin-iva-emitida')
   expect(errores).toEqual([])
 })
@@ -163,21 +146,24 @@ test('la rechazada (tableros 26 y 27), con la respuesta de Hacienda simulada', a
 
   // Tablero 26: la banda, las cifras, el aviso y la columna.
   await page.goto('/conta/ventas/facturas')
-  await expect(page.getByRole('heading', { level: 1, name: 'Facturas' })).toBeVisible({ timeout: 30_000 })
+  const enElMovil = lado(page) === 'movil'
+  if (enElMovil) await expect(page.getByRole('heading', { level: 1, name: 'Facturas' })).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('[data-prueba="banda-pruebas"]')).toContainText('Estás en pruebas: Hacienda comprueba tus facturas, pero no cuentan.')
-  const cifras = page.locator('[data-prueba="cifras-hacienda"]')
-  for (const c of ['Hacienda las tiene', 'Necesita que la mires', 'Enviándose ahora']) await expect(cifras.getByText(c)).toBeVisible()
+  // Las cifras y el pie son de la lista del móvil; la del ordenador va en compacto, con lo que Hacienda dice en su estado.
+  if (enElMovil) {
+    const cifras = page.locator('[data-prueba="cifras-hacienda"]')
+    for (const c of ['Hacienda las tiene', 'Necesita que la mires', 'Enviándose ahora']) await expect(cifras.getByText(c)).toBeVisible()
+  }
   const aviso = page.locator('[data-prueba="aviso-rechazada"]')
   await expect(aviso).toContainText(`Hacienda ha rechazado la factura ${f.number_text}.`)
   await expect(page.locator('.s-lista-cargando')).toHaveCount(0, { timeout: 30_000 })
-  if (lado(page) === 'ordenador') await expect(page.getByRole('table').first().getByRole('columnheader').filter({ hasText: /^Hacienda/ })).toBeVisible()
-  await expect(page.getByText(/^Rechazada/).first()).toBeVisible()
-  await expect(page.locator('[data-prueba="pie-hacienda"]')).toContainText('Verifactu es obligatorio antes del 6 de octubre de 2028')
+  await expect(page.getByText(enElMovil ? /^Rechazada/ : /^Hacienda: Rechazada/).first()).toBeVisible()
+  if (enElMovil) await expect(page.locator('[data-prueba="pie-hacienda"]')).toContainText('Verifactu es obligatorio antes del 6 de octubre de 2028')
   await page.evaluate(() => document.fonts.ready)
   await foto(page, 'tablero-26')
 
   // Tablero 27: «Arreglarla» lleva a la factura, explicada.
-  await aviso.getByRole('link', { name: 'Arreglarla' }).click()
+  await aviso.getByRole(enElMovil ? 'link' : 'button', { name: 'Arreglarla' }).click()
   const rechazo = page.locator('[data-prueba="factura-rechazada"]')
   await expect(rechazo).toContainText('Rechazada por Hacienda', { timeout: 30_000 })
   await expect(rechazo.getByRole('heading', { level: 2 })).toHaveText(sinIva ? 'Falta decir qué tipo de venta es' : 'Un dato del cliente o de tu empresa no cuadra')

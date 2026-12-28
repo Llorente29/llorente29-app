@@ -1,0 +1,5 @@
+# Laboral · ASP3c, la ficha del trabajador enseña sus nóminas de Cegid mes a mes y sus contratos. Rama claude/project-thread-2wumi8 (27/12/2026).
+#
+#   2330  Solo una función nueva de lectura (lab_ficha_nominas). No toca ninguna fila ni reemplaza nada.
+supabase/migrations/20261227T2330_2wumi8_asp3c_ficha_nominas.sql
+cuenta: scripts/conta/produccion/cuentas/alt1c-datos-de-cegid.sql

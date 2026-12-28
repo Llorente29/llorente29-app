@@ -1,11 +1,12 @@
 // src/modules/conta/laboral/ficha/fichaService.ts
 //
 // N1 · PR 2 · Paso 1 (02/11/2026) · La ficha nueva de la persona: lo que lee
-// (lab_ficha, 0830) y lo que escribe (la categoría del convenio, la cuenta donde
+// (lab_ficha, 0830) y lo que escribe (la cuenta donde
 // cobra y el permiso de Laboral). Todo pasa por funciones de servidor: nadie
 // escribe directo en las tablas de Laboral.
 
 import { supabase } from '@/lib/supabase'
+import type { Datos } from './campos'
 
 /** Un código de un catálogo oficial, ya resuelto: su palabra de la calle y su texto oficial. */
 export interface Catalogado {
@@ -57,6 +58,8 @@ const MENSAJES: Record<string, string> = {
   CATEGORIA_DESCONOCIDA: 'Esa categoría no está en las tablas de su convenio.',
   IBAN_NO_VALIDO: 'Ese IBAN no es válido: revisa las cifras.',
   NO_ES_DE_LA_CUENTA: 'Solo se da a alguien que entra en esta cuenta.',
+  CENTRO_AJENO: 'Ese centro no es de su empresa.',
+  CONCEPTO_REPETIDO: 'Hay un concepto repetido.',
 }
 function mensaje(e: { message?: string } | null): string {
   const m = e?.message ?? ''
@@ -76,13 +79,6 @@ export async function leerFicha(employeeId: string): Promise<Ficha> {
   return data as Ficha
 }
 
-export async function ponerCategoria(contratoId: string, categoria: string): Promise<{ categoria: string; nombre: string | null; cambia: boolean }> {
-  if (!supabase) throw new Error('Sin conexión con la base.')
-  const { data, error } = await rpc('lab_poner_categoria', { p_contrato_id: contratoId, p_categoria: categoria, p_motivo: 'Categoría del convenio, puesta en la ficha' })
-  if (error) throw new Error(mensaje(error))
-  return data as { categoria: string; nombre: string | null; cambia: boolean }
-}
-
 export async function ponerIban(employeeId: string, iban: string): Promise<{ iban: string | null; cambia: boolean }> {
   if (!supabase) throw new Error('Sin conexión con la base.')
   const { data, error } = await rpc('lab_poner_iban', { p_employee_id: employeeId, p_iban: iban })
@@ -95,4 +91,40 @@ export async function cambiarPermisoLaboral(accountId: string, userId: string, d
   const { data, error } = await rpc(dar ? 'lab_dar_permiso' : 'lab_quitar_permiso', { p_account_id: accountId, p_user_id: userId })
   if (error) throw new Error(mensaje(error))
   return Number((data as { con_permiso?: number })?.con_permiso ?? 0)
+}
+
+/** Los datos tal como se guardan, para cambiarlos. null si quien mira no tiene el permiso de Laboral. */
+export async function leerDatos(employeeId: string): Promise<Datos | null> {
+  const { data, error } = await rpc('lab_ficha_datos', { p_employee_id: employeeId })
+  if (error) {
+    if (error.message?.includes('NO_AUTORIZADO')) return null
+    throw new Error(mensaje(error))
+  }
+  return data as Datos
+}
+
+export type Guardado = { ok: true; cambiados: string[] } | { ok: false; faltan: { campo: string; mensaje: string }[] }
+export async function guardarDatos(employeeId: string, cambios: Record<string, unknown>): Promise<Guardado> {
+  const { data, error } = await rpc('lab_ficha_guardar', { p_employee_id: employeeId, p_cambios: cambios })
+  if (error) throw new Error(mensaje(error))
+  return data as Guardado
+}
+
+/** ASP3c · Una nómina de Cegid de la persona: devengado − ss − irpf − otros = liquido. */
+export interface NominaMes {
+  anio: number; mes: number; recibo: number; codigo: string; dias: number | null; devengado: number | null; base: number | null
+  ss: number | null; irpf: number | null; otros: number | null; liquido: number | null; coste: number | null
+}
+export interface ContratoFila { id: string; numero: string; desde: string | null; hasta: string | null; baja: string | null; tipo: Catalogado | null; categoria: string | null }
+export interface HistorialNominas { nominas: NominaMes[]; contratos: ContratoFila[] }
+
+/** null si quien mira no tiene el permiso de Laboral. */
+export async function leerNominas(employeeId: string): Promise<HistorialNominas | null> {
+  if (!supabase) throw new Error('Sin conexión con la base.')
+  const { data, error } = await rpc('lab_ficha_nominas', { p_employee_id: employeeId })
+  if (error) {
+    if (error.message?.includes('NO_AUTORIZADO')) return null
+    throw new Error(mensaje(error))
+  }
+  return data as HistorialNominas
 }

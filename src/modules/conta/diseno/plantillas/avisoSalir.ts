@@ -32,6 +32,7 @@
 import { createElement, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DialogoSalir } from './DialogoSalir'
+import { preguntarAlIrse } from './irse'
 import { usePestana } from './pestana'
 import type { CambioCampo, ResultadoGuardar } from './cambios'
 
@@ -110,6 +111,13 @@ export function useAvisoSalir({ hay, cambios, donde, onGuardar, onDescartar }: O
       document.removeEventListener('click', alClic, true)
     }
   }, [hay, navigate, activa, esDeEstaPestana])
+
+  // Fuera del núcleo (el menú nuevo): lo que el marco hace con un botón pasa por la misma pregunta (irse.ts).
+  const enPestana = pestana !== null
+  useEffect(() => {
+    if (!hay || enPestana) return
+    return preguntarAlIrse((accion) => { setFallo(null); setPendiente({ accion }) })
+  }, [hay, enPestana])
 
   const pedirSalir = useCallback((accion: () => void) => {
     if (!hayRef.current) { accion(); return }

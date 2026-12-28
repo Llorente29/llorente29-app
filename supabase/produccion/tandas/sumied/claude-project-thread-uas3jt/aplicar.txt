@@ -1,0 +1,4 @@
+# AUT2 · Lo que un autónomo ya tiene guardado en su libro deja de salir como pendiente (Julio, 27/12: «Sí, hazlo»). Rama claude/project-thread-uas3jt.
+#   CAMBIA una función que solo lee (conta_documentos_recibidos). Ninguna fila cambia.
+cuenta: scripts/conta/produccion/cuentas/aut2-guardada-en-el-libro.sql
+supabase/migrations/20261227T0720_uas3jt_aut2_guardada_en_el_libro.sql

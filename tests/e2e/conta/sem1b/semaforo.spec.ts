@@ -8,8 +8,9 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
-import { NUCLEO } from '../k02/comun'
-import { elMarco } from '../empresa'
+import { GESTORIA, NUCLEO } from '../k02/comun'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/sem1b'
@@ -58,15 +59,14 @@ test('SEM1b · desde el botón de la cinta: añadir un código, verlo en ámbar 
   // Como E7a: primero el marco del núcleo cargado, luego Despacho › Empresas.
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(elMarco(page)).toBeVisible({ timeout: 60_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`)) // un despacho: la cartera solo sale a quien lleva clientes
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await simularSemaforo(page) // con el marco ya cargado: lo simulado no toca lo que lee la plataforma al arrancar
   await page.goto('/conta/despacho/empresas?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })
 
   // NAV0: la pantalla se abre desde su botón, no escribiendo la dirección.
-  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Despacho', exact: true }).click()
-  const boton = page.locator('[data-boton="semaforoAutonomos"]').first()
-  await expect(boton).toBeVisible({ timeout: 30_000 })
-  await boton.click()
+  await irPorElMenu(page, 'clientes', 'semaforo')
   await expect(page).toHaveURL(/\/conta\/despacho\/semaforo-autonomos/)
   await expect(page.locator('.s-sem').getByRole('heading', { name: 'Semáforo de autónomos', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('sem-resumen')).toHaveText(/^0 autónomos · 0 pueden pasar · 0 usan algo que Sumied no hace · 0 por confirmar$/)
@@ -94,5 +94,38 @@ test('SEM1b · desde el botón de la cinta: añadir un código, verlo en ámbar 
   await expect(page.getByRole('status').filter({ hasText: 'Marcada «Criterio de caja» como «no lo usa»' })).toBeVisible()
   await page.keyboard.press('Escape')
   await page.screenshot({ path: `${DIR}/2_lista_${info.project.name}.png` })
+  expect(errores).toEqual([])
+})
+
+// AUT3 · «Por confirmar en las fichas»: lo que ERP10 tiene y la ficha no dice, con nombre y código, y el botón a sus impuestos.
+test('AUT3 · por confirmar: el alquiler sin 115, primero; «Abrir sus impuestos» lleva a los de esa empresa', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'La lista del despacho, en el ordenador')
+  test.setTimeout(180_000)
+  fs.mkdirSync(DIR, { recursive: true })
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await page.setViewportSize({ width: 1366, height: 768 })
+  await entrarComo(page, NUCLEO.email)
+  await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 60_000 })
+  const { lista } = await simularSemaforo(page)
+  const anio = String(new Date().getFullYear())
+  const leida = (codigo: string, nif: string, nombre: string, evidencias: Fila) => ({ codigo, nombre, nif, origen: 'pegado', tipo_contabilidad: 1, leido_en: new Date().toISOString(), error: null, quitado_en: null, quitado_motivo: null,
+    lectura: { ejercicios: [Number(anio) - 1, Number(anio)], evidencias, actividad: { ejercicio: Number(anio), tramo: 2, movimientos: 9 } } })
+  lista.push(leida('9101', '00000000T', 'AUTÓNOMO INVENTADO UNO', { recargo: { n: 2 } }), leida('9102', '00000001R', 'AUTÓNOMO INVENTADO DOS', { alquiler_paga: { n: 3, por_ejercicio: { [anio]: 3 } } }))
+  const e1 = 'a0a30000-0000-4000-8000-000000000001', e2 = 'a0a30000-0000-4000-8000-000000000002'
+  const solo = (tabla: string, consulta: string, filas: Fila[]) => page.route(`**/rest/v1/${tabla}?*`, (r) => (decodeURIComponent(r.request().url()).includes(`select=${consulta}`) ? json(r, filas) : r.fallback()))
+  await solo('company', 'id,tax_id,is_active', [{ id: e1, tax_id: '00000000T', is_active: true }, { id: e2, tax_id: '00000001R', is_active: true }])
+  await solo('company_tax_profile', 'company_id,tax_regime,tax_forms', [e1, e2].map((company_id) => ({ company_id, tax_regime: 'directa_simplificada', tax_forms: ['303', '390', '130'], vat_cash_basis: false, vat_prorata: false, vat_surcharge: false })))
+  await solo('company_activity', 'company_id', [])
+  await page.goto('/conta/despacho/semaforo-autonomos?marca=sumied', { timeout: 30_000 })
+  const caja = page.locator('[data-prueba="por-confirmar"]')
+  await expect(caja.locator('[data-prueba="por-confirmar-cuenta"]')).toHaveText('Alquiler sin modelo 115: 1 · Recargo de equivalencia: 1', { timeout: 40_000 })
+  await expect(caja.locator('tbody tr').nth(0)).toContainText('AUTÓNOMO INVENTADO DOS')
+  await expect(caja.locator('tbody tr').nth(1)).toContainText('AUTÓNOMO INVENTADO UNO')
+  await expect(caja.getByText('Directa simplificada o normal (2)')).toBeVisible()
+  await page.screenshot({ path: `${DIR}/3_por-confirmar-1366.png` })
+  await caja.locator('tbody tr').nth(0).getByRole('button', { name: 'Abrir sus impuestos' }).click()
+  await expect(page).toHaveURL(/\/conta\/ajustes\/impuestos/)
   expect(errores).toEqual([])
 })

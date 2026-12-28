@@ -13,6 +13,7 @@
 // Estados: esqueleto al cargar, error con «Reintentar», sin facturas,
 // «Comprobando con la UE…», dirección «por confirmar» con «Es esta / Corregir».
 
+import { useNucleoEnCinta } from '@/modules/conta/cinta360/interruptor'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import '@/modules/conta/estilo'
@@ -73,6 +74,8 @@ function useSecciones(accountId: string | null, extensiones: ExtensionesProveedo
 
 function Ficha({ supplierId, extensiones }: { supplierId: string; extensiones: ExtensionesProveedor }) {
   const { apartado } = useParams()
+  // Con el menú nuevo, en el ordenador, la dirección sin apartado es la ficha de contabilidad (TerceroSegun).
+  const enCinta = useNucleoEnCinta()
   const { activeAccountId, accountsLoading } = useActiveAccount()
   const { userProfile, authUserId } = useApp()
   const movil = useIsMobile()
@@ -87,8 +90,8 @@ function Ficha({ supplierId, extensiones }: { supplierId: string; extensiones: E
     movil,
     extensiones,
     rutaApartado: (a: Apartado, campo?: string) =>
-      `${a === 'resumen' ? rutaFichaProveedor(supplierId) : rutaFichaProveedor(supplierId, a)}${campo ? `#campo-${campo}` : ''}`,
-  } : null, [uso, authUserId, userProfile?.displayName, movil, extensiones, supplierId])
+      `${a === 'resumen' && !enCinta ? rutaFichaProveedor(supplierId) : rutaFichaProveedor(supplierId, a)}${campo ? `#campo-${campo}` : ''}`,
+  } : null, [uso, authUserId, userProfile?.displayName, movil, extensiones, supplierId, enCinta])
 
   let cuerpo: ReactNode
   if (apartado !== undefined && !esApartado(apartado)) cuerpo = <Navigate to={rutaFichaProveedor(supplierId)} replace />

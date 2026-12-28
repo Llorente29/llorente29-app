@@ -26,3 +26,12 @@
 .kr-por-que-espera:empty { display: none; }
 .kr-por-que-espera .cx-espera { min-height: 30px; box-sizing: border-box; padding: 3px 12px; border-width: 0 0 1px; border-radius: 0; font-family: var(--pl-letra); }
 .kr-por-que-espera .cx-espera button { min-height: 0; height: 22px; padding: 0 9px; border-radius: 4px; font-size: 12px; line-height: 1; }
+
+/* E03, E04 · «¿De quién es esta factura?» y «Pasada sola», debajo: la misma franja, en una línea si cabe. */
+.kr-de-quien { flex-shrink: 0; font-family: var(--pl-letra); font-size: 12.5px; }
+.kr-de-quien .s-aviso-lista { margin: 0; padding: 4px 12px; border-width: 0 0 1px; border-radius: 0; font-size: inherit; }
+.kr-de-quien .cxf-de-quien { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.kr-de-quien .cxf-de-quien p { margin: 0 !important; }
+.kr-de-quien .cxf-de-quien-es { margin: 0; }
+.kr-de-quien .cxf-de-quien-es label { white-space: nowrap; }
+.kr-de-quien .s-boton:not(.s-boton-enlace), .kr-de-quien .s-control { min-height: 0; height: 24px; padding: 0 9px; border-radius: 4px; font-size: 12px; line-height: 1; }

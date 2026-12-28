@@ -1,0 +1,27 @@
+/* ASP5 · Ficha de empresa y centros de trabajo. Lo común (tarjetas, datos, casillas) es de ../ficha/ficha.css, bajo .s-ficha. */
+.s-pagina.lab-empresa { align-items: stretch; }
+.s-ficha .lab-emp-cuentas { display: flex; flex-direction: column; gap: var(--s-2); margin-top: var(--s-3); min-width: 0; }
+.s-ficha .lab-emp-cuentas p { margin: 0; }
+.s-ficha .lab-emp-lista li { justify-content: space-between; align-items: center; }
+.s-ficha .lab-emp-lista li small { display: block; color: var(--s-apoyo); font-weight: 400; }
+.s-ficha .lab-emp-linea { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; min-width: 0; }
+.s-ficha .lab-emp-linea .s-control { width: auto; flex: 1 1 10rem; min-width: 0; }
+.s-ficha .lab-emp-fichero { display: flex; flex-direction: column; gap: var(--s-1); max-width: 100%; font-weight: var(--s-peso-medio); }
+.s-ficha .lab-emp-fichero input { max-width: 100%; }
+
+.s-ficha .lab-centros { width: 100%; border-collapse: collapse; }
+.s-ficha .lab-centros th { padding: var(--s-2); text-align: left; font-weight: var(--s-peso-medio); color: var(--s-apoyo); border-bottom: 1px solid var(--s-borde-decorativo); }
+.s-ficha .lab-centros td { padding: var(--s-2); vertical-align: middle; border-bottom: 1px solid var(--s-borde-decorativo); overflow-wrap: anywhere; }
+.s-ficha .lab-centros tr[data-elegido] { background: var(--s-fondo); }
+.s-ficha .lab-centros small { display: block; color: var(--s-apoyo); }
+.s-ficha .lab-centros-nombre { padding: 0; border: 0; background: none; font: inherit; font-weight: var(--s-peso-fuerte); color: var(--s-tinta); text-align: left; cursor: pointer; }
+.s-ficha .lab-centros-acciones { white-space: nowrap; text-align: right; }
+.s-ficha .lab-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 60rem) {
+  .s-ficha .lab-centros thead { display: none; }
+  .s-ficha .lab-centros tr { display: block; padding: var(--s-2) 0; border-bottom: 1px solid var(--s-borde-decorativo); }
+  .s-ficha .lab-centros td { display: block; border: 0; padding: 2px var(--s-2); }
+  .s-ficha .lab-centros td:empty { display: none; }
+  .s-ficha .lab-centros td[data-columna]:not(:empty)::before { content: attr(data-columna) ': '; color: var(--s-apoyo); }
+  .s-ficha .lab-centros-acciones { text-align: left; white-space: normal; }
+}

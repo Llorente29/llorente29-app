@@ -11,6 +11,7 @@
 // Un tercero que solo es proveedor no viene aquí: abre su ficha del C01b.
 // Cada acción dice lo que ha pasado, con contenido (regla 8 de CLAUDE.md).
 
+import { useNucleoEnCinta } from '@/modules/conta/cinta360/interruptor'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { migasFichaTercero, rutaFichaProveedor, rutaFichaTercero, rutaTerceros } from '@/config/navegacion'
@@ -59,6 +60,8 @@ export default function FichaTerceroPage() {
 
 function Ficha({ partyId }: { partyId: string }) {
   const { apartado } = useParams()
+  // Con el menú nuevo, en el ordenador, la dirección sin apartado es la ficha de contabilidad (TerceroSegun).
+  const enCinta = useNucleoEnCinta()
   const { accountId, cargando } = useCuentaConta()
   const { activa } = useEmpresas()
   const movil = useIsMobile()
@@ -74,9 +77,9 @@ function Ficha({ partyId }: { partyId: string }) {
 
   const ctx = useMemo<ContextoTercero | null>(() => uso.estado === 'lista' && accountId ? {
     ficha: uso.ficha, mesSocio: uso.mesSocio, accountId, companyId: activa?.id ?? null, hoy, movil, recargar,
-    rutaApartado: (a: ApartadoTercero) => (a === 'ficha' ? rutaFichaTercero(partyId) : rutaFichaTercero(partyId, a)),
+    rutaApartado: (a: ApartadoTercero) => (a === 'ficha' && !enCinta ? rutaFichaTercero(partyId) : rutaFichaTercero(partyId, a)),
     avisar: setAviso,
-  } : null, [uso, accountId, activa?.id, hoy, movil, recargar, partyId])
+  } : null, [uso, accountId, activa?.id, hoy, movil, recargar, partyId, enCinta])
 
   let cuerpo: ReactNode
   if (apartado !== undefined && !esApartadoTercero(apartado)) cuerpo = <Navigate to={rutaFichaTercero(partyId)} replace />

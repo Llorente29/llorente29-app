@@ -107,7 +107,7 @@ export default function InmovilizadoPage() {
   }
 
   return (
-    <div className="au au-in au-inm" data-prueba="inmovilizado">
+    <div className="au au-in au-inm" data-llena="si" data-prueba="inmovilizado">
       <header className="au-cab au-in-cab">
         <h1>Introducción de inmovilizado</h1>
         <span className="au-sepv" />

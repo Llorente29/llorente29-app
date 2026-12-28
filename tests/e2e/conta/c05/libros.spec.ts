@@ -16,6 +16,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, entrarComo } from '../sesion'
 import { loQueTapanSinPregunta } from '../solapes'
+import { estasEn, irPorElMenu } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c05'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -40,18 +41,6 @@ const cintaDe = (page: Page, pagina: string) => page.getByRole('toolbar', { name
  */
 const encabezadoDe = (page: Page) => page.locator('header.s-encabezado')
 
-/**
- * S02: las páginas de un apartado ya no son pestañas de la cabecera: salen
- * debajo del apartado, en la barra (en el móvil, dentro del cajón, que se abre).
- */
-async function paginasDe(page: Page, apartado: string) {
-  if (lado(page) === 'movil') await page.getByRole('button', { name: 'Abrir el menú' }).click()
-  return page.getByRole('navigation', { name: 'Menú de contabilidad' }).getByRole('list', { name: `Páginas de ${apartado}` })
-}
-async function cerrarMenu(page: Page) {
-  if (lado(page) === 'movil') await page.getByRole('button', { name: 'Cerrar el menú' }).click()
-}
-
 test('Libros en el encabezado (S02 · PR 2): «Ver» con cada libro en su grupo, con su número escrito, y el buscador', async ({ page }) => {
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
@@ -66,10 +55,7 @@ test('Libros en el encabezado (S02 · PR 2): «Ver» con cada libro en su grupo,
   // Ni áreas ni segunda fila en la pantalla: son la página de la barra y su fila de acciones.
   await expect(page.getByRole('navigation', { name: 'Áreas de Libros' })).toHaveCount(0)
   await expect(page.locator('.cxm-subpestanas, .cxl-movil-acciones')).toHaveCount(0)
-  // S02: la página activa, debajo de Contabilidad en la barra (antes, la pestaña de la cabecera).
-  const paginas = await paginasDe(page, 'Contabilidad')
-  await expect(paginas.getByRole('link', { name: 'Libros y listados' })).toHaveAttribute('aria-current', 'page')
-  await cerrarMenu(page)
+  await estasEn(page, 'contabilidad', 'mayor')
 
   // S02: los grupos de la cinta (Diario, Mayor, Estados, IVA, Retenciones) son a dónde ir dentro
   // de la página: van en el selector «Ver: <el actual>. Cambiar», con cada grupo y su título dentro.
@@ -101,15 +87,14 @@ test('Libros en el encabezado (S02 · PR 2): «Ver» con cada libro en su grupo,
   await expect(encabezadoDe(page).getByRole('button', { name: /^Ver: .*\. Cambiar$/ })).toHaveAccessibleName(/^Ver: Expedidas/)
   await expect(page.getByRole('heading', { level: 1, name: 'Facturas expedidas', exact: true })).toBeVisible()
   // El ejercicio, en la cabecera (no en un título), con el formato del S02: «Ejercicio 2026 · abierto».
-  const ejercicio = page.locator('.s-cab-periodo').getByRole('combobox', { name: 'Ejercicio' })
+  const ejercicio = page.locator('.c360-periodo').getByRole('combobox', { name: 'Ejercicio' })
   await expect(ejercicio).toBeVisible()
   await expect(ejercicio.locator('option:checked')).toHaveText(/^Ejercicio \d{4} · (abierto|cerrado|traído)$/)
   await expect(page.locator('.cxl-tuyos')).toHaveCount(0)
 
   // Cierre y Registro: sus dos grupos, sin lo que aún no tiene pantalla (Registro Mercantil).
   // S02 · PR 2: Ejercicios sigue con la fila de serie del marco y su «Ver».
-  // S02: la página está siempre a la vista en la barra (ya no hay «Más ▾» de pestañas).
-  await (await paginasDe(page, 'Contabilidad')).getByRole('link', { name: 'Cierre y Registro' }).click()
+  await irPorElMenu(page, 'contabilidad', 'ejercicios')
   await expect(page).toHaveURL(/\/conta\/libros\/cierre\/ejercicios/)
   const cierre = cintaDe(page, 'Cierre y Registro')
   await cierre.getByRole('button', { name: /^Ver: .*\. Cambiar$/ }).click()
@@ -119,7 +104,7 @@ test('Libros en el encabezado (S02 · PR 2): «Ver» con cada libro en su grupo,
 
   // El buscador: «requerimiento» lleva al formato AEAT (Ctrl K es del marco).
   if (lado(page) === 'ordenador') await page.keyboard.press('Control+k')
-  else await page.getByRole('button', { name: 'Buscar o hacer algo', exact: true }).click()
+  else await page.getByRole('button', { name: /^Buscar todo/ }).click()
   const dialogo = page.getByRole('dialog', { name: 'Buscar todo' })
   await dialogo.getByLabel('Qué buscas').fill('requerimiento')
   await dialogo.getByRole('group', { name: 'Opciones' }).getByRole('option', { name: /Formato AEAT/ }).click()
@@ -140,7 +125,6 @@ test('Balance de situación: cuadra, columna del 2025 traído y la barra de la I
 })
 
 test('Pérdidas y ganancias por local: las columnas suman el total', async ({ page }) => {
-  test.skip(lado(page) === 'movil', 'La tabla por local se mira en el ordenador; en el móvil, la PyG oficial')
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   await page.goto('/conta/libros/balances/pyg')

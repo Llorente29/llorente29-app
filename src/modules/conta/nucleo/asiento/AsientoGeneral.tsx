@@ -15,9 +15,17 @@
 // validado a mano se cambia mientras el IVA de su trimestre no esté presentado (conta_asiento_modificar, el mismo
 // número). Los que vienen de otro sitio (una factura, el banco, las ventas) se ven aquí y se cambian en su ficha.
 
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { facturaDelAsiento } from '@/modules/conta/services/ventasService'
+import { FranjaIvaPresentado } from '@/modules/conta/diseno/CandadoIva'
+import { useIvaPresentado } from '@/modules/conta/hooks/useIvaPresentado'
+import { candadoDelAsiento, mensajePresentado } from '@/modules/conta/lib/ivaPresentado'
+import { avisoYaEnErp10 } from '@/modules/conta/erp10/salidaSola'
+import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
+import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { rutaAsiento, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
+import { rutaAsiento, rutaFacturaVenta, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
@@ -44,7 +52,7 @@ import { CasillaImporte } from '@/modules/conta/nucleo/piezas/Importe'
 import { formatoImporte as cifra, siguienteEscribible } from '@/modules/conta/nucleo/piezas/logica'
 import { aLineas, apunteVacio, deLineas, lineaVacia, porQueNoSeGraba, problemasDeLaLinea, subirLinea, totalesDe, type ApunteEd } from './asientoGeneral'
 import './asientoGeneral.css'
-import { ArrowLeft, ArrowRight, BookOpen, Ban, Copy, FilePlus2, FileText, Paperclip, Pencil, Plus, Save, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Ban, Copy, Ellipsis, FilePlus2, FileText, Paperclip, Pencil, Plus, Save, X } from 'lucide-react'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { NOMBRE_SERIE } from '@/modules/conta/lib/libro'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
@@ -69,7 +77,7 @@ type Aviso = { texto: string; tono: 'bien' | 'ambar' | 'gris'; id?: string }
 const EDICION = ['subcuenta', 'concepto', 'local', 'marca', 'plataforma', 'debe', 'haber'] as const
 type CasillaEd = (typeof EDICION)[number]
 
-export function AsientoGeneral({ entryId }: { entryId?: string }) {
+export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCompleta?: () => void }) {
   const { accountId, cargando, userId, userName } = useCuentaConta()
   const { activa } = useEmpresas()
   const navegar = useNavigate()
@@ -340,6 +348,17 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     finally { setAdjuntando(false) }
   }
   const [anulando, setAnulando] = useState(false)
+  // X10f · Si ha salido a ERP10, y lo que se avisa al anular algo que ya está allí.
+  const erp10 = useLineaErp10({ accountId, companyId: activa?.id ?? null, entryId: asiento?.id ?? null, validado: asiento?.estado === 'validado', fecha: asiento?.cabecera.fecha ?? null })
+  // V01 · El asiento de una factura emitida no se anula aquí: se corrige desde ella. Ni el que ya es un contraasiento.
+  const deFactura = !!asiento && (asiento.origen === 'customer_invoice' || asiento.origen === 'sales_day')
+  const suFactura = useLeer(accountId && asiento && deFactura ? async () => ({ f: await facturaDelAsiento(accountId, asiento.id) }) : null, `${asiento?.id}:su-factura`)
+  const facturaDe = suFactura.datos?.f && !suFactura.datos.f.cobro ? suFactura.datos.f : null
+  // V04 · El candado del IVA: con el de su periodo presentado no se anula ni se cambia, y se dice.
+  const iva = useIvaPresentado(activa?.id, asiento ? [Number(asiento.cabecera.fecha.slice(0, 4))] : [])
+  const candado = asiento ? candadoDelAsiento({ fecha: asiento.cabecera.fecha, origen: asiento.origen, apuntes: asiento.lineas.map((l) => ({ cuenta: l.codigo, iva: null })) }, iva.presentados) : null
+  const sePuedeAnular = asiento?.estado === 'validado' && !candado && asiento.origen !== 'reversal' && (!deFactura || (!!suFactura.datos && !facturaDe))
+  const yaEnErp10 = erp10.datos ? avisoYaEnErp10(erp10.datos) : null
   const [motivo, setMotivo] = useState('')
   async function hacerAnular() {
     if (!asiento || !motivo.trim()) return
@@ -412,6 +431,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
       <div className="kp-lupa ag-confirmar">
         <header className="kp-lupa-titulo"><strong id="ag-anular">Anular el asiento {asiento.serie} / {String(asiento.numero ?? '').padStart(4, '0')}</strong></header>
         <div className="ag-confirmar-cuerpo">
+          {yaEnErp10 && <p className="kp-aviso" data-tono="ambar" data-prueba="ya-en-erp10">{yaEnErp10}</p>}
           <Casilla rotulo="Por qué" htmlFor="ag-motivo"><input id="ag-motivo" autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Casilla>
           <div className="ag-confirmar-botones">
             <button type="button" className="kp-barra-mas" disabled={!motivo.trim() || ocupado} onClick={() => void hacerAnular()}>Anular</button>
@@ -439,7 +459,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     const nombreSerie = NOMBRE_SERIE[serie as keyof typeof NOMBRE_SERIE] ?? ''
     const cuentaMayor = ed1?.code ?? (filaPiel !== null && apuntes[filaPiel] ? cuentaDeFila(apuntes[filaPiel])?.code : undefined)
     const puedeAdjuntar = modo === 'nuevo' || (asiento?.origen === 'manual' && asiento.estado === 'validado')
-    const columnasEd = `118px minmax(110px, 1.1fr) 96px minmax(130px, 1fr)${ejes.map(() => ' 118px').join('')} 104px 104px 96px`
+    const columnasEd = `minmax(96px, 118px) minmax(90px, 1.1fr) minmax(76px, 96px) minmax(110px, 1fr)${ejes.map(() => ' minmax(84px, 118px)').join('')} minmax(84px, 104px) minmax(84px, 104px) 96px`
     const fecha = (x: string) => { const f = fechaEscrita(x, hoy); if (f) setCab((c) => ({ ...c, fecha: f })); setFechaTexto(null) }
     const avisos = estado || aviso || fallo
     const filaDe = (t: EventTarget): number | null => { const tr = (t as HTMLElement).closest<HTMLElement>('tr[data-fila]'); return tr ? Number(tr.dataset.fila) : null }
@@ -506,8 +526,8 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
           <div className="agp-rejilla">
             <table className="agp-tabla" aria-label="Apuntes del asiento">
               <colgroup>
-                <col style={{ width: 34 }} /><col style={{ width: 96 }} /><col /><col style={{ width: '28%' }} />
-                {ejes.map((x) => <col key={x.eje} style={{ width: 120 }} />)}
+                <col style={{ width: 34 }} /><col style={{ width: 96 }} /><col /><col style={{ width: ejes.length > 1 ? '20%' : '28%' }} />
+                {ejes.map((x) => <col key={x.eje} style={{ width: ejes.length > 1 ? 100 : 120 }} />)}
                 <col style={{ width: 110 }} /><col style={{ width: 110 }} />{escribe && <col style={{ width: 28 }} />}
               </colgroup>
               <thead>
@@ -625,7 +645,9 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
             <BotonBarra icono={<BookOpen />} etiqueta="Mayor de la cuenta de la línea" tecla={MAYOR_TECLA} texto="Mayor" data-cuenta={cuentaMayor} disabled={!cuentaMayor}
               onClick={(e) => { const b = e.currentTarget; b.focus(); b.dispatchEvent(new KeyboardEvent('keydown', { key: MAYOR_TECLA, bubbles: true })) }} />
             {/* 26/12 · «Anular», a la izquierda: lejos de la acción principal, que está arriba a la derecha. */}
-            {asiento?.estado === 'validado' && <><SeparadorBarra /><BotonBarra icono={<Ban />} etiqueta="Anular el asiento" texto="Anular" onClick={() => setAnulando(true)} /></>}
+            {sePuedeAnular && <><SeparadorBarra /><BotonBarra icono={<Ban />} etiqueta="Anular el asiento" texto="Anular" onClick={() => setAnulando(true)} /></>}
+            {facturaDe && <><SeparadorBarra /><Link className="agp-enlace" to={rutaFacturaVenta(facturaDe.id)} title="Se corrige desde la factura" data-prueba="ir-a-la-factura">Ir a la factura {facturaDe.numero ?? ''}</Link></>}
+            {alCompleta && <><SeparadorBarra /><BotonBarra icono={<Ellipsis />} etiqueta="La ficha completa: corregir, descartar, su contraasiento y su envío" texto="Ficha completa" onClick={() => pedirSalir(alCompleta)} /></>}
           </BarraHerramientas>
           {avisos && (
             <div className="agp-avisos">
@@ -634,6 +656,8 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
               {fallo && <span className="kp-aviso" data-tono="ambar" role="alert" title={fallo}>{fallo}</span>}
             </div>
           )}
+          {candado && asiento?.estado !== 'anulado' && <div className="agp-candado"><FranjaIvaPresentado texto={mensajePresentado(candado, modo === 'validar' ? 'factura' : 'corregir')} /></div>}
+          <FranjaErp10 linea={erp10.linea} companyId={activa?.id ?? null} entryId={asiento?.id ?? null} fecha={asiento?.cabecera.fecha ?? null} quien={userName ?? null} releer={erp10.releer} />
           {documento
             ? <ConPdf persona={accountId && userId ? { cuenta: accountId, usuario: userId } : null} minimo={MINIMO_PANTALLA} ficha={cuerpo}
               pdf={<DocumentoDerecha documento={documento} adjuntando={adjuntando} alAdjuntar={puedeAdjuntar ? (f) => void adjuntar(f) : undefined} acepta="application/pdf,image/jpeg,image/png" />} />
@@ -671,7 +695,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
         anterior={{ hacer: () => ir(lado.antes), puede: !!lado.antes, titulo: 'El asiento de antes' }}
         siguiente={{ hacer: () => ir(lado.despues), puede: !!lado.despues, titulo: 'El asiento de después' }}
         documento={{ hacer: () => enfocar('.kp-documento-barra button'), hay: !!documento, titulo: documento ? documento.titulo : 'Sin documento' }}
-        extra={asiento?.estado === 'validado' ? <button type="button" className="kp-barra-mas ag-anular" onClick={() => setAnulando(true)}>Anular</button> : undefined}
+        extra={sePuedeAnular ? <button type="button" className="kp-barra-mas ag-anular" onClick={() => setAnulando(true)}>Anular</button> : undefined}
         aviso={<>
           {estado && <span className="kp-aviso" data-tono={estado.tono} role="status" title={estado.texto}>{estado.texto}</span>}
           {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto}>{aviso.texto}{aviso.id && <> <Link to={rutaAsiento(aviso.id)}>Verlo</Link></>}</span>}

@@ -1,0 +1,31 @@
+/* src/modules/conta/laboral/vencimientos/vencimientos.css
+ *
+ * Lo propio de «Contratos que vencen» sobre las piezas de Sumied (encabezado, pestañas, filtros, tabla, panel): las dos líneas de una
+ * celda, los grupos, el panel de una fila y lo que se imprime. Todo con los tokens `--s-*`.
+ */
+.cx .lab-venc { min-width: 0; }
+.cx .lab-venc p { margin: 0; }
+.cx .lab-venc-gris { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-venc-lista { margin: 0; padding-left: var(--s-5); }
+.cx .lab-venc-fechaf { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--s-t-s); color: var(--s-apoyo); }
+.cx .lab-venc-fechaf .s-control { width: auto; }
+.cx .lab-venc-grupo { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.cx .lab-venc-grupo h2 { margin: 0; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+.cx .lab-venc-grupo h2 small { font-weight: var(--s-peso-normal); color: var(--s-apoyo); }
+.cx .lab-venc-dos { display: flex; flex-direction: column; gap: 2px; }
+.cx .lab-venc-dos small { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-venc-dos [data-vencido] { color: var(--s-falta); }
+.cx .lab-venc-datos { display: grid; gap: var(--s-3); margin: 0 0 var(--s-3); }
+.cx .lab-venc-datos dt { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.cx .lab-venc-datos dd { margin: 0; }
+.cx .lab-venc-impreso { display: none; }
+
+/* Imprimir (o guardar como PDF): solo la tabla de lo filtrado. */
+@media print {
+  body:has(.lab-venc-impreso) * { visibility: hidden; }
+  body:has(.lab-venc-impreso) :has(.lab-venc-impreso) { overflow: visible !important; height: auto !important; position: static !important; }
+  .cx .lab-venc-impreso { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; font-size: 11px; }
+  .cx .lab-venc-impreso, .cx .lab-venc-impreso * { visibility: visible; }
+  .cx .lab-venc-impreso table { width: 100%; border-collapse: collapse; }
+  .cx .lab-venc-impreso th, .cx .lab-venc-impreso td { border-bottom: 1px solid #999; padding: 4px; text-align: left; vertical-align: top; }
+}

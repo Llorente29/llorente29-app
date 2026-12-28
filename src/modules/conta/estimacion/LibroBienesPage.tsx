@@ -97,7 +97,7 @@ export default function LibroBienesPage() {
   const cuadra = datos ? datos.g2223 === datos.ej : true
 
   return (
-    <div className="au" data-prueba="libro-bienes">
+    <div className="au" data-llena="si" data-prueba="libro-bienes">
       <section className="au-ventana" aria-label="Libro de bienes de inversión">
         <header className="au-cab au-libro-cab">
           <h1>Libro de bienes de inversión</h1>

@@ -22,7 +22,7 @@ test('chat fase 3: resumir, nota de voz, avisos en el móvil y lo pendiente', as
   await expect(page.getByText('Cargando los chats…')).toBeHidden({ timeout: 30_000 })
 
   // «Avisos»: el menú dice cómo están en este dispositivo.
-  await page.getByRole('button', { name: /Avisos/ }).first().click()
+  await page.locator('.cht-avisos').click()
   const menu = page.getByRole('dialog', { name: 'Avisos en el móvil' })
   await expect(menu).toBeVisible()
   await expect(menu.locator('p.cht-gris')).not.toHaveText('Mirando…', { timeout: 10_000 })

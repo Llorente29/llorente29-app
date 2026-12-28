@@ -17,12 +17,13 @@ import { defineConfig } from '@playwright/test'
 // en todas (para una pasada a mano: `E2E_MOVIL=todas npx playwright test …`).
 // Para deshacerlo del todo: quitar `testMatch` del proyecto «movil».
 const escapar = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-const MOVIL: RegExp[] = process.env.E2E_MOVIL === 'todas'
-  ? [/\.spec\.ts$/]
-  : readFileSync(new URL('./tests/e2e/movil.txt', import.meta.url), 'utf8')
-    .split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
-    .map((l) => l.replace(/^tests\/e2e\//, '').replace(/\/$/, ''))
-    .map((l) => new RegExp(`[\\\\/]tests[\\\\/]e2e[\\\\/]${escapar(l)}${l.endsWith('.spec.ts') ? '$' : '[\\\\/].*\\.spec\\.ts$'}`))
+const lista = (fichero: string): RegExp[] => readFileSync(new URL(fichero, import.meta.url), 'utf8')
+  .split('\n').map((l) => l.replace(/#.*/, '').trim()).filter(Boolean)
+  .map((l) => l.replace(/^tests\/e2e\//, '').replace(/\/$/, ''))
+  .map((l) => new RegExp(`[\\\\/]tests[\\\\/]e2e[\\\\/]${escapar(l)}${l.endsWith('.spec.ts') ? '$' : '[\\\\/].*\\.spec\\.ts$'}`))
+// Las pantallas que solo salen en el móvil (en el ordenador, el menú nuevo pinta otra): corren en móvil y solo ahí.
+const SOLO_MOVIL = lista('./tests/e2e/solo-movil.txt')
+const MOVIL: RegExp[] = process.env.E2E_MOVIL === 'todas' ? [/\.spec\.ts$/] : [...lista('./tests/e2e/movil.txt'), ...SOLO_MOVIL]
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -50,7 +51,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   projects: [
-    { name: 'ordenador', use: { viewport: { width: 1440, height: 900 } } },
+    { name: 'ordenador', testIgnore: SOLO_MOVIL, use: { viewport: { width: 1440, height: 900 } } },
     { name: 'movil', testMatch: MOVIL, use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 } },
   ],
   webServer: {

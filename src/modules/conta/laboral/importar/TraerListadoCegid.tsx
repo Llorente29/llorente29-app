@@ -6,11 +6,19 @@
 //   3. Revisar: UNA cifra («199 filas») y su desglose, que suma esas filas. Todas las filas a la vista.
 //   4. Traer: el botón dice cuántas. Al acabar, lo hecho con números, y «Deshacer».
 // No se da usuario, acceso, correo ni curso a nadie. Todo lo escribe lab_listado_aplicar (LAB3b).
+// Con las piezas de Sumied (ASP7a): encabezado con un solo botón principal (lo que toca en cada paso), tarjetas y tabla.
+// Traer se confirma en una ventana que dice cuántas fichas se crean y cuántas se completan.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { ShieldCheck, Upload } from 'lucide-react'
 import { useApp } from '@/context/AppContext'
-import { Boton, Chip, Selector, Tarjeta } from '@/modules/conta/diseno'
+import { AvisoHecho, Boton, BotonEnlace, Chip, Dialogo, Selector, Tarjeta, type TonoChip } from '@/modules/conta/diseno'
+import { PestanasEstado } from '@/modules/conta/diseno/plantillas'
+import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { leerEmpresasConCodigo } from '@/modules/conta/despacho/api'
+import { CONTA, rutaConta } from '@/config/navegacion'
+import './traer.css'
 import {
   ErrorDeListado, huellaDelListado, leerListado, norm, proponerMapeo, type FilaListado, type ListadoLeido,
 } from './listadoCegid'
@@ -25,17 +33,21 @@ const num = (n: number) => MILES.format(n)
 
 type Paso = 'subir' | 'columnas' | 'revisar' | 'hecho'
 const PASOS: { id: Paso; texto: string }[] = [
-  { id: 'subir', texto: '1 · Subir' }, { id: 'columnas', texto: '2 · Qué es cada columna' },
-  { id: 'revisar', texto: '3 · Revisar' }, { id: 'hecho', texto: '4 · Traer' },
+  { id: 'subir', texto: 'Subir' }, { id: 'columnas', texto: 'Qué es cada columna' },
+  { id: 'revisar', texto: 'Revisar' }, { id: 'hecho', texto: 'Traer' },
 ]
 
-const ESTADO: Record<EstadoFila, { texto: string; tono: 'seguro' | 'duda' | 'falta' | 'neutro' }> = {
+const ESTADO: Record<EstadoFila, { texto: string; tono: TonoChip }> = {
   crear: { texto: 'Se crea', tono: 'seguro' }, completar: { texto: 'Se completa', tono: 'seguro' },
   igual: { texto: 'Igual', tono: 'neutro' }, espera_empresa: { texto: 'Espera a su empresa', tono: 'duda' },
   duda: { texto: 'Con dudas', tono: 'falta' }, ignorar: { texto: 'Apartada', tono: 'neutro' },
 }
 
-export default function TraerListadoCegid() {
+export default function TraerListadoCegid({ asesoria, otroOrigen }: {
+  asesoria: boolean
+  /** La otra forma de traer (el paquete de nueve hojas), plegada en el primer paso. */
+  otroOrigen?: ReactNode
+}) {
   const { activeAccountId, locations } = useApp()
   const [paso, setPaso] = useState<Paso>('subir')
   const [leido, setLeido] = useState<ListadoLeido | null>(null)
@@ -44,6 +56,8 @@ export default function TraerListadoCegid() {
   const [lote0, setLote0] = useState<LoteAbierto | null>(null)
   const [mapeo, setMapeo] = useState<Record<string, string>>({})
   const [soloEmpresa, setSoloEmpresa] = useState('')
+  const [soloUna, setSoloUna] = useState(false)
+  const [encima, setEncima] = useState(false)
   const [lote, setLote] = useState<string | null>(null)
   const [filasEnviadas, setFilasEnviadas] = useState<FilaListado[]>([])
   const [resumen, setResumen] = useState<ResumenEnsayo | null>(null)
@@ -78,7 +92,7 @@ export default function TraerListadoCegid() {
       const guardado = abierto.mapeo?.trabajadores ?? {}
       setLeido(l); setNombre(f.name); setHuella(h); setLote0(abierto)
       setMapeo(Object.fromEntries(l.columnas.map((c) => [c, guardado[c] ?? (abierto.recordado ? '' : propuesto[c]) ?? ''])))
-      setSoloEmpresa(''); setResumen(null); setTraidas(null); setDeshecho(null); setConfirmando(false)
+      setSoloEmpresa(''); setSoloUna(false); setEstadoFiltro('todos'); setBuscar(''); setResumen(null); setTraidas(null); setDeshecho(null); setConfirmando(false)
       setPaso('columnas')
     } catch (e) {
       setError(e instanceof ErrorDeListado || e instanceof Error ? e.message : 'No se ha podido leer el listado.')
@@ -195,13 +209,14 @@ export default function TraerListadoCegid() {
   const porFila = useMemo(() => new Map(filasEnviadas.map((f) => [f.fila, f.datos])), [filasEnviadas])
   const cEmpresa = columnaDe('empresa_codigo') ?? columnaDe('empresa_nif')
   const cNombre = columnaDe('nombre')
+  const cNomEmpresa = leido?.columnas.find((c) => norm(c) === 'empresa nombre')
   const cCodigo = columnaDe('trabajador_codigo')
   const quien = (fila: number) => {
     const d = porFila.get(fila) ?? {}
-    return { empresa: (cEmpresa && d[cEmpresa]) || '', persona: (cNombre && d[cNombre]) || '', codigo: (cCodigo && d[cCodigo]) || '' }
+    return { empresa: (cEmpresa && d[cEmpresa]) || '', nombreEmpresa: (cNomEmpresa && d[cNomEmpresa]) || '', persona: (cNombre && d[cNombre]) || '', codigo: (cCodigo && d[cCodigo]) || '' }
   }
   const sinCyA = useMemo(() => filasSinContratoNiAfiliacion(filasEnviadas, columnaDe('contrato_codigo'), columnaDe('naf')), [filasEnviadas, columnaDe])
-  const vistas = useMemo(() => filtrarFilas(ensayadas, estadoFiltro, buscar, (n) => { const q = quien(n); return `${q.empresa} ${q.codigo} ${q.persona}` }, sinCyA),
+  const vistas = useMemo(() => filtrarFilas(ensayadas, estadoFiltro, buscar, (n) => { const q = quien(n); return `${q.empresa} ${q.nombreEmpresa} ${q.codigo} ${q.persona}` }, sinCyA),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ensayadas, estadoFiltro, buscar, porFila, cEmpresa, cNombre, cCodigo, sinCyA])
   const porDecidirIds = useMemo(() => ensayadas.filter((f) => estaPorDecidir(f, sinCyA)).map((f) => f.id), [ensayadas, sinCyA])
@@ -211,172 +226,274 @@ export default function TraerListadoCegid() {
   const desglose = resumen ? desgloseDelEnsayo(resumen, porDecidirIds.length) : null
   const locales = useMemo(() => locations.map((l) => ({ id: l.id, nombre: l.name, empresa: l.companyId ?? null })), [locations])
 
+  const empresasEnviadas = new Set(cEmpresa ? filasEnviadas.map((f) => f.datos[cEmpresa]).filter(Boolean) : []).size
+  const reconocidas = leido ? leido.columnas.filter((c) => mapeo[c]).length : 0
+
+  const apoyo = paso === 'subir' ? 'Un listado de Cegid con todas tus empresas y cada persona queda en la suya, con su contrato.'
+    : paso === 'columnas' && leido ? `Reconocidas ${num(reconocidas)} de ${num(leido.columnas.length)} columnas. Lo que dejes sin asignar no se usa.`
+      : paso === 'revisar' ? 'Esto es lo que va a pasar, fila a fila. Nada se guarda hasta que pulses «Traer», nadie recibe usuario, acceso, correo ni curso, y se puede deshacer.'
+        : deshecho ? 'Deshecho: todo vuelve a como estaba.'
+          : traidas ? `${num(traidas.creadas)} ${traidas.creadas === 1 ? 'nueva' : 'nuevas'} y ${num(traidas.completadas)} ${traidas.completadas === 1 ? 'completada' : 'completadas'}. Nadie ha recibido ningún acceso ni correo.`
+            : undefined
+  const indice = PASOS.findIndex((p) => p.id === paso)
+  const filasDeUna = leido ? num(soloUna ? empresas.find((e) => e.clave === soloEmpresa)?.filas ?? 0 : leido.filas.length) : ''
+
+  const principal = paso === 'columnas' && leido ? (
+    <Boton variante="principal" onClick={revisar} disabled={faltan.length > 0 || !!ocupado || (soloUna && !soloEmpresa)} data-prueba="listado-revisar">
+      {soloUna && !soloEmpresa ? 'Elige la empresa' : `Revisar las ${filasDeUna} filas`}
+    </Boton>
+  ) : paso === 'revisar' && desglose ? (
+    <Boton variante="principal" onClick={traer} disabled={!!ocupado || (desglose.crear + desglose.completar === 0)} data-prueba="listado-traer">
+      {`Traer: ${textoDeTraer(desglose)}`}
+    </Boton>
+  ) : paso === 'hecho' && traidas ? (
+    <BotonEnlace a={rutaConta(CONTA.rutas.laboral)} variante="principal">Ver el equipo</BotonEnlace>
+  ) : undefined
+  const secundarios = paso === 'columnas' ? <Boton onClick={() => { setPaso('subir'); setLeido(null) }}>Cambiar de listado</Boton>
+    : paso === 'revisar' ? (
+      <>
+        <Boton onClick={() => { setConfirmando(false); setPaso('columnas') }}>Cambiar columnas</Boton>
+        {traidas && <Boton onClick={() => setPaso('hecho')}>Volver a lo traído</Boton>}
+      </>
+    ) : undefined
+
   return (
-    <div data-prueba="listado-cegid">
-      <nav className="s-apoyo" aria-label="Pasos" data-prueba="listado-pasos" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-        {PASOS.map((p) => <span key={p.id} aria-current={p.id === paso ? 'step' : undefined} style={{ fontWeight: p.id === paso ? 600 : 400 }}>{p.texto}</span>)}
-      </nav>
-      {ocupado && <p className="s-apoyo" role="status" data-prueba="listado-ocupado">{ocupado}</p>}
+    <div className="s-pagina lab-traer" data-prueba="laboral-importar">
+      <EncabezadoPagina titulo="Traer de Cegid" frase={apoyo} principal={principal} secundarios={secundarios} />
+      <ol className="lab-traer-pasos" aria-label="Pasos" data-prueba="listado-pasos">
+        {PASOS.map((p, i) => (
+          <li key={p.id} aria-current={p.id === paso ? 'step' : undefined} data-hecho={i < indice ? '' : undefined}>{i + 1}. {p.texto}</li>
+        ))}
+      </ol>
+      {ocupado && <p className="lab-traer-gris" role="status" data-prueba="listado-ocupado">{ocupado}</p>}
       {error && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="listado-error">{error}</p>}
 
-      {paso === 'subir' && (
-        <Tarjeta titulo="Sube el listado de trabajadores" nivel={3}
-          apoyo="En Cegid: Listado de trabajadores, con todas las empresas, «Incluir autónomos» y los datos que quieras traer; pulsa el botón XLS. El fichero se lee en este navegador; a Sumied van solo las filas, y las ve el administrador. Un PDF no vale.">
-          <label className="s-campo"><span className="s-campo-etiqueta">Listado (.xls, .xlsx o .csv)</span>
-            <input className="s-control" type="file" accept=".xls,.xlsx,.csv,.txt" disabled={!!ocupado} data-prueba="listado-fichero"
-              onChange={(e) => { void subir(e.target.files?.[0] ?? null); e.target.value = '' }} />
-          </label>
-        </Tarjeta>
-      )}
+      <div className="lab-traer-cuerpo" data-prueba="listado-cegid">
+        {paso === 'subir' && (
+          <>
+            <div className="lab-traer-dos">
+              <Tarjeta titulo="Sube el listado de trabajadores" apoyo="Excel o CSV de Cegid (.xls, .xlsx, .csv). Un PDF no sirve.">
+                <label className="lab-traer-suelta" data-encima={encima || undefined}
+                  onDragOver={(e) => { e.preventDefault(); setEncima(true) }}
+                  onDragLeave={() => setEncima(false)}
+                  onDrop={(e) => { e.preventDefault(); setEncima(false); if (!ocupado) void subir(e.dataTransfer.files?.[0] ?? null) }}>
+                  <Upload size={24} aria-hidden="true" />
+                  <b>Suelta aquí el listado o pulsa para elegirlo</b>
+                  <input type="file" accept=".xls,.xlsx,.csv,.txt" disabled={!!ocupado} data-prueba="listado-fichero" aria-label="Listado de trabajadores"
+                    onChange={(e) => { void subir(e.target.files?.[0] ?? null); e.target.value = '' }} />
+                </label>
+              </Tarjeta>
+              <Tarjeta titulo="Cómo sacarlo de Cegid">
+                <ol className="lab-traer-guia">
+                  <li><b>Listado de trabajadores</b><span>En la parte laboral, con todas las empresas marcadas.</span></li>
+                  <li><b>Marca «Incluir autónomos»</b><span>Y los datos que quieras traer.</span></li>
+                  <li><b>Pulsa el botón XLS</b><span>Se descarga y lo sueltas aquí.</span></li>
+                </ol>
+                <p className="lab-traer-escudo"><ShieldCheck size={18} aria-hidden="true" />
+                  <span><b>El fichero no sale de tu ordenador.</b> Se lee en este navegador; a Sumied van solo las filas, y las ve el administrador.</span></p>
+              </Tarjeta>
+            </div>
+            {otroOrigen}
+          </>
+        )}
 
-      {paso === 'columnas' && leido && (
-        <Tarjeta titulo={`Qué es cada columna · ${num(leido.filas.length)} filas`} nivel={3}
-          apoyo={`${lote0?.recordado ? 'Se ha puesto lo que elegiste la última vez con estas mismas columnas. ' : 'Propuesto por el nombre de cada columna. '}Una columna sin asignar se guarda igual, pero no se usa. ${leido.avisos.join(' ')}`}
-          accion={<Boton variante="principal" onClick={revisar} disabled={faltan.length > 0 || !!ocupado} data-prueba="listado-revisar">Revisar el listado</Boton>}>
-          {faltan.length > 0 && <p className="s-aviso-lista" data-tono="duda" role="status" data-prueba="listado-faltan">Falta decir: {faltan.map((f) => f.texto).join(' · ')}.</p>}
-          <div style={{ overflowX: 'auto' }}>
-            <table className="s-tabla" data-prueba="listado-columnas">
-              <thead><tr><th>Columna del listado</th><th>Ejemplos</th><th>Qué es</th></tr></thead>
-              <tbody>
+        {paso === 'columnas' && leido && (
+          <>
+            <Tarjeta titulo="Tus columnas"
+              apoyo={`${nombre} · ${num(leido.filas.length)} filas. ${lote0?.recordado ? 'Se ha puesto lo que elegiste la última vez con estas mismas columnas.' : 'Propuesto por el nombre de cada columna.'} Una columna sin asignar se guarda igual, pero no se usa. ${leido.avisos.join(' ')}`}>
+              {faltan.length > 0 && <p className="s-aviso-lista" data-tono="duda" role="status" data-prueba="listado-faltan">Falta decir: {faltan.map((f) => f.texto).join(' · ')}.</p>}
+              <div className="lab-traer-columnas" data-prueba="listado-columnas">
                 {leido.columnas.map((c) => (
-                  <tr key={c} data-prueba="listado-columna">
-                    <td>{c}</td>
-                    <td>{leido.ejemplos[c].join(' · ') || <span className="s-apoyo">vacía</span>}</td>
-                    <td>
-                      <Selector valor={mapeo[c] ?? ''} alCambiar={(v) => asignar(c, v)} aria-label={`Qué es la columna ${c}`}
-                        opciones={[{ valor: '', texto: 'Sin asignar' }, ...datos.map((d) => ({ valor: d.dato, texto: d.nombre }))]} />
-                      {!mapeo[c] && <Chip tono="neutro">Sin asignar</Chip>}
-                    </td>
-                  </tr>
+                  <div key={c} className="lab-traer-columna" data-sin={!mapeo[c] || undefined} data-prueba="listado-columna">
+                    <b>{c}</b>
+                    <small>{leido.ejemplos[c].join(' · ') || 'vacía'}</small>
+                    <Selector valor={mapeo[c] ?? ''} alCambiar={(v) => asignar(c, v)} aria-label={`Qué es la columna ${c}`}
+                      opciones={[{ valor: '', texto: 'Sin asignar' }, ...datos.map((d) => ({ valor: d.dato, texto: d.nombre }))]} />
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-          <label className="s-campo" style={{ marginTop: 12 }}><span className="s-campo-etiqueta">Traer</span>
-            <Selector valor={soloEmpresa} alCambiar={setSoloEmpresa} data-prueba="listado-solo-empresa"
-              opciones={[{ valor: '', texto: `Todas las empresas del listado${empresas.length ? ` (${num(empresas.length)})` : ''}` },
-                ...empresas.map((e) => ({ valor: e.clave, texto: `Solo ${e.nombre || `la empresa ${e.clave}`} (${e.codigo || e.clave}) · ${num(e.filas)} ${e.filas === 1 ? 'fila' : 'filas'}${abiertas.has(e.codigo.replace(/^0+/, '')) ? ' · abierta en Sumied' : ''}` }))]} />
-            <span className="s-apoyo">La primera vez, mejor una sola empresa pequeña y ya abierta en Sumied.</span>
-          </label>
-          <p style={{ marginTop: 8 }}><Boton variante="secundario" onClick={() => { setPaso('subir'); setLeido(null) }}>Cambiar de listado</Boton></p>
-        </Tarjeta>
-      )}
+              </div>
+            </Tarjeta>
+            <Tarjeta titulo="¿A quién traemos?">
+              <div className="lab-traer-quien" role="radiogroup" aria-label="¿A quién traemos?">
+                <label>
+                  <input type="radio" name="lab-traer-quien" checked={!soloUna} onChange={() => { setSoloUna(false); setSoloEmpresa('') }} />
+                  <span><b>Todas las empresas</b><small>Las {num(leido.filas.length)} filas{empresas.length ? `, de ${num(empresas.length)} ${empresas.length === 1 ? 'empresa' : 'empresas'}` : ''}, cada persona en la suya.</small></span>
+                </label>
+                <label>
+                  <input type="radio" name="lab-traer-quien" checked={soloUna} onChange={() => setSoloUna(true)} data-prueba="listado-solo-una" />
+                  <span><b>Solo una, para probar</b><small>La primera vez, mejor una pequeña y ya abierta en Sumied.</small></span>
+                </label>
+              </div>
+              {soloUna && (
+                <Selector valor={soloEmpresa} alCambiar={setSoloEmpresa} aria-label="Empresa que se trae" data-prueba="listado-solo-empresa"
+                  opciones={[{ valor: '', texto: 'Elige la empresa…' },
+                    ...empresas.map((e) => ({ valor: e.clave, texto: `${e.nombre || `Empresa ${e.clave}`} (${e.codigo || e.clave}) · ${num(e.filas)} ${e.filas === 1 ? 'fila' : 'filas'}${abiertas.has(e.codigo.replace(/^0+/, '')) ? ' · abierta en Sumied' : ''}` }))]} />
+              )}
+              <p className="lab-traer-gris">Todavía no se ha traído a nadie. En el paso siguiente ves fila a fila qué va a pasar.</p>
+            </Tarjeta>
+          </>
+        )}
 
-      {paso === 'revisar' && resumen && desglose && (
-        <>
-          <Tarjeta titulo={`${num(resumen.filas)} ${resumen.filas === 1 ? 'fila' : 'filas'}`} nivel={3} data-prueba="listado-resumen"
-            apoyo="Cada fila cae en un solo grupo; los grupos suman las filas. Revisa los que no sean «Se crea» o «Igual» antes de traer."
-            accion={<Boton variante="principal" icono="subir" onClick={traer} disabled={!!ocupado || (desglose.crear + desglose.completar === 0)} data-prueba="listado-traer">
-              {confirmando ? `Sí, traer: ${textoDeTraer(desglose)}` : `Traer: ${textoDeTraer(desglose)}`}</Boton>}>
-            <ul className="s-importar-lotes" data-prueba="listado-desglose">
-              {desglose.grupos.map((g) => <li key={g.estado}><b>{num(g.n)}</b> {g.texto}</li>)}
-            </ul>
-            <p className="s-apoyo" data-prueba="listado-suma">{desglose.grupos.map((g) => num(g.n)).join(' + ')} = {num(desglose.total)}</p>
-            {(sinContrato !== null || sinAfiliacion !== null) && (
-              <p className="s-apoyo" data-prueba="listado-notas">
-                De esas filas{sinContrato !== null ? `, ${num(sinContrato)} no traen contrato` : ''}{sinAfiliacion !== null ? `${sinContrato !== null ? ' y ' : ', '}${num(sinAfiliacion)} no traen número de afiliación` : ''}.
-                {' '}El listado no dice quién es autónomo: las que no traen ni contrato ni afiliación se apartan hasta que elijas.
-              </p>
+        {paso === 'revisar' && resumen && desglose && (
+          <>
+            <div data-prueba="listado-resumen">
+              <Tarjeta titulo={`${num(resumen.filas)} ${resumen.filas === 1 ? 'fila' : 'filas'} en el listado${empresasEnviadas ? `, de ${num(empresasEnviadas)} ${empresasEnviadas === 1 ? 'empresa' : 'empresas'}` : ''}`}>
+                <p className="lab-traer-gris" data-prueba="listado-suma">Las pestañas de abajo suman {desglose.grupos.map((g) => num(g.n)).join(' + ')} = {num(desglose.total)}: cada fila cae en un solo grupo.</p>
+                <p className="lab-traer-gris">Se {desglose.crear === 1 ? 'crea 1 ficha' : `crean ${num(desglose.crear)} fichas`} y se {desglose.completar === 1 ? 'completa 1' : `completan ${num(desglose.completar)}`}. Nadie recibe usuario, acceso, correo ni curso. Se puede deshacer.</p>
+                {(sinContrato !== null || sinAfiliacion !== null) && (
+                  <p className="lab-traer-gris" data-prueba="listado-notas">
+                    De esas filas{sinContrato !== null ? `, ${num(sinContrato)} no traen contrato` : ''}{sinAfiliacion !== null ? `${sinContrato !== null ? ' y ' : ', '}${num(sinAfiliacion)} no traen número de afiliación` : ''}.
+                    {' '}El listado no dice quién es autónomo: las que no traen ni contrato ni afiliación se apartan hasta que elijas.
+                  </p>
+                )}
+              </Tarjeta>
+            </div>
+
+            {(porDecidirIds.length > 0 || traerlasIds.length > 0 || resumen.centros_sin_casar.length > 0 || resumen.ya_no_vienen.length > 0) && (
+              <div className="lab-traer-dos">
+                {(porDecidirIds.length > 0 || traerlasIds.length > 0) && (
+                  <div data-prueba="listado-por-decidir">
+                    <Tarjeta tono="duda"
+                      titulo={`Sin contrato ni afiliación: ${num(porDecidirIds.length + traerlasIds.length)}. ¿Los traemos?`}
+                      apoyo="Pueden ser autónomos, administradores u otras personas que no son trabajadores. No se traen salvo que lo elijas. Para saberlo, saca el listado otra vez en Cegid con «Autónomos» en «Excluir autónomos» y súbelo: quien no salga ahí es autónomo.">
+                      <div className="lab-traer-fila">
+                        {porDecidirIds.length > 0 && <Boton onClick={() => decidir(porDecidirIds, true)} disabled={!!ocupado} data-prueba="listado-traer-todas-sin">{porDecidirIds.length === 1 ? 'Traerla como ficha' : `Traer las ${num(porDecidirIds.length)} como fichas`}</Boton>}
+                        {traerlasIds.length > 0 && <Boton onClick={() => decidir(traerlasIds, false)} disabled={!!ocupado} data-prueba="listado-apartar-todas-sin">{traerlasIds.length === 1 ? 'Apartar la que se trae' : `Apartar las ${num(traerlasIds.length)} que se traen`}</Boton>}
+                      </div>
+                      <p className="lab-traer-gris">Ahora: {num(porDecidirIds.length)} {porDecidirIds.length === 1 ? 'apartada' : 'apartadas'} y {num(traerlasIds.length)} que se {traerlasIds.length === 1 ? 'trae' : 'traen'}. También se elige fila a fila en la lista de abajo.</p>
+                    </Tarjeta>
+                  </div>
+                )}
+                {(resumen.centros_sin_casar.length > 0 || resumen.ya_no_vienen.length > 0) && (
+                  <Tarjeta titulo="También hemos visto">
+                    {resumen.centros_sin_casar.length > 0 && (
+                      <div data-prueba="listado-centros">
+                        <p><b>{num(resumen.centros_sin_casar.length)} {resumen.centros_sin_casar.length === 1 ? 'centro sin casar' : 'centros sin casar'}.</b> <span className="lab-traer-gris">Elige su local y se vuelve a mirar. Sin elegir, esas personas entran sin centro.</span></p>
+                        <ul className="lab-traer-centros">
+                          {resumen.centros_sin_casar.map((c) => (
+                            <li key={`${c.company_id}-${c.centro}`}>
+                              <span><b>{c.centro}</b><small>{num(c.filas)} {c.filas === 1 ? 'fila' : 'filas'}</small></span>
+                              {c.company_id ? (
+                                <Selector valor="" aria-label={`Local para ${c.centro}`}
+                                  alCambiar={(loc) => { if (loc && lote) { setError(''); centroDeLote(lote, c.company_id!, c.centro, loc).then(volverAMirar).catch((e: Error) => setError(e.message)) } }}
+                                  opciones={[{ valor: '', texto: 'Elige el local…' }, ...locales.filter((l) => l.empresa === c.company_id).map((l) => ({ valor: l.id, texto: l.nombre }))]} />
+                              ) : <span className="lab-traer-gris">Cuando su empresa esté en Sumied</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                    {resumen.ya_no_vienen.length > 0 && (
+                      <div data-prueba="listado-ya-no-vienen">
+                        <p><b>{num(resumen.ya_no_vienen.length)} {resumen.ya_no_vienen.length === 1 ? 'persona está en Sumied y no viene' : 'personas están en Sumied y no vienen'}.</b> <span className="lab-traer-gris">No se toca a nadie. Si no vienen es porque ya no están de alta en Cegid, o porque falta su fila.</span></p>
+                        <p>{resumen.ya_no_vienen.map((y) => y.nombre).join(' · ')}</p>
+                      </div>
+                    )}
+                  </Tarjeta>
+                )}
+              </div>
             )}
-            {confirmando && (
-              <p className="s-aviso-lista" data-tono="duda" role="alert" data-prueba="listado-confirmar">
-                Se van a crear {num(desglose.crear)} fichas en {num(resumen.empresas.crear)} {resumen.empresas.crear === 1 ? 'empresa' : 'empresas'} y completar {num(desglose.completar)}.{porDecidirIds.length > 0 ? ` Quedan fuera ${num(porDecidirIds.length)} sin contrato ni afiliación.` : ''} Nadie recibe usuario, acceso, correo ni curso. Pulsa otra vez para traer; se puede deshacer.
-              </p>
-            )}
-          </Tarjeta>
 
-          {(porDecidirIds.length > 0 || traerlasIds.length > 0) && (
-            <Tarjeta titulo={`Sin contrato ni afiliación · ${num(porDecidirIds.length + traerlasIds.length)}`} nivel={3} data-prueba="listado-por-decidir"
-              apoyo="Pueden ser autónomos, administradores u otras personas que no son trabajadores. Para no ensuciar el número de trabajadores, no se traen salvo que lo elijas. Para saberlo, saca el listado otra vez en Cegid con «Autónomos» en «Excluir autónomos» y súbelo: quien no salga ahí es autónomo.">
-              <p>
-                {porDecidirIds.length > 0 && <Boton variante="secundario" onClick={() => decidir(porDecidirIds, true)} disabled={!!ocupado} data-prueba="listado-traer-todas-sin">Traer las {num(porDecidirIds.length)} como fichas</Boton>}
-                {' '}
-                {traerlasIds.length > 0 && <Boton variante="secundario" onClick={() => decidir(traerlasIds, false)} disabled={!!ocupado} data-prueba="listado-apartar-todas-sin">Apartar las {num(traerlasIds.length)} que se traen</Boton>}
-              </p>
-              <p className="s-apoyo">Ahora: {num(porDecidirIds.length)} apartadas y {num(traerlasIds.length)} que se traen. También se elige fila a fila en la tabla de abajo.</p>
-            </Tarjeta>
-          )}
-
-          {resumen.centros_sin_casar.length > 0 && (
-            <Tarjeta titulo={`Centros de Cegid sin local en Sumied · ${num(resumen.centros_sin_casar.length)}`} nivel={3}
-              apoyo="Elige el local de cada uno y se vuelve a mirar. Sin elegir, esas personas entran sin centro.">
-              <table className="s-tabla" data-prueba="listado-centros">
-                <thead><tr><th>Centro en Cegid</th><th>Filas</th><th>Local en Sumied</th></tr></thead>
-                <tbody>
-                  {resumen.centros_sin_casar.map((c) => (
-                    <tr key={`${c.company_id}-${c.centro}`}>
-                      <td>{c.centro}</td><td>{num(c.filas)}</td>
-                      <td>
-                        {c.company_id ? (
-                          <Selector valor="" aria-label={`Local para ${c.centro}`}
-                            alCambiar={(loc) => { if (loc && lote) { setError(''); centroDeLote(lote, c.company_id!, c.centro, loc).then(volverAMirar).catch((e: Error) => setError(e.message)) } }}
-                            opciones={[{ valor: '', texto: 'Elige el local…' }, ...locales.filter((l) => l.empresa === c.company_id).map((l) => ({ valor: l.id, texto: l.nombre }))]} />
-                        ) : <span className="s-apoyo">Cuando su empresa esté en Sumied</span>}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </Tarjeta>
-          )}
-
-          {resumen.ya_no_vienen.length > 0 && (
-            <Tarjeta titulo={`Están en Sumied y no vienen en el listado · ${num(resumen.ya_no_vienen.length)}`} nivel={3}
-              apoyo="No se toca a nadie: es solo para que lo sepas. Si no vienen es porque ya no están de alta en Cegid, o porque falta su fila.">
-              <p data-prueba="listado-ya-no-vienen">{resumen.ya_no_vienen.map((y) => y.nombre).join(' · ')}</p>
-            </Tarjeta>
-          )}
-
-          <Tarjeta titulo={`Todas las filas · ${num(vistas.length)}${vistas.length !== ensayadas.length ? ` de ${num(ensayadas.length)}` : ''}`} nivel={3}>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
-              <Selector valor={estadoFiltro} alCambiar={(v) => { setEstadoFiltro(v as typeof estadoFiltro); setTope(500) }} aria-label="Filtrar por estado" data-prueba="listado-filtro-estado"
-                opciones={[{ valor: 'todos', texto: 'Todas' }, ...desglose.grupos.map((g) => ({ valor: g.estado, texto: `${g.texto} (${num(g.n)})` })), { valor: 'con_aviso', texto: 'Con algún aviso' }]} />
-              <input className="s-control" type="search" placeholder="Empresa, código o nombre" value={buscar} aria-label="Buscar en las filas"
+            <PestanasEstado etiqueta="Qué pasa con cada fila" actual={estadoFiltro === 'con_aviso' ? 'todos' : estadoFiltro}
+              alCambiar={(id) => { setEstadoFiltro(id as typeof estadoFiltro); setTope(500) }}
+              pestanas={[{ id: 'todos', etiqueta: 'Todas', n: desglose.total }, ...desglose.grupos.map((g) => ({ id: g.estado, etiqueta: g.texto.charAt(0).toUpperCase() + g.texto.slice(1), n: g.n }))]} />
+            <div className="lab-traer-fila">
+              <input className="s-control lab-traer-buscar" type="search" placeholder="Buscar persona, empresa o código" value={buscar} aria-label="Buscar en las filas"
                 onChange={(e) => { setBuscar(e.target.value); setTope(500) }} data-prueba="listado-buscar" />
+              <Boton aria-pressed={estadoFiltro === 'con_aviso'} data-prueba="listado-filtro-aviso"
+                onClick={() => { setEstadoFiltro(estadoFiltro === 'con_aviso' ? 'todos' : 'con_aviso'); setTope(500) }}>Con algún aviso</Boton>
+              <span className="lab-traer-gris">{vistas.length === ensayadas.length ? `Las ${num(ensayadas.length)} filas` : `${num(vistas.length)} de ${num(ensayadas.length)} filas`}</span>
             </div>
-            <div style={{ overflowX: 'auto' }}>
-              <table className="s-tabla" data-prueba="listado-filas">
-                <thead><tr><th>Fila</th><th>Empresa</th><th>Código</th><th>Trabajador</th><th>Qué pasa</th><th>Avisos</th></tr></thead>
-                <tbody>
-                  {vistas.slice(0, tope).map((f) => {
-                    const q = quien(f.fila_n)
-                    const e = f.accion ? ESTADO[f.accion] : null
-                    return (
-                      <tr key={f.id} data-prueba="listado-fila" data-estado={f.accion ?? ''}>
-                        <td className="s-num">{f.fila_n}</td><td>{q.empresa}</td><td>{q.codigo}</td><td>{q.persona}</td>
-                        <td>{sinCyA.has(f.fila_n) && f.accion === 'ignorar' && estaPorDecidir(f, sinCyA)
-                          ? <><Chip tono="duda">Por decidir</Chip> <Boton variante="secundario" onClick={() => decidir([f.id], true)} disabled={!!ocupado} data-prueba="listado-fila-traer">Traer</Boton></>
-                          : e && <Chip tono={e.tono}>{e.texto}</Chip>}
-                          {sinCyA.has(f.fila_n) && f.accion !== 'ignorar' && f.accion !== 'espera_empresa' && <Boton variante="secundario" onClick={() => decidir([f.id], false)} disabled={!!ocupado} data-prueba="listado-fila-apartar">Apartar</Boton>}{f.diferencias > 0 && <span className="s-apoyo"> · {f.diferencias} {f.diferencias === 1 ? 'diferencia' : 'diferencias'} con Sumied</span>}</td>
-                        <td>{f.mensajes.join(' ')}</td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {vistas.length > tope && <p><Boton variante="secundario" onClick={() => setTope((t) => t + 500)}>Mostrar las siguientes 500 ({num(vistas.length - tope)} más)</Boton></p>}
-          </Tarjeta>
-          <p><Boton variante="secundario" onClick={() => setPaso('columnas')}>Volver a las columnas</Boton></p>
-        </>
-      )}
+            <Tarjeta compacta>
+              <div className="lab-traer-rollo">
+                <table className="s-tabla" data-prueba="listado-filas">
+                  <thead><tr><th scope="col">Trabajador</th><th scope="col" className="lab-traer-ancho">Empresa</th><th scope="col" className="lab-traer-ancho">Fila y código</th><th scope="col">Qué pasa</th></tr></thead>
+                  <tbody>
+                    {vistas.slice(0, tope).map((f) => {
+                      const q = quien(f.fila_n)
+                      const e = f.accion ? ESTADO[f.accion] : null
+                      const empresa = q.nombreEmpresa || q.empresa
+                      return (
+                        <tr key={f.id} data-prueba="listado-fila" data-estado={f.accion ?? ''}>
+                          <td><b>{q.persona}</b><small className="lab-traer-estrecho">{empresa} · fila {f.fila_n}{q.codigo ? ` · ${q.codigo}` : ''}</small></td>
+                          <td className="lab-traer-ancho">{empresa}{q.nombreEmpresa && q.empresa ? <span className="lab-traer-gris"> · {q.empresa}</span> : null}</td>
+                          <td className="lab-traer-ancho lab-traer-gris">{f.fila_n}{q.codigo ? ` · ${q.codigo}` : ''}</td>
+                          <td>
+                            <div className="lab-traer-fila">
+                              {estaPorDecidir(f, sinCyA)
+                                ? <><Chip tono="falta">Por decidir</Chip><Boton onClick={() => decidir([f.id], true)} disabled={!!ocupado} data-prueba="listado-fila-traer">Traer</Boton></>
+                                : e && <Chip tono={e.tono}>{e.texto}</Chip>}
+                              {sinCyA.has(f.fila_n) && f.accion !== 'ignorar' && f.accion !== 'espera_empresa' && <Boton onClick={() => decidir([f.id], false)} disabled={!!ocupado} data-prueba="listado-fila-apartar">Apartar</Boton>}
+                              {f.diferencias > 0 && <span className="lab-traer-gris">{f.diferencias} {f.diferencias === 1 ? 'diferencia' : 'diferencias'} con Sumied</span>}
+                            </div>
+                            {f.mensajes.length > 0 && <small className="lab-traer-gris">{f.mensajes.join(' ')}</small>}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Tarjeta>
+            {vistas.length > tope && <div><Boton onClick={() => setTope((t) => t + 500)}>Mostrar las siguientes 500 ({num(vistas.length - tope)} más)</Boton></div>}
+            {confirmando && (
+              <Dialogo titulo="¿Traemos estas fichas?" alCerrar={() => setConfirmando(false)}
+                acciones={(
+                  <>
+                    <Boton onClick={() => setConfirmando(false)}>Cancelar</Boton>
+                    <Boton variante="principal" onClick={traer} disabled={!!ocupado} data-prueba="listado-traer-si">{`Sí, traer: ${textoDeTraer(desglose)}`}</Boton>
+                  </>
+                )}>
+                <p data-prueba="listado-confirmar">
+                  Se van a crear {num(desglose.crear)} fichas en {num(resumen.empresas.crear)} {resumen.empresas.crear === 1 ? 'empresa' : 'empresas'} y completar {num(desglose.completar)}.{porDecidirIds.length > 0 ? ` Quedan fuera ${num(porDecidirIds.length)} sin contrato ni afiliación.` : ''}
+                </p>
+              </Dialogo>
+            )}
+          </>
+        )}
 
-      {paso === 'hecho' && traidas && (
-        <Tarjeta titulo="Traído" nivel={3} data-prueba="listado-hecho"
-          accion={<Boton variante="secundario" onClick={deshacer} disabled={!!ocupado} data-prueba="listado-deshacer">Deshacer</Boton>}>
-          <p className="s-aviso-lista" data-tono="seguro" role="status" data-prueba="listado-traidas">{textoDeTraidas(traidas)}</p>
-          <p className="s-apoyo">Las fichas salen en Todas las empresas y en el Equipo de cada empresa. Nadie tiene usuario, acceso, correo ni curso.</p>
-        </Tarjeta>
-      )}
+        {paso === 'hecho' && traidas && (
+          <div data-prueba="listado-hecho">
+            <Tarjeta titulo="Ya está en Sumied">
+              <div data-prueba="listado-traidas"><AvisoHecho tono="ok">{textoDeTraidas(traidas)}</AvisoHecho></div>
+              <div className="lab-traer-tres">
+                {traidas.esperan > 0 && (
+                  <div>
+                    <b>{num(traidas.esperan)} {traidas.esperan === 1 ? 'fila espera' : 'filas esperan'}</b>
+                    <span className="lab-traer-gris">Su empresa aún no está en Sumied. Cuando esté, sube otra vez este listado y entran.</span>
+                    {asesoria && <Link className="s-boton s-boton-secundario" to={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'empresas' })}>Ver las empresas</Link>}
+                  </div>
+                )}
+                {traidas.dudas > 0 && (
+                  <div>
+                    <b>{num(traidas.dudas)} con dudas</b>
+                    <span className="lab-traer-gris">No se han traído. Mira qué pasa con cada una.</span>
+                    <Boton onClick={() => { setEstadoFiltro('duda'); setPaso('revisar'); void volverAMirar() }}>Verlas</Boton>
+                  </div>
+                )}
+                <div>
+                  <b>¿No era esto?</b>
+                  <span className="lab-traer-gris">Se quita lo que acaba de entrar y todo queda como estaba. Las fichas salen en los Trabajadores de cada empresa; nadie tiene usuario, acceso, correo ni curso.</span>
+                  <Boton onClick={deshacer} disabled={!!ocupado} data-prueba="listado-deshacer">Deshacer</Boton>
+                </div>
+              </div>
+            </Tarjeta>
+          </div>
+        )}
 
-      {deshecho && (
-        <Tarjeta titulo="Deshecho" nivel={3} data-prueba="listado-deshecho">
-          <p className="s-aviso-lista" data-tono={deshecho.sin_deshacer.length ? 'duda' : 'seguro'} role="status">
-            Quitadas {num(deshecho.borradas)} {deshecho.borradas === 1 ? 'ficha' : 'fichas'}; devueltos {num(deshecho.devueltos)} {deshecho.devueltos === 1 ? 'dato' : 'datos'} a como estaban.
-            {deshecho.sin_deshacer.length > 0 && ` No se ha podido deshacer ${num(deshecho.sin_deshacer.length)}: ${deshecho.sin_deshacer.map((s) => `${s.nombre ?? 'una ficha'} (${s.porque})`).join(' · ')}.`}
-          </p>
-        </Tarjeta>
-      )}
+        {deshecho && (
+          <div data-prueba="listado-deshecho">
+            <Tarjeta titulo="Deshecho">
+              <p className="s-aviso-lista" data-tono={deshecho.sin_deshacer.length ? 'duda' : 'seguro'} role="status">
+                Quitadas {num(deshecho.borradas)} {deshecho.borradas === 1 ? 'ficha' : 'fichas'}; devueltos {num(deshecho.devueltos)} {deshecho.devueltos === 1 ? 'dato' : 'datos'} a como estaban.
+                {deshecho.sin_deshacer.length > 0 && ` No se ha podido deshacer ${num(deshecho.sin_deshacer.length)}: ${deshecho.sin_deshacer.map((s) => `${s.nombre ?? 'una ficha'} (${s.porque})`).join(' · ')}.`}
+              </p>
+              <div><Boton onClick={() => { setPaso('subir'); setLeido(null); setDeshecho(null) }}>Subir otro listado</Boton></div>
+            </Tarjeta>
+          </div>
+        )}
+      </div>
+      {principal && <BotonPulgar>{principal}</BotonPulgar>}
     </div>
   )
 }

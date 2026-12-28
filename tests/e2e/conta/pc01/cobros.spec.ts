@@ -48,6 +48,7 @@
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/pc01'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -197,7 +198,7 @@ test('Cobros: cifras, sin mandato, pestañas; cobrar por remesa (el que no tiene
   const llamadas = await simular(page)
   await page.goto('/conta/ventas/cobros')
   await expect(page.getByRole('heading', { level: 1, name: 'Cobros' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Ventas', 'Cobros'])
+  await estasEn(page, 'facturas', 'finanzasCobros')
 
   // Las cifras: por cobrar (todas las que quedan), vencido, la próxima remesa (3 recibos) y lo cobrado en el mes.
   const cifras = page.locator('.pg-cifras')

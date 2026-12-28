@@ -8,7 +8,7 @@
 //     países, sin código;
 //   · lo que falta se dice («Falta»), nunca se inventa ni se esconde.
 
-import type { Catalogado, Concepto, Ficha } from './fichaService'
+import type { Catalogado, Ficha } from './fichaService'
 
 const EUROS = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' })
 const PCT = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -68,7 +68,6 @@ export function fraseResumen(f: Ficha): string {
   return partes.join(' · ')
 }
 
-export const DE_DONDE: Record<Concepto['origen'], string> = { convenio: 'Convenio', pactado: 'Pactado con la persona' }
 
 /** Lo que dice la tarjeta del mínimo del convenio. Sin categoría, que no se puede calcular y por qué (Julio, 02/11). */
 export function frasesMinimo(s: NonNullable<Ficha['salario']>): { tono: 'seguro' | 'duda' | 'falta'; titulo: string; texto: string } {

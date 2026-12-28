@@ -1,0 +1,3 @@
+# ALT1c (base) · Laboral · datos de Cegid en el alta. Desde la rama, solo en ROLLBACK. La prueba pasa también con la migración ya puesta.
+supabase/migrations/20261227T1600_f8k2xg_alt1c_datos_de_cegid.sql
+supabase/staging/sql/20261227_alt1c_datos_de_cegid_prueba.sql

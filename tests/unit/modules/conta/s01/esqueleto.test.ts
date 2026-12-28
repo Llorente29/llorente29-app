@@ -193,10 +193,10 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
     expect([liq.solo, liq.bloque]).toEqual([undefined, undefined])
     // LS1 (28/10): lo de Folvy › Personal que vale para cualquier empresa, y lo que llega después.
     expect(PRODUCTOS.find((p) => p.id === 'laboral')!.pestanas.map((t) => t.etiqueta)).toEqual([
-      'Todas las empresas', 'Equipo', 'Ahora mismo', 'Para revisar',
+      'Todas las empresas', 'Vencimientos', 'Equipo', 'Dar de alta', 'Ahora mismo', 'Para revisar',
       'Control horario', 'Registro de jornada', 'Bolsa de horas', 'Recordatorios de fichaje', 'Fichar en una tablet',
       'Cuadrante', 'Turnos tipo', 'Disponibilidad', 'Turnos abiertos', 'Cambios de turno', 'Horas y contrato',
-      'Vacaciones y ausencias', 'Formación', 'Nóminas de la gestoría', 'Centros de trabajo', 'Portal del empleado', 'Importar historial',
+      'Vacaciones y ausencias', 'Formación', 'Nóminas de la gestoría', 'Centros de trabajo', 'Portal del empleado', 'Convenios', 'Importar historial',
       'Contrato y convenio', 'Nóminas calculadas por Sumied', 'Seguros sociales', 'SEPE',
     ])
   })

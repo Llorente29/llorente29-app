@@ -5,6 +5,7 @@
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import type { FilaAutonomo, Marca, ResultadoAnadir } from '@/modules/conta/despacho/semaforo'
+import type { FichaImpuestos } from '@/modules/conta/despacho/porConfirmar'
 import type { Item, Lote } from '@/modules/conta/despacho/altaBloque'
 
 async function leer<T>(p: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T> {
@@ -38,14 +39,34 @@ export const leerHistorial = (cuenta: string, codigo: string) => leer<Anterior[]
   'No se ha podido leer el historial de marcas')
 
 /** Las empresas del despacho con código: cuántas hay y cuáles ya están en Sumied (tienen company_id). */
-export async function leerEmpresasConCodigo(cuenta: string): Promise<{ codigos: number; enSumied: string[]; sinServicios: string[] }> {
+export async function leerEmpresasConCodigo(cuenta: string): Promise<{ codigos: number; enSumied: string[]; sinServicios: string[]; empresaDeCodigo: Record<string, string> }> {
   const f = await leerTodo<{ codigo: string | null; company_id: string | null; obligaciones?: string | null; facturacion?: string | null }>(
     (d, h) => tabla('conta_despacho_empresa').select('codigo, company_id, obligaciones:erp10->>obligaciones, facturacion:erp10->>facturacion').eq('account_id', cuenta).order('id').range(d, h), 'No se ha podido leer la lista del despacho')
   const conCodigo = f.filter((x) => x.codigo && String(x.codigo).trim() !== '')
   return {
+    empresaDeCodigo: Object.fromEntries(conCodigo.filter((x) => x.company_id).map((x) => [String(x.codigo).replace(/^0+/, ''), x.company_id as string])),
     codigos: conCodigo.length, enSumied: conCodigo.filter((x) => x.company_id).map((x) => String(x.codigo).replace(/^0+/, '')),
     sinServicios: conCodigo.filter((x) => x.obligaciones === 'false' && x.facturacion === 'false').map((x) => String(x.codigo).replace(/^0+/, '')),
   }
+}
+
+/** AUT3 · Lo que dice de sus impuestos la ficha de cada empresa de la cuenta (solo lee). El recargo puede estar en la empresa o en una actividad. */
+export async function leerFichasImpuestos(cuenta: string): Promise<FichaImpuestos[]> {
+  type E = { id: string; tax_id: string | null; is_active: boolean | null }
+  type P = { company_id: string; tax_regime: string | null; tax_forms: string[] | null; vat_cash_basis: boolean | null; vat_prorata: boolean | null; vat_surcharge: boolean | null }
+  const que = 'No se han podido leer los impuestos de las fichas'
+  const [empresas, perfiles, actividades] = await Promise.all([
+    leerTodo<E>((d, h) => tabla('company').select('id, tax_id, is_active').eq('account_id', cuenta).order('id').range(d, h), que),
+    leerTodo<P>((d, h) => tabla('company_tax_profile').select('company_id, tax_regime, tax_forms, vat_cash_basis, vat_prorata, vat_surcharge').eq('account_id', cuenta).order('company_id').range(d, h), que),
+    leerTodo<{ company_id: string }>((d, h) => tabla('company_activity').select('company_id').eq('account_id', cuenta).eq('vat_regime', 'recargo_equivalencia').order('id').range(d, h), que),
+  ])
+  const deEmpresa = new Map(perfiles.map((p) => [p.company_id, p]))
+  const conRecargo = new Set(actividades.map((x) => x.company_id))
+  return empresas.map((e) => {
+    const p = deEmpresa.get(e.id)
+    return { id: e.id, nif: e.tax_id, activa: e.is_active !== false, regimen: p?.tax_regime ?? null, modelos: p?.tax_forms ?? [],
+      caja: p?.vat_cash_basis === true, prorrata: p?.vat_prorata === true, recargo: p?.vat_surcharge === true || conRecargo.has(e.id) }
+  })
 }
 
 export async function leerNombres(cuenta: string): Promise<Record<string, string>> {

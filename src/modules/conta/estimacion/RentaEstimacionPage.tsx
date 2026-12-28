@@ -74,7 +74,7 @@ export default function RentaEstimacionPage() {
   }
 
   return (
-    <div className="au" data-prueba="renta-libros">
+    <div className="au" data-llena="si" data-prueba="renta-libros">
       <section className="au-ventana" aria-label="Rendimiento para la Renta">
         <header className="au-cab au-libro-cab">
           <h1>Rendimiento para la Renta</h1>

@@ -22,6 +22,8 @@ import { GAMAS } from '@/modules/conta/cinta360/colores'
 import { useMarcoDeLaCinta } from '@/modules/conta/cinta360/useMarcoDeLaCinta'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { destinoDelClic } from '@/modules/conta/diseno/plantillas/avisoSalir'
+import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { colorDeEmpresa } from '@/modules/conta/marco/colorEmpresa'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
@@ -34,11 +36,12 @@ import { useParaHoy } from '@/modules/conta/crm/hoy/useParaHoy'
 import { useCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
 import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
-import { HOY, INICIO, MEDIDAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type TipoTarjeta } from './datosMenu'
-import { areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta, type Cuentas } from './modeloMenu'
+import { HOY, INICIO, MEDIDAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type SinHacer, type TipoTarjeta } from './datosMenu'
+import { apartadosDe, areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta, type Cuentas } from './modeloMenu'
 import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import { usePorRevisar } from './usePorRevisar'
+import { useTeclasDelMenu } from './useTeclasDelMenu'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { NexoDelCliente } from '@/modules/conta/cinta360/NexoDelCliente'
 import '@/modules/conta/cinta360/cinta360.css'
@@ -81,7 +84,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const [buscando, setBuscando] = useState(false)
   const [aviso, setAviso] = useState('')
   // El panel y el cajón se abren EN una pantalla: al ir a otra, se cierran solos.
-  const [panel, setPanel] = useState<{ id: string; en: string } | null>(null)
+  const [panel, setPanel] = useState<{ id: string; en: string; apartado?: string } | null>(null)
   const [cajonEn, setCajonEn] = useState<string | null>(null)
   const panelId = panel?.en === key ? panel.id : null
   const cajon = cajonEn === key
@@ -121,6 +124,9 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     return favoritas.flatMap((id) => { const x = todas.get(id); return x ? [x] : [] })
   }, [areas, favoritas])
   const lasDelPanel = panelId ? areas.find((a) => a.id === panelId) ?? null : null
+  // Un área partida en apartados se abre por el de la pantalla que se mira.
+  const apartados = lasDelPanel ? apartadosDe(lasDelPanel) : []
+  const apartado = panel?.apartado ?? (lasDelPanel && area?.id === lasDelPanel.id ? sitio.tarjeta?.apartado : undefined) ?? apartados[0]
   const buscarOpciones = useCallback((q: string) => buscarEnElMenu(q, areas, rutaConta, arriba), [areas, arriba])
 
   // La pantalla del menú que se mira se queda en las abiertas, con la empresa y la dirección por la que se va.
@@ -186,6 +192,14 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [algoAbierto, cerrar])
+  // Con algo sin guardar, avisoSalir.ts para el clic en el enlace antes de que llegue aquí: el desplegable se cierra igual, que si
+  // no tapa la pregunta. Después del clic, no durante: quitar el enlace a medias dejaría la navegación en manos del navegador.
+  useEffect(() => {
+    if (!algoAbierto) return
+    const alClic = (e: globalThis.MouseEvent) => { if (destinoDelClic(e)) window.setTimeout(() => { setPanel(null); setCajonEn(null) }) }
+    window.addEventListener('click', alClic, true)
+    return () => window.removeEventListener('click', alClic, true)
+  }, [algoAbierto])
 
   // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
   useEffect(() => {
@@ -196,6 +210,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [entera])
+
+  useTeclasDelMenu({ pathname, apagadas: entera || buscando, buscar: abrirBuscador })
 
   // Lo que ha pasado se dice en pantalla y se va solo.
   useEffect(() => {
@@ -214,8 +230,10 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }
 
   const irAPestana = (a: Abierta) => {
-    if (a.empresa && a.empresa !== activa?.id && empresas.some((e) => e.id === a.empresa)) elegir(a.empresa)
-    navegar(a.url, { state: desde(a.pantalla) })
+    irse(() => {
+      if (a.empresa && a.empresa !== activa?.id && empresas.some((e) => e.id === a.empresa)) elegir(a.empresa)
+      navegar(a.url, { state: desde(a.pantalla) })
+    })
   }
   // La que se mira no se repite aquí: ya la dice la fila de sus vecinas (Julio, 26/12: «¿recordatorio en 3 sitios a la vez?»).
   const caben = useCuantasCaben()
@@ -237,10 +255,11 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const deArea = (a: Area) => (
     <Boton key={a.id} cuantas={cuentaDelArea(a, cuentas)} icono={a.icono} nombre={a.nombre} actual={area?.id === a.id} abierto={panelId === a.id} id={a.id} alPulsar={(b) => abrirPanel(a.id, b)} />
   )
-  const fila = (p: Pantalla, tipo: TipoTarjeta) => (
-    <Fila key={p.id} cuantas={cuentaDe(p, cuentas)} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
+  const fila = (p: Pantalla, tipo: TipoTarjeta, corta = false) => (
+    <Fila key={p.id} corta={corta} cuantas={cuentaDe(p, cuentas)} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
   )
-  const ficha = <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
+  // El logo de la empresa, si lo ha puesto en «Tu empresa»; si no, sus letras con su color.
+  const ficha = ctx.logoEmpresa ? <img className="m-ficha" src={ctx.logoEmpresa} alt="" /> : <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
   const hermanas = sitio.tarjeta && !sitio.tarjeta.pestanasPropias ? sitio.tarjeta.pantallas : []
   const estilo = {
     '--c360-marca': marca, '--m-menu': `${MEDIDAS.menu}px`, '--m-menu-tableta': `${MEDIDAS.menuTableta}px`, '--m-panel': `${MEDIDAS.panel}px`, '--m-columna': `${MEDIDAS.columna}px`,
@@ -271,9 +290,23 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
               </span>
               <button type="button" className="m-suave" onClick={cerrar}><X size={16} aria-hidden="true" />{TEXTOS.cerrar}</button>
             </div>
+            {lasDelPanel && panel && apartados.length > 0 && (
+              <div className="m-apartados" role="group" aria-label={`Apartados de ${lasDelPanel.nombre}`}>
+                {apartados.map((x) => (
+                  <button key={x} type="button" aria-pressed={x === apartado} onClick={() => setPanel({ ...panel, apartado: x })}>
+                    {x}<Cuantas n={cuentaDelArea({ ...lasDelPanel, tarjetas: lasDelPanel.tarjetas.filter((t) => t.apartado === x) }, cuentas)} />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="m-tarjetas">
               {lasDelPanel
-                ? lasDelPanel.tarjetas.map((t) => <Tarjeta key={t.titulo} titulo={t.titulo} tipo={t.tipo}>{t.pantallas.map((p) => fila(p, t.tipo))}</Tarjeta>)
+                ? lasDelPanel.tarjetas.filter((t) => t.apartado === undefined || t.apartado === apartado).map((t) => (
+                  <Tarjeta key={t.titulo} titulo={t.titulo} tipo={t.tipo}>
+                    {t.pantallas.map((p) => fila(p, t.tipo, true))}
+                    {t.sinHacer?.map((x) => <FilaSinHacer key={x.ruta} que={x} actual={camino === x.ruta} alIr={() => { setPanel(null); setCajonEn(null) }} />)}
+                  </Tarjeta>
+                ))
                 : areas.map((a) => {
                   const suyas = favoritasQueSalen.filter((x) => x.area.id === a.id)
                   return suyas.length > 0 && <Tarjeta key={a.id} titulo={a.nombre} tipo="configurar">{suyas.map((x) => fila(x.pantalla, x.tarjeta.tipo))}</Tarjeta>
@@ -283,6 +316,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             {!lasDelPanel && recientes.length > 0 && (
               <div className="m-tarjetas"><Tarjeta titulo={TEXTOS.recientes} tipo="consultar"><ListaRecientes de={activa?.id} lista={recientes} alIr={irAPestana} alFijar={movil ? undefined : fijar} /></Tarjeta></div>
             )}
+            {lasDelPanel?.tarjetas.some((t) => t.sinHacer?.length) && <p className="m-en-gris">{TEXTOS.enGris}</p>}
             {lasDelPanel && <Faltan nombres={faltanEn(lasDelPanel, ctx)} />}
           </nav>
         )}
@@ -341,7 +375,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
                 {area.nombre}<ChevronDown size={15} aria-hidden="true" />
               </button>
               {hermanas.length > 1 && hermanas.map((p) => (
-                <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined}>{nombreEntero(p)}</Link>
+                <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined}>{p.corto ?? nombreEntero(p)}</Link>
               ))}
               {sitio.exacta && pantalla && (
                 <button type="button" className="m-fijar" aria-pressed={favoritas.includes(pantalla.id)}
@@ -393,12 +427,25 @@ function Tarjeta({ titulo, tipo, children }: { titulo: string; tipo: TipoTarjeta
   return <section className="m-tarjeta" aria-label={titulo} style={{ '--m-tinta': TIPOS_DE_TARJETA[tipo].tinta } as CSSProperties}><h3>{titulo}</h3>{children}</section>
 }
 
-function Fila({ cuantas, pantalla: p, tipo, actual, favorita, marcar, alIr }: { cuantas: number; pantalla: Pantalla; tipo: TipoTarjeta; actual: boolean; favorita: boolean; marcar: () => void; alIr: () => void }) {
+/** Una función que aún no está: en gris, y lleva a su «Todavía no». */
+function FilaSinHacer({ que, actual, alIr }: { que: SinHacer; actual: boolean; alIr: () => void }) {
+  return (
+    <div className="m-fila" data-falta data-actual={actual || undefined}>
+      <Link to={rutaConta(que.ruta)} title={TEXTOS.todaviaNo} aria-current={actual ? 'page' : undefined} data-prueba={`menu-falta-${que.ruta.split('/').pop()}`} onClick={alIr}>
+        <span className="m-fila-icono" aria-hidden="true" /><span>{que.nombre}</span><span className="m-oculto">, {TEXTOS.todaviaNo}</span>
+      </Link>
+    </div>
+  )
+}
+
+function Fila({ corta, cuantas, pantalla: p, tipo, actual, favorita, marcar, alIr }: { corta: boolean; cuantas: number; pantalla: Pantalla; tipo: TipoTarjeta; actual: boolean; favorita: boolean; marcar: () => void; alIr: () => void }) {
   const { tinta, fondo } = TIPOS_DE_TARJETA[tipo]
+  const seLlama = (corta && p.corto) || p.nombre
+  const entero = p.numero ? `${p.numero} · ${seLlama}` : seLlama
   return (
     <div className="m-fila" data-actual={actual || undefined} style={{ '--m-tinta': tinta, '--m-fondo': fondo } as CSSProperties}>
-      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={cuantas ? `${nombreEntero(p)}, ${cuantas.toLocaleString('es-ES')} ${TEXTOS.pendientes}` : nombreEntero(p)} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
-        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{p.nombre}</span><Cuantas n={cuantas} />
+      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={cuantas ? `${entero}, ${cuantas.toLocaleString('es-ES')} ${TEXTOS.pendientes}` : entero} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
+        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{seLlama}</span><Cuantas n={cuantas} />
       </Link>
       {p.formas?.map((f) => <Link key={f.nombre} className="m-forma" to={rutaConta(f.ruta)} aria-label={`${p.nombre}, ${f.nombre}`} onClick={alIr}>{f.nombre}</Link>)}
       <button type="button" className="m-estrella" aria-pressed={favorita} aria-label={`${favorita ? TEXTOS.quitar : TEXTOS.anadir}: ${p.nombre}`} onClick={marcar}><Star size={16} aria-hidden="true" /></button>

@@ -146,7 +146,7 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
 
   // WhatsApp y correo llevan a la Bandeja: no fingen un envío.
   await escribir.getByRole('tab', { name: 'WhatsApp' }).click()
-  await expect(escribir).toContainText('se envían desde Conversaciones')
+  await expect(escribir).toContainText('No tiene teléfono apuntado, ni él ni sus personas de contacto')
   await escribir.getByRole('tab', { name: 'Nota' }).click()
 
   const texto = `Nota de prueba e2e ${info.project.name} ${Date.now()}`

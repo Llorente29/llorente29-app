@@ -85,7 +85,7 @@ export default function TrabajadoresPage() {
   const tot = lineas.reduce((s, p) => ({ gasto: s.gasto + suma(p), ret: s.ret + p.cuotaIrpf }), { gasto: 0, ret: 0 })
 
   return (
-    <div className="au au-in au-inm" data-prueba="trabajadores">
+    <div className="au au-in au-inm" data-llena="si" data-prueba="trabajadores">
       <header className="au-cab au-in-cab">
         <h1>Trabajadores</h1>
         <span className="au-sepv" />

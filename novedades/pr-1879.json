@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1879-1",
+  "pr": 1879,
+  "fecha": "2026-12-27T18:05:17Z",
+  "producto": "sumied",
+  "apartado": "Hacer una factura",
+  "frase": "al elegir el cliente se ponen solos su retención, su vencimiento, su forma de pago y su recargo de equivalencia.",
+  "ruta": null
+ },
+ {
+  "id": "1879-2",
+  "pr": 1879,
+  "fecha": "2026-12-27T18:05:17Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas",
+  "frase": "vuelven «¿De quién es esta factura?» y el aviso de las que Sumied pasó sola.",
+  "ruta": null
+ },
+ {
+  "id": "1879-3",
+  "pr": 1879,
+  "fecha": "2026-12-27T18:05:17Z",
+  "producto": "sumied",
+  "apartado": "Asientos y facturas emitidas",
+  "frase": "vuelven la ficha completa del asiento, el PDF de los tickets del día y el aviso de lo que ya salió a ERP10.",
+  "ruta": null
+ }
+]

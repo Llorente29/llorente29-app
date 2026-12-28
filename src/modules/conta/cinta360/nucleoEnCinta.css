@@ -15,3 +15,11 @@
   .bxn .kp-con-documento > .kp-con-documento-izq { min-height: 640px; }
   .bxn .kp-con-documento > .kp-con-documento-der { min-height: 420px; }
 }
+
+/* 27/12 · En un portátil el menú ya se lleva 196 px: la ventana se arrima a los lados y a las pestañas, y esos 24 px de
+   ancho y 8 de alto son para los datos y el documento. */
+@media (min-width: 961px) and (max-width: 1500px) {
+  .bxn.k-nucleo { margin: -8px -12px 0; }
+}
+/* La ventana ya llega hasta abajo: el aire del final de las páginas (32 px) sobra y sacaba una barra de desplazamiento. */
+@media (min-width: 961px) { .bxn.k-nucleo { margin-bottom: -32px; } }

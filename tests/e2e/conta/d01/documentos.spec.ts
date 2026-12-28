@@ -28,6 +28,7 @@ import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion, enCarril } fro
 import { rest } from '../api'
 import { semillaD01ANombreDeLaEmpresa } from '../semillaD01'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
+import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/d01'
 const MES = '2026-10'
@@ -203,11 +204,7 @@ test('Cuenta A: N22 con sus filas y su porqué, N23 con el papel y «Validar y s
   // S02: el mes ya no está en la cabecera: es el filtro «Fecha» de la lista, escrito entero («Octubre 2026»).
   await expect(page.getByRole('combobox', { name: 'Mes' })).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Filtros de las facturas' }).getByRole('combobox', { name: 'Fecha' }).locator('option:checked')).toHaveText('Octubre 2026')
-  // La miga acaba en lo que dice el título. S02: la pestaña de estado ya no es
-  // una miga ni un h2: es la pestaña marcada (arriba).
-  const migas = page.getByRole('navigation', { name: 'Estás en' })
-  await expect(migas.getByRole('link', { name: 'Compras y gastos' })).toBeVisible()
-  await expect(migas.locator('[aria-current="page"]')).toHaveText('Facturas recibidas')
+  await estasEn(page, 'facturas', 'recibidas')
   await capturar(page, 'n22-para-mirar-a')
 
   // «Por aclarar»: la que no tiene emisor reconocido. S02: «Decirlo yo» ya no
@@ -239,7 +236,6 @@ test('Cuenta A: N22 con sus filas y su porqué, N23 con el papel y «Validar y s
   await pestana(page, 'Por revisar').click()
   await filaDe(page, 'Mayorista Prueba Alfa').getByRole('button').click()
   await expect(page.getByRole('heading', { level: 1, name: 'Mayorista Prueba Alfa · F-2026-1022' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Estás en' }).locator('[aria-current="page"]')).toHaveText('Mayorista Prueba Alfa F-2026-1022')
   // S02: «Llegó por correo», en la frase de debajo del título (R5 · 7: en
   // palabras normales, nunca «llegó por a mano» ni «por Subida»).
   const frase = page.locator('p.s-frase-pagina')

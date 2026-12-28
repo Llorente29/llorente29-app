@@ -16,20 +16,21 @@
 // cada dirección exista y que no haya dos ids iguales.
 
 import {
-  AlarmClock, Armchair, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Award, BadgeCheck, Banknote, Bell, BellRing, Bike, Blocks,
-  BookMarked, BookOpen, Bot, Boxes, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock,
-  CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser,
-  ClipboardCheck, ClipboardList, Clock, Contact, Copy, CreditCard, DatabaseBackup, DoorOpen, Download, EqualApproximately, Eye,
-  FileBadge, FileClock, FileCode, FileDown, FilePenLine, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter,
-  Folder, FolderMinus, FolderOpen, FolderPlus, Gauge, GitCompare, GraduationCap, Hand, HandCoins, HandHelping, Handshake, Hash, History,
-  Hourglass, House, IdCard, Inbox, KeyRound, Landmark, Layers, LayoutTemplate, ListChecks, ListTodo, ListTree,
-  Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, Network, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
-  PiggyBank, QrCode, Radio, Receipt, ReceiptText, Repeat, Scale, ScanEye, Scissors, SearchCheck, Settings, Settings2, Shield,
-  ShieldCheck, ShoppingBag, Sigma, Signpost, SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tablet, Tags,
-  TrafficCone, Trash2, TreePalm, TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Waypoints, Link
-  as LinkIcono, type LucideIcon,
+  AlarmClock, Armchair, ArrowDownToLine, ArrowUpFromLine, Award, BadgeCheck, Bell, BellRing, Bike, Blocks, BookMarked,
+  BookOpen, Bot, Boxes, Building2, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn,
+  ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser, ClipboardCheck, ClipboardList,
+  Contact, Copy, CreditCard, DatabaseBackup, Download, EqualApproximately, Eye, FileBadge, FileClock, FileCode,
+  FileDown, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter, Folder, FolderMinus, FolderOpen,
+  FolderPlus, Gauge, GitCompare, Hand, HandCoins, HandHelping, Handshake, Hash, House, IdCard, Inbox, KeyRound,
+  Landmark, Layers, LayoutTemplate, ListChecks, ListTodo, ListTree, Lock, Mail, MailCheck, MessageCircle,
+  MessagesSquare, Network, Package, PackageCheck, Palette, Pencil, Percent, PiggyBank, QrCode, Receipt, ReceiptText,
+  Repeat, Scale, ScanEye, Scissors, Settings, Settings2, Shield, ShieldCheck, ShoppingBag, Sigma, Signpost,
+  SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tags, TrafficCone, Trash2,
+  TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Waypoints,
+  Link   as LinkIcono, type LucideIcon,
 } from 'lucide-react'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
+import { TARJETAS_LABORAL } from './menuLaboral'
 import type { Condicion, Interruptor } from '@/modules/conta/mapa/condiciones'
 
 export const MEDIDAS = {
@@ -66,6 +67,8 @@ export const TEXTOS = {
   sinFavoritas: 'Pulsa la estrella de cualquier pantalla y sale aquí.',
   anadir: 'Añadir a favoritas',
   quitar: 'Quitar de favoritas',
+  todaviaNo: 'Todavía no',
+  enGris: 'En gris, lo que aún no está en Sumied.',
   pendientes: 'por mirar',
   nexo: 'Lo que Nexo tiene de esta empresa',
   menuDeAntes: 'Volver al menú de antes',
@@ -99,15 +102,25 @@ export interface Pantalla {
   segun?: true
   /** Con `segun`: la dirección del menú de antes que la hace salir, si no es la suya (la entrada lleva a una vista de otra pantalla). */
   saleCon?: string
+  /** Direcciones de más adentro que no cuelgan de la suya. */
+  dentro?: readonly string[]
   /** La misma pantalla vista de otra forma: enlaces pequeños al lado del nombre. */
   formas?: readonly { nombre: string; ruta: string }[]
   /** Lo que espera en ella: sale un número a su lado, y el área suma los de sus pantallas. */
   cuenta?: readonly Cuenta[]
+  /** Cómo sale en su tarjeta y entre sus vecinas, si ahí sobra parte del nombre («Vacaciones», dentro de «Ausencias»). */
+  corto?: string
 }
+/** Una función que aún no está: sale en gris en su tarjeta y su dirección dice «Todavía no». */
+export interface SinHacer { nombre: string; ruta: string }
 export interface Tarjeta {
   titulo: string
   tipo: TipoTarjeta
   pantallas: readonly Pantalla[]
+  /** Un área con mucho dentro se parte en apartados: el panel los pone en una fila y enseña las tarjetas del elegido. */
+  apartado?: string
+  /** Lo que aún no está, en gris detrás de sus pantallas. */
+  sinHacer?: readonly SinHacer[]
   /** Solo en una cuenta que lleva clientes. */
   soloDespacho?: true
   /** Sus pantallas ya se cambian con las pestañas de la propia pantalla: no salen otra vez arriba. */
@@ -116,7 +129,7 @@ export interface Tarjeta {
   conserva?: readonly string[]
 }
 /** Lo que se sabe contar: lo de la empresa (marco/useCuentasMenu) y las conversaciones del CRM sin contestar. */
-export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm'
+export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm' | 'vencimientos'
 /** Lo que aún no existe, por tipo de empresa: el panel lo dice al pie. */
 export type Faltan = Partial<Record<'siempre' | Condicion, readonly string[]>>
 export interface Area {
@@ -317,11 +330,12 @@ export const AREAS: readonly Area[] = [
       { id: 'verifactu', nombre: 'Verifactu', icono: QrCode, ruta: 'ajustes/verifactu', segun: true },
     ] },
     { titulo: 'Compras', tipo: 'trabajar', pantallas: [
-      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos', cuenta: ['recibidas', 'aclarar'] },
+      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos', solo: 'plan_general', cuenta: ['recibidas', 'aclarar'] },
+      // AUT2 · Un autónomo de libros tiene UNA pantalla de recibidas, la del libro, con la cuenta de lo que falta por guardar.
+      { id: 'estRecibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'estimacion/facturas-recibidas', solo: 'estimacion', cuenta: ['recibidas', 'aclarar'] },
       { id: 'recibidaAMano', nombre: 'Apuntar una recibida', icono: Pencil, ruta: 'documentos/nueva', segun: true },
       { id: 'recepciones', nombre: 'Recepciones del local', icono: PackageCheck, ruta: 'compras', segun: true, cuenta: ['compras'] },
-      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'documentos?ver=por-revisar', segun: true, saleCon: 'compras', cuenta: ['recibidas'] },
-      { id: 'estRecibidas', nombre: 'Facturas recibidas del libro', icono: FileDown, ruta: 'estimacion/facturas-recibidas', solo: 'estimacion' },
+      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'documentos?ver=por-revisar', solo: 'plan_general', segun: true, saleCon: 'compras', cuenta: ['recibidas'] },
       { id: 'estOtrosGastos', nombre: 'Otros gastos', icono: CircleMinus, ruta: 'estimacion/otros-gastos', solo: 'estimacion', segun: true },
       { id: 'repartidores', nombre: 'Repartidores', icono: Bike, ruta: 'compras/repartidores', segun: true },
     ] },
@@ -381,44 +395,8 @@ export const AREAS: readonly Area[] = [
       { id: 'certificadosHacienda', nombre: 'Certificados de Hacienda', icono: BadgeCheck, ruta: 'impuestos/certificados', segun: true },
     ] },
   ] },
-  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: [
-    { titulo: 'Personas', tipo: 'consultar', pantallas: [
-      // LAB3a · En un despacho, la primera: la gente de todos sus clientes (no solo de la empresa abierta).
-      { id: 'laboralTodas', nombre: 'Trabajadores de todos los clientes', icono: UsersRound, ruta: 'laboral/empresas', solo: 'asesoria', segun: true },
-      { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
-      { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true },
-      { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true },
-      { id: 'formacion', nombre: 'Formación', icono: GraduationCap, ruta: 'laboral/formacion', segun: true },
-      { id: 'centros', nombre: 'Centros de trabajo', icono: MapPin, ruta: 'laboral/centros', segun: true },
-      { id: 'portal', nombre: 'Portal del empleado', icono: Smartphone, ruta: 'laboral/portal', segun: true },
-      { id: 'laboralImportar', nombre: 'Importar historial', icono: History, ruta: 'laboral/importar-historial', segun: true },
-    ] },
-    { titulo: 'Fichajes', tipo: 'trabajar', pantallas: [
-      { id: 'ahora', nombre: 'Ahora mismo', icono: Radio, ruta: 'laboral/ahora-mismo', segun: true },
-      { id: 'fichajesPorRevisar', nombre: 'Para revisar', icono: SearchCheck, ruta: 'laboral/para-revisar', segun: true },
-      { id: 'control', nombre: 'Control horario', icono: Clock, ruta: 'laboral/control-horario', segun: true },
-      { id: 'registro', nombre: 'Registro', icono: NotebookPen, ruta: 'laboral/registro-jornada', segun: true },
-      { id: 'bolsa', nombre: 'Bolsa de horas', icono: Hourglass, ruta: 'laboral/bolsa-horas', segun: true },
-      { id: 'recordatorios', nombre: 'Recordatorios de fichaje', icono: AlarmClock, ruta: 'laboral/recordatorios-fichaje', segun: true },
-      { id: 'kiosko', nombre: 'Fichar en una tablet', icono: Tablet, ruta: 'laboral/kiosko', segun: true },
-    ] },
-    { titulo: 'Turnos', tipo: 'trabajar', pantallas: [
-      { id: 'cuadrante', nombre: 'Cuadrante', icono: CalendarRange, ruta: 'laboral/calendario', segun: true },
-      { id: 'cambios', nombre: 'Cambios', icono: ArrowLeftRight, ruta: 'laboral/cambios', segun: true },
-      { id: 'turnosTipo', nombre: 'Turnos tipo', icono: Copy, ruta: 'laboral/plantilla-turnos', segun: true },
-      { id: 'disponibilidad', nombre: 'Disponibilidad', icono: Hand, ruta: 'laboral/disponibilidad', segun: true },
-      { id: 'abiertos', nombre: 'Turnos abiertos', icono: DoorOpen, ruta: 'laboral/turnos-abiertos', segun: true },
-      { id: 'horasContrato', nombre: 'Horas y contrato', icono: FileClock, ruta: 'laboral/plantilla', segun: true },
-    ] },
-    { titulo: 'Gestoría', tipo: 'configurar', pantallas: [
-      { id: 'contrato', nombre: 'Contrato y convenio', icono: FilePenLine, ruta: 'laboral/llega/contrato', segun: true },
-      { id: 'calcular', nombre: 'Nóminas calculadas', icono: Calculator, ruta: 'laboral/llega/nominasSumied', segun: true },
-      { id: 'liquidacion', nombre: 'Seguros sociales', icono: Shield, ruta: 'laboral/llega/seguros', segun: true },
-      { id: 'sepe', nombre: 'SEPE', icono: Building, ruta: 'laboral/llega/sepe', segun: true },
-    ] },
-  ], faltan: {
-    siempre: ['Incidencias', 'Afiliación'],
-  } },
+  // Lo de Laboral, por apartados y con lo que falta en su sitio, está en menuLaboral.ts. Se pinta como las demás áreas.
+  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: TARJETAS_LABORAL },
   { id: 'documentos', nombre: 'Documentos', icono: Folder, de: 'empresa', tarjetas: [
     { titulo: 'Lo que llega', tipo: 'trabajar', pantallas: [
       { id: 'documentos', nombre: 'Documentos', icono: FolderOpen, ruta: 'inicio/documentos' },

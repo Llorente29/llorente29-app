@@ -10,6 +10,8 @@
 // 26/12 · Primero se pregunta de una vez en cuáles espera algo (hoyEmpresasService), y solo esas se leen. De cuatro en cuatro
 // empresas, como Hoy. Una parte que falla en una empresa queda en null y la pantalla lo dice.
 
+import { esEstimacion } from '@/modules/conta/estimacion/regimen'
+import { leerRegimen } from '@/modules/conta/services/estimacionService'
 import { ventanaParaRevisar } from '@/modules/conta/documentos/documentos'
 import { leerParaValidar, validarEnBloque } from '@/modules/conta/documentos/paraValidarService'
 import { leerDocumentos, leerExtrasFacturas } from '@/modules/conta/services/documentosService'
@@ -40,6 +42,9 @@ async function leerRecibidas(accountId: string, e: { id: string; nombre: string 
   const d = await leerDocumentos(e.id, desde, hasta)
   const filas = d.filas.filter((f) => f.tipo === 'factura' && f.estado === 'para_mirar')
   if (filas.length === 0) return []
+  // AUT2 · Un autónomo de libros no aprueba asientos: sus facturas se guardan en su libro, una a una o en bloque, en su pantalla.
+  // Si no se puede leer el régimen, como siempre: apuntarFactura lo vuelve a mirar antes de hacer un asiento.
+  if (await leerRegimen(accountId, e.id).then(esEstimacion).catch(() => false)) return filas.map((f) => itemDeFactura(e, f, null))
   const extras = await leerExtrasFacturas(accountId, filas.map((f) => f.id)).catch(() => new Map())
   // Sin veredicto, nada va a «Aprobar N»: se ve igual y se mira una a una.
   const veredictos = await leerParaValidar(accountId, e.id, filas, extras, desde, hasta, loComun).catch((x: unknown) => {

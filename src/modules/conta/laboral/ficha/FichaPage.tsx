@@ -1,10 +1,9 @@
 // src/modules/conta/laboral/ficha/FichaPage.tsx
 //
 // N1 · PR 2 · Paso 1 (02/11/2026) · La ficha nueva de una persona, en Sumied ›
-// Laboral › Equipo. Fiel a las pantallas 1 a 3 de la maqueta aprobada:
-// Resumen, Contrato y salario e Impuestos (IRPF). Las otras pestañas no salen
-// hasta que su maqueta esté aprobada (Julio, N1·5): mientras, se ven en la
-// ficha de antes, y la página lo dice con su enlace.
+// Laboral › Equipo. Con el aspecto aprobado por Julio el 27/12: banda con la
+// persona y siete pestañas. Todo lo que guarda el alta se ve y se cambia aquí
+// (lab_ficha_datos y lab_ficha_guardar), y cada cambio queda en el historial.
 //
 // Reglas de Julio del 02/11: la palabra de la calle primero y el nombre oficial
 // después, en pequeño; el código delante y siempre a la vista; lo que falta se
@@ -12,11 +11,27 @@
 // inventa. Lo privado (documento, Seguridad Social, IBAN, lo que cobra, IRPF)
 // solo lo recibe quien tiene el permiso de Laboral: lo decide lab_ficha.
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
-import { Boton, Chip, Selector, Tarjeta } from '@/modules/conta/diseno'
-import { CONTA, rutaConta } from '@/config/navegacion'
+import { supabase } from '@/lib/supabase'
+import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
+import { NavegaFicha } from '@/modules/conta/diseno/plantillas'
+import { BotonPulgar, EncabezadoPagina, Migas } from '@/modules/conta/marco/EncabezadoPagina'
+import { usePermissions } from '@/modules/multitenancy/hooks/usePermissions'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { leerCatalogos, leerTablaConvenio } from '../alta/altaService'
+import { TarjetaDatos, TarjetaHorario, TarjetaLista, type Guardar } from './Tarjetas'
+import { Pendiente } from './Pendiente'
+import { PESTANAS, pestanaDe, type Pestana } from './pestanas'
+import {
+  ANTIGUEDAD, CONTRATO_DATOS, COTIZACION, PUESTO, CUENTAS, DISC145, DOCUMENTO, DOMICILIO, LIMITES, MODELO_145, OTROS, QUIEN_ES, SEPE, TODOS,
+  enPalabras, nombreDe, type Campo, type Datos, type Fila, type Listas,
+} from './campos'
+import '../alta/alta.css'
+import './ficha.css'
+import { CONTA, rutaConta, rutaFichaPersona } from '@/config/navegacion'
 import { conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
 import { PORTAL_APAGADO, usePortalApagado } from '@/modules/personal/laboral/portalApagado'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -25,21 +40,12 @@ import { useSumiedConEmpresa } from '../EmpresaLaboral'
 import { fetchDocuments } from '@/services/documentsService'
 import type { DocumentFile } from '@/types/personal'
 import TiempoPestana from './tiempo/TiempoPestana'
-import { cambiarPermisoLaboral, leerFicha, ponerCategoria, ponerIban, type Ficha } from './fichaService'
+import HistorialPestana from './HistorialPestana'
+import { cambiarPermisoLaboral, guardarDatos, leerDatos, leerFicha, ponerIban, type Ficha } from './fichaService'
 import {
-  DE_DONDE, conCodigo, edad, euros, fecha, frasesMinimo, fraseResumen, ibanBonito, jornada, mesesDePagas,
+  conCodigo, euros, fecha, frasesMinimo, ibanBonito, jornada, mesesDePagas,
   oficialSiDistinto, pais, porcentaje, proximoTrienio, finDePrueba, avisosDeLaFicha, vacacionesDelConvenio,
 } from './fichaTextos'
-
-type Pestana = 'resumen' | 'contrato' | 'irpf' | 'tiempo'
-const PESTANAS: { id: Pestana; texto: string }[] = [
-  { id: 'resumen', texto: 'Resumen' },
-  { id: 'contrato', texto: 'Contrato y salario' },
-  { id: 'irpf', texto: 'Impuestos (IRPF)' },
-  // N1 · PR 3: el orden de la maqueta (Seguridad Social irá antes, cuando se construya).
-  { id: 'tiempo', texto: 'Tiempo y turnos' },
-]
-const TITULO: Record<Pestana, string> = { resumen: '', contrato: 'Contrato y salario', irpf: 'Su IRPF, explicado', tiempo: 'Su tiempo y sus turnos' }
 
 const PENDIENTE_SS = 'Pendiente · Sumied lo hará cuando conecte con la Seguridad Social'
 const PENDIENTE_SEPE = 'Pendiente · Sumied lo hará cuando conecte con el SEPE'
@@ -59,11 +65,17 @@ function Dato({ etiqueta, children, oficial, prueba }: { etiqueta: string; child
 }
 const Falta = ({ children = 'Falta' }: { children?: ReactNode }) => <span className="s-persona-falta">{children}</span>
 
+/** Una ficha por persona: al pasar a otra con las flechas se monta de nuevo y no queda nada escrito de la anterior. */
 export default function FichaPage() {
   const { id = '' } = useParams<{ id: string }>()
+  return <FichaDe key={id} />
+}
+
+function FichaDe() {
+  const { id = '' } = useParams<{ id: string }>()
   const [params, setParams] = useSearchParams()
-  const pestana: Pestana = (PESTANAS.find((p) => p.id === params.get('pestana'))?.id) ?? 'resumen'
-  const irA = (p: Pestana) => setParams(p === 'resumen' ? {} : { pestana: p }, { replace: true })
+  const pestana = pestanaDe(params.get('pestana'))
+  const irA = (p: Pestana) => setParams(p === 'contrato' ? {} : { pestana: p }, { replace: true })
   const { activeAccountId, staff, roleInActiveAccount } = useApp()
   const { producto } = useSumiedConEmpresa()
   const { empresas, inactivas, elegir } = useEmpresas()
@@ -96,14 +108,76 @@ export default function FichaPage() {
     return () => { vivo = false }
   }, [id])
 
-  const contenido = (
-    <div className="s-persona" data-prueba="ficha-persona">
-      <nav className="s-persona-migas" aria-label="Dónde estás">
-        <Link to={rutaConta(CONTA.rutas.laboral)}>Equipo</Link>
-        {ficha && !deOtra && <> › {pestana === 'resumen' ? <span>{ficha.persona.nombre}</span> : <button type="button" className="s-persona-miga" onClick={() => irA('resumen')}>{ficha.persona.nombre}</button>}</>}
-        {pestana !== 'resumen' && <> › <span>{PESTANAS.find((p) => p.id === pestana)?.texto}</span></>}
-      </nav>
+  // Lo que se puede cambiar: los datos tal como se guardan (null sin permiso de Laboral) y sus listas.
+  const { accountId } = useCuentaConta()
+  const { locations } = useApp()
+  const [leidos, setDatos] = useState<Datos | null>(null)
+  const privado = ficha?.privado === true
+  // Sin el permiso de Laboral no se enseña nada de lo leído antes.
+  const datos = privado ? leidos : null
+  const codigo = (datos?.persona.codigo_cegid as string | null) ?? null
+  useEffect(() => {
+    let vivo = true
+    if (!privado) return
+    leerDatos(id).then((d) => { if (vivo) setDatos(d) })
+      .catch((e: unknown) => { if (vivo) setHecho({ tono: 'falta', texto: e instanceof Error ? e.message : 'No se han podido leer sus datos.' }) })
+    return () => { vivo = false }
+  }, [id, privado, vuelta])
+  const cat = useLeer(accountId && privado ? () => leerCatalogos(accountId) : null, `${accountId}:ficha-cat:${privado}`)
+  const convenio = String(datos?.condicion?.convenio_codigo ?? '')
+  const tabla = useLeer(accountId && convenio ? () => leerTablaConvenio(accountId, convenio) : null, `${accountId}:ficha-tabla:${convenio}`)
+  const listas: Listas = {
+    catalogos: cat.datos,
+    centros: locations.filter((l) => !l.companyId || l.companyId === suya).map((l) => ({ valor: l.id, texto: l.name })),
+    categorias: [...new Map((tabla.datos ?? []).map((t) => [t.categoria, { valor: t.categoria, texto: t.categoriaNombre }])).values()],
+  }
 
+  const guardar: Guardar = async (cambios) => {
+    if (Object.keys(cambios).length === 0) return null
+    setHecho(null)
+    try {
+      const r = await guardarDatos(id, cambios)
+      if (!r.ok) return r.faltan.map((f) => f.mensaje).join(' ')
+      const tablaDe = (c: string) => TODOS.find((x) => x.col === c)?.sec === 'contrato' ? 'lab_contrato' : 'lab_persona'
+      const que = r.cambiados.map((c) => nombreDe(tablaDe(c), c).toLowerCase())
+      setHecho({ tono: 'seguro', texto: que.length === 0 ? 'No había nada que cambiar.' : `Guardado: ${que.join(', ')}. Queda en el historial con tu nombre y la hora.` })
+      await recargar()
+      return null
+    } catch (e) {
+      return e instanceof Error ? e.message : 'No se ha podido guardar.'
+    }
+  }
+
+  // Los compañeros de su empresa, para pasar de una ficha a otra.
+  const companeros = staff.filter((s) => s.companyId === suya && s.active !== false).sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  const posicion = companeros.findIndex((s) => s.id === id)
+  const vecino = (n: number) => (posicion < 0 ? undefined : companeros[posicion + n])
+
+  const puedeNotas = usePermissions().hasPermission('can_manage_employees')
+  const puedeDarPermiso = !!ficha && ficha.persona.con_permiso_laboral !== null && ficha.persona.usuario_id !== null && !!activeAccountId
+  const [ocupado, setOcupado] = useState(false)
+  async function permiso() {
+    if (!ficha || !puedeDarPermiso || !ficha.persona.usuario_id || !activeAccountId) return
+    const p = ficha.persona
+    const dar = !p.con_permiso_laboral
+    setOcupado(true); setHecho(null)
+    try {
+      const n = await cambiarPermisoLaboral(activeAccountId, p.usuario_id!, dar)
+      setHecho({ tono: 'seguro', texto: `${dar ? 'Dado' : 'Quitado'}: ${p.nombre} ${dar ? 'ya puede' : 'ya no puede'} ver lo privado de Laboral (documentos, lo que cobra, IRPF). Lo tienen ${n} ${n === 1 ? 'persona' : 'personas'} en la cuenta.` })
+      await recargar()
+    } catch (e) {
+      setHecho({ tono: 'falta', texto: e instanceof Error ? e.message : 'No se ha podido cambiar el permiso.' })
+    } finally { setOcupado(false) }
+  }
+  const navigate = useNavigate()
+  const ir = (n: number) => { const v = vecino(n); if (v) navigate(rutaFichaPersona(v.id)) }
+
+  // En la propia pestaña no hace falta: cada tarjeta tiene su «Cambiar».
+  const cambiarContrato = pestana === 'contrato' ? undefined : <Boton variante="principal" onClick={() => irA('contrato')} data-prueba="ficha-cambiar-contrato">Cambiar algo del contrato</Boton>
+  const fueraDelTodo = !ficha || deOtra || error
+  const contenido = fueraDelTodo ? (
+    <div className="s-pagina s-ficha" data-prueba="ficha-persona">
+      <nav className="s-persona-migas" aria-label="Dónde estás"><Link to={rutaConta(CONTA.rutas.laboral)}>Trabajadores</Link></nav>
       {deOtra && hecho && <p className="s-aviso-lista" data-tono={hecho.tono} role="status" data-prueba="ficha-hecho">{hecho.texto}</p>}
       {deOtra && (
         <Tarjeta titulo={`Esta persona es de ${deOtra.nombre}`} accion={<Boton variante="principal" onClick={() => elegir(deOtra.id)}>Abrir {deOtra.nombre}</Boton>}>
@@ -116,101 +190,87 @@ export default function FichaPage() {
         </Tarjeta>
       )}
       {!deOtra && !error && !ficha && <p className="s-apoyo" role="status">Leyendo la ficha…</p>}
-
-      {ficha && !deOtra && (
-        <>
-          {suEmpresa && empresas.length > 1 && (
-            <p className="s-apoyo" data-prueba="ficha-empresa">Empresa: {suEmpresa.nombre}
-              {roleInActiveAccount === 'admin' && (
-                <CorregirEmpresa id={id} nombre={ficha.persona.nombre} otras={empresas.filter((e) => e.id !== suEmpresa.id)}
-                  alHacer={(texto) => setHecho({ tono: 'seguro', texto })} />
-              )}
-            </p>
+    </div>
+  ) : (
+    <div className="s-pagina s-ficha" data-prueba="ficha-persona">
+      {/* La miga del mapa dice «Equipo»; el menú y la pantalla de la lista dicen «Trabajadores». */}
+      <Migas migas={[{ etiqueta: 'Laboral' }, { etiqueta: 'Trabajadores', a: rutaConta(CONTA.rutas.laboral) }, { etiqueta: ficha.persona.nombre }]} />
+      <EncabezadoPagina titulo={ficha.persona.nombre} sinMigas
+        frase={<span data-prueba="ficha-frase">{[
+          codigo && `Trabajador ${codigo}`, ficha.privado ? ficha.persona.documento : null, puestoYAlta(ficha),
+        ].filter(Boolean).join(' · ')}</span>}
+        derecha={<NavegaFicha pos={posicion + 1} total={companeros.length} etiqueta="Trabajadores" anterior={vecino(-1) ? () => ir(-1) : null} siguiente={vecino(1) ? () => ir(1) : null} />}
+        principal={cambiarContrato}
+        masAcciones={[{
+          titulo: 'Más acciones',
+          acciones: [
+            ...(puedeDarPermiso ? [{
+              id: 'permiso', grupo: 'Más acciones', etiqueta: ficha.persona.con_permiso_laboral ? 'Quitarle el permiso de Laboral' : 'Darle el permiso de Laboral',
+              alPulsar: () => { if (!ocupado) void permiso() },
+            }] : []),
+            { id: 'antes', grupo: 'Más acciones', etiqueta: 'Abrir la ficha de antes (dar de baja, vacaciones)', a: fichaDeAntes(ficha.persona.id) },
+          ],
+        }]} />
+      {cambiarContrato && <BotonPulgar>{cambiarContrato}</BotonPulgar>}
+      <Situacion ficha={ficha} empresa={suEmpresa?.nombre ?? null} codigo={codigo} />
+      {suEmpresa && empresas.length > 1 && (
+        <p className="s-apoyo" data-prueba="ficha-empresa">Empresa: {suEmpresa.nombre}
+          {roleInActiveAccount === 'admin' && (
+            <CorregirEmpresa id={id} nombre={ficha.persona.nombre} otras={empresas.filter((e) => e.id !== suEmpresa.id)}
+              alHacer={(texto) => setHecho({ tono: 'seguro', texto })} />
           )}
-          {pestana === 'resumen'
-            ? <Cabecera ficha={ficha} cuenta={activeAccountId} alCambiar={recargar} irA={irA} setHecho={setHecho} />
-            : <div className="s-persona-titulo-fila"><h1 className="s-persona-h1">{TITULO[pestana]}</h1>
-                {pestana === 'contrato' && <Boton variante="principal" onClick={() => document.getElementById('ficha-convenio')?.scrollIntoView({ behavior: 'smooth' })}>Cambiar algo del contrato</Boton>}
-                <div ref={setHuecoTitulo} className="s-persona-titulo-acciones" /></div>}
-
-          {hecho && <p className="s-aviso-lista" data-tono={hecho.tono} role={hecho.tono === 'seguro' ? 'status' : 'alert'} data-prueba="ficha-hecho">{hecho.texto}</p>}
-
-          {pestana === 'resumen' && <Avisos ficha={ficha} />}
-
-          <div role="tablist" aria-label="Qué ver de la persona" className="s-persona-pestanas">
-            {PESTANAS.map((p) => (
-              <button key={p.id} type="button" role="tab" aria-selected={pestana === p.id} onClick={() => irA(p.id)} data-prueba={`ficha-pestana-${p.id}`}>{p.texto}</button>
-            ))}
-          </div>
-
-          {pestana === 'resumen' && <Resumen ficha={ficha} docs={docs} irA={irA} />}
-          {pestana === 'contrato' && <ContratoYSalario ficha={ficha} alCambiar={recargar} setHecho={setHecho} />}
-          {pestana === 'irpf' && <Irpf ficha={ficha} />}
-          {pestana === 'tiempo' && <TiempoPestana ficha={ficha} hueco={huecoTitulo} />}
-        </>
+        </p>
       )}
+      {hecho && <p className="s-aviso-lista" data-tono={hecho.tono} role={hecho.tono === 'seguro' ? 'status' : 'alert'} data-prueba="ficha-hecho">{hecho.texto}</p>}
+      <Avisos ficha={ficha} />
+
+      <div role="tablist" aria-label="Qué ver de la persona" className="s-persona-pestanas">
+        {PESTANAS.map((p) => (
+          <button key={p.id} type="button" role="tab" aria-selected={pestana === p.id} onClick={() => irA(p.id)} data-prueba={`ficha-pestana-${p.id}`}>{p.texto}</button>
+        ))}
+      </div>
+
+      {pestana === 'contrato' && <ContratoYSalario ficha={ficha} datos={datos} listas={listas} guardar={guardar} irA={irA} />}
+      {pestana === 'persona' && <Persona ficha={ficha} datos={datos} listas={listas} guardar={guardar} docs={docs} irA={irA} alCambiar={recargar} setHecho={setHecho} />}
+      {pestana === 'nominas' && (
+        <div className="ficha-columna">
+          <HistorialPestana id={id} privado={ficha.privado} sinPermiso={SOLO_CON_PERMISO} />
+          <div className="ficha-dos">
+            <Irpf ficha={ficha} />
+            {datos?.condicion && <TarjetaDatos titulo="Límites del porcentaje" prueba="ficha-limites" campos={LIMITES} datos={datos} listas={listas} puede={!ficha.contrato?.baja} guardar={guardar} />}
+          </div>
+          <div ref={setHuecoTitulo} className="s-persona-titulo-acciones" />
+          <TiempoPestana ficha={ficha} hueco={huecoTitulo} />
+          {datos?.condicion && <TarjetaHorario horario={datos.condicion.horario as never} puede={!ficha.contrato?.baja} guardar={guardar} />}
+          <LoQueLlega />
+        </div>
+      )}
+      {pestana === 'notas' && <Notas id={id} puede={puedeNotas} />}
     </div>
   )
   return conProductoLaboral(producto, contenido)
 }
 
-// ─── Cabecera (pantalla 1) ──────────────────────────────────────────────────
+/** «Cocinero, de alta desde el 01/06/2022». */
+function puestoYAlta(f: Ficha): string {
+  const ct = f.contrato
+  const puesto = ct?.puesto ?? f.persona.puesto
+  if (!ct) return [puesto, 'aún sin contrato en Sumied'].filter(Boolean).join(', ')
+  return [puesto, ct.baja ? `de baja desde el ${fecha(ct.baja)}` : ct.desde ? `de alta desde el ${fecha(ct.desde)}` : null].filter(Boolean).join(', ')
+}
 
-function Cabecera({ ficha, cuenta, alCambiar, irA, setHecho }: {
-  ficha: Ficha; cuenta: string | null; alCambiar: () => Promise<void>; irA: (p: Pestana) => void
-  setHecho: (h: { tono: 'seguro' | 'falta'; texto: string } | null) => void
-}) {
+/** La situación de la persona, en fichas pequeñas debajo del título. */
+function Situacion({ ficha, empresa, codigo }: { ficha: Ficha; empresa: string | null; codigo: string | null }) {
   const p = ficha.persona
   const portalCerrado = usePortalApagado()
-  const [abierto, setAbierto] = useState(false)
-  const [ocupado, setOcupado] = useState(false)
-  const iniciales = p.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join('')
-  const puedeDarPermiso = p.con_permiso_laboral !== null && p.usuario_id !== null && cuenta !== null
-
-  async function permiso() {
-    if (!puedeDarPermiso || !p.usuario_id || !cuenta) return
-    const dar = !p.con_permiso_laboral
-    setOcupado(true); setHecho(null)
-    try {
-      const n = await cambiarPermisoLaboral(cuenta, p.usuario_id, dar)
-      setHecho({ tono: 'seguro', texto: `${dar ? 'Dado' : 'Quitado'}: ${p.nombre} ${dar ? 'ya puede' : 'ya no puede'} ver lo privado de Laboral (documentos, lo que cobra, IRPF). Lo tienen ${n} ${n === 1 ? 'persona' : 'personas'} en la cuenta.` })
-      await alCambiar()
-    } catch (e) {
-      setHecho({ tono: 'falta', texto: e instanceof Error ? e.message : 'No se ha podido cambiar el permiso.' })
-    } finally { setOcupado(false); setAbierto(false) }
-  }
-
   return (
-    <section className="s-tarjeta s-persona-cabecera" aria-label="La persona">
-      <div className="s-persona-avatar" aria-hidden="true">{p.foto ? <img src={p.foto} alt="" /> : iniciales}</div>
-      <div className="s-persona-quien">
-        <h1 className="s-persona-h1">{p.nombre}
-          <Chip tono={p.activa ? 'seguro' : 'neutro'}>{p.activa ? 'De alta' : 'De baja'}</Chip>
-          <Chip tono="neutro">{portalCerrado ? PORTAL_APAGADO : p.portal ? 'Entra en su portal' : 'No entra en su portal'}</Chip>
-          {p.con_permiso_laboral && <Chip tono="accion">Con permiso de Laboral</Chip>}
-        </h1>
-        <p className="s-persona-frase" data-prueba="ficha-frase">{fraseResumen(ficha) || 'Aún no hay contrato en Sumied.'}</p>
-      </div>
-      <div className="s-persona-botones">
-        <Boton variante="principal" onClick={() => irA('contrato')}>Cambiar algo del contrato</Boton>
-        <div className="s-persona-menu">
-          <Boton variante="secundario" aria-expanded={abierto} onClick={() => setAbierto((x) => !x)} data-prueba="ficha-mas-acciones">Más acciones</Boton>
-          {abierto && (
-            <ul className="s-persona-menu-lista" role="menu">
-              {puedeDarPermiso && (
-                <li role="none"><button type="button" role="menuitem" onClick={() => void permiso()} disabled={ocupado} data-prueba="ficha-permiso">
-                  {p.con_permiso_laboral ? 'Quitarle el permiso de Laboral' : 'Darle el permiso de Laboral'}
-                </button></li>
-              )}
-              {p.con_permiso_laboral !== null && p.usuario_id === null && (
-                <li role="none" className="s-persona-menu-nota">El permiso de Laboral solo se puede dar a quien entra en su portal.</li>
-              )}
-              <li role="none"><Link role="menuitem" to={fichaDeAntes(p.id)}>Abrir la ficha de antes</Link></li>
-            </ul>
-          )}
-        </div>
-      </div>
-    </section>
+    <ul className="s-persona-chips" aria-label="Situación">
+      <li><Chip tono={p.activa ? 'seguro' : 'neutro'}>{p.activa ? 'De alta' : 'De baja'}</Chip></li>
+      <li><Chip tono="neutro">{portalCerrado ? PORTAL_APAGADO : p.portal ? 'Entra en su portal' : 'No entra en su portal'}</Chip></li>
+      {p.con_permiso_laboral && <li><Chip tono="neutro">Con permiso de Laboral</Chip></li>}
+      {p.con_permiso_laboral !== null && p.usuario_id === null && <li><Chip tono="neutro" titulo="El permiso de Laboral solo se puede dar a quien entra en su portal.">Sin portal: no puede tener el permiso de Laboral</Chip></li>}
+      {(empresa || codigo) && <li><Chip tono="neutro">{[empresa, codigo ? `Código ${codigo}` : ''].filter(Boolean).join(' · ')}</Chip></li>}
+    </ul>
   )
 }
 
@@ -224,99 +284,157 @@ function Avisos({ ficha }: { ficha: Ficha }) {
   )
 }
 
-// ─── Resumen (pantalla 1) ───────────────────────────────────────────────────
+// ─── Persona y Notas (ASP3a) ────────────────────────────────────────────────
 
-function Resumen({ ficha, docs, irA }: { ficha: Ficha; docs: DocumentFile[] | null; irA: (p: Pestana) => void }) {
-  const p = ficha.persona, ct = ficha.contrato, s = ficha.salario, i = ficha.irpf
+/** Lo que enseña la pestaña «Persona»: quién es, su domicilio, la familia para la retención y, al lado, su contrato en vigor, dónde cobra, su foto y sus papeles. */
+function Persona({ ficha, datos, listas, guardar, docs, irA, alCambiar, setHecho }: Editar & {
+  ficha: Ficha; docs: DocumentFile[] | null; irA: (p: Pestana) => void; alCambiar: () => Promise<void>
+  setHecho: (h: { tono: 'seguro' | 'falta'; texto: string } | null) => void
+}) {
   const priv = ficha.privado
-  const hoy = hoyISO()
-  const prueba = ct ? finDePrueba(ct, hoy) : null
+  const t = (titulo: string, prueba: string, campos: typeof QUIEN_ES) => datos && <TarjetaDatos titulo={titulo} prueba={prueba} campos={campos} datos={datos} listas={listas} puede guardar={guardar} />
+  const m = ficha.irpf?.modelo_145
   return (
-    <div className="s-persona-rejilla">
-      <Tarjeta titulo="Quién es" nivel={2}>
-        <dl className="s-persona-datos">
-          <Dato etiqueta="Documento">{priv ? (p.documento ?? <Falta />) : <Falta>{SOLO_CON_PERMISO}</Falta>}</Dato>
-          <Dato etiqueta="Nacimiento">{priv ? (p.nacimiento ? `${fecha(p.nacimiento)} · ${edad(p.nacimiento, hoy)} años` : <Falta />) : <Falta>{SOLO_CON_PERMISO}</Falta>}</Dato>
-          <Dato etiqueta="Nacionalidad">{pais(p.nacionalidad) ?? <Falta />}</Dato>
-          <Dato etiqueta="Nº Seguridad Social">{priv ? (p.naf ?? <Falta />) : <Falta>{SOLO_CON_PERMISO}</Falta>}</Dato>
-          <Dato etiqueta="Domicilio">{priv ? (p.domicilio ?? <Falta />) : <Falta>{SOLO_CON_PERMISO}</Falta>}</Dato>
-          <Dato etiqueta="Móvil">{p.movil ?? <Falta />}</Dato>
-          <Dato etiqueta="Correo">{p.correo ?? <Falta />}</Dato>
-          <Dato etiqueta="Estudios" prueba="ficha-estudios"><Falta /></Dato>
-        </dl>
-        {p.de_cegid && <p className="s-persona-nota">Estos datos vinieron del fichero de Cegid. «Estudios» falta porque el que traía Cegid era su valor por defecto, no el de la persona.</p>}
-      </Tarjeta>
-
-      <Tarjeta titulo="Su contrato" accion={<button type="button" className="s-persona-enlace" onClick={() => irA('contrato')}>Ver entero</button>}>
-        {!ct ? <p className="s-apoyo">Aún no hay contrato en Sumied.</p> : (
+    <div className="s-persona-columnas">
+      <div className="s-persona-principal">
+        {!datos && (
+          <Tarjeta titulo="Quién es">
+            {priv ? <p className="s-apoyo">Leyendo sus datos…</p> : (
+              <dl className="s-persona-datos">
+                <Dato etiqueta="Nacionalidad">{pais(ficha.persona.nacionalidad) ?? <Falta />}</Dato>
+                <Dato etiqueta="Móvil">{ficha.persona.movil ?? <Falta />}</Dato>
+                <Dato etiqueta="Correo">{ficha.persona.correo ?? <Falta />}</Dato>
+                <Dato etiqueta="Documento, nacimiento, Seguridad Social y domicilio"><Falta>{SOLO_CON_PERMISO}</Falta></Dato>
+              </dl>
+            )}
+          </Tarjeta>
+        )}
+        {t('Quién es', 'ficha-quien', QUIEN_ES)}
+        {t('Domicilio por partes', 'ficha-domicilio', DOMICILIO)}
+        {t('Nombre y documento', 'ficha-documento', DOCUMENTO)}
+        {t('Otros datos personales', 'ficha-otros', OTROS)}
+        {t('Más cuentas y contabilidad', 'ficha-cuentas', CUENTAS)}
+        {datos && (
           <>
-            <dl className="s-persona-datos">
-              <Dato etiqueta="Tipo">{ct.tipo ? conCodigo(ct.tipo) : <Falta />}</Dato>
-              <Dato etiqueta="Desde">{ct.desde ? `${fecha(ct.desde)}${prueba ? ` · ${prueba.texto}` : ''}` : <Falta />}</Dato>
-              <Dato etiqueta="Puesto">{ct.puesto ?? p.puesto ?? <Falta />}</Dato>
-              <Dato etiqueta="Centro">{ct.centro?.nombre ?? <Falta />}</Dato>
-              <Dato etiqueta="Convenio">{ct.convenio ? (ct.convenio.nombre ?? `Código ${ct.convenio.codigo}`) : <Falta />}</Dato>
-              <Dato etiqueta="Grupo">{ct.grupo ? conCodigo(ct.grupo, 'Grupo') : <Falta />}</Dato>
-              <Dato etiqueta="Jornada">{jornada(ct) || <Falta />}{ct.horas_semana ? ` · ${ct.horas_semana} h a la semana` : ''}</Dato>
+            <TarjetaDatos titulo="Familia para la retención (modelo 145)" prueba="ficha-145-datos" campos={MODELO_145} datos={datos} listas={listas} puede guardar={guardar} />
+            <TarjetaLista titulo="Hijos a su cargo" prueba="ficha-hijos" filas={(datos.modelo_145?.hijos as Fila[] | undefined) ?? []} puede guardar={guardar}
+              columnas={[{ col: 'nacimiento', etiqueta: 'Año de nacimiento' }, { col: 'adopcion', etiqueta: 'Año de adopción' }, { col: 'discapacidad', etiqueta: 'Discapacidad', opciones: DISC145 }, { col: 'ayuda', etiqueta: 'Necesita ayuda', clase: 'sino' }, { col: 'entero', etiqueta: 'Cuenta entero', clase: 'sino' }]}
+              anadir="Añadir un hijo" vacio="Ninguno." enviar={(filas) => ({ modelo_145: { hijos: filas.map(sinVacios) } })} />
+            <TarjetaLista titulo="Padres o abuelos a su cargo" prueba="ficha-mayores" filas={(datos.modelo_145?.ascendientes as Fila[] | undefined) ?? []} puede guardar={guardar}
+              columnas={[{ col: 'nacimiento', etiqueta: 'Año de nacimiento' }, { col: 'discapacidad', etiqueta: 'Discapacidad', opciones: DISC145 }, { col: 'ayuda', etiqueta: 'Necesita ayuda', clase: 'sino' }, { col: 'conviven', etiqueta: 'Con cuántos convive' }]}
+              anadir="Añadir uno" vacio="Ninguno." enviar={(filas) => ({ modelo_145: { ascendientes: filas.map(sinVacios) } })} />
+          </>
+        )}
+      </div>
+      <div className="s-persona-lateral">
+        <ContratoEnVigor ficha={ficha} irA={irA} />
+        <ComoCobra ficha={ficha} alCambiar={alCambiar} setHecho={setHecho} />
+        <Tarjeta titulo={<>Su familia para el IRPF <small className="s-persona-oficial">modelo 145</small></>}>
+          {!priv ? <p className="s-apoyo">{SOLO_CON_PERMISO}.</p> : !m ? <p className="s-apoyo" data-prueba="ficha-145"><Falta>Falta: aún no nos los ha dado.</Falta></p> : (
+            <dl className="s-persona-datos" data-prueba="ficha-145">
+              <Dato etiqueta="Situación familiar" oficial={oficialSiDistinto(m.situacion)}>{m.situacion ? conCodigo(m.situacion) : <Falta />}</Dato>
+              <Dato etiqueta="Hijos">{m.hijos === 0 ? 'Ninguno' : m.hijos}</Dato>
+              <Dato etiqueta="Ascendientes">{m.ascendientes === 0 ? 'Ninguno a su cargo' : m.ascendientes}</Dato>
+              <Dato etiqueta="Discapacidad" oficial={oficialSiDistinto(m.discapacidad)}>{m.discapacidad ? conCodigo(m.discapacidad) : 'No'}</Dato>
+              {m.tipo_voluntario != null && <Dato etiqueta="Ha pedido un tipo más alto">{porcentaje(m.tipo_voluntario)}</Dato>}
             </dl>
-            <ul className="s-persona-chips">
-              <li><Chip tono="neutro" titulo={PENDIENTE_SS}>Su alta en la Seguridad Social: pendiente</Chip></li>
-              <li><Chip tono="neutro" titulo={PENDIENTE_SEPE}>Aviso del contrato al SEPE: pendiente</Chip></li>
-            </ul>
-            <p className="s-persona-nota">{PENDIENTE_SS}. El aviso al SEPE (Contrat@), igual.</p>
-          </>
-        )}
-      </Tarjeta>
-
-      <Tarjeta titulo="Lo que cobra" accion={priv && <button type="button" className="s-persona-enlace" onClick={() => irA('contrato')}>Ver los conceptos</button>}>
-        {!priv || !s ? <p className="s-apoyo">{SOLO_CON_PERMISO}.</p> : (
-          <>
-            <p className="s-persona-grande" data-prueba="ficha-bruto">{s.bruto_mes != null ? euros(s.bruto_mes) : <Falta />}</p>
-            <p className="s-persona-sub">brutos al mes · en {s.pagas} pagas</p>
-            <dl className="s-persona-datos s-persona-datos-cifras">
-              <Dato etiqueta="Neto al mes, aproximado">{s.nomina_cegid?.liquido != null ? euros(s.nomina_cegid.liquido) : <Falta />}</Dato>
-              <Dato etiqueta="Le cuesta a la empresa al mes">{s.nomina_cegid?.coste != null ? euros(s.nomina_cegid.coste) : <Falta />}</Dato>
-              <Dato etiqueta="Cobra por">{p.iban ? `Transferencia · ${ibanBonito(p.iban, true)}` : <Falta>Falta su IBAN</Falta>}</Dato>
-            </dl>
-            {s.nomina_cegid && <p className="s-persona-nota">El neto y el coste son los de su última nómina de Cegid ({s.nomina_cegid.periodo}).</p>}
-          </>
-        )}
-      </Tarjeta>
-
-      <Tarjeta titulo="Su IRPF" accion={priv && <button type="button" className="s-persona-enlace" onClick={() => irA('irpf')}>Ver por qué</button>}>
-        {!priv || !i ? <p className="s-apoyo">{SOLO_CON_PERMISO}.</p> : (
-          <>
-            <p className="s-persona-grande">{i.pct != null ? porcentaje(i.pct) : <Falta />} {i.nomina_cegid && <Chip tono="neutro">de su nómina de Cegid · {i.nomina_cegid.periodo}</Chip>}</p>
-            {i.modelo_145?.situacion
-              ? <p className="s-apoyo">{conCodigo(i.modelo_145.situacion)}.</p>
-              : <p className="s-apoyo"><Falta>Faltan sus datos para el IRPF (familia, hijos…)</Falta> <small className="s-persona-oficial">modelo 145</small></p>}
-            <p className="s-persona-nota">Pendiente · Sumied lo calculará solo cuando haga las nóminas. Hasta entonces, es el que puso Cegid.</p>
-          </>
-        )}
-      </Tarjeta>
-
-      <Tarjeta titulo="Este mes" accion={<button type="button" className="s-persona-enlace" onClick={() => irA('tiempo')}>Ver fichajes</button>}>
-        <p className="s-apoyo">Sus horas, sus fichajes y su bolsa de horas, en «Tiempo y turnos». Sus vacaciones, de momento, en la ficha de antes.</p>
-      </Tarjeta>
-
-      <Tarjeta titulo="Sus documentos" accion={docs && docs.length > 0 && <Link className="s-persona-enlace" to={fichaDeAntes(p.id)}>Ver los {docs.length}</Link>}>
-        {docs === null ? <p className="s-apoyo" role="status">Leyendo…</p>
-          : docs.length === 0 ? <p className="s-apoyo">No tiene ningún documento todavía.</p>
-          : (
-            <ul className="s-persona-docs" data-prueba="ficha-documentos">
-              {docs.slice(0, 4).map((d) => <li key={d.id}><span>{d.name}</span><span className="s-persona-sub">{fecha(d.createdAt)}</span></li>)}
-            </ul>
           )}
-      </Tarjeta>
+          {priv && m && <p className="s-persona-nota">{m.firmado_at ? `Lo firmó el ${fecha(m.firmado_at)}.` : 'Sin firmar.'} Vale desde el {fecha(m.efecto_desde)}.</p>}
+        </Tarjeta>
+        {datos && <Foto ficha={ficha} guardar={guardar} />}
+        <Papeles ficha={ficha} docs={docs} datos={datos} />
+      </div>
+    </div>
+  )
+}
+
+/** Su contrato de hoy, de un vistazo: el entero está en «Contrato». */
+function ContratoEnVigor({ ficha, irA }: { ficha: Ficha; irA: (p: Pestana) => void }) {
+  const p = ficha.persona, ct = ficha.contrato
+  const prueba = ct ? finDePrueba(ct, hoyISO()) : null
+  return (
+    <Tarjeta titulo={ct?.baja ? 'Último contrato' : 'Contrato en vigor'} accion={<button type="button" className="s-persona-enlace" onClick={() => irA('contrato')}>Ver entero</button>}>
+      {!ct ? <p className="s-apoyo">Aún no hay contrato en Sumied.</p> : (
+        <>
+          <dl className="s-persona-datos">
+            <Dato etiqueta="Tipo">{ct.tipo ? conCodigo(ct.tipo) : <Falta />}</Dato>
+            <Dato etiqueta="Desde">{ct.desde ? `${fecha(ct.desde)}${prueba ? ` · ${prueba.texto}` : ''}` : <Falta />}</Dato>
+            <Dato etiqueta="Puesto">{ct.puesto ?? p.puesto ?? <Falta />}</Dato>
+            <Dato etiqueta="Centro">{ct.centro?.nombre ?? <Falta />}</Dato>
+            <Dato etiqueta="Convenio">{ct.convenio ? (ct.convenio.nombre ?? `Código ${ct.convenio.codigo}`) : <Falta />}</Dato>
+            <Dato etiqueta="Grupo">{ct.grupo ? conCodigo(ct.grupo, 'Grupo') : <Falta />}</Dato>
+            <Dato etiqueta="Jornada">{jornada(ct) || <Falta />}{ct.horas_semana ? ` · ${ct.horas_semana} h a la semana` : ''}</Dato>
+          </dl>
+          <ul className="s-persona-chips">
+            <li><Chip tono="neutro" titulo={PENDIENTE_SS}>Su alta en la Seguridad Social: pendiente</Chip></li>
+            <li><Chip tono="neutro" titulo={PENDIENTE_SEPE}>Aviso del contrato al SEPE: pendiente</Chip></li>
+          </ul>
+        </>
+      )}
+    </Tarjeta>
+  )
+}
+
+/** Notas internas de la persona (employees.notes, las mismas que la ficha de antes). */
+function Notas({ id, puede }: { id: string; puede: boolean }) {
+  const { staff, refreshStaff } = useApp()
+  const emp = staff.find((s) => s.id === id)
+  // Lo escrito sin guardar; null = lo guardado.
+  const [editado, setTexto] = useState<string | null>(null)
+  const [guardadas, setGuardadas] = useState<string | null>(null)
+  const base = guardadas ?? emp?.notes ?? ''
+  const texto = editado ?? base
+  const [ocupado, setOcupado] = useState(false)
+  const [dicho, setDicho] = useState<{ tono: 'seguro' | 'falta'; texto: string } | null>(null)
+  if (!emp) return <Tarjeta titulo="Notas"><p className="s-apoyo">No se encuentra a esta persona en la lista.</p></Tarjeta>
+  if (!puede) return <Tarjeta titulo="Notas"><p className="s-apoyo" data-prueba="ficha-notas">Aquí las ve y las cambia quien gestiona a los trabajadores.</p></Tarjeta>
+  const cambiado = texto !== base
+  async function guardarNotas() {
+    if (!emp) return
+    setOcupado(true); setDicho(null)
+    try {
+      // Solo la columna de las notas, y se comprueba que la base ha escrito la fila (no se pisa nada más de la persona).
+      const { data, error } = await supabase!.from('employees').update({ notes: texto }).eq('id', emp.id).select('id, notes')
+      if (error) throw new Error(error.message)
+      if (!data || data.length !== 1) throw new Error('La base no ha guardado las notas: no tienes permiso para cambiarlas.')
+      setGuardadas(texto)
+      setTexto(null)
+      // La lista de la aplicación se relee: al volver a la pestaña, o en la ficha de antes, salen las nuevas.
+      await refreshStaff().catch(() => undefined)
+      setDicho({ tono: 'seguro', texto: texto.trim() ? `Notas guardadas (${texto.trim().length} caracteres).` : 'Notas vaciadas.' })
+    } catch (e) {
+      setDicho({ tono: 'falta', texto: e instanceof Error ? e.message : 'No se han podido guardar las notas.' })
+    } finally { setOcupado(false) }
+  }
+  return (
+    <div className="s-persona-columnas">
+      <div className="s-persona-principal">
+        <Tarjeta titulo="Notas" apoyo="Lo que conviene recordar de esta persona: turnos pactados, acuerdos, avisos. No sale en ningún documento, pero no escribas nada que la persona no deba leer.">
+          <form className="ficha-form" onSubmit={(e) => { e.preventDefault(); void guardarNotas() }}>
+            <label className="s-campo">
+              <span className="s-campo-etiqueta">Notas internas</span>
+              <textarea className="s-control ficha-notas" rows={10} value={texto} onChange={(e) => setTexto(e.target.value)} data-prueba="ficha-notas-texto" />
+            </label>
+            {dicho && <p className="s-aviso-lista" data-tono={dicho.tono} role={dicho.tono === 'seguro' ? 'status' : 'alert'} data-prueba="ficha-notas-hecho">{dicho.texto}</p>}
+            <div className="ficha-botones">
+              <Boton variante="principal" type="submit" disabled={ocupado || !cambiado} data-prueba="ficha-notas-guardar">{ocupado ? 'Guardando…' : 'Guardar notas'}</Boton>
+              {cambiado && <Boton variante="fantasma" onClick={() => setTexto(null)}>Deshacer</Boton>}
+            </div>
+          </form>
+        </Tarjeta>
+      </div>
     </div>
   )
 }
 
 // ─── Contrato y salario (pantalla 2) ────────────────────────────────────────
 
-function ContratoYSalario({ ficha, alCambiar, setHecho }: {
-  ficha: Ficha; alCambiar: () => Promise<void>; setHecho: (h: { tono: 'seguro' | 'falta'; texto: string } | null) => void
-}) {
+interface Editar { datos: Datos | null; listas: Listas; guardar: Guardar }
+
+/** De baja, las condiciones (categoría, grupo, jornada…) se ven, pero la base ya no deja cambiarlas. */
+const DE_BAJA = { es: (c: Campo) => c.sec === 'condicion', porque: 'Está de baja: su puesto, su categoría y su jornada ya no se cambian.' }
+
+function ContratoYSalario({ ficha, datos, listas, guardar, irA }: Editar & { ficha: Ficha; irA: (p: Pestana) => void }) {
   const ct = ficha.contrato, s = ficha.salario, p = ficha.persona
   const hoy = hoyISO()
   if (!ct) return <Tarjeta titulo="Aún no hay contrato en Sumied"><p className="s-apoyo">Cuando se pase su contrato desde Cegid o se dé de alta, saldrá aquí.</p></Tarjeta>
@@ -327,9 +445,66 @@ function ContratoYSalario({ ficha, alCambiar, setHecho }: {
   const meses = mesesDePagas(ct.convenio)
   const minimo = s ? frasesMinimo(s) : null
 
-  return (
-    <div className="s-persona-columnas">
-      <div className="s-persona-principal">
+  const editable = !!datos && !ct.baja
+  const tablaSalario = (
+    <>
+          {!s ? <p className="s-apoyo">{SOLO_CON_PERMISO}.</p> : mensuales.length === 0 ? <p className="s-apoyo"><Falta>Aún no tiene conceptos de salario.</Falta></p> : (
+            <>
+              <div className="ficha-dos" data-prueba="ficha-conceptos">
+                {([['convenio', 'Por su categoría'], ['pactado', 'Solo de este trabajador']] as const).map(([origen, titulo]) => {
+                  const filas = mensuales.filter((c) => c.origen === origen)
+                  return (
+                    <div key={origen}>
+                      <p className="ficha-subtitulo">{titulo}</p>
+                      {filas.length === 0 ? <p className="ficha-vacio">Ninguno.</p> : (
+                        <table className="s-tabla s-persona-conceptos">
+                          <thead><tr><th>Concepto</th><th>Clave</th><th className="s-num">€ al mes</th></tr></thead>
+                          <tbody>{filas.map((c) => <tr key={`${c.origen}-${c.codigo}`}><td>{c.nombre ?? c.codigo}</td><td>{c.codigo}</td><td className="s-num">{euros(c.importe)}</td></tr>)}</tbody>
+                          <tfoot><tr><th colSpan={2}>Suma</th><th className="s-num">{euros(filas.reduce((t, c) => t + Number(c.importe), 0))}</th></tr></tfoot>
+                        </table>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+              <p className="s-persona-nota"><b>Total bruto al mes: {euros(s.bruto_mes)}</b></p>
+              {extras > 0 && <p className="s-persona-nota">Además, {extras} {extras === 1 ? 'paga extra' : 'pagas extra'}: se cobran aparte{meses ? `, en ${meses}` : ''}.</p>}
+            </>
+          )}
+    </>
+  )
+  const lateral = (
+    <>
+        {minimo && (
+          <Tarjeta titulo={minimo.titulo} tono={minimo.tono === 'seguro' ? 'ok' : minimo.tono}>
+            <p className="s-apoyo" data-prueba="ficha-minimo">{minimo.texto}</p>
+          </Tarjeta>
+        )}
+
+        <Tarjeta titulo="Lo que va a cambiar">
+          {(() => {
+            const filas: [string, string][] = []
+            if (prueba && !prueba.superado) filas.push([prueba.fecha, 'Acaba su periodo de prueba'])
+            if (trienio && !ct.baja) filas.push([trienio, 'Cumple un trienio de antigüedad: mira lo que le sube su convenio'])
+            if (ct.hasta && ct.hasta >= hoy) filas.push([ct.hasta, 'Acaba su contrato'])
+            filas.sort((a, b) => a[0].localeCompare(b[0]))
+            return filas.length === 0 ? <p className="s-apoyo">Nada apuntado.</p> : (
+              <dl className="s-persona-datos">{filas.map(([f, t]) => <Dato key={f + t} etiqueta={fecha(f)}>{t}</Dato>)}</dl>
+            )
+          })()}
+        </Tarjeta>
+
+    </>
+  )
+  const accesos = <AccesosContrato irA={irA} />
+  const parte = <Pendiente titulo="El parte de la Seguridad Social" que="Alta, baja y variaciones, con su fecha y su respuesta." cuando="el envío a la Seguridad Social" />
+
+  // Sin permiso de Laboral: lo que se puede ver, sin casillas.
+  if (!datos) return (
+    <div className="ficha-columna">
+      {accesos}
+      <div className="s-persona-columnas">
+        <div className="s-persona-principal">
         <Tarjeta titulo="El contrato">
           <dl className="s-persona-datos s-persona-datos-anchos">
             <Dato etiqueta="Tipo de contrato" oficial={oficialSiDistinto(ct.tipo)} prueba="ficha-tipo">{ct.tipo ? conCodigo(ct.tipo) : <Falta />}</Dato>
@@ -344,87 +519,80 @@ function ContratoYSalario({ ficha, alCambiar, setHecho }: {
           </dl>
         </Tarjeta>
 
-        <span id="ficha-convenio" />
-        <Tarjeta titulo="Convenio y jornada">
+                <Tarjeta titulo="Convenio y jornada">
           <dl className="s-persona-datos s-persona-datos-anchos">
             <Dato etiqueta="Convenio">{ct.convenio ? `${ct.convenio.nombre ?? `Código ${ct.convenio.codigo}`}${ct.convenio.cargado ? '' : ' · sin cargar en Sumied'}` : <Falta />}</Dato>
             <Dato etiqueta="Categoría" prueba="ficha-categoria">
-              {ct.categoria ? (ct.categoria_nombre ?? ct.categoria) : <ElegirCategoria ficha={ficha} alCambiar={alCambiar} setHecho={setHecho} />}
+              {ct.categoria ? (ct.categoria_nombre ?? ct.categoria) : <Falta>Falta la categoría</Falta>}
             </Dato>
             <Dato etiqueta="Jornada">{jornada(ct) || <Falta />}{ct.horas_semana ? ` · ${ct.horas_semana} horas a la semana` : ''}</Dato>
             <Dato etiqueta="Vacaciones">{vacacionesDelConvenio(ct.convenio?.vacaciones) ? `${vacacionesDelConvenio(ct.convenio?.vacaciones)}, según convenio` : <Falta />}</Dato>
           </dl>
         </Tarjeta>
+        </div>
+        <div className="s-persona-lateral">
+          <Tarjeta titulo="Lo que cobra cada mes" compacta={false}>{tablaSalario}</Tarjeta>
+          {lateral}
+        </div>
       </div>
+      {parte}
+    </div>
+  )
 
-      <div className="s-persona-lateral">
-        <Tarjeta titulo="Lo que cobra cada mes" compacta={false}>
-          {!s ? <p className="s-apoyo">{SOLO_CON_PERMISO}.</p> : mensuales.length === 0 ? <p className="s-apoyo"><Falta>Aún no tiene conceptos de salario.</Falta></p> : (
-            <>
-              <table className="s-tabla s-persona-conceptos" data-prueba="ficha-conceptos">
-                <thead><tr><th>Concepto</th><th>De dónde sale</th><th className="s-num">€ al mes</th></tr></thead>
-                <tbody>
-                  {mensuales.map((c) => <tr key={`${c.origen}-${c.codigo}`}><td>{c.nombre ?? c.codigo}</td><td>{DE_DONDE[c.origen]}</td><td className="s-num">{euros(c.importe)}</td></tr>)}
-                </tbody>
-                <tfoot><tr><th colSpan={2}>Total bruto</th><th className="s-num">{euros(s.bruto_mes)}</th></tr></tfoot>
-              </table>
-              {extras > 0 && <p className="s-persona-nota">Además, {extras} {extras === 1 ? 'paga extra' : 'pagas extra'}: se cobran aparte{meses ? `, en ${meses}` : ''}.</p>}
-            </>
-          )}
-        </Tarjeta>
-
-        {minimo && (
-          <Tarjeta titulo={minimo.titulo} tono={minimo.tono === 'seguro' ? 'ok' : minimo.tono}>
-            <p className="s-apoyo" data-prueba="ficha-minimo">{minimo.texto}</p>
-          </Tarjeta>
-        )}
-
-        <Tarjeta titulo="Lo que va a cambiar">
-          {(() => {
-            const filas: [string, string][] = []
-            if (prueba && !prueba.superado) filas.push([prueba.fecha, 'Acaba su periodo de prueba'])
-            if (trienio) filas.push([trienio, 'Cumple un trienio de antigüedad: mira lo que le sube su convenio'])
-            if (ct.hasta && ct.hasta >= hoy) filas.push([ct.hasta, 'Acaba su contrato'])
-            filas.sort((a, b) => a[0].localeCompare(b[0]))
-            return filas.length === 0 ? <p className="s-apoyo">Nada apuntado.</p> : (
-              <dl className="s-persona-datos">{filas.map(([f, t]) => <Dato key={f + t} etiqueta={fecha(f)}>{t}</Dato>)}</dl>
-            )
-          })()}
-        </Tarjeta>
-
-        <ComoCobra ficha={ficha} alCambiar={alCambiar} setHecho={setHecho} />
+  // El nombre corriente del contrato que tiene, mejor que el oficial del catálogo.
+  const vigentes = listas.catalogos?.claves ?? []
+  const suTipo = ct.tipo && (ct.tipo.calle ?? ct.tipo.oficial) ? { codigo: ct.tipo.codigo, texto: (ct.tipo.calle ?? ct.tipo.oficial)! } : null
+  // Un contrato antiguo (401) no está entre los vigentes: se añade para que salga con su nombre.
+  const claves = !suTipo ? vigentes : vigentes.some((x) => x.codigo === suTipo.codigo)
+    ? vigentes.map((x) => (x.codigo === suTipo.codigo && ct.tipo?.calle ? { ...x, texto: suTipo.texto } : x)) : [...vigentes, suTipo]
+  // Lo mismo con una categoría que ya no está en las tablas de hoy del convenio.
+  const categorias = !ct.categoria || !ct.categoria_nombre || listas.categorias.some((x) => x.valor === ct.categoria)
+    ? listas.categorias : [...listas.categorias, { valor: ct.categoria, texto: ct.categoria_nombre }]
+  const conNombres: Listas = { ...listas, categorias, catalogos: listas.catalogos && { ...listas.catalogos, claves } }
+  const vacaciones = vacacionesDelConvenio(ct.convenio?.vacaciones)
+  return (
+    <div className="ficha-columna">
+      {accesos}
+      <div className="ficha-dos">
+        <TarjetaDatos titulo="Contrato" prueba="ficha-contrato" campos={CONTRATO_DATOS} datos={datos} listas={conNombres} puede guardar={guardar}>
+          <p className="ficha-vacio">{[prueba?.texto && `Periodo de ${prueba.texto}`, vacaciones && `Vacaciones: ${vacaciones}, según convenio`].filter(Boolean).join(' · ')}</p>
+        </TarjetaDatos>
+        <TarjetaDatos titulo="Puesto y convenio" prueba="ficha-puesto" campos={PUESTO} fijos={ct.baja ? DE_BAJA : undefined} datos={datos} listas={conNombres} puede={!ct.baja} guardar={guardar}>
+          {ct.baja && <p className="s-apoyo">{DE_BAJA.porque}</p>}
+        </TarjetaDatos>
       </div>
+      <TarjetaLista titulo={`Lo que cobra cada mes${s ? `: ${euros(s.bruto_mes)} brutos` : ''}`} prueba="ficha-salario" filas={datos.conceptos.map((c) => ({ ...c, nombre: c.nombre ?? c.codigo }))} puede={editable} guardar={guardar} vista={tablaSalario}
+        columnas={[{ col: 'nombre', etiqueta: 'Concepto' }, { col: 'importe', etiqueta: 'Importe (€)', clase: 'numero' }, { col: 'periodicidad', etiqueta: 'Se paga', opciones: [{ valor: 'mes', texto: 'Al mes' }, { valor: 'paga', texto: 'Por paga' }] }]}
+        anadir="Añadir concepto" vacio="Sin salario ni conceptos." enviar={(filas) => (sinCambios(filas, datos.conceptos) ? {} : { conceptos: filas })} />
+      <div className="ficha-dos">
+        <TarjetaDatos titulo="Cotización y situaciones especiales" prueba="ficha-cotizacion" campos={COTIZACION} datos={datos} listas={listas} puede={editable} guardar={guardar} />
+        <TarjetaLista titulo="Bonificaciones" prueba="ficha-bonificaciones" filas={(datos.condicion?.bonificaciones as Fila[] | undefined) ?? []} puede={editable} guardar={guardar}
+          columnas={[{ col: 'texto', etiqueta: 'Bonificación' }, { col: 'desde', etiqueta: 'Desde', clase: 'fecha' }]} anadir="Añadir bonificación" vacio="Ninguna."
+          enviar={(filas) => ({ condicion: { bonificaciones: filas.map(sinVacios) } })} />
+        <TarjetaDatos titulo="El contrato en el SEPE" prueba="ficha-sepe" campos={SEPE} datos={datos} listas={listas} puede guardar={guardar} />
+        <TarjetaDatos titulo="Antigüedad" prueba="ficha-antiguedad" campos={ANTIGUEDAD} datos={datos} listas={listas} puede guardar={guardar} />
+      </div>
+      <div className="ficha-dos">{lateral}</div>
+      {parte}
     </div>
   )
 }
 
-function ElegirCategoria({ ficha, alCambiar, setHecho }: {
-  ficha: Ficha; alCambiar: () => Promise<void>; setHecho: (h: { tono: 'seguro' | 'falta'; texto: string } | null) => void
-}) {
-  const ct = ficha.contrato!
-  const [valor, setValor] = useState('')
-  const [ocupado, setOcupado] = useState(false)
-  const opciones = useMemo(() => [{ valor: '', texto: 'Elige su categoría…' }, ...ct.categorias.map((c) => ({ valor: c.categoria, texto: c.nombre ?? c.categoria }))], [ct.categorias])
-  if (!ct.convenio) return <Falta>Falta la categoría: primero, su convenio</Falta>
-  if (ct.categorias.length === 0) return <Falta>Falta la categoría: las tablas de su convenio no están en Sumied</Falta>
-
-  async function guardar() {
-    if (!valor) return
-    setOcupado(true); setHecho(null)
-    try {
-      const r = await ponerCategoria(ct.id, valor)
-      setHecho({ tono: 'seguro', texto: `Guardada: su categoría es ${r.nombre ?? r.categoria}, desde hoy. Queda en el historial.` })
-      await alCambiar()
-    } catch (e) {
-      setHecho({ tono: 'falta', texto: e instanceof Error ? e.message : 'No se ha podido guardar la categoría.' })
-    } finally { setOcupado(false) }
-  }
+/** Lo que se hace con este contrato: lo que ya existe lleva a su sitio; lo que no, dice cuándo llega. */
+function AccesosContrato({ irA }: { irA: (p: Pestana) => void }) {
+  const aqui = (texto: string, a: Pestana) => <li key={texto}><button type="button" className="s-persona-enlace" onClick={() => irA(a)}>{texto}</button></li>
+  const luego = (texto: string, cuando: string) => <li key={texto}><span className="s-apoyo">{texto} · pendiente, llega con {cuando}</span></li>
+  const grupos: [string, ReactNode[]][] = [
+    ['Este contrato', [aqui('Tipo de IRPF', 'nominas'), aqui('Su nómina', 'nominas'), aqui('Coste del año', 'nominas'), luego('Hoja del trabajador', 'los informes de Laboral')]],
+    ['Contrato y prórroga', [luego('Sacar el contrato', 'los documentos laborales'), luego('Comunicar el contrato', 'la comunicación al SEPE'), luego('Sacar la prórroga', 'los documentos laborales')]],
+    ['Trámites', [luego('Seguridad Social', 'el envío a la Seguridad Social'), aqui('Sus documentos', 'persona')]],
+  ]
   return (
-    <span className="s-persona-elegir">
-      <Falta>Falta la categoría</Falta>
-      <Selector valor={valor} alCambiar={setValor} opciones={opciones} aria-label="Su categoría del convenio" data-prueba="ficha-categoria-elegir" />
-      <Boton variante="secundario" onClick={() => void guardar()} disabled={!valor || ocupado} data-prueba="ficha-categoria-guardar">{ocupado ? 'Guardando…' : 'Guardar'}</Boton>
-    </span>
+    <Tarjeta titulo="Qué hacer con este contrato">
+      <div className="ficha-acciones" data-prueba="ficha-accesos">
+        {grupos.map(([t, filas]) => <div key={t}><b>{t}</b><ul className="ficha-lista-simple">{filas}</ul></div>)}
+      </div>
+    </Tarjeta>
   )
 }
 
@@ -477,37 +645,95 @@ function ComoCobra({ ficha, alCambiar, setHecho }: {
 function Irpf({ ficha }: { ficha: Ficha }) {
   const i = ficha.irpf
   if (!ficha.privado || !i) return <Tarjeta titulo="Su IRPF"><p className="s-apoyo">{SOLO_CON_PERMISO}.</p></Tarjeta>
-  const m = i.modelo_145
   return (
-    <div className="s-persona-columnas">
-      <div className="s-persona-principal">
-        <Tarjeta>
-          <p className="s-persona-enorme" data-prueba="ficha-irpf">{i.pct != null ? porcentaje(i.pct) : <Falta />}
-            {i.nomina_cegid && <Chip tono="neutro">De su nómina de Cegid · {i.nomina_cegid.periodo}</Chip>}</p>
-          <p className="s-persona-frase">
-            {i.nomina_cegid?.retencion != null
-              ? <>En su última nómina de Cegid le retuvimos <strong>{euros(i.nomina_cegid.retencion)}</strong>{i.nomina_cegid.base_irpf != null ? <> sobre <strong>{euros(i.nomina_cegid.base_irpf)}</strong> que cuentan para el IRPF</> : null}.</>
-              : 'Es el tipo que puso Cegid en su última nómina.'}
-          </p>
-        </Tarjeta>
-        <Tarjeta titulo="Cómo se ha calculado, paso a paso">
-          <p className="s-apoyo"><Chip tono="neutro">Pendiente</Chip> Sumied lo calculará solo, con el mismo cálculo que el programa de Hacienda, cuando haga las nóminas. Hasta entonces, el tipo es el que puso Cegid y no se explica aquí.</p>
-        </Tarjeta>
+    <Tarjeta titulo="Su IRPF">
+      <p className="s-persona-enorme" data-prueba="ficha-irpf">{i.pct != null ? porcentaje(i.pct) : <Falta />}
+        {i.nomina_cegid && <Chip tono="neutro">De su nómina de Cegid · {i.nomina_cegid.periodo}</Chip>}</p>
+      <p className="s-persona-frase">
+        {i.nomina_cegid?.retencion != null
+          ? <>En su última nómina de Cegid le retuvimos <strong>{euros(i.nomina_cegid.retencion)}</strong>{i.nomina_cegid.base_irpf != null ? <> sobre <strong>{euros(i.nomina_cegid.base_irpf)}</strong> que cuentan para el IRPF</> : null}.</>
+          : 'Es el tipo que puso Cegid en su última nómina.'}
+      </p>
+    </Tarjeta>
+  )
+}
+
+/** Lo que esta pestaña aún no hace, en una sola tarjeta: qué es y con qué llega. */
+function LoQueLlega() {
+  const filas: [string, string][] = [
+    ['Cada nómina línea a línea: conceptos, bases, días y vacaciones', 'el detalle de las nóminas'],
+    ['Lo que paga la empresa, línea a línea', 'el coste por trabajador'],
+    ['Cómo se calcula su IRPF, paso a paso', 'el cálculo propio de Sumied'],
+    ['El certificado de retenciones de cada año', 'los modelos de Hacienda'],
+    ['Anticipos y embargos, con su efecto en la nómina', 'las incidencias del mes'],
+  ]
+  return (
+    <Tarjeta titulo="Lo que aún no sale aquí">
+      <ul className="ficha-lista-simple">{filas.map(([que, cuando]) => <li key={que}><span className="s-apoyo">{que} · pendiente, llega con {cuando}</span></li>)}</ul>
+    </Tarjeta>
+  )
+}
+
+const sinVacios = (f: Fila): Fila => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== null && v !== undefined && v !== ''))
+const sinCambios = (nuevos: Fila[], antes: Datos['conceptos']) => JSON.stringify(nuevos.map((c) => [c.codigo, c.nombre, Number(c.importe), c.periodicidad || 'mes']))
+  === JSON.stringify(antes.map((c) => [c.codigo, c.nombre ?? c.codigo, Number(c.importe), c.periodicidad]))
+
+function Foto({ ficha, guardar }: { ficha: Ficha; guardar: Guardar }) {
+  const [fallo, setFallo] = useState('')
+  const poner = async (foto: string | null) => setFallo((await guardar({ persona: { photo: foto } })) ?? '')
+  return (
+    <div data-prueba="ficha-foto"><Tarjeta titulo="Su foto">
+      <div className="alta-foto">
+        {ficha.persona.foto ? <img src={ficha.persona.foto} alt="Su foto" /> : <span className="s-persona-sin-foto">Sin foto</span>}
+        <label className="s-boton s-boton-secundario alta-foto-boton">
+          {ficha.persona.foto ? 'Cambiar la foto' : 'Poner su foto'}
+          <input type="file" accept="image/*" onChange={(e) => {
+            const f = e.target.files?.[0]; e.target.value = ''
+            if (f) void reducir(f).then(poner, () => setFallo('No se ha podido leer esa imagen. Prueba con un JPG o PNG.'))
+          }} />
+        </label>
+        {ficha.persona.foto && <Boton variante="fantasma" onClick={() => void poner(null)}>Quitar</Boton>}
       </div>
-      <div className="s-persona-lateral">
-        <Tarjeta titulo={<>Sus datos para el IRPF (familia, hijos…) <small className="s-persona-oficial">modelo 145</small></>}>
-          {!m ? <p className="s-apoyo" data-prueba="ficha-145"><Falta>Falta: aún no nos los ha dado.</Falta></p> : (
-            <dl className="s-persona-datos" data-prueba="ficha-145">
-              <Dato etiqueta="Situación familiar" oficial={oficialSiDistinto(m.situacion)}>{m.situacion ? conCodigo(m.situacion) : <Falta />}</Dato>
-              <Dato etiqueta="Hijos">{m.hijos === 0 ? 'Ninguno' : m.hijos}</Dato>
-              <Dato etiqueta="Ascendientes">{m.ascendientes === 0 ? 'Ninguno a su cargo' : m.ascendientes}</Dato>
-              <Dato etiqueta="Discapacidad" oficial={oficialSiDistinto(m.discapacidad)}>{m.discapacidad ? conCodigo(m.discapacidad) : 'No'}</Dato>
-              {m.tipo_voluntario != null && <Dato etiqueta="Ha pedido un tipo más alto">{porcentaje(m.tipo_voluntario)}</Dato>}
-            </dl>
-          )}
-          {m && <p className="s-persona-nota">{m.firmado_at ? `Lo firmó el ${fecha(m.firmado_at)}.` : 'Sin firmar.'} Vale desde el {fecha(m.efecto_desde)}.</p>}
-        </Tarjeta>
-      </div>
+      {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
+    </Tarjeta></div>
+  )
+}
+
+// ─── Documentos e historia ─────────────────────────────────────────────────────
+
+function Papeles({ ficha, docs, datos }: { ficha: Ficha; docs: DocumentFile[] | null; datos: Datos | null }) {
+  return (
+    <div className="ficha-columna">
+      <Tarjeta titulo="Sus documentos">
+        {docs === null ? <p role="status">Leyendo…</p> : docs.length === 0 ? <p className="ficha-vacio">No tiene ningún documento todavía.</p> : (
+          <ul className="ficha-lista">{docs.map((d) => <li key={d.id}><span><small>{fecha(d.createdAt)}</small>{d.name}</span></li>)}</ul>
+        )}
+        <p><Link to={fichaDeAntes(ficha.persona.id)}>Añadir o ver documentos en la ficha de antes</Link></p>
+      </Tarjeta>
+      <div data-prueba="ficha-historial"><Tarjeta titulo="Historial de cambios">
+        {!datos ? <p className="ficha-vacio">{ficha.privado ? 'Leyendo…' : `${SOLO_CON_PERMISO}.`}</p> : datos.historial.length === 0 ? <p className="ficha-vacio">Nada apuntado todavía.</p> : (
+          <ul className="ficha-historial">
+            {datos.historial.map((c) => (
+              <li key={c.id}>
+                <b>{nombreDe(c.tabla, c.campo)}</b>
+                {c.campo !== 'alta' && c.campo !== 'reingreso' && c.campo !== 'photo' && <span>{enPalabras(c.antes)} → {enPalabras(c.despues)}</span>}
+                <small>{[new Date(c.cuando).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'short', timeStyle: 'short' }), c.quien, c.motivo].filter(Boolean).join(' · ')}</small>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Tarjeta></div>
+      <Pendiente titulo="Contrato, prórroga y hoja de condiciones" que="Listos para firmar, con los datos de la ficha." cuando="los documentos laborales" />
     </div>
   )
+}
+
+/** La foto se guarda reducida (400 px): solo sirve de avatar. */
+async function reducir(f: File): Promise<string> {
+  const img = await createImageBitmap(f)
+  const e = Math.min(1, 400 / Math.max(img.width, img.height))
+  const lienzo = document.createElement('canvas')
+  lienzo.width = Math.round(img.width * e); lienzo.height = Math.round(img.height * e)
+  lienzo.getContext('2d')!.drawImage(img, 0, 0, lienzo.width, lienzo.height)
+  return lienzo.toDataURL('image/jpeg', 0.82)
 }

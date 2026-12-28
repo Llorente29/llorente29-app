@@ -167,7 +167,7 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
   })
   // Paso 3 · Lo del banco de K14.
   const banco = movimientos(mes)
-  const conMovimiento = (m: (typeof banco)[number]) => ({ ...m, bank_movement: { bank_concept: m.concepto, treasury_account: { name: 'Banco de Prueba, cuenta 9999', short_name: 'Banco de Prueba' } } })
+  const conMovimiento = (m: (typeof banco)[number]) => ({ ...m, company_id: Q, bank_movement: { bank_concept: m.concepto, treasury_account: { name: 'Banco de Prueba, cuenta 9999', short_name: 'Banco de Prueba' } } })
   await page.route(/\/rest\/v1\/conta_banco_cobro\?/, (r) => {
     const u = decodeURIComponent(r.request().url())
     const uno = /movement_id=eq\.([0-9a-f-]+)/.exec(u)?.[1]

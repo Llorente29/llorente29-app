@@ -27,6 +27,10 @@ const PANTALLAS: Record<string, Pantalla> = {
   '': lazy(() => import('@/pages/StaffPage')),
   // LAB3a · La gente de todos los clientes del despacho (no depende de la empresa abierta).
   empresas: lazy(() => import('./DespachoPersonasPage')),
+  // LAB9a · Los vencimientos de contratos de todas las empresas (no depende de la abierta).
+  vencimientos: lazy(() => import('./vencimientos/VencimientosPage')),
+  // ASP7 · Los convenios del despacho (valen para todas sus empresas).
+  convenios: lazy(() => import('./convenios/ConveniosPagina')),
   'ahora-mismo': lazy(() => import('@/pages/AhoraMismoPage')),
   'para-revisar': lazy(() => import('./ParaRevisarPage')),
   'control-horario': lazy(() => import('@/pages/FichajesGlobalPage')),
@@ -42,7 +46,21 @@ const PANTALLAS: Record<string, Pantalla> = {
   plantilla: lazy(() => import('@/pages/PlantillaPage')),
   solicitudes: lazy(() => import('@/pages/SolicitudesPendientesPage')),
   formacion: lazy(() => import('@/pages/CoursesPage')),
-  nominas: lazy(() => import('@/pages/NominasPage')),
+  // NOM2d · Las nóminas de la empresa abierta, calculadas por Sumied (de prueba).
+  nominas: lazy(() => import('./nominas/NominasPagina')),
+  // ASP6b · En qué situación está cada nómina del mes, y sus cifras.
+  'nominas-va': lazy(() => import('./nominas/ComoVaPagina')),
+  'nominas-resumen': lazy(() => import('./nominas/ResumenPagina')),
+  // ASP6c · El año: de una persona y los tres totales.
+  'nominas-trabajador': lazy(() => import('./nominas/TrabajadorPagina')),
+  'nominas-total': lazy(() => import('./nominas/TotalAnnoPagina')),
+  'nominas-total-detalle': lazy(() => import('./nominas/TotalDetallePagina')),
+  'nominas-total-medida': lazy(() => import('./nominas/TotalMedidaPagina')),
+  'nominas-pdf': lazy(() => import('@/pages/NominasPage')),
+  // ALT1b · Dar de alta a un trabajador (formulario entero; guarda con lab_alta_guardar).
+  alta: lazy(() => import('./alta/AltaPage')),
+  // ASP5 · La ficha de la empresa abierta y sus centros.
+  empresa: lazy(() => import('./empresa/EmpresaPagina')),
   centros: lazy(() => import('./CentrosPage')),
   portal: lazy(() => import('./PortalEmpleadoPage')),
   // LAB1 · El importador del historial de Cegid (tanda 1: solo las cabeceras).
@@ -71,7 +89,7 @@ export default function LaboralPage() {
   }
   return conProductoLaboral(producto, (
     <div className="s-laboral" data-laboral-pagina={pagina || 'equipo'}>
-      {pagina !== 'empresas' && <SinEmpresa />}
+      {pagina !== 'empresas' && pagina !== 'vencimientos' && pagina !== 'convenios' && <SinEmpresa />}
       <AvisoSinGente pagina={pagina} />
       {/* La clave: al cambiar de empresa la pantalla se vuelve a montar y no queda nada de la anterior. */}
       <Suspense key={producto.empresaId ?? ''} fallback={<Cargando />}>

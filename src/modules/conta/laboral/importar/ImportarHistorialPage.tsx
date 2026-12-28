@@ -27,6 +27,8 @@ import { leerFilas, resumenFilas, type ResultadoFilas } from './leerFilas'
 import { cargarFilas, guardarCabeceras, leerLotes, type LoteImportacion, ponerEmpresaAlLote } from './importarService'
 import VolcadoTarjeta from './VolcadoTarjeta'
 import TraerListadoCegid from './TraerListadoCegid'
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
 
 const ESTADO: Record<ComparacionHoja['estado'], { texto: string; tono: 'seguro' | 'duda' | 'falta' | 'neutro' }> = {
   igual: { texto: 'Como se esperaba', tono: 'seguro' },
@@ -39,8 +41,9 @@ const ESTADO: Record<ComparacionHoja['estado'], { texto: string; tono: 'seguro' 
 const fechaYHora = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 export default function ImportarHistorialPage() {
-  const [modo, setModo] = useState<'listado' | 'paquete'>('listado')
   const { activeAccountId } = useApp()
+  const soy = useLeer(activeAccountId ? () => leerSoyAsesoria(activeAccountId) : null, `${activeAccountId}:traer-soy`)
+  const asesoria = soy.datos?.asesoria === true
   const { empresaId } = useProductoLaboral()
   const [fichero, setFichero] = useState<File | null>(null)
   const [leyendo, setLeyendo] = useState(false)
@@ -101,16 +104,10 @@ export default function ImportarHistorialPage() {
     }
   }
 
-  return (
-    <div className="s-pagina" data-prueba="laboral-importar">
-      <Tarjeta titulo="Traer de Cegid" nivel={3} apoyo="Elige de dónde vienen los datos.">
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist" aria-label="Qué traer">
-          <Boton variante={modo === 'listado' ? 'principal' : 'secundario'} onClick={() => setModo('listado')} data-prueba="traer-modo-listado" role="tab" aria-selected={modo === 'listado'}>Un listado de Cegid</Boton>
-          <Boton variante={modo === 'paquete' ? 'principal' : 'secundario'} onClick={() => setModo('paquete')} data-prueba="traer-modo-paquete" role="tab" aria-selected={modo === 'paquete'}>El paquete de nueve hojas</Boton>
-        </div>
-      </Tarjeta>
-      {modo === 'listado' && <TraerListadoCegid />}
-      {modo === 'paquete' && <>
+  const paquete = (
+    <details className="lab-traer-paquete" data-prueba="traer-modo-paquete">
+      <summary><b>El paquete de nueve hojas</b><small>Cargar el historial de personal entero, leer sus cabeceras y ver los lotes ya leídos</small></summary>
+      <div className="s-pagina">
       <Tarjeta titulo="Importar el historial de personal"
         apoyo="Del paquete de Cegid (lab_paquete_personal.xlsx), en dos pasos. Primero se leen solo las cabeceras de cada hoja, para comprobar que el fichero es el que se espera. Después, si lo es, se cargan sus filas en Sumied tal cual, para pasarlas a las fichas. El fichero se lee en este navegador y no se guarda; las filas, con sus datos personales, solo las ve el administrador de la cuenta." />
 
@@ -178,7 +175,9 @@ export default function ImportarHistorialPage() {
           </ul>
         )}
       </Tarjeta>
-      </>}
-    </div>
+      </div>
+    </details>
   )
+
+  return <TraerListadoCegid asesoria={asesoria} otroOrigen={paquete} />
 }

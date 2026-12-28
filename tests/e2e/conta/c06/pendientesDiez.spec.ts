@@ -17,6 +17,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo, enCarril } from '../sesion'
 import { loQueTapanSinPregunta } from '../solapes'
+import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c06b'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -73,17 +74,7 @@ test('Pendientes de adjuntar en Diez: cuántos, el más antiguo, la referencia, 
   await page.goto('/conta/libros/diario/pendientes-diez')
   await expect(page.getByRole('heading', { name: 'Pendientes de adjuntar en Diez' })).toBeVisible({ timeout: 20_000 })
 
-  // S02: dónde estás lo dice la barra: Contabilidad › Importar, marcada (en el
-  // móvil, en el cajón). Antes lo decía el botón de la cinta con aria-current;
-  // en la fila de acciones un botón es una acción, no «dónde estás».
-  const movil = lado(page) === 'movil'
-  if (movil) await page.getByRole('button', { name: 'Abrir el menú' }).click()
-  await expect(page.getByRole('navigation', { name: 'Menú de contabilidad' }).getByRole('list', { name: 'Páginas de Contabilidad' })
-    .getByRole('link', { name: 'Importar' })).toHaveAttribute('aria-current', 'page', { timeout: 20_000 })
-  if (movil) {
-    await page.getByRole('button', { name: 'Cerrar el menú' }).click()
-    await expect(page.getByRole('dialog', { name: 'Menú' })).toHaveCount(0)
-  }
+  await estasEn(page, 'documentos', 'diez')
   // La acción cuenta lo pendiente: con filas, nunca «nada pendiente» (regla 7).
   // S02 · PR 2: la página pinta su encabezado del patrón (EncabezadoLibro, con
   // «Descargar todos» como principal) y la fila de serie del marco ya no sale

@@ -10,8 +10,9 @@ import { rutasDelMenuDeAntes } from '@/modules/conta/cinta360/queSale'
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, MEDIDAS, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
 import {
-  areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
+  apartadosDe, areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
+import { funcionQueLlega, MENU_LABORAL, rutaDeFuncion } from '@/modules/conta/menu/menuLaboral'
 import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
@@ -50,7 +51,7 @@ describe('Menú nuevo · los datos', () => {
   })
   it('cada pantalla con su icono o su número, y ninguna tarjeta vacía', () => {
     expect(pantallas.filter((p) => !p.icono === !p.numero).map((p) => p.id)).toEqual([])
-    for (const a of AREAS) for (const t of a.tarjetas) expect(t.pantallas.length, `${a.nombre} › ${t.titulo}`).toBeGreaterThan(0)
+    for (const a of AREAS) for (const t of a.tarjetas) expect(t.pantallas.length + (t.sinHacer?.length ?? 0), `${a.nombre} › ${t.titulo}`).toBeGreaterThan(0)
   })
   it('ninguna dirección en dos sitios, salvo los modelos que se hacen en la misma pantalla', () => {
     const rutas = pantallas.filter((p) => !p.numero).map((p) => p.ruta)
@@ -66,7 +67,9 @@ describe.each(Object.entries(EMPRESAS))('Menú nuevo · nada se pierde · %s', (
   const areas = areasQueSalen(ctx)
   const salen = todasLasQueSalen(areas).map((x) => x.pantalla)
   it('cada pantalla del menú de siempre tiene su sitio, y «Buscar todo» la encuentra por su nombre nuevo', () => {
-    const hay = new Set(rutasDe([...SUELTAS, ...salen]))
+    // ASP1 · Las cuatro «llega» de antes son hoy funciones en gris del menú de Laboral.
+    const sinHacer = ctx.interruptores.has('conta_laboral') ? MENU_LABORAL.flatMap((a) => a.grupos.flatMap((g) => g.funciones.filter((f) => !f.pantalla).map(rutaDeFuncion))) : []
+    const hay = new Set([...rutasDe([...SUELTAS, ...salen]), ...sinHacer])
     expect([...rutasDelMenuDeAntes(ctx)].filter((r) => !hay.has(r))).toEqual([])
     expect(salen.filter((p) => !buscarEnElMenu(p.nombre, areas, rutaConta).some((o) => o.ruta === rutaConta(p.ruta))).map((p) => p.id)).toEqual([])
   })
@@ -200,6 +203,15 @@ describe('Menú nuevo · los detalles', () => {
     expect(faltanEn(conta, base)).toContain('Amortizar')
     expect(faltanEn(conta, { ...base, estimacion: true })).not.toContain('Amortizar')
   })
+  it('AUT2 · una sola «Facturas recibidas»: la del libro si lleva libros, la de los asientos si lleva plan general', () => {
+    const recibidas = (ctx: Contexto) => todasLasQueSalen(areasQueSalen(ctx)).map((x) => x.pantalla).filter((x) => /recibidas/i.test(x.nombre) && !/importar|pedir/i.test(x.nombre)).map((x) => x.id)
+    expect(recibidas({ ...base, estimacion: true })).toEqual(['estRecibidas'])
+    expect(recibidas(base)).toContain('recibidas')
+    expect(recibidas(base)).not.toContain('estRecibidas')
+    const una = todasLasQueSalen(areasQueSalen({ ...base, estimacion: true })).map((x) => x.pantalla).find((x) => x.id === 'estRecibidas')
+    expect(una?.nombre).toBe('Facturas recibidas')
+    expect(una?.cuenta).toEqual(['recibidas', 'aclarar'])
+  })
   it('las letras de la empresa', () => {
     expect(['Talleres Ficticio, S.L.', 'Ñandú', '', null].map(letrasDeEmpresa)).toEqual(['TF', 'Ñ', '·', '·'])
   })
@@ -229,4 +241,50 @@ describe('Menú nuevo · los números de lo que espera', () => {
     expect(sumarPorRevisar([null, p(null, null, null)])).toBeNull()
   })
   it('más de 999 no cabe', () => { expect([cifraCorta(999), cifraCorta(1000)]).toEqual(['999', '999+']) })
+})
+
+describe('ASP1 · el menú de Laboral', () => {
+  const funciones = MENU_LABORAL.flatMap((a) => a.grupos.flatMap((g) => g.funciones.map((f) => ({ a: a.nombre, g: g.titulo, f }))))
+  it('las 133 funciones de la maqueta están, en su apartado y su grupo', () => {
+    const pedidas = JSON.parse(readFileSync('tests/unit/modules/conta/menu/funcionesLaboral.json', 'utf8')) as [string, string, string][]
+    expect(pedidas).toHaveLength(133)
+    const hay = new Set(funciones.map((x) => `${x.a}|${x.g}|${x.f.nombre}`))
+    expect(pedidas.map((x) => x.join('|')).filter((x) => !hay.has(x))).toEqual([])
+  })
+  it('las pantallas de antes del cambio siguen teniendo sitio, y las hechas después', () => {
+    const deAntes = ['laboralTodas', 'laboralVencimientos', 'laboralEquipo', 'laboralAlta', 'ausencias', 'nominas', 'formacion', 'centros', 'portal', 'laboralImportar', 'laboralEmpresa',
+      // ASP6b
+      'nominasVa', 'nominasResumen',
+      // ASP7b
+      'laboralConvenios',
+      // ASP6c
+      'nominasTrabajador', 'nominasTotal', 'nominasTotalDetalle', 'nominasTotalMedida',
+      'ahora', 'fichajesPorRevisar', 'control', 'registro', 'bolsa', 'recordatorios', 'kiosko', 'cuadrante', 'cambios', 'turnosTipo', 'disponibilidad', 'abiertos', 'horasContrato']
+    const hay = funciones.flatMap((x) => (x.f.pantalla ? [x.f.pantalla.id] : []))
+    expect([...hay].sort()).toEqual([...deAntes].sort())
+    for (const que of ['contrato', 'nominasSumied', 'seguros', 'sepe']) expect(funcionQueLlega(que), que).toBeDefined()
+  })
+  it('lo que falta lleva a su «Todavía no», sin direcciones repetidas', () => {
+    const rutas = funciones.map((x) => rutaDeFuncion(x.f))
+    expect(rutas.filter((x, i) => rutas.indexOf(x) !== i)).toEqual([])
+  })
+  it('sale en el panel de todos: los nueve apartados en orden, un grupo por tarjeta y lo que falta en la suya', () => {
+    const laboral = areasQueSalen({ ...base, asesoria: true, crm: true }).find((a) => a.id === 'personal')!
+    expect(apartadosDe(laboral)).toEqual(['Plantilla', 'Nóminas', 'Variables y ausencias', 'Jornada', 'Seguros sociales', 'Trámites', 'IRPF', 'Informes', 'Herramientas'])
+    for (const x of apartadosDe(laboral)) {
+      const titulos = laboral.tarjetas.filter((t) => t.apartado === x).map((t) => t.titulo)
+      expect(new Set(titulos).size, x).toBe(titulos.length)
+    }
+    const enElPanel = laboral.tarjetas.flatMap((t) => [...t.pantallas.map((p) => p.ruta), ...(t.sinHacer ?? []).map((f) => f.ruta)])
+    expect(enElPanel.sort()).toEqual(funciones.map((x) => rutaDeFuncion(x.f)).sort())
+    for (const a of AREAS) if (a.id !== 'personal') expect(apartadosDe(a), a.nombre).toEqual([])
+  })
+  it('dónde estás: el grupo de lo que se mira, también en lo que falta y en lo de más adentro', () => {
+    const areas = areasQueSalen({ ...base, asesoria: true, crm: true })
+    const en = (camino: string) => { const s = dondeEstas(areas, camino, ''); return [s.tarjeta?.apartado, s.tarjeta?.titulo, s.pantalla?.id ?? null, s.exacta] }
+    expect(en('laboral/vencimientos')).toEqual(['Plantilla', 'Personas', 'laboralVencimientos', true])
+    expect(en('laboral/persona/1')).toEqual(['Plantilla', 'Personas', 'laboralEquipo', false])
+    expect(en('laboral/llega/sepe')).toEqual(['Trámites', 'Contratos', null, false])
+    expect(en('laboral/nominas-pdf')).toEqual(['Nóminas', 'Nómina del mes', 'nominas', false])
+  })
 })

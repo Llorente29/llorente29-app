@@ -1,0 +1,3 @@
+# Vuelta atrás: repone lab_ficha como estaba.
+supabase/vuelta-atras/20261228T0100_khvate_ficha_irpf_por_nif.down.sql
+cuenta: scripts/conta/produccion/cuentas/alt1c-datos-de-cegid.sql

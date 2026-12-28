@@ -358,6 +358,15 @@
     "solo": "asesoria"
    },
    {
+    "id": "vencimientos",
+    "etiqueta": "Vencimientos",
+    "icono": "fecha",
+    "ruta": "laboral/vencimientos",
+    "prefijos": [
+     "laboral/vencimientos"
+    ]
+   },
+   {
     "id": "equipo",
     "etiqueta": "Equipo",
     "icono": "usuarios",
@@ -365,6 +374,16 @@
     "prefijos": [
      "laboral"
     ]
+   },
+   {
+    "id": "alta",
+    "etiqueta": "Dar de alta",
+    "icono": "nuevo",
+    "ruta": "laboral/alta",
+    "prefijos": [
+     "laboral/alta"
+    ],
+    "bloque": "Personas"
    },
    {
     "id": "ahora",
@@ -541,6 +560,16 @@
     "ruta": "laboral/portal",
     "prefijos": [
      "laboral/portal"
+    ],
+    "bloque": "Personas"
+   },
+   {
+    "id": "convenios",
+    "etiqueta": "Convenios",
+    "icono": "documento",
+    "ruta": "laboral/convenios",
+    "prefijos": [
+     "laboral/convenios"
     ],
     "bloque": "Personas"
    },
