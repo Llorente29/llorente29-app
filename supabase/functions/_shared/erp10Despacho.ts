@@ -84,12 +84,14 @@ export async function conexionDeLaCuenta(srv: Srv, accountId: string): Promise<{
 
 /** Cuántas sociedades se piden de una vez a la base: van en la dirección, y con más de 380 la respuesta ya no llegaba (28/12). */
 export const SOCIEDADES_POR_PETICION = 100
+/** Una lista de sociedades, en grupos que caben en una petición. */
+export function enGrupos(ids: readonly string[]): string[][] {
+  return Array.from({ length: Math.ceil(ids.length / SOCIEDADES_POR_PETICION) }, (_, i) => ids.slice(i * SOCIEDADES_POR_PETICION, (i + 1) * SOCIEDADES_POR_PETICION))
+}
 
 /** El NIF de cada sociedad de la cuenta, pedido por grupos. Si un grupo falla, falla todo: la lista cerrada va entera o no va. */
 async function nifDeLasSociedades(srv: Srv, accountId: string, ids: readonly string[]): Promise<Map<string, string | null>> {
-  const unicos = [...new Set(ids)]
-  const grupos = Array.from({ length: Math.ceil(unicos.length / SOCIEDADES_POR_PETICION) }, (_, i) => unicos.slice(i * SOCIEDADES_POR_PETICION, (i + 1) * SOCIEDADES_POR_PETICION))
-  const leidos = await Promise.all(grupos.map(async (grupo) => {
+  const leidos = await Promise.all(enGrupos([...new Set(ids)]).map(async (grupo) => {
     const { data, error } = await srv.from('company').select('id, tax_id').eq('account_id', accountId).in('id', grupo)
     if (error) throw new Error(`no se han podido leer las sociedades: ${error.message}`)
     return (data ?? []) as { id: string; tax_id: string | null }[]

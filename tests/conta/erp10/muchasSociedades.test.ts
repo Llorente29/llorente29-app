@@ -16,18 +16,20 @@ function base(o: { ajena?: boolean; caeEl?: number } = {}) {
   const tablas: Record<string, Record<string, unknown>[]> = {
     account_connector: numeros.map((n) => ({ id: `conexion-${n}`, company_id: id(n), external_account_id: String(n), status: 'connected' })),
     conta_erp10_salida_empresa: numeros.map((n) => ({ company_id: id(n), codigo_erp10: String(n), encendida: true, es_pruebas: false })),
-    company: numeros.filter((n) => !(o.ajena && n === CUANTAS)).map((n) => ({ id: id(n), tax_id: `NIF-${n}` })),
+    company: numeros.map((n) => ({ id: id(n), tax_id: `NIF-${n}`, account_id: o.ajena && n === CUANTAS ? 'otra' : 'cuenta' })),
   }
   const from = (tabla: string) => {
     let ids: string[] | null = null
+    let cuenta: unknown = null
     const q = {
-      select: () => q, eq: () => q,
+      select: () => q,
+      eq: (columna: string, v: unknown) => { if (columna === 'account_id') cuenta = v; return q },
       in: (_: string, v: string[]) => { ids = v; return q },
       then: (ok: (r: { data: unknown; error: { message: string } | null }) => unknown) => {
         if (tabla !== 'company') return Promise.resolve(ok({ data: tablas[tabla], error: null }))
         peticiones.push(ids!.length)
         if (ids!.length > CABEN || peticiones.length === o.caeEl) return Promise.resolve(ok({ data: null, error: { message: 'no llega' } }))
-        return Promise.resolve(ok({ data: tablas.company.filter((c) => ids!.includes(String(c.id))), error: null }))
+        return Promise.resolve(ok({ data: tablas.company.filter((c) => ids!.includes(String(c.id)) && (cuenta === null || c.account_id === cuenta)), error: null }))
       },
     }
     return q

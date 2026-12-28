@@ -99,6 +99,33 @@ describe('ALT7c1 · hacerAlta', () => {
     expect(s.resultado.avisos.join(' ')).toMatch(/emitidas y los otros ingresos/)
   })
 
+  // 28/12 · Con más de 380 empresas en el despacho, todas en una dirección no caben: van en grupos, y el freno del código ya usado las mira todas.
+  it('con 850 empresas, ve que el código ya es de la última y no pide más de 100 de una vez', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []
+    const ctx = contexto(rpcs, [])
+    const empresas = Array.from({ length: 850 }, (_, i) => ({ id: `empresa-${i + 1}`, legal_name: `Inventada ${i + 1}`, trade_name: null, tax_id: null }))
+    const pedidas: number[] = []
+    const srv = ctx.srv as { from: (t: string) => unknown }; const deAntes = srv.from
+    srv.from = (tabla) => {
+      const filas: Fila[] = tabla === 'company' ? empresas : tabla === 'conta_despacho_empresa' ? empresas.map((m, i) => ({ codigo: `9${i}`, company_id: m.id, erp10: null })) : [{ company_id: 'empresa-850' }]
+      if (tabla !== 'account_connector' && tabla !== 'company' && tabla !== 'conta_despacho_empresa') return deAntes(tabla)
+      // En «company», las de la cuenta son solo las 400 primeras: las demás se piden por su identificador.
+      let datos = tabla === 'company' ? filas.slice(0, 400) : filas
+      const q = {
+        select: () => q, eq: () => q, limit: () => q,
+        in: (_c: string, v: string[]) => { pedidas.push(v.length); datos = filas.filter((x) => v.includes(String(x.id ?? x.company_id))); return q },
+        then: (ok: (r: unknown) => unknown) => ok({ data: datos, error: null }),
+      }
+      return q
+    }
+    const s = await hacerAlta(ctx, pedido)
+    expect(rpcs).toEqual([])
+    expect(s.status).not.toBe(200)
+    expect(JSON.stringify(s.body)).toContain('Inventada 850')
+    expect(Math.max(...pedidas)).toBeLessThanOrEqual(100)
+    expect(pedidas.reduce((a, b) => a + b, 0)).toBe(450 + 850)
+  })
+
   it('retoma: con el alta y las recibidas ya hechas, solo trae lo que falta y no vuelve a dar de alta', async () => {
     const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
     const ctx = contexto(rpcs, traer, { companyId: '00000000-0000-0000-0000-0000000000aa', pasos: { alta: { ok: true, n: 1 }, recibidas: { ok: true, n: 5 } } })
