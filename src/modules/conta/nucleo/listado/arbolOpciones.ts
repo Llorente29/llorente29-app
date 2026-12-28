@@ -386,7 +386,7 @@ export function arbolDetallado(apuntes: readonly ApDiario[], v: ValoresOpciones)
   const a: Arbol = {
     raiz, filas, columnas, total: [null, null, null, null, null, td / 100, th / 100], cuantas: raiz.length, cuadra: td === th,
     avisos: td === th ? [] : [`Debe y haber no cuadran: ${Math.abs(td - th) / 100} de diferencia.`],
-    anchos: [11, 6, 24, 27, 10, 11, 11],
+    anchos: [12, 8, 19, 20, 11, 15, 15],
     hoja: { anchos: [16, 18, 62, 84, 25, 32, 32], apaisada: true, sumar: [5, 6], soloHojas: false, totalizar: marcada(v, 'totalizar') },
   }
   return marcada(v, 'numeroDocumento') ? a : sinColumna(a, 4)

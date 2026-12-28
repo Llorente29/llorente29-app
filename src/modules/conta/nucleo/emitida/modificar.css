@@ -185,6 +185,8 @@
   [data-nucleo-fuera='si'] .e8-izq { overflow-x: auto; overflow-y: visible; padding-inline: 4px; }
   [data-nucleo-fuera='si'] .e8-der-panel { min-height: 420px; border-left: 0; border-top: 1px solid var(--pl-linea, #E3E8EE); }
 }
+/* La barra de la factura, con todos sus botones, no cabe en una línea en un portátil: pasa a dos y no se corta ninguno. */
+@media (max-width: 1500px) { :root[data-piel='nueva'] .e8-ficha [aria-label='La barra'] { height: auto; min-height: 40px; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; } }
 /* 27/12 · En un portátil (con el menú a la izquierda), el documento baja a 300 px y las casillas de la ficha se estrechan (Fila,
    `estrechas`): el total de la factura se salía por la derecha. */
 .e8-izq { container: ficha-piel / inline-size; }
