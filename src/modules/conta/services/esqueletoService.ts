@@ -36,6 +36,17 @@ export async function leerPreferencias(accountId: string, userId: string): Promi
   return data ? deFila(data as Record<string, unknown>) : null
 }
 
+/**
+ * La primera vez de una persona: crea su fila con lo de serie, sin pisar la que ya haya. Si elige algo mientras esto va
+ * de camino, su elección crea la fila antes y se queda. Devuelve lo que hay guardado.
+ */
+export async function crearPreferencias(accountId: string, userId: string, deSerie: Preferencias): Promise<Preferencias> {
+  const { error } = await tabla('conta_user_pref')
+    .upsert({ account_id: accountId, user_id: userId, ...aFila(deSerie) }, { onConflict: 'account_id,user_id', ignoreDuplicates: true })
+  if (error) throw new Error(mensaje('No se han podido guardar tus preferencias', error))
+  return await leerPreferencias(accountId, userId) ?? deSerie
+}
+
 /** Guarda un cambio (crea la fila si no la hay). Devuelve lo que quedó guardado. */
 export async function guardarPreferencias(accountId: string, userId: string, cambio: Partial<Preferencias>): Promise<Preferencias> {
   const { data, error } = await tabla('conta_user_pref')

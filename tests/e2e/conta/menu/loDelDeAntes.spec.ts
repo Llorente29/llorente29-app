@@ -38,6 +38,37 @@ test('la persona elige el nivel de las palabras, y tiene la ayuda a mano', async
   await expect(page.locator('[data-prueba="menu-ayuda"]')).toBeVisible()
 })
 
+test('la primera vez que entra, lo que elige la persona no lo pisa lo de serie que se estaba guardando', async ({ page }) => {
+  await entrarComo(page, CUENTA_A.email)
+  // Como si no tuviera nada guardado, y con la base lenta al crear lo de serie.
+  let primeraLectura = true
+  let deSerie: () => void = () => {}
+  const guardadoLoDeSerie = new Promise<void>((r) => { deSerie = r })
+  await page.route(/\/rest\/v1\/conta_user_pref/, async (r) => {
+    const q = r.request()
+    if (q.method() === 'GET' && primeraLectura) { primeraLectura = false; await r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }); return }
+    if (q.method() === 'POST' && (q.postData() ?? '').includes('favoritos')) {
+      await new Promise((f) => setTimeout(f, 4000))
+      await r.fulfill({ response: await r.fetch() })
+      deSerie()
+      return
+    }
+    await r.fallback()
+  })
+  await page.goto('/conta/inicio/resumen')
+  const persona = page.locator('[data-prueba="menu-persona"]')
+  const experto = page.getByRole('menuitemradio', { name: 'Experto' })
+  await persona.click({ timeout: 40_000 })
+  await experto.click()
+  await expect(page.locator('.m-aviso')).toContainText('experto')
+  await guardadoLoDeSerie
+  await page.reload()
+  await persona.click({ timeout: 40_000 })
+  await expect(experto).toHaveAttribute('aria-checked', 'true', { timeout: 20_000 })
+  await page.getByRole('menuitemradio', { name: 'Medio' }).click()
+  await expect(page.locator('.m-aviso')).toContainText('medio')
+})
+
 const PORTADAS = [['contabilidad', 'resumenContabilidad'], ['facturas', 'resumenFacturas'], ['impuestos', 'resumenImpuestos'], ['personal', 'resumenLaboral'], ['despacho', 'resumenUsuarios']] as const
 const LIBROS = [['bienesInversion', /Bienes de inversión/], ['intracomunitarias', /intracomunitarias/], ['mapeoCuentas', /Qué cuentas alimentan cada línea/]] as const
 

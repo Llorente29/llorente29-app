@@ -11,8 +11,8 @@
 //   · Mientras se lee la empresa, nada de hostelería ni de Diez: mejor que
 //     salga un momento tarde que un momento de más.
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { guardarPreferencias, leerContexto, leerPreferencias } from '@/modules/conta/services/esqueletoService'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { crearPreferencias, guardarPreferencias, leerContexto, leerPreferencias } from '@/modules/conta/services/esqueletoService'
 import { DE_SERIE, deNavegador, type Preferencias } from './preferencias'
 import type { Analitica, Contexto } from './productos'
 import { analiticaSabida } from './analiticaSabida'
@@ -29,17 +29,21 @@ export function usePreferenciasEsqueleto(accountId: string | null, userId: strin
   const clave = accountId && userId ? `${accountId}:${userId}` : null
   const [estado, setEstado] = useState<{ clave: string | null; prefs: Preferencias; cargadas: boolean }>({ clave: null, prefs: DE_SERIE, cargadas: false })
   const [aviso, setAviso] = useState<Aviso | null>(null)
+  /** La clave en la que la persona ya ha cambiado algo. */
+  const cambiadas = useRef<string | null>(null)
 
   useEffect(() => {
     if (!accountId || !userId || !clave) return
     let vivo = true
+    cambiadas.current = null
     ;(async () => {
       try {
         const guardadas = await leerPreferencias(accountId, userId)
-        const prefs = guardadas ?? await guardarPreferencias(accountId, userId, { ...DE_SERIE, ...deNavegador(userId, almacen()) })
-        if (vivo) setEstado({ clave, prefs, cargadas: true })
+        const prefs = guardadas ?? await crearPreferencias(accountId, userId, { ...DE_SERIE, ...deNavegador(userId, almacen()) })
+        // Lo que la persona ha cambiado mientras se leía manda sobre lo leído.
+        if (vivo && cambiadas.current !== clave) setEstado({ clave, prefs, cargadas: true })
       } catch (e) {
-        if (!vivo) return
+        if (!vivo || cambiadas.current === clave) return
         // Sin poder leer, se trabaja con lo de serie y se dice.
         setEstado({ clave, prefs: { ...DE_SERIE, ...deNavegador(userId, almacen()) }, cargadas: true })
         setAviso({ texto: `${e instanceof Error ? e.message : String(e)}. Mientras, ves las de serie.`, tono: 'falta' })
@@ -52,6 +56,7 @@ export function usePreferenciasEsqueleto(accountId: string | null, userId: strin
     if (!accountId || !userId) return
     // Lo de antes, para volver si la base dice que no (se coge en el mismo cambio).
     let antes: Preferencias = DE_SERIE
+    cambiadas.current = clave
     setEstado((e) => {
       antes = e.clave === clave ? e.prefs : DE_SERIE
       return { clave, prefs: { ...antes, ...cambio }, cargadas: true }
