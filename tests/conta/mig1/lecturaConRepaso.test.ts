@@ -5,9 +5,9 @@ import { leerFactura, type LecturaModelo } from '../../../supabase/functions/_sh
 import type { ParsedDoc } from '../../../supabase/functions/_shared/ocrAlbaranNucleo'
 
 const HOY = '2026-12-23'
-const doc = (o: { numero?: string; total?: number; fecha?: string; nif?: string; clase?: string } = {}): ParsedDoc => ({
+const doc = (o: { numero?: string; total?: number; fecha?: string; nif?: string; clase?: string; moneda?: string } = {}): ParsedDoc => ({
   document: { supplier_name: 'Proveedor inventado', supplier_tax_id: o.nif ?? 'B12345674', doc_number: o.numero ?? 'F-1', doc_date: o.fecha ?? '2026-11-30', doc_type: 'factura', handwritten: false, tax_base_total: 100, tax_total: 21, grand_total: o.total ?? 121 },
-  lines: [{ raw_text: 'Tomate', line_amount: 100 }], confidence: 0.95, factura: { tax_breakdown: [{ vat_pct: 21, base: 100, vat_amount: 21 }], document_kind: o.clase ?? 'factura' },
+  lines: [{ raw_text: 'Tomate', line_amount: 100 }], confidence: 0.95, factura: { tax_breakdown: [{ vat_pct: 21, base: 100, vat_amount: 21 }], document_kind: o.clase ?? 'factura', currency: o.moneda ?? null },
 }) as unknown as ParsedDoc
 const ok = (o = {}): Leida => ({ parsed: doc(o), raw: { stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5 } } })
 const cortada: Leida = { parsed: null, raw: { stop_reason: 'max_tokens', usage: { input_tokens: 10, output_tokens: 8192 } } }
@@ -33,12 +33,12 @@ async function pasar(respuestas: Record<string, (Leida | Error)[]>) {
 
 describe('leer dos veces con el barato y repasar', () => {
   it('si las dos coinciden y todo cuadra, vale la barata y no se llama a la cara', async () => {
-    const l = await pasar({ 'barato.entera': [ok()], 'barato.cabecera': [ok({ numero: 'F 1' })] })
+    const l = await pasar({ 'barato.entera': [ok()], 'barato.cabecera': [ok({ numero: 'F 1', moneda: 'EUR' })] })
     expect(l).toMatchObject({ modelo: 'barato', motivos: [], distintos: [], sinConfirmar: false, hechas: ['barato.entera', 'barato.cabecera'] })
     expect(l.llamadas).toHaveLength(2)
   })
   it.each([
-    ['número', { numero: 'F-7' }], ['fecha', { fecha: '2026-11-03' }], ['NIF', { nif: 'B12345679' }], ['total', { total: 127 }],
+    ['número', { numero: 'F-7' }], ['fecha', { fecha: '2026-11-03' }], ['NIF', { nif: 'B12345679' }], ['total', { total: 127 }], ['la moneda (MON1)', { moneda: 'USD' }],
   ])('si no coinciden en %s, la lee el de repaso, y vale lo que dicen dos', async (_, mal) => {
     const l = await pasar({ 'barato.entera': [ok()], 'barato.cabecera': [ok(mal)], 'bueno.entera': [ok()] })
     expect(l).toMatchObject({ modelo: 'bueno', motivos: ['no_coincide'], distintos: [] })

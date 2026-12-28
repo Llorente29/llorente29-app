@@ -1,0 +1,4 @@
+# MON1 · una factura en otra moneda (0100) y las de OpenAI de QBO (0110: en staging no está esa empresa y no hace nada).
+supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql
+supabase/migrations/20261229T0110_4tkmw3_mon1_openai_qbo.sql
+supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql

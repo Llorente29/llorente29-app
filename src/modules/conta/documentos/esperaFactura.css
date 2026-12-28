@@ -5,6 +5,8 @@
 .cx-espera > div { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
 .cx-espera button { min-height: 24px; padding: 2px 10px; border: 1px solid currentColor; border-radius: 5px; background: #fff; color: inherit; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .cx-espera button:disabled { opacity: .55; cursor: default; }
+.cx-espera label { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; white-space: nowrap; }
+.cx-espera input { width: 84px; min-height: 24px; box-sizing: border-box; padding: 2px 6px; border: 1px solid currentColor; border-radius: 5px; background: #fff; color: inherit; font: inherit; text-align: right; }
 
 .cx-motivos-panel { margin: 0 0 12px; padding: 4px 14px; border: 1px solid var(--cx-linea); border-radius: 10px; background: var(--cx-blanco); }
 .cx-motivos-panel > p { margin: 8px 0; font-size: 13px; color: var(--cx-apoyo); }
@@ -15,7 +17,7 @@
 
 @media (max-width: 700px) {
   .cx-espera { flex-direction: column; align-items: stretch; }
-  .cx-espera button { min-height: 44px; }
+  .cx-espera button, .cx-espera input { min-height: 44px; }
 }
 
 /* En la ficha del núcleo, encima del asiento: con la medida de las demás dudas. El motivo se lee entero, aunque baje a otra línea. */
@@ -25,6 +27,8 @@
 .kr-por-que-espera { flex-shrink: 0; }
 .kr-por-que-espera:empty { display: none; }
 .kr-por-que-espera .cx-espera { min-height: 30px; box-sizing: border-box; padding: 3px 12px; border-width: 0 0 1px; border-radius: 0; font-family: var(--pl-letra); }
+.kr-dudas .cx-espera input { min-height: 0; height: 17px; border-radius: 3px; font-size: 11px; }
+.kr-por-que-espera .cx-espera input { min-height: 0; height: 22px; border-radius: 4px; font-size: 12px; }
 .kr-por-que-espera .cx-espera button { min-height: 0; height: 22px; padding: 0 9px; border-radius: 4px; font-size: 12px; line-height: 1; }
 
 /* E03, E04 · «¿De quién es esta factura?» y «Pasada sola», debajo: la misma franja, en una línea si cabe. */

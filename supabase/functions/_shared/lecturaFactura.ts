@@ -52,6 +52,8 @@ export type FacturaModelo = {
   /** NOC1 · Qué es el documento de verdad (no todo lo que llega es una factura) y, si es un justificante de pago, qué factura paga. */
   document_kind?: string | null
   paid_invoice_number?: string | null
+  /** MON1 · La moneda en que están los importes leídos (código de tres letras: EUR, USD, GBP…). */
+  currency?: string | null
 }
 
 /** Lo que devuelve el modelo con el modo factura: lo de siempre y «factura». */
@@ -112,7 +114,21 @@ export type FacturaLeida = {
   queEs?: QueEsLeido | null
   /** NOC1 · Si es el justificante de un pago, el número de la factura que paga, tal cual aparece en su concepto. */
   pagaLa?: string | null
+  /** MON1 · La moneda de los importes, solo si NO son euros («USD»). Null: euros, o el papel no lo dice. La mira la base en la lectura (_conta_moneda_de). */
+  moneda?: string | null
 }
+
+/** MON1 · Los signos que el modelo devuelve a veces en vez del código. «$» solo es el dólar de EE. UU.: los demás dólares llevan su letra. */
+const SIGNO_MONEDA: Record<string, string> = { '€': 'EUR', EURO: 'EUR', EUROS: 'EUR', $: 'USD', US$: 'USD', '£': 'GBP', '¥': 'JPY' }
+/** MON1 · La moneda leída, en su código de tres letras; null si son euros, si no lo dice o si no se entiende (no se adivina). */
+export function monedaLeida(clave: string | null | undefined): string | null {
+  const k = (clave ?? '').trim().toUpperCase()
+  const m = SIGNO_MONEDA[k] ?? k
+  return /^[A-Z]{3}$/.test(m) && m !== 'EUR' ? m : null
+}
+/** MON1 · «dólares (USD)»; de las que no tienen nombre aquí, su código. */
+const NOMBRE_MONEDA: Record<string, string> = { USD: 'dólares', GBP: 'libras', CHF: 'francos suizos' }
+export const nombreMoneda = (m: string): string => (NOMBRE_MONEDA[m] ? `${NOMBRE_MONEDA[m]} (${m})` : m)
 
 /** NOC1 · Lo que puede ser un documento que llega como factura recibida. */
 export type QueEsLeido = 'factura' | 'justificante_pago' | 'nomina' | 'pedido' | 'presupuesto'
@@ -266,6 +282,8 @@ export function leerFactura(m: LecturaModelo, o: { hoy: string; minConfianza?: n
   const clase: FacturaLeida['clase'] = esAbono ? 'rectificativa' : f.invoice_kind === 'simplificada' ? 'simplificada' : 'completa'
   const nif = normalizarNif(d.supplier_tax_id)
   const queEs = queEsLeido(f.document_kind)
+  const moneda = monedaLeida(f.currency)
+  const fmt = (x: number) => `${CIFRA.format(x)} ${moneda ?? '€'}`
   const factura: FacturaLeida = {
     proveedor: { nombre: txt(d.supplier_name), nif, email: txt(d.supplier_email), direccion: txt(d.supplier_address), telefono: txt(f.supplier_phone) ?? txt(d.supplier_phone), web: txt(f.supplier_website) },
     destinatario: { nombre: txt(d.bill_to_name), nif: normalizarNif(d.bill_to_tax_id) },
@@ -275,6 +293,7 @@ export function leerFactura(m: LecturaModelo, o: { hoy: string; minConfianza?: n
     tienda: txt(f.store_name) || txt(f.store_address) ? { nombre: txt(f.store_name), direccion: txt(f.store_address) } : null,
     periodo: fechaIso(txt(f.period_to)) ? { desde: fechaIso(txt(f.period_from)), hasta: fechaIso(txt(f.period_to)) } : null,
     queEs, pagaLa: queEs === 'justificante_pago' ? txt(f.paid_invoice_number) : null,
+    moneda,
   }
 
   // ── Comprobaciones ───────────────────────────────────────────────────────
@@ -314,6 +333,8 @@ export function leerFactura(m: LecturaModelo, o: { hoy: string; minConfianza?: n
   if (!vencimiento && txt(f.due_date)) add('vencimiento_ilegible', false, false, `Trae un vencimiento que no entiendo («${txt(f.due_date)}»): míralo en el papel.`)
   if (vencimiento && fecha && dias(fecha, vencimiento) > 60) add('morosidad', false, false, `Vence a ${dias(fecha, vencimiento)} días: supera los 60 días que permite la ley de morosidad entre empresas (Ley 3/2004, art. 4.3).`)
   if (vencimiento && fecha && vencimiento < fecha) add('vencimiento', false, true, 'Vence antes de la fecha de la factura.')
+  // MON1 · En otra moneda no se toma por euros nunca: la base no deja contabilizarla hasta que una persona dice lo que se cargó.
+  if (moneda) add('moneda', false, false, `Está en ${nombreMoneda(moneda)}, no en euros: hay que poner lo que se cargó en el banco o en la tarjeta.`)
   if (d.handwritten) add('manuscrita', false, false, 'Está escrita a mano: la he leído con cuidado, pero mírala.')
 
   const conf = num(m.confidence) ?? 0
@@ -326,7 +347,7 @@ export function leerFactura(m: LecturaModelo, o: { hoy: string; minConfianza?: n
   return { factura, comprobaciones: com, confianza, porque }
 }
 
-const fmt = (x: number) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(x)} €`
+const CIFRA = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions)
 
 // ── Repetidas ───────────────────────────────────────────────────────────────
 
@@ -388,7 +409,8 @@ export const PROMPT_FACTURA =
   `    "period_from": "<primer día del periodo que factura YYYY-MM-DD si lo dice, o null>",\n` +
   `    "period_to": "<último día del periodo que factura YYYY-MM-DD si lo dice, o null>",\n` +
   `    "document_kind": "<factura|justificante_pago|nomina|pedido|presupuesto>",\n` +
-  `    "paid_invoice_number": "<si es un justificante de pago, el número de la factura que paga tal cual aparece, o null>"\n` +
+  `    "paid_invoice_number": "<si es un justificante de pago, el número de la factura que paga tal cual aparece, o null>",\n` +
+  `    "currency": "<la moneda de los importes, en su código de tres letras: EUR, USD, GBP…, o null si no lo dice>"\n` +
   `  }\n` +
   `REGLAS DEL MODO FACTURA:\n` +
   `- "tax_breakdown" es el CUADRO DE IMPUESTOS del pie (una fila por tipo de IVA), tal cual aparece. Si el papel\n` +
@@ -416,4 +438,7 @@ export const PROMPT_FACTURA =
   `  · "presupuesto": un presupuesto, una oferta o una proforma.\n` +
   `- Una factura con el sello de PAGADO, o que dice cómo se pagó, sigue siendo "factura".\n` +
   `- "paid_invoice_number" sale del concepto del pago («Pago fra. 2026/15» → "2026/15"). Si no cita ninguna, null.\n` +
+  `- "currency" es la moneda de los importes que has puesto: «€» o «EUR» → "EUR"; «$20.00 USD» → "USD"; «£» → "GBP".\n` +
+  `  Si el papel trae TODOS los importes en dos monedas y una es el euro, pon los importes en EUROS y "EUR". Si solo\n` +
+  `  trae en euros una parte (el IVA, por ejemplo), pon los de la moneda de la factura. No conviertas nada tú.\n` +
   `- NO inventes NADA: lo que no esté, null.`

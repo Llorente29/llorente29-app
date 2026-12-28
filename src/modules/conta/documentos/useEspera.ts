@@ -8,7 +8,7 @@ import { useNavigate } from 'react-router-dom'
 import { rutaAjustes, rutaFichaProveedor } from '@/config/navegacion'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { filasDeEspera, type ArregloEspera, type EsperaFactura, type FilaEspera, type GrupoMotivo } from '@/modules/conta/lib/esperaFactura'
-import { guardarCuentaEnFicha, leerEspera, responderIvaDudoso } from '@/modules/conta/services/esperaFacturaService'
+import { guardarCuentaEnFicha, leerEspera, ponerEuros, responderIvaDudoso } from '@/modules/conta/services/esperaFacturaService'
 
 export interface Espera {
   datos: EsperaFactura | null
@@ -32,24 +32,26 @@ export function useEspera(o: {
   vuelta: string | number
   yaDicho?: readonly GrupoMotivo[]
   /** Lo hecho (o el fallo), para decirlo donde la pantalla dice lo suyo; si ha ido bien, que vuelva a leer. */
-  alHacer: (texto: string, bien: boolean) => void
+  /** MON1 · `que`: 'euros' cambia los importes de la factura; lo que hubiera sin guardar en ellos ya no vale. */
+  alHacer: (texto: string, bien: boolean, que?: ArregloEspera['que']) => void
 }): Espera {
   const navegar = useNavigate()
   const [ocupado, setOcupado] = useState(false)
   const leido = useLeer(o.invoiceId ? () => leerEspera(o.invoiceId!) : null, `${o.invoiceId}:espera:${o.proveedor?.id ?? ''}:${o.vuelta}`)
 
-  async function hacer(que: () => Promise<string>) {
+  async function hacer(cual: ArregloEspera['que'], que: () => Promise<string>) {
     if (ocupado) return
     setOcupado(true)
-    try { o.alHacer(await que(), true) } catch (e) {
+    try { o.alHacer(await que(), true, cual) } catch (e) {
       o.alHacer(`No se ha guardado: ${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}.`, false)
     } finally { setOcupado(false) }
   }
   const arreglar = (a: ArregloEspera) => {
     const { invoiceId, accountId, companyId, proveedor } = o
-    if (a.que === 'iva' && invoiceId) void hacer(() => responderIvaDudoso(invoiceId, a.deduce, o.quien))
+    if (a.que === 'iva' && invoiceId) void hacer('iva', () => responderIvaDudoso(invoiceId, a.deduce, o.quien))
+    else if (a.que === 'euros' && invoiceId) void hacer('euros', () => ponerEuros(invoiceId, a.total, o.quien))
     else if (a.que === 'cuenta' && accountId && companyId && proveedor) {
-      void hacer(() => guardarCuentaEnFicha({ accountId, companyId, proveedorId: proveedor.id, nombre: proveedor.nombre, codigo: a.codigo, quien: o.quien }))
+      void hacer('cuenta', () => guardarCuentaEnFicha({ accountId, companyId, proveedorId: proveedor.id, nombre: proveedor.nombre, codigo: a.codigo, quien: o.quien }))
     } else if (a.que === 'ficha' && proveedor) navegar(rutaFichaProveedor(proveedor.id))
     else if (a.que === 'ajuste') navegar(rutaAjustes('apuntar-solo'))
     else if (a.que === 'roi') navegar(rutaAjustes('impuestos'))

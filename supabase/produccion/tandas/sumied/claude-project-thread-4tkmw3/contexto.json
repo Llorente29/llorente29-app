@@ -1,0 +1,34 @@
+{
+ "_que": "MON1 · una factura en otra moneda no se toma por euros, y las de OpenAI de QBO · medido en SOLO LECTURA en producción el 28/12/2026 a las 20:24Z, ANTES de la tanda. La 0100 añade una tabla vacía y cuatro funciones y cambia siete con su respaldo (huellas de producción iguales a las de main). La 0110 cambia datos de la empresa de QBO, con respaldo y autorizo. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
+ "medido": "2026-12-28T20:24Z",
+ "tanda": {
+  "supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql": "80b7f4bab7dca0ce6be8900b46b0becb",
+  "supabase/migrations/20261229T0110_4tkmw3_mon1_openai_qbo.sql": "9dc8ba4a4a3b236d4abf83559966b101"
+ },
+ "contexto": {
+  "tablas": [
+   "public.supplier",
+   "public.supplier_invoice"
+  ],
+  "funciones": [
+   "public._conta_estimacion_llegada_poner()",
+   "public._conta_iva_dudoso_frena(uuid,jsonb)",
+   "public.conta_factura_espera(uuid)",
+   "public.conta_factura_para_revisar(uuid)",
+   "public.conta_iva_dudoso_de(uuid,uuid[])",
+   "public.conta_recibida_motivos(uuid,uuid)",
+   "public.supplier_invoice_repetida(uuid,uuid,text,text,date,numeric,uuid)"
+  ],
+  "filas": {
+   "public.supplier": 7145,
+   "public.supplier_invoice": 56931
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

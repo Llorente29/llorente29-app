@@ -124,7 +124,7 @@ import '@/modules/conta/piel/recibidas/ficha.css'
 // IVA1 · Por qué espera, con el botón que lo arregla: una pieza aparte, fácil de mover.
 import { useEspera } from '@/modules/conta/documentos/useEspera'
 import { EsperaDeLaFactura } from '@/modules/conta/documentos/EsperaDeLaFactura'
-import { faltaContestarIva } from '@/modules/conta/lib/esperaFactura'
+import { faltaContestarIva, faltanEuros } from '@/modules/conta/lib/esperaFactura'
 
 /**
  * K06 · El borrador de esta ficha: el de la ficha de hoy y la cuenta del pago con su fecha. null = lo que
@@ -435,7 +435,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const comprobaciones = aMano ? [] : comprobacionesDe({
     aMano, duplicada: dup, noRepetida: fac?.no_repetida ?? false, fecha: b.fecha, calendario, numero: b.numero, hayFicha: !!prov,
     nifFicha: prov?.nif ?? null, nifLeido: leido?.proveedor.nif ?? fac?.propuesto?.nif ?? null,
-    total: totales.total, totalDocumento: leido?.total ?? null, lectura: fac?.lectura?.comprobaciones ?? [], avisos: propuesta?.avisos ?? [],
+    total: totales.total, totalDocumento: leido?.total ?? null, moneda: fac?.moneda ?? null, lectura: fac?.lectura?.comprobaciones ?? [], avisos: propuesta?.avisos ?? [],
   })
   const faltaDoc = !aMano && fac ? faltaDocumento({ tieneDocumento: !!(fac.llegada || fac.papel || ficha?.lectura?.ruta || fichero), sinPdf: b.sinPdf, fuente: ficha?.fuente ?? null }) : null
   if (faltaDoc) comprobaciones.push({ id: 'documento', tono: 'rojo', texto: faltaDoc.replace(/\.$/, '') })
@@ -504,8 +504,10 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     proveedor: provId && prov ? { id: provId, nombre: prov.nombre ?? '' } : null,
     cuenta: b.gastos.length === 1 ? b.gastos[0].cuenta.trim() || null : null,
     quien: userName ?? null, vuelta, yaDicho: repetida || enCegid ? ['repetida'] : undefined,
-    alHacer: (texto, bien) => {
+    alHacer: (texto, bien, que) => {
       setAviso({ tono: bien ? 'ok' : 'mal', texto })
+      // MON1 · Los importes ya son otros: lo escrito sin guardar en ellos, en la otra moneda, no se queda.
+      if (bien && que === 'euros') { ed.poner('iva', original.iva); ed.poner('gastos', original.gastos); ed.poner('retencion', original.retencion) }
       if (bien) { refrescarCuentasMenu(); setVuelta((v) => v + 1) }
     },
   })
@@ -655,8 +657,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
       setAviso({ tono: 'falta', texto: `La cuenta del pago «${textoPago.trim()}» no está elegida: elígela de la lista o vacía la casilla (pendiente de pagar). No he guardado nada.` }); return
     }
     if (leyendoPropuesta) { setAviso({ tono: 'falta', texto: 'Aún estoy leyendo la propuesta (la cuenta de gasto que propongo): vuelve a pulsar en un momento. No he guardado nada.' }); return }
+    // MON1 · En otra moneda y sin sus euros, tampoco.
     // IVA1 · Con la pregunta del IVA sin contestar no se contabiliza: se contesta en un clic, en su franja.
-    const preguntaIva = aMano ? null : faltaContestarIva(espera.datos)
+    const preguntaIva = aMano ? null : faltanEuros(espera.datos) ?? faltaContestarIva(espera.datos)
     if (preguntaIva) { setAviso({ tono: 'falta', texto: `${preguntaIva} No he validado nada.` }); return }
     setGuardando(true); setAviso(null)
     try {
