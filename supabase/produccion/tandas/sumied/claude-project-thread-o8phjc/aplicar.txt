@@ -1,14 +1,9 @@
-# QBO · 28 movimientos claros del 4T y un ingreso repetido. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · la retención de las nóminas de octubre a diciembre, a su cuenta, y el 111 y el 190 que la leen. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
 #
-#   2130  DATOS de QBO: concilia 19 movimientos y aparta uno (con 4 asientos del 01/11 y una factura contabilizada), dice el documento de 22, y anula el 4/658 (1.000,00 €
-#         apuntados dos veces). AUTORIZO con su nombre. Para si algo no está como se midió el 28/12. Encargo de Julio del 28/12. Salen después solos a ERP10, menos el de los
-#         1.000,00 a la cuenta de suplidos, que espera a que cuadre noviembre en «Facturas del mes».
-# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/qbo-claros-o8phjc.sql
-supabase/migrations/20261228T2130_o8phjc_qbo_movimientos_claros.sql
-sin-vuelta-atras: supabase/migrations/20261228T2130_o8phjc_qbo_movimientos_claros.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace en Bancos. El respaldo guarda cómo estaban.
-esperado: qbo-claros-o8phjc · movimientos sin cerrar, de 28 = 0
-esperado: qbo-claros-o8phjc · facturas por pagar o tiques por apartar, de 11 = 0
-esperado: qbo-claros-o8phjc · movimientos que no dicen su documento, de 22 = 0
-esperado: qbo-claros-o8phjc · ingreso de 1.000,00 apuntado dos veces = 0
-esperado: qbo-claros-o8phjc · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes
+#   0200  FUNCIONES: el diario de retenciones pone las nóminas de tipo «trabajo» en [02] y [03] del 111 (no en profesionales), y el 190 no repite el sueldo. Con vuelta atrás.
+#   0210  DATOS de QBO: un asiento del 31/12 por 6.655,02, de la 47500000 a la 47510015. AUTORIZO con su nombre. Para si algo no está como se midió el 28/12.
+#         Encargo de Julio del 28/12. Sale después solo a ERP10.
+# Nada en el camino del pedido. La vuelta atrás de la 0210 anula el asiento con su contraasiento, y solo mientras no haya subido a ERP10.
+cuenta: scripts/conta/produccion/cuentas/qbo-retencion-nominas-o8phjc.sql
+supabase/migrations/20261229T0200_o8phjc_111_nominas_en_su_casilla.sql
+supabase/migrations/20261229T0210_o8phjc_qbo_retencion_nominas.sql

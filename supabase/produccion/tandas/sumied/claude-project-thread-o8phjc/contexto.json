@@ -1,36 +1,28 @@
 {
- "_que": "QBO · movimientos claros del 4T · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-28T21:05Z",
+ "_que": "QBO · retención de las nóminas de octubre a diciembre, a su cuenta, y las dos funciones que la leen · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-28T22:05Z",
  "tanda": {
-  "supabase/migrations/20261228T2130_o8phjc_qbo_movimientos_claros.sql": "8b7a45f5a3c9d2c065f46d7bb421de02"
+  "supabase/migrations/20261229T0200_o8phjc_111_nominas_en_su_casilla.sql": "c412733976da93a6de552c12a5647f81",
+  "supabase/migrations/20261229T0210_o8phjc_qbo_retencion_nominas.sql": "382722c7972fe139c22cd0b33ce9eab1"
  },
  "contexto": {
   "tablas": [
-   "public.bank_match",
-   "public.bank_match_item",
-   "public.bank_movement",
    "public.company",
-   "public.conta_banco_decision",
-   "public.conta_justificante_revision",
-   "public.document_activity",
-   "public.journal_dismissal",
+   "public.company_account",
    "public.journal_entry",
    "public.journal_line",
-   "public.supplier_invoice"
+   "public.tax_return",
+   "public.withholding_rate"
   ],
-  "funciones": [],
+  "funciones": [
+   "public.conta_impuesto_retenciones_diario(uuid,integer,text)",
+   "public.conta_impuesto_190_calcular(uuid,integer)"
+  ],
   "filas": {
-   "public.bank_match": 2891,
-   "public.bank_match_item": 211,
-   "public.bank_movement": 5677,
-   "public.company": 338,
-   "public.conta_banco_decision": 42,
-   "public.conta_justificante_revision": 1752,
-   "public.document_activity": 5335,
-   "public.journal_dismissal": 120,
-   "public.journal_entry": 114238,
-   "public.journal_line": 286688,
-   "public.supplier_invoice": 59729
+   "public.company": 400,
+   "public.company_account": 43519,
+   "public.journal_entry": 123890,
+   "public.journal_line": 312608
   },
   "otras": {},
   "camino": {
