@@ -4,10 +4,11 @@
 // prueba», el aviso de hecho o fallo y la cuenta que suma a la vista.
 
 import type { ReactNode } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { eurosExactos } from '@/modules/conta/lib/formato'
-import { AvisoHecho } from '@/modules/conta/diseno'
+import { AvisoHecho, Boton } from '@/modules/conta/diseno'
 import { EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
+import { claveMes, sumaMeses, tituloMes, type Mes } from './nominas'
 
 export interface Aviso { texto: string; mal?: boolean }
 
@@ -64,6 +65,17 @@ export function Progreso({ hecho, falta }: { hecho: number; falta: number }) {
     <div className="lab-nom-progreso" aria-hidden="true">
       {hecho > 0 && <span data-tono="ok" style={{ flexGrow: hecho }} />}
       {falta > 0 && <span data-tono="falta" style={{ flexGrow: falta }} />}
+    </div>
+  )
+}
+
+/** El mes que se mira, con su flecha a cada lado: de diciembre de 2023 al mes que viene. */
+export function SelectorMes({ mes, maximo, irMes }: { mes: Mes; maximo: Mes; irMes: (m: Mes) => void }) {
+  return (
+    <div className="lab-nom-mes" role="group" aria-label="Mes">
+      <Boton onClick={() => irMes(sumaMeses(mes, -1))} disabled={claveMes(mes) <= '2023-12'} aria-label="Mes anterior" data-prueba="nom-mes-antes"><ChevronLeft size={16} aria-hidden="true" /></Boton>
+      <b data-prueba="nom-mes">{tituloMes(mes)}</b>
+      <Boton onClick={() => irMes(sumaMeses(mes, 1))} disabled={claveMes(mes) >= claveMes(maximo)} aria-label="Mes siguiente" data-prueba="nom-mes-despues"><ChevronRight size={16} aria-hidden="true" /></Boton>
     </div>
   )
 }

@@ -46,6 +46,9 @@ const PANTALLAS: Record<string, Pantalla> = {
   formacion: lazy(() => import('@/pages/CoursesPage')),
   // NOM2d · Las nóminas de la empresa abierta, calculadas por Sumied (de prueba).
   nominas: lazy(() => import('./nominas/NominasPagina')),
+  // ASP6b · En qué situación está cada nómina del mes, y sus cifras.
+  'nominas-va': lazy(() => import('./nominas/ComoVaPagina')),
+  'nominas-resumen': lazy(() => import('./nominas/ResumenPagina')),
   'nominas-pdf': lazy(() => import('@/pages/NominasPage')),
   // ALT1b · Dar de alta a un trabajador (formulario entero; guarda con lab_alta_guardar).
   alta: lazy(() => import('./alta/AltaPage')),
