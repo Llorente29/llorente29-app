@@ -5,13 +5,15 @@
 // (_shared/factura/solo/vuelta.ts); la base emite con su trabajo de siempre. Después hace los PDF (mismo modelo) y, con la llave de enviar
 // encendida, los envía por el camino de siempre (_shared/factura/solo/rematar.ts). De 10:00 a 12:00 (conta_qbo_solo_rematar_despertar), { rematar: true }: solo PDF y envíos.
 // Cada llamada hace unas pocas facturas y pide la siguiente (sin tope por mañana); el parte sale con las cifras de la tanda entera.
+// ESPERA A LAS DEVOLUCIONES (28/12, _shared/factura/solo/espera.ts): un cargo de GoCardless no se factura hasta que pasan los días de espera de la
+// empresa (5 hábiles, como Anny). Del 1 al 15 hay antes una vuelta para los del mes anterior que esperaban.
 // Solo con x-cron-secret: con la sesión de una persona, siempre el parte en seco. Las dos llaves nacen APAGADAS: sin ellas, lo de QF2b.
 //
 // QF2b (19/12) · LA VUELTA DIARIA EN SECO de la emisión sola de QBO (qbo_enero/QF2_diseno.md). Con la llave de emitir apagada NO EMITE NI
 // ENVÍA NADA. Cada día a las 9:00 de Madrid (conta_qbo_solo_despertar):
 //   1. lee las llaves (conta_qbo_solo, apagadas de serie);
 //   2. si hay una emisión del mes en marcha (alguien en pantalla), no hace nada y lo dice;
-//   3. arma el lote con lo YA apuntado, con el MISMO armado que la pantalla (_shared/factura/loteQbo.ts: armarYLoteDelMes);
+//   3. arma el lote con lo YA apuntado, con el MISMO armado que la pantalla (_shared/factura/loteQbo.ts: loteDelMes);
 //   4. cruza con el control de QF1 (conta-qbo-listo-facturar) y deja UN aviso interno a Julio: «Habría emitido N, X €; quedan M con su motivo».
 // Nunca escribe en tablas de cobro ni de facturas; no apunta el mes (apuntarMesF3 escribe). Un aviso interno, nunca a clientes.
 //   · { company_id, mes?, noche?: true } con x-cron-secret: lo de la noche (con aviso).
@@ -22,7 +24,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cargarBanco } from "../_shared/f3/cargarBanco.ts";
 import type { ItemListo, ResumenListo } from "../_shared/f3/listoFacturar.ts";
-import { armarYLoteDelMes, leerElLote, loteDelMes, type LoteDelMes } from "../_shared/factura/loteQbo.ts";
+import { leerElLote, type LoteDelMes } from "../_shared/factura/loteQbo.ts";
+import { armarSinEspera, mesQueEsperaba, type Apartado } from "../_shared/factura/solo/espera.ts";
 import { parteDelLote } from "../_shared/factura/parteSolo.ts";
 import { anioDeNumeracion, emitidaDeLaBase } from "../_shared/factura/loteQbo/lote.ts";
 import { emitirSola, parteEmitido, type PiezasVuelta, type Rematado, type ResultadoVuelta } from "../_shared/factura/solo/vuelta.ts";
@@ -80,20 +83,44 @@ Deno.serve(async (req) => {
     if (b.rematar === true && !emitir) return json({ ok: true, mes, emitir, enviar, nada: "llave de emitir apagada: sin remate" });
     // QF2c · La llave de emitir encendida y de noche (x-cron-secret): emite sola. Con sesión, siempre el parte en seco.
     if (emitir && deCron && b.noche === true) {
-      const r = await vueltaQueEmite(srv, { companyId, cuenta: String(co.account_id), mes, hoy: noche, enviar, soloRematar: b.rematar === true, secreto, tanda: b.rematar === true ? leerTandaQbo(b.tanda) : null });
-      const parte = (asunto: string, mensaje: string, malo: boolean, fin: string) => srv.rpc("encolar_alerta", { p_kind: "qbo_emitir_solo_parte", p_subject: asunto, p_message: mensaje, p_debounce_kind: `qbo_emitir_solo_parte-${companyId}-${noche}-${new Date().getUTCHours()}${fin}`,
+      const seguir = (cuerpo: Fila) => pedirSiguiente({ url: `${SUPABASE_URL}/functions/v1/conta-qbo-emitir-solo`, headers: { Authorization: `Bearer ${ANON}`, "x-cron-secret": secreto }, cuerpo: { company_id: companyId, noche: true, ...cuerpo } });
+      // Los avisos de un mes que no es el de hoy llevan su mes en la clave: no tapan los del mes en curso.
+      const parte = (delMes: string, asunto: string, mensaje: string, malo: boolean, fin: string) => srv.rpc("encolar_alerta", { p_kind: "qbo_emitir_solo_parte", p_subject: asunto, p_message: mensaje,
+        p_debounce_kind: `qbo_emitir_solo_parte-${companyId}-${noche}-${new Date().getUTCHours()}${delMes < noche.slice(0, 7) ? `-${delMes}` : ""}${fin}`,
         p_debounce_window: "20 hours", p_account_id: null, p_location_id: null, p_brand_id: null, p_severity: malo ? "critico" : "aviso" });
-      // Una llamada encadenada no manda parte: lo manda la última, con todo. La vuelta que emite, sí (dice lo que ha pedido).
-      const encadenada = b.rematar === true && b.tanda != null;
-      if (!r.sigue || b.rematar !== true) await parte(r.asunto, r.mensaje, r.malo, encadenada ? "-fin" : "");
-      if (r.sigue) {
+      // Fin de mes · Del 1 al 15, antes que el mes en curso, los cargos del mes anterior que esperaban a las devoluciones (espera.ts). Primero ellos: sus
+      // facturas llevan fecha de su mes, y la serie no deja una fecha anterior a la última. Las llamadas encadenadas traen su mes y no pasan por aquí.
+      const anterior = mesPedido ? null : mesQueEsperaba(noche);
+      if (anterior && b.rematar === true) {
         despuesDeContestar((async () => {
-          const porque = await pedirSiguiente({ url: `${SUPABASE_URL}/functions/v1/conta-qbo-emitir-solo`, headers: { Authorization: `Bearer ${ANON}`, "x-cron-secret": secreto },
-            cuerpo: { company_id: companyId, mes, noche: true, rematar: true, tanda: r.tanda } });
-          if (porque) await parte(`Emisión sola de ${nombre} (${mes}): los envíos se han parado`, `No se ha podido pedir la llamada siguiente (${porque}).\n\n${r.mensaje}`, true, "-parada");
+          const porque = await seguir({ mes: anterior, rematar: true });
+          if (porque) await parte(anterior, `Emisión sola de ${nombre} (${anterior}): sin remate`, `No se ha podido pedir el remate del mes anterior (${porque}).`, true, "-parada");
         })(), "conta-qbo-emitir-solo");
       }
-      return json({ ok: true, mes, emitir, enviar, parte: r });
+      const suyo = anterior && b.rematar !== true ? anterior : mes;
+      let r: Awaited<ReturnType<typeof vueltaQueEmite>>;
+      try {
+        r = await vueltaQueEmite(srv, { companyId, cuenta: String(co.account_id), mes: suyo, hoy: noche, enviar, soloRematar: b.rematar === true, secreto, tanda: b.rematar === true ? leerTandaQbo(b.tanda) : null,
+          soloDesde: suyo < noche.slice(0, 7) ? `${noche.slice(0, 7)}-01` : null });
+        // Una llamada encadenada no manda parte: lo manda la última, con todo. La vuelta que emite, sí (dice lo que ha pedido). La del mes anterior, solo si hay algo que decir.
+        const encadenada = b.rematar === true && b.tanda != null;
+        if ((!r.sigue || b.rematar !== true) && (suyo >= noche.slice(0, 7) || r.algo)) await parte(suyo, r.asunto, r.mensaje, r.malo, encadenada ? "-fin" : "");
+        if (r.sigue) {
+          despuesDeContestar((async () => {
+            const porque = await seguir({ mes: suyo, rematar: true, tanda: r.tanda });
+            if (porque) await parte(suyo, `Emisión sola de ${nombre} (${suyo}): los envíos se han parado`, `No se ha podido pedir la llamada siguiente (${porque}).\n\n${r.mensaje}`, true, "-parada");
+          })(), "conta-qbo-emitir-solo");
+        }
+      } finally {
+        // El mes en curso no se queda sin su vuelta, ni aunque falle la del anterior.
+        if (suyo !== mes) {
+          despuesDeContestar((async () => {
+            const porque = await seguir({ mes });
+            if (porque) await parte(mes, `Emisión sola de ${nombre} (${mes}): no ha pasado la vuelta`, `No se ha podido pedir la vuelta del mes en curso (${porque}). Hoy no se ha emitido nada suyo.`, true, "-parada");
+          })(), "conta-qbo-emitir-solo");
+        }
+      }
+      return json({ ok: true, mes: suyo, emitir, enviar, parte: r });
     }
 
     const { data: enMarcha, error: em } = await srv.from("conta_qbo_emision").select("id").eq("company_id", companyId).eq("mes", mes).eq("estado", "pedido").limit(1);
@@ -101,11 +128,12 @@ Deno.serve(async (req) => {
     const trabajoEnMarcha = (enMarcha ?? []).length > 0;
 
     let lote: LoteDelMes | null = null;
+    let apartado: Apartado | null = null;
     if (!trabajoEnMarcha) {
       try {
         const l = await leerElLote(srv, (m) => cargarBanco(srv, companyId, co.account_id, m), { cuenta: co.account_id, empresa: companyId, mes, deServidor: true });
         if (l.bancoFallo) fallos.push(`no he podido leer el banco del mes (${l.bancoFallo})`);
-        lote = loteDelMes(l, { empresa: companyId, mes });
+        ({ lote, apartado } = await armarSinEspera(srv, l, { empresa: companyId, mes }));
         if (!lote) fallos.push("faltaba algo por leer para armar el lote");
       } catch (e) { fallos.push(`no he podido armar el lote: ${e instanceof Error ? e.message : String(e)}`); }
     }
@@ -120,7 +148,7 @@ Deno.serve(async (req) => {
       items = (j.items ?? []) as ItemListo[];
     } catch (e) { fallos.push(`no he podido leer el control de QF1: ${e instanceof Error ? e.message : String(e)}`); }
 
-    const parte = parteDelLote({ empresa: nombre, mes, emitir, enviar, lote, control, items, trabajoEnMarcha, fallos });
+    const parte = parteDelLote({ empresa: nombre, mes, emitir, enviar, lote, apartado, control, items, trabajoEnMarcha, fallos });
     if (deCron && b.noche === true) {
       await srv.rpc("encolar_alerta", { p_kind: "qbo_emitir_solo_parte", p_subject: parte.asunto, p_message: parte.mensaje, p_debounce_kind: `qbo_emitir_solo_parte-${companyId}-${noche}`,
         p_debounce_window: "20 hours", p_account_id: null, p_location_id: null, p_brand_id: null, p_severity: fallos.length ? "critico" : "aviso" });
@@ -195,7 +223,7 @@ async function deLaVuelta(srv: Srv, companyId: string, mes: string): Promise<{ i
   return { ids, estado: ultimo ? String(ultimo.estado) : null, texto: ultimo?.mensaje == null ? null : String(ultimo.mensaje) };
 }
 
-async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; mes: string; hoy: string; enviar: boolean; soloRematar: boolean; secreto: string; tanda: TandaQbo | null }) {
+async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; mes: string; hoy: string; enviar: boolean; soloRematar: boolean; secreto: string; tanda: TandaQbo | null; soloDesde: string | null }) {
   const { companyId, cuenta, mes } = o;
   const fallos: string[] = [];
   const { data: emp } = await srv.from("company").select("legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, email, phone, logo_path")
@@ -210,8 +238,16 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
         if (error) throw new Error(error.message);
         return (data ?? []).length > 0;
       },
-      apuntarMes: async () => String((await edge("conta-f3-apuntar", o.secreto, { company_id: companyId, accion: "al_dia", mes })).frase ?? "apuntado"),
-      armar: () => armarYLoteDelMes(srv, (m) => cargarBanco(srv, companyId, cuenta, m), { cuenta, empresa: companyId, mes, deServidor: true }),
+      // La del mes anterior no apunta: lo que se cobró después de cerrarse el mes entra en el que se ingresa, como siempre (_conta_gc_cobros_de_antes).
+      apuntarMes: async () => o.soloDesde ? null : String((await edge("conta-f3-apuntar", o.secreto, { company_id: companyId, accion: "al_dia", mes })).frase ?? "apuntado"),
+      armar: async () => {
+        const l = await leerElLote(srv, (m) => cargarBanco(srv, companyId, cuenta, m), { cuenta, empresa: companyId, mes, deServidor: true });
+        // Para EMITIR no se arma con un banco que no se ha podido leer.
+        if (l.bancoFallo) throw new Error(`No se ha podido leer el banco del mes: ${l.bancoFallo}`);
+        const x = await armarSinEspera(srv, l, { empresa: companyId, mes, soloDesde: o.soloDesde });
+        if (!x.lote) throw new Error("Falta algo por leer para armar el lote del mes.");
+        return { lote: x.lote, apartado: x.apartado };
+      },
       controlQf1: async () => ((await edge("conta-qbo-listo-facturar", o.secreto, { company_id: companyId, mes })).items ?? []) as ItemListo[],
       como: (que, args) => como(srv, companyId, mes, que, args),
       erp10PorDelante: async () => {
@@ -288,5 +324,7 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
   rematado = t?.rematado ?? null;
   const p = parteEmitido({ empresa: nombre, mes, vuelta, rematado, fallos, sigue: t?.sigue });
   const malo = fallos.length > 0 || vuelta?.estado === "parado" || rematado?.trabajo === "fallo" || (rematado?.pdfFallos.length ?? 0) > 0 || (rematado?.corte ?? null) !== null;
-  return { ...p, malo, vuelta, rematado, sigue: t?.sigue === true, tanda: t?.tanda ?? null };
+  const algo = malo || (vuelta !== null && (vuelta.estado !== "nada" || vuelta.fuera.length > 0 || (vuelta.apartado?.esperan.length ?? 0) > 0))
+    || (rematado?.pdfHechos ?? 0) + (rematado?.enviadas ?? 0) + (rematado?.sinEnviar.length ?? 0) > 0;
+  return { ...p, malo, algo, vuelta, rematado, sigue: t?.sigue === true, tanda: t?.tanda ?? null };
 }

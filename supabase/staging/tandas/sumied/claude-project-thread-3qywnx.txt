@@ -1,0 +1,3 @@
+# QBO espera a las devoluciones antes de facturar solo: la 1000, con su prueba.
+supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql
+supabase/staging/sql/20261228_3qywnx_qbo_espera_devoluciones_prueba.sql

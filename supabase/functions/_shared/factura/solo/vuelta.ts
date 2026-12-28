@@ -5,7 +5,7 @@
 // Mismo camino que la pantalla (F3b-2: una sola manera de emitir):
 //   1. si hay una emisión del mes en marcha (alguien en pantalla), no hace nada;
 //   2. apunta el mes (conta-f3-apuntar «al_dia», lo que hace la pantalla al abrir el paso 3);
-//   3. arma el lote con el MISMO armado (armarYLoteDelMes, que no arma con el banco caído);
+//   3. arma el lote con el MISMO armado (loteDelMes, que no arma con el banco caído), sin los cargos que aún puede devolver el banco (espera.ts);
 //   4. deja FUERA, con su porqué, lo que la pantalla no dejaría emitir sin una persona: lo bloqueado por el control de QF1, las facturas
 //      con suplidos (la 521 se elige en pantalla) y lo que falla en la comprobación en seco de la base (cliente a cliente);
 //   5. F27 · lee ERP10 ahora (la última factura de la serie; la base no numera sin una lectura de menos de 30 minutos) y, si ERP10 tiene
@@ -16,6 +16,7 @@
 import type { ItemListo } from '../../f3/listoFacturar.ts'
 import type { LoteDelMes } from '../loteQbo.ts'
 import { fueraParaPedir, type FacturaParaPedir } from '../loteQbo/lote.ts'
+import { lineasDeApartado, type Apartado } from './espera.ts'
 
 type Fila = Record<string, unknown>
 export interface FueraConPorque { cliente: number; nombre?: string; total_cent: number; porque: string }
@@ -23,10 +24,10 @@ export interface FueraConPorque { cliente: number; nombre?: string; total_cent: 
 export interface PiezasVuelta {
   /** ¿Hay un trabajo de emisión del mes en marcha? */
   trabajoEnMarcha: () => Promise<boolean>
-  /** conta-f3-apuntar «al_dia» (escribe por conta_qbo_solo_como). Devuelve su frase. */
-  apuntarMes: () => Promise<string>
-  /** armarYLoteDelMes con la clave de servicio (deServidor). */
-  armar: () => Promise<LoteDelMes>
+  /** conta-f3-apuntar «al_dia» (escribe por conta_qbo_solo_como). Devuelve su frase; null, si esta vuelta no apunta (la del mes anterior). */
+  apuntarMes: () => Promise<string | null>
+  /** El lote del mes con la clave de servicio (deServidor), y lo apartado: lo que espera por si el banco lo devuelve y lo ya devuelto. */
+  armar: () => Promise<{ lote: LoteDelMes; apartado: Apartado }>
   /** El control de QF1 (conta-qbo-listo-facturar): sus cobros con su motivo. */
   controlQf1: () => Promise<readonly ItemListo[]>
   /** conta_qbo_solo_como. */
@@ -45,6 +46,8 @@ export interface ResultadoVuelta {
   cent: number
   fuera: FueraConPorque[]
   trabajo: string | null
+  /** Lo que hoy no entra porque espera a las devoluciones (o ya se ha devuelto); null si no se llegó a armar. */
+  apartado: Apartado | null
 }
 
 const sumar = (f: readonly { total_cent: number }[]) => f.reduce((t, x) => t + x.total_cent, 0)
@@ -65,46 +68,46 @@ export function separar(facturas: readonly FacturaParaPedir[], items: readonly I
 }
 
 export async function emitirSola(p: PiezasVuelta): Promise<ResultadoVuelta> {
-  const parado = (porque: string, extra: Partial<ResultadoVuelta> = {}): ResultadoVuelta => ({ estado: 'parado', porque, apuntado: null, n: 0, cent: 0, fuera: [], trabajo: null, ...extra })
+  const parado = (porque: string, extra: Partial<ResultadoVuelta> = {}): ResultadoVuelta => ({ estado: 'parado', porque, apuntado: null, n: 0, cent: 0, fuera: [], trabajo: null, apartado: null, ...extra })
   if (await p.trabajoEnMarcha()) return parado('Hay una emisión del mes en marcha (alguien en pantalla): la vuelta sola no hace nada hoy.')
-  let apuntado: string
+  let apuntado: string | null
   try { apuntado = await p.apuntarMes() } catch (e) { return parado(`No he podido apuntar el mes: ${msg(e)}`) }
-  let lote: LoteDelMes
-  try { lote = await p.armar() } catch (e) { return parado(`No he podido armar el lote: ${msg(e)}`, { apuntado }) }
+  let lote: LoteDelMes, apartado: Apartado
+  try { ({ lote, apartado } = await p.armar()) } catch (e) { return parado(`No he podido armar el lote: ${msg(e)}`, { apuntado }) }
   let items: readonly ItemListo[]
-  try { items = await p.controlQf1() } catch (e) { return parado(`No he podido leer el control de QF1 (sin él no se emite solo): ${msg(e)}`, { apuntado }) }
+  try { items = await p.controlQf1() } catch (e) { return parado(`No he podido leer el control de QF1 (sin él no se emite solo): ${msg(e)}`, { apuntado, apartado }) }
 
   const fuera: FueraConPorque[] = fueraParaPedir(lote.lote.fuera).map((f) => ({ ...f }))
   const sep = separar(lote.paraPedir, items)
   let salen = sep.salen
   fuera.push(...sep.fuera)
-  if (!salen.length) return { estado: 'nada', porque: null, apuntado, n: 0, cent: 0, fuera, trabajo: null }
+  if (!salen.length) return { estado: 'nada', porque: null, apuntado, n: 0, cent: 0, fuera, trabajo: null, apartado }
 
   // La comprobación en seco de la base, como la pantalla; lo que falla de un cliente sale del lote con su porqué y se vuelve a comprobar.
   for (let vuelta = 0; ; vuelta++) {
-    if (vuelta >= 3) return parado('La comprobación en seco sigue fallando después de quitar lo que fallaba: no se pide nada.', { apuntado, fuera })
+    if (vuelta >= 3) return parado('La comprobación en seco sigue fallando después de quitar lo que fallaba: no se pide nada.', { apuntado, fuera, apartado })
     const c = await p.como('comprobar', { facturas: salen, fuera })
     if (c.ok === true) break
     const fallos = (Array.isArray(c.fallos) ? c.fallos : []) as { cliente: number; porque: string }[]
-    if (!fallos.length) return parado(`La comprobación en seco del lote entero no pasa: ${String(c.lote ?? c.frase ?? '')}`, { apuntado, fuera })
+    if (!fallos.length) return parado(`La comprobación en seco del lote entero no pasa: ${String(c.lote ?? c.frase ?? '')}`, { apuntado, fuera, apartado })
     const mal = new Map(fallos.map((x) => [Number(x.cliente), x.porque]))
     for (const f of salen.filter((x) => mal.has(x.cliente))) fuera.push({ cliente: f.cliente, nombre: f.nombre, total_cent: f.total_cent, porque: `Comprobación en seco: ${mal.get(f.cliente)}` })
     salen = salen.filter((x) => !mal.has(x.cliente))
-    if (!salen.length) return { estado: 'nada', porque: null, apuntado, n: 0, cent: 0, fuera, trabajo: null }
+    if (!salen.length) return { estado: 'nada', porque: null, apuntado, n: 0, cent: 0, fuera, trabajo: null, apartado }
   }
 
   // F27 · ERP10 leído ahora.
   let delante: string | null
-  try { delante = await p.erp10PorDelante() } catch (e) { return parado(`No he podido leer ERP10 antes de emitir (F27): ${msg(e)}`, { apuntado, fuera }) }
-  if (delante) return parado(delante, { apuntado, fuera })
+  try { delante = await p.erp10PorDelante() } catch (e) { return parado(`No he podido leer ERP10 antes de emitir (F27): ${msg(e)}`, { apuntado, fuera, apartado }) }
+  if (delante) return parado(delante, { apuntado, fuera, apartado })
 
   const r = await p.como('pedir', { facturas: salen, fuera })
   const quitadas = (Array.isArray(r.quitadas) ? r.quitadas : []) as FueraConPorque[]
   const quitadasCli = new Set(quitadas.map((q) => Number(q.cliente)))
   const pedidas = salen.filter((f) => !quitadasCli.has(f.cliente))
   fuera.push(...quitadas)
-  if (r.pedido !== true) return { estado: pedidas.length ? 'parado' : 'nada', porque: pedidas.length ? String(r.frase ?? 'La base no ha pedido la emisión.') : null, apuntado, n: 0, cent: 0, fuera, trabajo: null }
-  return { estado: 'pedido', porque: null, apuntado, n: pedidas.length, cent: sumar(pedidas), fuera, trabajo: r.trabajo == null ? null : String(r.trabajo) }
+  if (r.pedido !== true) return { estado: pedidas.length ? 'parado' : 'nada', porque: pedidas.length ? String(r.frase ?? 'La base no ha pedido la emisión.') : null, apuntado, n: 0, cent: 0, fuera, trabajo: null, apartado }
+  return { estado: 'pedido', porque: null, apuntado, n: pedidas.length, cent: sumar(pedidas), fuera, trabajo: r.trabajo == null ? null : String(r.trabajo), apartado }
 }
 
 const eur = (c: number) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(c / 100) + ' €'
@@ -141,6 +144,7 @@ export function parteEmitido(o: { empresa: string; mes: string; vuelta: Resultad
     if (v.estado === 'pedido') l.push(`Pedida la emisión de ${v.n} ${v.n === 1 ? 'factura' : 'facturas'}, ${eur(v.cent)}, iguales a lo cobrado.`)
     else if (v.estado === 'nada') l.push('No había ninguna factura nueva que emitir sola.')
     else l.push(`NO SE HA PEDIDO NADA: ${v.porque}`)
+    l.push(...lineasDeApartado(v.apartado))
   }
   if (r && r.trabajo) {
     l.push(`Último trabajo de la vuelta: ${r.trabajo === 'hecho' ? `acabado; en el mes, la vuelta lleva emitidas ${r.emitidas} facturas, ${eur(r.emitidasCent)}` : r.trabajo === 'fallo' ? `SE HA PARADO: ${r.trabajoTexto ?? ''}` : 'aún emitiendo; lo que falte se remata en el despertar siguiente (10:00 a 12:00)'}.`)
