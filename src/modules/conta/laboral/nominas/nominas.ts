@@ -145,7 +145,7 @@ export const PASOS = [
 
 // ── Confirmar antes de calcular (nom_confirmar_ver) ──
 export interface Concepto { id: string; codigo: string; nombre: string; importe: number; periodicidad: 'mes' | 'paga'; origen: string; copiado: boolean; toca: boolean; desde: string; hasta: string }
-export interface Retencion { cegid: string | null; pedida: string | null; confirmada: string | null; minimo: string | null; maximo: string | null }
+export interface Retencion { cegid: string | null; pedida: string | null; confirmada: string | null; ha_cambiado?: boolean; minimo: string | null; maximo: string | null }
 export interface PorConfirmar {
   employee_id: string
   contrato_id: string
@@ -162,19 +162,12 @@ export interface Actividad { version: '2009' | '2025'; codigo: string; cuenta: s
 export interface VistaConfirmar { puede_modificar: boolean; personas: PorConfirmar[]; actividades: Actividad[] }
 
 export const sueldoPendiente = (p: PorConfirmar): boolean => p.falta_base || p.conceptos.some((c) => c.toca)
-export const retencionPendiente = (p: PorConfirmar): boolean => p.retencion.confirmada === null
 
-/** La que se propone: la mayor entre la última de Cegid y la que ha pedido. Nulo si no hay ninguna. */
-export function retencionPropuesta(r: Retencion): string | null {
-  const hay = [r.cegid, r.pedida].filter((x): x is string => x !== null)
-  return hay.length ? hay.reduce((a, b) => (Number(b) > Number(a) ? b : a)) : null
-}
+/** De dónde sale su retención (NOM3b): la calcula Sumied, salvo que alguien la haya puesto a mano. Lo de Cegid y lo que ha pedido la persona, a la vista. */
 export function deDondeLaRetencion(r: Retencion): string {
-  if (r.confirmada !== null) return 'Confirmada.'
-  const p = retencionPropuesta(r)
-  if (p === null) return 'No hay ninguna: escríbela.'
-  if (r.pedida !== null && p === r.pedida && r.pedida !== r.cegid) return r.cegid !== null ? `La ha pedido la persona. Cegid llevaba el ${coma(Number(r.cegid))} %.` : 'La ha pedido la persona.'
-  return 'La última de Cegid.'
+  const dice = (t: string | null, como: string): string[] => (t === null ? [] : [`${como} el ${coma(Number(t))} %.`])
+  if (r.confirmada !== null) return ['Puesta a mano.', ...(r.ha_cambiado ? ['Después ha cambiado la de Cegid o la que ha pedido: mírala.'] : []), ...dice(r.cegid, 'Cegid llevaba'), ...dice(r.pedida, 'Ha pedido')].join(' ')
+  return ['Al calcular la nómina.', ...dice(r.cegid, 'Cegid llevaba'), ...dice(r.pedida, 'Ha pedido')].join(' ')
 }
 
 /** El bruto de un mes entero sin pagas: lo de cada mes, con lo que rige el último día. */
@@ -191,23 +184,22 @@ export function dudaDeSueldo(p: PorConfirmar): boolean {
   const bases = p.conceptos.filter((c) => c.codigo.toLowerCase() === 'salario_base')
   return bases.some((a, i) => bases.some((b, j) => j > i && a.desde <= b.hasta && b.desde <= a.hasta))
 }
-/** Se puede confirmar sin escribir nada: tiene sueldo, sin dudas, y una retención que proponer. */
+/** Se puede confirmar sin escribir nada: tiene sueldo y sin dudas. */
 export const sinDudas = (p: PorConfirmar): boolean =>
-  (sueldoPendiente(p) || retencionPendiente(p)) && !p.falta_base && p.conceptos.length > 0 && !dudaDeSueldo(p) && (!retencionPendiente(p) || retencionPropuesta(p.retencion) !== null)
+  sueldoPendiente(p) && !p.falta_base && p.conceptos.length > 0 && !dudaDeSueldo(p)
 
 export const versionCnae = (anio: number): '2009' | '2025' => (anio >= 2026 ? '2025' : '2009')
 export const cuentas = (v: VistaConfirmar): string[] => [...new Set(v.personas.map((p) => p.condicion?.cuenta_cotizacion).filter((x): x is string => !!x))].sort()
 export const actividadDe = (v: VistaConfirmar, cuenta: string, anio: number): Actividad | null =>
   v.actividades.find((a) => a.cuenta === cuenta && a.version === versionCnae(anio)) ?? null
 
-/** Cuántos datos hay por confirmar y cuántos son: una actividad por cuenta, y sueldo y retención por contrato. */
+/** Cuántos datos hay por confirmar y cuántos son: una actividad por cuenta y un sueldo por contrato. La retención la calcula Sumied. */
 export function cuentaDeDatos(v: VistaConfirmar, anio: number) {
   const cs = cuentas(v)
   const actividad = cs.filter((c) => !actividadDe(v, c, anio)).length
   const sueldos = v.personas.filter(sueldoPendiente).length
-  const retenciones = v.personas.filter(retencionPendiente).length
-  const total = cs.length + v.personas.length * 2
-  return { actividad, sueldos, retenciones, pendientes: actividad + sueldos + retenciones, total, cuentas: cs.length, contratos: v.personas.length }
+  const total = cs.length + v.personas.length
+  return { actividad, sueldos, pendientes: actividad + sueldos, total, cuentas: cs.length, contratos: v.personas.length }
 }
 
 /** «1.480,00», «1480» o «14,5» → número; nulo si no se entiende. */
@@ -216,13 +208,12 @@ export function leerNumero(t: string): number | null {
   return m ? Number(`${m[1].replace(/\./g, '')}.${m[2] ?? '0'}`) : null
 }
 
-/** Lo que se manda a nom_confirmar: todos los trozos tal como se ven, con lo que se haya cambiado. */
-export function loQueSeManda(p: PorConfirmar, cambios: { importes?: Record<string, number>; base?: number; retencion?: number | null }) {
+/** Lo que se manda a nom_confirmar: todos los trozos tal como se ven, con lo que se haya cambiado. La retención, solo si se pone a mano («calcular» quita la que hubiera). */
+export function loQueSeManda(p: PorConfirmar, cambios: { importes?: Record<string, number>; base?: number; retencion?: number | 'calcular' }) {
   const clave = (c: Concepto) => `${c.id}|${c.desde}`
   const sueldo: { id?: string; desde?: string; importe: string }[] = p.conceptos.map((c) => ({ id: c.id, desde: c.desde, importe: String(cambios.importes?.[clave(c)] ?? c.importe) }))
   if (cambios.base !== undefined) sueldo.push({ importe: String(cambios.base) })
-  const ret = cambios.retencion ?? (p.retencion.confirmada !== null ? null : retencionPropuesta(p.retencion))
-  return { employee_id: p.employee_id, contrato_id: p.contrato_id, sueldo, ...(ret === null || ret === undefined ? {} : { retencion: String(ret) }) }
+  return { employee_id: p.employee_id, contrato_id: p.contrato_id, sueldo, ...(cambios.retencion === undefined ? {} : { retencion: String(cambios.retencion) }) }
 }
 
 /** El color de cada parte del bruto en la barra. */

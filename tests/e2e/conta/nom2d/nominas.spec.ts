@@ -18,7 +18,7 @@ const fila = (n: number, nombre: string, extra: Record<string, unknown> = {}) =>
   recibo_id: id(10 + n), employee_id: id(n), contrato_id: id(30 + n), nombre, contrato: '1', cambios: [], calculado: true, provisional: true, motivos: [], avisos: [],
   dias: 30, devengado: 1500, ss_trabajador: 97.5, irpf: 180, otros: 0, liquido: 1222.5, ss_empresa: 480, pago_delegado: 0, coste: 1980, ...extra,
 })
-const SIN = fila(3, 'Kevin Inventado', { recibo_id: null, calculado: null, motivos: ['Falta que alguien confirme su retención de IRPF.'], devengado: null, ss_trabajador: null, irpf: null, otros: null, liquido: null, ss_empresa: null, pago_delegado: null, coste: null })
+const SIN = fila(3, 'Kevin Inventado', { recibo_id: null, calculado: null, motivos: ['Falta que alguien confirme su sueldo.'], devengado: null, ss_trabajador: null, irpf: null, otros: null, liquido: null, ss_empresa: null, pago_delegado: null, coste: null })
 const MES = {
   estado: 'borrador', oficial: false, sin_empresa: 1, puede_modificar: true, recibos: 3, personas: 3, calculados: 2, sin_calcular: 1, por_calcular: 0, cambiados: 0,
   provisionales: 2, calculado_at: '2026-12-27T10:00:00Z',
@@ -38,7 +38,7 @@ const CONFIRMAR = {
 const LINEA = { orden: 1, codigo: 'salario_base', nombre: 'Salario base', clase: 'devengo', importe: 1500, explicacion: 'Su sueldo de un mes entero.' }
 const CUOTA = { orden: 1, contingencia: 'comunes', paga: 'trabajador', base: 1500, tipo_pct: 4.7, importe: 97.5, explicacion: 'Sobre 1.500,00 €.' }
 const RECIBO = {
-  id: id(11), employee_id: id(1), calculado: true, motivos: [], avisos: ['La retención es la confirmada: Sumied aún no la calcula.'], provisional: true, dias: 30,
+  id: id(11), employee_id: id(1), calculado: true, motivos: [], avisos: ['No está su modelo 145: la retención se calcula como manda la ley en ese caso, situación 3 y sin hijos.'], provisional: true, dias: 30,
   devengado: 1500, base_comunes: 1500, base_accidentes: 1500, base_irpf: 1500, ss_trabajador: 97.5, irpf: 180, especie: 0, descuentos: 0, liquido: 1222.5, ss_empresa: 480, pago_delegado: 0, coste: 1980,
   detalle: { retencion: [{ tipo: 1200, cuenta: '1.500,00 € al 12 %' }] },
   entrada: { ficha: { nombre: 'Paula Inventada' }, contrato: { numero: '1', clave: '100', fecha_alta: '2026-01-07' }, condiciones: [{ grupo_cotizacion: '8', puesto: 'Camarera', cuenta_cotizacion: '00000000000' }] },
@@ -85,7 +85,7 @@ test('NOM2d · el mes y el recibo: una cifra con su desglose', async ({ page }, 
   expect(errores, 'errores de la página').toEqual([])
 })
 
-test('NOM2d · confirmar sueldo y retención', async ({ page }, info) => {
+test('NOM2d · confirmar el sueldo: la retención la calcula Sumied', async ({ page }, info) => {
   test.setTimeout(150_000)
   mkdirSync(DIR, { recursive: true })
   const mandado: Record<string, unknown>[] = []
@@ -93,11 +93,11 @@ test('NOM2d · confirmar sueldo y retención', async ({ page }, info) => {
   await page.route(/\/functions\/v1\/conta-nomina-calcular/, (r) => (r.request().method() === 'OPTIONS' ? r.continue() : json(r, { calculados: 3, sin_calcular: 0 })))
   await abrir(page, info.project.name === 'movil')
   await page.locator('[data-prueba="nom-ir-confirmar"]').first().click()
-  await expect(page.locator('[data-prueba="nom-pendientes"]')).toContainText('3 datos por confirmar', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="nom-pendientes"]')).toContainText('2 datos por confirmar', { timeout: 30_000 })
   await page.screenshot({ path: `${DIR}/confirmar-${info.project.name}.png`, fullPage: true })
   await page.locator('[data-prueba="nom-esta-bien"]').click()
   await expect(page.locator('[data-prueba="nom-dicho"]')).toContainText('Confirmado: Kevin Inventado', { timeout: 20_000 })
-  expect(mandado[0]?.p_personas).toEqual([{ employee_id: id(3), contrato_id: id(33), sueldo: [{ id: id(40), desde: '2026-12-01', importe: '1480' }], retencion: '2' }])
+  expect(mandado[0]?.p_personas).toEqual([{ employee_id: id(3), contrato_id: id(33), sueldo: [{ id: id(40), desde: '2026-12-01', importe: '1480' }] }])
 })
 
 test('ASP6b · cómo va el mes y resumen: las mismas cifras que el mes', async ({ page }, info) => {

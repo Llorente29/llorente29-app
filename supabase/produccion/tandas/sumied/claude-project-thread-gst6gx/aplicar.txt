@@ -1,0 +1,7 @@
+# NOM3b · Laboral · la nómina de cada mes usa la retención de IRPF calculada: lo ya cobrado en el año y el modelo 145. Rama claude/project-thread-gst6gx (28/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1100  Una función nueva, _nom_anio, y cuatro que se cambian sin tocar su firma: _nom_personas, _nom_motor, nom_confirmar y nom_confirmar_ver.
+#         lab_retencion_confirmada.pct admite nulo (tabla vacía). No toca ninguna fila. No hay ningún mes calculado.
+supabase/migrations/20261228T1100_gst6gx_nom3b_retencion_en_la_nomina.sql
+cuenta: scripts/conta/produccion/cuentas/nom3b-retencion.sql

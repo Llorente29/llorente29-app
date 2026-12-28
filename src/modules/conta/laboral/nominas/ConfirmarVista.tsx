@@ -1,6 +1,7 @@
 // src/modules/conta/laboral/nominas/ConfirmarVista.tsx
 //
-// NOM2d · «Confirmar antes de calcular»: la actividad de cada cuenta de cotización y, persona a persona, el sueldo y la retención.
+// NOM2d · «Confirmar antes de calcular»: la actividad de cada cuenta de cotización y, persona a persona, el sueldo.
+// La retención la calcula Sumied (NOM3b); aquí se puede poner otra a mano.
 // Lo traído de Cegid no se usa hasta que alguien del despacho dice que está bien.
 
 import { useState } from 'react'
@@ -9,8 +10,8 @@ import { eurosExactos, fechaLarga } from '@/modules/conta/lib/formato'
 import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { Atras, DePrueba, Dicho, Pagina, Progreso, type Aviso } from './comun'
 import {
-  actividadDe, cuentaDeDatos, cuentas, deDondeLaRetencion, dudaDeSueldo, leerNumero, loQueSeManda, nombreMes, retencionPendiente,
-  retencionPropuesta, sinDudas, sueldoAlMes, sueldoPendiente, versionCnae, type Mes, type PorConfirmar, type VistaConfirmar,
+  actividadDe, cuentaDeDatos, cuentas, deDondeLaRetencion, dudaDeSueldo, leerNumero, loQueSeManda, nombreMes,
+  sinDudas, sueldoAlMes, sueldoPendiente, versionCnae, type Mes, type PorConfirmar, type VistaConfirmar,
 } from './nominas'
 
 interface Edicion { quien: string; importes: Record<string, string>; base: string; retencion: string; error: string }
@@ -30,7 +31,7 @@ export default function ConfirmarVista({ mes, datos, oficial, ocupado, aviso, pu
   const hechos = n.total - n.pendientes
 
   const cambiar = (p: PorConfirmar) => setEd({
-    quien: clave(p), error: '', base: '', retencion: coma(p.retencion.confirmada ?? retencionPropuesta(p.retencion) ?? ''),
+    quien: clave(p), error: '', base: '', retencion: coma(p.retencion.confirmada ?? ''),
     importes: Object.fromEntries(p.conceptos.map((c) => [`${c.id}|${c.desde}`, coma(String(c.importe))])),
   })
 
@@ -44,8 +45,11 @@ export default function ConfirmarVista({ mes, datos, oficial, ocupado, aviso, pu
     }
     const base = p.falta_base ? leerNumero(ed.base) : null
     if (p.falta_base && !base) return setEd({ ...ed, error: 'Escribe su sueldo base de un mes entero, por ejemplo 1.480,00.' })
-    const retencion = leerNumero(ed.retencion)
-    if (retencion === null || retencion > 100) return setEd({ ...ed, error: 'Escribe la retención, de 0 a 100.' })
+    // Vacía, la calcula Sumied: si había una a mano, se quita.
+    const vacia = ed.retencion.trim() === ''
+    const escrita = leerNumero(ed.retencion)
+    if (!vacia && (escrita === null || escrita > 100)) return setEd({ ...ed, error: 'Escribe la retención, de 0 a 100, o déjala vacía para que la calcule Sumied.' })
+    const retencion = vacia ? (p.retencion.confirmada === null ? undefined : 'calcular' as const) : escrita ?? undefined
     if (await confirmar([loQueSeManda(p, { importes, base: base ?? undefined, retencion })], `Confirmado: ${p.nombre}.`)) setEd(null)
   }
 
@@ -54,12 +58,12 @@ export default function ConfirmarVista({ mes, datos, oficial, ocupado, aviso, pu
       titulo={n.pendientes ? 'Confirmar con qué se calcula' : 'Todo confirmado'}
       frase={`${n.pendientes ? `Faltan ${n.pendientes} de ${n.total} datos por confirmar` : `Los ${n.total} datos están confirmados`}. Sumied trajo de Cegid lo último que cobró cada uno: antes de calcular con ello, alguien del despacho dice que está bien.`}>
       <DePrueba oficial={oficial} />
-      <Tarjeta titulo="Lo que falta" apoyo={`${n.total} datos: ${n.cuentas} de actividad, ${n.contratos} ${n.contratos === 1 ? 'sueldo' : 'sueldos'} y ${n.contratos} ${n.contratos === 1 ? 'retención' : 'retenciones'}.`}>
+      <Tarjeta titulo="Lo que falta" apoyo={`${n.total} ${n.total === 1 ? 'dato' : 'datos'}: ${n.cuentas} de actividad y ${n.contratos} ${n.contratos === 1 ? 'sueldo' : 'sueldos'}.`}>
         <p className="lab-nom-cifra" data-prueba="nom-pendientes">{n.pendientes} <span>{n.pendientes === 1 ? 'dato por confirmar' : 'datos por confirmar'}</span></p>
         <Progreso hecho={hechos} falta={n.pendientes} />
         <p className="lab-nom-apoyo">Confirmados {hechos} · Por confirmar {n.pendientes} · Total {n.total}</p>
         {puede && faciles.length > 1 && (
-          <div><Boton data-prueba="nom-confirmar-todos" disabled={ocupado} onClick={() => void confirmar(faciles.map((p) => loQueSeManda(p, {})), `Confirmados el sueldo y la retención de ${faciles.length} personas.`)}>Confirmar a las {faciles.length} personas sin dudas</Boton></div>
+          <div><Boton data-prueba="nom-confirmar-todos" disabled={ocupado} onClick={() => void confirmar(faciles.map((p) => loQueSeManda(p, {})), `Confirmado el sueldo de ${faciles.length} personas.`)}>Confirmar a las {faciles.length} personas sin dudas</Boton></div>
         )}
         <Dicho aviso={aviso} />
       </Tarjeta>
@@ -82,14 +86,13 @@ export default function ConfirmarVista({ mes, datos, oficial, ocupado, aviso, pu
         })}
       </Tarjeta>
 
-      <Tarjeta titulo="El sueldo y la retención de cada uno" apoyo="El sueldo es el bruto de un mes entero, sin pagas. La retención que se propone es la mayor entre la última de Cegid y la que haya pedido la persona.">
+      <Tarjeta titulo="El sueldo y la retención de cada uno" apoyo="El sueldo es el bruto de un mes entero, sin pagas. La retención la calcula Sumied con lo que va a cobrar en el año y su modelo 145; si no vale, se pone a mano en «Cambiar».">
         {datos.personas.length === 0 && <p className="lab-nom-apoyo">Nadie con contrato en este mes.</p>}
         {datos.personas.map((p) => {
           const editando = ed?.quien === clave(p)
-          const pendiente = sueldoPendiente(p) || retencionPendiente(p)
+          const pendiente = sueldoPendiente(p)
           const duda = dudaDeSueldo(p)
           const varios = datos.personas.filter((x) => x.employee_id === p.employee_id).length > 1
-          const propuesta = p.retencion.confirmada ?? retencionPropuesta(p.retencion)
           return (
             <div key={clave(p)} className="lab-nom-conf" data-duda={(pendiente && (duda || p.falta_base)) || undefined} data-prueba="nom-persona">
               <span className="lab-nom-quien"><span><b>{p.nombre}</b><small>{[p.condicion?.puesto, varios ? `contrato ${p.contrato}, del ${fechaLarga(p.desde)} al ${fechaLarga(p.hasta)}` : null].filter(Boolean).join(' · ')}</small></span></span>
@@ -104,7 +107,7 @@ export default function ConfirmarVista({ mes, datos, oficial, ocupado, aviso, pu
                     {p.falta_base && <label>Sueldo base al mes, en euros<input className="s-control" inputMode="decimal" value={ed.base} onChange={(e) => setEd({ ...ed, error: '', base: e.target.value })} data-prueba="nom-sueldo-base" /></label>}
                   </div>
                   <div className="lab-nom-campos">
-                    <label>Retención, en %<input className="s-control" inputMode="decimal" value={ed.retencion} onChange={(e) => setEd({ ...ed, error: '', retencion: e.target.value })} data-prueba="nom-retencion" /></label>
+                    <label>Retención a mano, en % (vacía, la calcula Sumied)<input className="s-control" inputMode="decimal" value={ed.retencion} onChange={(e) => setEd({ ...ed, error: '', retencion: e.target.value })} data-prueba="nom-retencion" /></label>
                   </div>
                   <div className="lab-nom-botones">
                     <Boton variante="principal" disabled={ocupado} onClick={() => void guardar(p)} data-prueba="nom-guardar">Guardar</Boton>
@@ -117,7 +120,7 @@ export default function ConfirmarVista({ mes, datos, oficial, ocupado, aviso, pu
                   <div className="lab-nom-dato">Sueldo al mes<b>{p.conceptos.length ? eurosExactos(sueldoAlMes(p)) : 'No está'}</b>
                     <small>{p.falta_base ? 'Falta su sueldo base.' : duda ? 'Tiene dos sueldos base a la vez: pon a 0 el que sobra.' : p.conceptos.map((c) => `${c.nombre} ${eurosExactos(c.importe)}${c.periodicidad === 'paga' ? ' por paga' : ''}`).join(' · ')}{p.conceptos.some((c) => c.copiado) ? ' · De su nómina de Cegid.' : ''}</small>
                   </div>
-                  <div className="lab-nom-dato">Retención<b>{propuesta === null ? 'No está' : `${coma(propuesta)} %`}</b><small>{deDondeLaRetencion(p.retencion)}</small></div>
+                  <div className="lab-nom-dato">Retención<b>{p.retencion.confirmada === null ? 'La calcula Sumied' : `${coma(p.retencion.confirmada)} %`}</b><small>{deDondeLaRetencion(p.retencion)}</small></div>
                   <div className="lab-nom-botones">
                     {!pendiente && <Chip tono="seguro"><Check size={14} aria-hidden="true" /> Confirmado</Chip>}
                     {puede && sinDudas(p) && <Boton disabled={ocupado} data-prueba="nom-esta-bien" onClick={() => void confirmar([loQueSeManda(p, {})], `Confirmado: ${p.nombre}.`)}>Está bien</Boton>}

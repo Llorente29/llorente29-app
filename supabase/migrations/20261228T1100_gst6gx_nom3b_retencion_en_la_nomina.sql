@@ -30,7 +30,8 @@ comment on column public.lab_retencion_confirmada.pct is 'La que puso una person
 -- Lo de Cegid que no trae la base de IRPF, o la trae a cero habiendo cobrado, no vale: ese mes falta.
 create or replace function public._nom_anio(p_account uuid, p_company uuid, p_anio int, p_mes int, p_personas uuid[] default null)
 returns table (persona uuid, anio jsonb)
-language sql stable set search_path = public as $$
+-- El planificador cree que cada paso trae una fila y las cruza una a una: con 500 personas, medio minuto. Sin eso, dos segundos.
+language sql stable set search_path = public set enable_nestloop = off as $$
   with gente as materialized (
     select e.id, public._lab_nif(e.dni) as nif, p.lote_id as lote from public.employees e left join public.lab_persona p on p.employee_id = e.id
      where e.account_id = p_account and e.company_id = p_company and (p_personas is null or e.id = any (p_personas))
@@ -40,15 +41,14 @@ language sql stable set search_path = public as $$
      where l.account_id = p_account and l.estado not in ('deshecho', 'descartado') and l.resumen ? 'volcado' and f.hoja = 'nominas' and f.estado in ('ok', 'aviso')
        and public._lab_num(f.datos ->> 'anio') in (p_anio - 1, p_anio) and public._lab_num(f.datos ->> 'mes') between 1 and 12
   ), suyas as (
-    select g.id as persona, h.*, coalesce(public._lab_cod(h.d ->> 'trabajador'), '') as codigo, coalesce(public._lab_num(h.d ->> 'recibo'), 1) as recibo
+    select g.id as persona, h.*, coalesce(public._lab_cod(h.d ->> 'trabajador'), '') as codigo, coalesce(public._lab_num(h.d ->> 'recibo'), 1) as recibo,
+           -- Un mes en dos paquetes: vale el último subido, con todos sus recibos.
+           first_value(h.lote) over (partition by g.id, h.anio, h.mes order by h.subido_at desc, h.lote) as manda
       from gente g join hojas h on h.nif = g.nif and (h.company_id = p_company or h.lote = g.lote)
-  ), mandan as (
-    -- Un mes en dos paquetes: el último subido, con todos sus recibos.
-    select distinct on (s.persona, s.anio, s.mes) s.persona, s.anio, s.mes, s.lote from suyas s order by s.persona, s.anio, s.mes, s.subido_at desc, s.lote
   ), recibos as (
     select distinct on (s.persona, s.anio, s.mes, s.codigo, s.recibo) s.persona, s.anio, s.mes, public._lab_num(s.d ->> 'Devengado') as devengado, public._lab_num(s.d ->> 'Base I.R.P.F.') as base,
            public._lab_num(s.d ->> 'S.S.Trab.') as ss, public._lab_num(s.d ->> 'Retención') as retenido
-      from suyas s join mandan m using (persona, anio, mes, lote) order by s.persona, s.anio, s.mes, s.codigo, s.recibo, s.fila_n desc
+      from suyas s where s.lote = s.manda order by s.persona, s.anio, s.mes, s.codigo, s.recibo, s.fila_n desc
   ), cegid as (
     select r.persona, r.anio, r.mes, sum(r.base) as base, sum(coalesce(r.ss, 0)) as ss, sum(coalesce(r.retenido, 0)) as retenido from recibos r group by r.persona, r.anio, r.mes
     having bool_and(r.base is not null and (r.base <> 0 or coalesce(r.devengado, 0) = 0))
@@ -57,24 +57,27 @@ language sql stable set search_path = public as $$
            exists (select 1 from public.nom_empresa e where e.company_id = p_company and e.oficial_desde <= make_date(m.anio, m.mes, 1)) as oficial
       from public.nom_mes m join public.nom_recibo r on r.mes_id = m.id join gente g on g.id = r.employee_id
      where m.company_id = p_company and m.anio in (p_anio - 1, p_anio) group by r.employee_id, m.anio, m.mes having bool_and(r.calculado)
-  ), meses as (
+  ), meses as materialized (
     select x.persona, x.anio, x.mes, x.de, x.base, x.ss, x.retenido from (
       select s.persona, s.anio, s.mes, 'sumied' as de, s.base, s.ss, s.retenido from sumied s where s.oficial or not exists (select 1 from cegid c where (c.persona, c.anio, c.mes) = (s.persona, s.anio, s.mes))
       union all
       select c.persona, c.anio, c.mes, 'cegid', c.base, c.ss, c.retenido from cegid c where not exists (select 1 from sumied s where s.oficial and (s.persona, s.anio, s.mes) = (c.persona, c.anio, c.mes))) x
-  ), dias as (
-    -- Los días de este año, antes de este mes, en que tenía algún contrato.
-    select g.id as persona, d.dia::date as dia from gente g cross join generate_series(make_date(p_anio, 1, 1), make_date(p_anio, p_mes, 1) - 1, interval '1 day') d(dia)
+  ), dias as materialized (
+    -- Los días de este año, antes de este mes, en que tenía algún contrato, por mes.
+    select g.id as persona, extract(month from d.dia)::int as mes, count(*) as n from gente g cross join generate_series(make_date(p_anio, 1, 1), make_date(p_anio, p_mes, 1) - 1, interval '1 day') d(dia)
      where exists (select 1 from public.lab_contrato k where k.account_id = p_account and k.employee_id = g.id and k.fecha_alta <= d.dia and (k.fecha_baja is null or k.fecha_baja >= d.dia))
+     group by 1, 2
+  ), cobrado as (
+    select m.persona, jsonb_agg(jsonb_build_object('mes', m.mes, 'de', m.de, 'base', m.base::text, 'ss', m.ss::text, 'retenido', m.retenido::text) order by m.mes) filter (where m.anio = p_anio and m.mes < p_mes) as meses,
+           count(*) filter (where m.anio = p_anio - 1) as antes_n, sum(m.base) filter (where m.anio = p_anio - 1) as antes_base
+      from meses m group by m.persona
+  ), contratado as (
+    select d.persona, sum(d.n) as n, jsonb_agg(d.mes order by d.mes) filter (where m.persona is null) as faltan
+      from dias d left join meses m on m.persona = d.persona and m.anio = p_anio and m.mes = d.mes group by d.persona
   )
-  select g.id, jsonb_build_object(
-      'meses', (select coalesce(jsonb_agg(jsonb_build_object('mes', m.mes, 'de', m.de, 'base', m.base::text, 'ss', m.ss::text, 'retenido', m.retenido::text) order by m.mes), '[]')
-                  from meses m where m.persona = g.id and m.anio = p_anio and m.mes < p_mes),
-      'faltan', (select coalesce(jsonb_agg(x.mes order by x.mes), '[]') from (select distinct extract(month from d.dia)::int as mes from dias d where d.persona = g.id) x
-                  where not exists (select 1 from meses m where m.persona = g.id and m.anio = p_anio and m.mes = x.mes)),
-      'dias_antes', (select count(*) from dias d where d.persona = g.id),
-      'anterior', (select case when count(*) > 0 then jsonb_build_object('meses', count(*), 'base', sum(m.base)::text) end from meses m where m.persona = g.id and m.anio = p_anio - 1))
-    from gente g
+  select g.id, jsonb_build_object('meses', coalesce(c.meses, '[]'), 'faltan', coalesce(k.faltan, '[]'), 'dias_antes', coalesce(k.n, 0),
+      'anterior', case when c.antes_n > 0 then jsonb_build_object('meses', c.antes_n, 'base', c.antes_base::text) end)
+    from gente g left join cobrado c on c.persona = g.id left join contratado k on k.persona = g.id
 $$;
 comment on function public._nom_anio(uuid, uuid, int, int, uuid[]) is 'NOM3b (28/12/2026). Lo cobrado, cotizado y retenido a cada persona en el año antes de un mes, los meses que faltan y el total del año anterior. Solo para el servidor.';
 revoke all on function public._nom_anio(uuid, uuid, int, int, uuid[]) from public, anon, authenticated;

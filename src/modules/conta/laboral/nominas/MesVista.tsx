@@ -118,7 +118,7 @@ export default function MesVista(p: PropsMes) {
                 ...(t.pago_delegado !== 0 ? [{ texto: 'Pago delegado', importe: t.pago_delegado, resta: true }] : []),
                 { texto: 'Coste', importe: t.coste, total: true },
               ]} />
-              {v.provisionales > 0 && <p className="lab-nom-apoyo">Sale provisional: Sumied todavía no calcula la retención por su cuenta y usa la que se ha confirmado.</p>}
+              {v.provisionales > 0 && <p className="lab-nom-apoyo">{v.provisionales === 1 ? 'Hay 1 nómina provisional' : `Hay ${v.provisionales} nóminas provisionales`}: lo que le falta a cada una está en su recibo.</p>}
             </Tarjeta>
           </div>
         </div>

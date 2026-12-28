@@ -1,7 +1,7 @@
 // NOM2d · Las cuentas de Laboral › Nóminas (datos inventados).
 import { describe, expect, it } from 'vitest'
 import {
-  contraElAnterior, cuadraElBruto, grupos, porConcepto, situaciones, sumaFilas, cuentaDeDatos, leerMesDe, leerNumero, loQueSeManda, retencionPropuesta, sinDudas, sueldoAlMes, sumaMeses,
+  contraElAnterior, cuadraElBruto, grupos, porConcepto, situaciones, sumaFilas, cuentaDeDatos, deDondeLaRetencion, leerMesDe, leerNumero, loQueSeManda, sinDudas, sueldoAlMes, sumaMeses,
   type Concepto, type DelRecibo, type Fila, type PorConfirmar, type VistaConfirmar, type VistaMes,
 } from '@/modules/conta/laboral/nominas/nominas'
 
@@ -28,14 +28,22 @@ describe('NOM2d · cuentas de la pantalla', () => {
     expect(cuadraElBruto({ ...t, irpf: 184.34 })).toBe(false)
   })
 
-  it('propone la mayor retención y solo manda la que falta', () => {
-    expect(retencionPropuesta(persona().retencion)).toBe('14')
-    expect(retencionPropuesta({ cegid: null, pedida: null, confirmada: null, minimo: null, maximo: null })).toBeNull()
+  it('la retención la calcula Sumied: no se pide ni se manda, salvo si se pone a mano', () => {
+    const mando = { employee_id: 'e1', contrato_id: 'k1', sueldo: [{ id: 'c1', desde: '2026-12-01', importe: '1480' }] }
     expect(sinDudas(persona())).toBe(true)
-    expect(loQueSeManda(persona(), {})).toEqual({ employee_id: 'e1', contrato_id: 'k1', sueldo: [{ id: 'c1', desde: '2026-12-01', importe: '1480' }], retencion: '14' })
-    const hecha = persona({ retencion: { cegid: '12', pedida: null, confirmada: '12', minimo: null, maximo: null } })
-    expect(loQueSeManda(hecha, {})).not.toHaveProperty('retencion')
-    expect(loQueSeManda(hecha, { importes: { 'c1|2026-12-01': 1500 }, retencion: 15 })).toMatchObject({ sueldo: [{ importe: '1500' }], retencion: '15' })
+    expect(sinDudas(persona({ conceptos: [concepto({ toca: false })] }))).toBe(false)
+    expect(loQueSeManda(persona(), {})).toEqual(mando)
+    expect(loQueSeManda(persona(), { retencion: 0 })).toEqual({ ...mando, retencion: '0' })
+    expect(loQueSeManda(persona(), { retencion: 'calcular' })).toEqual({ ...mando, retencion: 'calcular' })
+    expect(loQueSeManda(persona(), { importes: { 'c1|2026-12-01': 1500 }, retencion: 15 })).toMatchObject({ sueldo: [{ importe: '1500' }], retencion: '15' })
+  })
+
+  it('dice de dónde sale la retención', () => {
+    const r = { cegid: '2.5', pedida: null, confirmada: null, minimo: null, maximo: null }
+    expect(deDondeLaRetencion(r)).toBe('Al calcular la nómina. Cegid llevaba el 2,5 %.')
+    expect(deDondeLaRetencion({ ...r, cegid: null, pedida: '14' })).toBe('Al calcular la nómina. Ha pedido el 14 %.')
+    expect(deDondeLaRetencion({ ...r, confirmada: '12' })).toBe('Puesta a mano. Cegid llevaba el 2,5 %.')
+    expect(deDondeLaRetencion({ ...r, confirmada: '12', ha_cambiado: true })).toContain('mírala')
   })
 
   it('con dos sueldos base a la vez, o sin sueldo base, hay que mirarlo', () => {
@@ -44,10 +52,10 @@ describe('NOM2d · cuentas de la pantalla', () => {
     expect(sueldoAlMes(persona({ conceptos: [concepto({ hasta: '2026-12-15' }), concepto({ desde: '2026-12-16', importe: 1500 }), concepto({ id: 'p', codigo: 'paga', periodicidad: 'paga' })] }))).toBe(1500)
   })
 
-  it('cuenta los datos: una actividad por cuenta, y sueldo y retención por contrato', () => {
+  it('cuenta los datos: una actividad por cuenta y un sueldo por contrato', () => {
     const v: VistaConfirmar = { puede_modificar: true, personas: [persona(), persona({ employee_id: 'e2', contrato_id: 'k2', conceptos: [concepto({ toca: false })] })], actividades: [] }
-    expect(cuentaDeDatos(v, 2026)).toMatchObject({ actividad: 1, sueldos: 1, retenciones: 2, pendientes: 4, total: 5 })
-    expect(cuentaDeDatos({ ...v, actividades: [{ version: '2025', codigo: '5611', cuenta: '28000000000', desde: '2026-01-01' }] }, 2026).pendientes).toBe(3)
+    expect(cuentaDeDatos(v, 2026)).toMatchObject({ actividad: 1, sueldos: 1, pendientes: 2, total: 3 })
+    expect(cuentaDeDatos({ ...v, actividades: [{ version: '2025', codigo: '5611', cuenta: '28000000000', desde: '2026-01-01' }] }, 2026).pendientes).toBe(1)
   })
 
   it('entiende los importes como se escriben', () => {

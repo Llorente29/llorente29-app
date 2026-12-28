@@ -3,7 +3,7 @@
 // LA VARA DE LA NÓMINA (NOM2a) · coge los devengos de cada nómina que Cegid ya calculó, calcula el resto con el motor de Sumied
 // (supabase/functions/_shared/nomina) y compara base, Seguridad Social del trabajador y de la empresa, prestación adelantada, base y retención de
 // IRPF, líquido y coste. Las que prueban algo por sí solas son la base, las dos cuotas, lo adelantado y la base de IRPF. El porcentaje de retención
-// se saca de la propia nómina hasta que lo calcule NOM3, y el líquido y el coste salen de las demás (en Cegid cuadran así las 160: medido).
+// se saca de la propia nómina (aquí se mira lo demás: el porcentaje lo calcula NOM3b y se prueba aparte), y el líquido y el coste salen de las demás (en Cegid cuadran así las 160: medido).
 //
 //   1. Pasar vara-extraer.sql en producción (solo lee) y dejar los cuatro resultados en una carpeta de /tmp: nominas.txt, reglas.json, conceptos.json, contratos.txt.
 //   2. node scripts/conta/laboral/vara.ts /tmp/vara            → solo recuentos y causas: es lo que se pega en el PR.
