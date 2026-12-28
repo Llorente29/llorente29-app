@@ -286,5 +286,3 @@
 .pl-teclas-der { margin-left: auto; }
 /* 21/12 · En la cinta, con poco ancho, la barra de la ficha pasa a dos líneas: ningún botón se queda fuera de la pantalla. */
 @media (max-width: 1240px) { :root[data-piel='nueva'] [data-nucleo-fuera='si'] .pl-barra { height: auto; min-height: 40px; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; } }
-/* La barra de la factura, con todos sus botones, no cabe en una línea en un portátil: pasa a dos y no se corta ninguno. */
-@media (max-width: 1500px) { :root[data-piel='nueva'] .e8-ficha .pl-barra { height: auto; min-height: 40px; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; } }
