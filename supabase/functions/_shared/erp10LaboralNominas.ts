@@ -28,6 +28,13 @@ const num = (v: unknown): number | null => {
 }
 const entero = (v: unknown): number | null => { const n = num(v); return n !== null && Number.isInteger(n) && n >= 0 ? n : null }
 
+/** El primer y el último día de una nómina: Cegid da el número del día dentro del mes (1 a 31). Si algún día diera la fecha entera, también vale. */
+const dia = (v: unknown, anio: number, mes: number): string | null => {
+  const n = entero(v)
+  if (n === null || n < 1 || n > 31) return fechaErp10(v)
+  return n <= new Date(Date.UTC(anio, mes, 0)).getUTCDate() ? `${anio}-${String(mes).padStart(2, '0')}-${String(n).padStart(2, '0')}` : null
+}
+
 /** Todas las filas de una lista paginada. Si no llegan las que dice Cegid, o llega alguna repetida al pasar de página, falla. */
 async function listaEntera(api: ClienteDiezNom, ruta: string, orden: string, que: string): Promise<Fila[]> {
   const pagina = async (extra: string): Promise<{ filas: Fila[]; total: number | null }> => {
@@ -117,7 +124,7 @@ export async function nominasDelMes(api: ClienteDiezNom, empresa: number, anio: 
     const trabajador = codigoDiezNom(f.codigoTrabajador), contrato = entero(f.codigoContratacionTrabajador)
     if (trabajador === null || contrato === null) throw new FalloDiezNom(`Una nómina de ${mes}/${anio} viene sin su trabajador o su contrato.`)
     if ((entero(f.ano) ?? anio) !== anio || (entero(f.mes) ?? mes) !== mes) throw new FalloDiezNom(`Se han pedido las nóminas de ${mes}/${anio} y Cegid ha contestado con otro mes.`)
-    let desde = fechaErp10(f.primerDiaNominaMes), hasta = fechaErp10(f.ultimoDiaNominaMes)
+    let desde = dia(f.primerDiaNominaMes, anio, mes), hasta = dia(f.ultimoDiaNominaMes, anio, mes)
     // Unas fechas que no son un tramo no se guardan.
     if (!desde || !hasta || hasta < desde) desde = hasta = null
     return {
@@ -145,16 +152,63 @@ export function textoDeRespuesta(b: Uint8Array): string {
 /** Cegid contesta, pero esa nómina no tiene PDF: es cosa de ella, no de la conexión. */
 export class SinPdf extends FalloDiezNom {}
 
+/**
+ * Si el PDF pinta algo: una letra, una imagen o una curva (hay quien dibuja las letras). Uno en blanco no se guarda como si fuera la nómina. Si no se puede mirar por dentro (cifrado,
+ * otra compresión), se da por bueno: aquí solo se descarta lo que se ha visto vacío.
+ */
+export async function pintaAlgo(b: Uint8Array): Promise<boolean> {
+  let s = ''
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000))
+  if (/\/Encrypt\b/.test(s)) return true
+  let mirados = 0
+  for (const m of s.matchAll(/stream\r?\n/g)) {
+    if (s.slice(Math.max(0, m.index - 3), m.index) === 'end') continue
+    const desde = m.index + m[0].length, hasta = s.indexOf('endstream', desde)
+    if (hasta < 0) return true
+    const cabecera = s.slice(Math.max(0, s.lastIndexOf('obj', m.index)), m.index)
+    if (/\/Subtype\s*\/Image\b/.test(cabecera)) return true
+    // Una letra incrustada o los metadatos no pintan nada.
+    if (/\/(FontFile|Length1|Metadata|XRef)\b/.test(cabecera)) continue
+    let texto = s.slice(desde, hasta)
+    if (/\/Filter/.test(cabecera)) {
+      if (!/\/FlateDecode/.test(cabecera) || /\/Filter\s*\[\s*\/\w+\s*\//.test(cabecera)) return true
+      try {
+        const abierto = new Blob([b.subarray(desde, hasta)]).stream().pipeThrough(new DecompressionStream('deflate')).getReader()
+        const d = new TextDecoder('latin1')
+        texto = ''
+        // El salto de línea de antes de «endstream» sobra y hace fallar el final: lo ya abierto vale.
+        try { for (let t = await abierto.read(); !t.done; t = await abierto.read()) texto += d.decode(t.value, { stream: true }) } catch { if (!texto) return true }
+      } catch { return true }
+    }
+    mirados++
+    if (/[)>\]]\s*(Tj|TJ|'|")/.test(texto) || /\bBI\b[\s\S]*\bID\b/.test(texto) || /[\d.]\s+[cvy]\s/.test(texto)) return true
+  }
+  return mirados === 0
+}
+
 /** El PDF de una nómina, venga en crudo, en base64 o como lista de bytes. */
 export async function pdfDeNomina(api: ClienteDiezNom, empresa: number, n: { anio: number; mes: number; trabajador: number; contrato: number }): Promise<Uint8Array> {
-  const r = await api.get(`/api/Payroll/getPDFNomina/${n.anio}/${n.mes}/${n.trabajador}/${empresa}/${n.contrato}`)
+  let r
+  try { r = await api.get(`/api/Payroll/getPDFNomina/${n.anio}/${n.mes}/${n.trabajador}/${empresa}/${n.contrato}`) } catch (x) {
+    // Medido el 28/12: con unas nóminas da el PDF y con otras, un 500 en el acto y siempre las mismas. Es de esa nómina: se sigue con las demás.
+    if (x instanceof FalloDiezNom && x.status === 500 && !/no está disponible/.test(x.message) && x.message !== SIN_PERMISO) throw new SinPdf('Cegid no ha podido hacer el PDF de esa nómina (500).', 500)
+    throw x
+  }
   let bytes: Uint8Array | null = null
   const v = r.json
   if (typeof v === 'string') {
     try { bytes = Uint8Array.from(atob(v.replace(/\s+/g, '')), (c) => c.charCodeAt(0)) } catch { /* no es base64 */ }
   } else if (Array.isArray(v) && v.every((x) => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 256)) bytes = Uint8Array.from(v as number[])
   if (!bytes || !empiezaPorPdf(bytes)) throw new SinPdf('Cegid no ha dado un PDF para esa nómina.', r.status)
+  if (!(await pintaAlgo(bytes))) throw new SinPdf('Cegid ha dado un PDF en blanco para esa nómina.', r.status)
   return bytes
+}
+
+/** El texto de un error de Cegid para el registro, sin nada que pueda ser de una persona: fuera números, lo entrecomillado, los correos y los nombres. */
+export function sinDatos(texto: string): string {
+  return texto.replace(/<[^>]*>/g, ' ').replace(/\\[rnt]/g, ' ').replace(/\S+@\S+/g, '…').replace(/'[^']*'|«[^»]*»/g, '…').replace(/[^\s"{},:;()]*\d[^\s"{},:;()]*/g, '#')
+    // Dos palabras seguidas en mayúscula inicial o entera pueden ser un nombre.
+    .replace(/(?<![\p{L}.])\p{Lu}[\p{L}'-]+(?:\s+\p{Lu}[\p{L}'-]*)+/gu, '…').replace(/\s+/g, ' ').trim().slice(0, 300)
 }
 
 /** Lo que hace falta de fuera: la base y el almacén. */

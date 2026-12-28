@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { ClienteDiezNom } from '../../../../../supabase/functions/_shared/erp10Laboral'
 import {
-  FalloNuestro, mesesConNominas, nominasDelMes, pdfDeNomina, textoDeRespuesta, trabajadoresDe, vuelta, type Fuera, type NominaLeida,
+  FalloNuestro, mesesConNominas, nominasDelMes, pdfDeNomina, pintaAlgo, sinDatos, textoDeRespuesta, trabajadoresDe, vuelta, type Fuera, type NominaLeida,
 } from '../../../../../supabase/functions/_shared/erp10LaboralNominas'
 
 type R = { status?: number; body?: unknown }
@@ -29,7 +29,7 @@ function api(rutas: [string | RegExp, R | ((ruta: string) => R)][]) {
   return { c, pedidas }
 }
 const nomina = (t: number, k: number, extra: Record<string, unknown> = {}) => ({
-  ano: 2026, mes: 5, codigoTrabajador: t, codigoContratacionTrabajador: k, primerDiaNominaMes: 20260501, ultimoDiaNominaMes: 20260531, totalDevengado: 1000.005, totalDeducciones: 160,
+  ano: 2026, mes: 5, codigoTrabajador: t, codigoContratacionTrabajador: k, primerDiaNominaMes: 1, ultimoDiaNominaMes: 31, totalDevengado: 1000.005, totalDeducciones: 160,
   importeLiquido: 840, prorratasPagas: 0, pagada: true, importeSSocialEmpresa: 300, importeSSocialTrabajador: 60, baseIrpf: 1000, porcIrpf: 10, cuotaIrpf: 100, liquidacion: false, ...extra,
 })
 const MES = '/api/Payroll/getListadoNominas/9001/2026/5'
@@ -46,8 +46,19 @@ describe('LAB3g · un mes de nóminas', () => {
     expect(n[0]).toMatchObject({ desde: '2026-05-01', hasta: '2026-05-31', devengado: 1000.01, ss_trabajador: 60, irpf: 100 })
   })
   it('un importe que no viene es null, no cero; y unas fechas al revés no se guardan', async () => {
-    const { c } = api([[MES, sobre([nomina(7, 1, { cuotaIrpf: null, baseIrpf: undefined, porcIrpf: 0, ultimoDiaNominaMes: 20260401 })])]])
+    const { c } = api([[MES, sobre([nomina(7, 1, { cuotaIrpf: null, baseIrpf: undefined, porcIrpf: 0, primerDiaNominaMes: 20, ultimoDiaNominaMes: 5 })])]])
     expect((await nominasDelMes(c, 9001, 2026, 5, new Map()))[0]).toMatchObject({ irpf: null, base_irpf: null, pct_irpf: 0, desde: null, hasta: null })
+  })
+  it('el primer y el último día son el número del día en ese mes; uno que no existe no se guarda', async () => {
+    const dias = async (primero: unknown, ultimo: unknown) => {
+      const [n] = await nominasDelMes(api([[MES, sobre([nomina(7, 1, { primerDiaNominaMes: primero, ultimoDiaNominaMes: ultimo })])]]).c, 9001, 2026, 5, new Map())
+      return [n.desde, n.hasta]
+    }
+    expect(await dias(9, 31)).toEqual(['2026-05-09', '2026-05-31'])
+    expect(await dias(20260501, 20260531)).toEqual(['2026-05-01', '2026-05-31'])
+    for (const [a, b] of [[0, 0], [1, 32], [null, 31]]) expect(await dias(a, b)).toEqual([null, null])
+    const feb = api([['/api/Payroll/getListadoNominas/9001/2026/2', sobre([nomina(7, 1, { mes: 2 })])]])
+    expect((await nominasDelMes(feb.c, 9001, 2026, 2, new Map()))[0].hasta).toBeNull()
   })
   it('por páginas, entero; si falta o se repite alguna, falla', async () => {
     const todas = [nomina(1, 1), nomina(2, 1), nomina(3, 1)]
@@ -113,6 +124,22 @@ describe('LAB3g · el PDF', () => {
     expect(Uint8Array.from(atob(textoDeRespuesta(crudo)), (c) => c.charCodeAt(0))).toEqual(crudo)
     expect(textoDeRespuesta(new TextEncoder().encode('{"a":"ñ"}'))).toBe('{"a":"ñ"}')
   })
+  const conFlujo = async (dentro: string, cabecera = '/Filter /FlateDecode') => {
+    const z = new Uint8Array(await new Response(new Blob([dentro]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer())
+    const t = new TextEncoder()
+    return Uint8Array.from([...t.encode(`%PDF-1.4\n4 0 obj\n<< ${cabecera} /Length ${z.length} >>\nstream\r\n`), ...z, ...t.encode('\r\nendstream\nendobj\n')])
+  }
+  it('uno en blanco no se da por bueno; si no se puede mirar por dentro, sí', async () => {
+    expect(await pintaAlgo(await conFlujo('BT /F1 9 Tf (Inventado) Tj ET'))).toBe(true)
+    expect(await pintaAlgo(await conFlujo('BT /F1 9 Tf <0A0B> Tj ET'))).toBe(true)
+    expect(await pintaAlgo(await conFlujo('10 20 30 40 50 60 c f'))).toBe(true)
+    expect(await pintaAlgo(await conFlujo('nada', '/Subtype /Image /Filter /DCTDecode'))).toBe(true)
+    expect(await pintaAlgo(await conFlujo('nada', '/Filter /LZWDecode'))).toBe(true)
+    expect(await pintaAlgo(new TextEncoder().encode('%PDF-1.4 inventado'))).toBe(true)
+    const blanco = await conFlujo('q 0 0 595 842 re W n Q')
+    expect(await pintaAlgo(blanco)).toBe(false)
+    await expect(pdfDeNomina(api([[RUTA, { body: textoDeRespuesta(blanco) }]]).c, 9001, n)).rejects.toThrow('en blanco')
+  })
   it('lo que no es un PDF, falla', async () => {
     for (const r of [{ status: 204 }, { body: 'no hay' }, { body: btoa('otra cosa') }, { body: {} }]) {
       await expect(pdfDeNomina(api([[RUTA, r]]).c, 9001, n)).rejects.toThrow('no ha dado un PDF')
@@ -162,6 +189,12 @@ describe('LAB3g · una vuelta', () => {
     expect(await vuelta(c, o, f)).toMatchObject({ pdf: 1, fallos: 3, acabada: true, fallo: null })
     expect(hecho).toHaveLength(4)
   })
+  it('un 500 en el PDF es de esa nómina: se sigue con las demás y la empresa no queda como fallida', async () => {
+    const { f, hecho } = fuera({ pdf: [1, 2, 3, 4, 5] })
+    const { c } = api([lite, [/getPDFNomina\/2026\/5\/5\//, { body: PDF }], [/getPDFNomina/, { status: 500, body: '{"error":"x"}' }]])
+    expect(await vuelta(c, o, f)).toMatchObject({ pdf: 1, fallos: 4, acabada: true, fallo: null })
+    expect(hecho[0]).toBe('sin pdf 1: Cegid no ha podido hacer el PDF de esa nómina (500).')
+  })
   it('un fallo al guardar es nuestro: para, y no se le echa a Cegid', async () => {
     const { f } = fuera({ meses: [5], alGuardar: () => { throw new FalloNuestro('Sumied no ha podido guardar.') } })
     expect(await vuelta(api([lite, [MES, sobre([nomina(7, 1)])]]).c, o, f)).toMatchObject({ fallo: 'Sumied no ha podido guardar.', fallos: 0, meses: 0 })
@@ -171,5 +204,14 @@ describe('LAB3g · una vuelta', () => {
     const { f, hecho } = fuera({ meses: [5] })
     expect((await vuelta(c, { ...o, indice: true }, f)).fallo).toBeTruthy()
     expect(hecho).toEqual([])
+  })
+})
+
+describe('LAB3h · el motivo de Cegid, para el registro', () => {
+  it('sin números, nombres, correos ni nada entrecomillado', () => {
+    const t = sinDatos('{"message":"Object reference not set to an instance of an object. Persona Inventada Uno, 00000007F, \'PERSONA INVENTADA\' a@b.example 1.234,56"}')
+    expect(t).toContain('Object reference not set to an instance of an object')
+    for (const x of ['Inventada', 'INVENTADA', '00000007F', 'a@b', '234', '56']) expect(t).not.toContain(x)
+    expect(sinDatos('x'.repeat(900))).toHaveLength(300)
   })
 })
