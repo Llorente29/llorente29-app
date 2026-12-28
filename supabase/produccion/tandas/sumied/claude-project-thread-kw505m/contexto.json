@@ -1,13 +1,13 @@
 {
- "_que": "LAB3f · la tanda añade dos tablas vacías, la cola del botón «Actualizar con Cegid» y cambia una función sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
- "medido": "2026-12-28T14:45Z",
+ "_que": "LAB3f · la tanda cambia _lab_cegid_pedir sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
+ "medido": "2026-12-28T15:47Z",
  "tanda": {
-  "supabase/migrations/20261228T1530_kw505m_actualizar_desde_cegid.sql": "18d0543d773a3d8bea212ef10583a3e1"
+  "supabase/migrations/20261228T1700_kw505m_cegid_cuenta_propia.sql": "1b59389039aebb34b2f2ae49fe4bf2d9"
  },
  "contexto": {
   "tablas": [],
   "funciones": [
-   "public._lab_listado_cuenta()"
+   "public._lab_cegid_pedir(uuid,uuid,boolean)"
   ],
   "filas": {},
   "otras": {},
