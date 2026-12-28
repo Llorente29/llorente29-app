@@ -9,7 +9,7 @@
   "funciones": ["public._conta_303_estimacion(uuid)", "public._conta_del_despacho_apuntar(uuid)", "public._respaldar_funcion(text,text)", "public.conta_del_despacho_apuntar_todas(integer)"],
   "filas": {},
   "otras": {},
-  "camino": { "tablas": [], "funciones": [] },
+  "camino": { "tablas": [], "funciones": ["public.conta_del_despacho_apuntar_todas(integer)"] },
   "usos": {},
   "registro": []
  }
