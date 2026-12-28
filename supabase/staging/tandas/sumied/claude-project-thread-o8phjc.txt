@@ -1,0 +1,2 @@
+# QBO · 28 movimientos claros del 4T y un ingreso repetido. En ROLLBACK, con su prueba: la 2130 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261228_o8phjc_qbo_movimientos_claros_prueba.sql
