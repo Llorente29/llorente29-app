@@ -10,13 +10,15 @@ import { Boton, Campo, Chip, Dialogo, Fecha, Selector, Tarjeta, Texto } from '@/
 import { FiltroBuscar, FiltrosLista, PestanasEstado, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
 import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { useIsMobile } from '@/shell/useIsMobile'
-import { activar, comparar, copiar, guardarImportes, guardarReglas, leerCodigos, leerImportes, leerPagasYReglas, quitar, type Contestado } from './conveniosService'
+import { activar, comparar, copiar, emparejar, guardarImportes, guardarReglas, leerCodigos, leerEquivalencias, leerImportes, leerPagasYReglas, quitar, type Contestado } from './conveniosService'
 import {
   FALTA, NOMBRE_REGLA, ORIGEN, buscarCategorias, claseDe, estadoDe, fraseComparacion, mesDia, nombreConcepto, numeroDe, porCategoria, sinSitio,
   textoImporte, textoRegla, vigencia, pactadoCorto, posterior, quedaOtra, type Categoria, type Comparacion, type FilaComparada, type Importe, type Version,
 } from './convenios'
+import Emparejar from './Emparejar'
+import { filasDeParejas } from './equivalencias'
 
-type Pestana = 'categorias' | 'pagas' | 'demas' | 'cambia'
+type Pestana = 'categorias' | 'pagas' | 'demas' | 'cambia' | 'cegid'
 const POR_PAGINA = 50
 const OTRO = '__otro__'
 const dinero = (n: number | null) => (n === null ? '—' : eurosExactos(n))
@@ -50,6 +52,18 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
   const halladas = useMemo(() => buscarCategorias(tabla.categorias, buscar), [tabla, buscar])
 
   const c = comparacion.datos
+
+  // La tabla de Cegid de este mismo código: si esta llama de otra manera a sus categorías, se emparejan.
+  const deCegid = v.account_id && v.origen !== 'cegid' ? todas.find((x) => x.account_id === v.account_id && x.convenio_codigo === v.convenio_codigo && x.origen === 'cegid') ?? null : null
+  const cegid = useLeer(deCegid ? () => leerImportes(deCegid.id) : null, `conv:${deCegid?.id}:cegid`)
+  const pares = useLeer(deCegid ? () => leerEquivalencias(accountId, v.convenio_codigo) : null, `conv:${v.convenio_codigo}:parejas`)
+  const parejas = useMemo(() => {
+    if (!cegid.datos || !pares.datos || !importes.datos) return null
+    const personas = new Map<string, number>()
+    for (const f of c?.filas ?? []) if (f.categoria) personas.set(f.categoria, (personas.get(f.categoria) ?? 0) + 1)
+    return filasDeParejas(porCategoria(cegid.datos).categorias, tabla.categorias, pares.datos, personas)
+  }, [cegid.datos, pares.datos, importes.datos, tabla, c])
+  const hayParejas = !!parejas && parejas.length > 0
   const atascados = c ? sinSitio(c) : []
   const dudas = c?.dudas ?? []
   // Lo que la comparación de la base no mira: que la tabla ya haya acabado, o que otra posterior siga mandando.
@@ -103,6 +117,7 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
     { id: 'pagas', etiqueta: 'Pagas extra', n: resto.datos?.pagas.length ?? 0 },
     { id: 'demas', etiqueta: 'Lo demás que dice', n: resto.datos?.reglas.length ?? 0 },
     ...(borrador ? [{ id: 'cambia', etiqueta: 'Quién cambia', n: c?.personas ?? 0 }] : []),
+    ...(hayParejas ? [{ id: 'cegid', etiqueta: 'Categorías de Cegid sin emparejar', n: parejas.filter((f) => !f.pareja).length }] : []),
   ]
   const error = importes.error ?? resto.error
 
@@ -126,7 +141,7 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
           {atascados.length > 0 && (
             <p role="alert" data-prueba="conv-atascado">
               No se puede activar: {atascados.length === 1 ? '1 persona se quedaría' : `${atascados.length} personas se quedarían`} sin sueldo de tabla, porque su categoría se llama de otra
-              manera en esta, o esta no se sabe calcular. Sumied todavía no sabe emparejar las categorías de dos tablas.
+              manera en esta, o esta no se sabe calcular.{hayParejas ? ' Di qué categoría es cada una en «Categorías de Cegid».' : ''}
             </p>
           )}
           {c.atrasos_desde && <p className="lab-conv-gris">Empieza en un mes ya pasado ({fechaLarga(c.atrasos_desde)}). Sumied todavía no calcula los atrasos.</p>}
@@ -197,6 +212,16 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
       )}
 
       {pestana === 'cambia' && borrador && c && <QuienCambia c={c} movil={movil} />}
+      {(cegid.error ?? pares.error) && <Tarjeta tono="falta"><p role="alert">{cegid.error ?? pares.error}</p></Tarjeta>}
+      {pestana === 'cegid' && parejas && (
+        <Emparejar filas={parejas} destino={tabla.categorias} enVigor={v.estado === 'vigente'} ocupado={ocupado} mal={mal} movil={movil} limpiar={() => setMal([])}
+          guardar={(cambios, hecho) => hacer(() => emparejar(v.convenio_codigo, cambios), () => {
+            hecho()
+            const puestas = cambios.filter((x) => x.nueva).length
+            setDicho(puestas === 0 ? 'Pareja quitada.' : puestas === 1 ? 'Guardada 1 pareja.' : `Guardadas ${puestas} parejas.`)
+            pares.recargar(); comparacion.recargar()
+          })} />
+      )}
 
       <Tablas todas={todas} v={v} hoy={hoy} abrir={abrir} />
 
@@ -262,6 +287,11 @@ function Tablas({ todas, v, hoy, abrir }: { todas: readonly Version[]; v: Versio
   )
 }
 
+/** Su categoría y, si en la tabla nueva se llama de otra manera, cuál es. */
+const categoriaDe = (f: FilaComparada) => (f.categoria_nueva
+  ? `${f.categoria} de Cegid, aquí ${f.categoria_nueva}`
+  : f.categoria_nombre ?? f.categoria ?? 'Sin categoría')
+
 function QuienCambia({ c, movil }: { c: Comparacion; movil: boolean }) {
   const [abierta, setAbierta] = useState<FilaComparada | null>(null)
   const que = (f: FilaComparada): ReactNode => {
@@ -271,7 +301,7 @@ function QuienCambia({ c, movil }: { c: Comparacion; movil: boolean }) {
     return f.sube > 0 ? 'Sube' : 'Baja'
   }
   const columnas: ColumnaLista<FilaComparada>[] = [
-    { id: 'persona', titulo: 'Trabajador', prioridad: 1, minimo: 190, celda: (f) => <span className="lab-conv-dos" data-prueba="conv-persona"><strong>{f.nombre}</strong><small>{f.categoria_nombre ?? f.categoria ?? 'Sin categoría'}</small></span> },
+    { id: 'persona', titulo: 'Trabajador', prioridad: 1, minimo: 190, celda: (f) => <span className="lab-conv-dos" data-prueba="conv-persona"><strong>{f.nombre}</strong><small>{categoriaDe(f)}</small></span> },
     { id: 'antes', titulo: 'Tabla de ahora, al año', prioridad: 3, minimo: 140, cifra: true, celda: (f) => dinero(f.antes) },
     { id: 'luego', titulo: 'Tabla nueva, al año', prioridad: 2, minimo: 140, cifra: true, celda: (f) => dinero(f.luego) },
     { id: 'sube', titulo: 'Le cambia', prioridad: 1, minimo: 110, cifra: true, celda: (f) => <strong>{dinero(f.sube)}</strong> },
@@ -281,12 +311,12 @@ function QuienCambia({ c, movil }: { c: Comparacion; movil: boolean }) {
     <>
       <TablaLista etiqueta="Quién cambia" columnas={columnas} filas={c.filas} clave={(f) => f.employee_id} nombre={(f) => f.nombre} alAbrir={setAbierta} movil={movil}
         vacio={<p className="lab-conv-gris">Nadie tiene puesto este convenio.</p>}
-        tarjeta={(f) => <span className="lab-conv-dos" data-prueba="conv-persona"><strong>{f.nombre}</strong><small>{f.categoria_nombre ?? f.categoria ?? 'Sin categoría'}</small><span>{dinero(f.sube)} · {que(f)}</span></span>} />
+        tarjeta={(f) => <span className="lab-conv-dos" data-prueba="conv-persona"><strong>{f.nombre}</strong><small>{categoriaDe(f)}</small><span>{dinero(f.sube)} · {que(f)}</span></span>} />
       <p className="lab-conv-gris">Al año, a su jornada, con las pagas y sin antigüedad. Quien tiene un sueldo pactado sigue cobrando ese: si no llega a la tabla, hay que subírselo en su ficha.</p>
       {abierta && (
         <Dialogo lateral titulo={abierta.nombre} alCerrar={() => setAbierta(null)}>
           <dl className="lab-conv-datos">
-            <div><dt>Categoría</dt><dd>{abierta.categoria_nombre ?? abierta.categoria ?? 'Sin categoría'}</dd></div>
+            <div><dt>Categoría</dt><dd>{categoriaDe(abierta)}</dd></div>
             <div><dt>Tabla de ahora, al año</dt><dd>{dinero(abierta.antes)}</dd></div>
             <div><dt>Tabla nueva, al año</dt><dd>{dinero(abierta.luego)}</dd></div>
             <div><dt>Sueldo pactado, al año</dt><dd>{dinero(abierta.cobra)}</dd></div>

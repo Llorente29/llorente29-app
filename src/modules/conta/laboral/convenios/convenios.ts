@@ -195,7 +195,7 @@ export function numeroDe(t: string): number | null {
 }
 
 export interface FilaComparada {
-  employee_id: string; nombre: string; categoria: string | null; categoria_nombre: string | null; jornada: number | null
+  employee_id: string; nombre: string; categoria: string | null; categoria_nombre: string | null; categoria_nueva?: string | null; jornada: number | null
   antes: number | null; luego: number | null; cobra: number | null; sube: number | null; absorbe: number | null; falta: string | null
 }
 export interface Comparacion {
