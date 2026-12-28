@@ -2,7 +2,7 @@
 //
 // IVA1 · Leer por qué espera una recibida y contestar lo que pregunta (20261226T1200). Nombres de la base (regla 40):
 // conta_factura_espera(p_invoice), conta_iva_dudoso_de(p_company, p_facturas),
-// conta_iva_dudoso_responder(p_invoice, p_deduce, p_quien_nombre), conta_proveedor_motivos_al_dia(p_company, p_supplier) y company_account (account_id, company_id, code, id).
+// conta_iva_dudoso_responder(p_invoice, p_deduce, p_quien_nombre), conta_recibida_en_euros(p_invoice, p_total, p_quien_nombre) (MON1), conta_proveedor_motivos_al_dia(p_company, p_supplier) y company_account (account_id, company_id, code, id).
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { cambiarCuentaProveedor } from '@/modules/conta/services/cuentasProveedorService'
@@ -32,6 +32,12 @@ export async function ivaDudosoDe(companyId: string, ids: readonly string[]): Pr
 /** Contesta si su IVA se deduce. Devuelve la frase de lo guardado (regla 8). */
 export async function responderIvaDudoso(invoiceId: string, deduce: boolean, quien: string | null): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_iva_dudoso_responder', { p_invoice: invoiceId, p_deduce: deduce, p_quien_nombre: quien })
+  return r.texto
+}
+
+/** MON1 · Lo que se cargó en euros por una factura en otra moneda: la factura entera pasa a ese total. Devuelve la frase de lo guardado. */
+export async function ponerEuros(invoiceId: string, total: number, quien: string | null): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_recibida_en_euros', { p_invoice: invoiceId, p_total: total, p_quien_nombre: quien })
   return r.texto
 }
 

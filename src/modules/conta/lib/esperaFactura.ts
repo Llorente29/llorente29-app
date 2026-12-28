@@ -18,27 +18,32 @@ export interface EsperaFactura {
   /** La pregunta del IVA, sin contestar; null si no la hay. */
   iva: IvaDudoso | null
   noDeducible: boolean
+  /** MON1 · Está en otra moneda y nadie ha dicho lo que se cargó en euros: su código y lo que pone el papel. */
+  moneda?: { codigo: string; total: number | null } | null
 }
 
-export const NO_ESPERA: EsperaFactura = { espera: false, solas: false, segura: false, motivo: null, iva: null, noDeducible: false }
+export const NO_ESPERA: EsperaFactura = { espera: false, solas: false, segura: false, motivo: null, iva: null, noDeducible: false, moneda: null }
 
 export function esperaDeLaBase(x: unknown): EsperaFactura {
   const o = (x ?? {}) as Record<string, unknown>
   if (o.espera !== true) return NO_ESPERA
   const iva = (o.iva ?? null) as Record<string, unknown> | null
+  const moneda = (o.moneda ?? null) as Record<string, unknown> | null
   const motivo = typeof o.motivo === 'string' && o.motivo.trim() ? o.motivo.trim() : null
   return {
     espera: true, solas: o.solas === true, segura: o.segura === true, motivo, noDeducible: o.no_deducible === true,
     iva: iva && typeof iva.texto === 'string' ? { clase: String(iva.clase ?? ''), texto: iva.texto } : null,
+    moneda: moneda && typeof moneda.codigo === 'string' ? { codigo: moneda.codigo, total: moneda.total == null ? null : Number(moneda.total) } : null,
   }
 }
 
 // ── Los motivos, en grupos ─────────────────────────────────────────────────────
 
-export type GrupoMotivo = 'cuenta' | 'iva' | 'ficha' | 'nuevo' | 'falta' | 'repetida' | 'nombre' | 'lectura' | 'cegid' | 'otros' | 'lista' | 'sin-mirar'
+export type GrupoMotivo = 'moneda' | 'cuenta' | 'iva' | 'ficha' | 'nuevo' | 'falta' | 'repetida' | 'nombre' | 'lectura' | 'cegid' | 'otros' | 'lista' | 'sin-mirar'
 
 /** En el orden en que se enseñan: primero lo que se arregla con un botón. */
 export const GRUPOS_MOTIVO: readonly { id: GrupoMotivo; texto: string }[] = [
+  { id: 'moneda', texto: 'En otra moneda' },
   { id: 'cuenta', texto: 'Falta la cuenta de gasto' },
   { id: 'iva', texto: '¿Se deduce su IVA?' },
   { id: 'ficha', texto: 'Falta un dato del proveedor' },
@@ -56,6 +61,7 @@ export const GRUPOS_MOTIVO: readonly { id: GrupoMotivo; texto: string }[] = [
 // El orden importa: gana la primera que casa. Una frase nueva de la base cae en «Otros motivos», nunca se pierde (regla 7).
 const REGLAS: readonly [GrupoMotivo, RegExp][] = [
   ['lista', /^Está todo: /],
+  ['moneda', /^Está en .+, no en euros/],
   ['cuenta', /^Falta la cuenta de gasto en la ficha de /],
   ['iva', /^Falta decir si su IVA se deduce/],
   ['ficha', /^Falta (la subcuenta|su local) en la ficha de |falta su proveedor|falta saber si estás en el ROI|No sé de qué actividad/],
@@ -88,8 +94,14 @@ export type ArregloEspera =
   | { que: 'ficha' }
   | { que: 'ajuste' }
   | { que: 'roi' }
+  | { que: 'euros'; total: number }
 
-export interface FilaEspera { id: 'iva' | 'motivo'; tono: 'mira' | 'bien'; fuerte: string; texto: string; botones: { texto: string; arreglo: ArregloEspera }[] }
+/** `pideEuros`: la fila lleva una casilla para escribir lo que se cargó. */
+export interface FilaEspera { id: 'moneda' | 'iva' | 'motivo'; tono: 'mira' | 'bien'; fuerte: string; texto: string; pideEuros?: true; botones: { texto: string; arreglo: ArregloEspera }[] }
+
+/** MON1 · «20,00 USD», como lo pone el papel. */
+export const enSuMoneda = (total: number, codigo: string): string => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions).format(total)} ${codigo}`
+const NOMBRE_MONEDA: Record<string, string> = { USD: 'dólares', GBP: 'libras', CHF: 'francos suizos' }
 
 /**
  * Las filas de la factura. `cuenta`: la del gasto que hay puesta (una sola línea); con ella, el botón la guarda en la
@@ -98,6 +110,11 @@ export interface FilaEspera { id: 'iva' | 'motivo'; tono: 'mira' | 'bien'; fuert
 export function filasDeEspera(e: EsperaFactura, o: { cuenta: string | null; hayProveedor: boolean; yaDicho?: readonly GrupoMotivo[] }): FilaEspera[] {
   if (!e.espera) return []
   const filas: FilaEspera[] = []
+  if (e.moneda) {
+    const { codigo, total } = e.moneda
+    filas.push({ id: 'moneda', tono: 'mira', fuerte: `Está en ${NOMBRE_MONEDA[codigo] ?? codigo}.`, pideEuros: true, botones: [],
+      texto: `${total === null ? '' : `El papel pone ${enSuMoneda(total, codigo)}. `}¿Cuánto se cargó en el banco o en la tarjeta?` })
+  }
   if (e.iva) {
     filas.push({ id: 'iva', tono: 'mira', fuerte: '¿Se deduce su IVA?', texto: e.iva.texto,
       botones: [{ texto: 'No se deduce', arreglo: { que: 'iva', deduce: false } }, { texto: 'Sí se deduce', arreglo: { que: 'iva', deduce: true } }] })
@@ -112,7 +129,7 @@ export function filasDeEspera(e: EsperaFactura, o: { cuenta: string | null; hayP
     return filas
   }
   const g = grupoDelMotivo(e.motivo)
-  if (!e.motivo || (g === 'iva' && e.iva) || o.yaDicho?.includes(g)) return filas
+  if (!e.motivo || (g === 'moneda' && e.moneda) || (g === 'iva' && e.iva) || o.yaDicho?.includes(g)) return filas
   const botones: FilaEspera['botones'] = []
   if (g === 'cuenta' && o.cuenta) botones.push({ texto: `Guardar la ${o.cuenta} en su ficha`, arreglo: { que: 'cuenta', codigo: o.cuenta } })
   if (/falta saber si estás en el ROI/.test(e.motivo)) botones.push({ texto: 'Contestarlo', arreglo: { que: 'roi' } })
@@ -120,6 +137,10 @@ export function filasDeEspera(e: EsperaFactura, o: { cuenta: string | null; hayP
   filas.push({ id: 'motivo', tono: 'mira', fuerte: 'Por qué espera.', texto: e.motivo, botones })
   return filas
 }
+
+/** MON1 · Antes de contabilizarla a mano: si está en otra moneda y sin sus euros, qué se dice. null: adelante. */
+export const faltanEuros = (e: EsperaFactura | null): string | null =>
+  e?.moneda ? `Está en ${NOMBRE_MONEDA[e.moneda.codigo] ?? e.moneda.codigo}: pon antes lo que se cargó en euros, en la franja ámbar.` : null
 
 /** Antes de contabilizarla a mano: si la pregunta del IVA está sin contestar, qué se dice. null: adelante. */
 export const faltaContestarIva = (e: EsperaFactura | null): string | null =>

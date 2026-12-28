@@ -1,0 +1,4 @@
+# MON1 · la vuelta atrás: primero lo de OpenAI, como estaba, y luego las funciones desde su respaldo y las columnas.
+cuenta: scripts/conta/produccion/cuentas/mon1-otra-moneda.sql
+supabase/vuelta-atras/20261229T0110_4tkmw3_mon1_openai_qbo.down.sql
+supabase/vuelta-atras/20261229T0100_4tkmw3_mon1_otra_moneda.down.sql

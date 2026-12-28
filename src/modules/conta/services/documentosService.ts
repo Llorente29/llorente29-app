@@ -79,6 +79,8 @@ export interface FacturaRevisar {
   recargo: number | null
   retencion: number | null
   total: number | null
+  /** MON1 · Si el papel está en otra moneda: cuál, su total y quién dijo los euros (sin fecha, aún nadie). */
+  moneda?: { codigo: string; total: number | null; euros_en: string | null; euros_por: string | null } | null
   canal: string | null
   confianza: 'seguro' | 'probable' | 'duda' | null
   lectura: (Lectura & { porque: string[] }) | null

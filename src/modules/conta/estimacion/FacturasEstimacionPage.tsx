@@ -58,7 +58,7 @@ import { PdfDeLaFactura } from './PdfDeLaFactura'
 import { fraseSinPdfErp10, leerPdfDeErp10 } from './pdfDeErp10'
 import { useEspera } from '@/modules/conta/documentos/useEspera'
 import { EsperaDeLaFactura } from '@/modules/conta/documentos/EsperaDeLaFactura'
-import { faltaContestarIva } from '@/modules/conta/lib/esperaFactura'
+import { faltaContestarIva, faltanEuros } from '@/modules/conta/lib/esperaFactura'
 import { ivaDudosoDe } from '@/modules/conta/services/esperaFacturaService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
@@ -296,7 +296,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const espera = useEspera({
     invoiceId: f && prop && !emitidas ? f.id : null, accountId: e.accountId ?? null, companyId: e.companyId ?? null,
     proveedor: f?.recibida?.proveedorId ? { id: f.recibida.proveedorId, nombre: f.tercero } : null, cuenta: null, quien: userName ?? null, vuelta,
-    alHacer: (texto, bien) => { setAviso({ tono: bien ? 'ok' : 'mal', texto }); if (bien) setVuelta((v) => v + 1) },
+    alHacer: (texto, bien, que) => { setAviso({ tono: bien ? 'ok' : 'mal', texto }); if (bien && que === 'euros') setEdicion(null); if (bien) setVuelta((v) => v + 1) },
   })
   const idsPropuestas = emitidas ? [] : todas.filter((x) => estadoDe(x) === 'propuesta').map((x) => x.id)
   const conPregunta = useLeer(e.companyId && idsPropuestas.length ? () => ivaDudosoDe(e.companyId!, idsPropuestas) : null, `${e.companyId}:iva-dudoso:${vuelta}:${idsPropuestas.join(',')}`).datos
@@ -348,6 +348,8 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   }
   async function guardar() {
     if (!f || !e.companyId || !grupo) return
+    const euros = emitidas ? null : faltanEuros(espera.datos)
+    if (euros) { setAviso({ tono: 'mal', texto: `${euros} No he guardado nada.` }); return }
     if (preguntaIva) { setAviso({ tono: 'mal', texto: 'Di antes si su IVA se deduce: te lo pregunto arriba. No he guardado nada.' }); return }
     setGuardando(true); setAviso(null)
     try {
