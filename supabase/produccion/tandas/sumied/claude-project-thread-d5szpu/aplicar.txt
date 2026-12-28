@@ -1,8 +1,5 @@
-# SOC4 · Las facturas de la 717, la 1407 y la 1476 que el alta dejó fuera, y que en las siguientes entren solas. Rama claude/project-thread-d5szpu. Antes de fusionar.
-#   1530  AÑADE cinco emitidas de la 1476 (sin ninguna cifra en su número), atadas a su asiento.
-#   1540  CAMBIA _conta_traer_seguir y _conta_traer_lo_nuevo: durante el alta de una sociedad, la compra que ERP10 tiene dos veces entra las dos. No toca filas.
-#   1550  AÑADE siete compras de las tres, las que ERP10 tiene dos veces, atadas a su asiento. Ni un asiento, ni un saldo, ni una casilla. Nada en el camino del pedido.
+# SOC5 · Los abonos con retención de la 1025 y la 1299, que paran su alta. Rama claude/project-thread-d5szpu. Antes de fusionar.
+#   2215  CAMBIA una regla de supplier_invoice: la retención puede ser negativa si la base también lo es (un abono). Admite todo lo de antes; no toca filas.
+#         Bloquea la tabla lo que tarda en comprobarse (60.000 filas); si no la consigue en 4 s, se para sola. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261226T1530_d5szpu_soc4_emitidas_sin_numero_1476.sql
-supabase/migrations/20261226T1540_d5szpu_soc4_dos_veces_en_erp10.sql
-supabase/migrations/20261226T1550_d5szpu_soc4_siete_compras_dos_veces.sql
+supabase/migrations/20261228T2215_d5szpu_soc5_abono_con_retencion.sql
