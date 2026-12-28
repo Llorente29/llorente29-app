@@ -55,7 +55,7 @@ jobs:
           export REF KEY
           FALLO=0
           node scripts/conta/crm/chats-de-bitrix.mjs > /tmp/numeros.txt 2>/dev/null || FALLO=1
-          echo "## Chats de Bitrix24 · $ACCION (solo números)" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Chats de Bitrix24 (solo números)" >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs
           [ "$FALLO" = "0" ] || { echo "::error::No ha salido. El motivo está en el registro de la función conta-bitrix-chats."; exit 1; }
