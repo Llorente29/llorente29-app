@@ -1,3 +1,3 @@
-# LAB3j · vuelta atrás: las cinco funciones quedan como estaban y se quita la nueva. No toca ninguna fila.
-supabase/vuelta-atras/20261228T1900_4y92tj_nominas_cegid_cuenta_propia.down.sql
+# LAB3k · vuelta atrás: la función queda como estaba. No toca ninguna fila.
+supabase/vuelta-atras/20261228T2000_4y92tj_nominas_cegid_permiso.down.sql
 cuenta: scripts/conta/produccion/cuentas/lab3g-nominas-cegid.sql

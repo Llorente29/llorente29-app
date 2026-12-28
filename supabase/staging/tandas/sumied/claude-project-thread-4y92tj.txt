@@ -10,3 +10,6 @@ supabase/staging/sql/20261228_4y92tj_nominas_cegid_ceden_prueba.sql
 # LAB3j · empresas con su propia cuenta en Sumied (28/12). Desde la rama, solo en ROLLBACK.
 supabase/migrations/20261228T1900_4y92tj_nominas_cegid_cuenta_propia.sql
 supabase/staging/sql/20261228_4y92tj_nominas_cegid_cuenta_propia_prueba.sql
+# LAB3k · solo con permiso del cliente (28/12). Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261228T2000_4y92tj_nominas_cegid_permiso.sql
+supabase/staging/sql/20261228_4y92tj_nominas_cegid_permiso_prueba.sql
