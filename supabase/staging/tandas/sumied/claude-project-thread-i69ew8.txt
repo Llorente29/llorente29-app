@@ -1,0 +1,3 @@
+# NOM3a · Laboral · los importes de la retención del IRPF. Desde la rama, solo en ROLLBACK. Su prueba pasa también con la migración ya puesta.
+supabase/migrations/20261228T1000_i69ew8_nom3a_retencion.sql
+supabase/staging/sql/20261228_i69ew8_nom3a_prueba.sql

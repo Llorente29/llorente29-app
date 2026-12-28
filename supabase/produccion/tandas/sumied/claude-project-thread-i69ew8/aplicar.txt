@@ -1,0 +1,6 @@
+# NOM3a · Laboral · los importes de la retención del IRPF, 2026 y 2027. Rama claude/project-thread-i69ew8 (28/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Necesita la ALT1a (#1845), ya puesta.
+#
+#   1000  SOLO AÑADE filas a lab_regla (ley, sin cuenta). No cambia ninguna tabla, función ni fila que ya exista. Ninguna nómina las lee todavía.
+supabase/migrations/20261228T1000_i69ew8_nom3a_retencion.sql
+cuenta: scripts/conta/produccion/cuentas/nom3a-retencion.sql

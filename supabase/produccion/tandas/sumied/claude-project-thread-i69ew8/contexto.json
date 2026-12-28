@@ -1,0 +1,23 @@
+{
+ "_que": "NOM3a · la tanda solo AÑADE filas a lab_regla. Medido en SOLO LECTURA el 28/12: la tabla tiene 991 reglas (la estimación de la base dice 978) y ninguna de la retención. Nada de la tanda en el historial.",
+ "medido": "2026-12-28T08:49Z",
+ "tanda": {
+  "supabase/migrations/20261228T1000_i69ew8_nom3a_retencion.sql": "dc1b2c582165e53f258d6b1bc5c87347"
+ },
+ "contexto": {
+  "tablas": [
+   "public.lab_regla"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.lab_regla": 978
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
