@@ -52,6 +52,8 @@ const PANTALLAS: Record<string, Pantalla> = {
   'nominas-pdf': lazy(() => import('@/pages/NominasPage')),
   // ALT1b · Dar de alta a un trabajador (formulario entero; guarda con lab_alta_guardar).
   alta: lazy(() => import('./alta/AltaPage')),
+  // ASP5 · La ficha de la empresa abierta y sus centros.
+  empresa: lazy(() => import('./empresa/EmpresaPagina')),
   centros: lazy(() => import('./CentrosPage')),
   portal: lazy(() => import('./PortalEmpleadoPage')),
   // LAB1 · El importador del historial de Cegid (tanda 1: solo las cabeceras).
