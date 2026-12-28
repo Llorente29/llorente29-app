@@ -1,0 +1,8 @@
+{
+ "_que": "«Hoy» del despacho · la tanda AÑADE un índice parcial. Medido en SOLO LECTURA el 28/12: el índice no existe.",
+ "medido": "2026-12-28T13:00Z",
+ "tanda": {
+  "supabase/migrations/20261228T1300_ewktuk_hoy_indices_recibidas.sql": "6a6e9a9049f70b22e58e18d861020475"
+ },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}
