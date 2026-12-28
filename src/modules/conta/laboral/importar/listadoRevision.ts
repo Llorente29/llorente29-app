@@ -12,7 +12,7 @@ export type EstadoGrupo = EstadoFila | 'por_decidir'
 const GRUPOS: { estado: EstadoGrupo; texto: string }[] = [
   { estado: 'crear', texto: 'se crean' }, { estado: 'completar', texto: 'se completan' }, { estado: 'igual', texto: 'ya están igual' },
   { estado: 'espera_empresa', texto: 'esperan a que su empresa esté en Sumied' }, { estado: 'duda', texto: 'con dudas' },
-  { estado: 'por_decidir', texto: 'sin contrato ni afiliación: no se traen hasta que elijas' }, { estado: 'ignorar', texto: 'apartadas' },
+  { estado: 'por_decidir', texto: 'por decidir: no se traen hasta que elijas' }, { estado: 'ignorar', texto: 'apartadas' },
 ]
 
 /** El desglose del ensayo: una cifra principal (filas) y los grupos que la suman. */
