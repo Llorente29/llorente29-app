@@ -49,6 +49,11 @@ const PANTALLAS: Record<string, Pantalla> = {
   // ASP6b · En qué situación está cada nómina del mes, y sus cifras.
   'nominas-va': lazy(() => import('./nominas/ComoVaPagina')),
   'nominas-resumen': lazy(() => import('./nominas/ResumenPagina')),
+  // ASP6c · El año: de una persona y los tres totales.
+  'nominas-trabajador': lazy(() => import('./nominas/TrabajadorPagina')),
+  'nominas-total': lazy(() => import('./nominas/TotalAnnoPagina')),
+  'nominas-total-detalle': lazy(() => import('./nominas/TotalDetallePagina')),
+  'nominas-total-medida': lazy(() => import('./nominas/TotalMedidaPagina')),
   'nominas-pdf': lazy(() => import('@/pages/NominasPage')),
   // ALT1b · Dar de alta a un trabajador (formulario entero; guarda con lab_alta_guardar).
   alta: lazy(() => import('./alta/AltaPage')),

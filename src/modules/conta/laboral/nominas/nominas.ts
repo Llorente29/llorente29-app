@@ -67,7 +67,8 @@ export interface VistaMes {
   anterior: { anio: number; mes: number; personas: PersonaAnterior[] } | null
 }
 /** Lo que se sabe de cada recibo calculado del mes, para explicar qué ha cambiado. */
-export interface DelRecibo { retencion: number | null; lineas: LineaImporte[]; datos?: DatosRecibo }
+export interface DelRecibo { retencion: number | null; lineas: LineaImporte[]; datos?: DatosRecibo; bases?: Bases; nif?: string; discapacidad?: number }
+export interface Bases { irpf: number; comunes: number; accidentes: number }
 /** Por lo que se puede agrupar el resumen: lo que regía al calcular. */
 export interface DatosRecibo { grupo?: string; categoria?: string; puesto?: string; cuenta?: string; clave?: string }
 
@@ -284,3 +285,11 @@ export function grupos(filas: readonly Fila[], del: ReadonlyMap<string, DelRecib
   }
   return [...m].map(([nombre, fs]) => ({ nombre, filas: fs })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
 }
+
+/** Cómo se llama cada cuota en el recibo y en los totales. */
+export const CONTINGENCIA: Record<string, string> = {
+  comunes: 'Contingencias comunes', desempleo: 'Desempleo', formacion: 'Formación profesional', equidad: 'Equidad entre generaciones (MEI)', garantia_salarial: 'Garantía salarial (FOGASA)',
+  incapacidad_temporal: 'Accidentes de trabajo (baja)', invalidez_y_muerte: 'Accidentes de trabajo (invalidez y muerte)', horas_extra: 'Horas extra', horas_extra_mayor: 'Horas extra por fuerza mayor',
+  solidaridad: 'Cotización de solidaridad', contrato_corto: 'Contrato corto',
+}
+export const nombreCuota = (c: string): string => CONTINGENCIA[c] ?? (c.charAt(0).toUpperCase() + c.slice(1)).replace(/_/g, ' ')

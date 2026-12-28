@@ -57,19 +57,43 @@ export async function leerDelRecibo(ids: readonly string[]): Promise<Map<string,
   for (let i = 0; i < ids.length; i += 60) {
     const trozo = ids.slice(i, i + 60)
     const [r, l] = await Promise.all([
-      base().from('nom_recibo' as never).select('id, detalle, condiciones:entrada->condiciones, contrato:entrada->contrato').in('id', trozo),
+      base().from('nom_recibo' as never).select('id, detalle, base_irpf, base_comunes, base_accidentes, condiciones:entrada->condiciones, contrato:entrada->contrato, ficha:entrada->ficha').in('id', trozo),
       base().from('nom_linea' as never).select('recibo_id, codigo, nombre, clase, importe').in('recibo_id', trozo).limit(1000),
     ])
     if (r.error || l.error) throw new Error(`No se han podido leer los recibos: ${(r.error ?? l.error)!.message}`)
     type Cond = { grupo_cotizacion?: string; categoria?: string; puesto?: string; cuenta_cotizacion?: string }
-    for (const x of r.data as unknown as { id: string; detalle: { retencion?: { tipo: number }[] }; condiciones?: Cond[] | null; contrato?: { clave?: string } | null }[]) {
+    for (const x of r.data as unknown as { id: string; detalle: { retencion?: { tipo: number }[] }; condiciones?: Cond[] | null; contrato?: { clave?: string } | null; base_irpf?: number; base_comunes?: number; base_accidentes?: number; ficha?: { nif?: string; discapacidad?: number | string | null } | null }[]) {
       const t = x.detalle?.retencion?.[0]?.tipo
       const c = x.condiciones?.at(-1)   // vienen por fecha: la última es la que regía
-      m.set(x.id, { retencion: t === undefined ? null : t / 100, lineas: [], datos: { grupo: c?.grupo_cotizacion, categoria: c?.categoria, puesto: c?.puesto, cuenta: c?.cuenta_cotizacion, clave: x.contrato?.clave } })
+      m.set(x.id, { retencion: t === undefined ? null : t / 100, lineas: [], datos: { grupo: c?.grupo_cotizacion, categoria: c?.categoria, puesto: c?.puesto, cuenta: c?.cuenta_cotizacion, clave: x.contrato?.clave },
+        bases: { irpf: Number(x.base_irpf ?? 0), comunes: Number(x.base_comunes ?? 0), accidentes: Number(x.base_accidentes ?? 0) }, nif: x.ficha?.nif ?? undefined, discapacidad: Number(x.ficha?.discapacidad ?? 0) || 0 })
     }
     for (const x of l.data as unknown as (LineaImporte & { recibo_id: string })[]) m.get(x.recibo_id)?.lineas.push({ ...x, importe: Number(x.importe) })
   }
   return m
+}
+
+/** ASP6c · Los doce meses de una empresa: nom_mes_ver de cada uno (la misma cifra que en el mes), de cuatro en cuatro. false: no puede verlas. */
+export async function leerNominasDelAnio(empresa: string, anio: number): Promise<{ meses: VistaMes[]; del: Map<string, DelRecibo> } | false> {
+  const meses: (VistaMes | null)[] = new Array(12).fill(null)
+  let i = 0
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (i < 12) { const n = i++; meses[n] = await leerMes(empresa, { anio, mes: n + 1 }) }
+  }))
+  if (meses.some((v) => !v)) return false
+  const todos = meses as VistaMes[]
+  return { meses: todos, del: await leerDelRecibo(todos.flatMap((v) => v.filas.filter((f) => f.calculado === true).map((f) => f.recibo_id!))) }
+}
+
+/** ASP6c · Lo que se le descuenta de Seguridad Social en cada recibo, cuota a cuota. */
+export async function leerCuotasDelTrabajador(ids: readonly string[]): Promise<{ recibo_id: string; contingencia: string; importe: number }[]> {
+  const todas: { recibo_id: string; contingencia: string; importe: number }[] = []
+  for (let i = 0; i < ids.length; i += 60) {
+    const { data, error } = await base().from('nom_cuota' as never).select('recibo_id, contingencia, importe, orden').in('recibo_id', ids.slice(i, i + 60)).eq('paga', 'trabajador').order('orden').limit(1000)
+    if (error) throw new Error(`No se han podido leer las cuotas: ${error.message}`)
+    for (const x of data as unknown as { recibo_id: string; contingencia: string; importe: number }[]) todas.push({ ...x, importe: Number(x.importe) })
+  }
+  return todas
 }
 
 export interface Recibo {
