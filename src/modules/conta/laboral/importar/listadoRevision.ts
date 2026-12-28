@@ -5,6 +5,8 @@
 import { norm } from './listadoCegid'
 import type { FilaEnsayada, ResumenEnsayo, Traidas } from './listadoService'
 
+export { filasSinContratoNiAfiliacion } from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
+
 export type EstadoFila = 'crear' | 'completar' | 'igual' | 'espera_empresa' | 'duda' | 'ignorar'
 
 export type EstadoGrupo = EstadoFila | 'por_decidir'
@@ -35,12 +37,6 @@ export function faltaPorDecir(mapeo: Record<string, string>): { dato: string; te
 /** Una fila apartada por no traer contrato ni afiliación (regla 9: no se cuenta como trabajador sin que alguien lo elija). */
 export const estaPorDecidir = (f: FilaEnsayada, sinContratoNiAfiliacion: ReadonlySet<number>): boolean =>
   f.accion === 'ignorar' && f.elegido?.accion === 'ignorar' && sinContratoNiAfiliacion.has(f.fila_n)
-
-/** Qué filas no traen contrato ni afiliación (solo si el listado dice cuál es cada una de las dos columnas). */
-export function filasSinContratoNiAfiliacion(filas: readonly { fila: number; datos: Record<string, string> }[], colContrato?: string, colNaf?: string): Set<number> {
-  if (!colContrato || !colNaf) return new Set()
-  return new Set(filas.filter((f) => !f.datos[colContrato] && !f.datos[colNaf]).map((f) => f.fila))
-}
 
 export function filtrarFilas(
   filas: readonly FilaEnsayada[], estado: 'todos' | EstadoGrupo | 'con_aviso', buscar: string, texto: (fila: number) => string,

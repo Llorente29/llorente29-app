@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest'
 import { BASE_DIEZNOM, ClienteDiezNom } from '../../../../../supabase/functions/_shared/erp10Laboral'
 import { COLUMNAS_CONEXION, COLUMNAS_CONTRATOS, contratoDe, filaDeFicha, leerTrabajadores, situacion, type ContextoEmpresa } from '../../../../../supabase/functions/_shared/erp10LaboralTraer'
 import { avisosDeLectura, codigoDelNombre, contarAcciones, contenidoDeLectura, empresasDeLaConexion, filasDeContratos, filasPorAclarar, juntarContratos, listadoDeLectura, nombreDeLectura, personaDeContrato, resumenDeVacios, sueldoEnCegid } from '@/modules/conta/laboral/importar/conexionCegid'
-
-import { enOrden, sumar, traidosPorCodigo, type PasoEmpresa } from '@/modules/conta/laboral/importar/todas'
+import { resumenDeVuelta, type EmpresaVuelta } from '@/modules/conta/laboral/importar/actualizar'
+import { actualizarEmpresa, type BaseQueTrae, type FilaEnsayada, type LecturaCegid } from '../../../../../supabase/functions/_shared/erp10LaboralLote'
 
 const HOY = '2026-12-28'
 type Fila = Record<string, unknown>
@@ -52,6 +52,30 @@ function doble(fichas: Fila[], o: { total?: number; porPagina?: number; empresa?
   }
   const api = new ClienteDiezNom({ claves: { client_id: 'a', client_secret: 'b', username: 'c', password: 'd' }, codigoEmpresa: 1140, fetch })
   return { api, pedidas }
+}
+/** La base de mentira: «crear» a todos (o «igual», si ya están), y lo elegido manda. */
+function baseDoble(como: 'crear' | 'igual' = 'crear') {
+  const filas = new Map<string, FilaEnsayada & { hoja: string }>()
+  const hecho: string[] = []
+  const suma = () => {
+    const n = { crear: 0, completar: 0, igual: 0, espera_empresa: 0, duda: 0, ignorar: 0 }
+    for (const f of filas.values()) {
+      f.accion = f.elegido?.accion === 'ignorar' ? 'ignorar' : f.hoja === 'contratos' ? 'igual' : como
+      n[f.accion]++
+    }
+    return { filas: filas.size, acciones: n, empresas: { crear: 1, completar: 0, espera_empresa: 0 }, con_diferencias: 0, con_avisos: 0, centros_sin_casar: [], ya_no_vienen: [], huella: 'h' }
+  }
+  const base: BaseQueTrae = {
+    abrir: async () => ({ id: 'L', repetido: false, estado: 'abierto' }), mapear: async () => undefined,
+    cargar: async (_l, xs, _n, hoja) => {
+      for (const x of xs) filas.set(`${hoja}${x.fila}`, { id: `${hoja}${x.fila}`, hoja, fila_n: x.fila, accion: null, mensajes: [], diferencias: 0, otroContrato: false, situacion: false, elegido: null, contrato: hoja === 'trabajadores' && como === 'crear' && x.datos['Inicio del contrato'] ? 'crear' : null })
+    },
+    ensayar: async (_l, n) => { expect(n).toBe(filas.size); return suma() },
+    elegir: async (_l, id, accion) => { filas.get(id)!.elegido = accion ? { accion } : null },
+    filas: async (_l, hoja) => [...filas.values()].filter((f) => f.hoja === hoja).map((f) => ({ ...f })),
+    aplicar: async () => { hecho.push('aplicar') }, deshacer: async () => { hecho.push('deshacer') },
+  }
+  return { base, hecho }
 }
 const leer = (d: ReturnType<typeof doble>, x: Partial<Parameters<typeof leerTrabajadores>[1]> = {}) =>
   leerTrabajadores(d.api, { empresa: 1140, nombre: 'Empresa Inventada', conBajas: false, desde: 0, hoy: HOY, queda: () => true, ...x })
@@ -253,21 +277,68 @@ describe('LAB3f · en la pantalla', () => {
     expect(contarAcciones(j.personas)).toEqual({ crear: 1, completar: 1, igual: 1, espera_empresa: 0, duda: 0, ignorar: 1 })
   })
 
-  it('todas las empresas: las cuentas suman las empresas y las personas', () => {
-    const cuenta = { personas: 5, deAlta: 4, deBaja: 1, crear: 2, completar: 1, igual: 1, dudas: 0, porDecidir: 1, apartadas: 0, contratos: 6, otroContrato: 0, situacion: 0, conAvisos: 0, sinCentro: 0 }
-    const traidos: { id: string; cuando: string | null }[] = []
-    const { empresas, total } = sumar([{ estado: 'lista', cuenta, traidos }, { estado: 'traida', cuenta, traidos }, { estado: 'fallo', motivo: 'x', traidos }, { estado: 'sin_nadie', traidos }])
-    expect(empresas).toMatchObject({ lista: 1, traida: 1, fallo: 1, sin_nadie: 1, pendiente: 0 })
-    expect(total.personas).toBe(total.crear + total.completar + total.igual + total.dudas + total.porDecidir + total.apartadas)
+  it('«Actualizar con Cegid»: trae lo claro, deja fuera lo dudoso con su motivo, y todo suma', async () => {
+    // 1 entra; 2, sin contrato ni afiliación; 3, con la baja antes del alta; 4, se ha dicho que no; 5, sin contrato y se ha dicho que sí; 6, borrada en Sumied.
+    const sin = { detalleContrataciones: [], codigoContrato: 0, numeroAfiliacion: '' }
+    const t = await leer(doble([ficha(1), ficha(2, sin), ficha(3, { fechaBaja: 20200101 }), ficha(4), ficha(5, sin), ficha(6)]), { conBajas: true })
+    const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
+    const b = baseDoble()
+    const dicho = { traer: new Set([5]), noTraer: new Set([4]), borrados: new Set([6]) }
+    const r = await actualizarEmpresa(b.base, { id: 'e', codigo: '1140', nombre: 'Empresa Inventada' }, l, dicho)
+    expect(r).toMatchObject({ estado: 'hecha', lote: 'L', cuenta: { personas: 6, crear: 2, completar: 0, igual: 0, revisar: 3, noTraer: 1, contratos: 1 } })
+    expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[2, 'sin_contrato'], [3, 'por_aclarar'], [4, 'no'], [6, 'borrada']])
+    expect(JSON.stringify(r), 'lo que se guarda no nombra a nadie').not.toMatch(/PERSONA|INVENTADA|00000000T/)
+    expect(b.hecho).toEqual(['aplicar'])
+    // La vez siguiente, todos los que entraron están igual: no se trae nada y lo leído se queda solo porque hay a quien mirar.
+    const otra = baseDoble('igual')
+    const r2 = await actualizarEmpresa(otra.base, { id: 'e', codigo: '1140', nombre: 'Empresa Inventada' }, l, { ...dicho, borrados: new Set() })
+    expect(r2.cuenta).toMatchObject({ personas: 6, igual: 4, revisar: 1, noTraer: 1, crear: 0 })
+    expect(otra.hecho).toEqual([])
+    const nadie = baseDoble('igual')
+    expect(await actualizarEmpresa(nadie.base, { id: 'e', codigo: '1140', nombre: 'x' }, { ...l, filas: l.filas.slice(0, 1) }, { traer: new Set(), noTraer: new Set(), borrados: new Set() })).toMatchObject({ lote: null, revisar: [] })
+    expect(nadie.hecho, 'sin nada que traer ni que mirar, lo leído se borra').toEqual(['deshacer'])
+  })
+
+  it('quien se llama igual que alguien de Sumied se pregunta por eso, aunque no tenga contrato; y un sí viejo no revive a quien se borró', async () => {
+    const sin = { detalleContrataciones: [], codigoContrato: 0, numeroAfiliacion: '' }
+    const t = await leer(doble([ficha(1, sin), ficha(2)]), { conBajas: true })
+    const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
+    const b = baseDoble()
+    const huellas: string[] = []
+    const base: BaseQueTrae = {
+      ...b.base, abrir: async (n, h, ...x) => { huellas.push(h); return b.base.abrir(n, h, ...x) },
+      filas: async (lote, hoja) => (await b.base.filas(lote, hoja)).map((f) => (f.id === 'trabajadores1' && f.accion === 'crear' ? { ...f, accion: 'duda' as const, mensajes: ['Hay una ficha con el mismo nombre y sin código de Cegid. Si es la misma persona, ponle el NIF y vuelve a ensayar; si no, elige crearla.'] } : f)),
+    }
+    const dicho = { traer: new Set([2]), noTraer: new Set<number>(), borrados: new Set([2]) }
+    const r = await actualizarEmpresa(base, { id: 'e', codigo: '1140', nombre: 'x' }, l, dicho)
+    expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[1, 'mismo_nombre'], [2, 'borrada']])
+    expect(r.cuenta).toMatchObject({ personas: 2, revisar: 2, crear: 0 })
+    await actualizarEmpresa(base, { id: 'e', codigo: '1140', nombre: 'x' }, l, dicho)
+    expect(huellas[0], 'cada lectura va en su lote').not.toBe(huellas[1])
+  })
+
+  it('una empresa sin nadie no guarda nada, y sin la ficha de la empresa no se trae a nadie', async () => {
+    const l = { ...(await leer(doble([]))), columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
+    const b = baseDoble()
+    expect(await actualizarEmpresa(b.base, { id: 'e', codigo: '1', nombre: 'x' }, l, { traer: new Set(), noTraer: new Set(), borrados: new Set() })).toEqual({ estado: 'sin_nadie', lote: null, cuenta: null, revisar: [] })
+    const t = { ...(await leer(doble([ficha(1)], { empresa: null }))), columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
+    await expect(actualizarEmpresa(b.base, { id: 'e', codigo: '1', nombre: 'x' }, t, { traer: new Set(), noTraer: new Set(), borrados: new Set() })).rejects.toThrow('ficha de la empresa')
+    expect(b.hecho).toEqual([])
     expect(codigoDelNombre(nombreDeLectura({ nombre: 'Bar (Centro)', codigo: '1140' }))).toBe('1140')
   })
 
-  it('primero las que faltan y después las que fallaron; lo traído, del más antiguo al más nuevo', () => {
-    const traidos: { id: string; cuando: string | null }[] = []
-    const pasos = new Map<string, PasoEmpresa>([['a', { estado: 'fallo', traidos }], ['b', { estado: 'pendiente', traidos }], ['c', { estado: 'lista', traidos }], ['d', { estado: 'pendiente', traidos }]])
-    expect(enOrden([{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }], pasos).map((e) => e.id)).toEqual(['b', 'd', 'a'])
-    const lote = (id: string, estado: string, aplicado_at: string | null) => ({ id, codigo: '17', estado, aplicado_at })
-    expect(traidosPorCodigo([lote('nuevo', 'aplicado', '2026-12-29'), lote('viejo', 'aplicado', '2026-12-28'), lote('otro', 'ensayado', null)]).get('17')?.map((t) => t.id)).toEqual(['viejo', 'nuevo'])
+  it('la cifra de la pantalla suma su desglose, y lo deshecho no cuenta', () => {
+    const cuenta = { personas: 5, deAlta: 4, deBaja: 1, crear: 2, completar: 1, igual: 0, revisar: 1, noTraer: 1, contratos: 6, otroContrato: 0, situacion: 0, sinCentro: 0, vacios: { IBAN: 3 } }
+    const e = (id: string, estado: EmpresaVuelta['estado'], c: typeof cuenta | null, hecha_en = '2026-12-28T10:05:00Z'): EmpresaVuelta => ({ id, codigo: id, nombre: id, estado, motivo: null, cuenta: c, hecha_en, traidos: [] })
+    const r = resumenDeVuelta({
+      conexion: true, abre: true, revisar: [], vuelta: { pedida_en: '2026-12-28T10:00:00Z', acabada_en: null, automatica: false, cada_dia: true, espera_hasta: null },
+      empresas: [e('1', 'hecha', cuenta), e('2', 'fallo', cuenta, '2026-12-27T10:00:00Z'), e('3', 'deshecha', cuenta), e('4', 'sin_nadie', null), e('5', 'pendiente', null)],
+    })
+    expect(r.personas).toBe(10)
+    expect(r.enSumied + r.revisar + r.noTraer).toBe(r.personas)
+    expect(r.deAlta + r.deBaja).toBe(r.personas)
+    expect(r.conGente + r.sinNadie + r.fallos + r.pendientes + r.deshechas).toBe(r.empresas)
+    expect([r.nuevas, r.contratos, r.enMarcha, r.vacios.IBAN], 'de la vuelta de ayer no cuenta lo nuevo').toEqual([2, 6, true, 6])
   })
 
   it('cada dato sale de una sola columna y ninguna se repite', () => {
