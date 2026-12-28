@@ -4,16 +4,15 @@
 // ha calculado y por qué, una fila por nómina y en qué paso está el mes. Con las piezas de Sumied (EncabezadoPagina, Tarjeta, TablaLista).
 
 import { useState } from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { Link } from 'react-router-dom'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { Boton, BotonEnlace, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { FiltroBuscar, FiltrosLista, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
 import { useIsMobile } from '@/shell/useIsMobile'
-import { Cuenta, DePrueba, Dicho, Pagina, type Aviso } from './comun'
+import { Cuenta, DePrueba, Dicho, Pagina, SelectorMes, type Aviso } from './comun'
 import {
-  PASOS, calculadas, claveMes, contraElAnterior, fuera, nombreMes, sumaMeses, tituloMes,
+  PASOS, calculadas, contraElAnterior, fuera, nombreMes, sumaMeses, tituloMes,
   type DelRecibo, type Fila, type Mes, type VistaMes,
 } from './nominas'
 
@@ -95,11 +94,7 @@ export default function MesVista(p: PropsMes) {
 
   return (
     <Pagina titulo="Nóminas" frase={frase} principal={principal} secundarios={secundarios} prueba="laboral-nominas">
-      <div className="lab-nom-mes" role="group" aria-label="Mes">
-        <Boton onClick={() => p.irMes(sumaMeses(mes, -1))} disabled={claveMes(mes) <= '2023-12'} aria-label="Mes anterior" data-prueba="nom-mes-antes"><ChevronLeft size={16} aria-hidden="true" /></Boton>
-        <b data-prueba="nom-mes">{tituloMes(mes)}</b>
-        <Boton onClick={() => p.irMes(sumaMeses(mes, 1))} disabled={claveMes(mes) >= claveMes(p.maximo)} aria-label="Mes siguiente" data-prueba="nom-mes-despues"><ChevronRight size={16} aria-hidden="true" /></Boton>
-      </div>
+      <SelectorMes mes={mes} maximo={p.maximo} irMes={p.irMes} />
       <DePrueba oficial={v.oficial} />
       <Dicho aviso={p.aviso} />
 
