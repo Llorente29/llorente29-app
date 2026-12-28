@@ -1,7 +1,7 @@
 // NOM2d · Las cuentas de Laboral › Nóminas (datos inventados).
 import { describe, expect, it } from 'vitest'
 import {
-  contraElAnterior, cuadraElBruto, cuentaDeDatos, leerMesDe, leerNumero, loQueSeManda, retencionPropuesta, sinDudas, sueldoAlMes, sumaMeses,
+  contraElAnterior, cuadraElBruto, grupos, porConcepto, situaciones, sumaFilas, cuentaDeDatos, leerMesDe, leerNumero, loQueSeManda, retencionPropuesta, sinDudas, sueldoAlMes, sumaMeses,
   type Concepto, type DelRecibo, type Fila, type PorConfirmar, type VistaConfirmar, type VistaMes,
 } from '@/modules/conta/laboral/nominas/nominas'
 
@@ -67,5 +67,43 @@ describe('NOM2d · cuentas de la pantalla', () => {
     expect(contraElAnterior({ ...v, anterior: null }, del, 'e1')).toContain('primer mes')
     expect(contraElAnterior({ ...v, filas: [{ ...fila, liquido: 1223 }] }, del, 'e1')).toBe('Cobra lo mismo.')
     expect(contraElAnterior({ ...v, filas: [{ ...fila, cambios: ['Ha cambiado su salario.'] }] }, del, 'e1')).toContain('Ha cambiado su salario.')
+  })
+})
+
+// ── ASP6b · Cómo va el mes y Resumen: las mismas filas, las mismas cifras ──
+describe('ASP6b · situaciones, sumas y conceptos', () => {
+  const fila = (n: number, extra: Partial<Fila> = {}): Fila => ({
+    recibo_id: `r${n}`, employee_id: `e${n}`, contrato_id: `k${n}`, nombre: `Persona ${n}`, contrato: '1', cambios: [], calculado: true, provisional: false, motivos: [], avisos: [],
+    dias: 30, devengado: 1500.1, ss_trabajador: 97.51, irpf: 180.02, otros: 0, liquido: 1222.57, ss_empresa: 480.33, pago_delegado: 0, coste: 1980.43, ...extra,
+  })
+  const sin = fila(3, { recibo_id: null, calculado: null, motivos: ['Falta su retención.'], devengado: null, ss_trabajador: null, irpf: null, otros: null, liquido: null, ss_empresa: null, pago_delegado: null, coste: null })
+  const filas = [fila(1), fila(2, { cambios: ['Ha cambiado su salario.'] }), sin]
+  const vista = { filas } as unknown as VistaMes
+  const linea = (importe: number, clase = 'salarial', codigo = 'salario_base') => ({ codigo, nombre: codigo, clase, importe })
+  const del = new Map<string, DelRecibo>([
+    ['r1', { retencion: 12, lineas: [linea(1400), linea(100.1, 'no_salarial', 'transporte'), linea(50, 'deduccion', 'anticipo')], datos: { grupo: '8' } }],
+    ['r2', { retencion: 12, lineas: [linea(1500.1)] }],
+  ])
+
+  it('cada nómina en una sola situación, y suman el total', () => {
+    const s = situaciones([{ id: 'c1', nombre: 'Bar Ejemplo', vista }])
+    expect(s.map((x) => [x.fila.nombre, x.situacion, x.falta])).toEqual([
+      ['Persona 3', 'sin', 'Falta su retención.'],
+      ['Persona 1', 'calculada', ''],
+      ['Persona 2', 'calculada', 'Volver a calcular. Ha cambiado su salario.'],
+    ])
+  })
+  it('las filas suman al céntimo y lo que no está calculado no suma', () => {
+    expect(sumaFilas(filas)).toMatchObject({ devengado: 3000.2, liquido: 2445.14, ss_empresa: 960.66, coste: 3960.86 })
+  })
+  it('los conceptos suman el devengado, sin los descuentos', () => {
+    const c = porConcepto(filas, del)
+    expect(c.map((x) => [x.codigo, x.personas, x.total])).toEqual([['salario_base', 2, 2900.1], ['transporte', 1, 100.1]])
+    expect(c.reduce((s, x) => s + Math.round(x.total * 100), 0)).toBe(300020)
+  })
+  it('agrupar reparte cada nómina en un grupo y solo en uno', () => {
+    const g = grupos(filas.slice(0, 2), del, 'grupo')
+    expect(g.map((x) => [x.nombre, x.filas.length])).toEqual([['8', 1], ['Sin dato', 1]])
+    expect(grupos(filas.slice(0, 2), del, null)).toHaveLength(1)
   })
 })

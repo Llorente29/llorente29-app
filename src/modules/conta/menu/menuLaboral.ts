@@ -5,8 +5,8 @@
 // (laboral/llega/:que). Se pinta con el menú de todos (MarcoMenu.tsx): cada grupo es una tarjeta del panel, y sus pantallas,
 // las vecinas de arriba. Para hacer una función: se le pone su `pantalla`. Los `id` de las pantallas no se cambian.
 
-import { Building2,
-  AlarmClock, ArrowLeftRight, Banknote, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand,
+import {
+  AlarmClock, ArrowLeftRight, Banknote, Building2, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand, ListChecks, Sigma,
   History, Hourglass, MapPin, NotebookPen, Radio, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
 } from 'lucide-react'
 import { CONTA } from '@/config/navegacion'
@@ -73,7 +73,10 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
     ['Nómina del mes', [
       { corto: 'Abrir una nómina', pantalla: { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true, dentro: ['laboral/nominas-pdf'] } },
       { nombre: 'Calcular todas', llega: 'nominasSumied', nota: 'Sumied ya calcula las nóminas de cada mes, de prueba: están en «Abrir una nómina». Las que se pagan y se presentan las sigue haciendo la gestoría.' },
-      'Sacar los recibos', 'Cómo va el mes', 'Resumen del mes', 'De un trabajador',
+      'Sacar los recibos',
+      { pantalla: { id: 'nominasVa', nombre: 'Cómo va el mes', icono: ListChecks, ruta: 'laboral/nominas-va', segun: true, saleCon: 'laboral/nominas' } },
+      { pantalla: { id: 'nominasResumen', nombre: 'Resumen del mes', icono: Sigma, ruta: 'laboral/nominas-resumen', segun: true, saleCon: 'laboral/nominas' } },
+      'De un trabajador',
     ]],
     ['Pagas extra', ['Abrir una paga', 'Calcular todas', 'Sacar los recibos', 'Cómo van las pagas', 'Resumen de pagas', 'De un trabajador']],
     ['Atrasos', ['Calcularlos solos', 'Ponerlos a mano', 'Sacar los recibos', 'Lista de atrasos', 'De un trabajador']],

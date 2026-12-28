@@ -251,8 +251,10 @@ describe('ASP1 · el menú de Laboral', () => {
     const hay = new Set(funciones.map((x) => `${x.a}|${x.g}|${x.f.nombre}`))
     expect(pedidas.map((x) => x.join('|')).filter((x) => !hay.has(x))).toEqual([])
   })
-  it('las pantallas de antes del cambio siguen teniendo sitio', () => {
+  it('las pantallas de antes del cambio siguen teniendo sitio, y las hechas después', () => {
     const deAntes = ['laboralTodas', 'laboralVencimientos', 'laboralEquipo', 'laboralAlta', 'ausencias', 'nominas', 'formacion', 'centros', 'portal', 'laboralImportar', 'laboralEmpresa',
+      // ASP6b
+      'nominasVa', 'nominasResumen',
       'ahora', 'fichajesPorRevisar', 'control', 'registro', 'bolsa', 'recordatorios', 'kiosko', 'cuadrante', 'cambios', 'turnosTipo', 'disponibilidad', 'abiertos', 'horasContrato']
     const hay = funciones.flatMap((x) => (x.f.pantalla ? [x.f.pantalla.id] : []))
     expect([...hay].sort()).toEqual([...deAntes].sort())

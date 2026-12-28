@@ -99,3 +99,22 @@ test('NOM2d · confirmar sueldo y retención', async ({ page }, info) => {
   await expect(page.locator('[data-prueba="nom-dicho"]')).toContainText('Confirmado: Kevin Inventado', { timeout: 20_000 })
   expect(mandado[0]?.p_personas).toEqual([{ employee_id: id(3), contrato_id: id(33), sueldo: [{ id: id(40), desde: '2026-12-01', importe: '1480' }], retencion: '2' }])
 })
+
+test('ASP6b · cómo va el mes y resumen: las mismas cifras que el mes', async ({ page }, info) => {
+  test.setTimeout(150_000)
+  mkdirSync(DIR, { recursive: true })
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  await abrir(page, info.project.name === 'movil')
+  await page.goto('/conta/laboral/nominas-va?mes=2026-12', { timeout: 30_000 })
+  const va = page.locator('[data-prueba="laboral-nominas-va"]')
+  await expect(va).toContainText('= 1 sin calcular + 2 calculadas', { timeout: 40_000 })
+  await expect(va.locator('[data-fila]')).toHaveCount(3)
+  await page.screenshot({ path: `${DIR}/como-va-${info.project.name}.png`, fullPage: true })
+  await page.goto('/conta/laboral/nominas-resumen?mes=2026-12', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="nom-res-liquido"]')).toContainText('2.445,00', { timeout: 40_000 })
+  await expect(page.locator('[data-prueba="nom-res-fuera"]')).toContainText('1 nómina sin calcular')
+  await expect(page.locator('[data-prueba="nom-res-pie"]')).toContainText('Suman 2 nóminas')
+  await page.screenshot({ path: `${DIR}/resumen-${info.project.name}.png`, fullPage: true })
+  expect(errores, 'errores de la página').toEqual([])
+})
