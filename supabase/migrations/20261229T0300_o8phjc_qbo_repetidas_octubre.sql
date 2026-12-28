@@ -105,9 +105,10 @@ begin
      and not exists (select 1 from public.bank_match_item i where i.match_id = m.id)
      and (select count(*) from public.bank_match o where o.journal_entry_id = k.viejo) = 1;
   if v_n <> 3 then raise exception 'QBO · repetidas de octubre: de los 3 movimientos del banco están como se midieron %.', v_n; end if;
-  -- La regla de oro (Julio, 22/12): esos pagos no están ya apuntados en noviembre o diciembre.
+  -- La regla de oro (Julio, 22/12): esos pagos no están ya apuntados en noviembre o diciembre. Uno conciliado con su propio movimiento es de otra factura (el 3/60, del 17/11).
   if exists (select 1 from _oc_pago k join public.journal_entry j on j.company_id = v_e and j.entry_date >= date '2026-11-01' and j.status in ('propuesto', 'borrador', 'validado')
-               join public.journal_line l on l.entry_id = j.id and l.debit = k.total join public.company_account a on a.id = l.company_account_id and a.code = k.cuenta) then
+               join public.journal_line l on l.entry_id = j.id and l.debit = k.total join public.company_account a on a.id = l.company_account_id and a.code = k.cuenta
+              where not exists (select 1 from public.bank_match m where m.journal_entry_id = j.id and m.status = 'vivo' and m.movement_id <> k.mov)) then
     raise exception 'QBO · repetidas de octubre: puede que alguno de los 3 pagos ya esté apuntado.';
   end if;
   -- Ni ERP10 los ha dado ya y están esperando para entrar en Sumied.
