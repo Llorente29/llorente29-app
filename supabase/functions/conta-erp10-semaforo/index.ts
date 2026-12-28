@@ -112,8 +112,18 @@ Deno.serve(async (req) => {
   const { data: filas } = await srv.from("conta_despacho_empresa").select("codigo, erp10, company_id").eq("account_id", despacho).in("codigo", pedidos);
   const filaDe = new Map(((filas ?? []) as { codigo: string | null; erp10: Fila | null; company_id: string | null }[]).map((x) => [String(x.codigo), x]));
 
+  // Con la llave no se relee a quien espera en un lote abierto: la lectura nueva cambia leido_en y su OK dejaría de valer («cambio_desde_ok»).
+  const enLote = new Set<string>();
+  if (deLaBase) {
+    const { data: abiertos, error: ea } = await srv.from("conta_alta_bloque_item").select("codigo, conta_alta_bloque!inner(account_id, estado)")
+      .eq("conta_alta_bloque.account_id", despacho).in("conta_alta_bloque.estado", ["esperando", "en_marcha", "frenado"]).in("codigo", pedidos).in("estado", ["pendiente", "en_curso"]);
+    if (ea) return json({ error: `No se ha podido mirar si están en un lote: ${ea.message}` }, 500);
+    for (const x of (abiertos ?? []) as { codigo: string }[]) enLote.add(x.codigo);
+  }
+
   const resultados: { codigo: string; bien: boolean; texto: string }[] = [];
   for (const codigo of pedidos) {
+    if (enLote.has(codigo)) { resultados.push({ codigo, bien: false, texto: "Está en un lote abierto: se lee cuando acabe." }); continue; }
     if (!puestos.has(codigo)) { resultados.push({ codigo, bien: false, texto: "El código no está en la lista del semáforo: añádelo primero." }); continue; }
     let reloj: ReturnType<typeof setTimeout> | undefined;
     try {
