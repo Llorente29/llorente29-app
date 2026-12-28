@@ -60,11 +60,11 @@ test('MON1 · una factura en dólares pregunta lo que se cargó en euros, y sin 
     })
 
     await page.goto(`/conta/documentos/recibidas/${id}?ver=por-revisar`)
-    const ficha = page.locator('[data-prueba="ficha-recibida"]')
-    await expect(ficha).toBeVisible({ timeout: 30_000 })
-    await expect(ficha.getByText('Está en dólares.').first()).toBeVisible({ timeout: 30_000 })
-    await expect(ficha.getByText('La factura pone 20,00 USD. ¿Cuánto se cargó en el banco o en la tarjeta?').first()).toBeVisible()
-    const guardar = ficha.getByRole('button', { name: 'Guardar los euros' })
+    // En el ordenador la ficha es la del núcleo y en el móvil la de siempre: la franja es la misma en las dos.
+    const franja = page.locator('[data-prueba="espera-moneda"]')
+    await expect(franja).toBeVisible({ timeout: 40_000 })
+    await expect(franja).toContainText('Está en dólares. La factura pone 20,00 USD. ¿Cuánto se cargó en el banco o en la tarjeta?')
+    const guardar = franja.getByRole('button', { name: 'Guardar los euros' })
     await expect(guardar).toBeDisabled()
 
     await page.evaluate(() => document.fonts.ready)
@@ -73,12 +73,12 @@ test('MON1 · una factura en dólares pregunta lo que se cargó en euros, y sin 
     const ancho = await page.evaluate(() => document.documentElement.scrollWidth)
     expect(ancho, 'la página no se sale de la pantalla').toBeLessThanOrEqual((page.viewportSize()?.width ?? 1440) + 1)
 
-    await ficha.getByLabel('Lo que se cargó en euros').fill('18,59')
+    await franja.getByLabel('Lo que se cargó en euros').fill('18,59')
     await expect(guardar).toBeEnabled()
     await guardar.click()
     await expect(page.getByText(DICHO).first()).toBeVisible({ timeout: 30_000 })
     expect(mandado).toMatchObject({ p_invoice: id, p_total: 18.59 })
-    await expect(ficha.getByText('Está en dólares.')).toHaveCount(0)
+    await expect(franja).toHaveCount(0)
     expect(errores, 'errores de la página').toEqual([])
   } finally {
     if (id) {
