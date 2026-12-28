@@ -1,5 +1,5 @@
-# EMC10 · Las facturas del despacho, apuntadas solas en los libros de sus clientes sociedad (Julio, 28/12: «cada factura/cobro contabilizado en la contabilidad de cada cliente»).
-# Rama claude-project-thread-lfbg0u. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. AÑADE 6 funciones y 1 cron (a los 19 de cada hora) y CAMBIA 1 con su respaldo.
-# Al aplicarse no escribe en ninguna fila. Después, el cron apunta compras de sociedades en Sumied. Nada va a Cegid ni a clientes y nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/emc10-del-despacho-en-sociedades.sql
-supabase/migrations/20261229T0230_lfbg0u_emc10_del_despacho_en_sociedades.sql
+# EMC11 · El pago de la factura del despacho, en los libros de sus clientes autónomos (Julio, 28/12: «cada factura/cobro contabilizado en la contabilidad de cada cliente»).
+# Rama claude-project-thread-lfbg0u (la tanda anterior de esta rama, la 0230, está aplicada y fusionada: #1930). AÑADE 1 tabla, 3 funciones y 1 cron (a los 24 de cada hora). No cambia nada de lo que hay.
+# Al aplicarse no escribe en ninguna fila. Después, el cron pone el día, el medio y el importe del pago en los libros de autónomos en Sumied. Nada va a Cegid ni a clientes y nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/emc11-pago-del-despacho-en-autonomos.sql
+supabase/migrations/20261229T0330_lfbg0u_emc11_pago_del_despacho_en_autonomos.sql
