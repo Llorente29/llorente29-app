@@ -555,8 +555,8 @@
     {
       "clave": "rdl-38-2026",
       "nombre": "Real Decreto-ley 38/2026, la rebaja de la retención cerca del salario mínimo en 2027 (NOM3)",
-      "tipo": "boe",
-      "id": "BOE-A-2026-24120",
+      "tipo": "pdf",
+      "url": "https://www.boe.es/boe/dias/2026/11/18/pdfs/BOE-A-2026-24120.pdf",
       "debeContener": "1.033,58"
     }
   ]
