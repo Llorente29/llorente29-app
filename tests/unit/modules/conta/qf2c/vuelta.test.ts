@@ -53,6 +53,14 @@ describe('QF2c · emitirSola', () => {
     const r = await emitirSola(p)
     expect(r.estado).toBe('parado'); expect(apuntar).not.toHaveBeenCalled(); expect(llamadas).toHaveLength(0)
   })
+  it('si la base manda esperar a lo del mes anterior no es un fallo; si lo para por otra cosa, sí', async () => {
+    const con = (frena: Record<string, unknown>) => piezas({ anteriorParado: true, como: async (que, args) => { if (que === 'pedir') expect(args.anterior_parado).toBe(true); return que === 'comprobar' ? { ok: true } : { pedido: false, frena, quitadas: [] } } }).p
+    const espera = await emitirSola(con({ espera: true, porque: 'Queda por facturar del mes anterior.' }))
+    expect(espera).toMatchObject({ estado: 'espera', n: 0, trabajo: null })
+    const p = parteEmitido({ empresa: 'Prueba', mes: '2027-02', vuelta: espera, rematado: null, fallos: [] })
+    expect(p.mensaje).toContain('Hoy no se pide nada: Queda por facturar del mes anterior.'); expect(p.asunto).not.toContain('revisar')
+    expect((await emitirSola(con({ espera: false, porque: 'GoCardless no se ha leído hoy.' }))).estado).toBe('parado')
+  })
   it('apunta, comprueba, lee ERP10 y pide: lo pedido suma lo cobrado', async () => {
     const { p, llamadas } = piezas()
     const r = await emitirSola(p)

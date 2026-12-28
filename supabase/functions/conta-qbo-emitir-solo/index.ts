@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
         p_debounce_kind: `qbo_emitir_solo_parte-${companyId}-${noche}-${new Date().getUTCHours()}${delMes < noche.slice(0, 7) ? `-${delMes}` : ""}${fin}`,
         p_debounce_window: "20 hours", p_account_id: null, p_location_id: null, p_brand_id: null, p_severity: malo ? "critico" : "aviso" });
       // Fin de mes · Del 1 al 15, antes que el mes en curso, los cargos del mes anterior que esperaban a las devoluciones (espera.ts). Primero ellos: sus
-      // facturas llevan fecha de su mes, y la serie no deja una fecha anterior a la última. Las llamadas encadenadas traen su mes y no pasan por aquí.
+      // facturas llevan fecha de su mes, y la serie no deja una fecha anterior a la última. Si se para, lo de este mes no se pide hoy. Las llamadas encadenadas traen su mes y no pasan por aquí.
       const anterior = mesPedido ? null : mesQueEsperaba(noche);
       if (anterior && b.rematar === true) {
         despuesDeContestar((async () => {
@@ -98,10 +98,10 @@ Deno.serve(async (req) => {
         })(), "conta-qbo-emitir-solo");
       }
       const suyo = anterior && b.rematar !== true ? anterior : mes;
-      let r: Awaited<ReturnType<typeof vueltaQueEmite>>;
+      let r: Awaited<ReturnType<typeof vueltaQueEmite>> | null = null;
       try {
         r = await vueltaQueEmite(srv, { companyId, cuenta: String(co.account_id), mes: suyo, hoy: noche, enviar, soloRematar: b.rematar === true, secreto, tanda: b.rematar === true ? leerTandaQbo(b.tanda) : null,
-          soloDesde: suyo < noche.slice(0, 7) ? `${noche.slice(0, 7)}-01` : null });
+          anteriorParado: b.anterior_parado === true, soloDesde: suyo < noche.slice(0, 7) ? `${noche.slice(0, 7)}-01` : null });
         // Una llamada encadenada no manda parte: lo manda la última, con todo. La vuelta que emite, sí (dice lo que ha pedido). La del mes anterior, solo si hay algo que decir.
         const encadenada = b.rematar === true && b.tanda != null;
         if ((!r.sigue || b.rematar !== true) && (suyo >= noche.slice(0, 7) || r.algo)) await parte(suyo, r.asunto, r.mensaje, r.malo, encadenada ? "-fin" : "");
@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
         // El mes en curso no se queda sin su vuelta, ni aunque falle la del anterior.
         if (suyo !== mes) {
           despuesDeContestar((async () => {
-            const porque = await seguir({ mes });
+            const porque = await seguir({ mes, anterior_parado: r === null || r.aMedias });
             if (porque) await parte(mes, `Emisión sola de ${nombre} (${mes}): no ha pasado la vuelta`, `No se ha podido pedir la vuelta del mes en curso (${porque}). Hoy no se ha emitido nada suyo.`, true, "-parada");
           })(), "conta-qbo-emitir-solo");
         }
@@ -223,7 +223,7 @@ async function deLaVuelta(srv: Srv, companyId: string, mes: string): Promise<{ i
   return { ids, estado: ultimo ? String(ultimo.estado) : null, texto: ultimo?.mensaje == null ? null : String(ultimo.mensaje) };
 }
 
-async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; mes: string; hoy: string; enviar: boolean; soloRematar: boolean; secreto: string; tanda: TandaQbo | null; soloDesde: string | null }) {
+async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; mes: string; hoy: string; enviar: boolean; soloRematar: boolean; secreto: string; tanda: TandaQbo | null; soloDesde: string | null; anteriorParado: boolean }) {
   const { companyId, cuenta, mes } = o;
   const fallos: string[] = [];
   const { data: emp } = await srv.from("company").select("legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, email, phone, logo_path")
@@ -233,6 +233,7 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
   let vuelta: ResultadoVuelta | null = null;
   if (!o.soloRematar) {
     const piezas: PiezasVuelta = {
+      anteriorParado: o.anteriorParado,
       trabajoEnMarcha: async () => {
         const { data, error } = await srv.from("conta_qbo_emision").select("id").eq("company_id", companyId).eq("mes", mes).eq("estado", "pedido").limit(1);
         if (error) throw new Error(error.message);
@@ -324,7 +325,9 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
   rematado = t?.rematado ?? null;
   const p = parteEmitido({ empresa: nombre, mes, vuelta, rematado, fallos, sigue: t?.sigue });
   const malo = fallos.length > 0 || vuelta?.estado === "parado" || rematado?.trabajo === "fallo" || (rematado?.pdfFallos.length ?? 0) > 0 || (rematado?.corte ?? null) !== null;
-  const algo = malo || (vuelta !== null && (vuelta.estado !== "nada" || vuelta.fuera.length > 0 || (vuelta.apartado?.esperan.length ?? 0) > 0))
+  const algo = malo || (vuelta !== null && (vuelta.estado !== "nada" || vuelta.fuera.length > 0 || (vuelta.apartado?.esperan.length ?? 0) > 0 || (vuelta.apartado?.devueltos.n ?? 0) > 0))
     || (rematado?.pdfHechos ?? 0) + (rematado?.enviadas ?? 0) + (rematado?.sinEnviar.length ?? 0) > 0;
-  return { ...p, malo, algo, vuelta, rematado, sigue: t?.sigue === true, tanda: t?.tanda ?? null };
+  // Lo pedido no ha acabado de emitirse, o no se ha podido pedir: el mes siguiente no puede ir detrás todavía.
+  const aMedias = !o.soloRematar && (fallos.length > 0 || vuelta === null || vuelta.estado === "parado" || (vuelta.estado === "pedido" && rematado?.trabajo !== "hecho"));
+  return { ...p, malo, algo, aMedias, vuelta, rematado, sigue: t?.sigue === true, tanda: t?.tanda ?? null };
 }

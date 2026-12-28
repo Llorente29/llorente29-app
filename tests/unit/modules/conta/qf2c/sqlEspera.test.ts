@@ -20,9 +20,13 @@ describe('Espera de QBO · 20261228T1000', () => {
     const ahora = lineas(sql); expect(de.size).toBeGreaterThan(80); expect([...de].filter((l) => !ahora.has(l))).toEqual([])
     expect(sql).toContain('from public._conta_qbo_solo_salida(p_company,')
   })
-  it('la función nueva es solo del servidor', () => {
+  it('las funciones nuevas son solo del servidor', () => {
+    for (const f of ['_conta_qbo_solo_frena(uuid, text, jsonb, boolean)', '_conta_qbo_mes_abierto(uuid, text)']) expect(sql).toContain(`revoke all on function public.${f} from public, anon, authenticated`)
     expect(sql).toContain('revoke all on function public._conta_qbo_solo_salida(uuid, text[]) from public, anon, authenticated')
   })
   it('lo que espera solo se da por bueno con la llave de emitir encendida', () => { expect(sql).toContain('from public.conta_qbo_solo q where q.company_id = p_company and q.emitir') })
-  it('la vuelta atrás repone las tres funciones', () => { expect(abajo.match(/_restaurar_funcion\(/g)).toHaveLength(3) })
+  it('la vuelta atrás repone las cuatro funciones', () => { expect(abajo.match(/public\._restaurar_funcion\(/g)).toHaveLength(4) })
+  it('sin la lectura de hoy no se pide nada, y el mes en curso va detrás del anterior', () => {
+    expect(sql).toContain("v_frena := public._conta_qbo_solo_frena(p_company, v_mes, p_args->'facturas'"); expect(sql).toContain('if v_leido is distinct from v_hoy then')
+  })
 })

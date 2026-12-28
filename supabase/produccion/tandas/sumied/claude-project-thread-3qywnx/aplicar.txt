@@ -1,8 +1,8 @@
 # QBO espera 5 días hábiles completos a las devoluciones antes de facturar solo, como Anny (Julio, 28/12). Rama claude/project-thread-3qywnx.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1000  PONE los 5 días en la fila de ajustes de QBO y AÑADE una función de solo lectura. CAMBIA EN CALIENTE tres funciones (misma firma; respaldo y
-#         vuelta atrás byte a byte): la puerta de la emisión sola, y «Cobrado sin factura» (la lista y lo que espera).
+#   1000  PONE los 5 días en la fila de ajustes de QBO y AÑADE tres funciones de solo lectura. CAMBIA EN CALIENTE cuatro funciones (misma firma; respaldo y
+#         vuelta atrás byte a byte): la puerta de la emisión sola, y «Cobrado sin factura» (la lista y lo que espera) y lo que cuenta el botón «Envío automático».
 #         Prueba: supabase/staging/sql/20261228_3qywnx_qbo_espera_devoluciones_prueba.sql.
 #
 # Nada en el camino del pedido. No enciende ninguna llave, no emite ni envía ninguna factura y no cambia ningún importe.

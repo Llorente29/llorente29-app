@@ -34,11 +34,14 @@ export interface PiezasVuelta {
   como: (que: 'comprobar' | 'pedir', args: Fila) => Promise<Fila>
   /** F27 · conta-cegid-leer «ultimas» de la serie 1 y lo último que tiene Sumied de ella: si ERP10 va por delante, el porqué. */
   erp10PorDelante: () => Promise<string | null>
+  /** Hoy no se ha podido emitir lo del mes anterior, que va delante en la serie: no se pide lo de este mes. */
+  anteriorParado?: boolean
 }
 
 export interface ResultadoVuelta {
+  /** 'espera': hay facturas, pero antes va lo del mes anterior que espera a las devoluciones (_conta_qbo_solo_frena). No es un fallo. */
   /** 'pedido': la base emite; 'nada': no había nada; 'parado': no se ha pedido nada, con `porque`. */
-  estado: 'pedido' | 'nada' | 'parado'
+  estado: 'pedido' | 'nada' | 'parado' | 'espera'
   porque: string | null
   apuntado: string | null
   /** Lo pedido: facturas y céntimos. */
@@ -101,7 +104,9 @@ export async function emitirSola(p: PiezasVuelta): Promise<ResultadoVuelta> {
   try { delante = await p.erp10PorDelante() } catch (e) { return parado(`No he podido leer ERP10 antes de emitir (F27): ${msg(e)}`, { apuntado, fuera, apartado }) }
   if (delante) return parado(delante, { apuntado, fuera, apartado })
 
-  const r = await p.como('pedir', { facturas: salen, fuera })
+  const r = await p.como('pedir', { facturas: salen, fuera, anterior_parado: p.anteriorParado === true })
+  const frena = r.frena as { porque?: unknown; espera?: unknown } | undefined
+  if (frena) return parado(String(frena.porque ?? 'La base no deja pedir la emisión hoy.'), { apuntado, fuera, apartado, ...(frena.espera === true ? { estado: 'espera' as const } : {}) })
   const quitadas = (Array.isArray(r.quitadas) ? r.quitadas : []) as FueraConPorque[]
   const quitadasCli = new Set(quitadas.map((q) => Number(q.cliente)))
   const pedidas = salen.filter((f) => !quitadasCli.has(f.cliente))
@@ -143,6 +148,7 @@ export function parteEmitido(o: { empresa: string; mes: string; vuelta: Resultad
     if (v.apuntado) l.push(`Apuntado el mes: ${v.apuntado}`)
     if (v.estado === 'pedido') l.push(`Pedida la emisión de ${v.n} ${v.n === 1 ? 'factura' : 'facturas'}, ${eur(v.cent)}, iguales a lo cobrado.`)
     else if (v.estado === 'nada') l.push('No había ninguna factura nueva que emitir sola.')
+    else if (v.estado === 'espera') l.push(`Hoy no se pide nada: ${v.porque}`)
     else l.push(`NO SE HA PEDIDO NADA: ${v.porque}`)
     l.push(...lineasDeApartado(v.apartado))
   }

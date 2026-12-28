@@ -3,6 +3,7 @@
 -- cambia: public._conta_cobro_en_espera · prueba: supabase/staging/sql/20261228_3qywnx_qbo_espera_devoluciones_prueba.sql
 -- cambia: public._conta_cobrado_sin_factura · prueba: supabase/staging/sql/20261228_3qywnx_qbo_espera_devoluciones_prueba.sql
 -- cambia: public.conta_qbo_solo_como · prueba: supabase/staging/sql/20261228_3qywnx_qbo_espera_devoluciones_prueba.sql
+-- cambia: public._conta_envio_solo_pendientes · prueba: supabase/staging/sql/20261228_3qywnx_qbo_espera_devoluciones_prueba.sql
 -- cambia: public.conta_gestoria_ajustes · prueba: supabase/staging/sql/20261228_3qywnx_qbo_espera_devoluciones_prueba.sql
 --
 -- Julio, 28/12 · QBO espera a las devoluciones antes de facturar, como Anny: 5 días hábiles de SEPA completos desde el cargo.
@@ -12,17 +13,23 @@
 --
 --   1. PONE factura_espera_dias = 5 en QBO (la misma columna y la misma cuenta de días que Anny: _conta_cobro_factura_dia).
 --   2. AÑADE _conta_qbo_solo_salida: de cada cargo, si hoy está cobrado y qué día sale su factura. La vuelta aparta con ella lo que espera.
---   3. CAMBIA conta_qbo_solo_como: al «pedir», un cargo que aún espera no se factura (la base lo impide aunque la vuelta se equivoque).
---   4. CAMBIA _conta_cobro_en_espera: cuenta también los cargos de la empresa que emite sola, solo con su llave de emitir encendida, para que
---      «Cobrado sin factura» diga su día y su control diario no avise mientras esperan. _conta_cobrado_sin_factura: el texto de esos cargos.
+--      Es también la espera de las notas de cargo y de trabajo extra (conta_cobro_seguir, conta_extra_nota_seguir): QBO no tiene ninguna hoy.
+--   3. CAMBIA conta_qbo_solo_como: al «pedir», un cargo que aún espera, o que se volvió a pasar en un mes posterior, no se factura (la base lo impide
+--      aunque la vuelta se equivoque). Y AÑADE _conta_qbo_solo_frena: no se pide nada sin la lectura de GoCardless de hoy (podría no saberse una
+--      devolución), ni lo del mes en curso mientras el anterior tenga cargos esperando: sus facturas llevan fecha de su mes, y la serie no deja una
+--      fecha anterior a la última. _conta_qbo_mes_abierto: si un mes aún se puede facturar con su fecha.
+--   4. CAMBIA _conta_cobro_en_espera: cuenta también los cargos de la empresa que emite sola, solo con su llave de emitir encendida y si de verdad
+--      van a salir solos, para que «Cobrado sin factura» diga su día y su control diario no avise mientras esperan. _conta_cobrado_sin_factura: el
+--      texto de esos cargos. _conta_envio_solo_pendientes: el botón «Envío automático» cuenta también lo del mes anterior que sale del 1 al 15.
 --
 -- No enciende ninguna llave, no emite ni envía nada y no cambia ningún importe. «Facturar el mes», en pantalla, sigue igual. Nada en el camino del
 -- pedido. Vuelta atrás: supabase/vuelta-atras/20261228T1000_3qywnx_qbo_espera_devoluciones.down.sql
 
--- ── 0. Respaldo de las tres funciones ─────────────────────────────────────────────────────────────
+-- ── 0. Respaldo de las cuatro funciones ─────────────────────────────────────────────────────────────
 select public._respaldar_funcion('public._conta_cobro_en_espera(uuid,date)', '20261228T1000_3qywnx_qbo_espera_devoluciones');
 select public._respaldar_funcion('public._conta_cobrado_sin_factura(uuid,date)', '20261228T1000_3qywnx_qbo_espera_devoluciones');
 select public._respaldar_funcion('public.conta_qbo_solo_como(uuid,text,jsonb)', '20261228T1000_3qywnx_qbo_espera_devoluciones');
+select public._respaldar_funcion('public._conta_envio_solo_pendientes(uuid)', '20261228T1000_3qywnx_qbo_espera_devoluciones');
 
 -- ── 1. Los días de espera de QBO (en staging no existe: no cambia nada) ──────────────────────────────
 update public.conta_gestoria_ajustes set factura_espera_dias = 5
@@ -46,7 +53,54 @@ $$;
 revoke all on function public._conta_qbo_solo_salida(uuid, text[]) from public, anon, authenticated;
 grant execute on function public._conta_qbo_solo_salida(uuid, text[]) to service_role;
 
--- ── 3. Al pedir, un cargo que espera no se factura ────────────────────────────────────────────────
+-- ── 3. Lo que para la emisión sola de hoy ───────────────────────────────────────────────────────────
+-- ¿Se puede facturar todavía ese mes con su fecha, en la serie 1? No, desde el 16 del siguiente o con una factura posterior en la serie.
+create or replace function public._conta_qbo_mes_abierto(p_company uuid, p_mes text)
+returns boolean language plpgsql stable security definer set search_path = public as $$
+begin
+  perform public._conta_qbo_fecha_emision(p_company, p_mes, '1');
+  return true;
+exception when check_violation then return false;
+end $$;
+revoke all on function public._conta_qbo_mes_abierto(uuid, text) from public, anon, authenticated;
+grant execute on function public._conta_qbo_mes_abierto(uuid, text) to service_role;
+
+-- Por qué hoy no se pide nada ({porque, espera}), o null. `espera`: no es un fallo, es que toca esperar.
+create or replace function public._conta_qbo_solo_frena(p_company uuid, p_mes text, p_facturas jsonb, p_anterior_parado boolean)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare v_hoy date := public._conta_qbo_hoy(); v_leido date; v_ant text; v_fin date; v_n int; v_sale date;
+begin
+  -- Un cargo «cobrado» lo es según la última lectura: sin la de hoy, puede estar devuelto y no saberse.
+  if exists (select 1 from jsonb_array_elements(p_facturas) f, jsonb_array_elements_text(coalesce(f->'cobros', '[]'::jsonb)) c(clave) where c.clave not like 'mov:%' and c.clave not like 'tpv:%') then
+    select (g.ultima_lectura_at at time zone 'Europe/Madrid')::date into v_leido from public.conta_cobro_gocardless g where g.company_id = p_company;
+    if v_leido is distinct from v_hoy then
+      return jsonb_build_object('espera', false, 'porque', format('GoCardless no se ha leído hoy (la última lectura es del %s): un cargo podría estar devuelto y no saberse. No se factura nada hasta leerlo.',
+        coalesce(to_char(v_leido, 'DD/MM/YYYY'), '—')));
+    end if;
+  end if;
+  -- El mes en curso, detrás del anterior: una factura con fecha de este mes cerraría el anterior en la serie.
+  v_fin := date_trunc('month', v_hoy)::date - 1; v_ant := to_char(v_fin, 'YYYY-MM');
+  if p_mes = to_char(v_hoy, 'YYYY-MM') and v_ant >= '2027-01' and left(v_ant, 4) = left(p_mes, 4) and public._conta_qbo_mes_abierto(p_company, v_ant) then
+    if p_anterior_parado then
+      return jsonb_build_object('espera', false, 'porque', format('Lo del mes anterior (%s) no se ha podido emitir hoy, y tiene que ir delante: sus facturas llevan fecha de su mes.', v_ant));
+    end if;
+    select count(distinct split_part(s.clave, ':', 1)), max(s.sale_el) into v_n, v_sale
+      from public._conta_qbo_solo_salida(p_company, array(select i.gc_cobro_id from public.conta_cegid_incidencia i
+             join public.conta_gc_cobro g on g.company_id = i.company_id and g.gc_id = split_part(i.gc_cobro_id, ':', 1) and g.fecha <= v_fin
+            where i.company_id = p_company and i.mes = v_ant and i.serie = '1' and i.estado in ('mandando', 'mandada', 'facturada')
+              and not exists (select 1 from public.conta_gc_cobro_factura f where f.company_id = i.company_id and f.gc_id = i.gc_cobro_id))) s
+     where s.espera and s.sale_el <= v_fin + 15;
+    if v_n > 0 then
+      return jsonb_build_object('espera', true, 'porque', format('Queda por facturar del mes anterior (%s), hasta el %s: %s. Sus facturas llevan fecha de su mes y van delante; lo de este mes sale después. Hasta entonces, no emitas a mano en la serie 1 con fecha de este mes.',
+        v_ant, to_char(v_sale, 'DD/MM/YYYY'), case when v_n = 1 then '1 cargo que espera por si el banco lo devuelve' else v_n || ' cargos que esperan por si el banco los devuelve' end));
+    end if;
+  end if;
+  return null;
+end $$;
+revoke all on function public._conta_qbo_solo_frena(uuid, text, jsonb, boolean) from public, anon, authenticated;
+grant execute on function public._conta_qbo_solo_frena(uuid, text, jsonb, boolean) to service_role;
+
+-- ── 4. Al pedir, un cargo que espera no se factura ────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.conta_qbo_solo_como(p_company uuid, p_que text, p_args jsonb DEFAULT '{}'::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -57,6 +111,7 @@ declare
   v_s public.conta_qbo_solo; v_claims text; v_activa text; v_r jsonb; v_quien constant text := 'Sumied (emisión sola)';
   v_mes text := p_args->>'mes'; v_f jsonb; v_ok jsonb := '[]'::jsonb; v_fuera jsonb := coalesce(p_args->'fuera', '[]'::jsonb);
   v_quitadas jsonb := '[]'::jsonb; v_porque text; v_id uuid; v_inv uuid;
+  v_frena jsonb;
 begin
   if coalesce(auth.role(), '') <> 'service_role' then
     raise exception 'Solo la vuelta del servidor entra por aquí.' using errcode = '42501';
@@ -97,6 +152,7 @@ begin
     v_r := public.conta_qbo_pdf_de_emitidas(p_company, v_mes);
   elsif p_que = 'pedir' then
     if jsonb_typeof(p_args->'facturas') <> 'array' then raise exception 'Faltan las facturas.' using errcode = '22023'; end if;
+    v_frena := public._conta_qbo_solo_frena(p_company, v_mes, p_args->'facturas', coalesce((p_args->>'anterior_parado')::boolean, false));
     for v_f in select * from jsonb_array_elements(p_args->'facturas') loop
       v_porque := null;
       -- Nunca dos veces: un cobro que ya está en una factura.
@@ -121,6 +177,13 @@ begin
           from public._conta_qbo_solo_salida(p_company, array(select jsonb_array_elements_text(coalesce(v_f->'cobros', '[]'::jsonb)))) s
          where s.espera limit 1;
       end if;
+      -- Un cargo que falló y se volvió a pasar en un mes posterior: con la fecha de este mes, su factura sería anterior al cobro.
+      if v_porque is null then
+        select format('El cargo %s se cobró el %s, después de acabar el mes: no sale solo. Míralo en «Facturar el mes».', c.clave, to_char(g.fecha, 'DD/MM/YYYY')) into v_porque
+          from jsonb_array_elements_text(coalesce(v_f->'cobros', '[]'::jsonb)) c(clave)
+          join public.conta_gc_cobro g on g.company_id = p_company and g.gc_id = split_part(c.clave, ':', 1)
+         where g.fecha >= ((v_mes || '-01')::date + interval '1 month')::date limit 1;
+      end if;
       -- PREV2 · Dejado fuera este mes con su motivo desde «Lo previsto del mes» (conta_cobro_fuera_mes): no sale solo. Se hace a mano en
       -- «Facturar el mes» si hace falta. La ficha se busca por el código de cliente de la empresa (el mismo de la factura).
       if v_porque is null then
@@ -138,6 +201,9 @@ begin
         v_quitadas := v_quitadas || jsonb_build_array(jsonb_build_object('cliente', (v_f->>'cliente')::int, 'total_cent', coalesce((v_f->>'total_cent')::bigint, 0), 'porque', v_porque));
       end if;
     end loop;
+    if v_frena is not null and jsonb_array_length(v_ok) > 0 then
+      v_r := jsonb_build_object('pedido', false, 'frena', v_frena, 'frase', v_frena->>'porque');
+    else
     if jsonb_array_length(v_ok) = 0 then
       v_r := jsonb_build_object('pedido', false, 'frase', 'No queda ninguna factura que emitir.');
     else
@@ -150,6 +216,7 @@ begin
       returning id into v_id;
       v_r := v_r || jsonb_build_object('pedido', v_id is not null, 'trabajo', v_id,
         'frase', case when v_id is null then 'Ya había una emisión del mes en marcha: la vuelta sola no ha pedido nada.' else v_r->>'frase' end);
+    end if;
     end if;
     v_r := v_r || jsonb_build_object('quitadas', v_quitadas);
   elsif p_que = 'envio_empezar' then
@@ -172,7 +239,7 @@ begin
   return v_r;
 end $function$;
 
--- ── 4. Lo que espera, dicho con su día y sin avisos ───────────────────────────────────────────────
+-- ── 5. Lo que espera, dicho con su día y sin avisos ───────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public._conta_cobro_en_espera(p_company uuid, p_dia date)
  RETURNS TABLE(gc_id text, nota text, sale_el date)
  LANGUAGE sql
@@ -190,13 +257,21 @@ AS $function$
        and b.estado in ('confirmed', 'paid_out')
     union all
     -- La empresa que emite sola su mes (conta_qbo_solo, con la llave de emitir encendida) y espera a las devoluciones: sus cargos ya preparados para
-    -- la factura del mes, sin ella todavía. Sin nota: factura el cargo.
+    -- la factura del mes, sin ella todavía. Sin nota: factura el cargo. Solo si va a salir solo: serie 1, cobrado en su mes, con el mes aún abierto ese
+    -- día (hasta el 15 del siguiente) y dentro de la ventana de conta_qbo_solo_despertar (hasta el 28/02/2027). Lo demás tiene que avisar.
     select b.gc_id, null::text, public._conta_cobro_factura_dia(p_company, b.fecha::timestamp at time zone 'Europe/Madrid', b.fecha)
       from public.conta_gc_cobro b
       join public.conta_cobro_emision em on em.company_id = b.company_id and em.clave = b.gc_id and em.tipo = 'gc' and em.entra
+      join (select distinct z.mes from public.conta_cobro_emision z where z.company_id = p_company and z.tipo = 'gc' and z.entra
+              and z.mes >= to_char(p_dia - interval '1 month', 'YYYY-MM') and z.mes <= to_char(p_dia, 'YYYY-MM')) m on m.mes = em.mes and public._conta_qbo_mes_abierto(p_company, m.mes)
      where b.company_id = p_company and b.estado in ('confirmed', 'paid_out')
        and exists (select 1 from public.conta_qbo_solo q where q.company_id = p_company and q.emitir)
        and exists (select 1 from public.conta_gestoria_ajustes a where a.company_id = p_company and a.factura_espera_dias is not null)
+       and to_char(b.fecha, 'YYYY-MM') <= em.mes
+       and exists (select 1 from public.conta_cegid_incidencia i where i.company_id = b.company_id and i.mes = em.mes and split_part(i.gc_cobro_id, ':', 1) = b.gc_id and i.serie = '1'
+                     and i.estado in ('mandando', 'mandada', 'facturada'))
+       and public._conta_cobro_factura_dia(p_company, b.fecha::timestamp at time zone 'Europe/Madrid', b.fecha)
+           <= least(((em.mes || '-01')::date + interval '1 month' + interval '14 days')::date, date '2027-02-28')
        and not exists (select 1 from public.conta_gc_cobro_factura f where f.company_id = b.company_id and f.gc_id = b.gc_id)
        and not exists (select 1 from public.conta_recibo r where r.company_id = b.company_id and r.gc_cobro_id = b.gc_id and r.numero is not null)
        and not exists (select 1 from public.conta_extra_nota n where n.company_id = b.company_id and n.gc_cobro_id = b.gc_id and n.numero is not null)) x
@@ -320,4 +395,36 @@ AS $function$
          and not exists (select 1 from public.conta_qbo_simplificada_emitida x where x.company_id = p_company and x.invoice_id = i.id)
        order by (b.cent = t.queda) desc, abs(i.issue_date - t.fecha), i.number_text limit 1) f on true
    where t.queda > 0
+$function$;
+
+-- ── 6. El botón «Envío automático» cuenta lo mismo que va a salir ────────────────────────────────────
+CREATE OR REPLACE FUNCTION public._conta_envio_solo_pendientes(p_company uuid)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with notas as (
+    select r.invoice_id id from public.conta_recibo r where r.company_id = p_company and r.numero is not null and r.invoice_id is not null
+    union
+    select n.invoice_id from public.conta_extra_nota n where n.company_id = p_company and n.numero is not null and n.invoice_id is not null
+  ), del_mes as (
+    select distinct cf.invoice_id id from public.conta_qbo_emision e
+      cross join lateral jsonb_array_elements(e.plan->'series') s
+      cross join lateral jsonb_array_elements(s->'facturas') f
+      cross join lateral jsonb_array_elements_text(f->'cobros') c(clave)
+      join public.conta_gc_cobro_factura cf on cf.company_id = e.company_id and cf.gc_id = c.clave
+     where e.company_id = p_company and e.plan->>'solo' = 'true' and (e.mes = greatest(to_char(public._conta_qbo_hoy(), 'YYYY-MM'), '2027-01')
+            -- Del 1 al 15, también lo del mes anterior: la vuelta aún lo remata.
+            or (extract(day from public._conta_qbo_hoy()) <= 15 and e.mes >= '2027-01' and e.mes = to_char(date_trunc('month', public._conta_qbo_hoy()) - interval '1 day', 'YYYY-MM')))
+       and exists (select 1 from public.conta_qbo_solo q where q.company_id = p_company and q.emitir)
+  ), saldrian as (
+    select i.id from notas s join public.customer_invoice i on i.id = s.id and i.company_id = p_company
+     where i.status = 'emitida' and i.sent_at is null
+       and not exists (select 1 from public.customer_invoice_event v where v.invoice_id = i.id and (v.kind = 'enviada' or (v.kind = 'correo_no'
+             and coalesce(v.text, '') !~ 'Las que faltan, se envían más tarde')))
+    union
+    select i.id from del_mes s join public.customer_invoice i on i.id = s.id and i.company_id = p_company
+     where i.status = 'emitida' and not exists (select 1 from public.conta_factura_envio v where v.invoice_id = i.id and v.estado <> 'fallo'))
+  select count(*)::int from saldrian
 $function$;

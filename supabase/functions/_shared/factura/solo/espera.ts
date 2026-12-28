@@ -7,6 +7,8 @@
 //
 // FIN DE MES: la vuelta trata el mes en curso, y la espera de un cargo de los últimos días acaba en el mes siguiente. Hasta el día 15 (la base no deja
 // facturar un mes desde el 16 del siguiente) hay antes otra vuelta para el mes anterior, SOLO con esos cargos: lo demás del mes anterior sigue en pantalla.
+// Mientras quede alguno esperando, o si esa vuelta se para, no se pide lo del mes en curso (_conta_qbo_solo_frena): una factura con fecha de este mes
+// cierra el anterior en la serie, y esos cargos se quedarían sin la suya.
 
 import type { LeidoDelLote, LoteDelMes } from '../loteQbo.ts'
 import { loteDelMes } from '../loteQbo.ts'
@@ -25,7 +27,7 @@ interface ConRpc { rpc: (fn: string, args: Record<string, unknown>) => PromiseLi
 
 const esCargo = (clave: string) => !clave.startsWith('mov:') && !clave.startsWith('tpv:')
 
-/** Los cargos del lote que aún no tienen factura (los pagados al final por el banco, con su `origen`, no: los mira la base al pedir). */
+/** Los cargos del lote que aún no tienen factura (los pagados al final por el banco, con su `origen`, no: la base no los deja salir solos, F15). */
 export function cargosDelLote(l: LeidoDelLote): string[] {
   return [...new Set((l.mandado ?? []).filter((x) => x.estado !== 'deshecha' && esCargo(x.gcCobroId) && !x.origen && !l.facturados?.has(x.gcCobroId)).map((x) => x.gcCobroId))]
 }
