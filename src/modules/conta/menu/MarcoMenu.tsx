@@ -398,7 +398,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
           )}
 
           <div className="m-cuerpo">
-            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado} deLaEmpresa={area?.de === 'empresa' && !sitio.tarjeta?.deLaPersona} salidas={sitio.exacta && !movil && pantalla?.salidas ? { titulo: pantalla.nombre, cuales: pantalla.salidas } : undefined}>{children}</CuerpoCinta></div>
+            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado} deLaEmpresa={area?.de === 'empresa' && !sitio.tarjeta?.deLaPersona} salidas={sitio.exacta && !movil && pantalla?.salidas && !/[?&]ver=listado\b/.test(search) ? { titulo: pantalla.nombre, cuales: pantalla.salidas } : undefined}>{children}</CuerpoCinta></div>
             {conNexo && nexo && accountId && activa && (
               <aside className="m-nexo-lado" aria-label={TEXTOS.nexo} data-prueba="menu-nexo-lado">
                 <div className="m-nexo-cabeza"><span>{ficha}<b>{activa.nombre}</b></span>

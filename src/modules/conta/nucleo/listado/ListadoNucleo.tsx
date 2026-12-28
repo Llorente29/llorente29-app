@@ -84,13 +84,13 @@ const NOMBRE: Record<QueListado, string> = {
 
 /** El ancho de cada columna en pantalla (%), el mismo en el listado y en su total (si el árbol no trae los suyos). */
 const ANCHOS: Record<QueListado, number[]> = {
-  sumas: [17, 30, 13, 13, 13.5, 13.5],
-  mayor: [13, 8, 31, 12, 12, 12, 12],
+  sumas: [19, 21, 15, 15, 15, 15],
+  mayor: [17, 8, 15, 15, 15, 15, 15],
   diario: [18, 46, 18, 18],
-  emitidas: [11, 15, 12, 20, 11, 6, 12, 13],
-  recibidas: [11, 15, 12, 20, 11, 6, 12, 13],
-  iva: [11, 15, 12, 20, 11, 6, 12, 13],
-  detallado: [8, 8, 24, 30, 10, 10, 10],
+  emitidas: [13, 14, 12, 17, 13, 6, 12, 13],
+  recibidas: [13, 14, 12, 17, 13, 6, 12, 13],
+  iva: [13, 14, 12, 17, 13, 6, 12, 13],
+  detallado: [12, 8, 19, 20, 11, 15, 15],
   balance: [60, 4, 36],
   pyg: [60, 4, 36],
   // E4c · Las de Libros traen sus anchos en el árbol.
@@ -484,6 +484,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       data-ancho={anchoEntero || undefined} data-compacta={columnas.length > 8 || undefined}>
       {!enVentana && <BarraSalidas s={salidas} />}
       <header className="kl-cabecera">
+        <h1 className="kl-titulo">{NOMBRE[ef]}</h1>
         {a && (a.cuadra === null
           ? <EstadoFicha tono="gris" fuerte={cuantasTexto(ef, a.cuantas)} resto="" />
           : a.cuadra
@@ -568,12 +569,12 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                   </>
                 )}
                 {conCuentas(que) && (
-                  <>
+                  <span className="kl-rango">
                     <span className="kl-apoyo">{que === 'acumulados' ? 'Subcuenta inicial' : 'De la cuenta'}</span>
                     <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rango.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, desde: v }))} />
                     <span className="kl-apoyo">{que === 'acumulados' ? 'final' : 'a la'}</span>
                     <CasillaCuenta id="kl-cuenta-hasta" etiqueta="A la cuenta" valor={rango.hasta} marca="última" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, hasta: v }))} />
-                  </>
+                  </span>
                 )}
               </div>
               {panel && <PanelOpciones que={que} vals={vals} poner={poner} cuentas={cuentas.datos ?? []} empresa={activa?.razonSocial || activa?.nombre || ''} />}

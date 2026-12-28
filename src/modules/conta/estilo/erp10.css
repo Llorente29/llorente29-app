@@ -209,8 +209,8 @@
 .cx-como-erp10-boton span { font-size: .85rem; color: var(--cx-apoyo); line-height: 1.35; }
 .cx-como-erp10-boton[aria-pressed="true"] { background: var(--cx-azul-suave); border: 2px solid var(--cx-azul); padding: 11px 13px; }
 .cx-como-erp10-boton:disabled { cursor: default; opacity: .7; }
-/* X39 · La salida del libro de ingresos: la línea del modo, con aire. */
-.cxe-libro > .cxe-aviso-linea { padding: 6px 16px 0; }
+/* La línea de arriba (la del mes; X39, la del modo del libro de ingresos), con aire. */
+.cxe > .cxe-aviso-linea, .cxe-libro > .cxe-aviso-linea { padding: 6px 16px 0; }
 
 /* A21e · «Traer lo nuevo de ERP10» (paso 3): una franja con su botón; al pulsar, la lista de lo que se va a traer y dos botones. */
 .cxe-nuevo { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--cx-linea); border-left: 4px solid var(--cx-azul); border-radius: var(--cx-radio-caja); background: var(--cx-blanco); }

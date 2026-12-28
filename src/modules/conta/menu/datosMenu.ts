@@ -159,7 +159,7 @@ export interface Tarjeta {
   conserva?: readonly string[]
 }
 /** Lo que se sabe contar: lo de la empresa (marco/useCuentasMenu) y las conversaciones del CRM sin contestar. */
-export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm' | 'vencimientos'
+export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm' | 'vencimientos' | 'erp10'
 /** Lo que aún no existe, por tipo de empresa: el panel lo dice al pie. */
 export type Faltan = Partial<Record<'siempre' | Condicion, readonly string[]>>
 export interface Area {
@@ -444,7 +444,7 @@ export const AREAS: readonly Area[] = [
       { id: 'traerErp10', nombre: 'Traer de ERP10', icono: Download, ruta: 'libros/diario/traer-erp10', solo: 'plan_general', segun: true },
       { id: 'estTraerErp10', nombre: 'Traer facturas de ERP10', icono: Download, ruta: 'estimacion/facturas-recibidas?traer=1', solo: 'estimacion', segun: true },
       { id: 'diez', nombre: 'Pendientes de Diez', icono: ClipboardList, ruta: 'libros/diario/pendientes-diez', segun: true },
-      { id: 'salidaErp10', nombre: 'Salida a ERP10', icono: Upload, ruta: 'libros/cierre/salida-erp10', segun: true },
+      { id: 'salidaErp10', nombre: 'Salida a ERP10', icono: Upload, ruta: 'libros/cierre/salida-erp10', segun: true, cuenta: ['erp10'] },
       { id: 'cuadreErp10', nombre: 'Cuadre con ERP10', icono: EqualApproximately, ruta: 'libros/cierre/cuadre-erp10', segun: true },
     ] },
   ], faltan: {

@@ -359,3 +359,8 @@ section.e9:focus-visible{outline:0 !important}
   .e9 .reparto p:not(.dobles){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .e9 .rl td{padding:1px 8px;height:32px}
 }
+/* En una tableta, la barra y el recuadro de «Recobro» pasan de línea: ningún botón se queda fuera. */
+@media (max-width:1200px){
+  .e9 .tb{height:auto;min-height:40px;flex-wrap:wrap;row-gap:4px;padding-block:4px}
+  .e9 .filtros fieldset{max-width:100%;flex-wrap:wrap}
+}
