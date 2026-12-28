@@ -4,8 +4,8 @@
 --   1. La 1000, dos veces. De cada cargo, si está cobrado, qué día sale y si espera; sin días de espera, ninguno espera; lo del banco no se pregunta.
 --   2. Al pedir, un cargo que espera no se factura y dice su día; uno devuelto sigue sin facturarse por lo suyo (F15). Nadie más que el servidor pregunta.
 --   3. «Cobrado sin factura» dice el día, solo con la llave de emitir encendida; el control diario no lo cuenta mientras espera.
---   4. En febrero, con un cargo de enero esperando: no se pide nada de febrero hasta que sale (ni si la vuelta de enero se ha parado); con una factura de
---      febrero ya en la serie, nada que esperar. Sin la lectura de GoCardless de hoy, no se pide nada. Lo que no va a salir solo no promete día.
+--   4. En febrero, con un cargo de enero esperando: no se pide nada de febrero hasta que tiene factura (o el 16), aunque ya no espere: así hay
+--      tiempo de arreglarlo. Sin la lectura de GoCardless de hoy, no se pide nada. Lo que no va a salir solo no promete día.
 --      El botón «Envío automático» (_conta_envio_solo_pendientes) cuenta lo del mes anterior hasta el día 15.
 --   5. La vuelta atrás deja las cuatro funciones byte a byte como estaban, y otra vez la 1000.
 \set ON_ERROR_STOP 1
@@ -17,6 +17,8 @@ do $$ begin
 end $$;
 set local statement_timeout = '120s';
 set local lock_timeout = '120s';
+-- Con el día puesto en enero de 2027 (lo anterior no lo emite la vuelta).
+create or replace function public._conta_qbo_hoy() returns date language sql stable as $$ select date '2027-01-20' $$;
 create temp table _edq (f text primary key, h text) on commit drop;
 insert into _edq select p.oid::regprocedure::text, md5(p.prosrc) from pg_proc p
  where p.oid in ('public._conta_cobro_en_espera(uuid,date)'::regprocedure, 'public._conta_cobrado_sin_factura(uuid,date)'::regprocedure, 'public.conta_qbo_solo_como(uuid,text,jsonb)'::regprocedure,
@@ -27,7 +29,7 @@ insert into _edq select p.oid::regprocedure::text, md5(p.prosrc) from pg_proc p
 
 do $$
 declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_adm constant uuid := 'c01a0000-0000-4000-8000-0000000000a1';
-        e uuid; hoy date := (now() at time zone 'Europe/Madrid')::date; r jsonb; v_t text; v_n int; v_err text;
+        e uuid; hoy constant date := '2027-01-20'; r jsonb; v_t text; v_n int; v_err text;
 begin
   select c.id into e from public.company c where c.account_id = v_acc order by c.created_at limit 1;
   if e is null then raise exception 'PRUEBA EDQ: la cuenta A no tiene empresa.'; end if;
@@ -35,7 +37,7 @@ begin
   insert into public.conta_gc_cobro (company_id, account_id, gc_id, estado, fecha, importe) values
     (e, v_acc, 'PMEDQNUEVO', 'confirmed', hoy - 1, 60.50), (e, v_acc, 'PMEDQVIEJO', 'paid_out', hoy - 30, 24.20), (e, v_acc, 'PMEDQDEVUELTO', 'charged_back', hoy - 1, 12.10);
 
-  insert into public.conta_cobro_gocardless (company_id, account_id, entorno, ultima_lectura_at) values (e, v_acc, 'pruebas', now()) on conflict (company_id) do update set ultima_lectura_at = now();
+  insert into public.conta_cobro_gocardless (company_id, account_id, entorno, ultima_lectura_at) values (e, v_acc, 'pruebas', '2027-01-20 04:00+01') on conflict (company_id) do update set ultima_lectura_at = excluded.ultima_lectura_at;
 
   -- 1
   select string_agg(format('%s:%s:%s:%s', s.clave, s.cobrado, s.espera, s.cent), ' ' order by s.clave) into v_t
@@ -94,28 +96,28 @@ begin
   select c.id into e from public.company c where c.account_id = v_acc order by c.created_at limit 1;
   update public.conta_qbo_solo set emitir = true, actuar_como = v_adm where company_id = e;
   update public.conta_cobro_gocardless set ultima_lectura_at = '2027-02-03 04:00+01' where company_id = e;
+  delete from public.conta_cegid_incidencia where company_id = e and gc_cobro_id in ('PMEDQNUEVO', 'PMEDQVIEJO');
   insert into public.conta_gc_cobro (company_id, account_id, gc_id, estado, fecha, importe) values (e, v_acc, 'PMEDQENERO', 'confirmed', '2027-01-28', 36.30), (e, v_acc, 'PMEDQOTRAVEZ', 'confirmed', '2027-02-02', 12.10);
   insert into public.conta_cobro_emision (company_id, account_id, clave, mes, tipo, entra) values (e, v_acc, 'PMEDQENERO', '2027-01', 'gc', true), (e, v_acc, 'PMEDQOTRAVEZ', '2027-01', 'gc', true);
   insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado, solo_sumied) values
     (e, v_acc, 'PMEDQENERO', '2027-01', 1, '00001', '1', 'Cuota inventada', 30, 36.30, 'mandada', true), (e, v_acc, 'PMEDQOTRAVEZ', '2027-01', 1, '00001', '1', 'Cuota inventada', 10, 12.10, 'mandada', true);
   f := jsonb_build_array(jsonb_build_object('cliente', 1, 'total_cent', 1210, 'cobros', jsonb_build_array('mov:inventado')));
-  r := public._conta_qbo_solo_frena(e, '2027-02', f, false);
-  if (r->>'espera')::boolean is not true or r->>'porque' not like 'Queda por facturar del mes anterior (2027-01), hasta el 05/02/2027: 1 cargo que espera%' then raise exception 'EDQ · 4: febrero no espera a enero: %', r; end if;
-  if public._conta_qbo_solo_frena(e, '2027-01', f, false) is not null then raise exception 'EDQ · 4: enero no se espera a sí mismo.'; end if;
+  r := public._conta_qbo_solo_frena(e, '2027-02', f);
+  if (r->>'espera')::boolean is not true or r->>'porque' not like 'Del mes anterior (2027-01) queda 1 cargo por facturar: 1 espera por si el banco lo devuelve, hasta el 05/02/2027.%' then raise exception 'EDQ · 4: febrero no espera a enero: %', r; end if;
+  if public._conta_qbo_solo_frena(e, '2027-01', f) is not null then raise exception 'EDQ · 4: enero no se espera a sí mismo.'; end if;
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   r := public.conta_qbo_solo_como(e, 'pedir', jsonb_build_object('mes', '2027-02', 'facturas', f));
   if (r->>'pedido')::boolean or r->'frena'->>'espera' <> 'true' then raise exception 'EDQ · 4: la puerta no para: %', r; end if;
   perform set_config('request.jwt.claims', '', true);
   if (select string_agg(x.gc_id, ',' order by x.gc_id) from public._conta_cobro_en_espera(e, '2027-02-03') x where x.gc_id in ('PMEDQENERO', 'PMEDQOTRAVEZ')) is distinct from 'PMEDQENERO' then raise exception 'EDQ · 4: promete día a quien no sale solo.'; end if;
-  -- El día en que ya no espera ninguno: febrero sale, salvo que la vuelta de enero se haya parado.
+  -- El día en que ya no espera, sin su factura todavía: febrero sigue detrás, y ahora es para mirarlo.
   create or replace function public._conta_qbo_hoy() returns date language sql stable as 'select date ''2027-02-05''';
-  if public._conta_qbo_solo_frena(e, '2027-02', f, false) is not null then raise exception 'EDQ · 4: ya no espera ninguno.'; end if;
-  r := public._conta_qbo_solo_frena(e, '2027-02', f, true);
-  if r->>'espera' <> 'false' or r->>'porque' not like 'Lo del mes anterior (2027-01) no se ha podido emitir hoy%' then raise exception 'EDQ · 4: con enero parado, febrero no sale: %', r; end if;
+  r := public._conta_qbo_solo_frena(e, '2027-02', f);
+  if r->>'espera' <> 'false' or r->>'porque' not like 'Del mes anterior (2027-01) queda 1 cargo por facturar: 1 no ha podido salir%' then raise exception 'EDQ · 4: enero sin salir no frena: %', r; end if;
   -- Sin la lectura de hoy, nada que lleve un cargo de GoCardless.
-  r := public._conta_qbo_solo_frena(e, '2027-01', jsonb_build_array(jsonb_build_object('cobros', jsonb_build_array('PMEDQENERO'))), false);
+  r := public._conta_qbo_solo_frena(e, '2027-01', jsonb_build_array(jsonb_build_object('cobros', jsonb_build_array('PMEDQENERO'))));
   if r->>'porque' not like 'GoCardless no se ha leído hoy (la última lectura es del 03/02/2027)%' then raise exception 'EDQ · 4: sin lectura de hoy: %', r; end if;
-  if has_function_privilege('authenticated', 'public._conta_qbo_solo_frena(uuid,text,jsonb,boolean)', 'execute') or has_function_privilege('anon', 'public._conta_qbo_mes_abierto(uuid,text)', 'execute') then raise exception 'EDQ · 4: solo el servidor.'; end if;
+  if has_function_privilege('authenticated', 'public._conta_qbo_solo_frena(uuid,text,jsonb)', 'execute') or has_function_privilege('anon', 'public._conta_qbo_mes_abierto(uuid,text)', 'execute') then raise exception 'EDQ · 4: solo el servidor.'; end if;
   if not public._conta_qbo_mes_abierto(e, '2027-01') then raise exception 'EDQ · 4: enero aún se puede facturar.'; end if;
   -- El que se volvió a pasar en febrero no sale con fecha de enero, aunque ya no espere.
   create or replace function public._conta_qbo_hoy() returns date language sql stable as 'select date ''2027-02-11''';
@@ -124,8 +126,12 @@ begin
   r := public.conta_qbo_solo_como(e, 'pedir', jsonb_build_object('mes', '2027-01', 'facturas', jsonb_build_array(jsonb_build_object('cliente', 1, 'total_cent', 1210, 'cobros', jsonb_build_array('PMEDQOTRAVEZ')))));
   if (r->>'pedido')::boolean or r->'quitadas'->0->>'porque' not like 'El cargo PMEDQOTRAVEZ se cobró el 02/02/2027, después de acabar el mes%' then raise exception 'EDQ · 4: vuelto a pasar: %', r; end if;
   perform set_config('request.jwt.claims', '', true);
+  -- Dejado aparte por una persona («No se factura»), ya no frena.
+  insert into public.conta_factura_correccion (company_id, account_id, mes, cliente, serie, clave, tipo, datos) values (e, v_acc, '2027-01-01', 1, '1', 'PMEDQENERO', 'no_se_factura', '{}'::jsonb);
+  if public._conta_qbo_solo_frena(e, '2027-02', f) is not null then raise exception 'EDQ · 4: lo que no se factura no frena.'; end if;
+  delete from public.conta_factura_correccion where company_id = e and clave = 'PMEDQENERO';
   create or replace function public._conta_qbo_hoy() returns date language sql stable as 'select date ''2027-02-16''';
-  if public._conta_qbo_mes_abierto(e, '2027-01') or public._conta_qbo_solo_frena(e, '2027-02', f, true) is not null then raise exception 'EDQ · 4: desde el 16, enero ya no frena.'; end if;
+  if public._conta_qbo_mes_abierto(e, '2027-01') or public._conta_qbo_solo_frena(e, '2027-02', f) is not null then raise exception 'EDQ · 4: desde el 16, enero ya no frena.'; end if;
   raise notice 'EDQ · 4: lo del mes anterior va delante, y nada sin la lectura de hoy. OK';
 end $$;
 
@@ -133,7 +139,7 @@ end $$;
 \i supabase/vuelta-atras/20261228T1000_3qywnx_qbo_espera_devoluciones.down.sql
 do $$ begin
   if exists (select 1 from _edq q join pg_proc p on p.oid::regprocedure::text = q.f where md5(p.prosrc) <> q.h) or (select count(*) from _edq) <> 4 then raise exception 'EDQ · 5: alguna función no ha vuelto como estaba.'; end if;
-  if to_regprocedure('public._conta_qbo_solo_salida(uuid,text[])') is not null or to_regprocedure('public._conta_qbo_solo_frena(uuid,text,jsonb,boolean)') is not null or to_regprocedure('public._conta_qbo_mes_abierto(uuid,text)') is not null then raise exception 'EDQ · 5: una función nueva sigue.'; end if;
+  if to_regprocedure('public._conta_qbo_solo_salida(uuid,text[])') is not null or to_regprocedure('public._conta_qbo_solo_frena(uuid,text,jsonb)') is not null or to_regprocedure('public._conta_qbo_mes_abierto(uuid,text)') is not null then raise exception 'EDQ · 5: una función nueva sigue.'; end if;
 end $$;
 \i supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql
 do $$ begin

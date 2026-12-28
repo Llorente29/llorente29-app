@@ -54,7 +54,7 @@ describe('QF2c · emitirSola', () => {
     expect(r.estado).toBe('parado'); expect(apuntar).not.toHaveBeenCalled(); expect(llamadas).toHaveLength(0)
   })
   it('si la base manda esperar a lo del mes anterior no es un fallo; si lo para por otra cosa, sí', async () => {
-    const con = (frena: Record<string, unknown>) => piezas({ anteriorParado: true, como: async (que, args) => { if (que === 'pedir') expect(args.anterior_parado).toBe(true); return que === 'comprobar' ? { ok: true } : { pedido: false, frena, quitadas: [] } } }).p
+    const con = (frena: Record<string, unknown>) => piezas({ como: async (que) => (que === 'comprobar' ? { ok: true } : { pedido: false, frena, quitadas: [] }) }).p
     const espera = await emitirSola(con({ espera: true, porque: 'Queda por facturar del mes anterior.' }))
     expect(espera).toMatchObject({ estado: 'espera', n: 0, trabajo: null })
     const p = parteEmitido({ empresa: 'Prueba', mes: '2027-02', vuelta: espera, rematado: null, fallos: [] })

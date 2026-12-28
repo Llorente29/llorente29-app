@@ -2,7 +2,7 @@
  "_que": "QBO espera 5 días hábiles a las devoluciones antes de facturar solo · contexto medido en producción (solo lectura) con la consulta del workflow (analizar.mjs sql-contexto). La 1000 pone los 5 días en una fila de ajustes (la de QBO), añade tres funciones de solo lectura y cambia en caliente cuatro. Nada en el camino del pedido. Necesita «autorizo» por esa fila.",
  "medido": "2026-12-28T09:03Z",
  "tanda": {
-  "supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql": "4270d5ee3d8c04ebf93792c6a61579e7"
+  "supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql": "b693df9abaee474f9aa636b6ea8d7b09"
  },
  "contexto": {
   "tablas": [

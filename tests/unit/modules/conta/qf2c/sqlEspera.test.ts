@@ -21,7 +21,7 @@ describe('Espera de QBO · 20261228T1000', () => {
     expect(sql).toContain('from public._conta_qbo_solo_salida(p_company,')
   })
   it('las funciones nuevas son solo del servidor', () => {
-    for (const f of ['_conta_qbo_solo_frena(uuid, text, jsonb, boolean)', '_conta_qbo_mes_abierto(uuid, text)']) expect(sql).toContain(`revoke all on function public.${f} from public, anon, authenticated`)
+    for (const f of ['_conta_qbo_solo_frena(uuid, text, jsonb)', '_conta_qbo_mes_abierto(uuid, text)']) expect(sql).toContain(`revoke all on function public.${f} from public, anon, authenticated`)
     expect(sql).toContain('revoke all on function public._conta_qbo_solo_salida(uuid, text[]) from public, anon, authenticated')
   })
   it('lo que espera solo se da por bueno con la llave de emitir encendida', () => { expect(sql).toContain('from public.conta_qbo_solo q where q.company_id = p_company and q.emitir') })

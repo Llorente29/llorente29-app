@@ -34,12 +34,10 @@ export interface PiezasVuelta {
   como: (que: 'comprobar' | 'pedir', args: Fila) => Promise<Fila>
   /** F27 · conta-cegid-leer «ultimas» de la serie 1 y lo último que tiene Sumied de ella: si ERP10 va por delante, el porqué. */
   erp10PorDelante: () => Promise<string | null>
-  /** Hoy no se ha podido emitir lo del mes anterior, que va delante en la serie: no se pide lo de este mes. */
-  anteriorParado?: boolean
 }
 
 export interface ResultadoVuelta {
-  /** 'espera': hay facturas, pero antes va lo del mes anterior que espera a las devoluciones (_conta_qbo_solo_frena). No es un fallo. */
+  /** 'espera': hay facturas, pero antes van las del mes anterior, que esperan a las devoluciones (_conta_qbo_solo_frena). No es un fallo. */
   /** 'pedido': la base emite; 'nada': no había nada; 'parado': no se ha pedido nada, con `porque`. */
   estado: 'pedido' | 'nada' | 'parado' | 'espera'
   porque: string | null
@@ -104,7 +102,7 @@ export async function emitirSola(p: PiezasVuelta): Promise<ResultadoVuelta> {
   try { delante = await p.erp10PorDelante() } catch (e) { return parado(`No he podido leer ERP10 antes de emitir (F27): ${msg(e)}`, { apuntado, fuera, apartado }) }
   if (delante) return parado(delante, { apuntado, fuera, apartado })
 
-  const r = await p.como('pedir', { facturas: salen, fuera, anterior_parado: p.anteriorParado === true })
+  const r = await p.como('pedir', { facturas: salen, fuera })
   const frena = r.frena as { porque?: unknown; espera?: unknown } | undefined
   if (frena) return parado(String(frena.porque ?? 'La base no deja pedir la emisión hoy.'), { apuntado, fuera, apartado, ...(frena.espera === true ? { estado: 'espera' as const } : {}) })
   const quitadas = (Array.isArray(r.quitadas) ? r.quitadas : []) as FueraConPorque[]
