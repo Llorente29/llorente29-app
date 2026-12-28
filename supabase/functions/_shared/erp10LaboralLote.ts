@@ -199,9 +199,11 @@ function sinContratoNiAfiliacion(l: LecturaCegid): Set<number> {
 /** Lo que alguien ya ha dicho de esa empresa, por el código de Cegid de cada persona. */
 export interface Decisiones {
   traer: ReadonlySet<number>; noTraer: ReadonlySet<number>
-  /** Se trajeron y alguien las borró en Sumied: no se vuelven a crear sin preguntar. */
+  /** Se trajeron y alguien las borró en Sumied, o las pasó a otra empresa: no se vuelven a crear sin preguntar, aunque la primera vez se dijera que sí. */
   borrados: ReadonlySet<number>
 }
+/** La base dice que hay una ficha con su mismo nombre y sin código: puede ser la misma persona. */
+const mismoNombre = (f: FilaEnsayada): boolean => f.accion === 'duda' && f.mensajes.some((m) => m.includes('con el mismo nombre y sin código de Cegid'))
 const NADA_DICHO: Decisiones = { traer: new Set(), noTraer: new Set(), borrados: new Set() }
 
 export interface EnsayoConexion {
@@ -226,10 +228,13 @@ export async function ensayarLote(base: BaseLote, lote: string, l: LecturaCegid,
   const decidir = (f: FilaEnsayada): 'ignorar' | 'crear' | null => {
     const codigo = l.filas[f.fila_n - 1]?.codigo
     if (dicho.noTraer.has(codigo)) return f.elegido?.accion === 'ignorar' ? null : 'ignorar'
+    if (dicho.borrados.has(codigo) && f.accion === 'crear') return 'ignorar'
     if (dicho.traer.has(codigo)) return f.elegido?.accion === 'crear' ? null : 'crear'
     if (f.accion === 'ignorar' || f.elegido !== null || yaDecididas.has(f.id)) return null
+    // Que quizá ya esté en Sumied pesa más que si es socio o autónomo: es lo que hay que saber para no repetirla.
+    if (mismoNombre(f)) return null
     // Quien ya está en Sumied es trabajador: que en Cegid le falte el contrato no lo saca de ahí.
-    const fuera = porAclarar.has(f.fila_n) || (sinContrato.has(f.fila_n) && f.accion !== 'completar' && f.accion !== 'igual') || (dicho.borrados.has(codigo) && f.accion === 'crear')
+    const fuera = porAclarar.has(f.fila_n) || (sinContrato.has(f.fila_n) && f.accion !== 'completar' && f.accion !== 'igual')
     return fuera ? 'ignorar' : null
   }
   const elegidas = personas.flatMap((f): [FilaEnsayada, 'ignorar' | 'crear'][] => { const q = decidir(f); return q ? [[f, q]] : [] })
@@ -279,11 +284,18 @@ export interface CuentaEmpresa {
   /** De alta en un lado y de baja en el otro: en Sumied no se cambia. */
   situacion: number
   sinCentro: number
+  /** Personas que están en Sumied con algo de Cegid que no vale: un NIF, una afiliación o un IBAN incorrectos, o un contrato que no entra. */
+  conAviso: number
+  /** Lo que ha entrado desde que se pidió: lo suma la base. */
+  entran?: { crear: number; completar: number; contratos: number }
   /** Qué trae Cegid vacío o a cero, y a cuántas personas. */
   vacios: Record<string, number>
 }
-/** que: 'duda' (el motivo lo dice la base), o por qué no entra sola. Sin nombres: solo la fila y el código. */
-export interface PorRevisar { fila: number; codigo: number; que: 'duda' | 'sin_contrato' | 'por_aclarar' | 'borrada' | 'apartada'; motivo?: string }
+/** que: 'duda' (el motivo lo dice la base), por qué no entra sola, o 'no' (se ha dicho que no; no cuenta como pendiente). Sin nombres: solo la fila y el código. */
+export interface PorRevisar { fila: number; codigo: number; que: 'no' | 'duda' | 'mismo_nombre' | 'sin_contrato' | 'por_aclarar' | 'borrada' | 'apartada'; motivo?: string }
+
+/** Lo que dice la base de un dato que no vale o de un contrato que no entra. */
+const MAL = /no es correct|[Nn]o se entiende|contrato suyo no entra|no está en el catálogo/
 
 export interface Actualizada { estado: 'hecha' | 'sin_nadie'; lote: string | null; cuenta: CuentaEmpresa | null; revisar: PorRevisar[] }
 
@@ -291,7 +303,8 @@ export interface Actualizada { estado: 'hecha' | 'sin_nadie'; lote: string | nul
 export async function actualizarEmpresa(base: BaseQueTrae, empresa: EmpresaAbierta, l: LecturaCegid, dicho: Decisiones): Promise<Actualizada> {
   if (!l.filas.length) return { estado: 'sin_nadie', lote: null, cuenta: null, revisar: [] }
   if (!l.empresaLeida) throw new FalloDeLote('Cegid no ha dado la ficha de la empresa, y sin ella los trabajadores irían sin su centro ni su cuenta de cotización.')
-  const lote = await guardarLote(base, empresa, l, 'servidor·')
+  // Cada lectura, en su lote: volver a pasar uno ya traído reharía contratos que alguien haya corregido después.
+  const lote = await guardarLote(base, empresa, l, `servidor·${crypto.randomUUID()}·`)
   const x = await ensayarLote(base, lote.id, l, new Set(), dicho)
 
   const sinContrato = sinContratoNiAfiliacion(l)
@@ -301,23 +314,27 @@ export async function actualizarEmpresa(base: BaseQueTrae, empresa: EmpresaAbier
     if (p.accion === 'crear' || p.accion === 'completar' || p.accion === 'igual') continue
     const f = l.filas[p.fila_n - 1]
     const suya = { fila: p.fila_n, codigo: f.codigo }
-    if (dicho.noTraer.has(f.codigo)) noTraer++
+    if (dicho.noTraer.has(f.codigo)) { noTraer++; revisar.push({ ...suya, que: 'no', motivo: 'Has dicho que no se traiga.' }) }
+    else if (mismoNombre(p)) revisar.push({ ...suya, que: 'mismo_nombre', motivo: 'En Sumied hay una ficha con su mismo nombre y sin código de Cegid. Si es la misma persona, ponle el NIF en su ficha y vuelve a actualizar; si es otra, pulsa «Traer».' })
     else if (p.accion !== 'ignorar') revisar.push({ ...suya, que: 'duda' })
     else if (f.aparta) revisar.push({ ...suya, que: 'por_aclarar', motivo: f.aparta })
     else if (sinContrato.has(p.fila_n)) revisar.push({ ...suya, que: 'sin_contrato', motivo: 'En Cegid no tiene contrato ni número de afiliación: puede ser un socio o un autónomo.' })
-    else if (dicho.borrados.has(f.codigo)) revisar.push({ ...suya, que: 'borrada', motivo: 'Ya se trajo y alguien la quitó en Sumied.' })
+    else if (dicho.borrados.has(f.codigo)) revisar.push({ ...suya, que: 'borrada', motivo: 'Ya se trajo, y alguien la quitó en Sumied o la pasó a otra empresa.' })
     else revisar.push({ ...suya, que: 'apartada', motivo: 'Está apartada.' })
   }
+  const pendientes = revisar.length - noTraer
+  const entra = (p: FilaEnsayada) => p.accion === 'crear' || p.accion === 'completar' || p.accion === 'igual'
   const n = x.resumen.acciones
   const cCentro = l.columnas.find(([, d]) => d === 'centro')?.[0]
   const sinCasar = new Set(x.resumen.centros_sin_casar.map((c) => c.centro))
   const cuenta: CuentaEmpresa = {
-    personas: l.filas.length, deAlta: l.deAlta, deBaja: l.deBaja, crear: n.crear, completar: n.completar, igual: n.igual, revisar: revisar.length, noTraer, contratos: x.contratos,
+    personas: l.filas.length, deAlta: l.deAlta, deBaja: l.deBaja, crear: n.crear, completar: n.completar, igual: n.igual, revisar: pendientes, noTraer, contratos: x.contratos,
     otroContrato: x.personas.filter((p) => p.otroContrato).length, situacion: x.personas.filter((p) => p.situacion).length,
-    sinCentro: x.personas.filter((p) => (p.accion === 'crear' || p.accion === 'completar') && cCentro !== undefined && sinCasar.has(l.filas[p.fila_n - 1]?.datos[cCentro])).length,
+    sinCentro: x.personas.filter((p) => entra(p) && cCentro !== undefined && sinCasar.has(l.filas[p.fila_n - 1]?.datos[cCentro])).length,
+    conAviso: x.personas.filter((p) => entra(p) && p.mensajes.some((m) => MAL.test(m))).length,
     vacios: Object.fromEntries(resumenDeVacios(l).map((v) => [v.que, v.n])),
   }
-  if (cuenta.crear + cuenta.completar + cuenta.igual + revisar.length + noTraer !== cuenta.personas) throw new FalloDeLote('Las cuentas de la empresa no suman sus trabajadores.')
+  if (cuenta.crear + cuenta.completar + cuenta.igual + pendientes + noTraer !== cuenta.personas) throw new FalloDeLote('Las cuentas de la empresa no suman sus trabajadores.')
 
   let queda: string | null = lote.id
   if (n.crear + n.completar > 0) await base.aplicar(lote.id, x.resumen)

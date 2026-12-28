@@ -79,7 +79,7 @@ select pg_temp.falla('e1', q, 'permission denied') from unnest(array['select pub
   'select to_jsonb(count(*)) from public.lab_cegid_vuelta', format('select public._lab_cegid_listado(%L, %L, %L)', pg_temp.i('ff'), 'deshacer', '{}')]) q;
 select pg_temp.falla('e1', 'select to_jsonb(public.lab_cegid_actualizar())', 'SIN_CONEXION');
 insert into public.account_connector (account_id, connector_id, scope) select a, c.id, 'account' from public.connector c, unnest(array[pg_temp.i('a0'), pg_temp.i('b0')]) a where c.code = 'erp10_laboral';
--- El ajuste que usa el servidor no le sirve a una persona para entrar en otra cuenta.
+-- El ajuste que usa el servidor no le sirve a una persona para entrar en otra cuenta (_lab_listado_cuenta).
 select set_config('lab.cegid_cuenta', pg_temp.i('b0')::text, true);
 select pg_temp.falla('e2', 'select public.lab_cegid_estado()', 'NO_AUTORIZADO');
 select set_config('lab.cegid_cuenta', '', true);
@@ -92,6 +92,8 @@ select pg_temp.servidor('select public._lab_cegid_tomar()') as t \gset
 select set_config('p.turno', :'t'::jsonb ->> 'turno', true) is not null as v \gset
 select pg_temp.igual('la primera', :'t'::jsonb ->> 'codigo', '9001');
 select pg_temp.igual('mientras hay turno, nadie más', pg_temp.servidor('select public._lab_cegid_tomar()')::text, null);
+select pg_temp.igual('y se dice', pg_temp.servidor('select to_jsonb(public._lab_cegid_ocupado())') #>> '{}', 'Se están actualizando todas las empresas con Cegid. Prueba dentro de unos minutos.');
+select pg_temp.falla(null, format('select to_jsonb(public._lab_cegid_latido(%L)::text)', pg_temp.i('ff')), 'TURNO_PERDIDO');
 select pg_temp.falla(null, format('select public._lab_cegid_listado(%L, %L, %L)', pg_temp.i('ff'), 'deshacer', '{}'), 'TURNO_PERDIDO');
 select pg_temp.falla(null, format('select public._lab_cegid_tomar(%L)', pg_temp.i('ff')), 'TURNO_PERDIDO');
 
@@ -111,7 +113,11 @@ select pg_temp.listado('ensayar', jsonb_build_object('lote', :'lote', 'filas', 2
 select pg_temp.igual('se crea una', pg_temp.listado('aplicar', jsonb_build_object('lote', :'lote', 'resumen', :'resumen'::jsonb)) ->> 'creadas', '1');
 select pg_temp.igual('a nombre de quien pulsó', (select aplicado_por::text from public.lab_import_lote where id = :'lote'), pg_temp.i('e1')::text);
 select pg_temp.igual('sin acceso para nadie', (select count(*)::text from public.user_profiles where account_id = pg_temp.i('a0')), '2');
-select pg_temp.guardar('d1', 'hecha', :'lote', '{"personas":2,"crear":1,"revisar":1}', '[{"fila":2,"codigo":2,"que":"sin_contrato","motivo":"Sin contrato."}]');
+-- No haber tenido tiempo no gasta un intento.
+select pg_temp.guardar('d1', 'otra_vez', null, null, null);
+select pg_temp.igual('vuelve a tocarle a la misma', pg_temp.servidor(format('select public._lab_cegid_tomar(%L)', current_setting('p.turno'))) ->> 'codigo', '9001');
+select pg_temp.igual('y es su primer intento', (select intentos::text from public.lab_cegid_empresa where empresa_id = pg_temp.i('d1')), '1');
+select pg_temp.guardar('d1', 'hecha', :'lote', '{"personas":2,"crear":1,"completar":0,"contratos":1,"revisar":1}', '[{"fila":2,"codigo":2,"que":"sin_contrato","motivo":"Sin contrato."}]');
 select pg_temp.igual('el ajuste del servidor no se queda puesto', coalesce(current_setting('lab.cegid_cuenta', true), ''), '');
 
 -- ═══ 4 · Una que falla: tres veces y no más ═══
@@ -140,15 +146,22 @@ select pg_temp.igual('se vuelve a mirar solo esa, y manda lo último dicho', con
 -- Si se dice algo mientras se está leyendo, se vuelve a leer.
 select pg_temp.como('e1', format('select to_jsonb(public.lab_cegid_decidir(%L, 2, false)::text)', pg_temp.i('d1'))) is null as v \gset
 select pg_temp.guardar('d1', 'hecha', :'lote', '{"personas":2,"crear":0,"revisar":0}', '[]');
+select pg_temp.igual('lo que ha entrado se suma, aunque se lea dos veces', (select cuenta ->> 'entran' from public.lab_cegid_empresa where empresa_id = pg_temp.i('d1')), '{"crear": 1, "completar": 0, "contratos": 1}');
 select pg_temp.igual('vuelve a la cola', (select estado from public.lab_cegid_empresa where empresa_id = pg_temp.i('d1')), 'pendiente');
 
 -- ═══ 6 · A quien se borró en Sumied no se le vuelve a crear sin preguntar ═══
 delete from public.employees where account_id = pg_temp.i('a0');
 select pg_temp.igual('se avisa de su código', pg_temp.servidor(format('select public._lab_cegid_tomar(%L)', current_setting('p.turno'))) ->> 'borrados', '[1]');
 select pg_temp.guardar('d1', 'hecha', :'lote', '{"personas":2,"crear":0,"revisar":1}', '[{"fila":1,"codigo":1,"que":"borrada","motivo":"x"}]');
-update public.lab_cegid_empresa set estado = 'pendiente', intentos = 0, lote_id = null where empresa_id = pg_temp.i('d1');
-update public.lab_import_fila set destino_id = null where lote_id = :'lote';
-select pg_temp.igual('y no se olvida', pg_temp.servidor(format('select public._lab_cegid_tomar(%L)', current_setting('p.turno'))) ->> 'borrados', '[1]');
+select pg_temp.como('e1', format('select to_jsonb(public.lab_cegid_decidir(%L, 1, true)::text)', pg_temp.i('d1'))) is null as v \gset
+select pg_temp.igual('diciendo que sí, esta vez se trae', pg_temp.servidor(format('select public._lab_cegid_tomar(%L)', current_setting('p.turno'))) ->> 'borrados', '[]');
+select pg_temp.guardar('d1', 'hecha', :'lote', '{"personas":2,"crear":1,"revisar":0}', '[]');
+update public.lab_cegid_empresa set estado = 'pendiente' where empresa_id = pg_temp.i('d1');
+select pg_temp.igual('si se vuelve a borrar, se vuelve a preguntar', pg_temp.servidor(format('select public._lab_cegid_tomar(%L)', current_setting('p.turno'))) ->> 'borrados', '[1]');
+-- Una lista vacía donde había gente no se da por buena.
+select pg_temp.guardar('d1', 'sin_nadie', null, null, null);
+select pg_temp.igual('Cegid no da a nadie, y antes sí', (select estado || ' ' || (cuenta ->> 'personas') || ' ' || motivo from public.lab_cegid_empresa where empresa_id = pg_temp.i('d1')), 'pendiente 2 Cegid no ha dado ningún trabajador de esta empresa, y antes sí los daba.');
+select pg_temp.servidor(format('select public._lab_cegid_tomar(%L)', current_setting('p.turno'))) is not null as v \gset
 select pg_temp.guardar('d1', 'hecha', :'lote', '{"personas":2,"crear":0,"revisar":0}', '[]');
 
 -- ═══ 7 · La de la mañana no repite lo que alguien deshizo ═══
@@ -163,6 +176,13 @@ select pg_temp.igual('se apaga', pg_temp.como('e1', 'select to_jsonb(public.lab_
 update public.lab_cegid_vuelta set acabada_en = now() where account_id = pg_temp.i('a0');
 select pg_temp.servidor(format('select to_jsonb(public._lab_cegid_pedir(%L, null, false))', pg_temp.i('a0'))) is null as v \gset
 select pg_temp.igual('con el botón, sí se vuelve a las dos', (select string_agg(estado, ',') from public.lab_cegid_empresa where account_id = pg_temp.i('a0')), 'pendiente,pendiente');
+-- Mientras espera a Cegid, el botón la hace seguir; con las claves mal, se acaba y se dice.
+update public.lab_cegid_vuelta set espera_hasta = now() + interval '10 minutes' where account_id = pg_temp.i('a0');
+select pg_temp.igual('en espera no se coge', pg_temp.servidor('select public._lab_cegid_tomar()')::text, null);
+select pg_temp.igual('pulsar no la reinicia', pg_temp.como('e1', 'select to_jsonb(public.lab_cegid_actualizar())')::text, 'false');
+select pg_temp.servidor('select public._lab_cegid_tomar()') ->> 'turno' as turno \gset
+select pg_temp.servidor(format('select to_jsonb(public._lab_cegid_parar(%L, %L)::text)', :'turno', 'Faltan las claves.')) is null as v \gset
+select pg_temp.igual('se acaba, con el motivo', (select string_agg(distinct e.estado || ' ' || e.motivo, ',') || ' ' || bool_and(v.acabada_en is not null) from public.lab_cegid_empresa e join public.lab_cegid_vuelta v using (account_id) where e.account_id = pg_temp.i('a0')), 'fallo Faltan las claves. true');
 select pg_temp.igual('se ha avisado al servidor', (select (count(*) > 0)::text from llamadas), 'true');
 
 rollback;

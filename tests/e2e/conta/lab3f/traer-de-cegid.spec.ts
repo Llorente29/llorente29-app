@@ -103,7 +103,7 @@ test('LAB3f · «Actualizar con Cegid»: un botón, el avance, una cifra que sum
       empresas: paso === 0 ? [] : [
         empresa('1140', 'Empresa Inventada, S.L.', { cuenta: paso === 3 ? { ...cuenta, revisar: 0, noTraer: 1 } : cuenta, traidos: ['l1'] }),
         paso === 1 ? empresa('17', 'Otra Inventada, S.L.', { estado: 'pendiente' }) : empresa('17', 'Otra Inventada, S.L.', { estado: 'fallo', motivo: 'Cegid no contesta.' }), empresa('18', 'Sin Nadie Inventada, S.L.', { estado: 'sin_nadie' })],
-      revisar: paso === 1 || paso === 2 ? [persona] : [],
+      revisar: paso === 1 || paso === 2 ? [persona] : paso === 3 ? [{ ...persona, que: 'no' }] : [],
     }
     // En marcha solo una vez: la lectura siguiente la encuentra acabada.
     if (paso === 1) paso = 2
@@ -121,4 +121,5 @@ test('LAB3f · «Actualizar con Cegid»: un botón, el avance, una cifra que sum
   await expect(page.locator('[data-prueba="cegid-hecho"]')).toContainText('PERSONA INVENTADA SIETE: no se trae', { timeout: 20_000 })
   await expect(page.locator('[data-prueba="cegid-suma"]')).toHaveText('2 están en Sumied + 0 por revisar + 1 que has dicho que no = 3')
   expect(dicho).toEqual([{ p_empresa: persona.empresa, p_codigo: 7, p_traer: false }])
+  await expect(page.locator('[data-prueba="cegid-que-no"] summary')).toContainText('Has dicho que no: 1')
 })

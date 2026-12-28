@@ -13,7 +13,7 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import { useApp } from '@/context/AppContext'
 import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
-import { actualizarConCegid, decidirPersona, leerEstadoCegid, ponerCadaDia, resumenDeVuelta, type EmpresaVuelta, type PersonaPorRevisar } from './actualizar'
+import { actualizarConCegid, decidirPersona, leerEstadoCegid, ponerCadaDia, resumenDeVuelta, type EmpresaVuelta, type EstadoCegid, type PersonaPorRevisar } from './actualizar'
 import { deshacerListado } from './listadoService'
 
 const MILES = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
@@ -33,7 +33,10 @@ const MIRAR_MS = 4000
 
 export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNode }) {
   const leido = useLeerConservando(leerEstadoCegid, 'estado-cegid', 'estado-cegid')
-  const e = leido.datos
+  // Un fallo al mirar no borra lo que se veía: se enseña con su aviso y se vuelve a mirar.
+  const [bueno, setBueno] = useState<EstadoCegid | null>(null)
+  if (leido.datos && leido.datos !== bueno) setBueno(leido.datos)
+  const e = leido.datos ?? bueno
   const mirar = leido.recargar
   const [error, setError] = useState('')
   const [hecho, setHecho] = useState('')
@@ -44,10 +47,11 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
   const enMarcha = r?.enMarcha === true
   useEffect(() => {
     if (!enMarcha) return
-    const t = setInterval(() => { if (document.visibilityState === 'visible') mirar() }, MIRAR_MS)
+    // De una en una: la siguiente espera a que conteste la de antes.
+    const t = setInterval(() => { if (document.visibilityState === 'visible' && !leido.cargando) mirar() }, MIRAR_MS)
     return () => clearInterval(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- «mirar» solo pide otra lectura: vale la primera
-  }, [enMarcha])
+  }, [enMarcha, leido.cargando])
 
   async function actualizar() {
     setError(''); setHecho(''); setHaciendo('pidiendo')
@@ -85,10 +89,15 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
   const vistas = (e?.empresas ?? []).filter((x) => x.estado === 'fallo' || x.estado === 'deshecha' || !!x.cuenta || x.traidos.length > 0)
   const conTraidos = vistas.filter((x) => x.traidos.length > 0)
   const conFallo = e?.empresas.find((x) => x.motivo)?.motivo
+  const motivos = new Set((e?.empresas ?? []).filter((x) => x.estado === 'fallo').map((x) => x.motivo))
+  const porRevisar = (e?.revisar ?? []).filter((p) => p.que !== 'no')
+  const queNo = (e?.revisar ?? []).filter((p) => p.que === 'no')
+  /** Mientras espera a que Cegid conteste, el botón sirve para no esperar más. */
+  const trabajando = enMarcha && !e?.vuelta?.espera_hasta
   const vacios = Object.entries(r?.vacios ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   const boton = e && !e.conexion
     ? <BotonEnlace a={rutaConta(CONTA.rutas.despachoConexionCegid)} variante="principal">Poner las claves de Cegid</BotonEnlace>
-    : <Boton variante="principal" onClick={() => void actualizar()} disabled={!e || enMarcha || haciendo !== ''} data-prueba="cegid-actualizar">{enMarcha ? 'Actualizando…' : 'Actualizar con Cegid'}</Boton>
+    : <Boton variante="principal" onClick={() => void actualizar()} disabled={!e || trabajando || haciendo !== ''} data-prueba="cegid-actualizar">{trabajando ? 'Actualizando…' : 'Actualizar con Cegid'}</Boton>
 
   return (
     <div className="s-pagina lab-traer" data-prueba="laboral-importar">
@@ -107,7 +116,7 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
                 <div className="lab-traer-avance" role="status" data-prueba="cegid-avance">
                   <progress max={r.empresas || 1} value={r.empresas - r.pendientes} aria-label="Empresas miradas" />
                   <span>{e.vuelta.espera_hasta ? `Cegid no contesta. Se sigue solo a las ${aLas(e.vuelta.espera_hasta)}.${conFallo ? ` ${conFallo}` : ''}`
-                    : !e.abre ? 'De 0:00 a 7:00 no se lee Cegid. Sigue solo a las 7:00.'
+                    : !e.abre ? 'De 23:55 a 7:00 no se lee Cegid. Sigue solo a las 7:00.'
                       : `Miradas ${num(r.empresas - r.pendientes)} de ${cuantas(r.empresas, 'empresa', 'empresas')}. Puedes cerrar esta pantalla: sigue solo.`}</span>
                 </div>
               )}
@@ -118,12 +127,13 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
                 </>
               )}
               {!enMarcha && e.vuelta.acabada_en && <p className="lab-traer-gris" data-prueba="cegid-cuando">Actualizado el {cuando(e.vuelta.acabada_en)}{e.vuelta.automatica ? ', solo' : ''}.</p>}
-              {!enMarcha && r.fallos > 0 && <p className="s-aviso-lista" data-tono="duda" data-prueba="cegid-fallos">{cuantas(r.fallos, 'empresa no se ha podido leer', 'empresas no se han podido leer')}. Su motivo, abajo.</p>}
-              {r.otroContrato + r.situacion + r.sinCentro > 0 && (
+              {!enMarcha && r.fallos > 0 && <p className="s-aviso-lista" data-tono="duda" data-prueba="cegid-fallos">{cuantas(r.fallos, 'empresa no se ha podido leer', 'empresas no se han podido leer')}. {motivos.size === 1 ? [...motivos][0] : 'Su motivo, abajo.'}</p>}
+              {r.otroContrato + r.situacion + r.sinCentro + r.conAviso > 0 && (
                 <p className="lab-traer-gris">Para mirar en su ficha: {[
                   r.otroContrato ? `${num(r.otroContrato)} con otro contrato abierto en Sumied, que no se cambia` : '',
                   r.situacion ? `${num(r.situacion)} de alta en un lado y de baja en el otro, que en Sumied no se cambian` : '',
                   r.sinCentro ? `${num(r.sinCentro)} sin centro de trabajo` : '',
+                  r.conAviso ? `${num(r.conAviso)} con el NIF, la afiliación, el IBAN o un contrato mal en Cegid` : '',
                 ].filter(Boolean).join(' · ')}.</p>
               )}
               {vacios.length > 0 && (
@@ -140,14 +150,14 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
           </div>
         )}
 
-        {e && e.revisar.length > 0 && (
+        {e && porRevisar.length > 0 && (
           <div data-prueba="cegid-revisar">
-            <Tarjeta titulo={`Por revisar: ${num(e.revisar.length)}`} apoyo="Di si se traen o no. Se recuerda y no se vuelve a preguntar.">
+            <Tarjeta titulo={`Por revisar: ${num(porRevisar.length)}`} apoyo="Di si se traen o no. Se recuerda y no se vuelve a preguntar.">
               <div className="lab-traer-rollo">
                 <table className="s-tabla">
                   <thead><tr><th scope="col">Trabajador</th><th scope="col">Por qué</th><th scope="col">¿Se trae?</th></tr></thead>
                   <tbody>
-                    {e.revisar.map((p) => (
+                    {porRevisar.map((p) => (
                       <tr key={`${p.empresa}·${p.codigo}`} data-prueba="cegid-persona">
                         <td><b>{p.nombre ?? `Código ${p.codigo}`}</b><small className="lab-traer-gris lab-traer-linea">{nombreDe(p.empresa)} · código {p.codigo}{p.alta ? ` · alta ${dia(p.alta)}` : ''}{p.baja ? ` · baja ${dia(p.baja)}` : ''}</small></td>
                         <td>{p.motivo}</td>
@@ -164,6 +174,16 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
               </div>
             </Tarjeta>
           </div>
+        )}
+
+        {queNo.length > 0 && (
+          <details className="lab-traer-paquete" data-prueba="cegid-que-no">
+            <summary><b>Has dicho que no: {num(queNo.length)}</b><small>Si alguno era un error, tráelo.</small></summary>
+            <ul className="lab-traer-faltas">{queNo.map((p) => (
+              <li key={`${p.empresa}·${p.codigo}`}><span>{p.nombre ?? `Código ${p.codigo}`} <small className="lab-traer-gris">· {nombreDe(p.empresa)}</small></span>
+                {p.dicho && enMarcha ? <span className="lab-traer-gris">Guardado</span> : <Boton onClick={() => void decidir(p, true)} disabled={haciendo !== ''} aria-label={`Traer a ${p.nombre ?? p.codigo}`} data-prueba="cegid-al-final-si">Traer</Boton>}</li>
+            ))}</ul>
+          </details>
         )}
 
         {e && r && vistas.length > 0 && (

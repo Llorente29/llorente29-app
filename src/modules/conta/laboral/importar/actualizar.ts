@@ -4,7 +4,7 @@
 // (conta-laboral-actualizar); aquí solo se pide, se mira cómo va y se dice sí o no a quien queda por revisar.
 
 import { supabase } from '@/lib/supabase'
-import type { CuentaEmpresa } from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
+import type { CuentaEmpresa, PorRevisar } from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
 import { mensajeDeListado } from './listadoService'
 
 export interface EmpresaVuelta {
@@ -17,15 +17,16 @@ export interface EmpresaVuelta {
   /** Sus lotes ya traídos, del más nuevo al más antiguo: así se deshacen. */
   traidos: string[]
 }
-export interface PersonaPorRevisar { empresa: string; codigo: number; que: 'duda' | 'sin_contrato' | 'por_aclarar' | 'borrada' | 'apartada'; motivo: string | null; nombre: string | null; alta: string | null; baja: string | null
+export interface PersonaPorRevisar { empresa: string; codigo: number; que: PorRevisar['que']; motivo: string | null; nombre: string | null; alta: string | null; baja: string | null
   /** Ya se ha dicho si se trae o no, y falta que el servidor lo ponga. */
   dicho: boolean }
 export interface EstadoCegid {
   conexion: boolean
-  /** false de 0:00 a 7:00: a esas horas no se lee Cegid. */
+  /** false de 23:55 a 7:00: a esas horas no se lee Cegid. */
   abre: boolean
   vuelta: { pedida_en: string; acabada_en: string | null; automatica: boolean; cada_dia: boolean; espera_hasta: string | null } | null
   empresas: EmpresaVuelta[]
+  /** Quien espera un sí o un no, y ('no') a quien se ha dicho que no. */
   revisar: PersonaPorRevisar[]
 }
 
@@ -50,7 +51,7 @@ export interface ResumenVuelta {
   deAlta: number; deBaja: number
   /** Lo que ha entrado en esta vuelta. */
   nuevas: number; completadas: number; contratos: number
-  otroContrato: number; situacion: number; sinCentro: number
+  otroContrato: number; situacion: number; sinCentro: number; conAviso: number
   /** empresas = conGente + sinNadie + fallos + pendientes + deshechas. */
   empresas: number; conGente: number; sinNadie: number; fallos: number; pendientes: number; deshechas: number
   /** Qué trae Cegid vacío o a cero, y a cuántas personas. */
@@ -60,7 +61,7 @@ export interface ResumenVuelta {
 
 export function resumenDeVuelta(e: EstadoCegid): ResumenVuelta {
   const r: ResumenVuelta = {
-    personas: 0, enSumied: 0, revisar: 0, noTraer: 0, deAlta: 0, deBaja: 0, nuevas: 0, completadas: 0, contratos: 0, otroContrato: 0, situacion: 0, sinCentro: 0,
+    personas: 0, enSumied: 0, revisar: 0, noTraer: 0, deAlta: 0, deBaja: 0, nuevas: 0, completadas: 0, contratos: 0, otroContrato: 0, situacion: 0, sinCentro: 0, conAviso: 0,
     empresas: e.empresas.length, conGente: 0, sinNadie: 0, fallos: 0, pendientes: 0, deshechas: 0, vacios: {}, enMarcha: !!e.vuelta && !e.vuelta.acabada_en,
   }
   const desde = e.vuelta ? Date.parse(e.vuelta.pedida_en) : 0
@@ -74,9 +75,12 @@ export function resumenDeVuelta(e: EstadoCegid): ResumenVuelta {
     // Una que falla o espera su turno conserva lo de la última vez; de una deshecha ya no hay nadie.
     if (!c || x.estado === 'deshecha') continue
     r.personas += c.personas; r.enSumied += c.crear + c.completar + c.igual; r.revisar += c.revisar; r.noTraer += c.noTraer
-    r.deAlta += c.deAlta; r.deBaja += c.deBaja; r.otroContrato += c.otroContrato; r.situacion += c.situacion; r.sinCentro += c.sinCentro
+    r.deAlta += c.deAlta; r.deBaja += c.deBaja; r.otroContrato += c.otroContrato; r.situacion += c.situacion; r.sinCentro += c.sinCentro; r.conAviso += c.conAviso ?? 0
     for (const [que, n] of Object.entries(c.vacios)) r.vacios[que] = (r.vacios[que] ?? 0) + n
-    if (x.hecha_en && Date.parse(x.hecha_en) >= desde) { r.nuevas += c.crear; r.completadas += c.completar; r.contratos += c.contratos }
+    if (x.hecha_en && Date.parse(x.hecha_en) >= desde) {
+      const n = c.entran ?? c
+      r.nuevas += n.crear; r.completadas += n.completar; r.contratos += n.contratos
+    }
   }
   return r
 }

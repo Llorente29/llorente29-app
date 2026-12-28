@@ -286,7 +286,7 @@ describe('LAB3f · en la pantalla', () => {
     const dicho = { traer: new Set([5]), noTraer: new Set([4]), borrados: new Set([6]) }
     const r = await actualizarEmpresa(b.base, { id: 'e', codigo: '1140', nombre: 'Empresa Inventada' }, l, dicho)
     expect(r).toMatchObject({ estado: 'hecha', lote: 'L', cuenta: { personas: 6, crear: 2, completar: 0, igual: 0, revisar: 3, noTraer: 1, contratos: 1 } })
-    expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[2, 'sin_contrato'], [3, 'por_aclarar'], [6, 'borrada']])
+    expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[2, 'sin_contrato'], [3, 'por_aclarar'], [4, 'no'], [6, 'borrada']])
     expect(JSON.stringify(r), 'lo que se guarda no nombra a nadie').not.toMatch(/PERSONA|INVENTADA|00000000T/)
     expect(b.hecho).toEqual(['aplicar'])
     // La vez siguiente, todos los que entraron están igual: no se trae nada y lo leído se queda solo porque hay a quien mirar.
@@ -297,6 +297,24 @@ describe('LAB3f · en la pantalla', () => {
     const nadie = baseDoble('igual')
     expect(await actualizarEmpresa(nadie.base, { id: 'e', codigo: '1140', nombre: 'x' }, { ...l, filas: l.filas.slice(0, 1) }, { traer: new Set(), noTraer: new Set(), borrados: new Set() })).toMatchObject({ lote: null, revisar: [] })
     expect(nadie.hecho, 'sin nada que traer ni que mirar, lo leído se borra').toEqual(['deshacer'])
+  })
+
+  it('quien se llama igual que alguien de Sumied se pregunta por eso, aunque no tenga contrato; y un sí viejo no revive a quien se borró', async () => {
+    const sin = { detalleContrataciones: [], codigoContrato: 0, numeroAfiliacion: '' }
+    const t = await leer(doble([ficha(1, sin), ficha(2)]), { conBajas: true })
+    const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
+    const b = baseDoble()
+    const huellas: string[] = []
+    const base: BaseQueTrae = {
+      ...b.base, abrir: async (n, h, ...x) => { huellas.push(h); return b.base.abrir(n, h, ...x) },
+      filas: async (lote, hoja) => (await b.base.filas(lote, hoja)).map((f) => (f.id === 'trabajadores1' && f.accion === 'crear' ? { ...f, accion: 'duda' as const, mensajes: ['Hay una ficha con el mismo nombre y sin código de Cegid. Si es la misma persona, ponle el NIF y vuelve a ensayar; si no, elige crearla.'] } : f)),
+    }
+    const dicho = { traer: new Set([2]), noTraer: new Set<number>(), borrados: new Set([2]) }
+    const r = await actualizarEmpresa(base, { id: 'e', codigo: '1140', nombre: 'x' }, l, dicho)
+    expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[1, 'mismo_nombre'], [2, 'borrada']])
+    expect(r.cuenta).toMatchObject({ personas: 2, revisar: 2, crear: 0 })
+    await actualizarEmpresa(base, { id: 'e', codigo: '1140', nombre: 'x' }, l, dicho)
+    expect(huellas[0], 'cada lectura va en su lote').not.toBe(huellas[1])
   })
 
   it('una empresa sin nadie no guarda nada, y sin la ficha de la empresa no se trae a nadie', async () => {

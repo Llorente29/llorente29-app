@@ -99,6 +99,12 @@ Deno.serve(async (req) => {
     nombre = (c as { legal_name?: string; trade_name?: string } | null)?.legal_name || (c as { trade_name?: string } | null)?.trade_name || null;
   }
 
+  if (traer) {
+    // Con varias lecturas a la vez, Cegid falla: si ya hay otra, se dice.
+    const { data: ocupado } = await srv.rpc("_lab_cegid_ocupado");
+    if (typeof ocupado === "string") return json({ error: ocupado }, 409);
+  }
+
   const api = new ClienteDiezNom({
     claves: { client_id: sec.client_id, client_secret: sec.client_secret, username: sec.username, password: sec.password },
     codigoEmpresa: codigo,
