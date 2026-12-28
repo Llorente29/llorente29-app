@@ -206,9 +206,10 @@ verify_jwt = false
 verify_jwt = true
 
 # (27/12) conta-erp10-laboral · LCN1. «Probar» la conexión con el laboral de Cegid (API DiezNOM), solo lectura; con la
-# sesión de quien pulsa (administrador del despacho). Nada la llama sola.
+# sesión de quien pulsa (administrador del despacho), que la función comprueba. (28/12) «campos» entra sin sesión, con
+# x-cron-secret, y solo devuelve cuentas de campos rellenos. Nada la llama sola.
 [functions.conta-erp10-laboral]
-verify_jwt = true
+verify_jwt = false
 
 # (27/12) conta-nomina-calcular · NOM2c. Calcula en borrador las nóminas de una empresa en un mes, de prueba; con la sesión de quien
 # pulsa (Laboral, modificar, en esa empresa). Nada la llama sola.

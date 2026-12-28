@@ -1,22 +1,25 @@
 // supabase/functions/conta-erp10-laboral/index.ts
 //
 // LCN1 · LA CONEXIÓN CON EL LABORAL DE CEGID (API DiezNOM, _shared/erp10Laboral.ts), SOLO LEYENDO. Las llamadas salen
-// solo de aquí (el servidor): las claves nunca llegan al navegador. Una sola acción:
+// solo de aquí (el servidor): las claves nunca llegan al navegador. Dos acciones:
 //   · { despacho, empresa, accion: 'probar' }: «empresa» es la fila del despacho (conta_despacho_empresa.id); su código
 //     de ERP10 sale de la base, nunca del navegador. Entra UNA vez con las claves de «ERP10 del despacho · laboral», pide
 //     la lista corta de trabajadores y dice cuántos son. No guarda nada de lo leído, tampoco en el registro. Si la ENTRADA falla, apunta lo que
 //     contestó Cegid, sin claves.
+//   · { despacho, empresa, accion: 'campos' }: para saber qué da la conexión sin que nadie pulse. Solo con la cabecera
+//     x-cron-secret (CRON_SECRET). Lee hasta 10 trabajadores, su última nómina y un PDF, y devuelve SOLO nombres de campo
+//     y en cuántas filas vienen rellenos: ningún valor, nada se guarda.
 // Nada la llama sola: ni cron ni otra función. Sin claves guardadas no sale nada hacia Cegid.
 // Solo el administrador del despacho. En una cuenta de demostración, no se entra (puerta.ts).
 // Contesta 200 con el resultado o { error } en palabras (regla 8): 401 sin sesión, 403 sin permiso, 404 sin conexión,
 // 409 si faltan las claves, el código o es la demo, 502 si Cegid falla.
 //
-// verify_jwt = true (config.toml).
+// verify_jwt = false (config.toml) por «campos», que entra sin sesión; «probar» sigue exigiéndola aquí dentro.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
-import { ClienteDiezNom, codigoDiezNom, FalloDiezNom, fraseProbadoLaboral } from "../_shared/erp10Laboral.ts";
+import { ClienteDiezNom, codigoDiezNom, FalloDiezNom, fraseProbadoLaboral, inventarioLaboral } from "../_shared/erp10Laboral.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -31,19 +34,29 @@ type Fila = Record<string, unknown>;
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
-  const sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
-  const { data: u } = await sb.auth.getUser();
-  if (!u?.user) return json({ error: "no autenticado" }, 401);
-
   let b: Fila = {};
   try { b = await req.json(); } catch { /* vacío */ }
   const despacho = typeof b.despacho === "string" && UUID.test(b.despacho) ? b.despacho : "";
   const empresa = typeof b.empresa === "string" && UUID.test(b.empresa) ? b.empresa : "";
-  if (!despacho || !empresa || b.accion !== "probar") return json({ error: "faltan despacho, empresa o accion (probar)" }, 400);
+  const campos = b.accion === "campos";
+
+  // «campos» entra con el secreto de los crons; «probar», con la sesión del administrador del despacho.
+  let sb: ReturnType<typeof createClient> | null = null;
+  if (campos) {
+    const esperado = Deno.env.get("CRON_SECRET") ?? "";
+    if (!esperado || (req.headers.get("x-cron-secret") ?? "") !== esperado) return json({ error: "no autorizado" }, 401);
+  } else {
+    sb = createClient(SUPABASE_URL, ANON, { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } }, auth: { persistSession: false } });
+    const { data: u } = await sb.auth.getUser();
+    if (!u?.user) return json({ error: "no autenticado" }, 401);
+  }
+  if (!despacho || !empresa || (b.accion !== "probar" && !campos)) return json({ error: "faltan despacho, empresa o accion (probar)" }, 400);
 
   // El despacho, con los permisos de quien llama; y solo su administrador.
-  const { data: admin } = await sb.rpc("current_user_es_admin_de", { p_account: despacho });
-  if (admin !== true) return json({ error: "Solo el administrador del despacho prueba la conexión con el laboral." }, 403);
+  if (sb) {
+    const { data: admin } = await sb.rpc("current_user_es_admin_de", { p_account: despacho });
+    if (admin !== true) return json({ error: "Solo el administrador del despacho prueba la conexión con el laboral." }, 403);
+  }
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   const { data: es } = await srv.from("accounts").select("id").eq("id", despacho).not("tax_advisor_since", "is", null).is("deleted_at", null).maybeSingle();
   if (!es) return json({ error: "Esa cuenta no es un despacho." }, 403);
@@ -81,6 +94,7 @@ Deno.serve(async (req) => {
     fetch: (url, init) => fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(20_000) }),
   });
   try {
+    if (campos) return json({ ok: true, inventario: await inventarioLaboral(api, codigo, new Date()) });
     const p = await api.probar();
     return json({ ok: true, frase: fraseProbadoLaboral(codigo, nombre, p.trabajadores) });
   } catch (x) {

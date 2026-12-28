@@ -33,6 +33,7 @@ const LECTURAS: readonly RegExp[] = [
   `/api/Payroll/getListadoNominas/${N}/${N}/${N}`,
   `/api/Payroll/getNomina/${N}/${N}/${N}/${N}/${N}`,
   `/api/Payroll/getPDFNomina/${N}/${N}/${N}/${N}/${N}`,
+  '/api/TimeRegistration/getListadoRegistrosHorarios',
 ].map((r) => new RegExp(`^${r}$`))
 
 export const rutaEmpleadosLite = (empresa: number) => `/api/Employees/getEmpleadosLITE?empresa=${empresa}`
@@ -51,6 +52,9 @@ export class ClienteDiezNom {
   /** Lo que contestó Cegid a una entrada fallida, para el registro del servidor: sin claves. */
   entradaFallida: string | null = null
   constructor(private readonly o: { claves: ClavesDiezErp; codigoEmpresa: number; base?: string; fetch: Fetch }) {}
+
+  /** Ya ha entrado. */
+  get dentro(): boolean { return this.token !== null }
 
   static puede(metodo: string, ruta: string): boolean {
     const camino = ruta.split('?')[0]
@@ -124,6 +128,127 @@ export class ClienteDiezNom {
     if (typeof j.resultadosTotales === 'number' && Number.isFinite(j.resultadosTotales)) return { trabajadores: j.resultadosTotales }
     if (Array.isArray(j.datos)) return { trabajadores: j.datos.flat(2).filter(Boolean).length }
     throw new FalloDiezNom('Cegid ha contestado, pero no con una lista de trabajadores.', r.status)
+  }
+}
+
+/* ── «Campos»: qué viene relleno de verdad ─────────────────────────────────────────────────────────────────────── */
+
+/** Cuántas filas hay y en cuántas trae valor cada campo. Solo nombres de campo y cuentas: ningún valor sale de aquí. */
+export interface Recuento { filas: number; campos: Record<string, number> }
+
+// Un número o un sí/no cuentan como «viene», valgan lo que valgan: si el 0 o el false no contaran, con una sola fila la
+// cuenta sería el propio dato.
+const relleno = (v: unknown): boolean =>
+  v !== null && v !== undefined && (typeof v !== 'string' || v.trim() !== '') && (!Array.isArray(v) || v.length > 0)
+
+const filasDe = (v: unknown): Fila[] =>
+  (Array.isArray(v) ? v.flat(3) : [v]).filter((f): f is Fila => !!f && typeof f === 'object' && !Array.isArray(f))
+
+export function recuento(filas: Fila[]): Recuento {
+  const campos: Record<string, number> = {}
+  for (const f of filas) {
+    for (const [k, v] of Object.entries(f)) {
+      // Una clave que no parece un nombre de campo (podría ser un dato) no se cuenta.
+      if (!/^\p{L}[\p{L}0-9_]{0,59}$/u.test(k) || /\d{4}/.test(k)) continue
+      campos[k] = (campos[k] ?? 0) + (relleno(v) ? 1 : 0)
+    }
+  }
+  return { filas: filas.length, campos }
+}
+
+/** La lista de una respuesta paginada («datos») o la respuesta misma si ya es una lista. */
+const listaDe = (r: Respuesta): Fila[] => {
+  if (r.status === 204) return []
+  const j = r.json
+  if (Array.isArray(j)) return filasDe(j)
+  // Con «datos» en el sobre, solo «datos» (null = vacía). Cualquier otra cosa no es una lista.
+  if (j && typeof j === 'object' && 'datos' in j) return filasDe((j as Fila).datos ?? [])
+  throw new FalloDiezNom('Cegid ha contestado, pero no con una lista.', r.status)
+}
+
+export interface Inventario {
+  trabajadores: number
+  ficha: Recuento
+  contratos: Recuento
+  conceptosDelContrato: Recuento
+  pagasExtra: Recuento
+  nominas: { mes: string | null; lista: Recuento; detalle: Recuento; conceptos: Recuento }
+  pdf: { estado: number; bytes: number; esPdf: boolean } | null
+  registroHorario: Recuento
+  /** Lecturas que no han salido bien, con el mensaje de Sumied (sin texto de Cegid). */
+  fallos: string[]
+}
+
+/** Lee a lo sumo `tope` trabajadores de la empresa, su última nómina y un PDF, y solo CUENTA lo que viene relleno. */
+export async function inventarioLaboral(api: ClienteDiezNom, empresa: number, hoy: Date, tope = 10): Promise<Inventario> {
+  const fallos: string[] = []
+  const leer = async (que: string, ruta: string): Promise<Respuesta | null> => {
+    try { return await api.get(ruta) } catch (x) {
+      // Sin entrada no hay nada que contar.
+      if (!api.dentro) throw x
+      fallos.push(`${que}: ${x instanceof FalloDiezNom ? x.message : 'Cegid no ha contestado.'}`)
+      return null
+    }
+  }
+  // Una lectura que no trae lista se apunta y se sigue.
+  const contar = (que: string, r: Respuesta): Fila[] => {
+    try { return listaDe(r) } catch (x) { fallos.push(`${que}: ${(x as Error).message}`); return [] }
+  }
+  const lite = await api.get(rutaEmpleadosLite(empresa))
+  const codigos = [...new Set(listaDe(lite).map((f) => codigoDiezNom(f.codigo)).filter((c): c is number => c !== null))]
+  const total = (lite.json as Fila | null)?.resultadosTotales
+
+  const fichas: Fila[] = []
+  for (const c of codigos.slice(0, tope)) {
+    const r = await leer('ficha', `/api/Employees/getEmpleado?empresa=${empresa}&codigoTrabajador=${c}`)
+    if (r && r.status !== 204) fichas.push(...filasDe(r.json))
+  }
+  const contratos = fichas.flatMap((f) => filasDe(f.detalleContrataciones ?? []))
+
+  // La última nómina: de este mes hacia atrás, hasta cuatro meses.
+  let mes: { anio: number; mes: number } | null = null
+  let lista: Fila[] = []
+  for (let i = 0; i < 4 && !lista.length; i++) {
+    const d = new Date(Date.UTC(hoy.getUTCFullYear(), hoy.getUTCMonth() - i, 1))
+    const m = { anio: d.getUTCFullYear(), mes: d.getUTCMonth() + 1 }
+    const r = await leer('nóminas', `/api/Payroll/getListadoNominas/${empresa}/${m.anio}/${m.mes}`)
+    if (r) lista = lista.concat(contar('nóminas', r))
+    if (lista.length) mes = m
+  }
+  let detalle: Fila[] = []
+  let pdf: Inventario['pdf'] = null
+  const una = lista[0]
+  const t = codigoDiezNom(una?.codigoTrabajador)
+  const k = codigoDiezNom(una?.codigoContratacionTrabajador)
+  if (mes && t !== null && k !== null) {
+    const n = await leer('nómina', `/api/Payroll/getNomina/${empresa}/${mes.anio}/${mes.mes}/${t}/${k}`)
+    if (n && n.status !== 204) detalle = filasDe(n.json)
+    const p = await leer('PDF', `/api/Payroll/getPDFNomina/${mes.anio}/${mes.mes}/${t}/${empresa}/${k}`)
+    if (p) {
+      const texto = typeof p.json === 'string' ? p.json : p.json ? JSON.stringify(p.json) : ''
+      // El PDF llega tal cual o en base64 («JVBER» es «%PDF»). No se guarda.
+      pdf = { estado: p.status, bytes: texto.length, esPdf: /%PDF|JVBER/.test(texto.slice(0, 200)) }
+    }
+  }
+  const horas = await leer('registro horario', `/api/TimeRegistration/getListadoRegistrosHorarios?codigoEmpresa=${empresa}`)
+
+  const horasLeidas = horas ? contar('registro horario', horas) : []
+
+  return {
+    trabajadores: typeof total === 'number' && Number.isFinite(total) ? total : codigos.length,
+    ficha: recuento(fichas),
+    contratos: recuento(contratos),
+    conceptosDelContrato: recuento(contratos.flatMap((c) => filasDe(c.detalleConceptosSalariales ?? []))),
+    pagasExtra: recuento(contratos.flatMap((c) => filasDe(c.detallePagasExtraordinarias ?? []))),
+    nominas: {
+      mes: mes ? `${mes.anio}-${String(mes.mes).padStart(2, '0')}` : null,
+      lista: recuento(lista),
+      detalle: recuento(detalle),
+      conceptos: recuento(detalle.flatMap((n) => filasDe(n.detalleConceptosNominas ?? []))),
+    },
+    pdf,
+    registroHorario: recuento(horasLeidas),
+    fallos,
   }
 }
 
