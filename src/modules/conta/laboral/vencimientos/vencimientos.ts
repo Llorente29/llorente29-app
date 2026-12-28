@@ -4,7 +4,6 @@
 // Las filas las calcula la base (lab_vencimientos).
 
 import type { ListaExcel } from '@/modules/conta/crm/listas/excel'
-import type { Parte } from '@/modules/conta/laboral/piezas/piezas'
 import { fechaLarga } from '@/modules/conta/lib/formato'
 
 export type Clase = 'terminado' | 'fin_contrato' | 'duracion_maxima' | 'encadenado' | 'prueba' | 'alta_incompleta'
@@ -91,18 +90,20 @@ export const personas = (filas: readonly Vencimiento[]): number => new Set(filas
 export type ClaseVista = Clase | 'avisar'
 export const claseVista = (v: Vencimiento, hoy: string): ClaseVista => (v.clase === 'fin_contrato' && v.limite && v.limite >= hoy ? 'avisar' : v.clase)
 
-const PARTES: readonly { id: ClaseVista; texto: string; tono: Parte['tono'] }[] = [
-  { id: 'terminado', texto: 'Terminó y sigue de alta', tono: 'falta' },
-  { id: 'avisar', texto: 'Último día para avisar', tono: 'sol' },
-  { id: 'fin_contrato', texto: 'Fin de contrato', tono: 'ok' },
-  { id: 'prueba', texto: 'Fin de la prueba', tono: 'azul' },
-  { id: 'duracion_maxima', texto: 'Duración máxima', tono: 'gris' },
-  { id: 'encadenado', texto: 'Encadenados', tono: 'gris' },
-  { id: 'alta_incompleta', texto: 'Faltan datos del alta', tono: 'gris' },
+export interface Parte { id: ClaseVista; texto: string; cantidad: number }
+
+const PARTES: readonly Omit<Parte, 'cantidad'>[] = [
+  { id: 'terminado', texto: 'Terminó y sigue de alta' },
+  { id: 'avisar', texto: 'Último día para avisar' },
+  { id: 'fin_contrato', texto: 'Fin de contrato' },
+  { id: 'prueba', texto: 'Fin de la prueba' },
+  { id: 'duracion_maxima', texto: 'Duración máxima' },
+  { id: 'encadenado', texto: 'Encadenados' },
+  { id: 'alta_incompleta', texto: 'Faltan datos del alta' },
 ]
 export const textoDeClase = (c: ClaseVista): string => PARTES.find((p) => p.id === c)?.texto ?? c
 
-/** La barra partida: cada fila cuenta una vez, así que las partes suman la cifra grande. */
+/** El desglose: cada fila cuenta una vez, así que las partes suman el total. */
 export const partes = (filas: readonly Vencimiento[], hoy: string): Parte[] =>
   PARTES.map((p) => ({ ...p, cantidad: filas.filter((f) => claseVista(f, hoy) === p.id).length })).filter((p) => p.cantidad > 0)
 

@@ -127,8 +127,6 @@ img.m-ficha { object-fit: contain; background: #fff; }
 
 /* Lo que la pantalla repetía de su sitio (las pestañas de Renta, en renta.css). */
 .m-marco[data-exacta] :is(.s-migas, .s-impuestos-migas) { display: none; }
-/* Las pestañas de Laboral son del marco de antes: aquí ya están las vecinas y el panel. */
-.m-marco .cx .lab-pestanas { display: none; }
 
 /* Nexo al lado: el botón junto a la empresa y su columna a la derecha de la pantalla. */
 .m-marco .m-nexo { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--c360-borde); border-radius: 12px; font-weight: 600; color: var(--c360-marca); }

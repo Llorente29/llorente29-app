@@ -29,8 +29,6 @@ import VolcadoTarjeta from './VolcadoTarjeta'
 import TraerListadoCegid from './TraerListadoCegid'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
-import { Plegado } from '../piezas/Piezas'
-import { pestanasLaboral } from '../piezas/pestanas'
 
 const ESTADO: Record<ComparacionHoja['estado'], { texto: string; tono: 'seguro' | 'duda' | 'falta' | 'neutro' }> = {
   igual: { texto: 'Como se esperaba', tono: 'seguro' },
@@ -107,7 +105,8 @@ export default function ImportarHistorialPage() {
   }
 
   const paquete = (
-    <Plegado titulo="El paquete de nueve hojas" resumen="Cargar el historial de personal entero, leer sus cabeceras y ver los lotes ya leídos" prueba="traer-modo-paquete">
+    <details className="lab-traer-paquete" data-prueba="traer-modo-paquete">
+      <summary><b>El paquete de nueve hojas</b><small>Cargar el historial de personal entero, leer sus cabeceras y ver los lotes ya leídos</small></summary>
       <div className="s-pagina">
       <Tarjeta titulo="Importar el historial de personal"
         apoyo="Del paquete de Cegid (lab_paquete_personal.xlsx), en dos pasos. Primero se leen solo las cabeceras de cada hoja, para comprobar que el fichero es el que se espera. Después, si lo es, se cargan sus filas en Sumied tal cual, para pasarlas a las fichas. El fichero se lee en este navegador y no se guarda; las filas, con sus datos personales, solo las ve el administrador de la cuenta." />
@@ -177,8 +176,8 @@ export default function ImportarHistorialPage() {
         )}
       </Tarjeta>
       </div>
-    </Plegado>
+    </details>
   )
 
-  return <TraerListadoCegid pestanas={pestanasLaboral(asesoria)} asesoria={asesoria} otroOrigen={paquete} />
+  return <TraerListadoCegid asesoria={asesoria} otroOrigen={paquete} />
 }
