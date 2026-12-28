@@ -19,6 +19,7 @@ select clave, valor from (
   select 3, 'funciones del 111 y del 190 con las nóminas en su sitio, de 2', (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.proname in ('conta_impuesto_retenciones_diario', 'conta_impuesto_190_calcular') and p.prosrc like '%o8phjc%')::text
   union all
+  -- quieta: tres asientos validados, por su id
   select 4, 'las tres nóminas traídas de ERP10 · apuntes · debe', count(l.id) || ' · ' || coalesce(sum(l.debit), 0)
     from public.journal_line l where l.entry_id in ('6f8f665c-74c2-4f30-8686-2d66357b2bc3', 'f10acd34-727e-46a6-adbd-6bfb4ce6a9f4', 'd9c1c5ef-6ad7-406b-839f-706336ad9075')
 ) z order by o, clave;
