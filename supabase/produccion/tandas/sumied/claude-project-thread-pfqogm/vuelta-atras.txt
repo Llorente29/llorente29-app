@@ -1,0 +1,3 @@
+# CHG1 · la vuelta atrás: fuera los grupos y la gente que puso (el que ya tenga mensajes se archiva).
+cuenta: scripts/conta/produccion/cuentas/chg1-grupos-del-equipo.sql
+supabase/vuelta-atras/20261228T1950_pfqogm_chg1_grupos_del_equipo.down.sql
