@@ -7,7 +7,8 @@
 //     `armarLaRevision` dentro de la página.
 //   · leerElLote(db, banco, …): las lecturas de la página con el cliente inyectado (leer.ts), en el mismo orden y con las mismas
 //     reglas de cuándo se lee cada una. Solo lee: nunca apunta el mes (apuntarMesF3 / conta-f3-apuntar escribe) ni emite.
-//   · armarYLoteDelMes(…): leer + armar + loteAEmitir + paraPedir. Lo que pide la base al emitir (conta_qbo_emision_pedir).
+//   · loteDelMes(…): armar + loteAEmitir + paraPedir. Lo que pide la base al emitir (conta_qbo_emision_pedir). La vuelta que emite sola aparta
+//     antes lo que aún puede devolver el banco (solo/espera.ts).
 // Lo prueba tests/unit/modules/conta/r22/loteQbo.test.ts. Contra diciembre de QBO (solo lectura, 19/12): 277 cobros, 22.122,28 €, los mismos que conta_gc_cobro_factura.
 // QF2b · Las tres diferencias con la pantalla, resueltas a la vista (no escondidas):
 //   1. Un fallo del banco: la pantalla lo muestra como error de página (y arma con [] mientras carga); aquí queda en `bancoFallo` y quien llama (el parte) lo cuenta como «no fiable».
@@ -135,14 +136,4 @@ export function loteDelMes(l: LeidoDelLote, o: { empresa: string; mes: string },
   if (!x) return null
   const lote = loteAEmitir(x.revision.facturas, x.revision.noCuadran)
   return { ...x, lote, paraPedir: paraPedir(lote.facturas, x.revision.facturas, cuentas521) }
-}
-
-/** Leer y armar el lote del mes de una empresa, como lo hace la pantalla. Solo lee. */
-export async function armarYLoteDelMes(db: Db, leerBanco: LeerBanco, o: OpcionesDeLectura, cuentas521: ReadonlyMap<number, string> = new Map()): Promise<LoteDelMes> {
-  const l = await leerElLote(db, leerBanco, o)
-  // Para EMITIR no se arma con un banco que no se ha podido leer (la pantalla sí, con []; el servidor no).
-  if (l.bancoFallo) throw new Error(`No se ha podido leer el banco del mes: ${l.bancoFallo}`)
-  const x = loteDelMes(l, o, cuentas521)
-  if (!x) throw new Error('Falta algo por leer para armar el lote del mes.')
-  return x
 }
