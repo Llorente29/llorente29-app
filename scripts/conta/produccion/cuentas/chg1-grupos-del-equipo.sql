@@ -17,7 +17,9 @@ union all select '03 grupos «Cobros»', count(*)::text from g where n = 'cobros
 union all select '04 gente en «Resumen diario»', coalesce((select q from gente where n = 'resumen diario'), 0)::text
 union all select '05 gente en «General»', coalesce((select q from gente where n = 'general'), 0)::text
 union all select '06 gente en «Cobros»', coalesce((select q from gente where n = 'cobros'), 0)::text
-union all select '07 gente que tiene que estar', count(distinct up.user_id)::text from public.user_profiles up, k
+union all select '07 gente que tiene que estar',
+  -- quieta: solo la mueve dar de alta o de baja a alguien del equipo a mano
+  count(distinct up.user_id)::text from public.user_profiles up, k
   where up.account_id = k.cuenta and up.active
     and not exists (select 1 from public.conta_crm_persona b where b.account_id = k.cuenta and b.user_id = up.user_id and b.baja_at is not null)
     and (up.role = 'admin' or exists (select 1 from pe where pe.user_id = up.user_id))
