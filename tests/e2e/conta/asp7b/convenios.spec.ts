@@ -69,7 +69,7 @@ test('ASP7 · convenios: la lista suma, la ficha enseña sueldos y no deja activ
   await expect(page.locator('[data-prueba="conv-activar"]')).toBeDisabled()
   await page.screenshot({ path: `${DIR}/ficha-${info.project.name}.png`, fullPage: true })
   // Nada viene emparejado: se marca la clara, se revisa y se guarda. La dudosa se queda para mirarla.
-  await page.getByRole('button', { name: /Categorías de Cegid sin emparejar/ }).or(page.getByRole('tab', { name: /Categorías de Cegid sin emparejar/ })).click()
+  await page.getByRole('tab', { name: /Categorías de Cegid/ }).click()
   await expect(page.locator('[data-prueba="conv-pareja"]')).toHaveCount(2)
   await expect(page.locator('[data-prueba="conv-parejas-cuenta"]')).toContainText('0 emparejadas y 2 sin emparejar (1 con propuesta clara y 1 que hay que mirar)')
   await page.screenshot({ path: `${DIR}/parejas-${info.project.name}.png`, fullPage: true })

@@ -86,7 +86,11 @@ export default function Emparejar({ filas, destino, enVigor, ocupado, mal, movil
         seleccion={{
           marcadas,
           alMarcar: (id, si) => setMarcadas((m) => { const n = new Set(m); if (si) n.add(id); else n.delete(id); return n }),
-          alMarcarTodas: (si) => setMarcadas(new Set(si ? vistas.filter(sePuedeMarcar).map((f) => f.categoria) : [])),
+          // La casilla de la cabecera no llega a «todas» si alguna no se puede marcar: con las claras ya marcadas, las quita.
+          alMarcarTodas: (si) => {
+            const claras = vistas.filter(sePuedeMarcar).map((f) => f.categoria)
+            setMarcadas((m) => new Set(si && !claras.every((c) => m.has(c)) ? claras : []))
+          },
           bloqueo: (id) => {
             const f = filas.find((x) => x.categoria === id)
             return !f || sePuedeMarcar(f) ? null : f.pareja ? 'ya está emparejada' : 'no tiene una propuesta clara: ábrela y elige'
