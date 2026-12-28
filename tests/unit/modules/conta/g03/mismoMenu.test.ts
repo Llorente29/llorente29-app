@@ -25,7 +25,7 @@ const ANTES = JSON.parse(readFileSync(join(__dirname, 'foto-antes.json'), 'utf8'
 const ASESORIAS = new Set(HOY.filter((e) => e.asesoria).map((e) => e.quien))
 const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => {
   const v = conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))
-  return [c, conVencimientos(conAlta(ASESORIAS.has(quien) ? conLab3a(v) : v))]
+  return [c, conConvenios(conVencimientos(conAlta(ASESORIAS.has(quien) ? conLab3a(v) : v)))]
 }))
 
 /**
@@ -123,6 +123,15 @@ function conLab3a(v: unknown): unknown {
   const ordenes = [...x.ordenes]
   const i = ordenes.findIndex((o) => o.startsWith('ir.laboral.'))
   if (i >= 0) ordenes.splice(i, 0, 'ir.laboral.empresas')
+  return { ...x, menu, ordenes }
+}
+
+/** ASP7 (28/12) · «Convenios», para quien tiene Laboral: detrás de «Portal del empleado», en el menú y en el buscador. */
+function conConvenios(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
+  const menu = x.menu.map((l) => (l.startsWith('laboral: ') ? l.replace(/ portal /, ' portal convenios ') : l))
+  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.portal' ? [o, 'ir.laboral.convenios'] : [o]))
   return { ...x, menu, ordenes }
 }
 

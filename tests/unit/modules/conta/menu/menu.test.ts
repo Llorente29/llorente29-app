@@ -255,6 +255,8 @@ describe('ASP1 · el menú de Laboral', () => {
     const deAntes = ['laboralTodas', 'laboralVencimientos', 'laboralEquipo', 'laboralAlta', 'ausencias', 'nominas', 'formacion', 'centros', 'portal', 'laboralImportar', 'laboralEmpresa',
       // ASP6b
       'nominasVa', 'nominasResumen',
+      // ASP7b
+      'laboralConvenios',
       // ASP6c
       'nominasTrabajador', 'nominasTotal', 'nominasTotalDetalle', 'nominasTotalMedida',
       'ahora', 'fichajesPorRevisar', 'control', 'registro', 'bolsa', 'recordatorios', 'kiosko', 'cuadrante', 'cambios', 'turnosTipo', 'disponibilidad', 'abiertos', 'horasContrato']
