@@ -121,6 +121,7 @@ const HoyMovil = aparte(() => import('@/modules/conta/hoy/HoyMovil'))
 const BandejaPage = aparte(() => import('@/modules/conta/bandeja/BandejaPage'))
 const AbrirFichaCliente = aparte(() => import('@/modules/conta/fichaCliente/AbrirFichaCliente'))
 const ColorPage = aparte(() => import('@/modules/conta/menu/ColorPage').then((m) => ({ default: m.ColorPage })))
+const ResumenDelArea = aparte(() => import('@/modules/conta/inicio/modulos/ResumenDelArea'))
 const InicioCinta = aparte(() => import('@/modules/conta/cinta360/InicioCinta').then((m) => ({ default: m.InicioCinta })))
 const LaboralPage = aparte(() => import('@/modules/conta/laboral/LaboralPage'))
 const LlegaPage = aparte(() => import('@/modules/conta/laboral/LlegaPage'))
@@ -217,6 +218,7 @@ export const contaModule: ModuleDefinition = {
     // (hoy/HoyMovil.tsx, movil/SegunMovil.tsx). Sin ella, el Inicio de siempre del móvil, tal cual.
     { path: CONTA.rutas.inicio, element: <SegunMovil movil={enMarco(<FichasMovil><HoyMovil /></FichasMovil>, '¿Cuánto llevo gastado en luz?')}>{enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')}</SegunMovil> },
     { path: CONTA.rutas.resumenCinta, element: enMarco(<SegunCinta hoy={<CuandoSeSepaLaPiel><Navigate to={rutaConta(CONTA.rutas.inicio)} replace /></CuandoSeSepaLaPiel>} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?') },
+    { path: CONTA.rutas.resumenArea, element: enMarco(<ResumenDelArea />, '') },
     // V02 · Inicio › Documentos: la puerta por la que entra todo (tablero 19).
     { path: CONTA.rutas.puerta, element: enMarco(<PuertaPage />, '¿Ha llegado la factura de la luz?') },
     // Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes.

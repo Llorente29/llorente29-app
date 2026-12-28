@@ -20,6 +20,7 @@ import {
   COLUMNAS, TAMANOS, anadir, veces, cambiarTamano, esEstandar, moverA, moverUno, quePuedesAnadir, quitar,
   type Catalogo, type ConfigInicio, type Tamano,
 } from './configInicio'
+import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 import { useConfigInicio, type ClaveInicio } from './useConfigInicio'
 import './inicio.css'
 
@@ -44,6 +45,8 @@ export interface PropsMarcoInicio<I extends string> {
 export function MarcoInicio<I extends string>({ clave, modulo, catalogo, contenido, frase, acciones, avisos, pie }: PropsMarcoInicio<I>) {
   const { userName } = useCuentaConta()
   const hoy = hoyEnMadrid()
+  // Con el menú nuevo no hay cinta que plegar.
+  const conMenuNuevo = useMenuNuevo()
   const { config, guardar } = useConfigInicio(clave, catalogo)
   // Personalizando: lo que se va cambiando (no se guarda hasta «Guardar mi Inicio»).
   const [borrador, setBorrador] = useState<ConfigInicio<I> | null>(null)
@@ -171,7 +174,7 @@ export function MarcoInicio<I extends string>({ clave, modulo, catalogo, conteni
       <BarraTeclas
         teclas={borrador
           ? [['Clic', 'elegir tarjeta'], ['Alt ↑ ↓', 'mover'], ['Supr', 'quitar'], ['Ctrl ↵', 'guardar'], ['Esc', 'cancelar']]
-          : [['Intro', 'abre'], ['Tab', 'siguiente'], ['Ctrl F1', 'cinta']]}
+          : [['Intro', 'abre'], ['Tab', 'siguiente'], ...(conMenuNuevo ? [] : [['Ctrl F1', 'cinta'] as [string, string]])]}
         derecha={`Inicio de ${modulo} · ${veces(viendo.tarjetas.length, 'tarjeta', 'tarjetas')}${pie ? ` · ${pie}` : ''}`} />
     </div>
   )

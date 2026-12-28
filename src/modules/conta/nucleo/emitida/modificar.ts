@@ -486,20 +486,31 @@ export function conCondiciones(e: { fecha: string; vence?: string | null; formaC
 }
 
 /**
- * Emitir la nueva con las funciones de siempre: la copiada nace de conta_venta_copiar (sus suplidos y el porqué de lo exento),
+ * La nueva se guarda y se emite con las funciones de siempre: la copiada nace de conta_venta_copiar (sus suplidos y el porqué de lo exento),
  * la de en blanco de conta_venta_guardar; las dos se guardan con lo escrito y se emiten con conta_venta_emitir.
  */
-export async function emitirNueva(o: { accountId: string; companyId: string; copiaDe: string | null; borradorId?: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
-  /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
-  leerErp10?: boolean
+export interface DatosNueva { companyId: string; copiaDe: string | null; borradorId?: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
   /** btgor2 · La fecha de operación si no es la de la factura; null o vacía = la de la factura. */
   fechaOperacion?: string | null
   formaCobroId: string | null; retencionId: string | null; suplidos: readonly Suplido[]; porque?: PorqueSinIva | null; antes?: Emitida | null; motivo?: string | null
   /** REQ2 · Con recargo de equivalencia. Una rectificativa lleva el de la que corrige: la base no deja elegirlo. */
   recargo?: boolean
   vence?: string | null; notas?: string | null; localId?: string | null; correo?: string | null; enviarA?: string | null
-  diezMensual: boolean; quien: string | null }): Promise<{ id: string; numero: string; pasos: string[] }> {
-  const pasos: string[] = []
+  quien: string | null
+  /** En cuanto está guardada en borrador: si algo falla después, el siguiente intento sigue con esa y no hace otra. */
+  alGuardarse?: (id: string) => void }
+
+/** Lo que aún no está escrito no se guarda: la línea y el suplido que siguen en blanco. */
+export const sinLasVacias = <T extends { concepto: string }>(l: readonly T[], importe: (x: T) => number): T[] => l.filter((x) => x.concepto.trim() !== '' || importe(x) !== 0)
+
+/** Qué le falta a un suplido para poder guardarlo, o null (la base lo pide entero también en borrador). */
+export function faltaEnSuplidos(l: readonly Suplido[]): string | null {
+  const i = l.findIndex((x) => x.concepto.trim() === '' || !(x.importe > 0) || !x.cuentaId)
+  return i < 0 ? null : `Al suplido ${i + 1} le falta su concepto, su importe o su cuenta`
+}
+
+/** Guardar la nueva en borrador, sin emitirla: sin número y sin asiento. */
+export async function guardarNueva(o: DatosNueva): Promise<{ id: string }> {
   const rect = o.antes?.rectifica ?? null
   let id: string | null = o.borradorId ?? null
   if (!id && o.copiaDe) id = (await rpc<{ id: string }>('conta_venta_copiar', { p_id: o.copiaDe, p_quien_nombre: o.quien })).id
@@ -513,7 +524,18 @@ export async function emitirNueva(o: { accountId: string; companyId: string; cop
     p_lineas: o.lineas.map((l) => ({ concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipo_id: l.tipoId, cuenta_id: l.cuentaId, retencion_id: l.retencionId })),
     p_quien_nombre: o.quien,
   })
+  o.alGuardarse?.(g.id)
   if (!rect) await rpc('conta_venta_suplidos_poner', { p_id: g.id, p_suplidos: o.suplidos.map((x) => ({ concepto: x.concepto, importe: x.importe, cuenta_id: x.cuentaId })) })
+  return { id: g.id }
+}
+
+/** Emitir la nueva: guardarla con lo escrito y darle su número (conta_venta_emitir). */
+export async function emitirNueva(o: DatosNueva & { accountId: string; diezMensual: boolean
+  /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
+  leerErp10?: boolean }): Promise<{ id: string; numero: string; pasos: string[] }> {
+  const pasos: string[] = []
+  const rect = o.antes?.rectifica ?? null
+  const g = await guardarNueva(o)
   // F27 · Una rectificativa de QBO (serie 2): antes de numerarla, Sumied vuelve a leer ERP10, como hacía su ficha de antes.
   // ha8in7 · Una factura nueva en una serie con la numeración de QBO, igual: lo de ERP10 entra antes de numerar, y la base sigue
   // detrás de lo último de ERP10 (nunca repite). Si ERP10 no se puede leer, no se emite: la factura queda en borrador.

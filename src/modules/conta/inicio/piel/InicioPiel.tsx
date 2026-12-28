@@ -121,7 +121,7 @@ function TarjetaPendiente({ ir }: { ir: (ruta: string) => void }) {
   const total = con.reduce((s, l) => s + (n(l.id) ?? 0), 0)
   return (
     <Tarjeta titulo="Pendiente de ti" nota={contando ? '…' : veces(con.length, 'tarea', 'tareas')}
-      pie={sinContar.length > 0 ? <span className="ip-gris">No he podido contar {sinContar.length === 1 ? 'una parte' : `${sinContar.length} partes`}: va con «—».</span> : total > 0 ? <span className="ip-gris">Lo mismo que los globos de la cinta</span> : undefined}>
+      pie={sinContar.length > 0 ? <span className="ip-gris">No he podido contar {sinContar.length === 1 ? 'una parte' : `${sinContar.length} partes`}: va con «—».</span> : total > 0 ? <span className="ip-gris">Lo mismo que los números del menú</span> : undefined}>
       {contando && con.length === 0 ? <Leyendo />
         : con.length === 0 && sinContar.length === 0 ? <p className="ip-al-dia"><Check aria-hidden="true" />Nada pendiente. Todo al día.</p>
           : (
