@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1892-1",
+  "pr": 1892,
+  "fecha": "2026-12-28T01:30:13Z",
+  "producto": "sumied",
+  "apartado": "Dar de alta",
+  "frase": "el alta de un trabajador cabe en una sola pantalla y se ve como su ficha.",
+  "ruta": null
+ },
+ {
+  "id": "1892-2",
+  "pr": 1892,
+  "fecha": "2026-12-28T01:30:13Z",
+  "producto": "folvy",
+  "apartado": "Alta de trabajadores",
+  "frase": "sin cambios; la pantalla es de Sumied.",
+  "ruta": null
+ }
+]
