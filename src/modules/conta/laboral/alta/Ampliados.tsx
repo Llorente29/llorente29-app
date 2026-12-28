@@ -1,12 +1,11 @@
 // src/modules/conta/laboral/alta/Ampliados.tsx
 //
-// Lo que Cegid también tiene y va plegado en cada bloque del alta (maqueta aprobada el 27/12: lo poco usado, plegado).
+// Lo que Cegid también tiene y va plegado en cada tarjeta del alta (lo poco usado, plegado).
 // Todo opcional. Se guarda con el alta (ALT1c); comunicarlo a la Seguridad Social o al SEPE llega con esos envíos.
 
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Trash2, UserRound } from 'lucide-react'
 import { Boton, Campo, Fecha, Importe, Selector, Texto } from '@/modules/conta/diseno'
-import { Plegado } from '../piezas/Piezas'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { BONIFICACION_VACIA, CONCEPTO_VACIO, bancoDeIban, type Borrador, type Dia } from './altaForm'
 import type { Catalogos, ConceptoDeCategoria } from './altaService'
@@ -20,7 +19,6 @@ export interface Props {
 type ClaveTexto = { [K in keyof Borrador]: Borrador[K] extends string ? K : never }[keyof Borrador]
 const SI_NO = [{ valor: '', texto: '—' }, { valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }]
 const lista = (xs: readonly (readonly [string, string])[]) => [{ valor: '', texto: '—' }, ...xs.map(([valor, texto]) => ({ valor, texto }))]
-const VIAS = lista([['Calle', 'Calle'], ['Avenida', 'Avenida'], ['Plaza', 'Plaza'], ['Paseo', 'Paseo'], ['Camino', 'Camino'], ['Carretera', 'Carretera'], ['Otra', 'Otra']])
 const DOCUMENTOS = lista([['nif', 'NIF'], ['nie', 'NIE'], ['pasaporte', 'Pasaporte']])
 const CIVIL = lista([['soltero', 'Soltero o soltera'], ['casado', 'Casado o casada'], ['separado', 'Separado o separada'], ['viudo', 'Viudo o viuda']])
 // Las letras de la tarifa de accidentes; sin elegir, la de la actividad de la empresa.
@@ -52,6 +50,18 @@ function Dia_({ p, k, etiqueta, ayuda }: { p: Props; k: ClaveTexto; etiqueta: st
 }
 const Fallo = ({ p, k }: { p: Props; k: string }) => (p.errores[k] ? <p className="s-aviso-lista" data-tono="falta" role="alert">{p.errores[k]}</p> : null)
 
+/** Lo menos usado: su título y una línea que nombra lo que hay dentro. Se abre si algo de dentro está mal y nunca se cierra solo. */
+export function Mas({ titulo, resumen, children, prueba, abierto }: { titulo: string; resumen: string; children: ReactNode; prueba?: string; abierto?: boolean }) {
+  const ref = useRef<HTMLDetailsElement>(null)
+  useEffect(() => { if (abierto && ref.current) ref.current.open = true }, [abierto])
+  return (
+    <details ref={ref} className="alta-mas" data-prueba={prueba}>
+      <summary><b>{titulo}</b><small>{resumen}</small></summary>
+      <div className="alta-mas-dentro">{children}</div>
+    </details>
+  )
+}
+
 /** Un apartado con algo mal se abre solo: si no, el aviso quedaría escondido. */
 const conError = (p: Props, ...campos: string[]) => campos.some((c) => !!p.errores[c])
 
@@ -66,7 +76,7 @@ async function reducir(f: File): Promise<string> {
   return lienzo.toDataURL('image/jpeg', 0.82)
 }
 
-function Foto({ p }: { p: Props }) {
+export function Foto({ p }: { p: Props }) {
   const [fallo, setFallo] = useState('')
   return (
     <div className="alta-foto">
@@ -84,40 +94,27 @@ function Foto({ p }: { p: Props }) {
   )
 }
 
-export function DatosAmpliados(p: Props) {
+/** «entero»: el nombre ha llegado en una sola casilla, así que las tres sueltas van aquí. */
+export function DatosAmpliados(p: Props & { entero: boolean }) {
   return (
-    <div className="alta-plegados">
-      <Plegado titulo="Domicilio por partes" resumen="Tipo de vía, número, escalera, piso, puerta y código de municipio." prueba="alta-mas-domicilio" abierto={conError(p, 'via', 'viaNumero', 'viaEscalera', 'viaPiso', 'viaPuerta', 'municipio')}>
-        <div className="alta-g3">
-          <Sel p={p} k="via" etiqueta="Tipo de vía" opciones={VIAS} />
-          <Txt p={p} k="viaNumero" etiqueta="Número" />
-          <Txt p={p} k="viaEscalera" etiqueta="Escalera" />
-          <Txt p={p} k="viaPiso" etiqueta="Piso" />
-          <Txt p={p} k="viaPuerta" etiqueta="Puerta" />
-          <Txt p={p} k="municipio" etiqueta="Código de municipio" inputMode="numeric" />
-        </div>
-      </Plegado>
-      <Plegado titulo="Nombre y documento" resumen="Apellidos por separado, tipo de documento, no residente y código del trabajador." prueba="alta-mas-nombre" abierto={conError(p, 'nombrePila', 'apellido1', 'apellido2', 'documentoTipo', 'noResidente', 'codigoTrabajador')}>
-        <div className="alta-g3">
-          <Txt p={p} k="nombrePila" etiqueta="Nombre" />
-          <Txt p={p} k="apellido1" etiqueta="Primer apellido" />
-          <Txt p={p} k="apellido2" etiqueta="Segundo apellido" />
-          <Sel p={p} k="documentoTipo" etiqueta="Tipo de documento" opciones={DOCUMENTOS} />
-          <Sel p={p} k="noResidente" etiqueta="No residente" opciones={SI_NO} />
-          <Txt p={p} k="codigoTrabajador" etiqueta="Código del trabajador" ayuda="El que tiene en Cegid." />
-        </div>
-      </Plegado>
-      <Plegado titulo="Otros datos personales" resumen="Teléfono fijo, estado civil, estudios, profesión, autónomo y foto." prueba="alta-mas-personales" abierto={conError(p, 'telefonoFijo', 'estadoCivil', 'estudios', 'profesion', 'autonomo', 'foto')}>
-        <div className="alta-g3">
-          <Txt p={p} k="telefonoFijo" etiqueta="Teléfono fijo" inputMode="tel" />
-          <Sel p={p} k="estadoCivil" etiqueta="Estado civil" opciones={CIVIL} />
-          <Txt p={p} k="estudios" etiqueta="Estudios" />
-          <Txt p={p} k="profesion" etiqueta="Profesión" />
-          <Sel p={p} k="autonomo" etiqueta="Trabajador autónomo" opciones={SI_NO} />
-        </div>
-        <Foto p={p} />
-      </Plegado>
-    </div>
+    <Mas titulo="Más datos personales" resumen={`${p.entero ? 'Apellidos por separado, t' : 'T'}ipo de documento, no residente, estado civil, estudios, profesión y autónomo.`} prueba="alta-mas-nombre"
+      abierto={conError(p, 'documentoTipo', 'noResidente', 'estadoCivil', 'estudios', 'profesion', 'autonomo')}>
+      <div className="alta-g3">
+        {p.entero && (
+          <>
+            <Txt p={p} k="nombrePila" etiqueta="Nombre" />
+            <Txt p={p} k="apellido1" etiqueta="Primer apellido" />
+            <Txt p={p} k="apellido2" etiqueta="Segundo apellido" />
+          </>
+        )}
+        <Sel p={p} k="documentoTipo" etiqueta="Tipo de documento" opciones={DOCUMENTOS} />
+        <Sel p={p} k="noResidente" etiqueta="No residente" opciones={SI_NO} />
+        <Sel p={p} k="estadoCivil" etiqueta="Estado civil" opciones={CIVIL} />
+        <Txt p={p} k="estudios" etiqueta="Estudios" />
+        <Txt p={p} k="profesion" etiqueta="Profesión" />
+        <Sel p={p} k="autonomo" etiqueta="Trabajador autónomo" opciones={SI_NO} />
+      </div>
+    </Mas>
   )
 }
 
@@ -153,7 +150,7 @@ export function ContratoAmpliado(p: Props & { catalogos: Catalogos | null | unde
   const bono = (i: number, x: Partial<Borrador['bonificaciones'][number]>) => p.cambiar('bonificaciones', p.b.bonificaciones.map((y, j) => (j === i ? { ...y, ...x } : y)))
   return (
     <div className="alta-plegados">
-      <Plegado titulo="Cotización y situaciones especiales" resumen="Accidentes de trabajo, tipo de contratación, colectivo, pluriempleo, guarda legal y cotización especial." prueba="alta-mas-cotizacion" abierto={conError(p, 'ocupacionAt', 'tipoContratacion', 'colectivo', 'pluriempleo', 'guardaLegal', 'cotizacionEspecial', 'hijoAutonomo')}>
+      <Mas titulo="Cotización y situaciones especiales" resumen="Accidentes de trabajo, tipo de contratación, colectivo, pluriempleo, guarda legal y cotización especial." prueba="alta-mas-cotizacion" abierto={conError(p, 'ocupacionAt', 'tipoContratacion', 'colectivo', 'pluriempleo', 'guardaLegal', 'cotizacionEspecial', 'hijoAutonomo')}>
         <div className="alta-g3">
           <Sel p={p} k="ocupacionAt" etiqueta="Ocupación para accidentes (CNAE)" opciones={OCUPACIONES_AT} />
           <Sel p={p} k="tipoContratacion" etiqueta="Tipo de contratación" opciones={CONTRATACION} />
@@ -163,8 +160,8 @@ export function ContratoAmpliado(p: Props & { catalogos: Catalogos | null | unde
           <Sel p={p} k="cotizacionEspecial" etiqueta="Cotización especial" opciones={SI_NO} />
           <Sel p={p} k="hijoAutonomo" etiqueta="Hijo de autónomo menor de 30" opciones={SI_NO} />
         </div>
-      </Plegado>
-      <Plegado titulo="Bonificaciones" resumen="Las que hagan falta, cada una con su fecha." prueba="alta-mas-bonificaciones" abierto={conError(p, 'bonificaciones')}>
+      </Mas>
+      <Mas titulo="Bonificaciones" resumen="Las que hagan falta, cada una con su fecha." prueba="alta-mas-bonificaciones" abierto={conError(p, 'bonificaciones')}>
         {p.b.bonificaciones.map((x, i) => (
           <div className="alta-familiar" key={i}>
             <Campo etiqueta={`Bonificación ${i + 1}`}>{(c) => <Texto {...c} valor={x.texto} alCambiar={(v) => bono(i, { texto: v })} data-prueba="alta-bonificacion" />}</Campo>
@@ -174,8 +171,8 @@ export function ContratoAmpliado(p: Props & { catalogos: Catalogos | null | unde
         ))}
         <Boton onClick={() => p.cambiar('bonificaciones', [...p.b.bonificaciones, { ...BONIFICACION_VACIA }])} data-prueba="alta-bonificacion-anadir">Añadir {p.b.bonificaciones.length ? 'otra bonificación' : 'una bonificación'}</Boton>
         <Fallo p={p} k="bonificaciones" />
-      </Plegado>
-      <Plegado titulo="El contrato en el SEPE" resumen="Oficina de empleo, fechas de emisión y presentación, identificador y funciones." prueba="alta-mas-sepe" abierto={conError(p, 'oficinaEmpleo', 'sepeEmitido', 'sepePresentado', 'sepeIdentificador', 'funciones')}>
+      </Mas>
+      <Mas titulo="El contrato en el SEPE" resumen="Oficina de empleo, fechas de emisión y presentación, identificador y funciones." prueba="alta-mas-sepe" abierto={conError(p, 'oficinaEmpleo', 'sepeEmitido', 'sepePresentado', 'sepeIdentificador', 'funciones')}>
         <div className="alta-g3">
           <Txt p={p} k="oficinaEmpleo" etiqueta="Oficina de empleo" />
           <Dia_ p={p} k="sepeEmitido" etiqueta="Fecha de emisión" />
@@ -183,10 +180,10 @@ export function ContratoAmpliado(p: Props & { catalogos: Catalogos | null | unde
           <Txt p={p} k="sepeIdentificador" etiqueta="Identificador del contrato" ayuda="El que da el SEPE." />
           <Txt p={p} k="funciones" etiqueta="Funciones" />
         </div>
-      </Plegado>
-      <Plegado titulo="Horario de cada día" resumen="Mañana y tarde, para el registro de horas." prueba="alta-mas-horario" abierto={conError(p, 'semana')}>
+      </Mas>
+      <Mas titulo="Horario de cada día" resumen="Mañana y tarde, para el registro de horas." prueba="alta-mas-horario" abierto={conError(p, 'semana')}>
         <Horario p={p} />
-      </Plegado>
+      </Mas>
     </div>
   )
 }
@@ -206,7 +203,7 @@ export function PuestoAmpliado(p: Props & { tabla: ConceptoDeCategoria[] }) {
   const concepto = (i: number, x: Partial<Borrador['conceptos'][number]>) => p.cambiar('conceptos', p.b.conceptos.map((y, j) => (j === i ? { ...y, ...x } : y)))
   return (
     <div className="alta-plegados">
-      <Plegado titulo="Conceptos de la nómina" resumen="Los de su categoría y los suyos, además del salario." prueba="alta-mas-conceptos" abierto={conError(p, 'conceptos')}>
+      <Mas titulo="Conceptos de la nómina" resumen="Los de su categoría y los suyos, además del salario." prueba="alta-mas-conceptos" abierto={conError(p, 'conceptos')}>
         <b>De su categoría</b>
         <ConceptosDeCategoria tabla={p.tabla} categoria={p.b.categoria} />
         <b>Solo para esta persona</b>
@@ -220,14 +217,14 @@ export function PuestoAmpliado(p: Props & { tabla: ConceptoDeCategoria[] }) {
         ))}
         <Boton onClick={() => p.cambiar('conceptos', [...p.b.conceptos, { ...CONCEPTO_VACIO }])} data-prueba="alta-concepto-anadir">Añadir concepto</Boton>
         <Fallo p={p} k="conceptos" />
-      </Plegado>
-      <Plegado titulo="Antigüedad" resumen="Fecha tope, porcentaje fijo y si cuenta solo lo trabajado." prueba="alta-mas-antiguedad" abierto={conError(p, 'antiguedadTope', 'antiguedadPct', 'antiguedadSoloTrabajado')}>
+      </Mas>
+      <Mas titulo="Antigüedad" resumen="Fecha tope, porcentaje fijo y si cuenta solo lo trabajado." prueba="alta-mas-antiguedad" abierto={conError(p, 'antiguedadTope', 'antiguedadPct', 'antiguedadSoloTrabajado')}>
         <div className="alta-g3">
           <Dia_ p={p} k="antiguedadTope" etiqueta="Fecha tope" />
           <Txt p={p} k="antiguedadPct" etiqueta="Porcentaje fijo (%)" inputMode="decimal" />
           <Sel p={p} k="antiguedadSoloTrabajado" etiqueta="Contar solo lo trabajado" opciones={SI_NO} />
         </div>
-      </Plegado>
+      </Mas>
     </div>
   )
 }
@@ -247,12 +244,12 @@ export function Irpf145Ampliado(p: Props) {
 }
 export function LimitesIrpf(p: Props) {
   return (
-    <Plegado titulo="Límites del porcentaje" resumen="El mínimo y el máximo que se le puede retener." prueba="alta-mas-limites" abierto={conError(p, 'irpfMin', 'irpfMax')}>
+    <Mas titulo="Límites del porcentaje" resumen="El mínimo y el máximo que se le puede retener." prueba="alta-mas-limites" abierto={conError(p, 'irpfMin', 'irpfMax')}>
       <div className="alta-g3">
         <Txt p={p} k="irpfMin" etiqueta="Mínimo (%)" inputMode="decimal" />
         <Txt p={p} k="irpfMax" etiqueta="Máximo (%)" inputMode="decimal" />
       </div>
-    </Plegado>
+    </Mas>
   )
 }
 
@@ -261,17 +258,17 @@ export function CobroAmpliado(p: Props) {
   return (
     <div className="alta-plegados">
       {p.b.pago === 'transferencia' && (
-        <Plegado titulo="Repartir en varias cuentas" resumen="Un importe fijo en la principal y el resto en otras dos." prueba="alta-mas-cuentas" abierto={conError(p, 'fijoPrincipal', 'iban2', 'iban3')}>
+        <Mas titulo="Repartir en varias cuentas" resumen="Un importe fijo en la principal y el resto en otras dos." prueba="alta-mas-cuentas" abierto={conError(p, 'fijoPrincipal', 'iban2', 'iban3')}>
           <div className="alta-g3">
             <Campo etiqueta="Fijo en la principal (€)" error={p.errores.fijoPrincipal || undefined}>{(c) => <Importe {...c} valor={p.b.fijoPrincipal} alCambiar={(v) => p.cambiar('fijoPrincipal', v)} data-prueba="alta-fijoPrincipal" />}</Campo>
             <Txt p={p} k="iban2" etiqueta="Segunda cuenta (IBAN)" ayuda={bancoDeIban(p.b.iban2) || undefined} />
             <Txt p={p} k="iban3" etiqueta="Tercera cuenta (IBAN)" ayuda={bancoDeIban(p.b.iban3) || undefined} />
           </div>
-        </Plegado>
+        </Mas>
       )}
-      <Plegado titulo="Contabilidad" resumen="La cuenta contable de esta persona." prueba="alta-mas-contabilidad" abierto={conError(p, 'cuentaContable')}>
+      <Mas titulo="Contabilidad" resumen="La cuenta contable de esta persona." prueba="alta-mas-contabilidad" abierto={conError(p, 'cuentaContable')}>
         <div className="alta-g3"><Txt p={p} k="cuentaContable" etiqueta="Cuenta contable" inputMode="numeric" /></div>
-      </Plegado>
+      </Mas>
     </div>
   )
 }
