@@ -108,7 +108,7 @@ describe('En la cinta, las pantallas del núcleo van con la piel nueva', () => {
   const lee = (f: string) => readFileSync(`src/modules/conta/${f}`, 'utf8')
   it('NucleoEnCinta la enciende solo en la cinta, y la quita al salir', () => {
     const t = lee('cinta360/NucleoEnCinta.tsx')
-    expect(t).toContain("const conPiel = useVaEnLaCinta() === 'cinta' && !APAGADO_PARA_TODOS")
+    expect(t).toContain("const conPiel = (useVaEnLaCinta() === 'cinta' || enMovil) && !APAGADO_PARA_TODOS")
     expect(t).toContain('return () => html.removeAttribute(ATRIBUTO_PIEL)')
     expect(t).toContain('<ConLaPielSiempre.Provider value={conPiel}>')
   })

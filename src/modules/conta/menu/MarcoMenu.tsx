@@ -36,7 +36,7 @@ import { useParaHoy } from '@/modules/conta/crm/hoy/useParaHoy'
 import { useCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
 import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
-import { HOY, INICIO, MEDIDAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type SinHacer, type TipoTarjeta } from './datosMenu'
+import { COLORES_DE_LAS_PANTALLAS, HOY, INICIO, MEDIDAS, NIVELES_DEL_MENU, TECLAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type SinHacer, type TipoTarjeta } from './datosMenu'
 import { apartadosDe, areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta, type Cuentas } from './modeloMenu'
 import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
@@ -101,7 +101,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }, [marca])
 
   const abrirBuscador = useCallback(() => setBuscando(true), [])
-  const { ctx: ctxAhora, listo, marco, setHuecoPeriodo, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+  const { ctx: ctxAhora, listo, marco, setHuecoPeriodo, cambiarPreferencias, avisoPreferencias, quitarAvisoPreferencias, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
   // Al cambiar de empresa, lo suyo tarda un momento en leerse: mientras, el menú se queda como estaba, no se encoge y vuelve.
   const [ultimo, setUltimo] = useState(ctxAhora)
   if (listo && ultimo !== ctxAhora) setUltimo(ctxAhora)
@@ -219,6 +219,13 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     const t = window.setTimeout(() => setAviso(''), 4000)
     return () => window.clearTimeout(t)
   }, [aviso])
+  // El nivel se guarda en la base: se dice cuando ha quedado guardado, o que no ha podido ser.
+  useEffect(() => {
+    if (!avisoPreferencias) return
+    const t = window.setTimeout(quitarAvisoPreferencias, 4000)
+    return () => window.clearTimeout(t)
+  }, [avisoPreferencias, quitarAvisoPreferencias])
+  const dicho = aviso || (avisoPreferencias?.texto ?? '')
   const marcar = (p: Pantalla) => {
     const estaba = favoritas.includes(p.id)
     if (!alternarFavorita(p.id)) { setAviso(`Ya tienes ${TOPE_FAVORITAS} favoritas. Quita una para añadir «${p.nombre}».`); return }
@@ -351,7 +358,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             </div>
             <div className="m-persona-hueco">
               <Campana clase="c360-campana" />
-              <Persona nombre={userName} aFolvy={!ctx.solo} conOscuro={/^(crm|renta)(\/|$)/.test(camino)} densidad={densidad} cambiarDensidad={cambiarDensidad} />
+              <Persona nombre={userName} aFolvy={!ctx.solo} conOscuro={/^(crm|renta)(\/|$)/.test(camino)} densidad={densidad} cambiarDensidad={cambiarDensidad}
+                nivel={marco.nivel ?? 'medio'} cambiarNivel={(n) => cambiarPreferencias({ nivel: n.nivel }, `${TEXTOS.nivel}: ${n.nombre.toLowerCase()}.`)} />
             </div>
           </header>
 
@@ -387,7 +395,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
           )}
 
           <div className="m-cuerpo">
-            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado}>{children}</CuerpoCinta></div>
+            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado} salidas={sitio.exacta && !movil && pantalla?.salidas ? { titulo: pantalla.nombre, cuales: pantalla.salidas } : undefined}>{children}</CuerpoCinta></div>
             {conNexo && nexo && accountId && activa && (
               <aside className="m-nexo-lado" aria-label={TEXTOS.nexo} data-prueba="menu-nexo-lado">
                 <div className="m-nexo-cabeza"><span>{ficha}<b>{activa.nombre}</b></span>
@@ -398,7 +406,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
           </div>
         </div>
 
-        <p className="m-aviso" role="status" data-visible={aviso !== '' || undefined}>{aviso}</p>
+        <p className="m-aviso" role="status" data-visible={dicho !== '' || undefined}>{dicho}</p>
         {buscando && <div className="cx cxm c360-suelto"><Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} pantallas={buscarOpciones} /></div>}
       </div>
     </MarcoContexto.Provider>
@@ -459,8 +467,14 @@ function Faltan({ nombres }: { nombres: readonly string[] }) {
   return <details className="m-faltan"><summary>{TEXTOS.faltan} ({nombres.length})</summary><ul>{nombres.map((n) => <li key={n}>{n}</li>)}</ul></details>
 }
 
-function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad }: { nombre: string | null; aFolvy: boolean; conOscuro: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void }) {
+type NivelDelMenu = (typeof NIVELES_DEL_MENU)[number]
+
+function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad, nivel, cambiarNivel }: {
+  nombre: string | null; aFolvy: boolean; conOscuro: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void; nivel: string; cambiarNivel: (n: NivelDelMenu) => void
+}) {
   const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
+  const { esDemo } = useCuentaConta()
+  const [enAyuda, setEnAyuda] = useState(false)
   // El carril del CRM no sale con este menú (piel.css): su «Tu forma de verlo» se cambia desde aquí.
   const [forma, cambiarForma] = useForma()
   const app = useInstalarAplicacion()
@@ -478,23 +492,43 @@ function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad }: { nom
   const enlace = (a: string, texto: string) => <Link role="menuitem" to={rutaConta(a)} onClick={() => setAbierto(false)}>{texto}</Link>
   return (
     <div className="c360-salir" ref={caja}>
-      <button type="button" ref={boton} className="c360-persona" aria-haspopup="menu" aria-expanded={abierto} aria-label={nombre ?? 'Tu cuenta'} data-prueba="menu-persona" onClick={alternar}>{iniciales(nombre)}</button>
-      {abierto && (
+      <button type="button" ref={boton} className="c360-persona" aria-haspopup="menu" aria-expanded={abierto} aria-label={nombre ?? 'Tu cuenta'} data-prueba="menu-persona" onClick={() => { setEnAyuda(false); alternar() }}>{iniciales(nombre)}</button>
+      {abierto && enAyuda && <Ayuda volver={() => setEnAyuda(false)} />}
+      {abierto && !enAyuda && (
         <div className="c360-menu" role="menu">
           {nombre && <span className="c360-menu-titulo">{nombre}</span>}
-          {enlace('ajustes/cuenta', 'Tu cuenta')}
+          {/* Solo una cuenta de demostración tiene esa pantalla (volver a empezar): a las demás las llevaba a Ajustes. */}
+          {esDemo && enlace('ajustes/cuenta', 'Tu cuenta')}
           {enlace(CONTA.rutas.colorPrograma, 'Color del programa')}
           {enlace(CONTA.rutas.novedades, 'Novedades')}
+          <button type="button" role="menuitem" data-prueba="menu-ayuda" onClick={() => setEnAyuda(true)}>{TEXTOS.ayuda}</button>
           <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarDensidad(otra); cambiarForma({ densidad: otra === 'comoda' ? 'comodo' : 'compacto' }) }}>{otra === 'comoda' ? 'Ver más holgado' : 'Ver más junto'}</button>
           {conOscuro && <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarForma({ tema: forma.tema === 'oscuro' ? 'claro' : 'oscuro' }) }}>{forma.tema === 'oscuro' ? 'Ver en claro' : 'Ver en oscuro'}</button>}
           {app.estado === 'instalable' && CON_MARCA && <button type="button" role="menuitem" onClick={() => { setAbierto(false); void app.instalar() }}>{`Instalar ${MARCA.nombre} en este ordenador`}</button>}
           {pantalla.puede && app.estado !== 'instalada' && <button type="button" role="menuitem" onClick={() => { setAbierto(false); pantalla.alternar() }}>{pantalla.activa ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>}
+          <div role="group" aria-label={TEXTOS.nivel} className="m-niveles">
+            <span className="c360-menu-titulo">{TEXTOS.nivel}</span>
+            {NIVELES_DEL_MENU.map((n) => (
+              <button key={n.nivel} type="button" role="menuitemradio" aria-checked={nivel === n.nivel} title={n.dice} onClick={() => { setAbierto(false); cambiarNivel(n) }}>{n.nombre}</button>
+            ))}
+          </div>
           {aFolvy && <Link role="menuitem" to="/">{TEXTOS.folvy}</Link>}
           <button type="button" role="menuitem" data-prueba="menu-de-antes" onClick={() => cambiarMenu('antes')}>{TEXTOS.menuDeAntes}</button>
           <button type="button" role="menuitem" onClick={() => { void salir() }}>Cerrar sesión</button>
           {errorSalir && <span className="c360-menu-titulo" role="alert">{errorSalir}</span>}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Las teclas y lo que dice cada color, en el mismo desplegable. */
+function Ayuda({ volver }: { volver: () => void }) {
+  return (
+    <div className="c360-menu m-ayuda" role="group" aria-label={TEXTOS.ayuda} data-prueba="menu-ayuda-abierta">
+      <button type="button" onClick={volver} autoFocus>{TEXTOS.deLaAyuda}</button>
+      <dl>{TECLAS.map((t) => <div key={t.tecla}><dt><kbd>{t.tecla}</kbd></dt><dd>{t.hace}</dd></div>)}</dl>
+      <div className="cx cxm c360-suelto"><ul>{COLORES_DE_LAS_PANTALLAS.map((c) => <li key={c.tono}><span className="s-chip" data-tono={c.tono}>{c.nombre}</span> {c.dice}</li>)}</ul></div>
     </div>
   )
 }

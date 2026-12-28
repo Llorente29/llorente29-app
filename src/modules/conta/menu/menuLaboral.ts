@@ -6,7 +6,7 @@
 // las vecinas de arriba. Para hacer una función: se le pone su `pantalla`. Los `id` de las pantallas no se cambian.
 
 import {
-  AlarmClock, ArrowLeftRight, Banknote, Building2, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand, ListChecks, Sigma, UserRound,
+  AlarmClock, ArrowLeftRight, Banknote, Building2, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand, LayoutDashboard, ListChecks, Sigma, UserRound,
   History, Hourglass, MapPin, NotebookPen, Radio, ScrollText, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
 } from 'lucide-react'
 import { CONTA } from '@/config/navegacion'
@@ -43,6 +43,7 @@ function apartado(nombre: string, tipo: TipoTarjeta, grupos: readonly (readonly 
 export const MENU_LABORAL: readonly ApartadoLaboral[] = [
   apartado('Plantilla', 'consultar', [
     ['Personas', [
+      { corto: 'Resumen', pantalla: { id: 'resumenLaboral', nombre: 'Resumen de laboral', icono: LayoutDashboard, ruta: 'inicio/resumen/laboral' } },
       { pantalla: { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' } },
       'Lista a medida',
       // LAB9a · Los vencimientos de contratos de todas las empresas, con su número (pasado o a 7 días).

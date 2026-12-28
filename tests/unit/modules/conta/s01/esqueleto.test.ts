@@ -41,7 +41,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     // Paso 3 de Sumied · La Bandeja única es de la cinta y del menú nuevo, no de la barra de productos.
     bandeja: null,
     // Sumied (21/12) · El resumen de la cinta, bajo Inicio (su sitio está en el menú nuevo, menu/datosMenu.ts).
-    resumenCinta: 'inicio',
+    resumenCinta: 'inicio', resumenArea: 'inicio',
     // S02: las páginas de Ajustes son las de su índice (ajustes/impuestos es «Tus impuestos»).
     empresa: 'ajustes.empresa', empresaApartado: 'ajustes.empresa', ajustesEntrada: 'ajustes.impuestos', alta: 'ajustes',
     // Sumied (26/12) · Ajustes › Color del programa: su botón está en el menú nuevo (menu/datosMenu.ts).

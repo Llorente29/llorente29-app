@@ -259,6 +259,8 @@ describe('ASP1 · el menú de Laboral', () => {
       'laboralConvenios',
       // ASP6c
       'nominasTrabajador', 'nominasTotal', 'nominasTotalDetalle', 'nominasTotalMedida',
+      // 28/12 · La portada de Laboral, que solo estaba en el menú de antes.
+      'resumenLaboral',
       'ahora', 'fichajesPorRevisar', 'control', 'registro', 'bolsa', 'recordatorios', 'kiosko', 'cuadrante', 'cambios', 'turnosTipo', 'disponibilidad', 'abiertos', 'horasContrato']
     const hay = funciones.flatMap((x) => (x.f.pantalla ? [x.f.pantalla.id] : []))
     expect([...hay].sort()).toEqual([...deAntes].sort())

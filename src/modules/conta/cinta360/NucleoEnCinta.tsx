@@ -19,7 +19,8 @@ import { APAGADO_PARA_TODOS, ConLaPielSiempre } from '@/modules/conta/piel/useAs
 import '@/modules/conta/piel/piel.css'
 import { useNucleoEnCinta } from './interruptor'
 
-export function NucleoEnCinta({ children }: { children: ReactNode }) {
+/** `enMovil`: la pantalla no tiene otra para el móvil y se adapta sola: también allí, con su piel. */
+export function NucleoEnCinta({ children, enMovil = false }: { children: ReactNode; enMovil?: boolean }) {
   const raiz = useRef<HTMLDivElement>(null)
   const [arriba, setArriba] = useState(0)
   useLayoutEffect(() => {
@@ -33,7 +34,7 @@ export function NucleoEnCinta({ children }: { children: ReactNode }) {
     window.addEventListener('resize', medir)
     return () => { vigia?.disconnect(); window.removeEventListener('resize', medir) }
   }, [])
-  const conPiel = useVaEnLaCinta() === 'cinta' && !APAGADO_PARA_TODOS
+  const conPiel = (useVaEnLaCinta() === 'cinta' || enMovil) && !APAGADO_PARA_TODOS
   useLayoutEffect(() => {
     if (!conPiel) return
     const html = document.documentElement

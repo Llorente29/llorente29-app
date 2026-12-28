@@ -33,10 +33,14 @@ const NOMBRES = { pantalla: 'Pantalla', imprimir: 'Imprimir', pdf: 'PDF', xls: '
 /** E4c · El icono de ERP10 de «Descarga de documentos» (la carpeta con la flecha hacia abajo del libro de requerimientos). */
 const ICONO_DOCUMENTOS: ReactNode = <><path d="M5 4h7l2 3h9v17H5z" fill="currentColor" /><path d="M14 10v9m-4-4 4 4 4-4" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></>
 
-export function BarraSalidas({ s, extra }: { s: Salidas | null; extra?: ReactNode }) {
+/** Las que se ponen: la pantalla que ya tiene su botón de PDF o de Excel no los lleva dos veces. */
+export type CualesSalidas = 'todas' | 'sinExcel' | 'sinPdfNiExcel'
+const SOBRAN: Record<CualesSalidas, readonly (keyof typeof NOMBRES)[]> = { todas: [], sinExcel: ['xls'], sinPdfNiExcel: ['pdf', 'xls'] }
+
+export function BarraSalidas({ s, extra, cuales = 'todas' }: { s: Salidas | null; extra?: ReactNode; cuales?: CualesSalidas }) {
   return (
     <div className="kl-salidas" role="toolbar" aria-label="Salidas del listado">
-      {(Object.keys(NOMBRES) as (keyof typeof NOMBRES)[]).map((k) => (
+      {(Object.keys(NOMBRES) as (keyof typeof NOMBRES)[]).filter((k) => !SOBRAN[cuales].includes(k)).map((k) => (
         <button key={k} type="button" className="kl-salida" title={NOMBRES[k]} aria-label={NOMBRES[k]} disabled={!s?.listo}
           aria-pressed={k === 'pantalla' && s?.enPantalla !== undefined ? s.enPantalla : undefined} onClick={() => void s?.[k]()}>
           <svg viewBox="0 0 28 28" width="24" height="24" aria-hidden="true">{ICONOS[k]}</svg>
@@ -57,14 +61,15 @@ export function BarraSalidas({ s, extra }: { s: Salidas | null; extra?: ReactNod
  * La barra de una ventana de la cinta Listados: la del listado si la pone (useSalidasPropias); si no, la de lo que se
  * ve en la ventana. `titulo`, el nombre de la ventana (el del botón).
  */
-export function SalidasDeLaVentana({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function SalidasDeLaVentana({ titulo, cuales, children }: { titulo: string; cuales?: CualesSalidas; children: ReactNode }) {
   const [propias, setPropias] = useState<Salidas | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const barra = useRef<HTMLDivElement | null>(null)
   const { activa } = useEmpresas()
   useEffect(() => { if (!aviso) return; const t = window.setTimeout(() => setAviso(null), 8000); return () => window.clearTimeout(t) }, [aviso])
   const hoja = (): Hoja | null => {
-    const zona = barra.current?.closest('.k-ventana')?.querySelector('.k-zona')
+    // En el núcleo, lo de su ventana; con el menú nuevo, lo que va debajo de la barra (CuerpoCinta).
+    const zona = barra.current?.closest('.k-ventana')?.querySelector('.k-zona') ?? barra.current?.parentElement
     if (!zona) return null
     const { columnas, lineas } = tablaDeLaPantalla(leerTablas(zona))
     if (!lineas.length) { setAviso('No hay ninguna tabla a la vista que sacar.'); return null }
@@ -92,7 +97,7 @@ export function SalidasDeLaVentana({ titulo, children }: { titulo: string; child
   return (
     <CtxSalidas.Provider value={setPropias}>
       <div ref={barra} className="kl-salidas-ventana">
-        <BarraSalidas s={propias ?? deLaPantalla} />
+        <BarraSalidas s={propias ?? deLaPantalla} cuales={cuales} />
         {aviso && <span className="kl-salidas-aviso" role="status">{aviso}</span>}
       </div>
       {children}

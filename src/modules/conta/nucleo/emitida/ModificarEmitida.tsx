@@ -17,9 +17,9 @@
 
 import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
 import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
-import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Copy, ExternalLink, FilePlus2, FileText, History, Info, Lock, Mail, Pencil, Plus, Printer, RotateCcw, Save, Search, Trash2, UserRound, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Copy, ExternalLink, FileClock, FilePlus2, FileText, History, Info, Lock, Mail, Pencil, Plus, Printer, RotateCcw, Save, Search, Trash2, UserRound, X } from 'lucide-react'
 import { rutaAsiento, rutaConta, rutaFacturaVenta, rutaNuevaFacturaVenta, CONTA } from '@/config/navegacion'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { tabla } from '@/modules/conta/services/bd'
@@ -38,8 +38,8 @@ import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
 import { Ventana } from '../piezas/Ventana'
 import { cifra } from '../ficha/textos'
 import {
-  asientoEnVivo, baseEIva, buscarClientes, cifras, clientePorId, conCondiciones, condicionesDelCliente, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, erp10YaCambiada, seriesParaEmitir, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
-  redondear, ROTULO_CAMPO, vistaPreviaPdf, type Apunte, type Cliente, type Cuota, type Evento, type Linea, type SePuede, type Suplido,
+  asientoEnVivo, baseEIva, buscarClientes, cifras, clientePorId, conCondiciones, condicionesDelCliente, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, faltaEnSuplidos, guardarNueva, sinLasVacias, erp10YaCambiada, seriesParaEmitir, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
+  redondear, ROTULO_CAMPO, vistaPreviaPdf, type Apunte, type Cliente, type Cuota, type DatosNueva, type Emitida, type Evento, type Linea, type SePuede, type Suplido,
 } from './modificar'
 import { corregirTexto, lineasParaTexto, sePuedeCorregirTexto } from './modificar'
 import { fechaFueraDeOrden, serieInicial, seriesElegibles } from './serieAlEmitir'
@@ -210,6 +210,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   // Quitado el recargo, la casilla sigue a la vista para volver a ponerlo.
   const [recargoDelCliente, setRecargoDelCliente] = useState(false)
   const [enviarAlEmitir, setEnviarAlEmitir] = useState(false)
+  const yaGuardada = useRef<string | null>(null)
   const [dialogo, setDialogo] = useState<'rectificar' | 'cobro' | 'cliente' | 'borrar' | 'texto' | 'enviar' | null>(null)
   const diezMensual = useEnvioDiez(accountId, antes?.companyId ?? datosNueva?.companyId).envio?.mensual === true
 
@@ -310,13 +311,29 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     catch (x) { alAviso({ tono: 'mal', texto: `No se ha podido hacer el PDF: ${x instanceof Error ? x.message : String(x)}` }) }
     finally { setGuardando(false) }
   }
+  /** Lo escrito, como se guarda. Lo que ya se guardó en un intento de antes se sigue: no se hace otra factura. */
+  const loEscrito = (nueva: NonNullable<typeof datosNueva>, x: Estado, a: Emitida): DatosNueva => ({ companyId: nueva.companyId, copiaDe: nueva.copiaDe, borradorId: nueva.borradorId ?? yaGuardada.current, serie: serieElegida,
+    fechaOperacion: conOperacion ? x.fechaOperacion ?? null : null, cliente: x.cliente, fecha: x.fecha, lineas: x.lineas, formaCobroId: x.formaCobroId, retencionId: x.retencionId, suplidos: x.suplidos, recargo: !!x.recargo,
+    porque: hayExenta ? x.porque ?? null : undefined, antes: a, motivo: x.motivo ?? null, quien, vence: x.vence, notas: x.notas, localId: x.localId, correo: x.correo, alGuardarse: (id) => { yaGuardada.current = id } })
+  async function guardarBorrador() {
+    if (!e || !antes || !datosNueva) return
+    const suplidos = sinLasVacias(e.suplidos, (x) => x.importe)
+    const falta = faltaEnSuplidos(suplidos)
+    if (falta) { setFallo(`No se ha guardado. ${falta}.`); return }
+    setGuardando(true); setFallo(null)
+    try {
+      const r = await guardarNueva({ ...loEscrito(datosNueva, e, antes), lineas: sinLasVacias(e.lineas, (x) => x.precio), suplidos })
+      setE(null)
+      alEmitida?.(r.id, 'Guardada en borrador, sin número y sin asiento. Está en Facturas emitidas, para seguirla y emitirla cuando quieras.')
+    } catch (x) {
+      setFallo(`No se ha guardado. ${x instanceof Error ? x.message : String(x)}`)
+    } finally { setGuardando(false) }
+  }
   async function emitir() {
     if (!e || !antes || !datosNueva) return
     setGuardando(true); setFallo(null)
     try {
-      const r = await emitirNueva({ accountId, companyId: datosNueva.companyId, copiaDe: datosNueva.copiaDe, borradorId: datosNueva.borradorId ?? null, serie: serieElegida, leerErp10: laSerie?.leerErp10 ?? false, fechaOperacion: conOperacion ? e.fechaOperacion ?? null : null, cliente: e.cliente,
-        fecha: e.fecha, lineas: e.lineas, formaCobroId: e.formaCobroId, retencionId: e.retencionId, suplidos: e.suplidos, recargo: !!e.recargo, porque: hayExenta ? e.porque ?? null : undefined,
-        antes, motivo: e.motivo ?? null, diezMensual, quien, vence: e.vence, notas: e.notas, localId: e.localId, correo: e.correo })
+      const r = await emitirNueva({ ...loEscrito(datosNueva, e, antes), accountId, diezMensual, leerErp10: laSerie?.leerErp10 ?? false })
       let pdf = ' PDF hecho.'
       try { await pdfDeLaEmitida(accountId, datosNueva.companyId, r.id) }
       catch (x) { pdf = ` El PDF no se ha podido hacer (${x instanceof Error ? x.message : String(x)}): pulsa «Hacer el PDF».` }
@@ -386,7 +403,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   }
   const lineaCambia = (i: number) => cmp && JSON.stringify(e.lineas[i]) !== JSON.stringify(antes.lineas[i])
   const ivaUnico = c.porTipo.length === 1 ? c.porTipo[0] : null
-  const chip = esNueva ? <span className="e8-chip" data-tono="azul" data-prueba="e8-chip">{datosNueva?.copiaDe ? 'Nueva, copiada' : 'Nueva'}</span>
+  const chip = esNueva ? <span className="e8-chip" data-tono="azul" data-prueba="e8-chip">{datosNueva?.borradorId ? 'Borrador' : datosNueva?.copiaDe ? 'Nueva, copiada' : 'Nueva'}</span>
     : mod ? <span className="e8-chip" data-prueba="e8-chip">Modificando</span>
     : se.modificada ? <span className="e8-chip" data-tono="azul" data-prueba="e8-chip">Modificada</span>
       : <span className="e8-chip" data-tono="verde" data-prueba="e8-chip">Contabilizada</span>
@@ -398,6 +415,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
           derecha={esNueva ? <>
             {!rect && <Boton data-boton="cliente-nuevo" onClick={() => setDialogo('cliente')}>Cliente nuevo</Boton>}
             <Boton icono={<RotateCcw size={15} aria-hidden="true" />} tecla="Esc" data-boton="deshacer" disabled={!hayCambio} onClick={deshacer}>Deshacer</Boton>
+            <Boton icono={<FileClock size={15} aria-hidden="true" />} data-boton="guardar-borrador" disabled={guardando || !(hayCambio || datosNueva?.copiaDe)} onClick={() => void guardarBorrador()}
+              title="Guardarla sin emitirla: sin número y sin asiento, para seguir otro día">Guardar borrador</Boton>
             <label className="e8-al-emitir" title={e.correo ? `Al emitirla, se manda a ${e.correo}` : 'Escribe el correo del cliente (en Cobro) para mandarla al emitir'}>
               <input type="checkbox" data-prueba="e8-enviar-al-emitir" checked={enviarAlEmitir && !!e.correo} disabled={!e.correo} onChange={(x) => setEnviarAlEmitir(x.target.checked)} />Enviar por correo al emitir</label>
             <EnLaBarra hueco="accion"><Boton tipo="primario" icono={<Save size={15} aria-hidden="true" />} tecla="F2" data-boton="emitir" disabled={!hay || guardando} onClick={() => void emitir()}
@@ -433,7 +452,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
         {!mod && <BandaPruebas />}
         {!esNueva && <FranjaErp10 linea={erp10.linea} companyId={antes.companyId} entryId={antes.entryId} fecha={ficha?.asiento?.fecha ?? null} quien={quien} releer={erp10.releer} />}
         {esNueva
-          ? <div className="e8-franja" role="status" data-prueba="e8-franja-nueva"><FilePlus2 aria-hidden="true" />{datosNueva?.copiaDe ? 'Factura nueva, copiada' : 'Factura nueva'}: aún no está emitida. El número lo pone su serie al pulsar «Emitir».
+          ? <div className="e8-franja" role="status" data-prueba="e8-franja-nueva"><FilePlus2 aria-hidden="true" />{datosNueva?.borradorId ? 'Factura guardada en borrador' : datosNueva?.copiaDe ? 'Factura nueva, copiada' : 'Factura nueva'}: aún no está emitida. El número lo pone su serie al pulsar «Emitir».
               <span className="e8-der">Fecha de hoy · revisa y emite</span></div>
           : mod
           ? <div className="e8-franja" role="status"><Pencil aria-hidden="true" />Estás modificando la factura <b>{antes.numero}</b>. El número no cambia.

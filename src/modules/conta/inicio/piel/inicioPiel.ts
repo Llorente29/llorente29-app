@@ -25,7 +25,7 @@ export type Tarjeta = DefTarjeta<IdTarjeta>
 
 export const TARJETAS: readonly Tarjeta[] = [
   { id: 'anio', titulo: 'Estado del año', dice: 'Cada mes del ejercicio: cerrado, con asientos por revisar o en curso', fuente: 'Los cierres de mes y los asientos propuestos del libro' },
-  { id: 'pendiente', titulo: 'Pendiente de ti', dice: 'Lo que espera una decisión tuya, con su botón', fuente: 'La misma cuenta que los globos de la cinta (lo pendiente de la contabilidad)' },
+  { id: 'pendiente', titulo: 'Pendiente de ti', dice: 'Lo que espera una decisión tuya, con su botón', fuente: 'La misma cuenta que los números del menú (lo pendiente de la contabilidad)' },
   { id: 'asientos', titulo: 'Últimos asientos', dice: 'Los últimos contabilizados del diario', fuente: 'El libro diario: los asientos validados' },
   { id: 'bancos', titulo: 'Bancos por conciliar', dice: 'Saldo de cada banco y movimientos sin casar', fuente: 'La 572 de cada banco y su último extracto (lo mismo que Bancos)' },
   { id: 'iva', titulo: 'IVA del trimestre', dice: 'Repercutido, soportado y el resultado hasta hoy', fuente: 'Las cuentas 477 y 472 de lo contabilizado en el trimestre' },

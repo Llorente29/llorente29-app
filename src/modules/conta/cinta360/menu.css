@@ -196,3 +196,16 @@ img.m-ficha { object-fit: contain; background: #fff; }
 .m-marco[data-movil] .m-panel-de { order: 9; flex: 1 1 100%; }
 .m-marco[data-movil] .m-fila > a:first-child { min-height: 44px; font-size: 16px; }
 .m-marco[data-movil] :is(.m-estrella, .m-forma, .m-suave) { min-height: 44px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; }
+
+/* El menú de la persona: el nivel de las palabras, los tres en una fila, y la ayuda. */
+.m-marco .m-niveles { display: grid; grid-template-columns: repeat(3, auto); gap: 4px; padding: 4px 6px; border-block: 1px solid var(--c360-borde); margin-block: 4px; }
+.m-marco .m-niveles .c360-menu-titulo { grid-column: 1 / -1; padding: 4px; }
+.m-marco .m-niveles button { justify-content: center; border: 1px solid var(--c360-borde); padding: 6px 8px; white-space: nowrap; }
+.m-marco .m-niveles button[aria-checked="true"] { background: var(--c360-marca); border-color: var(--c360-marca); color: #fff; }
+.m-marco .m-ayuda { width: min(380px, 92vw); font-size: 14px; }
+.m-ayuda dl, .m-ayuda ul { margin: 0; padding: 8px 10px; list-style: none; }
+.m-ayuda ul { border-top: 1px solid var(--c360-borde); }
+.m-ayuda dl > div { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; padding: 4px 0; }
+.m-ayuda dd { margin: 0; }
+.m-ayuda li { padding: 4px 0; }
+.m-ayuda kbd { font: inherit; font-size: 12px; font-weight: 700; padding: 2px 6px; border: 1px solid var(--c360-borde); border-radius: 5px; white-space: nowrap; }
