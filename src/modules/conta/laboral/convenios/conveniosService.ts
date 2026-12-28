@@ -93,7 +93,7 @@ export const guardarImportes = (version: string, importes: readonly Importe[]) =
   llamar<Contestado>('lab_convenio_guardar', { p_version: version, p_datos: { importes: paraGuardar(importes) } })
 /** Como con los importes, la lista sustituye a la entera. */
 export const guardarReglas = (version: string, reglas: readonly Regla[]) => llamar<Contestado>('lab_convenio_guardar', { p_version: version, p_datos: { reglas } })
-export const emparejar = (codigo: string, parejas: readonly { categoria: string; nueva: string | null }[]) =>
+export const emparejar = (codigo: string, parejas: readonly { categoria: string; nueva: string | null; antes: string | null }[]) =>
   llamar<Contestado>('lab_convenio_emparejar', { p_convenio: codigo, p_parejas: parejas })
 export const comparar = (version: string) => llamar<Comparacion>('lab_convenio_comparar', { p_version: version })
 export const activar = (version: string, confirma: boolean) => llamar<Contestado>('lab_convenio_activar', { p_version: version, p_confirma: confirma })

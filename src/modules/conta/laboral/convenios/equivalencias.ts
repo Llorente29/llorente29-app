@@ -34,9 +34,10 @@ export function claseDeLocal(nombre: string): 'A' | 'B' | 'C' | 'D' | null {
   if (i < 0) return null
   const t = nombre.slice(i + 1).toUpperCase().trim()
   if (t.startsWith('CATERING')) return 'D'
-  if (/5\s*Y\s*4/.test(t)) return 'A'
-  if (/2\s*Y\s*1/.test(t)) return 'C'
-  return /(^|[^0-9])3([^0-9]|$)/.test(t) ? 'B' : null
+  // Solo cuando habla de restaurantes o tenedores: un «GRUPO 3» o un «3 MESES» no es una clase de local.
+  const m = /^(RE?ST?\.?\s*)?(5\s*Y\s*4|3|2\s*Y\s*1)\s*(TE[A-Z]*)?\.?\s*\)?$/.exec(t)
+  if (!m || (!m[1] && !m[3])) return null
+  return m[2].startsWith('5') ? 'A' : m[2].startsWith('2') ? 'C' : 'B'
 }
 
 const letra = (categoria: string) => /(?:^|\s)([A-D])$/.exec(categoria.trim())?.[1] ?? null
@@ -57,7 +58,8 @@ export function proponer(de: Pick<Categoria, 'nombre' | 'base'>, destino: readon
 /** Las categorías de Cegid que la tabla no tiene con su nombre: a cada una, su pareja y la propuesta. Primero las de gente. */
 export function filasDeParejas(cegid: readonly Categoria[], destino: readonly Categoria[], pares: readonly Equivalencia[], personas: ReadonlyMap<string, number>): FilaPareja[] {
   const suyas = new Map(destino.map((c) => [c.categoria, c]))
-  const guardada = new Map(pares.map((p) => [p.categoria, p.categoria_nueva]))
+  // Puede tener una por cada forma de llamarla: aquí vale la que esta tabla tiene.
+  const guardada = new Map(pares.filter((p) => suyas.has(p.categoria_nueva)).map((p) => [p.categoria, p.categoria_nueva]))
   return cegid.filter((c) => !suyas.has(c.categoria)).map((c): FilaPareja => ({
     categoria: c.categoria, nombre: c.nombre, base: c.base, pareja: suyas.get(guardada.get(c.categoria) ?? '') ?? null,
     propuesta: proponer(c, destino), personas: personas.get(c.categoria) ?? 0,

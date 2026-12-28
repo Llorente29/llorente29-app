@@ -12,7 +12,7 @@ import { fraseParejas, type FilaPareja } from './equivalencias'
 type Ver = 'sin' | 'hechas' | 'todas'
 const POR_PAGINA = 50
 
-export interface Cambio { categoria: string; nueva: string | null }
+export interface Cambio { categoria: string; nueva: string | null; antes: string | null }
 
 export default function Emparejar({ filas, destino, enVigor, ocupado, mal, movil, guardar, limpiar }: {
   filas: readonly FilaPareja[]
@@ -69,7 +69,7 @@ export default function Emparejar({ filas, destino, enVigor, ocupado, mal, movil
       <Tarjeta>
         <p data-prueba="conv-parejas-cuenta">{fraseParejas(filas)}</p>
         <p className="lab-conv-gris">Emparejar no cambia la categoría ni el sueldo pactado de nadie: dice qué fila de esta tabla le toca a quien tenga la de Cegid.</p>
-        {enVigor && <p className="s-aviso-lista" data-tono="duda" role="status">Esta tabla está en vigor: lo que guardes cuenta en las nóminas que se calculen desde ahora.</p>}
+        {enVigor && <p className="s-aviso-lista" data-tono="duda" role="status">Hay una tabla en vigor de este convenio: si usa estos nombres, lo que guardes cuenta en las nóminas que se calculen desde ahora.</p>}
       </Tarjeta>
       <FiltrosLista>
         <FiltroBuscar valor={buscar} alCambiar={(t) => cambiarVista(() => setBuscar(t))} placeholder="Buscar un puesto o su número" etiqueta="Buscar una categoría de Cegid" />
@@ -108,7 +108,7 @@ export default function Emparejar({ filas, destino, enVigor, ocupado, mal, movil
             <>
               <Boton onClick={() => setAbierta(null)}>Cerrar</Boton>
               <Boton variante="principal" data-prueba="conv-pareja-guardar" disabled={ocupado || elegida === (fila.pareja?.categoria ?? '')}
-                onClick={() => guardar([{ categoria: fila.categoria, nueva: elegida || null }], () => setAbierta(null))}>
+                onClick={() => guardar([{ categoria: fila.categoria, nueva: elegida || null, antes: fila.pareja?.categoria ?? null }], () => setAbierta(null))}>
                 {elegida || !fila.pareja ? 'Guardar' : 'Quitar la pareja'}
               </Boton>
             </>
@@ -132,7 +132,7 @@ export default function Emparejar({ filas, destino, enVigor, ocupado, mal, movil
             <>
               <Boton onClick={() => setConfirmar(false)}>Cancelar</Boton>
               <Boton variante="principal" data-prueba="conv-emparejar-si" disabled={ocupado}
-                onClick={() => guardar(elegidas.map((f) => ({ categoria: f.categoria, nueva: f.propuesta.categoria })), () => { setConfirmar(false); setMarcadas(new Set()) })}>
+                onClick={() => guardar(elegidas.map((f) => ({ categoria: f.categoria, nueva: f.propuesta.categoria, antes: null })), () => { setConfirmar(false); setMarcadas(new Set()) })}>
                 Emparejar
               </Boton>
             </>

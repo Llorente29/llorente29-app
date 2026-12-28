@@ -159,8 +159,27 @@ begin
   perform pg_temp.igual('4 · se puede seguir eligiendo', (select count(*)::text from public.lab_convenio_vigente where account_id = pg_temp.i('a0') and convenio_codigo = '900' and categoria in ('10', '20') and concepto_codigo = 'salario_base'), '2');
   perform pg_temp.igual('4 · otra cuenta, como estaba', pg_temp.como('e7', format('select public.lab_ficha(%L)', pg_temp.i('08')))::text, (select (f -> '08')::text from antes));
 
+  -- 4b · Otra tabla que la llama de otra manera no pisa la pareja de la que está en vigor
+  declare v2 uuid;
+  begin
+    insert into public.lab_convenio_version (account_id, convenio_codigo, nombre, desde, estado, origen) values (pg_temp.i('a0'), '900', 'CONVENIO INVENTADO', '2027-01-01', 'borrador', 'mano') returning id into v2;
+    insert into public.lab_convenio_importe (version_id, categoria, concepto_codigo, importe) values (v2, 'N1', 'salario_base', 1500);
+    r := pg_temp.como('e1', $q$select public.lab_convenio_emparejar('900', '[{"categoria": "10", "nueva": "N1"}]')$q$);
+    perform pg_temp.igual('4b · quedan las dos', (select string_agg(categoria_nueva, ' ' order by categoria_nueva) from public.lab_convenio_equivalencia where categoria = '10'), 'A N1');
+    perform pg_temp.igual('4b · la de en vigor sigue', pg_temp.tablas('01'), '10 1350');
+    perform pg_temp.igual('4b · sin filas repetidas en la vista', (select count(*)::text from public.lab_convenio_vigente where account_id = pg_temp.i('a0') and convenio_codigo = '900' and categoria = '10' and concepto_codigo = 'salario_base'), '1');
+    perform pg_temp.como('e1', $q$select public.lab_convenio_emparejar('900', '[{"categoria": "10", "antes": "N1"}]')$q$);
+    perform pg_temp.como('e1', $q$select public.lab_convenio_emparejar('900', '[{"categoria": "10", "nueva": "B", "antes": "A"}]')$q$);
+    perform pg_temp.igual('4b · cambiarla sustituye', (select string_agg(categoria_nueva, ' ') from public.lab_convenio_equivalencia where categoria = '10'), 'B');
+    perform pg_temp.como('e1', $q$select public.lab_convenio_emparejar('900', '[{"categoria": "10", "nueva": "A"}]')$q$);
+    perform pg_temp.igual('4b · dos de la misma tabla no conviven', (select string_agg(categoria_nueva, ' ') from public.lab_convenio_equivalencia where categoria = '10'), 'A');
+  end;
+
+  -- 4c · La puerta de los permisos deja pasar la tabla y la función
+  perform pg_temp.igual('4c · clasificadas', (select count(*)::text from public.conta_acceso_recurso where recurso in ('lab_convenio_equivalencia', 'lab_convenio_emparejar')), '2');
+
   -- 5 · Quitar la pareja lo deja como sin ella
-  r := pg_temp.como('e1', $q$select public.lab_convenio_emparejar('900', '[{"categoria": "10", "nueva": ""}]')$q$);
+  r := pg_temp.como('e1', $q$select public.lab_convenio_emparejar('900', '[{"categoria": "10", "nueva": "", "antes": "A"}]')$q$);
   perform pg_temp.igual('5 · quitada', r ->> 'quitadas', '1');
   perform pg_temp.igual('5 · sin pareja, el cálculo no encuentra importes', pg_temp.tablas('01'), '');
 end $$;

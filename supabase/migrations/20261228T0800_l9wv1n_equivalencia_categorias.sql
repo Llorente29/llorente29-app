@@ -24,7 +24,8 @@ create table if not exists public.lab_convenio_equivalencia (
   categoria_nueva  text not null check (btrim(categoria_nueva) <> '' and categoria_nueva <> '*'),
   decidido_por     uuid,
   decidido_at      timestamptz not null default now(),
-  primary key (account_id, convenio_codigo, categoria),
+  -- Una por cada forma de llamarla: la de 2026 y la de 2027 pueden llamar distinto a la misma.
+  primary key (account_id, convenio_codigo, categoria, categoria_nueva),
   check (categoria <> categoria_nueva)
 );
 comment on table public.lab_convenio_equivalencia is 'Qué categoría de otra tabla del mismo convenio es cada categoría (Cegid «208» = boletín «III C»). La decide una persona (lab_convenio_emparejar).';
@@ -42,12 +43,13 @@ language sql stable set search_path = public as $$
   select case when exists (select 1 from public.lab_convenio_importe i where i.version_id = p_version and i.categoria = p_categoria) then p_categoria
     else coalesce((select q.categoria_nueva from public.lab_convenio_version v
                      join public.lab_convenio_equivalencia q on q.account_id = v.account_id and q.convenio_codigo = v.convenio_codigo and q.categoria = p_categoria
-                    where v.id = p_version and exists (select 1 from public.lab_convenio_importe i where i.version_id = v.id and i.categoria = q.categoria_nueva)), p_categoria) end
+                    where v.id = p_version and exists (select 1 from public.lab_convenio_importe i where i.version_id = v.id and i.categoria = q.categoria_nueva)
+                    order by q.decidido_at desc, q.categoria_nueva limit 1), p_categoria) end
 $$;
-revoke all on function public._lab_convenio_categoria(uuid, text) from public, anon;
-grant execute on function public._lab_convenio_categoria(uuid, text) to authenticated, service_role;
+revoke all on function public._lab_convenio_categoria(uuid, text) from public, anon, authenticated;
+grant execute on function public._lab_convenio_categoria(uuid, text) to service_role;
 
--- p_parejas: [{categoria, nueva}]. Con «nueva» vacía, se quita. Lo que no venga se queda. O entran todas o ninguna.
+-- p_parejas: [{categoria, nueva, antes}]. «antes»: la que la pantalla enseñaba. Sin «nueva», se quita «antes». Lo que no venga se queda. O entran todas o ninguna.
 create or replace function public.lab_convenio_emparejar(p_convenio text, p_parejas jsonb) returns jsonb
 language plpgsql security definer set search_path = public set jit = off as $$
 declare v_acc uuid := public._cuenta_activa(); v_faltan jsonb := '[]'; x record; v_puestas int := 0; v_quitadas int := 0; v_n int;
@@ -56,7 +58,7 @@ begin
   if not exists (select 1 from public.lab_convenio_version v where v.account_id = v_acc and v.convenio_codigo = p_convenio) then raise exception 'NO_EXISTE' using errcode = '22023'; end if;
   if coalesce(jsonb_typeof(p_parejas), '') <> 'array' then raise exception 'PAREJAS_MAL' using errcode = '22023'; end if;
   perform pg_advisory_xact_lock(hashtextextended('lab_convenio:' || v_acc::text, 0));
-  for x in select btrim(t ->> 'categoria') as categoria, nullif(btrim(t ->> 'nueva'), '') as nueva from jsonb_array_elements(p_parejas) t loop
+  for x in select btrim(t ->> 'categoria') as categoria, nullif(btrim(t ->> 'nueva'), '') as nueva, nullif(btrim(t ->> 'antes'), '') as antes from jsonb_array_elements(p_parejas) t loop
     if x.nueva is not null and (x.nueva = x.categoria or not exists (select 1 from public.lab_convenio_version v join public.lab_convenio_importe i on i.version_id = v.id
          where v.account_id = v_acc and v.convenio_codigo = p_convenio and i.categoria = x.nueva and i.categoria <> '*')) then
       v_faltan := v_faltan || jsonb_build_object('campo', 'parejas', 'mensaje', 'La categoría «' || x.nueva || '» no está en las tablas de este convenio.');
@@ -66,18 +68,23 @@ begin
     end if;
   end loop;
   if v_faltan <> '[]' then return jsonb_build_object('ok', false, 'faltan', v_faltan); end if;
-  for x in select btrim(t ->> 'categoria') as categoria, nullif(btrim(t ->> 'nueva'), '') as nueva from jsonb_array_elements(p_parejas) t loop
+  for x in select btrim(t ->> 'categoria') as categoria, nullif(btrim(t ->> 'nueva'), '') as nueva, nullif(btrim(t ->> 'antes'), '') as antes from jsonb_array_elements(p_parejas) t loop
     if x.nueva is null then
-      delete from public.lab_convenio_equivalencia q where q.account_id = v_acc and q.convenio_codigo = p_convenio and q.categoria = x.categoria;
+      delete from public.lab_convenio_equivalencia q where q.account_id = v_acc and q.convenio_codigo = p_convenio and q.categoria = x.categoria and q.categoria_nueva = x.antes;
       get diagnostics v_n = row_count; v_quitadas := v_quitadas + v_n;
     else
-      insert into public.lab_convenio_equivalencia as q (account_id, convenio_codigo, categoria, categoria_nombre, categoria_nueva, decidido_por)
+      -- Se sustituye la que se enseñaba y las que convivan con la nueva en alguna tabla. Las de tablas que llaman de otra manera se quedan.
+      delete from public.lab_convenio_equivalencia q where q.account_id = v_acc and q.convenio_codigo = p_convenio and q.categoria = x.categoria and q.categoria_nueva <> x.nueva
+         and (q.categoria_nueva = x.antes or exists (select 1 from public.lab_convenio_version v
+               join public.lab_convenio_importe a on a.version_id = v.id and a.categoria = q.categoria_nueva
+               join public.lab_convenio_importe b on b.version_id = v.id and b.categoria = x.nueva
+              where v.account_id = v_acc and v.convenio_codigo = p_convenio));
+      insert into public.lab_convenio_equivalencia (account_id, convenio_codigo, categoria, categoria_nombre, categoria_nueva, decidido_por)
       values (v_acc, p_convenio, x.categoria,
         (select i.categoria_nombre from public.lab_convenio_version v join public.lab_convenio_importe i on i.version_id = v.id
           where v.account_id = v_acc and v.convenio_codigo = p_convenio and i.categoria = x.categoria and i.categoria_nombre is not null order by v.desde desc limit 1),
         x.nueva, auth.uid())
-      on conflict (account_id, convenio_codigo, categoria) do update set categoria_nueva = excluded.categoria_nueva, categoria_nombre = excluded.categoria_nombre, decidido_por = excluded.decidido_por, decidido_at = now()
-        where q.categoria_nueva <> excluded.categoria_nueva;
+      on conflict (account_id, convenio_codigo, categoria, categoria_nueva) do nothing;
       get diagnostics v_n = row_count; v_puestas := v_puestas + v_n;
     end if;
   end loop;
@@ -163,7 +170,7 @@ create or replace view public.lab_convenio_vigente with (security_invoker = true
     select distinct on (v.account_id, v.convenio_codigo) v.id, v.account_id, v.convenio_codigo, v.hasta < (now() at time zone 'Europe/Madrid')::date as acabada
       from public.lab_convenio_version v where v.account_id is not null and v.estado = 'vigente' and v.desde <= (now() at time zone 'Europe/Madrid')::date
      order by v.account_id, v.convenio_codigo, v.desde desc
-  ), filas as (
+  ), filas as not materialized (
     select h.account_id, h.convenio_codigo, h.acabada, i.* from hoy h join public.lab_convenio_importe i on i.version_id = h.id where i.categoria <> '*' and i.cada_mes
     union all
     select h.account_id, h.convenio_codigo, h.acabada, i.version_id, c.categoria, c.categoria_nombre, c.grupo_profesional, c.grupo_cotizacion, i.concepto_codigo, i.concepto_nombre, i.importe, i.unidad, i.cada_mes,
@@ -180,6 +187,9 @@ create or replace view public.lab_convenio_vigente with (security_invoker = true
            f.importe, f.unidad, f.cada_mes, f.meses, f.modo_pago, f.pagina, f.duda
       from filas f join public.lab_convenio_equivalencia q on q.account_id = f.account_id and q.convenio_codigo = f.convenio_codigo and q.categoria_nueva = f.categoria
      where not exists (select 1 from public.lab_convenio_importe y where y.version_id = f.version_id and y.categoria = q.categoria)
+       and not exists (select 1 from public.lab_convenio_equivalencia z join public.lab_convenio_importe w on w.version_id = f.version_id and w.categoria = z.categoria_nueva
+                        where z.account_id = q.account_id and z.convenio_codigo = q.convenio_codigo and z.categoria = q.categoria
+                          and (z.decidido_at, q.categoria_nueva) > (q.decidido_at, z.categoria_nueva))
   )
   select f.account_id, f.convenio_codigo, f.categoria, f.categoria_nombre, f.concepto_codigo, f.concepto_nombre, f.grupo_cotizacion,
          case when f.acabada then null
@@ -189,3 +199,11 @@ create or replace view public.lab_convenio_vigente with (security_invoker = true
               else f.importe end as importe,
          coalesce(f.modo_pago, case f.unidad when 'paga' then 'Paga' end) as modo_pago, f.version_id
     from todas f;
+
+-- La tabla nueva, a la puerta de los permisos, como las de NOM1c.
+do $$ begin
+  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
+  if to_regprocedure('public._acc_politica_poner(text)') is not null then
+    perform public._acc_politica_poner(r.recurso) from public.conta_acceso_recurso r where r.tipo = 'tabla' and r.propia and r.recurso = 'lab_convenio_equivalencia';
+  end if;
+end $$;

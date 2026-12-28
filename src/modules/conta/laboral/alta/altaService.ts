@@ -65,11 +65,18 @@ export async function crearCentro(accountId: string, empresa: string, nombre: st
 export interface ConceptoDeCategoria { categoria: string; categoriaNombre: string; concepto: string; nombre: string; importe: number | null }
 /** Las categorías del convenio y lo que cobra cada una al mes, con la tabla que rige hoy. */
 export async function leerTablaConvenio(accountId: string, convenio: string): Promise<ConceptoDeCategoria[]> {
-  const { data, error } = await cliente().from('lab_convenio_vigente' as never).select('categoria, categoria_nombre, concepto_codigo, concepto_nombre, importe')
-    .eq('account_id', accountId).eq('convenio_codigo', convenio).order('categoria').order('concepto_codigo').limit(1000)
-  if (error) throw new Error(`No se han podido leer las categorías del convenio: ${error.message}`)
-  return ((data ?? []) as unknown as { categoria: string; categoria_nombre: string | null; concepto_codigo: string; concepto_nombre: string | null; importe: number | string | null }[])
-    .map((x) => ({ categoria: x.categoria, categoriaNombre: x.categoria_nombre ?? x.categoria, concepto: x.concepto_codigo, nombre: x.concepto_nombre ?? x.concepto_codigo, importe: x.importe === null ? null : Number(x.importe) }))
+  type Fila = { categoria: string; categoria_nombre: string | null; concepto_codigo: string; concepto_nombre: string | null; importe: number | string | null }
+  // De mil en mil: un convenio de Cegid, y más con categorías emparejadas, pasa de las mil filas que devuelve una lectura.
+  const todo: Fila[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await cliente().from('lab_convenio_vigente' as never).select('categoria, categoria_nombre, concepto_codigo, concepto_nombre, importe')
+      .eq('account_id', accountId).eq('convenio_codigo', convenio).order('categoria').order('concepto_codigo').range(desde, desde + 999)
+    if (error) throw new Error(`No se han podido leer las categorías del convenio: ${error.message}`)
+    const tramo = (data ?? []) as unknown as Fila[]
+    todo.push(...tramo)
+    if (tramo.length < 1000) break
+  }
+  return todo.map((x) => ({ categoria: x.categoria, categoriaNombre: x.categoria_nombre ?? x.categoria, concepto: x.concepto_codigo, nombre: x.concepto_nombre ?? x.concepto_codigo, importe: x.importe === null ? null : Number(x.importe) }))
 }
 
 export interface Aviso { codigo: string; texto: string }

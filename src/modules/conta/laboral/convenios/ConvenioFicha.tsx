@@ -4,7 +4,7 @@
 // La de la biblioteca se copia; la vigente no se toca, se hace la siguiente.
 
 import { useMemo, useState, type ReactNode } from 'react'
-import { useLeer } from '@/modules/conta/libros/contexto'
+import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { eurosExactos, fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { Boton, Campo, Chip, Dialogo, Fecha, Selector, Tarjeta, Texto } from '@/modules/conta/diseno'
 import { FiltroBuscar, FiltrosLista, PestanasEstado, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
@@ -47,7 +47,7 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
 
   const importes = useLeer(() => leerImportes(v.id), `conv:${v.id}:importes`)
   const resto = useLeer(() => leerPagasYReglas(v.id), `conv:${v.id}:resto`)
-  const comparacion = useLeer<Comparacion>(borrador ? () => comparar(v.id) : null, `conv:${v.id}:comparar`)
+  const comparacion = useLeerConservando<Comparacion>(borrador ? () => comparar(v.id) : null, `conv:${v.id}:comparar`, v.id)
   const tabla = useMemo(() => porCategoria(importes.datos ?? []), [importes.datos])
   const halladas = useMemo(() => buscarCategorias(tabla.categorias, buscar), [tabla, buscar])
 
@@ -56,7 +56,7 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
   // La tabla de Cegid de este mismo código: si esta llama de otra manera a sus categorías, se emparejan.
   const deCegid = v.account_id && v.origen !== 'cegid' ? todas.find((x) => x.account_id === v.account_id && x.convenio_codigo === v.convenio_codigo && x.origen === 'cegid') ?? null : null
   const cegid = useLeer(deCegid ? () => leerImportes(deCegid.id) : null, `conv:${deCegid?.id}:cegid`)
-  const pares = useLeer(deCegid ? () => leerEquivalencias(accountId, v.convenio_codigo) : null, `conv:${v.convenio_codigo}:parejas`)
+  const pares = useLeerConservando(deCegid ? () => leerEquivalencias(accountId, v.convenio_codigo) : null, `conv:${v.convenio_codigo}:parejas`, v.id)
   const parejas = useMemo(() => {
     if (!cegid.datos || !pares.datos || !importes.datos) return null
     const personas = new Map<string, number>()
@@ -117,7 +117,7 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
     { id: 'pagas', etiqueta: 'Pagas extra', n: resto.datos?.pagas.length ?? 0 },
     { id: 'demas', etiqueta: 'Lo demás que dice', n: resto.datos?.reglas.length ?? 0 },
     ...(borrador ? [{ id: 'cambia', etiqueta: 'Quién cambia', n: c?.personas ?? 0 }] : []),
-    ...(hayParejas ? [{ id: 'cegid', etiqueta: 'Categorías de Cegid sin emparejar', n: parejas.filter((f) => !f.pareja).length }] : []),
+    ...(hayParejas ? [{ id: 'cegid', etiqueta: 'Categorías de Cegid', n: parejas.filter((f) => !f.pareja).length }] : []),
   ]
   const error = importes.error ?? resto.error
 
@@ -214,7 +214,7 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
       {pestana === 'cambia' && borrador && c && <QuienCambia c={c} movil={movil} />}
       {(cegid.error ?? pares.error) && <Tarjeta tono="falta"><p role="alert">{cegid.error ?? pares.error}</p></Tarjeta>}
       {pestana === 'cegid' && parejas && (
-        <Emparejar filas={parejas} destino={tabla.categorias} enVigor={v.estado === 'vigente'} ocupado={ocupado} mal={mal} movil={movil} limpiar={() => setMal([])}
+        <Emparejar filas={parejas} destino={tabla.categorias} enVigor={todas.some((x) => x.account_id === v.account_id && x.convenio_codigo === v.convenio_codigo && x.estado === 'vigente' && x.origen !== 'cegid')} ocupado={ocupado} mal={mal} movil={movil} limpiar={() => setMal([])}
           guardar={(cambios, hecho) => hacer(() => emparejar(v.convenio_codigo, cambios), () => {
             hecho()
             const puestas = cambios.filter((x) => x.nueva).length

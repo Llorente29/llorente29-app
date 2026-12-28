@@ -12,6 +12,9 @@ describe('equivalencia de categorías', () => {
   it('lee la clase de local del nombre de Cegid, aunque venga cortado', () => {
     expect(['X (REST.5 Y 4 TENED)', 'X (REST. 3 TENED)', 'X (RES.2 Y 1 TEN', 'X( CATERING)', 'X DE CATERING', 'X'].map(claseDeLocal)).toEqual(['A', 'B', 'C', 'D', null, null])
   })
+  it('un grupo o unos meses no son una clase de local', () => {
+    expect(['MOZO (GRUPO 3)', 'OFICIAL (NIVEL 3)', 'X (3 MESES)', 'X (HOTEL 4 Y 3)', 'X (REST.3 Y 2)', 'X (REST 3TEN)', 'X (RES.5 Y4 TENE)'].map(claseDeLocal)).toEqual([null, null, null, null, null, 'B', 'A'])
+  })
   it('propone clara solo si coinciden sueldo y clase', () => {
     expect(proponer(cat('1', 'CAMARERO (REST.3 TENED)', 1250), BOLETIN)).toMatchObject({ categoria: 'III B', clara: true })
     expect(proponer(cat('2', 'CAMARERO (2 Y 1 TENED)', 1160), BOLETIN)).toMatchObject({ categoria: 'III C', clara: true })

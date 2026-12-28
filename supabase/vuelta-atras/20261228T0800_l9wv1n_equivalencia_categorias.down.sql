@@ -35,3 +35,4 @@ create or replace view public.lab_convenio_vigente with (security_invoker = true
 drop function if exists public.lab_convenio_emparejar(text, jsonb);
 drop function if exists public._lab_convenio_categoria(uuid, text);
 drop table if exists public.lab_convenio_equivalencia;
+do $$ begin if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if; end $$;
