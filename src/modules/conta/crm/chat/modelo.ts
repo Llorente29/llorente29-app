@@ -96,7 +96,7 @@ export function enPiezas(comentarios: readonly Comentario[], ahora = new Date())
   return comentarios.map((c) => {
     const dia = etiquetaDia(c.creado_at, ahora)
     const abre = dia !== diaAntes
-    const seguido = !abre && !!antes && antes.tipo === 'mensaje' && c.tipo === 'mensaje' && antes.autor_id === c.autor_id
+    const seguido = !abre && !!antes && antes.tipo === 'mensaje' && c.tipo === 'mensaje' && antes.autor_id === c.autor_id && antes.autor === c.autor
       && !c.respuesta_a && new Date(c.creado_at).getTime() - new Date(antes.creado_at).getTime() < 5 * 60_000
     antes = c; diaAntes = dia
     return { c, dia: abre ? dia : null, seguido }

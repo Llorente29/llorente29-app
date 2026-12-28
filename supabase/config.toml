@@ -738,6 +738,11 @@ verify_jwt = false
 [functions.conta-crm-tarea-espejo]
 verify_jwt = false
 
+# CHB1 (28/12) conta-bitrix-chats · Los chats de grupo de Bitrix24, copiados al chat de Sumied (de Bitrix24 solo se lee). Con x-cron-secret (cada
+# minuto, si está encendido) o, desde su workflow en main, con la clave de servicio. La función comprueba las dos.
+[functions.conta-bitrix-chats]
+verify_jwt = false
+
 # REN14 (25/12) conta-renta-papeles · El enlace con el que un cliente contesta y sube los papeles de su renta. No tiene cuenta: la función comprueba en
 # cada petición la llave del enlace y los cuatro últimos caracteres de su DNI. No manda nada a nadie.
 [functions.conta-renta-papeles]
