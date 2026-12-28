@@ -5,7 +5,7 @@
 // (laboral/llega/:que). Se pinta con el menú de todos (MarcoMenu.tsx): cada grupo es una tarjeta del panel, y sus pantallas,
 // las vecinas de arriba. Para hacer una función: se le pone su `pantalla`. Los `id` de las pantallas no se cambian.
 
-import {
+import { Building2,
   AlarmClock, ArrowLeftRight, Banknote, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand,
   History, Hourglass, MapPin, NotebookPen, Radio, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
 } from 'lucide-react'
@@ -53,7 +53,7 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
       { pantalla: { id: 'laboralAlta', nombre: 'Dar de alta', icono: UserPlus, ruta: 'laboral/alta', segun: true } },
     ]],
     ['Empresas', [
-      { nombre: 'Ficha de empresa', nota: 'Los datos laborales de la empresa abierta están hoy en «Trabajadores».' },
+      { pantalla: { id: 'laboralEmpresa', nombre: 'Ficha de empresa', icono: Building2, ruta: 'laboral/empresa', segun: true, saleCon: 'laboral/centros' } },
       'Todas las empresas', 'Calendario de empresa',
       { pantalla: { id: 'centros', nombre: 'Centros de trabajo', icono: MapPin, ruta: 'laboral/centros', segun: true } },
     ], 'configurar'],

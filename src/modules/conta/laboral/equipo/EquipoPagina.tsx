@@ -22,7 +22,6 @@ import {
   diaCorto, diaMesAno, enCuanto, filasDeExcel, filtrarEquipo, loProximo, ordenarEquipo,
   type Aviso, type FiltroAutonomos, type PersonaDelEquipo,
 } from './equipo'
-import DatosEmpresa from './DatosEmpresa'
 import './equipo.css'
 
 export type PersonaConFoto = PersonaDelEquipo & { photo: string; fichando: boolean }
@@ -222,7 +221,6 @@ export default function EquipoPagina({
       </div>
       {abajo}
       {/* También en una empresa sin nadie de alta: el régimen, la cuenta y el convenio van antes de la primera alta. */}
-      {empresaId && <DatosEmpresa key={empresaId} companyId={empresaId} />}
       {alta && <BotonPulgar>{alta}</BotonPulgar>}
     </div>
   )

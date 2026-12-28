@@ -15,15 +15,23 @@
 import { useState } from 'react'
 import { OtrasDirecciones } from './OtrasDirecciones'
 import { leerOtrasDirecciones } from '@/modules/conta/services/otrasDireccionesService'
-import { useLeer } from '@/modules/conta/libros/contexto'
+import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
+import { useSumiedConEmpresa } from './EmpresaLaboral'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, Chip, Dialogo, Tarjeta } from '@/modules/conta/diseno'
+import { Bloque } from './empresa/Bloque'
+import { CabeceraEmpresa } from './empresa/Cabecera'
+import { CENTRO_DATOS, CENTRO_PROPIO, type CentroDatos, type Convenio, type Fila } from './equipo/datosEmpresa'
+import { guardarCentro, leerDatosEmpresa } from './equipo/datosEmpresaService'
 import type { Location } from '@/types'
 import { RADIO_POR_DEFECTO, VACIO, deCentro, errorDeCentro, numero, type Borrador } from './centros'
 
 export default function CentrosPage() {
   const { locations, saveLocation } = useAppLaboral()
+  const { producto } = useSumiedConEmpresa()
+  const companyId = producto.empresaId
+  const [elegido, setElegido] = useState<string | null>(null)
   const [borrador, setBorrador] = useState<Borrador | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
@@ -34,6 +42,21 @@ export default function CentrosPage() {
   const { userName } = useCuentaConta()
   const [vueltaOtras, setVueltaOtras] = useState(0)
   const otras = useLeer(() => leerOtrasDirecciones(locations.map((l) => l.id)), `${locations.map((l) => l.id).join(',')}:otras:${vueltaOtras}`)
+
+  // ASP5 · Los datos laborales de cada centro (número, población, lo que tenga distinto). Sin permiso, no llegan.
+  const laboral = useLeerConservando(companyId ? () => leerDatosEmpresa(companyId) : null, `${companyId}:centros:${centros.map((c) => `${c.id}${c.name}${c.address}`).join('|')}`, companyId ?? '')
+  const datosDe = new Map((laboral.datos?.centros ?? []).map((c) => [c.id, c]))
+  // Por su número; los que no lo tienen, detrás y por nombre. Los cerrados, al final.
+  const numeroDe = (id: string) => Number(datosDe.get(id)?.datos.numero ?? Number.MAX_SAFE_INTEGER)
+  const filas = [...centros].sort((a, b) => Number(b.active) - Number(a.active) || numeroDe(a.id) - numeroDe(b.id))
+  const actual = filas.find((c) => c.id === elegido) ?? filas[0]
+  const delActual = actual ? datosDe.get(actual.id) : undefined
+  const guardarDatos = async (id: string, cambios: Fila) => {
+    setHecho(''); setError('')
+    const porque = await guardarCentro(id, cambios)
+    if (porque === null) { laboral.recargar(); setHecho(`Datos de ${locations.find((l) => l.id === id)?.name ?? 'el centro'} guardados.`) }
+    return porque
+  }
 
   function abrir(b: Borrador) { setBorrador(b); setError(''); setGps(''); setHecho('') }
 
@@ -94,38 +117,50 @@ export default function CentrosPage() {
   }
 
   return (
-    <div className="s-pagina" data-prueba="laboral-centros">
-      <Tarjeta titulo="Centros de trabajo"
-        apoyo="Donde trabaja tu equipo. Cada persona ficha en su centro; si le pones la ubicación, el registro guarda a qué distancia fichó (sin bloquear nunca)."
-        accion={<Boton variante="principal" icono="nuevo" onClick={() => abrir(VACIO)} data-prueba="centro-nuevo">Nuevo centro</Boton>} />
+    <div className="s-pagina s-ficha lab-empresa" data-prueba="laboral-centros">
+      <CabeceraEmpresa actual="centros"
+        principal={<Boton variante="principal" icono="nuevo" onClick={() => abrir(VACIO)} data-prueba="centro-nuevo">Nuevo centro</Boton>} />
 
       {hecho && <p className="s-aviso-lista" data-tono="seguro" role="status" data-prueba="centro-hecho">{hecho}</p>}
       {error && !borrador && <p className="s-aviso-lista" data-tono="falta" role="alert">{error}</p>}
+      {laboral.error && <p className="s-aviso-lista" data-tono="falta" role="alert">{laboral.error}</p>}
 
       {centros.length === 0 ? (
         <Tarjeta titulo="Aún no hay ningún centro" apoyo="Da de alta el primero: con él ya se puede dar de alta a las personas y fichar." />
       ) : (
-        <ul className="s-laboral-centros" aria-label="Centros de trabajo">
-          {centros.map((c) => (
-            <li key={c.id} data-prueba="centro">
-              <Tarjeta compacta nivel={3}
-                titulo={<span className="s-laboral-centro-nombre">{c.name} {!c.active && <Chip tono="neutro">Cerrado</Chip>}</span>}
-                apoyo={<>
-                  {c.address || 'Sin dirección'}
-                  {' · '}
-                  {c.lat != null && c.lng != null
-                    ? <Chip tono="seguro">Ubicación puesta · radio {c.clockRadiusM ?? RADIO_POR_DEFECTO} m</Chip>
-                    : <Chip tono="duda" titulo="Se ficha igual; el fichaje queda «sin distancia».">Sin ubicación</Chip>}
-                  {(otras.datos?.get(c.id) ?? []).length > 0 && <span className="s-laboral-otras" data-prueba="centro-otras"> · También: {otras.datos!.get(c.id)!.join(' · ')}</span>}
-                </>}
-                accion={<span className="s-laboral-acciones">
-                  <Boton variante="secundario" onClick={() => abrir(deCentro(c))}>Editar</Boton>
-                  <Boton variante="fantasma" onClick={() => cambiarActivo(c)}>{c.active ? 'Cerrar' : 'Abrir'}</Boton>
-                </span>} />
-            </li>
-          ))}
-        </ul>
+        <Tarjeta titulo={centros.length === 1 ? '1 centro' : `${centros.length} centros`}
+          apoyo="Cada persona ficha en su centro; si le pones la ubicación, el registro guarda a qué distancia fichó (sin bloquear nunca).">
+          <table className="lab-centros" aria-label="Centros de trabajo">
+            <thead><tr><th>Nº</th><th>Centro de trabajo</th><th>Dirección</th><th>Población</th><th>Ubicación</th><th><span className="lab-oculto">Acciones</span></th></tr></thead>
+            <tbody>
+              {filas.map((c) => {
+                const d = datosDe.get(c.id)?.datos
+                return (
+                  <tr key={c.id} data-prueba="centro" data-elegido={c.id === actual?.id || undefined}>
+                    <td data-columna="Nº">{String(d?.numero ?? '')}</td>
+                    <td>
+                      <button type="button" className="lab-centros-nombre" aria-pressed={c.id === actual?.id} onClick={() => setElegido(c.id)}>{c.name}</button>
+                      {!c.active && <> <Chip tono="neutro">Cerrado</Chip></>}
+                      {(otras.datos?.get(c.id) ?? []).length > 0 && <small data-prueba="centro-otras">También: {otras.datos!.get(c.id)!.join(' · ')}</small>}
+                    </td>
+                    <td data-columna="Dirección">{c.address || 'Sin dirección'}</td>
+                    <td data-columna="Población">{String(d?.poblacion ?? '')}</td>
+                    <td>{c.lat != null && c.lng != null
+                      ? <Chip tono="seguro">Ubicación puesta · radio {c.clockRadiusM ?? RADIO_POR_DEFECTO} m</Chip>
+                      : <Chip tono="duda" titulo="Se ficha igual; el fichaje queda «sin distancia».">Sin ubicación</Chip>}</td>
+                    <td className="lab-centros-acciones">
+                      <Boton variante="secundario" onClick={() => abrir(deCentro(c))}>Editar</Boton>
+                      <Boton variante="fantasma" onClick={() => cambiarActivo(c)}>{c.active ? 'Cerrar' : 'Abrir'}</Boton>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </Tarjeta>
       )}
+
+      {delActual && <DatosDelCentro key={delActual.id} c={delActual} convenios={laboral.datos!.convenios} puede={laboral.datos!.puede_cambiar} guardar={(x) => guardarDatos(delActual.id, x)} />}
 
       {borrador && (
         <Dialogo titulo={borrador.id ? 'Editar centro' : 'Nuevo centro de trabajo'}
@@ -160,6 +195,19 @@ export default function CentrosPage() {
           )}
         </Dialogo>
       )}
+    </div>
+  )
+}
+
+/** Lo laboral del centro elegido: sus datos y lo que tenga distinto de la empresa. */
+function DatosDelCentro({ c, convenios, puede, guardar }: { c: CentroDatos; convenios: Convenio[]; puede: boolean; guardar: (cambios: Fila) => Promise<string | null> }) {
+  const fila = { ...c.datos, telefono: c.datos.telefono ?? c.telefono_local }
+  return (
+    <div className="ficha-dos">
+      <Bloque titulo="Datos del centro elegido" prueba="empresa-centro" campos={CENTRO_DATOS} fila={fila} convenios={convenios} puede={puede} guardar={guardar}
+        pistas={c.telefono_local ? { telefono: `Vacío: el del centro, ${c.telefono_local}` } : undefined} />
+      <Bloque titulo="Lo que cambia en este centro" que="Vacío: vale lo de la empresa." prueba="empresa-centro-propio"
+        campos={CENTRO_PROPIO} fila={fila} convenios={convenios} puede={puede} guardar={guardar} />
     </div>
   )
 }

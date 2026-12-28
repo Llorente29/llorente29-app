@@ -18,9 +18,6 @@
 .cx .lab-eq-proximo span { margin-top: 10px; font-weight: 600; font-size: 14px; line-height: 1.3; }
 .cx .lab-pantalla a.lab-eq-enlace { align-self: flex-start; font-weight: 650; color: var(--lab-banda); }
 
-.cx .lab-eq-centros { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.cx .lab-eq-centros li { display: flex; gap: 10px; align-items: flex-start; }
-.cx .lab-eq-centros small { display: block; color: var(--lab-gris); }
 
 .cx .lab-eq-barra { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
 .cx .lab-eq-barra h2 { flex: 1 1 100%; margin: 0; font-size: 21px; font-weight: 700; color: var(--lab-tinta); }
@@ -61,17 +58,6 @@
   .cx .lab-eq-barra input[type=search] { max-width: none; flex-basis: 100%; }
 }
 .cx .lab-eq-barra .s-boton-texto { display: inline-flex; align-items: center; gap: 6px; }
-
-/* Datos laborales de la empresa */
-.cx .lab-emp { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
-.cx .lab-emp-bloque { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-bottom: 18px; border-bottom: 1px solid var(--lab-raya); }
-.cx .lab-emp h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--lab-tinta); }
-.cx .lab-emp h4 { margin: 8px 0 0; font-size: 15px; font-weight: 700; color: var(--lab-tinta); }
-.cx .lab-emp-cuentas, .cx .lab-emp-linea { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-width: 0; }
-.cx .lab-emp-cuentas { flex-direction: column; align-items: stretch; }
-.cx .lab-emp-cuentas li { flex-wrap: wrap; justify-content: space-between; }
-.cx .lab-emp-linea .s-control { width: auto; flex: 1 1 160px; min-width: 0; }
-.cx .lab-emp-fichero { display: flex; flex-direction: column; gap: 4px; font-weight: 600; max-width: 100%; }
 
 /* ASP2 · Trabajadores: la lista y, al lado, lo próximo (debajo si la ventana es estrecha) */
 .cx .lab-eq-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
