@@ -60,7 +60,17 @@ begin
     raise exception 'b: el de contabilidad general no se ha quitado: %', r; end if;
 end $$;
 
--- c · la vuelta atrás, con el ítem de módulos dentro
+-- c · la vuelta atrás sin ningún ítem de módulos: la regla vuelve a ser la de antes
+savepoint sin_modulos;
+delete from public.conta_alta_bloque_item where regimen = 'modulos';
+\i supabase/vuelta-atras/20261228T2345_d5szpu_alt9_modulos_en_bloque.down.sql
+do $$ begin
+  if (select pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.conta_alta_bloque_item'::regclass and conname = 'conta_alta_bloque_item_regimen_check') ~ 'modulos' then
+    raise exception 'c: sin ítems de módulos, la regla no vuelve a la de antes.'; end if;
+end $$;
+rollback to savepoint sin_modulos;
+
+-- …y con el ítem de módulos dentro, el lote sigue
 \i supabase/vuelta-atras/20261228T2345_d5szpu_alt9_modulos_en_bloque.down.sql
 do $$ begin
   if not (select ya from _antes) and (select h from _antes) <> pg_temp.huella() then raise exception 'c: la vuelta atrás no deja las funciones como estaban.'; end if;
