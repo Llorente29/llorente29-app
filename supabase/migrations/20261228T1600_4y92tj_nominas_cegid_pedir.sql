@@ -13,7 +13,7 @@ end $$;
 select public._respaldar_funcion('public._lab_nominas_cegid_cola(boolean)', '20261228T1600');
 select public._respaldar_funcion('public._lab_nominas_cegid_falta(uuid)', '20261228T1600');
 select public._respaldar_funcion('public._lab_nominas_cegid_guardar(uuid,integer,integer,jsonb)', '20261228T1600');
-select public._respaldar_funcion('public._lab_nominas_cegid_mes_fallo(uuid,integer,integer,text)', '20261228T1600');
+select public._respaldar_funcion('public._lab_nominas_cegid_mes_fallo(uuid,int,int,text)', '20261228T1600');
 
 alter table public.lab_nomina_cegid_empresa add column if not exists pedida_en timestamptz;
 comment on column public.lab_nomina_cegid_empresa.pedida_en is 'LAB3h · Cuándo se pidió leerla ahora. Se atiende en los tres días siguientes, fuera de la noche del cuadre.';

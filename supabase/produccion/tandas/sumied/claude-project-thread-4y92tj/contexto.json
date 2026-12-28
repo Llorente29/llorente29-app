@@ -2,7 +2,7 @@
  "_que": "LAB3h · la tanda añade dos columnas vacías y tres funciones del servidor, y cambia cuatro funciones de la lectura sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
  "medido": "2026-12-28T14:20Z",
  "tanda": {
-  "supabase/migrations/20261228T1600_4y92tj_nominas_cegid_pedir.sql": "3acba9416a39a6023284c80288ad99fa"
+  "supabase/migrations/20261228T1600_4y92tj_nominas_cegid_pedir.sql": "f64f8002cdd78770ec06cb8234255153"
  },
  "contexto": {
   "tablas": [
@@ -13,7 +13,7 @@
    "public._lab_nominas_cegid_cola(boolean)",
    "public._lab_nominas_cegid_falta(uuid)",
    "public._lab_nominas_cegid_guardar(uuid,integer,integer,jsonb)",
-   "public._lab_nominas_cegid_mes_fallo(uuid,integer,integer,text)"
+   "public._lab_nominas_cegid_mes_fallo(uuid,int,int,text)"
   ],
   "filas": {
    "public.lab_nomina_cegid_empresa": 1,
