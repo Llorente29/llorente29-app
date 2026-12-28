@@ -13,10 +13,10 @@ begin
     elsif b.tabla = 'document_inbox' then
       update public.document_inbox set status = b.antes ->> 'status', reason = b.antes ->> 'reason', supplier_invoice_id = null, updated_at = now() where id = b.id;
     elsif b.antes is not null then
-      -- Vuelven a los 20,00 de la lectura.
-      update public.supplier_invoice_tax set base = 20.00, vat_amount = 0 where supplier_invoice_id = b.id;
-      update public.supplier_invoice_line set unit_price = 20.00, line_amount = 20.00 where supplier_invoice_id = b.id;
-      update public.supplier_invoice set grand_total = 20.00, tax_base_total = 20.00, tax_total = 0,
+      -- Vuelven a los 20 de la lectura, escritos como estaban (20, no 20.00): la cuenta los compara como texto.
+      update public.supplier_invoice_tax set base = 20, vat_amount = 0 where supplier_invoice_id = b.id;
+      update public.supplier_invoice_line set unit_price = 20, line_amount = 20 where supplier_invoice_id = b.id;
+      update public.supplier_invoice set grand_total = 20, tax_base_total = 20, tax_total = 0,
              vat_operation = b.antes ->> 'vat_operation', notes = b.antes ->> 'notes', before_start_answer = null, before_start_answered_at = null, before_start_answered_by_name = null, updated_at = now()
        where id = b.id;
     end if;
