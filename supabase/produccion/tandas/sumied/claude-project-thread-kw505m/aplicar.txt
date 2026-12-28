@@ -1,7 +1,6 @@
-# LAB3f · Laboral · «Actualizar con Cegid»: un botón que lee todas las empresas y trae a sus trabajadores, en el servidor. Rama claude/project-thread-kw505m (28/12/2026).
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# LAB3f · Laboral · «Actualizar con Cegid» no lee las empresas que tienen su propia cuenta en Folvy. Rama claude/project-thread-kw505m (28/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La 1530 de esta rama ya está en producción.
 #
-#   1530  Dos tablas vacías y su cola, que no hace nada hasta que alguien pulsa el botón. Cambia una función sin tocar su firma, _lab_listado_cuenta, para que el
-#         servidor pueda usar las mismas lab_listado_* que la pantalla. No toca ninguna fila.
-supabase/migrations/20261228T1530_kw505m_actualizar_desde_cegid.sql
-cuenta: scripts/conta/produccion/cuentas/lab3f-actualizar-cegid.sql
+#   1700  Cambia _lab_cegid_pedir sin tocar su firma. No toca ninguna fila.
+supabase/migrations/20261228T1700_kw505m_cegid_cuenta_propia.sql
+cuenta: scripts/conta/produccion/cuentas/lab3f-cuenta-propia.sql

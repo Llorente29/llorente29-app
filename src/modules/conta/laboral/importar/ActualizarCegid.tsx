@@ -88,7 +88,7 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
   const nombreDe = (id: string) => e?.empresas.find((x) => x.id === id)?.nombre ?? 'Una empresa'
   const vistas = (e?.empresas ?? []).filter((x) => x.estado === 'fallo' || x.estado === 'deshecha' || !!x.cuenta || x.traidos.length > 0)
   const conTraidos = vistas.filter((x) => x.traidos.length > 0)
-  const conFallo = e?.empresas.find((x) => x.motivo)?.motivo
+  const conFallo = e?.empresas.find((x) => x.estado === 'pendiente' && x.motivo)?.motivo
   const motivos = new Set((e?.empresas ?? []).filter((x) => x.estado === 'fallo').map((x) => x.motivo))
   const porRevisar = (e?.revisar ?? []).filter((p) => p.que !== 'no')
   const queNo = (e?.revisar ?? []).filter((p) => p.que === 'no')

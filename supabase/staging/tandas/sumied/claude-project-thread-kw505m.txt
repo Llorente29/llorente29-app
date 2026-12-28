@@ -1,3 +1,6 @@
 # LAB3f · Laboral · «Actualizar con Cegid»: un botón que trae a los trabajadores de todas las empresas. Desde la rama, solo en ROLLBACK. Su prueba pasa también con la migración ya puesta.
 supabase/migrations/20261228T1530_kw505m_actualizar_desde_cegid.sql
 supabase/staging/sql/20261228_kw505m_actualizar_prueba.sql
+# LAB3f · las empresas con su propia cuenta en Folvy no se leen
+supabase/migrations/20261228T1700_kw505m_cegid_cuenta_propia.sql
+supabase/staging/sql/20261228_kw505m_cuenta_propia_prueba.sql
