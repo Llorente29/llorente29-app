@@ -25,4 +25,5 @@ begin
   delete from public.document_activity a using public.conta_respaldo_4tkmw3_openai z where z.tabla = 'supplier_invoice' and z.antes is null and a.supplier_invoice_id = z.id;
   delete from public.supplier_invoice v using public.conta_respaldo_4tkmw3_openai z where z.tabla = 'supplier_invoice' and z.antes is null and v.id = z.id;
 end $$;
+set constraints all immediate;
 drop table if exists public.conta_respaldo_4tkmw3_openai;

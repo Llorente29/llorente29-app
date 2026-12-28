@@ -3,7 +3,7 @@
  "medido": "2026-12-28T20:24Z",
  "tanda": {
   "supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql": "7756a676a6e7a437bb53f1657139ab4e",
-  "supabase/migrations/20261229T0110_4tkmw3_mon1_openai_qbo.sql": "554523b86dab682cb002a794cc571988"
+  "supabase/migrations/20261229T0110_4tkmw3_mon1_openai_qbo.sql": "3f30a11d8730172fc66c3737706397b6"
  },
  "contexto": {
   "tablas": [

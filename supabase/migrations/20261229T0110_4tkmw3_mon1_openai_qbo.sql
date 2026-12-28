@@ -95,3 +95,18 @@ begin
   end loop;
   perform public._conta_motivo_al_dia(v.id) from public.supplier_invoice v where v.company_id = q and v.supplier_id = prov and v.original_currency = 'USD';
 end $$;
+
+-- Lo que hacen solos los disparadores aplazados con la que acaba de entrar (e04_pasar_sola, r14_proveedor_solo) pasa aquí dentro, no al cerrar la transacción: así se
+-- comprueba, y el ensayo de la vuelta atrás puede tocar la tabla.
+set constraints all immediate;
+do $$
+declare v_mal text;
+begin
+  select string_agg(v.invoice_number || ' ' || v.grand_total, ', ') into v_mal
+    from public.conta_respaldo_4tkmw3_openai z join public.supplier_invoice v on v.id = z.id
+   where z.tabla = 'supplier_invoice'
+     and (v.company_id <> '58e574ec-012a-4483-9f5b-3501cc023ba4' or v.journal_entry_id is not null or v.status not in ('en_revision', 'aprobada') or v.discarded_at is not null or v.vat_operation is distinct from 'fuera_ue' or v.original_currency is distinct from 'USD'
+          or v.grand_total is distinct from case right(v.invoice_number, 4) when '0024' then 18.31 when '0025' then 18.59 else 20.00 end
+          or exists (select 1 from public.journal_entry e where e.account_id = v.account_id and e.source_type = 'supplier_invoice' and e.source_id = v.id));
+  if v_mal is not null then raise exception 'MON1: no han quedado como tenían que quedar: %', v_mal; end if;
+end $$;
