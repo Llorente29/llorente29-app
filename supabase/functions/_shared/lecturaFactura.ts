@@ -114,7 +114,7 @@ export type FacturaLeida = {
   queEs?: QueEsLeido | null
   /** NOC1 · Si es el justificante de un pago, el número de la factura que paga, tal cual aparece en su concepto. */
   pagaLa?: string | null
-  /** MON1 · La moneda de los importes, solo si NO son euros («USD»). Null: euros, o el papel no lo dice. La guarda la base (tg_mon1_moneda_leida). */
+  /** MON1 · La moneda de los importes, solo si NO son euros («USD»). Null: euros, o el papel no lo dice. La mira la base en la lectura (_conta_moneda_de). */
   moneda?: string | null
 }
 

@@ -11,7 +11,7 @@ do $$ begin
 end $$;
 -- En el ensayo de staging la 0100 ya ha pasado: entonces no hay con qué comparar la huella, y basta con que no quede nada de MON1.
 create temp table _antes as select p.oid::regprocedure::text as f, case when p.prosrc not like '%MON1%' then md5(pg_get_functiondef(p.oid)) end as h from pg_proc p where p.pronamespace = 'public'::regnamespace
-  and p.proname in ('conta_recibida_motivos', '_conta_iva_dudoso_frena', 'conta_factura_espera', 'conta_iva_dudoso_de', 'conta_factura_para_revisar', 'supplier_invoice_repetida');
+  and p.proname in ('conta_recibida_motivos', '_conta_iva_dudoso_frena', 'conta_factura_espera', 'conta_iva_dudoso_de', 'conta_factura_para_revisar', 'supplier_invoice_repetida', '_conta_estimacion_llegada_poner');
 \i supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql
 \i supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql
 \i supabase/migrations/20261229T0110_4tkmw3_mon1_openai_qbo.sql
@@ -51,7 +51,7 @@ declare usd uuid; eur uuid; dos uuid; isp uuid; abo uuid; ret uuid; sin uuid; t 
 begin
   -- La lectura en euros, o sin moneda: como siempre.
   eur := pg_temp.pon('E-1', 'EUR', '[{"p":0,"b":20,"c":0}]', 20);
-  if (select original_currency from public.supplier_invoice where id = eur) is not null or public._conta_otra_moneda(eur) is not null then raise exception 'PRUEBA 1: una en euros se ha tomado por otra moneda.'; end if;
+  if exists (select 1 from public._conta_moneda_de(eur)) or public._conta_otra_moneda(eur) is not null then raise exception 'PRUEBA 1: una en euros se ha tomado por otra moneda.'; end if;
   if pg_temp.falla(format('select public._conta_recibida_en_euros(%L, 10, null)', eur)) not like '%ya está en euros%' then raise exception 'PRUEBA 2'; end if;
 
   -- En dólares: guarda el papel, espera y lo dice en todas las puertas.
@@ -70,7 +70,7 @@ begin
   j := public._conta_recibida_en_euros(usd, 18.59, 'Persona Inventada');
   if pg_temp.suma(usd) <> '18.59 18.59 0.00 | 0.00:18.59+0.00' or j ->> 'texto' <> 'Guardado: 18,59 €, lo que se cargó por 20,00 USD. Ya se puede contabilizar.' then raise exception 'PRUEBA 9: % · %', pg_temp.suma(usd), j; end if;
   if public._conta_otra_moneda(usd) is not null or exists (select 1 from public.conta_recibida_motivos(usd) m where m.codigo in ('otra_moneda', 'no_suma')) then raise exception 'PRUEBA 10: sigue esperando.'; end if;
-  if (select reading_confidence || euros_set_by_name || original_total from public.supplier_invoice where id = usd) <> 'seguroPersona Inventada20.00' then raise exception 'PRUEBA 11'; end if;
+  if (select v.reading_confidence || m.euros_set_by_name || m.original_total from public.supplier_invoice v, public._conta_moneda_de(v.id) m where v.id = usd) <> 'seguroPersona Inventada20.00' then raise exception 'PRUEBA 11'; end if;
   if not exists (select 1 from public.supplier_invoice_change c where c.supplier_invoice_id = usd and c.cambios -> 0 ->> 'campo' = 'euros' and c.by_name = 'Persona Inventada') then raise exception 'PRUEBA 12'; end if;
   -- El mismo papel otra vez, en dólares: es repetida aunque la de Sumied ya esté en euros.
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -79,7 +79,7 @@ begin
   if exists (select 1 from public.supplier_invoice_repetida('7a0c2000-0000-4000-8000-0000000000a0', '7a0c2000-0000-4000-8000-000000000001', null, 'D-1', '2026-12-06', 21)) then raise exception 'PRUEBA 15'; end if;
   -- Releída después, los euros que dijo una persona se quedan.
   update public.supplier_invoice set reading = jsonb_set(reading, '{factura,moneda}', '"GBP"') where id = usd;
-  if (select original_currency || (euros_set_at is not null) from public.supplier_invoice where id = usd) <> 'USDtrue' then raise exception 'PRUEBA 16'; end if;
+  if (select currency || (euros_set_at is not null) from public._conta_moneda_de(usd)) <> 'USDtrue' then raise exception 'PRUEBA 16'; end if;
 
   -- Dos tipos de IVA: suma el total al céntimo.
   dos := pg_temp.pon('D-2', 'GBP', '[{"p":21,"b":33.33,"c":7.00},{"p":10,"b":66.67,"c":6.67}]', 113.67);
@@ -144,8 +144,8 @@ set constraints all immediate;
 \i supabase/vuelta-atras/20261229T0100_4tkmw3_mon1_otra_moneda.down.sql
 do $$ declare n int; begin
   select count(*) into n from _antes a where (a.h is not null and a.h is distinct from md5(pg_get_functiondef(a.f::regprocedure))) or pg_get_functiondef(a.f::regprocedure) like '%MON1%';
-  if n > 0 or (select count(*) from _antes) <> 6 then raise exception 'PRUEBA 31: % función(es) no han vuelto a como estaban.', n; end if;
-  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'supplier_invoice' and column_name in ('original_currency', 'euros_set_at')) then raise exception 'PRUEBA 32'; end if;
+  if n > 0 or (select count(*) from _antes) <> 7 then raise exception 'PRUEBA 31: % función(es) no han vuelto a como estaban.', n; end if;
+  if to_regclass('public.conta_recibida_moneda') is not null then raise exception 'PRUEBA 32'; end if;
   raise notice 'MON1: 32 comprobaciones bien.';
 end $$;
 rollback;

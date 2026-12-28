@@ -1,6 +1,6 @@
 # MON1 · Una factura en otra moneda no se toma por euros, en cualquier empresa, y las de OpenAI de QBO, listas (Julio, 28/12: «si corrigelo»).
 # Rama claude-project-thread-4tkmw3. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
-#   0100  AÑADE cuatro columnas vacías, dos disparadores y cinco funciones, y CAMBIA 6 funciones con su respaldo y la misma firma. No escribe en ninguna fila.
+#   0100  AÑADE una tabla vacía y cuatro funciones, y CAMBIA 7 funciones con su respaldo y la misma firma. No escribe en ninguna fila ni bloquea ninguna tabla.
 #   0110  DATOS de QBO, con su respaldo (autorizo): la ficha de OpenAI, la 0024 entra desde su documento, y las cuatro facturas en dólares; la 0024 y la 0025, con lo que cobró la tarjeta.
 # No contabiliza nada. Nada va a clientes ni a Cegid y nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/mon1-otra-moneda.sql

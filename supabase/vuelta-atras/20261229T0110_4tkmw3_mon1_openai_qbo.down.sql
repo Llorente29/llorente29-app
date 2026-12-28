@@ -16,11 +16,12 @@ begin
       -- Vuelven a los 20,00 de la lectura.
       update public.supplier_invoice_tax set base = 20.00, vat_amount = 0 where supplier_invoice_id = b.id;
       update public.supplier_invoice_line set unit_price = 20.00, line_amount = 20.00 where supplier_invoice_id = b.id;
-      update public.supplier_invoice set grand_total = 20.00, tax_base_total = 20.00, tax_total = 0, original_currency = null, original_total = null, euros_set_at = null, euros_set_by_name = null,
+      update public.supplier_invoice set grand_total = 20.00, tax_base_total = 20.00, tax_total = 0,
              vat_operation = b.antes ->> 'vat_operation', notes = b.antes ->> 'notes', before_start_answer = null, before_start_answered_at = null, before_start_answered_by_name = null, updated_at = now()
        where id = b.id;
     end if;
   end loop;
+  delete from public.conta_recibida_moneda m using public.conta_respaldo_4tkmw3_openai z where z.tabla = 'supplier_invoice' and m.invoice_id = z.id;
   -- La que se creó, fuera (su documento ya ha vuelto a «Descartado»).
   delete from public.document_activity a using public.conta_respaldo_4tkmw3_openai z where z.tabla = 'supplier_invoice' and z.antes is null and a.supplier_invoice_id = z.id;
   delete from public.supplier_invoice v using public.conta_respaldo_4tkmw3_openai z where z.tabla = 'supplier_invoice' and z.antes is null and v.id = z.id;

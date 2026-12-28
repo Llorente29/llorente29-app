@@ -70,15 +70,16 @@ begin
   -- 3 · Las cuatro, en dólares y de fuera de la UE.
   for x in select v.* from public.supplier_invoice v where v.company_id = q and v.supplier_id = prov
               and v.id in (v_24, '7c37c629-c4e6-4414-8090-46348695060a', '1c3f4512-c5a6-45a7-b6a3-d35a029fb1b1', 'ea0dd606-3ddc-439e-9b1e-f4ca79c4030d') for update loop
-    if x.status not in ('en_revision', 'aprobada') or x.discarded_at is not null or x.journal_entry_id is not null or x.grand_total is distinct from 20.00 or x.original_currency is not null
+    if x.status not in ('en_revision', 'aprobada') or x.discarded_at is not null or x.journal_entry_id is not null or x.grand_total is distinct from 20.00 or exists (select 1 from public.conta_recibida_moneda m where m.invoice_id = x.id)
        or exists (select 1 from public.journal_entry e where e.account_id = v_acc and e.source_type = 'supplier_invoice' and e.source_id = x.id) then
       raise exception 'MON1: la % ya no está como se midió.', x.invoice_number;
     end if;
     insert into public.conta_respaldo_4tkmw3_openai (tabla, id, antes)
     values ('supplier_invoice', x.id, jsonb_build_object('notes', x.notes, 'vat_operation', x.vat_operation)) on conflict do nothing;
-    update public.supplier_invoice set original_currency = 'USD', original_total = 20.00, vat_operation = 'fuera_ue', updated_at = now() where id = x.id;
+    insert into public.conta_recibida_moneda (invoice_id, account_id, currency, original_total) values (x.id, v_acc, 'USD', 20.00);
+    update public.supplier_invoice set vat_operation = 'fuera_ue', updated_at = now() where id = x.id;
   end loop;
-  select count(*) into n from public.supplier_invoice v where v.company_id = q and v.supplier_id = prov and v.original_currency = 'USD';
+  select count(*) into n from public.supplier_invoice v join public.conta_recibida_moneda m on m.invoice_id = v.id where v.company_id = q and v.supplier_id = prov and m.currency = 'USD';
   if n <> 4 then raise exception 'MON1: esperaba cuatro facturas de OpenAI en dólares y hay %.', n; end if;
 
   -- 4 · Lo que cobró la tarjeta, y que son nuevas (no están en Cegid ni en Sumied).
@@ -93,7 +94,7 @@ begin
            notes = format('La factura pone 20,00 USD; la tarjeta cobró %s € el %s.', replace(x.euros::text, '.', ','), x.dia), updated_at = now()
      where id = x.id;
   end loop;
-  perform public._conta_motivo_al_dia(v.id) from public.supplier_invoice v where v.company_id = q and v.supplier_id = prov and v.original_currency = 'USD';
+  perform public._conta_motivo_al_dia(v.id) from public.supplier_invoice v join public.conta_recibida_moneda m on m.invoice_id = v.id where v.company_id = q and v.supplier_id = prov and m.currency = 'USD';
 end $$;
 
 -- Lo que hacen solos los disparadores aplazados con la que acaba de entrar (e04_pasar_sola, r14_proveedor_solo) pasa aquí dentro, no al cerrar la transacción: así se
@@ -105,7 +106,7 @@ begin
   select string_agg(v.invoice_number || ' ' || v.grand_total, ', ') into v_mal
     from public.conta_respaldo_4tkmw3_openai z join public.supplier_invoice v on v.id = z.id
    where z.tabla = 'supplier_invoice'
-     and (v.company_id <> '58e574ec-012a-4483-9f5b-3501cc023ba4' or v.journal_entry_id is not null or v.status not in ('en_revision', 'aprobada') or v.discarded_at is not null or v.vat_operation is distinct from 'fuera_ue' or v.original_currency is distinct from 'USD'
+     and (v.company_id <> '58e574ec-012a-4483-9f5b-3501cc023ba4' or v.journal_entry_id is not null or v.status not in ('en_revision', 'aprobada') or v.discarded_at is not null or v.vat_operation is distinct from 'fuera_ue' or not exists (select 1 from public.conta_recibida_moneda m where m.invoice_id = v.id and m.currency = 'USD')
           or v.grand_total is distinct from case right(v.invoice_number, 4) when '0024' then 18.31 when '0025' then 18.59 else 20.00 end
           or exists (select 1 from public.journal_entry e where e.account_id = v.account_id and e.source_type = 'supplier_invoice' and e.source_id = v.id));
   if v_mal is not null then raise exception 'MON1: no han quedado como tenían que quedar: %', v_mal; end if;

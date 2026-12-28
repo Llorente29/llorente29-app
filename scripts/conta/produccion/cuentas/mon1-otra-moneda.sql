@@ -3,7 +3,7 @@
 -- MON1 · una factura en otra moneda y las de OpenAI de QBO · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
 --   1. La ficha de OpenAI: su país y su clase de NIF (ES → US, de fuera).
 --   2. Las facturas de OpenAI de QBO que esperan: número y total en euros (0025 a 18,59; la 0024 aparece con 18,31; la 0026 y la 0027 siguen con lo que pone el papel).
---   3. Las que dicen que están en dólares y las que ya tienen sus euros (antes no existe la columna).
+--   3. Las que dicen que están en dólares y las que ya tienen sus euros (antes no existe la tabla).
 --   4. Asientos de factura contra la subcuenta de OpenAI desde el 02/10/2026: ninguno. La tanda no contabiliza.
 --   5. El 303 de los siete trimestres presentados de las cuatro empresas que comparten la ficha: no se mueve ni una casilla.
 --   6. El 347 y el 349 de 2025 y de los tres primeros trimestres de 2026 de esas cuatro: igual.
@@ -19,8 +19,9 @@ select clave, coalesce(valor, 'no está aquí') valor from (
      where v.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and v.supplier_id = 'c6075f48-5dec-410b-9cb2-ea44adb425b0' and v.source = 'ocr' and v.invoice_number <= '826035E6-0027')
   union all
   -- quieta: facturas de un proveedor de una empresa, hasta la 0027
-  select 3, 'De esas, en dólares y con sus euros', (select count(*) filter (where to_jsonb(v) ->> 'original_currency' = 'USD') || ' · ' || count(*) filter (where to_jsonb(v) ->> 'euros_set_at' is not null) from public.supplier_invoice v
-     where v.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and v.supplier_id = 'c6075f48-5dec-410b-9cb2-ea44adb425b0' and v.source = 'ocr' and v.invoice_number <= '826035E6-0027')
+  select 3, 'De esas, en dólares y con sus euros', (select case when to_regclass('public.conta_recibida_moneda') is null then '0 · 0' else (xpath('//r/text()', query_to_xml(
+     $q$select count(*) filter (where m.currency = 'USD') || ' · ' || count(m.euros_set_at) r from public.conta_recibida_moneda m join public.supplier_invoice v on v.id = m.invoice_id
+         where v.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and v.supplier_id = 'c6075f48-5dec-410b-9cb2-ea44adb425b0'$q$, false, true, '')))[1]::text end)
   union all
   -- quieta: una subcuenta y sus asientos creados antes del corte, o los de esas facturas
   select 4, 'Facturas de OpenAI contabilizadas desde el 02/10/2026', (select count(*) from public.journal_entry e join public.journal_line l on l.entry_id = e.id join public.company_account a on a.id = l.company_account_id

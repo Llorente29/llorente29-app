@@ -1,7 +1,6 @@
 -- supabase/migrations/20261229T0100_4tkmw3_mon1_otra_moneda.sql
 -- sin hueco: no retira ningún asiento contabilizado ni resumen del día al aplicarse; al poner los euros quita solo la PROPUESTA de esa factura (sin número) y su asiento se propone de nuevo al contabilizarla.
--- cambia: public.supplier_invoice · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
--- cambia: public.conta_estimacion_grupo · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
+-- cambia: public._conta_estimacion_llegada_poner() · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
 -- cambia: public.conta_recibida_motivos(uuid,uuid) · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
 -- cambia: public._conta_iva_dudoso_frena(uuid,jsonb) · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
 -- cambia: public.conta_factura_espera(uuid) · prueba: supabase/staging/sql/20261229_4tkmw3_mon1_otra_moneda_prueba.sql
@@ -11,75 +10,56 @@
 --
 -- MON1 (Julio, 28/12: «si corrigelo») · SUMIED NO TOMA DÓLARES POR EUROS. Una factura en otra moneda entraba con su número tal cual: 20,00 USD eran 20,00 €, porque la
 -- lectura no decía la moneda. Ahora la dice (lecturaFactura.ts, «moneda»), y con ella, en cualquier empresa y con cualquier moneda:
---   · la factura guarda su moneda y lo que ponía el papel (original_currency, original_total);
+--   · se sabe la moneda de la factura y lo que ponía el papel: los de su lectura o, si alguien lo ha dicho, los de conta_recibida_moneda;
 --   · mientras nadie diga lo que se cargó en euros, no se contabiliza: ni sola, ni a mano (conta_recibida_motivos), ni entra en los libros de un autónomo
---     (disparador de conta_estimacion_grupo), y «Por qué espera» lo dice y lo pregunta;
+--     (_conta_estimacion_llegada_poner, que ya corre al entrar cada una), y «Por qué espera» lo dice y lo pregunta;
 --   · con los euros (conta_recibida_en_euros), sus bases, cuotas, retención, reparto y líneas pasan a euros en proporción y suman ese total al céntimo;
 --   · la que ya está en euros se sigue reconociendo como repetida si su papel vuelve a llegar en su moneda.
 -- No se convierte con ningún cambio: vale lo que cobró el banco o la tarjeta, y lo dice una persona. Las que están en euros siguen exactamente igual.
 --
--- Añade cuatro columnas vacías, dos disparadores y cinco funciones, y cambia seis con su respaldo y la misma firma. No escribe en ninguna fila (las de OpenAI, en la 0110).
+-- Añade una tabla vacía y cuatro funciones, y cambia siete con su respaldo y la misma firma. No escribe en ninguna fila (las de OpenAI, en la 0110).
+-- NO BLOQUEA NADA: ni columnas ni disparadores nuevos en supplier_invoice ni en conta_estimacion_grupo, porque el ensayo tiene la transacción abierta casi un minuto y
+-- con la tabla de facturas bloqueada las pantallas no contestan (pasó el 28/12 a las 22:04). Por eso conta_recibida_moneda va aparte y sin clave ajena.
 -- Nada en el camino del pedido; nada va a clientes ni a Cegid.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T0100_4tkmw3_mon1_otra_moneda.down.sql
 
-alter table public.supplier_invoice
-  add column if not exists original_currency text,
-  add column if not exists original_total numeric(14,2),
-  add column if not exists euros_set_at timestamptz,
-  add column if not exists euros_set_by_name text;
-do $$ begin
-  if not exists (select 1 from pg_constraint where conrelid = 'public.supplier_invoice'::regclass and conname = 'supplier_invoice_original_currency_chk') then
-    alter table public.supplier_invoice add constraint supplier_invoice_original_currency_chk check (original_currency ~ '^[A-Z]{3}$' and original_currency <> 'EUR') not valid;
-  end if;
-end $$;
-comment on column public.supplier_invoice.original_currency is 'MON1 · La moneda del papel, si no son euros (USD, GBP…). Vacía: euros.';
-comment on column public.supplier_invoice.original_total is 'MON1 · El total que pone el papel, en original_currency. grand_total va siempre en euros en cuanto euros_set_at tiene fecha.';
-comment on column public.supplier_invoice.euros_set_at is 'MON1 · Cuándo se dijo lo que se cargó en euros. Vacía con original_currency: no se puede contabilizar todavía.';
-comment on column public.supplier_invoice.euros_set_by_name is 'MON1 · Quién dijo los euros.';
+create table if not exists public.conta_recibida_moneda (
+  invoice_id uuid primary key,   -- supplier_invoice.id, sin clave ajena a propósito (crearla bloquea la tabla de facturas)
+  account_id uuid not null,
+  currency text not null check (currency ~ '^[A-Z]{3}$' and currency <> 'EUR'),
+  original_total numeric(14,2),
+  euros_set_at timestamptz,
+  euros_set_by_name text,
+  created_at timestamptz not null default now()
+);
+comment on table public.conta_recibida_moneda is 'MON1 · Las facturas recibidas en otra moneda de las que alguien ha dicho algo: su moneda, el total del papel y, con euros_set_at, quién dijo lo que se cargó en euros. Las demás, por su lectura (_conta_moneda_de).';
+alter table public.conta_recibida_moneda enable row level security;
+revoke all on public.conta_recibida_moneda from public, anon, authenticated;
+
+-- La moneda de una factura si no son euros, y si ya se han dicho los euros; sin fila, está en euros. Manda lo dicho por alguien; si no, su lectura. Lo traído de Cegid ya está en euros.
+create or replace function public._conta_moneda_de(p_invoice uuid)
+returns table (currency text, original_total numeric, euros_set_at timestamptz, euros_set_by_name text) language sql stable security definer set search_path = public as $$
+  select m.currency, m.original_total, m.euros_set_at, m.euros_set_by_name from public.conta_recibida_moneda m where m.invoice_id = p_invoice
+  union all
+  select upper(btrim(v.reading #>> '{factura,moneda}')), coalesce(nullif(v.reading #>> '{factura,total}', '')::numeric, v.grand_total), null, null
+    from public.supplier_invoice v
+   where v.id = p_invoice and v.source is distinct from 'traida' and upper(btrim(v.reading #>> '{factura,moneda}')) ~ '^[A-Z]{3}$' and upper(btrim(v.reading #>> '{factura,moneda}')) <> 'EUR'
+     and not exists (select 1 from public.conta_recibida_moneda m where m.invoice_id = p_invoice)
+$$;
+revoke all on function public._conta_moneda_de(uuid) from public, anon, authenticated;
+grant execute on function public._conta_moneda_de(uuid) to service_role;
 
 -- Por qué no se puede contabilizar todavía una factura en otra moneda; null si está en euros o ya se han dicho. Solo lee.
 create or replace function public._conta_otra_moneda(p_invoice uuid)
 returns text language sql stable security definer set search_path = public as $$
   select format('Está en %s, no en euros: %spon lo que se cargó en el banco o en la tarjeta.',
-           case v.original_currency when 'USD' then 'dólares (USD)' when 'GBP' then 'libras (GBP)' when 'CHF' then 'francos suizos (CHF)' else v.original_currency end,
-           coalesce('la factura pone ' || replace(to_char(v.original_total, 'FM999999990.00'), '.', ',') || ' ' || v.original_currency || '; ', ''))
-    from public.supplier_invoice v
-   where v.id = p_invoice and v.original_currency is not null and v.euros_set_at is null
+           case m.currency when 'USD' then 'dólares (USD)' when 'GBP' then 'libras (GBP)' when 'CHF' then 'francos suizos (CHF)' else m.currency end,
+           coalesce('la factura pone ' || replace(to_char(m.original_total, 'FM999999990.00'), '.', ',') || ' ' || m.currency || '; ', ''))
+    from public._conta_moneda_de(p_invoice) m
+   where m.euros_set_at is null
 $$;
 revoke all on function public._conta_otra_moneda(uuid) from public, anon, authenticated;
 grant execute on function public._conta_otra_moneda(uuid) to service_role;
-
--- La moneda que dice la lectura, a la factura. Lo que ya ha dicho una persona no se toca.
-create or replace function public.tg_mon1_moneda_leida()
-returns trigger language plpgsql set search_path = public as $$
-declare v_m text := upper(nullif(btrim(new.reading #>> '{factura,moneda}'), ''));
-begin
-  if new.euros_set_at is not null or coalesce(new.source, '') = 'traida' then return new; end if;
-  if v_m ~ '^[A-Z]{3}$' and v_m <> 'EUR' then
-    new.original_currency := v_m;
-    new.original_total := coalesce(nullif(new.reading #>> '{factura,total}', '')::numeric, new.grand_total);
-  elsif tg_op = 'UPDATE' and nullif(btrim(old.reading #>> '{factura,moneda}'), '') is not null then
-    new.original_currency := null; new.original_total := null;   -- releída, y son euros
-  end if;
-  return new;
-end $$;
-revoke all on function public.tg_mon1_moneda_leida() from public, anon, authenticated;
-drop trigger if exists mon1_moneda_leida on public.supplier_invoice;
-create trigger mon1_moneda_leida before insert or update of reading on public.supplier_invoice for each row when (new.reading is not null) execute function public.tg_mon1_moneda_leida();
-
--- Los libros de un autónomo no tienen asiento que validar: aquí se para la que no tiene sus euros, venga por donde venga.
-create or replace function public.tg_mon1_sin_euros_no_entra()
-returns trigger language plpgsql security definer set search_path = public as $$
-declare v_m text := public._conta_otra_moneda(new.documento_id);
-begin
-  if v_m is not null and not exists (select 1 from public.conta_estimacion_grupo g where g.documento = new.documento and g.documento_id = new.documento_id) then
-    raise exception 'La factura % no entra en los libros. %', coalesce((select v.invoice_number from public.supplier_invoice v where v.id = new.documento_id), 'sin número'), v_m using errcode = '23514';
-  end if;
-  return new;
-end $$;
-revoke all on function public.tg_mon1_sin_euros_no_entra() from public, anon, authenticated;
-drop trigger if exists mon1_sin_euros_no_entra on public.conta_estimacion_grupo;
-create trigger mon1_sin_euros_no_entra before insert on public.conta_estimacion_grupo for each row when (new.documento = 'recibida') execute function public.tg_mon1_sin_euros_no_entra();
 
 -- Lo que se cargó en euros: la factura entera pasa a ese total, en proporción y al céntimo. Devuelve {total, texto}.
 -- La de dentro no mira quién llama: solo el servicio y la de abajo, que sí lo mira.
@@ -87,11 +67,12 @@ create or replace function public._conta_recibida_en_euros(p_invoice uuid, p_tot
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v public.supplier_invoice; f numeric; v_total numeric; v_quien text := coalesce(nullif(btrim(p_quien), ''), 'una persona');
-  v_base numeric; v_cuota numeric; v_recargo numeric; v_ret numeric; v_dif numeric; v_dentro boolean; v_n int; v_gasto numeric; v_id uuid; v_op text;
+  v_base numeric; v_cuota numeric; v_recargo numeric; v_ret numeric; v_dif numeric; v_dentro boolean; v_n int; v_gasto numeric; v_id uuid; v_op text; m record;
 begin
   select * into v from public.supplier_invoice where id = p_invoice for update;
   if v.id is null then raise exception 'Esa factura no está.' using errcode = 'P0002'; end if;
-  if v.original_currency is null then raise exception 'Esta factura ya está en euros.' using errcode = '22023'; end if;
+  select * into m from public._conta_moneda_de(v.id);
+  if m.currency is null then raise exception 'Esta factura ya está en euros.' using errcode = '22023'; end if;
   if v.status not in ('en_revision', 'aprobada', 'pagada') or v.discarded_at is not null or v.journal_entry_id is not null
      or exists (select 1 from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = v.id)
      or exists (select 1 from public.journal_entry e where e.account_id = v.account_id and e.source_type = 'supplier_invoice' and e.source_id = v.id and e.status = 'validado') then
@@ -154,15 +135,17 @@ begin
          -- Si la lectura solo dudaba por la moneda, ya no duda.
          reading_confidence = case when reading_confidence = 'probable' and supplier_id is not null and jsonb_array_length(coalesce(reading -> 'porque', '[]'::jsonb)) = 1
            and (select bool_and(c ->> 'id' = 'moneda') from jsonb_array_elements(coalesce(reading -> 'comprobaciones', '[]'::jsonb)) c where not coalesce((c ->> 'ok')::boolean, true)) then 'seguro' else reading_confidence end,
-         euros_set_at = now(), euros_set_by_name = v_quien, updated_at = now()
+         updated_at = now()
    where id = v.id;
+  insert into public.conta_recibida_moneda (invoice_id, account_id, currency, original_total, euros_set_at, euros_set_by_name) values (v.id, v.account_id, m.currency, m.original_total, now(), v_quien)
+  on conflict (invoice_id) do update set euros_set_at = excluded.euros_set_at, euros_set_by_name = excluded.euros_set_by_name;
   -- El asiento propuesto con los importes de antes, fuera: se propone otra vez con los euros.
   delete from public.journal_entry e where e.account_id = v.account_id and e.source_type = 'supplier_invoice' and e.source_id = v.id and e.status in ('propuesto', 'borrador');
   insert into public.supplier_invoice_change (account_id, supplier_invoice_id, by_name, what, cambios)
-  values (v.account_id, v.id, v_quien, 'guardar', jsonb_build_array(jsonb_build_object('campo', 'euros', 'moneda', v.original_currency, 'papel', v.original_total, 'antes', v.grand_total, 'ahora', v_total)));
+  values (v.account_id, v.id, v_quien, 'guardar', jsonb_build_array(jsonb_build_object('campo', 'euros', 'moneda', m.currency, 'papel', m.original_total, 'antes', v.grand_total, 'ahora', v_total)));
   perform public._conta_motivo_al_dia(v.id);
   return jsonb_build_object('total', v_total, 'texto', format('Guardado: %s, lo que se cargó por %s %s. Ya se puede contabilizar.', public.compras_euros(v_total),
-    replace(to_char(coalesce(v.original_total, v.grand_total), 'FM999999990.00'), '.', ','), v.original_currency));
+    replace(to_char(coalesce(m.original_total, v.grand_total), 'FM999999990.00'), '.', ','), m.currency));
 end $$;
 revoke all on function public._conta_recibida_en_euros(uuid, numeric, text) from public, anon, authenticated;
 grant execute on function public._conta_recibida_en_euros(uuid, numeric, text) to service_role;
@@ -178,13 +161,14 @@ end $$;
 revoke all on function public.conta_recibida_en_euros(uuid, numeric, text) from public, anon;
 grant execute on function public.conta_recibida_en_euros(uuid, numeric, text) to authenticated, service_role;
 
--- ── Las seis que ya estaban, con su respaldo y la misma firma ───────────────────────────────────────────────────────────────
+-- ── Las siete que ya estaban, con su respaldo y la misma firma ───────────────────────────────────────────────────────────────
 select public._respaldar_funcion('public.conta_recibida_motivos(uuid,uuid)', '20261229T0100_4tkmw3_mon1_otra_moneda');
 select public._respaldar_funcion('public._conta_iva_dudoso_frena(uuid,jsonb)', '20261229T0100_4tkmw3_mon1_otra_moneda');
 select public._respaldar_funcion('public.conta_factura_espera(uuid)', '20261229T0100_4tkmw3_mon1_otra_moneda');
 select public._respaldar_funcion('public.conta_iva_dudoso_de(uuid,uuid[])', '20261229T0100_4tkmw3_mon1_otra_moneda');
 select public._respaldar_funcion('public.conta_factura_para_revisar(uuid)', '20261229T0100_4tkmw3_mon1_otra_moneda');
 select public._respaldar_funcion('public.supplier_invoice_repetida(uuid,uuid,text,text,date,numeric,uuid)', '20261229T0100_4tkmw3_mon1_otra_moneda');
+select public._respaldar_funcion('public._conta_estimacion_llegada_poner()', '20261229T0100_4tkmw3_mon1_otra_moneda');
 
 CREATE OR REPLACE FUNCTION public.conta_recibida_motivos(p_invoice uuid, p_entry uuid DEFAULT NULL::uuid)
  RETURNS TABLE(orden integer, codigo text, motivo text)
@@ -287,7 +271,7 @@ begin
   v_solas := coalesce((select ps.post_safe_invoices from public.company_purchase_setting ps where ps.company_id = v.company_id), false);
   return jsonb_build_object('espera', true, 'solas', v_solas, 'segura', coalesce((s ->> 'seguro')::boolean, (s ->> 'segura')::boolean, false), 'motivo', s ->> 'motivo',
     'iva', public._conta_iva_dudoso(v.id), 'no_deducible', coalesce(v.vat_non_deductible, false),
-    'moneda', case when public._conta_otra_moneda(v.id) is not null then jsonb_build_object('codigo', v.original_currency, 'total', v.original_total) end /* MON1 */);
+    'moneda', (select jsonb_build_object('codigo', m.currency, 'total', m.original_total) from public._conta_moneda_de(v.id) m where m.euros_set_at is null) /* MON1 */);
 end $function$;
 
 CREATE OR REPLACE FUNCTION public.conta_iva_dudoso_de(p_company uuid, p_facturas uuid[])
@@ -331,7 +315,7 @@ begin
     'id', v_i.id, 'account_id', v_i.account_id, 'company_id', v_company, 'estado', v_i.status,
     'numero', v_i.invoice_number, 'fecha', v_i.invoice_date, 'vence', v_i.due_date, 'clase', v_i.doc_kind,
     'base', v_i.tax_base_total, 'cuota', v_i.tax_total, 'recargo', v_i.surcharge_total, 'retencion', v_i.withholding_amount, 'total', v_i.grand_total,
-    'moneda', case when v_i.original_currency is not null then jsonb_build_object('codigo', v_i.original_currency, 'total', v_i.original_total, 'euros_en', v_i.euros_set_at, 'euros_por', v_i.euros_set_by_name) end,  -- MON1
+    'moneda', (select jsonb_build_object('codigo', m.currency, 'total', m.original_total, 'euros_en', m.euros_set_at, 'euros_por', m.euros_set_by_name) from public._conta_moneda_de(v_i.id) m),  -- MON1
     'canal', v_i.arrival_channel, 'confianza', v_i.reading_confidence, 'lectura', v_i.reading,
     -- R6 · Lo que leyó la recepción con su papel, si la factura salió de ella
     -- (Compras, 0140) y no trae lectura propia: la pantalla comprueba eso, sin
@@ -407,7 +391,7 @@ begin
     select v.* from vivas v
      where v_clave is not null and public.conta_clave_numero(v.invoice_number) = v_clave
        -- MON1 · La que ya está en euros se busca también por lo que ponía su papel en su moneda.
-       and p_total is not null and round(p_total * 100) in (round(v.grand_total * 100), round(v.original_total * 100))
+       and p_total is not null and round(p_total * 100) in (round(v.grand_total * 100), round((select m.original_total from public.conta_recibida_moneda m where m.invoice_id = v.id) * 100))
      order by v.created_at limit 1
   )
   (select 'repetida'::text, r.id, r.invoice_number, r.invoice_date, r.grand_total from repetida r)
@@ -416,9 +400,30 @@ begin
   -- o no lo trae ninguna. Un total 0 no dice nada de la factura.
   (select 'posible'::text, v.id, v.invoice_number, v.invoice_date, v.grand_total from vivas v
     where p_fecha is not null and p_total is not null and round(p_total * 100) <> 0
-      and v.invoice_date = p_fecha and round(p_total * 100) in (round(v.grand_total * 100), round(v.original_total * 100))
+      and v.invoice_date = p_fecha and round(p_total * 100) in (round(v.grand_total * 100), round((select m.original_total from public.conta_recibida_moneda m where m.invoice_id = v.id) * 100))
       and not exists (select 1 from repetida)
     order by v.created_at limit 1);
+end $function$;
+
+-- Los libros de un autónomo no tienen asiento que validar: aquí se para la que no tiene sus euros, venga por donde venga.
+CREATE OR REPLACE FUNCTION public._conta_estimacion_llegada_poner()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_m text;
+begin
+  if new.documento = 'recibida' then
+    v_m := public._conta_otra_moneda(new.documento_id);   -- MON1
+    if v_m is not null then
+      raise exception 'La factura % no entra en los libros. %', coalesce((select v.invoice_number from public.supplier_invoice v where v.id = new.documento_id), 'sin número'), v_m using errcode = '23514';
+    end if;
+    insert into public.conta_estimacion_llegada (documento_id, account_id, company_id, llegada_en, medida)
+    values (new.documento_id, new.account_id, new.company_id, now(), 'al_guardar')
+    on conflict (documento_id) do nothing;
+  end if;
+  return null;
 end $function$;
 
 notify pgrst, 'reload schema';
