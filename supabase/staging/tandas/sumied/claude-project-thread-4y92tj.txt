@@ -4,3 +4,6 @@ supabase/staging/sql/20261228_4y92tj_nominas_cegid_prueba.sql
 # LAB3h · pedir ahora las nóminas de Cegid (28/12). Desde la rama, solo en ROLLBACK.
 supabase/migrations/20261228T1600_4y92tj_nominas_cegid_pedir.sql
 supabase/staging/sql/20261228_4y92tj_nominas_cegid_pedir_prueba.sql
+# LAB3i · las nóminas ceden el paso a las sociedades (28/12). Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261228T1800_4y92tj_nominas_cegid_ceden_a_sociedades.sql
+supabase/staging/sql/20261228_4y92tj_nominas_cegid_ceden_prueba.sql
