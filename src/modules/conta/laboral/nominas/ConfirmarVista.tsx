@@ -49,7 +49,10 @@ export default function ConfirmarVista({ mes, datos, oficial, ocupado, aviso, pu
     const vacia = ed.retencion.trim() === ''
     const escrita = leerNumero(ed.retencion)
     if (!vacia && (escrita === null || escrita > 100)) return setEd({ ...ed, error: 'Escribe la retención, de 0 a 100, o déjala vacía para que la calcule Sumied.' })
-    const retencion = vacia ? (p.retencion.confirmada === null ? undefined : 'calcular' as const) : escrita ?? undefined
+    // Si solo cambia el sueldo, la que hay a mano se queda como está: mandarla otra vez diría que alguien la ha vuelto a mirar.
+    const igual = !vacia && p.retencion.confirmada !== null && escrita === Number(p.retencion.confirmada)
+    const soloSueldo = igual && (p.falta_base || p.conceptos.some((c) => importes[`${c.id}|${c.desde}`] !== Number(c.importe)))
+    const retencion = soloSueldo ? undefined : vacia ? (p.retencion.confirmada === null ? undefined : 'calcular' as const) : escrita ?? undefined
     if (await confirmar([loQueSeManda(p, { importes, base: base ?? undefined, retencion })], `Confirmado: ${p.nombre}.`)) setEd(null)
   }
 

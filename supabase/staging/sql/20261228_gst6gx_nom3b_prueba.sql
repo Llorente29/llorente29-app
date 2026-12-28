@@ -180,6 +180,32 @@ begin
   perform pg_temp.falla('e1', format('select to_jsonb(count(*)) from public._nom_anio(%L, %L, 2026, 5)', pg_temp.i('a0'), pg_temp.i('c1')), 'permission denied');
   perform pg_temp.falla('e6', format('select public.nom_confirmar_ver(%L, 2026, 5)', pg_temp.i('c1')), 'NO_AUTORIZADO');
   perform pg_temp.igual('6 · la versión', public._nom_motor(), 'nom3b-1');
+
+  -- 7 · Un finiquito exento no quita el mes; lo que no se entiende se echa en falta aunque ya no hubiera contrato
+  update public.lab_import_fila set datos = datos || '{"Devengado": "3.000,00", "Exento": "3.000,00", "Base I.R.P.F.": "0", "S.S.Trab.": "0", "Retención": "0"}' where lote_id = pg_temp.i('b1') and datos ->> 'nif' = 'INVENTADO1' and datos ->> 'mes' = '2' and datos ->> 'recibo' = '2';
+  perform pg_temp.igual('7 · exento', split_part(pg_temp.meses(pg_temp.anio('01')), ' ', 2) || ' ' || (pg_temp.anio('01') ->> 'faltan'), '2:cegid:1750.00:113.75:183.58 []');
+  update public.lab_import_fila set datos = datos || '{"Exento": "2.000,00"}' where lote_id = pg_temp.i('b1') and datos ->> 'nif' = 'INVENTADO1' and datos ->> 'mes' = '2' and datos ->> 'recibo' = '2';
+  perform pg_temp.igual('7 · exento en parte y sin base', pg_temp.anio('01') ->> 'faltan', '[2]');
+  insert into public.lab_import_fila (lote_id, account_id, hoja, fila_n, datos, huella) values (pg_temp.i('b1'), pg_temp.i('a0'), 'nominas', 900,
+    '{"nif": "INVENTADO4", "trabajador": "1", "anio": "2026", "mes": "2", "recibo": "1", "Devengado": "900,00", "Base I.R.P.F.": "", "S.S.Trab.": "", "Retención": ""}', 'h900');
+  perform pg_temp.igual('7 · sin contrato', concat_ws(' ', pg_temp.anio('04') ->> 'faltan', pg_temp.anio('04') ->> 'dias_antes'), '[1, 2, 4] 83');
+
+  -- 8 · Quien vuelve con otra ficha y el mismo DNI: lo de la vieja cuenta
+  insert into public.employees (id, account_id, company_id, name, active, start_date, birth_date, dni) values (pg_temp.i('08'), pg_temp.i('a0'), pg_temp.i('c1'), 'Persona Inventada 03', false, '2026-01-01', '1990-01-01', 'inventado-3');
+  insert into public.nom_mes (id, account_id, company_id, anio, mes) values (pg_temp.i('d4'), pg_temp.i('a0'), pg_temp.i('c1'), 2026, 4);
+  insert into public.nom_recibo (account_id, company_id, mes_id, employee_id, calculado, motivos, motor, entrada, huellas, dias, devengado, base_comunes, base_accidentes, base_irpf, ss_trabajador, irpf, especie, descuentos, liquido, ss_empresa, pago_delegado, coste)
+  values (pg_temp.i('a0'), pg_temp.i('c1'), pg_temp.i('d4'), pg_temp.i('08'), true, '{}', 'x', '{}', '{}', 30, 800, 800, 800, 800, 50, 80, 0, 0, 670, 200, 0, 1000);
+  perform pg_temp.igual('8 · la ficha nueva', pg_temp.meses(pg_temp.anio('03')), '4:sumied:800.00:50.00:80.00');
+
+  -- 9 · La mudanza de ahora, no una de hace años; y un sueldo que acaba porque cambia
+  update public.lab_modelo_145 set movilidad_geografica = false where employee_id = pg_temp.i('01') and efecto_desde = '2025-02-01';
+  perform pg_temp.igual('9 · la mudanza', pg_temp.ret('01') -> 'modelo_145' ->> 'mudanza_desde', '2026-04-01');
+  insert into public.lab_modelo_145 (account_id, employee_id, efecto_desde, movilidad_geografica) values (pg_temp.i('a0'), pg_temp.i('01'), '2022-02-01', true);
+  perform pg_temp.igual('9 · la de 2022, dejada en 2025', pg_temp.ret('01') -> 'modelo_145' ->> 'mudanza_desde', '2026-04-01');
+  update public.lab_persona_concepto set vigente_hasta = '2026-05-31' where employee_id in (pg_temp.i('01'), pg_temp.i('02'));
+  insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, importe, periodicidad, origen, vigente_desde) values (pg_temp.i('a0'), pg_temp.i('01'), pg_temp.i('11'), 'SALARIO_BASE', 1600, 'paga', 'pactado', '2026-06-01');
+  perform pg_temp.igual('9 · sigue', (select string_agg(p -> 'entrada' -> 'salario' -> 'filas' -> 0 ->> 'sigue', ' ' order by p ->> 'employee_id') from jsonb_array_elements(public._nom_entrada(pg_temp.i('a0'), pg_temp.i('c1'), 2026, 5) -> 'personas') p
+    where p ->> 'employee_id' in (pg_temp.i('01')::text, pg_temp.i('02')::text)), 'true false');
 end $$;
 select 'NOM3b · CORRECTA' as resultado;
 rollback;

@@ -57,8 +57,8 @@ export interface EntradaRetencion {
   anio?: AnioPersona | null
 }
 
-/** Un mes entero con lo que rige al final de este. En céntimos. */
-export interface MesTipo { base: number; ss: number; topado: boolean }
+/** Lo que tributa y lo que cotiza la persona en un mes. En céntimos. */
+export interface MesTipo { base: number; ss: number }
 export interface DatosDelMes {
   anio: number
   mes: number
@@ -75,7 +75,10 @@ export interface DatosDelMes {
   neto: Neto
   /** Lo que valen en un año las pagas que se cobran aparte, en céntimos. */
   pagas: number
-  tipo: () => { ok: true; mes: MesTipo } | { ok: false; faltan: string[] }
+  /** Un mes de este año con lo que rige al final de este: este mismo, entero, o uno de los que quedan. */
+  unMes: (n: number) => { ok: true; mes: MesTipo } | { ok: false; faltan: string[] }
+  /** Su Seguridad Social por esa cantidad al año, repartida en esos meses. En céntimos. */
+  cotiza: (anual: number, meses: number) => number
   /** Las de la retención (claves irpf_…). */
   reglas: readonly FilaRegla[]
 }
@@ -151,7 +154,14 @@ function decidir(d: DatosDelMes): ResultadoMes {
   if (confirmada !== null) {
     aplicado = enCentesimas(confirmada); de = 'a_mano'
     if (d.retencion.ha_cambiado) avisos.push(`Su retención se puso a mano (${pct(aplicado)}) y después ha cambiado la de Cegid o la que ha pedido: hay que mirarla.`)
-    if (c.ok && !c.regularizar && aplicado < c.retencion.tipo) avisos.push(`Su retención se ha puesto a mano, el ${pct(aplicado)}, y por la ley le toca al menos el ${pct(c.retencion.tipo)}.`)
+    // Cuenta el año entero: quien viene de retener de menos necesita más que el porcentaje de la ley, y quien viene de más, menos. Al 47 % ya no se puede pedir más (art. 87.5).
+    if (c.ok && aplicado < 4700) {
+      const enElAnio = c.retenido + Math.round((aplicado * (c.prevision.total - c.cobrado)) / 10000)
+      if (enElAnio + Math.ceil(c.prevision.total / 10000) + 12 < c.retencion.importe) {
+        avisos.push(c.cobrado ? `Su retención se ha puesto a mano, el ${pct(aplicado)}: con ella se le retienen ${escribirCentimos(enElAnio)} € en el año y por la ley son ${escribirCentimos(c.retencion.importe)} €.`
+          : `Su retención se ha puesto a mano, el ${pct(aplicado)}, y por la ley le toca al menos el ${pct(c.retencion.tipo)}.`)
+      }
+    }
     if (!c.ok && !impide.fuera.length) avisos.push(`Su retención se ha puesto a mano, el ${pct(aplicado)}, y no se ha podido comprobar. ${c.faltan.join(' ')}`)
     if (aplicado < suya) avisos.push(`Ha pedido que le retengan el ${pct(suya)} y la que se ha puesto a mano es menor.`)
     if (aplicado < alMenos) avisos.push(`Su contrato pide retener al menos el ${pct(alMenos)}.`)
@@ -169,7 +179,7 @@ function decidir(d: DatosDelMes): ResultadoMes {
   return { ok: true, tipo: aplicado, avisos, detalle: { aplicado, de, calculado: { tipo, importe, base, minimo: familiar, cuota, vivienda, sinRetencion, pasos, prevision: c.prevision, notas } }, usadas }
 }
 
-type Calculada = { ok: false; faltan: string[] } | { ok: true; retencion: Retencion; prevision: Prevision; avisos: string[]; regularizar: boolean }
+type Calculada = { ok: false; faltan: string[] } | { ok: true; retencion: Retencion; prevision: Prevision; avisos: string[]; cobrado: number; retenido: number }
 
 function calcular(d: DatosDelMes): Calculada {
   const avisos: string[] = [], m = d.retencion.modelo_145 ?? null
@@ -189,62 +199,60 @@ function calcular(d: DatosDelMes): Calculada {
   const antes = d.retencion.anio?.meses ?? []
   const cobrado = antes.reduce((s, x) => s + enCentimos(x.base), 0), retenido = antes.reduce((s, x) => s + enCentimos(x.retenido), 0)
   const seAplica = Math.max(r.retencion.tipo, enCentesimas(d.retencion.pedida ?? '0'), enCentesimas(d.retencion.minimo ?? '0'))
-  let regularizar = false
   if (cobrado > 0) {
-    // Una centésima, y lo que se mueve por redondear cada mes a céntimos.
-    const lleva = (retenido * 10000) / cobrado
-    regularizar = Math.abs(lleva - seAplica) > 1 + (antes.length * 5000) / cobrado
-    if (regularizar) avisos.push(`Este año se le ha retenido el ${pct(Math.round(lleva))} y le sale el ${pct(seAplica)}: lo que queda de año hay que regularizarlo, y Sumied aún no lo hace. Pon a mano la que valga.`)
+    // Entre lo que manda la ley y lo que se aplica de más (la pidió, o la pone su contrato) no hay nada que regularizar. Una centésima, y lo que se mueve por redondear cada mes a céntimos.
+    const lleva = (retenido * 10000) / cobrado, holgura = 1 + (antes.length * 5000) / cobrado
+    if (lleva < r.retencion.tipo - holgura || lleva > seAplica + holgura) avisos.push(`Este año se le ha retenido el ${pct(Math.round(lleva))} y le sale el ${pct(r.retencion.tipo)}: lo que queda de año hay que regularizarlo, y Sumied aún no lo hace. Pon a mano la que valga.`)
   }
-  return { ok: true, retencion: r.retencion, prevision: p.prevision, avisos, regularizar }
+  return { ok: true, retencion: r.retencion, prevision: p.prevision, avisos, cobrado, retenido }
 }
 
 /** Lo que va a cobrar en el año y su Seguridad Social. */
 function prever(d: DatosDelMes, avisos: string[]): { ok: false; faltan: string[] } | { ok: true; prevision: Prevision } {
   const a = d.retencion.anio as AnioPersona
   const cobrado = a.meses.reduce((s, x) => s + enCentimos(x.base), 0), cotizado = a.meses.reduce((s, x) => s + enCentimos(x.ss), 0)
-  const esteMes = d.neto.bases.irpf, fin = d.contrato.fecha_baja ?? d.contrato.fecha_fin_prevista
-
-  // Los meses que le quedan: enteros, y los días del último si acaba a mitad. Un mes son 30 días.
-  let enteros = 0, sueltos = 0, dias = a.dias_antes + diasDeContrato(d, d.mes)
-  for (let n = d.mes + 1; n <= 12; n++) {
-    const ultimo = new Date(Date.UTC(d.anio, n, 0)).getUTCDate(), primero = `${d.anio}-${dos(n)}-01`
-    if (fin === null || fin >= `${d.anio}-${dos(n)}-${dos(ultimo)}`) enteros++
-    else if (fin >= primero) sueltos = Math.min(30, Number(fin.slice(8)))
-    dias += diasDeContrato(d, n)
-  }
-  let tipo: MesTipo = { base: 0, ss: 0, topado: false }
-  if (enteros || sueltos || a.faltan.length || d.pagas) {
-    const t = d.tipo()
-    if (!t.ok) return t
-    tipo = t.mes
-  }
-  const porMeses = (alMes: number): number => alMes * enteros + Math.round((alMes * sueltos) / 30)
-
-  // Las pagas que se cobran aparte: las del tiempo que está en el año, menos lo que ya se le ha pagado de más sobre su mes normal.
-  let pagas = 0
-  if (d.pagas) {
-    const delAnio = diasEntre(`${d.anio}-01-01`, `${d.anio}-12-31`)
-    const suyos = a.dias_antes === diasEntre(`${d.anio}-01-01`, `${d.anio}-${dos(d.mes)}-01`) - 1 ? d.mes - 1 : (12 * a.dias_antes) / delAnio
-    const pagado = Math.max(0, cobrado - Math.round(tipo.base * suyos))
-    pagas = Math.max(0, Math.round((d.pagas * Math.min(dias, delAnio)) / delAnio) - pagado)
-    avisos.push('Cobra las pagas aparte: para la retención, las que le quedan este año son una cuenta aproximada.')
-  }
-  const partes = { cobrado, este_mes: esteMes, lo_que_queda: porMeses(tipo.base), pagas }
-  const total = cobrado + esteMes + partes.lo_que_queda + pagas, cotizaciones = cotizado + d.neto.trabajador + porMeses(tipo.ss)
+  const esteMes = d.neto.bases.irpf
+  let dias = a.dias_antes
+  for (let n = d.mes; n <= 12; n++) dias += diasDeContrato(d, n)
+  const delAnio = diasEntre(`${d.anio}-01-01`, `${d.anio}-12-31`)
 
   if (hayPrevision(d.retencion.modelo_145)) {
     const dicho = enCentimos(d.retencion.modelo_145?.prevision as string)
     if (dicho < cobrado + esteMes) return { ok: false, faltan: [`En su modelo 145 se prevé que cobre ${escribirCentimos(dicho)} € este año y ya lleva ${escribirCentimos(cobrado + esteMes)} €: hay que corregirlo.`] }
-    // Lo que falta y lo que cambie cotiza como lo que se conoce, salvo si ya está en el tope.
-    const conocido = total + tipo.base * a.faltan.length, suSS = cotizaciones + tipo.ss * a.faltan.length
-    return { ok: true, prevision: { total: dicho, cotizaciones: tipo.topado || !conocido ? suSS : Math.round((suSS * dicho) / conocido), partes: null } }
+    return { ok: true, prevision: { total: dicho, cotizaciones: d.cotiza(dicho, (12 * Math.min(dias, delAnio)) / delAnio), partes: null } }
   }
+
+  // Los meses que le quedan de contrato.
+  let queda = 0, quedaSS = 0
+  for (let n = d.mes + 1; n <= 12 && diasDeContrato(d, n) > 0; n++) {
+    const x = d.unMes(n)
+    if (!x.ok) return x
+    queda += x.mes.base; quedaSS += x.mes.ss
+  }
+
+  // Las pagas que se cobran aparte: las del tiempo que está en el año, menos las que ya se le han pagado.
+  let pagas = 0
+  if (d.pagas) {
+    const entero = d.unMes(d.mes)
+    if (!entero.ok) return entero
+    pagas = Math.max(0, Math.round((d.pagas * Math.min(dias, delAnio)) / delAnio) - pagasCobradas(a.meses.map((x) => enCentimos(x.base)), entero.mes.base))
+    avisos.push('Cobra las pagas aparte: para la retención, las que le quedan este año son una cuenta aproximada.')
+  }
+  const partes = { cobrado, este_mes: esteMes, lo_que_queda: queda, pagas }
+  const total = cobrado + esteMes + queda + pagas, cotizaciones = cotizado + d.neto.trabajador + quedaSS
+
   // Lo variable del año pasado cuenta como mínimo de este (art. 83.2.1.ª). Solo se puede mirar por el total, con los dos años enteros.
   if (a.anterior?.meses === 12 && dias >= 365 && enCentimos(a.anterior.base) > total + 1200) {
     avisos.push(`El año pasado cobró ${escribirCentimos(enCentimos(a.anterior.base))} € y para este se prevén ${escribirCentimos(total)} €. Si es por comisiones, horas u otra cosa variable, la ley la cuenta también este año: se escribe en su modelo 145 lo que se prevé que cobre.`)
   }
   return { ok: true, prevision: { total, cotizaciones, partes } }
+}
+
+/** Lo que ya se le ha pagado de pagas extra, con el sueldo de ahora: lo que un mes pasa mucho de los suyos normales. Si le han subido el sueldo, la paga que cobró cuenta como una entera de las nuevas. */
+function pagasCobradas(meses: readonly number[], ahora: number): number {
+  const orden = [...meses].sort((x, y) => x - y), normal = orden.length < 3 ? ahora : (orden[Math.floor((orden.length - 1) / 2)] + orden[Math.ceil((orden.length - 1) / 2)]) / 2
+  if (normal <= 0) return 0
+  return Math.round((meses.filter((x) => x > normal * 1.4).reduce((s, x) => s + x - normal, 0) * ahora) / normal)
 }
 
 /** Los días de ese mes en que este contrato sigue en pie. */
@@ -293,12 +301,17 @@ function leer145(m: Modelo145 | null, d: DatosDelMes, avisos: string[]): { ok: f
   }
   const si = (x: unknown): boolean => x === true || x === 'true'
   const anioDe = (x: unknown): number => { const t = String(x ?? '').trim(); return /^\d{4}(-\d{2}-\d{2})?$/.test(t) ? Number(t.slice(0, 4)) : NaN }
-  const lista = (x: unknown): Record<string, unknown>[] => (Array.isArray(x) ? x.filter((y): y is Record<string, unknown> => typeof y === 'object' && y !== null) : [])
-  const hijos = lista(m.hijos).map((h, i): Hijo => {
+  const lista = (x: unknown, que: string): Record<string, unknown>[] => {
+    if (x === null || x === undefined) return []
+    if (Array.isArray(x) && x.every((y) => typeof y === 'object' && y !== null && !Array.isArray(y))) return x as Record<string, unknown>[]
+    faltan.push(`En su modelo 145 no se entienden los ${que}.`)
+    return []
+  }
+  const hijos = lista(m.hijos, 'hijos').map((h, i): Hijo => {
     const g = grado(h.discapacidad, `del hijo ${i + 1}`)
     return { nacimiento: anioDe(h.nacimiento), ...(String(h.adopcion ?? '').trim() ? { adopcion: anioDe(h.adopcion) } : {}), ...g, ayuda: g.ayuda || si(h.ayuda), entero: si(h.entero) }
   })
-  const mayores = lista(m.ascendientes).map((y, i): Mayor => {
+  const mayores = lista(m.ascendientes, 'ascendientes').map((y, i): Mayor => {
     const g = grado(y.discapacidad, `del ascendiente ${i + 1}`)
     return { nacimiento: anioDe(y.nacimiento), ...g, ayuda: g.ayuda || si(y.ayuda), conviven: Number(y.conviven ?? NaN) }
   })

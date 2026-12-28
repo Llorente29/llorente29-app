@@ -223,6 +223,23 @@ export function calcularMes(m: EntradaMes, anio: number, mes: number): Recibo[] 
   })
 }
 
+/** La Seguridad Social de la persona por una cantidad al año repartida por igual en sus meses: con los tipos de este mes, hasta la base máxima, y la solidaridad de lo que pasa. En céntimos. */
+function cuotaDelAnio(n: Neto, reglas: LectorReglas, anual: number, meses: number): number {
+  if (meses <= 0) return 0
+  const normales = n.cuotas.filter((c) => c.paga === 'trabajador' && c.contingencia !== 'solidaridad').reduce((s, c) => s + c.centimos, 0)
+  // Quien cotiza por la mínima paga sobre más de lo que cobra.
+  const base = n.bases.comunes.some((t) => t.limite === 'minima') ? n.bases.irpf : n.bases.totalComunes
+  if (base <= 0) return 0
+  const alMes = anual / meses, tope = reglas.centimos('tope_max_mes') ?? Infinity
+  let cuota = (Math.min(alMes, tope) * normales) / base, desde = tope
+  for (const tramo of alMes > tope ? [1, 2, 3] : []) {
+    const hasta = tramo === 3 ? Infinity : reglas.centimos('solidaridad_hasta', { tramo }) ?? desde
+    cuota += (Math.max(0, Math.min(alMes, hasta) - desde) * (reglas.tipo('solidaridad', { paga: 'trabajador', tramo }) ?? 0)) / 10000
+    desde = Math.max(desde, hasta)
+  }
+  return Math.round(cuota * meses)
+}
+
 interface Marco { anio: number; mes: number; primero: string; ultimo: string; conceptos: readonly FilaConcepto[]; reglas: readonly FilaRegla[]; reglasIrpf: readonly FilaRegla[]; aviso: string | null; varios: boolean }
 type Resultado = { ok: false; motivos: string[] } | { ok: true; neto: Neto; irpf: DetalleRetencion; usadas: FilaRegla[]; dias: number; lineas: Recibo['lineas']; tramos: unknown[]; avisos: string[] }
 
@@ -298,23 +315,43 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
 
   // ── La retención ──
   const pagas = (x: Pick<DatosNeto, 'pagasDelAnio'>): number => (x.pagasDelAnio ?? []).reduce((s, p) => s + p.anual, 0)
-  const deMes = (n: Neto): MesTipo => ({ base: n.bases.irpf, ss: n.trabajador, topado: n.bases.comunes.some((t) => t.limite === 'maxima') })
-  // Un mes entero como el último día de este: el mismo, si lo ha trabajado entero y nada ha cambiado dentro.
-  const tipo: DatosDelMes['tipo'] = () => {
-    if (desde === marco.primero && hasta === marco.ultimo && b.bruto.tramos.length === 1) return { ok: true, mes: deMes(antes.neto) }
-    const rige = (x: { vigente_desde: string; vigente_hasta: string | null }): boolean => x.vigente_desde <= hasta && (x.vigente_hasta === null || x.vigente_hasta >= hasta)
-    const suyas = new Map<string, FilaPactada>()
-    for (const f of [...e.salario.filas].filter(rige).sort((x, y) => (x.vigente_desde < y.vigente_desde ? -1 : 1))) suyas.set(f.concepto_codigo, { ...f, vigente_desde: marco.primero, vigente_hasta: null })
-    const entero = calcularBruto({
-      anio: marco.anio, mes: marco.mes, conceptos: marco.conceptos, ausencias: [], horasDia: e.convenio.horas_dia, festivos: e.festivos?.dias ?? null,
-      contrato: { ...k, antiguedad_reconocida: k.antiguedad_reconocida ?? k.fecha_alta, fecha_alta: marco.primero, fecha_baja: null, fecha_fin_prevista: null },
-      condiciones: [{ ...actual, vigente_desde: marco.primero, vigente_hasta: null }], salario: [...suyas.values()],
-      tablas: e.convenio.tablas?.filter((t) => t.desde <= hasta && (t.hasta === null || t.hasta >= hasta)).map((t) => ({ ...t, desde: marco.primero, hasta: null })),
-    })
-    const n = entero.ok ? calcularNeto(entero.bruto.calculo, new LectorReglas(marco.reglas, marco.ultimo), { ...entero.bruto.datos, ...comunes, irpf: 0 }) : entero
-    return n.ok ? { ok: true, mes: deMes(n.neto) } : { ok: false, faltan: [`No se sabe cuánto cobra en un mes entero: ${n.faltan.join(' ')}`] }
+  const deMes = (n: Neto): MesTipo => ({ base: n.bases.irpf, ss: n.trabajador })
+  // Lo que rige el último día de este mes, y hasta cuándo. Lo que acaba porque le sigue otro importe se prevé igual: el siguiente es de un mes que aún no ha llegado. El sueldo base no se queda en nada.
+  const codigoDe = (f: FilaPactada): string => (f.concepto_codigo === 'SALARIO_BASE' ? 'salario_base' : f.concepto_codigo)
+  const esBase = (f: FilaPactada): boolean => codigoDe(f) === 'salario_base' || marco.conceptos.some((c) => c.codigo === codigoDe(f) && c.padre === 'salario_base')
+  const suyas = new Map<string, FilaPactada>()
+  for (const f of [...e.salario.filas].filter((x) => x.vigente_desde <= hasta && (x.vigente_hasta === null || x.vigente_hasta >= hasta)).sort((x, y) => (x.vigente_desde < y.vigente_desde ? -1 : 1))) {
+    suyas.set(codigoDe(f), { ...f, vigente_hasta: f.sigue || esBase(f) ? null : f.vigente_hasta })
   }
-  const ret = retencionDelMes({ ...deRetencion, neto: antes.neto, pagas: pagas(b.bruto.datos), tipo })
+  const tablas = e.convenio.tablas?.filter((t) => t.desde <= hasta && (t.hasta === null || t.hasta >= hasta))
+  // Los grupos 8 a 11 cotizan por días y hay convenios que pagan por días: ahí febrero no es como marzo.
+  const porDias = Number(actual.grupo_cotizacion) >= 8 || (tablas ?? []).some((t) => t.importes.some((x) => x.unidad === 'dia'))
+  const antiguedad = k.antiguedad_reconocida ?? k.fecha_alta, fin = k.fecha_baja ?? k.fecha_fin_prevista
+  // Los valores de la ley de este mes, también para los que quedan.
+  const deAhora = marco.reglas.filter((r) => r.desde <= marco.ultimo && (r.hasta === null || r.hasta >= marco.ultimo)).map((r) => ({ ...r, desde: `${marco.anio}-01-01`, hasta: null }))
+  const hechos = new Map<string, ReturnType<DatosDelMes['unMes']>>()
+  /** Un mes con lo que rige al final de este: entero si es este mismo, y si es uno de los que quedan, hasta donde lleguen su contrato y cada concepto. */
+  const unMes: DatosDelMes['unMes'] = (n) => {
+    const dias = new Date(Date.UTC(marco.anio, n, 0)).getUTCDate(), primero = `${marco.anio}-${String(n).padStart(2, '0')}-01`, ultimo = `${primero.slice(0, 8)}${dias}`, este = n === marco.mes
+    const acaba = !este && fin !== null && fin < ultimo ? fin : null
+    const filas = [...suyas.values()].map((f) => ({ ...f, vigente_desde: primero, vigente_hasta: este || f.vigente_hasta === null || f.vigente_hasta >= ultimo ? null : f.vigente_hasta })).filter((f) => f.vigente_hasta === null || f.vigente_hasta >= primero)
+    const cumple = [aniosEn(antiguedad, primero), aniosEn(antiguedad, ultimo)]
+    // Los meses que salen iguales se calculan una vez.
+    const igual = JSON.stringify([porDias ? dias : 0, acaba, cumple, cumple[0] !== cumple[1] ? n : 0, filas.map((f) => [f.concepto_codigo, f.vigente_hasta])])
+    const ya = hechos.get(igual)
+    if (ya) return ya
+    const entero = calcularBruto({
+      anio: marco.anio, mes: n, conceptos: marco.conceptos, ausencias: [], horasDia: e.convenio.horas_dia, festivos: e.festivos?.dias ?? null,
+      contrato: { ...k, antiguedad_reconocida: antiguedad, fecha_alta: primero, fecha_baja: acaba, fecha_fin_prevista: null },
+      condiciones: [{ ...actual, vigente_desde: primero, vigente_hasta: null }], salario: filas, tablas: tablas?.map((t) => ({ ...t, desde: primero, hasta: null })),
+    })
+    const x = entero.ok ? calcularNeto(entero.bruto.calculo, new LectorReglas(deAhora, ultimo), { ...entero.bruto.datos, ...comunes, irpf: 0 }) : entero
+    const sale: ReturnType<DatosDelMes['unMes']> = x.ok ? { ok: true, mes: deMes(x.neto) } : { ok: false, faltan: [`No se sabe cuánto cobra en un mes entero: ${x.faltan.join(' ')}`] }
+    hechos.set(igual, sale)
+    return sale
+  }
+  const cotiza: DatosDelMes['cotiza'] = (anual, meses) => cuotaDelAnio(antes.neto, new LectorReglas(marco.reglas, marco.ultimo), anual, meses)
+  const ret = retencionDelMes({ ...deRetencion, neto: antes.neto, pagas: pagas(b.bruto.datos), unMes, cotiza })
   if (!ret.ok || motivos.length) return no([...motivos, ...(ret.ok ? [] : ret.motivos)])
   const n = calcularNeto(b.bruto.calculo, lector, { ...datos, irpf: escribirTipo(ret.tipo) })
   if (!n.ok) return no(n.faltan)

@@ -2,7 +2,7 @@
  "_que": "NOM3b · la tanda añade una función, cambia cuatro sin tocar su firma y deja que lab_retencion_confirmada.pct sea nulo. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
  "medido": "2026-12-28T09:20Z",
  "tanda": {
-  "supabase/migrations/20261228T1100_gst6gx_nom3b_retencion_en_la_nomina.sql": "28d51f622ae2ddbbad64a6a3269bfa36"
+  "supabase/migrations/20261228T1100_gst6gx_nom3b_retencion_en_la_nomina.sql": "3fb0e1b0f4e007d17f218c911279d0f1"
  },
  "contexto": {
   "tablas": ["public.lab_retencion_confirmada"],

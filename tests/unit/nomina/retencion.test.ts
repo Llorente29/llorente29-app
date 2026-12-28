@@ -262,8 +262,71 @@ describe('cuál se aplica', () => {
   it('si lleva retenido otro porcentaje, falta regularizar: se avisa hasta que alguien la pone a mano', () => {
     const anio = { meses: van(5, '1750.00', '113.76', '140.00') }
     expect(que({}, { anio }, 6)).toMatchObject({ tipo: 1049, avisos: 'Este año se le ha retenido el 8,00 % y le sale el 10,49 %: lo que queda de año hay que regularizarlo, y Sumied aún no lo hace. Pon a mano la que valga.' })
-    expect(que({ confirmada: '9' }, { anio }, 6)).toMatchObject({ tipo: 900, avisos: '' })
+    // 700 + 9 % de los 12.250 que quedan son 1.802,50; por la ley, 2.202,90. Llega con (2.202,90 − 700) / 12.250 = 12,27 %.
+    expect(que({ confirmada: '9' }, { anio }, 6)).toMatchObject({ tipo: 900, avisos: 'Su retención se ha puesto a mano, el 9,00 %: con ella se le retienen 1.802,50 € en el año y por la ley son 2.202,90 €.' })
+    expect(que({ confirmada: '12.27' }, { anio }, 6)).toMatchObject({ tipo: 1227, avisos: '' })
     // Si es la que pidió, va igual que siempre.
     expect(que({ pedida: '15' }, { anio: { meses: van(5, '1750.00', '113.76', '262.50') } }, 6).avisos).toBe('')
+  })
+  it('la puesta a mano por debajo de la ley se avisa todos los meses, no solo el primero', () => {
+    for (const mes of [2, 6, 12]) expect(que({ confirmada: '2' }, { anio: { meses: van(mes - 1, '1750.00', '113.76', '35.00') } }, mes).avisos, String(mes)).toContain('por la ley son 2.202,90 €')
+    // El sueldo sube al doble en junio y la de antes ya no llega.
+    expect(que({ confirmada: '10.49' }, { salario: [sueldo('1500', '2024-01-10', '2026-05-31'), sueldo('3000', '2026-06-01')] }, 6).avisos).toContain('puesto a mano, el 10,49 %')
+    // Al máximo no se puede pedir más.
+    expect(que({ confirmada: '47' }, { anio: { meses: van(11, '1750.00', '113.76', '0.00') } }, 12).avisos).toBe('')
+  })
+  it('quien pide más a mitad de año no tiene nada que regularizar', () => {
+    expect(que({ pedida: '15' }, {}, 7)).toMatchObject({ tipo: 1500, avisos: '' })
+    expect(que({ pedida: '15' }, { anio: { meses: van(7).map((m) => (m.mes === 7 ? { ...m, retenido: '262.50' } : m)) } }, 8).avisos).toBe('')
+    expect(que({ minimo: '15' }, {}, 7).avisos).toBe('')
+    expect(que({ pedida: '15' }, { anio: { meses: van(6, '1750.00', '113.76', '87.50') } }, 7).avisos).toContain('hay que regularizarlo')
+  })
+})
+
+describe('lo que queda de año no siempre son meses iguales a este', () => {
+  const incentivo = (hasta: string | null, sigue?: boolean) => ({ ...sueldo('1000', '2026-01-01', hasta), concepto_codigo: 'incentivo', periodicidad: 'mes' as const, ...(sigue === undefined ? {} : { sigue }) })
+  const con = (fila: ReturnType<typeof incentivo>) => {
+    const p = persona({}, 1)
+    const r = calcularMes({ estado: null, personas: [{ ...p, entrada: { ...p.entrada, salario: { filas: [sueldo('1500'), fila], sueltas: 0 } } }], cubre: ['p1'],
+      conceptos: [c('salario_base', { en_extra: true }), c('incentivo', { orden: 15 }), c('prorrata_pagas', { orden: 20 })], otros_conceptos: {}, reglas: REGLAS, huellas: { reglas: '', conceptos: '' } }, 2026, 1)[0]
+    return partes(r)
+  }
+  it('un concepto que acaba se cuenta hasta su día; si le sigue otro importe, hasta diciembre', () => {
+    expect(con(incentivo('2026-01-31'))).toMatchObject({ este_mes: 275000, lo_que_queda: 1925000 })
+    expect(con(incentivo('2026-02-28'))).toMatchObject({ lo_que_queda: 1925000 + 100000 })
+    expect(con(incentivo('2026-01-31', true))).toMatchObject({ lo_que_queda: 275000 * 11 })
+    expect(con(incentivo(null))).toMatchObject({ lo_que_queda: 275000 * 11 })
+  })
+  it('el sueldo base que acaba no deja a la persona sin sueldo', () => expect(partes(correr({ salario: [sueldo('1500', '2024-01-10', '2026-01-31')] }))?.lo_que_queda).toBe(1925000))
+  it('el sueldo base escrito de las dos maneras es el mismo', () => {
+    const r = correr({ salario: [{ ...sueldo('1500', '2024-01-10', '2026-01-15'), concepto_codigo: 'SALARIO_BASE' }, sueldo('1800', '2026-01-16')] })
+    expect(partes(r)?.lo_que_queda).toBe(210000 * 11)
+  })
+  it('por días: los del año, sea cual sea el mes', () => {
+    const dia = (clave: string, valor: number, ambito: Ambito = {}) => regla(clave, valor, ambito, 'eur_dia')
+    const reglas = [...REGLAS, dia('tope_max_dia', 170.04), dia('base_min_dia', 47.48, { grupo: 9 })]
+    const tabla = { codigo: 'inventado', categoria: 'Peón', desde: '2024-01-01', hasta: null, grupo: 9, importes: [{ concepto: 'salario_base', nombre: null, importe: '50', unidad: 'dia' as const, meses: 12 }], pagas: [], antiguedad: null }
+    const en = (mes: number) => {
+      const p = persona({ condiciones: [condicion({ grupo_cotizacion: '9', pagas_anuales: 12, pagas_prorrateadas: null, convenio_codigo: 'inventado', categoria: 'Peón' })], salario: [] }, mes)
+      const meses = Array.from({ length: mes - 1 }, (_, i) => ({ mes: i + 1, de: 'cegid' as const, base: `${50 * (DIAS[i + 1] - DIAS[i])}.00`, ss: '100.00', retenido: '86.00' }))
+      const e = { ...p.entrada, convenio: { horas_dia: '8', tablas: [tabla] }, retencion: { ...p.entrada.retencion, anio: { ...NADIE, meses, dias_antes: DIAS[mes - 1] } } }
+      return calcularMes({ estado: null, personas: [{ ...p, entrada: e }], cubre: ['p1'], conceptos: [c('salario_base')], otros_conceptos: {}, reglas, huellas: { reglas: '', conceptos: '' } }, 2026, mes)[0]
+    }
+    for (const mes of [1, 2, 3, 4, 12]) expect(calculo(en(mes)).prevision.total, String(mes)).toBe(1825000)
+  })
+  it('con pagas aparte y un cambio de sueldo, solo falta la paga que falta', () => {
+    const aparte = [condicion({ pagas_prorrateadas: false })], meses = van(6, '1500.00').map((m) => (m.mes === 6 ? { ...m, base: '3000.00' } : m))
+    expect(partes(correr({ condiciones: aparte, salario: [sueldo('1500', '2024-01-10', '2026-06-30'), sueldo('1800', '2026-07-01')], anio: { meses } }, 7))?.pagas).toBe(180000)
+    expect(partes(correr({ condiciones: aparte, salario: [sueldo('1500', '2024-01-10', '2026-06-30'), sueldo('750', '2026-07-01')], anio: { meses } }, 7))?.pagas).toBe(75000)
+  })
+  it('la previsión escrita no cotiza por encima de la máxima', () => {
+    // 90.000 / 12 = 7.500 al mes; cotiza por 5.101,20 al 6,5 %: 331,58. La solidaridad de la prueba, 0,19 % de lo que pasa: 4,56.
+    const r = correr({ salario: [sueldo('4285')], m145: { prevision: '90000' } })
+    expect(calculo(r).prevision.cotizaciones).toBeGreaterThan(402000)
+    expect(calculo(r).prevision.cotizaciones).toBeLessThan(404500)
+  })
+  it('los hijos que no se entienden no se pasan por alto', () => {
+    expect(correr({ m145: { hijos: 'dos' } }).motivos.join()).toContain('no se entienden los hijos')
+    expect(correr({ m145: { ascendientes: [1950] } }).motivos.join()).toContain('no se entienden los ascendientes')
   })
 })
