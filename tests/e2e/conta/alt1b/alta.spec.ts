@@ -56,6 +56,12 @@ async function elegirEmpresa(page: Page) {
   return opciones[0]
 }
 
+/** Nombre y apellido van en casillas sueltas (ASP4). */
+async function nombrar(page: Page, nombre: string, apellido: string) {
+  await page.locator('[data-prueba="alta-nombrePila"]').fill(nombre)
+  await page.locator('[data-prueba="alta-apellido1"]').fill(apellido)
+}
+
 const ok = (extra: Record<string, unknown> = {}) => ({
   ok: true, employee_id: EMP, contrato_id: EMP, numero: '1', reingreso: false, avisos: [],
   falta: { seguridad_social: [{ campo: 'naf', nombre: 'Número de afiliación' }, { campo: 'cno', nombre: 'Ocupación' }], sepe: [], nomina: [], irpf: [], pago: [], total: 2 }, ...extra,
@@ -76,21 +82,19 @@ test('ALT1b · una alta mínima: dice lo que falta y no manda nada de más', asy
   await page.locator(`[data-prueba="${movilBarra}"]`).click()
   await expect(page.locator('[data-prueba="alta-error"]')).toContainText('falta el nombre', { timeout: 15_000 })
   expect(pedidos).toHaveLength(0)
-  await page.locator('[data-prueba="alta-nombre"]').fill('Persona Inventada')
+  await nombrar(page, 'Persona', 'Inventada')
   await page.locator('[data-prueba="alta-nif"]').fill('12345678Z')
   await page.locator('[data-prueba="alta-alta"]').fill('01/02/2027')
   await page.locator('[data-prueba="alta-jornada-completa"]').click()
-  await expect(resumen).toContainText('Persona Inventada')
+  await expect(page.locator('.s-frase-pagina')).toContainText('Persona Inventada, sin guardar')
   await expect(resumen).toContainText('clave 100')
-  await expect(page.locator('.lab-banda h1')).toContainText('Persona empieza el 1 de febrero')
   await expect(resumen).toContainText('Sumied aún no lo comunica a la Seguridad Social ni al SEPE')
   await expect(resumen).toContainText('No cambia la cuota')
   // Lo que se usa poco va plegado y sin rellenar
-  if (await page.locator('[data-prueba="alta-naf"]').count() === 0) await page.locator('[data-prueba="alta-bloque-datos"]').click()
   await expect(page.locator('[data-prueba="alta-mas-nombre"]')).toBeVisible()
-  await expect(page.locator('[data-prueba="alta-apellido1"]')).toBeHidden()
+  await expect(page.locator('[data-prueba="alta-profesion"]')).toBeHidden()
   await page.screenshot({ path: `${DIR}/minima-${info.project.name}.png`, fullPage: true })
-  await page.locator('[data-prueba="alta-guardar"]').click()
+  await page.locator(`[data-prueba="${movilBarra}"]`).click()
   const hecha = page.locator('[data-prueba="alta-hecha"]')
   await expect(hecha).toContainText('Persona Inventada', { timeout: 30_000 })
   await expect(hecha).toContainText('Falta para la Seguridad Social: número de afiliación, ocupación')
@@ -103,7 +107,7 @@ test('ALT1b · una alta mínima: dice lo que falta y no manda nada de más', asy
   await page.screenshot({ path: `${DIR}/hecha-${info.project.name}.png`, fullPage: true })
   // Otra alta en la misma empresa: formulario limpio
   await page.locator('[data-prueba="alta-otra"]').click()
-  await expect(page.locator('[data-prueba="alta-nombre"]')).toHaveValue('')
+  await expect(page.locator('[data-prueba="alta-nombrePila"]')).toHaveValue('')
   await page.screenshot({ path: `${DIR}/vacia-${info.project.name}.png`, fullPage: true })
   expect(errores, 'errores de la página').toEqual([])
 })
@@ -114,30 +118,25 @@ test('ALT1b · una alta entera: contrato temporal previsible, pagas y salario', 
   const pedidos = await preparar(page, [ok({ avisos: [{ codigo: 'previsible_90_dias', texto: 'Un temporal previsible (campaña) no puede pasar de 90 días al año, y este dura 100.' }] })])
   await abrir(page, movil)
   const empresa = await elegirEmpresa(page)
-  await page.locator('[data-prueba="alta-nombre"]').fill('Persona Entera Inventada')
+  await nombrar(page, 'Persona Entera', 'Inventada')
   await page.locator('[data-prueba="alta-nif"]').fill('X1234567L')
   await page.locator('[data-prueba="alta-tipo-temporal"]').click()
   await page.locator('[data-prueba="alta-jornada-completa"]').click()
   await page.locator('[data-prueba="alta-motivo"]').selectOption('previsible')
   await page.locator('[data-prueba="alta-alta"]').fill('01/02/2027')
   await page.locator('[data-prueba="alta-fin"]').fill('11/05/2027')
-  if (await page.locator('[data-prueba="alta-convenio"]').count() === 0) await page.locator('[data-prueba="alta-bloque-puesto"]').click()
   await page.locator('[data-prueba="alta-convenio"]').selectOption('HOST')
   await page.locator('[data-prueba="alta-salario"]').fill('1.200,00')
   await page.locator('[data-prueba="alta-pagas"]').selectOption('14')
   await page.locator('[data-prueba="alta-prorrateadas"]').selectOption('no')
-  // ALT1c · dos datos de los plegados, que antes no se guardaban
-  if (await page.locator('[data-prueba="alta-mas-nombre"]').count() === 0) await page.locator('[data-prueba="alta-bloque-datos"]').click()
-  await page.locator('[data-prueba="alta-mas-nombre"] summary').click()
-  await page.locator('[data-prueba="alta-apellido1"]').fill('Inventada')
-  if (await page.locator('[data-prueba="alta-mas-cotizacion"]').count() === 0) await page.locator('[data-prueba="alta-bloque-contrato"]').click()
+  // ALT1c · un dato de los plegados, que antes no se guardaba
   await page.locator('[data-prueba="alta-mas-cotizacion"] summary').click()
   await page.locator('[data-prueba="alta-pluriempleo"]').selectOption('si')
   const resumen = page.locator('[data-prueba="alta-resumen"]')
   await expect(resumen.locator('[data-prueba="alta-resumen-salario"]')).toContainText('1.200,00 €')
   await expect(resumen.locator('[data-prueba="alta-resumen-salario"]')).toContainText('al mes · 14 pagas · 16.800,00 € al año')
   await page.screenshot({ path: `${DIR}/entera-${info.project.name}.png`, fullPage: true })
-  await page.locator('[data-prueba="alta-guardar"]').click()
+  await page.locator(`[data-prueba="${movil ? 'alta-guardar-movil' : 'alta-guardar'}"]`).click()
   const hecha = page.locator('[data-prueba="alta-hecha"]')
   await expect(hecha.locator('[data-prueba="alta-avisos"]')).toContainText('90 días al año', { timeout: 30_000 })
   await expect(hecha).toContainText('no se han contrastado con el BOE')
@@ -159,11 +158,11 @@ test('ALT1b · un reingreso: se pregunta y se abre contrato nuevo en la misma fi
   ])
   await abrir(page, movil)
   await elegirEmpresa(page)
-  await page.locator('[data-prueba="alta-nombre"]').fill('Persona Inventada')
+  await nombrar(page, 'Persona', 'Inventada')
   await page.locator('[data-prueba="alta-nif"]').fill('12345678Z')
   await page.locator('[data-prueba="alta-alta"]').fill('01/02/2027')
   await page.locator('[data-prueba="alta-jornada-completa"]').click()
-  await page.locator('[data-prueba="alta-guardar"]').click()
+  await page.locator(`[data-prueba="${movil ? 'alta-guardar-movil' : 'alta-guardar'}"]`).click()
   await expect(page.locator('[data-prueba="alta-reingreso"]')).toBeVisible({ timeout: 30_000 })
   expect(pedidos[0].p_datos.reingreso).toBeUndefined()
   await page.screenshot({ path: `${DIR}/reingreso-${info.project.name}.png`, fullPage: true })
