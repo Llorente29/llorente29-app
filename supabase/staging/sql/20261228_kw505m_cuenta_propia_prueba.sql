@@ -35,7 +35,7 @@ insert into public.lab_import_lote (id, account_id, formato, via, estado, ficher
 insert into public.lab_import_fila (lote_id, account_id, hoja, fila_n, datos, huella) values (pg_temp.i('f1'), pg_temp.i('a1'), 'trabajadores', 1, '{"Código":"1"}', 'h'), (pg_temp.i('f2'), pg_temp.i('a1'), 'trabajadores', 1, '{"Código":"1"}', 'h');
 
 select pg_temp.igual('se pide', public._lab_cegid_pedir(pg_temp.i('a1'), null, false)::text, 'true');
-select pg_temp.igual('la suya se lee; la que tiene cuenta propia, no, y se dice', (select string_agg(codigo || ' ' || estado || ' ' || coalesce(left(motivo, 33), '-'), ', ' order by codigo) from public.lab_cegid_empresa where account_id = pg_temp.i('a1')), '9101 pendiente -, 9102 fallo Tiene su propia cuenta en Folvy: s');
+select pg_temp.igual('la suya se lee; la que tiene cuenta propia, no, y se dice', (select string_agg(codigo || ' ' || estado || ' ' || coalesce(left(motivo, 32), '-'), ', ' order by codigo) from public.lab_cegid_empresa where account_id = pg_temp.i('a1')), '9101 pendiente -, 9102 fallo Tiene su propia cuenta en Folvy:');
 select pg_temp.igual('lo leído de ella se borra, y solo eso', (select string_agg(l.estado || ' ' || (select count(*) from public.lab_import_fila f where f.lote_id = l.id), ', ' order by l.id) from public.lab_import_lote l where l.account_id = pg_temp.i('a1')), 'ensayado 1, descartado 0');
 update public.lab_cegid_vuelta set acabada_en = now() where account_id = pg_temp.i('a1');
 select pg_temp.igual('en la de la mañana, igual', public._lab_cegid_pedir(pg_temp.i('a1'), null, true)::text || (select string_agg(' ' || estado, '' order by codigo) from public.lab_cegid_empresa where account_id = pg_temp.i('a1')), 'true pendiente fallo');
