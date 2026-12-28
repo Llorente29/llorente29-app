@@ -6,7 +6,7 @@
 // —emitidas, recibidas, otros ingresos y otros gastos— del ejercicio en curso y el anterior), saca las pruebas con
 // _shared/erp10Semaforo.ts y las guarda con conta_semaforo_guardar_lectura. Si TipoContabilidad no es 1, 2 ni 3 (directa simplificada, módulos, directa normal), el autónomo queda
 // «quitado» como «no_es_autonomo». Un error o el tope se guardan en palabras y se sigue con el siguiente.
-// Solo el administrador del despacho, con la conexión de ERP10 de la cuenta. En una cuenta de demostración, no se entra.
+// Solo el administrador del despacho (o la base, con la llave del cron), con la conexión de ERP10 de la cuenta. En una cuenta de demostración, no se entra.
 // Contesta 200 con { resultados: [{ codigo, bien, texto }] } (regla 8: con contenido) o { error } en palabras.
 // En el registro, solo recuentos: nada de nombres, NIF ni importes. NUNCA escribe en ERP10 (cliente en modo alta: solo GET).
 //

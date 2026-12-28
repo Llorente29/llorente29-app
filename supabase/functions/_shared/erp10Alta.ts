@@ -297,7 +297,7 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
   const deRenta = !enModulos ? ['303', '390', '130'] : todoRecargo ? ['131'] : ['303', '131']
   const modelos = [...deRenta, ...(e.resumen.recibidasConRetencion > 0 ? ['111', '190'] : [])]
   if (enModulos) avisos.push(...avisosDeModulos(actividades, e.resumen.ejercicio))
-  if (enNormal) avisos.push('ERP10 la lleva en estimación directa normal: se propone esa modalidad.')
+  if (enNormal) avisos.push('ERP10 la lleva en estimación directa normal: esa es su modalidad.')
 
   return {
     ok: true,
@@ -306,7 +306,7 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
     ficha,
     perfil: {
       tax_regime_propuesto: modalidad,
-      puede_elegir_simplificada: !enModulos && !superaLimite,
+      puede_elegir_simplificada: !enModulos && !enNormal && !superaLimite,
       chart_kind: 'pymes',
       account_digits: 8,
       vat_period: 'quarterly',

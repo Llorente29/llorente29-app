@@ -174,6 +174,7 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
           </table>
         </div>
         <p className="cx-ayuda" data-testid="alta-frase">{fraseDeConfirmacion(candidatos.length)}</p>
+        {candidatos.some((c) => c.fila.tipo_contabilidad === 2) && <p className="s-sem-apoyo" role="note">Los de módulos entran con sus libros. ERP10 no da sus datos-base (personal, vehículos, metros…): hasta ponerlos en «Modelo 131», ni el 131 ni el 303 dan resultado.</p>}
         {sinElegir.length > 0 && <p className="s-sem-apoyo" role="note">Falta elegir la modalidad de: {sinElegir.map((c) => c.fila.codigo).join(', ')}.</p>}
         <div className="cx-pie">
           <button type="button" className="cx-boton-sec" onClick={alCerrar}>Cancelar</button>

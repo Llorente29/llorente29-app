@@ -107,10 +107,10 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   await expect(panel.getByText('Todavía no se ha preparado ningún lote.')).toBeVisible()
 
   // 1 · La confirmación.
-  await expect(panel.getByTestId('alta-resumen')).toHaveText('4 fuera de Sumied: 3 se pueden marcar · 1 todavía no · 0 para mirar después')
+  await expect(panel.getByTestId('alta-resumen')).toHaveText('4 fuera de Sumied: 4 se pueden marcar · 0 todavía no · 0 para mirar después')
   await expect(panel.getByRole('button', { name: 'Marca a quién dar de alta' })).toBeDisabled()
   await expect(panel.locator('[data-testid^="alta-elegir-"]').first()).toHaveAttribute('data-testid', 'alta-elegir-9002')
-  await expect(panel.getByLabel('Dar de alta 9004')).toBeDisabled()
+  await expect(panel.getByLabel('Dar de alta 9004')).toBeEnabled() // el de módulos, desde el 28/12
   await panel.getByTestId('alta-elegir-9001').getByRole('button', { name: 'Para mirar después' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'El 9001 queda' })).toBeVisible()
   await expect(panel.getByRole('heading', { name: 'Para mirar después (1)' })).toBeVisible()

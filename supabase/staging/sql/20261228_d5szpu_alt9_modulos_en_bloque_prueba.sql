@@ -65,7 +65,8 @@ end $$;
 do $$ begin
   if not (select ya from _antes) and (select h from _antes) <> pg_temp.huella() then raise exception 'c: la vuelta atrás no deja las funciones como estaban.'; end if;
   if strpos(pg_get_functiondef('public.conta_alta_bloque_crear(uuid,jsonb,text)'::regprocedure), 'ALT9') > 0 then raise exception 'c: conta_alta_bloque_crear sigue cambiada.'; end if;
-  if (select count(*) from public.conta_alta_bloque_item where regimen = 'modulos') < 1 then raise exception 'c: se ha perdido el ítem de módulos.'; end if;
+  update public.conta_alta_bloque_item set estado = 'en_curso', reservado_desde = now() where regimen = 'modulos' and codigo = '900102';   -- el lote sigue
+  if not found then raise exception 'c: se ha perdido el ítem de módulos.'; end if;
 end $$;
 select 'PRUEBA alt9: bien' as resultado;
 rollback;

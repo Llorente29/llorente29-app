@@ -63,6 +63,7 @@ export function AltaErp10({ despacho, nombreDespacho, codigoInicial = '', cerrar
   const sinFrenos = !!p && p.ok && p.frenos.length === 0
   const territorioAElegir = !!p?.perfil?.territorio_a_elegir
   const enModulos = p?.perfil?.tax_regime_propuesto === 'modulos'
+  const enNormal = !!p?.avisos.some((a) => a.includes('directa normal')) // la dice ERP10 (TipoContabilidad 3)
   const puedeAlta = sinFrenos && !!regimen && (!territorioAElegir || !!territorio) && modelos.length > 0 && haciendo === null
   return (
     <section className="e7-con10" role="dialog" aria-label="Dar de alta desde ERP10" data-prueba="alta-erp10"
@@ -102,10 +103,10 @@ export function AltaErp10({ despacho, nombreDespacho, codigoInicial = '', cerrar
             {p.documentos && <><dt>Del ejercicio {vista?.ejercicio}</dt><dd>{p.documentos.emitidas} emitidas · {p.documentos.recibidas} recibidas</dd></>}
           </dl>
           <fieldset style={{ border: 0, padding: 0 }} data-prueba="alta-regimen">
-            <legend>{enModulos ? 'Modalidad (la dice ERP10: confírmala)' : 'Modalidad (ERP10 no la dice: elígela tú)'}</legend>
+            <legend>{enModulos || enNormal ? 'Modalidad (la dice ERP10: confírmala)' : 'Modalidad (ERP10 no la dice: elígela tú)'}</legend>
             {enModulos ? <label><input type="radio" name="alta-regimen" checked={regimen === 'modulos'} onChange={() => setRegimen('modulos')} /> Módulos (estimación objetiva){p.perfil?.vat_scheme_code === 'recargo_equivalencia' ? ', con el I.V.A. en recargo de equivalencia' : ', con el I.V.A. simplificado'}</label> : <>
             <label><input type="radio" name="alta-regimen" checked={regimen === 'simplificada'} disabled={p.perfil?.puede_elegir_simplificada === false}
-              onChange={() => setRegimen('simplificada')} /> Simplificada{p.perfil?.puede_elegir_simplificada === false ? ' (no: más de 600.000 € el año anterior)' : ''}</label>{' '}
+              onChange={() => setRegimen('simplificada')} /> Simplificada{enNormal ? ' (no: ERP10 la lleva en normal)' : p.perfil?.puede_elegir_simplificada === false ? ' (no: más de 600.000 € el año anterior)' : ''}</label>{' '}
             <label><input type="radio" name="alta-regimen" checked={regimen === 'normal'} onChange={() => setRegimen('normal')} /> Normal</label>
             {p.perfil && regimen === '' && <small> · propuesta: {p.perfil.tax_regime_propuesto === 'normal' ? 'normal' : 'simplificada'}</small>}
             </>}

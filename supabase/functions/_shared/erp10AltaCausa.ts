@@ -30,7 +30,7 @@ export function causaDeFreno(freno: string): Veredicto {
   const f = freno.trim();
   if (/^Ya está:/.test(f)) return saltado("ya_en_sumied", "Ese código ya tiene empresa en Sumied: hazlo a mano en «Dar de alta desde ERP10».");
   if (/^El NIF ya está en una empresa/.test(f)) return saltado("nif_en_cuenta", "El NIF ya está en una empresa de la cuenta: atarla se hace a mano en «Dar de alta desde ERP10».");
-  if (/^Está en módulos/.test(f)) return saltado("modulos", "Está en módulos en ERP10: se da de alta a mano, en «Dar de alta desde ERP10».");
+  if (/^Está en módulos/.test(f)) return saltado("modulos", "Está en módulos en ERP10 y el lote la pedía en directa: vuelve a leerla y a ponerla en un lote.");
   const tabla: [RegExp, string][] = [
     [/tipo de contabilidad que Sumied no conoce/, "propuesta_tipo_contabilidad"],
     [/no da el CIF/, "propuesta_sin_cif"],
@@ -104,6 +104,7 @@ export function causaDe(s: SalidaAlta): Veredicto {
   if (!r.pasos.alta.ok) {
     if (s.status === 504) return fallo("erp10_tarde", "ERP10 tardó más del tope en dar las facturas; no se ha cambiado nada.", true);
     if (b.pideTerritorio === true) return saltado("territorio", typeof b.error === "string" && b.error ? b.error : "Hay que elegir el territorio a mano.");
+    if (/^Está en directa normal/.test(error)) return saltado("cambio_desde_ok", "Está en directa normal en ERP10 y el lote la pedía en simplificada: vuelve a leerla y a ponerla en un lote.");
     if (/Más de 600\.000/.test(error)) return saltado("modalidad_600k", "Más de 600.000 € el año anterior: la modalidad es la normal; elígela a mano.");
     if (Array.isArray(b.frenos) && b.frenos.length) {
       const vs = (b.frenos as unknown[]).map((x) => causaDeFreno(String(x)));

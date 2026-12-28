@@ -216,6 +216,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     return fin(409, { error, frenos: [error] });
   }
   if (!atando && !yaDeAlta && propuesta.perfil?.puede_elegir_simplificada === false && regimen === "simplificada") {
+    if (Number((parametros as Fila | null)?.TipoContabilidad) === 3) return fin(409, { error: "Está en directa normal en ERP10: la modalidad es la normal." });
     return fin(409, { error: "Más de 600.000 € de cifra de negocios el año anterior: la modalidad es la normal." });
   }
   const territorio = typeof pedido.territorio === "string" && pedido.territorio ? pedido.territorio : propuesta.perfil?.tax_territory ?? null;

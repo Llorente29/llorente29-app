@@ -27,7 +27,7 @@ describe('ALT1 · propuesta', () => {
   it('TipoContabilidad 3: directa normal, con los mismos modelos; el 0 y el 4 se siguen parando', () => {
     const r = proponerAlta(entrada({ parametros: par(3) }))
     expect(r.ok).toBe(true)
-    expect(r.perfil).toMatchObject({ tax_regime_propuesto: 'normal' })
+    expect(r.perfil).toMatchObject({ tax_regime_propuesto: 'normal', puede_elegir_simplificada: false })
     expect(r.modelos).toEqual(['303', '390', '130'])
     for (const t of [0, 4]) expect(proponerAlta(entrada({ parametros: par(t) })).frenos.join(' ')).toMatch(/que Sumied no conoce/)
   })
