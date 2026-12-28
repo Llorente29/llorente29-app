@@ -1,0 +1,3 @@
+# EMC10 · las facturas del despacho en los libros de sus clientes sociedad (0230; en staging no hay ninguna por apuntar).
+supabase/migrations/20261229T0230_lfbg0u_emc10_del_despacho_en_sociedades.sql
+supabase/staging/sql/20261229_lfbg0u_emc10_del_despacho_en_sociedades_prueba.sql
