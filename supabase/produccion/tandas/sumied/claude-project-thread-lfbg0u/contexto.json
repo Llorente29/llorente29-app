@@ -1,15 +1,15 @@
 {
- "_que": "EMC11 · el pago de la factura del despacho en los libros de sus clientes autónomos · medido en SOLO LECTURA en producción el 28/12/2026 a las 22:46Z, ANTES de la tanda: no existen su tabla, sus tres funciones ni su cron. De 413 facturas en libros de autónomos, 407 constan cobradas al céntimo y ninguna lleva su pago. Al aplicarse no escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
- "medido": "2026-12-28T22:46Z",
+ "_que": "EMC12 · la pasada de EMC10, sin sesión · medido en SOLO LECTURA en producción el 28/12/2026 a las 23:23Z, ANTES de la tanda: conta_del_despacho_apuntar_todas es la de EMC10 (md5 7afc166d). La cambia con su respaldo; al aplicarse no escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
+ "medido": "2026-12-28T23:23Z",
  "tanda": {
-  "supabase/migrations/20261229T0330_lfbg0u_emc11_pago_del_despacho_en_autonomos.sql": "5fe9bc5e7417f1f8d672a81b52589be3"
+  "supabase/migrations/20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql": "e01569dc2ca999678bdca1a2ba6a9e6b"
  },
  "contexto": {
-  "tablas": ["public.accounts", "public.company", "public.company_account", "public.conta_emitida_a_cliente", "public.conta_estimacion_grupo", "public.conta_gc_cobro", "public.conta_gc_cobro_factura", "public.conta_gc_cliente", "public.conta_gc_mandato", "public.customer_invoice", "public.customer_invoice_payment", "public.fiscal_period_lock", "public.journal_entry", "public.journal_line", "public.supplier_invoice"],
-  "funciones": ["public._conta_banco_est_eur(numeric)", "public._conta_traida_libros_presentado(uuid,date,date)", "public.conta_hoy()"],
+  "tablas": ["public.company", "public.conta_emitida_a_cliente", "public.conta_erp10_salida_empresa", "public.customer_invoice", "public.supplier_invoice", "public.supplier_invoice_auto"],
+  "funciones": ["public._conta_303_estimacion(uuid)", "public._conta_del_despacho_apuntar(uuid)", "public._respaldar_funcion(text,text)", "public.conta_del_despacho_apuntar_todas(integer)"],
   "filas": {},
   "otras": {},
-  "camino": { "tablas": [], "funciones": [] },
+  "camino": { "tablas": [], "funciones": ["public.conta_del_despacho_apuntar_todas(integer)"] },
   "usos": {},
   "registro": []
  }

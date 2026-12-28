@@ -4,3 +4,6 @@ supabase/staging/sql/20261229_lfbg0u_emc10_del_despacho_en_sociedades_prueba.sql
 # EMC11 · su pago en los libros de sus clientes autónomos (0330).
 supabase/migrations/20261229T0330_lfbg0u_emc11_pago_del_despacho_en_autonomos.sql
 supabase/staging/sql/20261229_lfbg0u_emc11_pago_del_despacho_prueba.sql
+# EMC12 · la pasada de la 0230, corrida sin sesión como el cron (0430).
+supabase/migrations/20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql
+supabase/staging/sql/20261229_lfbg0u_emc12_del_despacho_sin_sesion_prueba.sql
