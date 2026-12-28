@@ -211,6 +211,11 @@ verify_jwt = true
 [functions.conta-erp10-laboral]
 verify_jwt = false
 
+# (28/12) conta-laboral-nominas · LAB3g. Las nóminas anteriores hechas en Cegid: las lee el cron (x-cron-secret) y su PDF se abre con la sesión de quien
+# pulsa; las dos llaves se comprueban dentro. De Cegid solo lee.
+[functions.conta-laboral-nominas]
+verify_jwt = false
+
 # (27/12) conta-nomina-calcular · NOM2c. Calcula en borrador las nóminas de una empresa en un mes, de prueba; con la sesión de quien
 # pulsa (Laboral, modificar, en esa empresa). Nada la llama sola.
 [functions.conta-nomina-calcular]

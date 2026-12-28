@@ -114,6 +114,8 @@ export async function guardarDatos(employeeId: string, cambios: Record<string, u
 export interface NominaMes {
   anio: number; mes: number; recibo: number; codigo: string; dias: number | null; devengado: number | null; base: number | null
   ss: number | null; irpf: number | null; otros: number | null; liquido: number | null; coste: number | null
+  /** LAB3g · Solo las leídas por la conexión con Cegid: su identificador, si ya está su PDF y si es la liquidación. */
+  id?: string | null; pdf?: boolean; liquidacion?: boolean
 }
 export interface ContratoFila { id: string; numero: string; desde: string | null; hasta: string | null; baja: string | null; tipo: Catalogado | null; categoria: string | null }
 export interface HistorialNominas { nominas: NominaMes[]; contratos: ContratoFila[] }
@@ -127,4 +129,15 @@ export async function leerNominas(employeeId: string): Promise<HistorialNominas 
     throw new Error(mensaje(error))
   }
   return data as HistorialNominas
+}
+
+/** LAB3g · La dirección del PDF de una nómina de Cegid. Vale un minuto; quién puede verlo lo decide la base. */
+export async function enlaceNomina(employeeId: string, nomina: string): Promise<string> {
+  if (!supabase) throw new Error('Sin conexión con la base.')
+  const { data, error } = await supabase.functions.invoke('conta-laboral-nominas', { body: { accion: 'pdf', persona: employeeId, nomina } })
+  const url = (data as { url?: unknown } | null)?.url
+  if (!error && typeof url === 'string') return url
+  const ctx = (error as { context?: Response } | null)?.context
+  const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as { error?: unknown } | null : null
+  throw new Error(typeof cuerpo?.error === 'string' && cuerpo.error ? cuerpo.error : 'Ahora mismo no se puede abrir el PDF. Prueba otra vez.')
 }

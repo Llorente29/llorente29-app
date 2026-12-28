@@ -33,6 +33,7 @@ const LECTURAS: readonly RegExp[] = [
   `/api/Payroll/getListadoNominas/${N}/${N}/${N}`,
   `/api/Payroll/getNomina/${N}/${N}/${N}/${N}/${N}`,
   `/api/Payroll/getPDFNomina/${N}/${N}/${N}/${N}/${N}`,
+  `/api/Payroll/totalNominas/${N}`,
   '/api/TimeRegistration/getListadoRegistrosHorarios',
 ].map((r) => new RegExp(`^${r}$`))
 

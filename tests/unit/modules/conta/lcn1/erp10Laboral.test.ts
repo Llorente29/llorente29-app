@@ -38,6 +38,7 @@ const PASAN = [
   'GET /api/Employees/getEmpleadosLITE', 'GET /api/Payroll/getListadoNominas/{codigoEmpresa}/{anio}/{mes}',
   'GET /api/Payroll/getNomina/{codigoEmpresa}/{anio}/{mes}/{codigoTrabajador}/{codigoContratacion}',
   'GET /api/Payroll/getPDFNomina/{anio}/{mes}/{codigoTrabajador}/{codigoEmpresa}/{codigoContratacion}',
+  'GET /api/Payroll/totalNominas/{codigoEmpresa}',
   'GET /api/Stats/GetResumenMovimientos/{anio}/{mes}', 'GET /api/WorkPlace/getListado/{codigoEmpresa}', 'POST /api/Auth/login',
   'GET /api/TimeRegistration/getListadoRegistrosHorarios',
 ]

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aniosDe, ausenciasDelAnio, hayOtros, importe, pieDeNominas, suma } from '@/modules/conta/laboral/ficha/historialTextos'
+import { aniosDe, ausenciasDelAnio, hayBase, hayOtros, importe, nombreDeNomina, pieDeNominas, suma } from '@/modules/conta/laboral/ficha/historialTextos'
 import type { NominaMes } from '@/modules/conta/laboral/ficha/fichaService'
 
 const nomina = (mes: number, extra: Partial<NominaMes> = {}): NominaMes => ({ anio: 2026, mes, recibo: 1, codigo: '7', dias: 30, devengado: 1244, base: 1244, ss: 80.1, irpf: 99.52, otros: 0, liquido: 1064.38, coste: 1620.5, ...extra })
@@ -19,6 +19,12 @@ describe('ASP3c · nóminas y ausencias de la ficha', () => {
   it('«Otros» solo sale si hay algo', () => {
     expect(hayOtros([nomina(1)])).toBe(false)
     expect(hayOtros([nomina(1, { otros: 50 })])).toBe(true)
+  })
+  it('LAB3g: sin base de cotización no sale su columna, y la liquidación se dice', () => {
+    expect(hayBase([nomina(1, { base: null })])).toBe(false)
+    expect(hayBase([nomina(1, { base: null }), nomina(2)])).toBe(true)
+    expect(nombreDeNomina(nomina(5))).toBe('Mayo')
+    expect(nombreDeNomina(nomina(5, { liquidacion: true }))).toBe('Mayo (liquidación)')
   })
   it('se abre el último año con nóminas y salen también el de hoy y los de las ausencias', () => {
     expect(aniosDe([nomina(1, { anio: 2025 })], [aus('a', '2027-01-02', 1)], '2026-12-27')).toEqual({ anios: [2027, 2026, 2025], elegido: 2025 })

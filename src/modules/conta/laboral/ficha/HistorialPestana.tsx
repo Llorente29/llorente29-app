@@ -10,9 +10,9 @@ import { Boton, Tarjeta } from '@/modules/conta/diseno'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { leerAusenciasVisibles } from '@/services/vacationsService'
 import { etiquetaDeAusencia } from '@/types/personal'
-import { leerNominas, type HistorialNominas } from './fichaService'
+import { enlaceNomina, leerNominas, type HistorialNominas } from './fichaService'
 import { conCodigo, fecha } from './fichaTextos'
-import { MESES, aniosDe, ausenciasDelAnio, hayOtros, importe, pieDeNominas, type Ausencia } from './historialTextos'
+import { aniosDe, ausenciasDelAnio, hayBase, hayOtros, importe, nombreDeNomina, pieDeNominas, type Ausencia } from './historialTextos'
 
 const hoyISO = () => new Date().toISOString().slice(0, 10)
 const pagina = (p: string) => rutaConta(CONTA.rutas.laboralPagina, { pagina: p })
@@ -25,6 +25,8 @@ export default function HistorialPestana({ id, privado, sinPermiso }: { id: stri
   const [ausencias, setAusencias] = useState<Ausencia[] | null>(null)
   const [errorAusencias, setErrorAusencias] = useState('')
   const [puesto, setPuesto] = useState<number | null>(null)
+  const [abriendo, setAbriendo] = useState('')
+  const [errorPdf, setErrorPdf] = useState('')
 
   useEffect(() => {
     let vivo = true
@@ -50,8 +52,24 @@ export default function HistorialPestana({ id, privado, sinPermiso }: { id: stri
   const delAnio = nominas.filter((n) => n.anio === anio)
   const pie = pieDeNominas(delAnio)
   const otros = hayOtros(delAnio)
+  const base = hayBase(delAnio)
+  const conPdf = delAnio.some((n) => n.pdf && n.id)
   const aus = ausenciasDelAnio(ausencias ?? [], anio)
   const sinLeer = !privado || historial === null
+  // La pestaña se abre al pulsar, antes de pedir la dirección: después, el navegador la bloquearía.
+  const abrirPdf = async (nomina: string) => {
+    setErrorPdf(''); setAbriendo(nomina)
+    const ventana = window.open('', '_blank')
+    try {
+      const url = await enlaceNomina(id, nomina)
+      if (!ventana) throw new Error('El navegador no ha dejado abrir la pestaña del PDF. Permite las ventanas emergentes de Sumied y prueba otra vez.')
+      ventana.opener = null
+      ventana.location.href = url
+    } catch (e) {
+      ventana?.close()
+      setErrorPdf(e instanceof Error ? e.message : 'Ahora mismo no se puede abrir el PDF. Prueba otra vez.')
+    } finally { setAbriendo('') }
+  }
   const reintentar = <Boton onClick={() => setVuelta((v) => v + 1)}>Volver a intentar</Boton>
 
   return (
@@ -79,25 +97,29 @@ export default function HistorialPestana({ id, privado, sinPermiso }: { id: stri
                 <div className="ficha-rueda">
                   <table className="s-tabla ficha-nominas" data-prueba="ficha-nominas">
                     <thead><tr>
-                      <th>Mes</th><th className="s-num">Nº</th><th className="s-num">Días</th><th className="s-num">Devengado</th><th className="s-num">Base</th>
-                      <th className="s-num">Seg. Social</th><th className="s-num">IRPF</th>{otros && <th className="s-num">Otros</th>}<th className="s-num">Líquido</th><th className="s-num">Coste empresa</th>
+                      <th>Mes</th><th className="s-num">Nº</th><th className="s-num">Días</th><th className="s-num">Devengado</th>{base && <th className="s-num">Base</th>}
+                      <th className="s-num">Seg. Social</th><th className="s-num">IRPF</th>{otros && <th className="s-num">Otros</th>}<th className="s-num">Líquido</th><th className="s-num">Coste empresa</th>{conPdf && <th>Recibo</th>}
                     </tr></thead>
                     <tbody>
                       {delAnio.map((n) => (
                         <tr key={`${n.mes}-${n.codigo}-${n.recibo}`}>
-                          <td>{MESES[n.mes - 1]}</td><td className="s-num">{n.recibo}</td><td className="s-num">{n.dias ?? '—'}</td>
-                          <td className="s-num">{importe(n.devengado)}</td><td className="s-num">{importe(n.base)}</td><td className="s-num">{importe(n.ss)}</td>
+                          <td>{nombreDeNomina(n)}</td><td className="s-num">{n.recibo}</td><td className="s-num">{n.dias ?? '—'}</td>
+                          <td className="s-num">{importe(n.devengado)}</td>{base && <td className="s-num">{importe(n.base)}</td>}<td className="s-num">{importe(n.ss)}</td>
                           <td className="s-num">{importe(n.irpf)}</td>{otros && <td className="s-num">{importe(n.otros)}</td>}
                           <td className="s-num"><b>{importe(n.liquido)}</b></td><td className="s-num">{importe(n.coste)}</td>
+                          {conPdf && <td>{n.pdf && n.id
+                            ? <button type="button" className="s-persona-enlace" disabled={abriendo !== ''} aria-label={`Abrir el PDF de ${nombreDeNomina(n)} de ${n.anio}`} onClick={() => void abrirPdf(n.id!)}>{abriendo === n.id ? 'Abriendo…' : 'Abrir PDF'}</button>
+                            : '—'}</td>}
                         </tr>
                       ))}
                     </tbody>
                     <tfoot><tr>
-                      <th colSpan={3}>Total</th><th className="s-num">{importe(pie.devengado)}</th><th className="s-num">{importe(pie.base)}</th><th className="s-num">{importe(pie.ss)}</th>
-                      <th className="s-num">{importe(pie.irpf)}</th>{otros && <th className="s-num">{importe(pie.otros)}</th>}<th className="s-num">{importe(pie.liquido)}</th><th className="s-num">{importe(pie.coste)}</th>
+                      <th colSpan={3}>Total</th><th className="s-num">{importe(pie.devengado)}</th>{base && <th className="s-num">{importe(pie.base)}</th>}<th className="s-num">{importe(pie.ss)}</th>
+                      <th className="s-num">{importe(pie.irpf)}</th>{otros && <th className="s-num">{importe(pie.otros)}</th>}<th className="s-num">{importe(pie.liquido)}</th><th className="s-num">{importe(pie.coste)}</th>{conPdf && <th />}
                     </tr></tfoot>
                   </table>
                 </div>
+                {errorPdf && <p className="s-apoyo" role="alert">{errorPdf}</p>}
                 <p className="s-persona-nota">Importes en euros, de las nóminas traídas de Cegid. Devengado menos {otros ? 'Seguridad Social, IRPF y otros descuentos' : 'Seguridad Social e IRPF'} es el líquido.</p>
               </>
             )}

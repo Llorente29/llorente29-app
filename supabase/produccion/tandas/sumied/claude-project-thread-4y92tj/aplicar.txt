@@ -1,0 +1,7 @@
+# LAB3g · Laboral · las nóminas anteriores de cada persona, leídas de la conexión con el laboral de Cegid. Rama claude/project-thread-4y92tj (28/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1300  Cuatro tablas vacías, un almacén privado y su cola, que nace APAGADA. Tres funciones que se cambian sin tocar su firma para que cuenten también con esas
+#         nóminas: lab_ficha_nominas, lab_ficha y _nom_anio. No toca ninguna fila.
+supabase/migrations/20261228T1300_4y92tj_nominas_anteriores_cegid.sql
+cuenta: scripts/conta/produccion/cuentas/lab3g-nominas-cegid.sql
