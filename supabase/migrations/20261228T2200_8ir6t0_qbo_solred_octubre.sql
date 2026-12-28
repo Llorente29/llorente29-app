@@ -8,7 +8,7 @@
 --   2 · Apunta la factura el 01/11, el primer día abierto (su fecha de factura no cambia): 62800004 y 47200021 contra 40000031. La 62800004 es la de su
 --       ficha y la de sus seis facturas de febrero a julio.
 --   3 · Cancela su anticipo: 40000031 contra 40700000, 89,85. Es lo pagado el 24/10 (95,35) menos los dos descuentos del 27/10 (3,59 y 1,91).
---   4 · Deja la factura pagada, con ese asiento.
+--   4 · Deja la factura pagada el 24/10 con tarjeta, con su pago enlazado a ese asiento.
 -- Los dos asientos salen después solos a ERP10, la factura con su PDF.
 --
 -- PARA, sin tocar nada, si la factura no es la medida o ya tiene asiento; si el freno de Cegid dice algo (repetida, parecida, o Cegid sin leer en 45 min);
@@ -37,7 +37,7 @@ begin
   select * into v from public.supplier_invoice where id = v_f for update;
   if v.id is null or v.company_id <> v_e or v.status <> 'aprobada' or v.journal_entry_id is not null or v.payment_entry_id is not null or v.paid_at is not null
      or v.invoice_number <> 'CX/26/00844745' or v.invoice_date <> date '2026-10-31' or v.tax_base_total <> 74.25 or v.tax_total <> 15.60 or v.grand_total <> 89.85
-     or v.before_start_answer is not null
+     or v.before_start_answer is not null or exists (select 1 from public.supplier_invoice_payment p where p.invoice_id = v_f)
      or exists (select 1 from public.journal_entry j where j.source_type = 'supplier_invoice' and j.source_id = v_f and j.status <> 'anulado') then
     raise exception 'QBO · Solred: la factura no está como se midió el 28/12 (¿ya contabilizada?). No se toca nada.';
   end if;
@@ -94,13 +94,19 @@ begin
     '{}'::jsonb, v_quien, null);
   v_ant := (v_r ->> 'id')::uuid;
   perform public._journal_entry_validar(v_ant, v_quien);
-  update public.supplier_invoice set status = 'pagada', paid_at = date '2026-10-24', paid_method = 'card', payment_entry_id = v_ant, updated_at = now() where id = v_f;
+  -- Su pago, como el de cualquier factura (el nucleo solo la marca pagada si un pago con asiento la cubre).
+  insert into public.supplier_invoice_payment (account_id, company_id, invoice_id, paid_on, amount, method, note, entry_id, created_by_name)
+  values (v.account_id, v_e, v_f, date '2026-10-24', 89.85, 'card', v_porque2, v_ant, v_quien);
+  perform public._mark_supplier_invoice_paid_nucleo(v_f, date '2026-10-24', 'card', v_quien);
+  update public.supplier_invoice set payment_entry_id = v_ant where id = v_f;
 
   -- Lo que ha salido. ----------------------------------------------------------------------------------------------------
   if not exists (select 1 from public.supplier_invoice i join public.journal_entry f on f.id = i.journal_entry_id join public.journal_entry p on p.id = i.payment_entry_id
                   where i.id = v_f and i.status = 'pagada' and f.id = v_fac and f.status = 'validado' and f.entry_date = v_fecha and p.id = v_ant and p.status = 'validado' and p.entry_date = v_fecha) then
     raise exception 'QBO · Solred: la factura no ha quedado contabilizada el 01/11 y pagada.';
   end if;
+  select coalesce(sum(p.amount), 0) into v_suma from public.supplier_invoice_payment p where p.invoice_id = v_f;
+  if v_suma <> 89.85 then raise exception 'QBO · Solred: su pago suma % y no 89,85.', v_suma; end if;
   select coalesce(sum(l.debit - l.credit), 0) into v_suma from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
    where j.company_id = v_e and j.status = 'validado' and a.code = '40000031';
   if v_suma <> v_antes then raise exception 'QBO · Solred: la 40000031 pasa de % a %.', v_antes, v_suma; end if;
