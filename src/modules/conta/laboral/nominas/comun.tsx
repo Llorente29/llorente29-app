@@ -51,7 +51,7 @@ export function Cuenta({ filas, etiqueta }: { filas: readonly Renglon[]; etiquet
     <dl className="lab-nom-cuenta" aria-label={etiqueta}>
       {filas.map((f) => (
         <div key={f.texto} data-total={f.total || undefined}>
-          <dt>{f.resta ? `Menos ${/^[A-ZÁÉÍÓÚ]{2}/.test(f.texto) ? f.texto : f.texto.charAt(0).toLowerCase() + f.texto.slice(1)}` : f.texto}</dt>
+          <dt>{f.resta ? `Menos ${/^([A-ZÁÉÍÓÚ]{2}|Seguridad Social)/.test(f.texto) ? f.texto : f.texto.charAt(0).toLowerCase() + f.texto.slice(1)}` : f.texto}</dt>
           <dd>{f.resta ? '−' : ''}{eurosExactos(Math.abs(f.importe))}</dd>
         </div>
       ))}

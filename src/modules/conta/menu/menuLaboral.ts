@@ -6,7 +6,7 @@
 // las vecinas de arriba. Para hacer una función: se le pone su `pantalla`. Los `id` de las pantallas no se cambian.
 
 import {
-  AlarmClock, ArrowLeftRight, Banknote, Building2, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand, ListChecks, Sigma,
+  AlarmClock, ArrowLeftRight, Banknote, Building2, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand, ListChecks, Sigma, UserRound,
   History, Hourglass, MapPin, NotebookPen, Radio, ScrollText, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
 } from 'lucide-react'
 import { CONTA } from '@/config/navegacion'
@@ -77,13 +77,17 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
       'Sacar los recibos',
       { pantalla: { id: 'nominasVa', nombre: 'Cómo va el mes', icono: ListChecks, ruta: 'laboral/nominas-va', segun: true, saleCon: 'laboral/nominas' } },
       { pantalla: { id: 'nominasResumen', nombre: 'Resumen del mes', icono: Sigma, ruta: 'laboral/nominas-resumen', segun: true, saleCon: 'laboral/nominas' } },
-      'De un trabajador',
+      { pantalla: { id: 'nominasTrabajador', nombre: 'De un trabajador', icono: UserRound, ruta: 'laboral/nominas-trabajador', segun: true, saleCon: 'laboral/nominas' } },
     ]],
     ['Pagas extra', ['Abrir una paga', 'Calcular todas', 'Sacar los recibos', 'Cómo van las pagas', 'Resumen de pagas', 'De un trabajador']],
     ['Atrasos', ['Calcularlos solos', 'Ponerlos a mano', 'Sacar los recibos', 'Lista de atrasos', 'De un trabajador']],
     ['Tras un despido', ['Salarios de tramitación'], 'revisar'],
     ['Pagar', ['Remesa del mes', 'Remesa a mano'], 'dinero'],
-    ['Totales', ['Del año', 'Con detalle', 'A medida'], 'consultar'],
+    ['Totales', [
+      { corto: 'Del año', pantalla: { id: 'nominasTotal', nombre: 'Totales del año', icono: Sigma, ruta: 'laboral/nominas-total', segun: true, saleCon: 'laboral/nominas' } },
+      { corto: 'Con detalle', pantalla: { id: 'nominasTotalDetalle', nombre: 'Totales con detalle', icono: ListChecks, ruta: 'laboral/nominas-total-detalle', segun: true, saleCon: 'laboral/nominas' } },
+      { corto: 'A medida', pantalla: { id: 'nominasTotalMedida', nombre: 'Totales a medida', icono: ListChecks, ruta: 'laboral/nominas-total-medida', segun: true, saleCon: 'laboral/nominas' } },
+    ], 'consultar'],
   ]),
   apartado('Variables y ausencias', 'trabajar', [
     ['Variables de nómina', ['De un trabajador', 'De la empresa', 'Por concepto', 'Lista']],

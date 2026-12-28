@@ -74,3 +74,27 @@
 /* ASP6b · Resumen: el grupo de una tabla agrupada y la tabla de conceptos. */
 .cx .lab-nom-grupo { display: flex; flex-direction: column; gap: var(--s-2); }
 .cx .lab-nom-grupo h2 { margin: 0; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+
+/* ASP6c · El año: la tabla ancha del informe, con la primera columna fija, y las casillas de «A medida». */
+.cx .lab-nom-ancha table { min-width: 100%; border-collapse: separate; border-spacing: 0; }
+.cx .lab-nom-ancha th, .cx .lab-nom-ancha td { padding: 0 var(--s-2); white-space: nowrap; font-size: var(--s-t-s); }
+.cx .lab-nom-ancha tr > :first-child { position: sticky; left: 0; padding-left: var(--s-4); background: var(--s-superficie); }
+.cx .lab-nom-ancha thead tr > :first-child, .cx .lab-nom-ancha tr[data-total] > :first-child { background: var(--s-suave); }
+.cx .lab-nom-ancha .lab-nom-cifras { text-align: right; font-variant-numeric: tabular-nums; }
+.cx .lab-nom-ancha tr[data-grupo] th { font-weight: var(--s-peso-fuerte); color: var(--s-apoyo); }
+.cx .lab-nom-enlace { color: var(--s-accion); text-decoration: none; }
+.cx .lab-nom-enlace:hover { text-decoration: underline; }
+.cx .lab-nom-columnas summary { cursor: pointer; color: var(--s-accion); font-weight: var(--s-peso-medio); }
+.cx .lab-nom-casillas { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s-4); }
+.cx .lab-nom-casillas fieldset { display: flex; flex-direction: column; gap: var(--s-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.cx .lab-nom-casillas legend { padding: 0; margin-bottom: var(--s-2); font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.cx .lab-nom-casillas label { display: flex; gap: var(--s-2); align-items: center; font-size: var(--s-t-s); }
+/* En un portátil, los doce meses y el total tienen que caber sin desplazarse. */
+@media (min-width: 761px) and (max-width: 1300px) {
+  .cx .lab-nom-ancha th, .cx .lab-nom-ancha td { padding: 0 3px; font-size: var(--s-t-xs); }
+  .cx .lab-nom-ancha tr > :first-child { padding-left: var(--s-2); white-space: normal; max-width: 130px; line-height: 1.25; }
+  .cx .lab-nom-ancha tr > :last-child { padding-right: var(--s-2); }
+}
+@media (max-width: 760px) {
+  .cx .lab-nom-ancha tr > :first-child { min-width: 112px; max-width: 140px; white-space: normal; padding-left: var(--s-2); }
+}
