@@ -6,7 +6,7 @@
 
 import * as XLSX from 'xlsx'
 import { describe, expect, it } from 'vitest'
-import { ErrorDeListado, fechaDeSerie, leerListado, proponerMapeo } from '@/modules/conta/laboral/importar/listadoCegid'
+import { ErrorDeListado, avisoDeColumna, fechaDeSerie, leerListado, proponerMapeo } from '@/modules/conta/laboral/importar/listadoCegid'
 import { desgloseDelEnsayo, estaPorDecidir, faltaPorDecir, filasSinContratoNiAfiliacion, filtrarFilas, textoDeTraidas } from '@/modules/conta/laboral/importar/listadoRevision'
 
 const CAB = ['Empresa', 'Nombre', 'CIF', '', 'Código', 'Ctr.', 'Nombre', 'N.I.F.', 'Nº afiliación', 'Alta', 'Final', 'Antiguedad', 'Nacimiento',
@@ -127,7 +127,7 @@ describe('proponerMapeo', () => {
     expect(m['Nombre']).toBe('nombre')
     expect(m['N.I.F.']).toBe('nif')
     expect(m['Nº afiliación']).toBe('naf')
-    expect(m['Final']).toBe('baja')
+    expect(m['Final']).toBe('contrato_fin')   // un «Final» futuro es el fin previsto, no una baja
     expect(m['Coeficiente T. Parcial']).toBe('coef_parcial')
     expect(m['Puesto (descripción)']).toBe('puesto')
     expect(m['Centro (descripción)']).toBe('centro')
@@ -197,5 +197,33 @@ describe('sin contrato ni afiliación (regla 9: no ensucian el número de trabaj
     const texto = () => ''
     expect(filtrarFilas(filas, 'por_decidir', '', texto, sin).map((x) => x.fila_n)).toEqual([9, 10])
     expect(filtrarFilas(filas, 'ignorar', '', texto, sin).map((x) => x.fila_n)).toEqual([11])
+  })
+})
+
+describe('la propuesta con las cabeceras exactas del listado de Julio (27/12)', () => {
+  // Solo los nombres de las columnas, tal como los saca el lector (42 del Excel, 41 con datos). Ningún valor.
+  const COLUMNAS = ['Empresa', 'Empresa · Nombre', 'Empresa · CIF', 'Código', 'Ctr.', 'Nombre', 'N.I.F.', 'Nº afiliación', 'Alta', 'Final', 'Antiguedad', 'Nacimiento',
+    'Domicilio', 'C.P.', 'Población', 'Provincia', 'Teléfono', 'Tel. móvil', 'Correo electrónico', 'IBAN', 'Contrato', 'Nacion.', 'Nivel formativo',
+    'Nivel formativo (descripción)', 'Centro', 'Centro (descripción)', 'Convenio', 'Convenio (descripción)', 'Categoría', 'Categoría (descripción)', 'Puesto',
+    'Puesto (descripción)', 'Coeficiente T. Parcial', 'Bonif.1º', 'Bonif.2º', 'Bonif.3º', 'Sexo', 'Minusv.', 'Grupo', 'Grupo (descripción)', 'C.N.O.']
+  const m = proponerMapeo(COLUMNAS)
+  it('cada columna, a lo suyo', () => {
+    expect(m).toEqual({
+      'Empresa': 'empresa_codigo', 'Empresa · Nombre': '', 'Empresa · CIF': 'empresa_nif', 'Código': 'trabajador_codigo', 'Ctr.': '', 'Nombre': 'nombre',
+      'N.I.F.': 'nif', 'Nº afiliación': 'naf', 'Alta': 'alta', 'Final': 'contrato_fin', 'Antiguedad': 'antiguedad', 'Nacimiento': 'nacimiento',
+      'Domicilio': 'domicilio', 'C.P.': 'cp', 'Población': 'poblacion', 'Provincia': 'provincia', 'Teléfono': 'telefono', 'Tel. móvil': 'movil',
+      'Correo electrónico': 'email', 'IBAN': 'iban', 'Contrato': 'contrato_codigo', 'Nacion.': 'nacionalidad', 'Nivel formativo': '',
+      'Nivel formativo (descripción)': 'nivel_formativo', 'Centro': '', 'Centro (descripción)': 'centro', 'Convenio': 'convenio', 'Convenio (descripción)': '',
+      'Categoría': 'categoria', 'Categoría (descripción)': '', 'Puesto': '', 'Puesto (descripción)': 'puesto', 'Coeficiente T. Parcial': 'coef_parcial',
+      'Bonif.1º': '', 'Bonif.2º': '', 'Bonif.3º': '', 'Sexo': 'sexo', 'Minusv.': 'discapacidad', 'Grupo': 'grupo_cotizacion', 'Grupo (descripción)': '', 'C.N.O.': 'ocupacion',
+    })
+  })
+  it('una columna que no es lo que se dijo se avisa por sus ejemplos (un desplegable movido sin querer)', () => {
+    expect(avisoDeColumna('poblacion', ['17', '319', '335'])).toMatch(/texto/)
+    expect(avisoDeColumna('poblacion', ['MADRID', 'GETAFE'])).toBeNull()
+    expect(avisoDeColumna('empresa_codigo', ['17', '319', '335'])).toBeNull()
+    expect(avisoDeColumna('contrato_fin', ['2027-05-21'])).toBeNull()
+    expect(avisoDeColumna('alta', ['MADRID'])).toMatch(/fechas/)
+    expect(avisoDeColumna('', ['x'])).toBeNull()
   })
 })

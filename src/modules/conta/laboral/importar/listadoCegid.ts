@@ -208,7 +208,9 @@ export function proponerMapeo(columnas: readonly string[]): Record<string, strin
     [/^(nombre|nombre y apellidos|apellidos y nombre|trabajador|empleado)$/, 'nombre'],
     [/^(primer )?apellido ?1?$/, 'apellido1'], [/^segundo apellido$|^apellido 2$/, 'apellido2'],
     [/afiliacion|^naf$|^n ss$|seguridad social/, 'naf'],
-    [/^(fecha )?alta$/, 'alta'], [/^(fecha )?(final|baja)$/, 'baja'],
+    [/^(fecha )?alta$/, 'alta'],
+    // «Final» de un listado de activos es el fin previsto de la relación (futuro): no es una baja. Una baja se dice «Baja».
+    [/^(fecha )?final$/, 'contrato_fin'], [/^(fecha )?(de )?baja$/, 'baja'],
     [/antiguedad/, 'antiguedad'], [/nacimiento|^f nac/, 'nacimiento'],
     [/^(domicilio|direccion)$/, 'domicilio'], [/^(c p|cp|codigo postal)$/, 'cp'],
     [/^(poblacion|localidad|municipio|ciudad)$/, 'poblacion'], [/^provincia$/, 'provincia'],
@@ -232,4 +234,28 @@ export function proponerMapeo(columnas: readonly string[]): Record<string, strin
     if (r && !usados.has(r[1])) { out[col] = r[1]; usados.add(r[1]) } else out[col] = ''
   }
   return out
+}
+
+const SOLO_NUMEROS = /^[\d.,\s-]+$/
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/
+
+/**
+ * Si los ejemplos de una columna no parecen lo que se ha dicho que es, una frase corta para avisarlo (o null).
+ * No bloquea: ayuda a ver un desplegable movido sin querer. Solo mira los ejemplos de la propia columna.
+ */
+export function avisoDeColumna(dato: string, ejemplos: readonly string[]): string | null {
+  if (!dato || !ejemplos.length) return null
+  const todos = (f: (e: string) => boolean) => ejemplos.every(f)
+  const raro = (queEs: string) => `Los ejemplos no parecen ${queEs}.`
+  if (['nacimiento', 'alta', 'baja', 'antiguedad', 'contrato_alta', 'contrato_fin', 'contrato_baja'].includes(dato))
+    return todos((e) => FECHA_ISO.test(e) || /^\d{1,2}[/.-]\d{1,2}[/.-]\d{4}$/.test(e)) ? null : raro('fechas')
+  if (['poblacion', 'provincia', 'nombre', 'apellido1', 'apellido2', 'domicilio', 'puesto', 'centro', 'categoria_descripcion'].includes(dato))
+    return todos((e) => SOLO_NUMEROS.test(e)) ? raro('un texto') : null
+  if (dato === 'cp') return todos((e) => /^\d{5}$/.test(e)) ? null : raro('códigos postales')
+  if (dato === 'naf') return todos((e) => /^\d{11,12}$/.test(e.replace(/\D/g, '')) ) ? null : raro('números de afiliación')
+  if (dato === 'iban') return todos((e) => /^[A-Za-z]{2}\d{2}/.test(e.replace(/\s/g, ''))) ? null : raro('un IBAN')
+  if (dato === 'email') return todos((e) => e.includes('@')) ? null : raro('correos')
+  if (dato === 'nif' || dato === 'empresa_nif') return todos((e) => /^[A-Za-z0-9]{8,10}$/.test(e.replace(/[\s.-]/g, ''))) ? null : raro('un NIF')
+  if (dato === 'empresa_codigo' || dato === 'trabajador_codigo') return todos((e) => e.length <= 12 && !/\s/.test(e)) ? null : raro('un código')
+  return null
 }
