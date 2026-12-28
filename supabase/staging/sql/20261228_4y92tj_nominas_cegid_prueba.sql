@@ -205,5 +205,5 @@ end $$;
 \i supabase/vuelta-atras/20261228T1300_4y92tj_nominas_anteriores_cegid.down.sql
 select pg_temp.igual('las nóminas se quedan', (select (count(*) > 0)::text from public.lab_nomina_cegid), 'true');
 select pg_temp.igual('y la ficha ya no las lee', jsonb_array_length(pg_temp.ficha('e2', '11'))::text, '0');
-rollback;
 \echo PRUEBA LAB3g: todo bien
+rollback;
