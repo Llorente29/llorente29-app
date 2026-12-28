@@ -1,0 +1,3 @@
+# CHG1 · los grupos del equipo en el chat de Sumied, con su prueba detrás. En ROLLBACK.
+supabase/migrations/20261228T1950_pfqogm_chg1_grupos_del_equipo.sql
+supabase/staging/sql/20261228_chg1_grupos_del_equipo_prueba.sql
