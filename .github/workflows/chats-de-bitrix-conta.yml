@@ -1,0 +1,61 @@
+name: Chats de Bitrix24 en Sumied
+
+# QUÉ HACE (CHB1, 28/12)
+# Los chats de grupo de Bitrix24 se copian al chat de Sumied (Julio, 28/12), en un solo sentido. La copia la hace sola la función
+# conta-bitrix-chats, cada minuto, si está encendida. Desde aquí:
+#   inventario  cuenta qué chats hay y cuántos mensajes tienen. No copia nada.
+#   encender    empieza a copiar lo antiguo y sigue con lo nuevo.
+#   apagar      deja de copiar. Lo copiado se queda.
+#   estado      cómo va.
+#
+# DE BITRIX24 SOLO SE LEE: ni un mensaje, ni un aviso, ni una marca de leído. Los mensajes directos no se piden.
+# QUÉ SALE AQUÍ: solo números. El repositorio es público y este resumen también: ni títulos, ni mensajes, ni nombres.
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'inventario y estado no cambian nada; encender empieza la copia; apagar la para.'
+        required: true
+        type: choice
+        options: [inventario, estado, encender, apagar]
+        default: inventario
+
+concurrency:
+  group: chats-de-bitrix-conta
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  chats:
+    # El secreto vive en el entorno «despliegue», que solo admite ejecuciones de main (W12b).
+    environment: despliegue
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pedírselo a la función (de Bitrix24 solo lee)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CUENTA: f4e8032d-510a-4e57-914c-4b67732d8655
+          ACCION: ${{ inputs.accion }}
+        run: |
+          set -euo pipefail
+          REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')
+          [ -n "$REF" ] || { echo "::error::No se pudo leer project_id de supabase/config.toml."; exit 1; }
+          curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" > /tmp/claves.json
+          KEY=$(jq -r '[.[] | select(.type == "secret" and (.api_key // "" | startswith("sb_secret_")))] | (map(select(.name == "default")) + .) | .[0].api_key // empty' /tmp/claves.json)
+          [ -n "$KEY" ] || KEY=$(jq -r '[.[] | select(.name == "service_role")] | .[0].api_key // empty' /tmp/claves.json)
+          rm -f /tmp/claves.json
+          [ -n "$KEY" ] || { echo "::error::No se pudo obtener la clave de servicio."; exit 1; }
+          echo "::add-mask::$KEY"
+          export REF KEY
+          FALLO=0
+          node scripts/conta/crm/chats-de-bitrix.mjs > /tmp/numeros.txt 2>/dev/null || FALLO=1
+          echo "## Chats de Bitrix24 · $ACCION (solo números)" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs
+          [ "$FALLO" = "0" ] || { echo "::error::No ha salido. El motivo está en el registro de la función conta-bitrix-chats."; exit 1; }

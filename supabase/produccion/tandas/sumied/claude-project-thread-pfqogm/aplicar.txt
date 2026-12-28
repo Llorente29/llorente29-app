@@ -1,4 +1,4 @@
-# CHG1 · «Resumen diario», «General» y «Cobros» en el chat de Sumied, con el equipo dentro (Julio, 28/12). Rama claude/project-thread-pfqogm.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo añade. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/chg1-grupos-del-equipo.sql
-supabase/migrations/20261228T1950_pfqogm_chg1_grupos_del_equipo.sql
+# CHB1 · los chats de grupo de Bitrix24 en el chat de Sumied, en un solo sentido (Julio, 28/12). Rama claude/project-thread-pfqogm.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo añade y nace apagado. (La CHG1 de esta rama ya está aplicada.)
+cuenta: scripts/conta/produccion/cuentas/chb1-chats-de-bitrix.sql
+supabase/migrations/20261228T2045_pfqogm_chb1_chats_de_bitrix.sql

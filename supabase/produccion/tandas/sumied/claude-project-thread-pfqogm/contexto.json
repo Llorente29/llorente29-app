@@ -1,6 +1,6 @@
 {
- "_que": "CHG1 · añade dos funciones del servidor, tres grupos del chat interno y su gente en Asesoría QBO. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-28T19:50Z",
- "tanda": { "supabase/migrations/20261228T1950_pfqogm_chg1_grupos_del_equipo.sql": "cb70d71925e40e0b20d1165b01e4462b" },
+ "_que": "CHB1 · añade cuatro tablas y seis funciones del servidor, y un reloj que no hace nada hasta encenderlo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-28T20:45Z",
+ "tanda": { "supabase/migrations/20261228T2045_pfqogm_chb1_chats_de_bitrix.sql": "2f60ae76b221aa33376607c0e704a874" },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
