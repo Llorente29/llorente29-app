@@ -2,7 +2,7 @@
  "_que": "QBO · compras de octubre repetidas · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-28T23:00Z",
  "tanda": {
-  "supabase/migrations/20261229T0300_o8phjc_qbo_repetidas_octubre.sql": "10ed7c2992d6362ea3f5a71d0be99b27"
+  "supabase/migrations/20261229T0300_o8phjc_qbo_repetidas_octubre.sql": "860ea91fbdb17154015dca27e535c57e"
  },
  "contexto": {
   "tablas": [

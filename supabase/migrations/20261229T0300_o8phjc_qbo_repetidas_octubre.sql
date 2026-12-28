@@ -12,10 +12,13 @@
 --       conta_erp10_cambio_hecho, la serie seguida, la cadena de huellas rehecha y el borrador del 303 del 4T recalculado. Es el sí a «Consultar» que daría una persona.
 --   4 · Da por pagadas las 3 facturas que se quedan, y corrige lo que dice de su documento cada movimiento.
 --
--- Lo que cambia: gasto −261,15 · IVA soportado −17,44 (y 32,09 menos en los dos lados de una autoliquidada) · proveedores: a cero. El banco, igual al céntimo.
+-- Lo que cambia: gasto −261,15 · IVA soportado −17,44 (y 32,09 menos en los dos lados de una autoliquidada) · proveedores: a cero, menos 0,61 que ya
+-- se debían de otra factura en la 40000091. El banco, igual al céntimo.
 -- NO toca nada de antes del 01/10, ni ninguna factura a clientes.
 --
 -- PARA, sin tocar nada, si algo no es lo medido el 28/12, y al final si cambia el saldo de cualquier otra cuenta o cualquier otra factura de proveedor.
+--
+-- OJO: tiene cerrados a escritura los asientos y las facturas emitidas de todas las empresas mientras rehace la cadena 8 veces (unos 8 s en local): se lanza de noche.
 --
 -- autorizo: 20261229T0300_o8phjc_qbo_repetidas_octubre.sql (encargo de Julio, 28/12).
 -- destruye: borra 8 asientos de octubre de QBO (5 compras y 3 pagos que ya no están en ERP10), sus 5 facturas y sus líneas de IVA, con conta_erp10_cambio_igualar.
@@ -107,11 +110,22 @@ begin
                join public.journal_line l on l.entry_id = j.id and l.debit = k.total join public.company_account a on a.id = l.company_account_id and a.code = k.cuenta) then
     raise exception 'QBO · repetidas de octubre: puede que alguno de los 3 pagos ya esté apuntado.';
   end if;
+  -- Ni ERP10 los ha dado ya y están esperando para entrar en Sumied.
+  if exists (select 1 from public.conta_erp10_traida_sola_doc d where d.company_id = v_e and d.estado not in ('resuelto', 'entrado') and d.fecha >= date '2026-10-01'
+               and abs(d.importe) in (32.78, 27.94, 20.42, 21.42, 152.79)) then
+    raise exception 'QBO · repetidas de octubre: hay algo de ERP10 por el mismo importe esperando para entrar.';
+  end if;
+  if exists (select 1 from public.fiscal_period_lock k where k.company_id = v_e and k.month = date '2026-11-01' and k.reopened_at is null) then
+    raise exception 'QBO · repetidas de octubre: noviembre está cerrado, y los 3 pagos van con fecha 01/11.';
+  end if;
 
   -- CÓMO ESTABA, para comparar al final. «anulado» cuenta en el libro: su contraasiento lo deja a cero. -------------------------
   create temp table _oc_antes on commit drop as
   select a.code, sum(l.debit - l.credit) saldo from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
    where j.company_id = v_e and j.status in ('validado', 'anulado') group by a.code;
+  -- Y lo que se debe a cada proveedor es lo medido: si un pago ya estuviera, del mes que fuera, no lo sería.
+  select count(*) into v_n from (values ('40000336', -32.78), ('40000091', -21.03), ('40000241', -152.79), ('40000059', -72.60), ('40000104', 0.00)) v(code, saldo) join _oc_antes a on a.code = v.code and a.saldo = v.saldo;
+  if v_n <> 5 then raise exception 'QBO · repetidas de octubre: de los 5 proveedores, a % se les debe lo medido.', v_n; end if;
   select count(*) into v_asientos from public.journal_entry j where j.company_id = v_e and j.status in ('validado', 'anulado');
   select md5(string_agg(concat_ws('|', i.id, i.status, i.grand_total, i.import_pending, i.paid_at, i.payment_entry_id, i.journal_entry_id), ',' order by i.id)) into v_huella
     from public.supplier_invoice i where i.company_id = v_e and i.id not in (select factura from _oc_fuera where factura is not null union all select factura from _oc_pago);
@@ -170,6 +184,10 @@ begin
     perform public._mark_supplier_invoice_paid_nucleo(r.factura, r.fecha, 'card', v_quien);
     update public.supplier_invoice set payment_entry_id = r.nuevo where id = r.factura;
   end loop;
+
+  -- Los de detrás bajan de número: un movimiento apartado ayer decía el suyo (8/6911). Ahora dice el de ERP10, que no cambia.
+  update public.bank_movement set ignored_reason = replace(ignored_reason, 'el asiento 8/6911', 'el asiento 3/4058 de ERP10'), updated_at = now()
+   where id = '4349b778-33ab-4e25-a16a-36a1c23b4518' and company_id = v_e and status = 'ignorado';
 
   -- Lo que ha salido. -----------------------------------------------------------------------------------------------------
   if exists (select 1 from public.journal_entry j where j.id in (select asiento from _oc_fuera)) or exists (select 1 from public.supplier_invoice i where i.id in (select factura from _oc_fuera))
