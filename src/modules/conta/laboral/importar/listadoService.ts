@@ -13,6 +13,7 @@ export type { FilaEnsayada, HojaListado, ResumenEnsayo } from '../../../../../su
 
 const MENSAJES: Record<string, string> = {
   NO_AUTORIZADO: 'Solo el administrador de la cuenta puede traer trabajadores.',
+  EMPRESA_CON_SU_CUENTA: 'Esa empresa tiene su propia cuenta: para deshacer lo suyo hay que ser administrador también en ella.',
   FICHERO_SIN_NOMBRE_O_HUELLA: 'El fichero no tiene nombre o no se ha podido calcular su huella.',
   CABECERAS_MAL_FORMADAS: 'El listado no trae columnas con nombre, o una se repite.',
   FILA_MAL_FORMADA: 'Alguna fila del listado no se ha podido leer bien.',
@@ -58,21 +59,21 @@ export interface LoteAbierto {
 export const abrirListado = (nombre: string, huella: string, columnas: string[], via: 'fichero' | 'conexion' = 'fichero', contratos?: string[]) =>
   llamar<LoteAbierto>('lab_listado_abrir', { p_nombre: nombre, p_huella: huella, p_cabeceras: { trabajadores: columnas, ...(contratos ? { contratos } : {}) }, p_via: via })
 
-/** LAB3f · Las empresas del despacho abiertas en Sumied y con código de Cegid (de mil en mil). */
+/** LAB3f · Las empresas del despacho abiertas en Sumied y con código de Cegid (de mil en mil). Las que tienen su propia cuenta solo entran con «Actualizar con Cegid». */
 export async function leerEmpresasAbiertas(cuenta: string): Promise<EmpresaAbierta[]> {
   if (!supabase) return []
-  type F = { id: string; codigo: string | null; company_id: string | null; company: { legal_name: string | null; trade_name: string | null } | null }
+  type F = { id: string; codigo: string | null; company_id: string | null; company: { account_id?: string; legal_name: string | null; trade_name: string | null } | null }
   const todas: F[] = []
   for (let desde = 0; ; desde += 1000) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { data, error } = await (supabase.from as any)('conta_despacho_empresa')
-      .select('id, codigo, company_id, company(legal_name, trade_name)').eq('account_id', cuenta).not('company_id', 'is', null).order('id').range(desde, desde + 999)
+      .select('id, codigo, company_id, company(account_id, legal_name, trade_name)').eq('account_id', cuenta).not('company_id', 'is', null).order('id').range(desde, desde + 999)
     if (error) throw new Error(`No se han podido leer las empresas del despacho: ${error.message}`)
     const trozo = (data ?? []) as F[]
     todas.push(...trozo)
     if (trozo.length < 1000) break
   }
-  return empresasDeLaConexion(todas.map((x) => ({ id: x.id, codigo: x.codigo, company_id: x.company_id, nombre: x.company?.legal_name || x.company?.trade_name || null })))
+  return empresasDeLaConexion(todas.filter((x) => !x.company?.account_id || x.company.account_id === cuenta).map((x) => ({ id: x.id, codigo: x.codigo, company_id: x.company_id, nombre: x.company?.legal_name || x.company?.trade_name || null })))
 }
 
 export const FILAS_POR_TROZO = 500

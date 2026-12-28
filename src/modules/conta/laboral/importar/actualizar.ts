@@ -5,7 +5,7 @@
 
 import { supabase } from '@/lib/supabase'
 import type { CuentaEmpresa, PorRevisar } from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
-import { mensajeDeListado } from './listadoService'
+import { mensajeDeListado, type Deshecho } from './listadoService'
 
 export interface EmpresaVuelta {
   id: string; codigo: string; nombre: string
@@ -22,6 +22,8 @@ export interface PersonaPorRevisar { empresa: string; codigo: number; que: PorRe
   dicho: boolean }
 export interface EstadoCegid {
   conexion: boolean
+  /** En la cuenta de un cliente: el despacho que lleva sus empresas y actualiza a sus trabajadores cada mañana. */
+  lo_lleva?: string | null
   /** false de 23:55 a 7:00: a esas horas no se lee Cegid. */
   abre: boolean
   vuelta: { pedida_en: string; acabada_en: string | null; automatica: boolean; cada_dia: boolean; espera_hasta: string | null } | null
@@ -44,6 +46,9 @@ export const leerEstadoCegid = () => llamar<EstadoCegid>('lab_cegid_estado')
 export const actualizarConCegid = () => llamar<boolean>('lab_cegid_actualizar')
 export const ponerCadaDia = (si: boolean) => llamar<boolean>('lab_cegid_cada_dia', { p_si: si })
 export const decidirPersona = (p: PersonaPorRevisar, traer: boolean) => llamar<null>('lab_cegid_decidir', { p_empresa: p.empresa, p_codigo: p.codigo, p_traer: traer })
+
+/** Deshace una lectura ya traída. Vale también si la empresa tiene su propia cuenta y quien pulsa la administra. */
+export const deshacerTraido = (lote: string) => llamar<Deshecho>('lab_cegid_deshacer', { p_lote: lote })
 
 export interface ResumenVuelta {
   /** personas = enSumied + revisar + noTraer. */

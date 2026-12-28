@@ -26,6 +26,8 @@ import { huellaDelFichero, leerCabeceras } from './leerCabeceras'
 import { leerFilas, resumenFilas, type ResultadoFilas } from './leerFilas'
 import { cargarFilas, guardarCabeceras, leerLotes, type LoteImportacion, ponerEmpresaAlLote } from './importarService'
 import VolcadoTarjeta from './VolcadoTarjeta'
+import ActualizarCegid from './ActualizarCegid'
+import { leerEstadoCegid } from './actualizar'
 import TraerListadoCegid from './TraerListadoCegid'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
@@ -44,6 +46,8 @@ export default function ImportarHistorialPage() {
   const { activeAccountId } = useApp()
   const soy = useLeer(activeAccountId ? () => leerSoyAsesoria(activeAccountId) : null, `${activeAccountId}:traer-soy`)
   const asesoria = soy.datos?.asesoria === true
+  // La cuenta de un cliente: si su despacho ya le trae a los trabajadores, se dice eso y no se piden ficheros. En Folvy no hay respuesta (es solo de Sumied) y sigue igual.
+  const estado = useLeer(activeAccountId && soy.datos?.asesoria === false ? () => leerEstadoCegid().catch(() => null) : null, `${activeAccountId}:traer-lo-lleva:${soy.datos?.asesoria}`)
   const { empresaId } = useProductoLaboral()
   const [fichero, setFichero] = useState<File | null>(null)
   const [leyendo, setLeyendo] = useState(false)
@@ -179,5 +183,6 @@ export default function ImportarHistorialPage() {
     </details>
   )
 
+  if (estado.datos?.lo_lleva) return <ActualizarCegid otrasFormas={null} />
   return <TraerListadoCegid key={activeAccountId ?? ''} asesoria={asesoria} otroOrigen={paquete} />
 }

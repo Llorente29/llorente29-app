@@ -13,8 +13,7 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import { useApp } from '@/context/AppContext'
 import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
-import { actualizarConCegid, decidirPersona, leerEstadoCegid, ponerCadaDia, resumenDeVuelta, type EmpresaVuelta, type EstadoCegid, type PersonaPorRevisar } from './actualizar'
-import { deshacerListado } from './listadoService'
+import { actualizarConCegid, decidirPersona, deshacerTraido, leerEstadoCegid, ponerCadaDia, resumenDeVuelta, type EmpresaVuelta, type EstadoCegid, type PersonaPorRevisar } from './actualizar'
 
 const MILES = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
 const num = (n: number) => MILES.format(n)
@@ -74,7 +73,7 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
     for (const x of empresas) {
       for (const lote of x.traidos) {
         try {
-          const d = await deshacerListado(lote)
+          const d = await deshacerTraido(lote)
           fichas += d.borradas; datos += d.devueltos; contratos += d.contratos_quitados
           if (d.sin_deshacer.length) quedan.push(`${x.nombre}: ${d.sin_deshacer.map((s) => `${s.nombre ?? 'una ficha'} (${s.porque})`).join(' · ')}`)
         } catch (y) { quedan.push(`${x.nombre}: ${mensaje(y, 'no se ha podido deshacer.')}`); break }
@@ -95,17 +94,25 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
   /** Mientras espera a que Cegid conteste, el botón sirve para no esperar más. */
   const trabajando = enMarcha && !e?.vuelta?.espera_hasta
   const vacios = Object.entries(r?.vacios ?? {}).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-  const boton = e && !e.conexion
+  // En la cuenta de un cliente no hay nada que pulsar: sus trabajadores los trae su despacho.
+  const loLleva = e && !e.conexion ? e.lo_lleva : null
+  const boton = loLleva ? null : e && !e.conexion
     ? <BotonEnlace a={rutaConta(CONTA.rutas.despachoConexionCegid)} variante="principal">Poner las claves de Cegid</BotonEnlace>
     : <Boton variante="principal" onClick={() => void actualizar()} disabled={!e || trabajando || haciendo !== ''} data-prueba="cegid-actualizar">{trabajando ? 'Actualizando…' : 'Actualizar con Cegid'}</Boton>
 
   return (
     <div className="s-pagina lab-traer" data-prueba="laboral-importar">
-      <EncabezadoPagina titulo="Trabajadores de Cegid" principal={boton} frase="Lee todas tus empresas en Cegid y pone al día sus trabajadores y sus contratos, los de ahora y los anteriores." />
+      <EncabezadoPagina titulo="Trabajadores de Cegid" principal={boton} frase={loLleva ? 'Sus trabajadores y sus contratos, los de ahora y los anteriores.' : 'Lee todas tus empresas en Cegid y pone al día sus trabajadores y sus contratos, los de ahora y los anteriores.'} />
       {hecho && <p className="s-aviso-lista" data-tono="seguro" role="status" data-prueba="cegid-hecho">{hecho}</p>}
       {(error || leido.error) && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="cegid-error">{error || leido.error}</p>}
       <div className="lab-traer-cuerpo">
-        {!e || !r ? (!leido.error && <p className="lab-traer-gris" role="status">Mirando cómo está…</p>) : !e.vuelta ? (
+        {!e || !r ? (!leido.error && <p className="lab-traer-gris" role="status">Mirando cómo está…</p>) : loLleva ? (
+          <div data-prueba="cegid-lo-lleva">
+            <Tarjeta titulo="Se actualizan solos cada mañana">
+              <p className="lab-traer-gris">Los trae {loLleva} de Cegid a las 7:00, y los ves en Trabajadores. Aquí no tienes que hacer nada.</p>
+            </Tarjeta>
+          </div>
+        ) : !e.vuelta ? (
           <Tarjeta titulo="Aún no se ha actualizado ninguna vez">
             <p className="lab-traer-gris">Pulsa «Actualizar con Cegid». Tarda unos quince minutos y puedes cerrar esta pantalla: sigue solo.</p>
           </Tarjeta>
@@ -230,7 +237,7 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
           </Dialogo>
         )}
       </div>
-      <BotonPulgar>{boton}</BotonPulgar>
+      {boton && <BotonPulgar>{boton}</BotonPulgar>}
     </div>
   )
 }

@@ -123,3 +123,14 @@ test('LAB3f · «Actualizar con Cegid»: un botón, el avance, una cifra que sum
   expect(dicho).toEqual([{ p_empresa: persona.empresa, p_codigo: 7, p_traer: false }])
   await expect(page.locator('[data-prueba="cegid-que-no"] summary')).toContainText('Has dicho que no: 1')
 })
+
+test('LAB3f · En la cuenta de un cliente no hay nada que pulsar: dice quién trae a sus trabajadores', async ({ page }) => {
+  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await encender(page, ['conta_laboral'])
+  await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => json(r, { asesoria: false, clientes: 0, puede_gestionar: false, puede_marcar: false }))
+  await page.route(/\/rest\/v1\/rpc\/lab_cegid_estado/, (r) => json(r, { conexion: false, lo_lleva: 'Despacho Inventado', abre: true, vuelta: null, empresas: [], revisar: [] }))
+  await page.goto('/conta/laboral/importar-historial', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="cegid-lo-lleva"]')).toContainText('Los trae Despacho Inventado de Cegid a las 7:00', { timeout: 40_000 })
+  await expect(page.locator('[data-prueba="cegid-actualizar"]')).toHaveCount(0)
+  await expect(page.getByText('Poner las claves de Cegid')).toHaveCount(0)
+})
