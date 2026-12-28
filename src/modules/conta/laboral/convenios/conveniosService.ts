@@ -4,7 +4,7 @@
 // quién puede; aquí solo se traduce lo que contesta.
 
 import { supabase } from '@/lib/supabase'
-import type { Comparacion, Importe, Paga, Regla, Version } from './convenios'
+import { paraGuardar, type Comparacion, type Importe, type Paga, type Regla, type Version } from './convenios'
 
 const CAMPOS = 'id,account_id,convenio_codigo,codigo_oficial,nombre,desde,desde_supuesto,hasta,estado,origen,boletin,enlace,nota'
 const CAMPOS_IMPORTE = 'version_id,categoria,categoria_nombre,grupo_profesional,grupo_cotizacion,concepto_codigo,concepto_nombre,importe,unidad,cada_mes,meses,modo_pago,pagina,duda'
@@ -81,7 +81,9 @@ export const copiar = (version: string, codigo: string | null, desde: string, su
   llamar<Contestado>('lab_convenio_copiar', { p_version: version, p_codigo: codigo, p_desde: desde, p_subida: subida || null })
 /** La lista que se manda sustituye a la entera: van todos los importes, no solo el cambiado. */
 export const guardarImportes = (version: string, importes: readonly Importe[]) =>
-  llamar<Contestado>('lab_convenio_guardar', { p_version: version, p_datos: { importes: importes.map((i) => ({ ...i, version_id: undefined })) } })
+  llamar<Contestado>('lab_convenio_guardar', { p_version: version, p_datos: { importes: paraGuardar(importes) } })
+/** Como con los importes, la lista sustituye a la entera. */
+export const guardarReglas = (version: string, reglas: readonly Regla[]) => llamar<Contestado>('lab_convenio_guardar', { p_version: version, p_datos: { reglas } })
 export const comparar = (version: string) => llamar<Comparacion>('lab_convenio_comparar', { p_version: version })
 export const activar = (version: string, confirma: boolean) => llamar<Contestado>('lab_convenio_activar', { p_version: version, p_confirma: confirma })
-export const quitar = (version: string) => llamar<unknown>('lab_convenio_quitar', { p_version: version })
+export const quitar = (version: string) => llamar<Contestado & { vuelve?: string | null }>('lab_convenio_quitar', { p_version: version })

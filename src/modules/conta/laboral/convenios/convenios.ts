@@ -44,18 +44,44 @@ export interface Regla { clave: string; valor: Record<string, unknown>; articulo
 
 export type Clase = 'vigor' | 'borrador' | 'biblioteca' | 'antes'
 
-export const claseDe = (v: Pick<Version, 'account_id' | 'estado'>): Clase =>
-  v.account_id === null ? 'biblioteca' : v.estado === 'vigente' ? 'vigor' : v.estado === 'borrador' ? 'borrador' : 'antes'
+type DeTabla = Pick<Version, 'id' | 'account_id' | 'estado' | 'convenio_codigo' | 'desde' | 'hasta'>
+/** Una tabla activada no siempre rige: rige la que empezó la última, si no ha acabado (como _lab_convenio_version_en). */
+export type Rige = 'hoy' | 'futura' | 'acabada' | 'superada'
+export function rige(v: DeTabla, todas: readonly DeTabla[], hoy: string): Rige {
+  if (todas.some((x) => x.id !== v.id && x.estado === 'vigente' && x.account_id === v.account_id && x.convenio_codigo === v.convenio_codigo && x.desde > v.desde && x.desde <= hoy)) return 'superada'
+  if (v.hasta !== null && v.hasta < hoy) return 'acabada'
+  return v.desde > hoy ? 'futura' : 'hoy'
+}
 
-export const NOMBRE_CLASE: Record<Clase, string> = { vigor: 'En vigor', borrador: 'Borradores', biblioteca: 'Biblioteca', antes: 'Sustituidas' }
+export function claseDe(v: DeTabla, todas: readonly DeTabla[], hoy: string): Clase {
+  if (v.account_id === null) return 'biblioteca'
+  if (v.estado === 'borrador') return 'borrador'
+  if (v.estado !== 'vigente') return 'antes'
+  const r = rige(v, todas, hoy)
+  return r === 'hoy' || r === 'futura' ? 'vigor' : 'antes'
+}
+
+/** La tabla activada del mismo convenio que empieza después: seguirá mandando sobre este borrador desde su día. */
+export const posterior = (v: DeTabla, todas: readonly DeTabla[]): DeTabla | null =>
+  todas.filter((x) => x.id !== v.id && x.estado === 'vigente' && x.account_id === v.account_id && x.convenio_codigo === v.convenio_codigo && x.desde > v.desde)
+    .sort((a, b) => a.desde.localeCompare(b.desde))[0] ?? null
+
+/** Si se quita, ¿queda otra que vuelva a valer? La sustituida de ese mismo día, o una activada anterior. */
+export const quedaOtra = (v: DeTabla, todas: readonly DeTabla[]): boolean =>
+  todas.some((x) => x.id !== v.id && x.account_id === v.account_id && x.convenio_codigo === v.convenio_codigo && (x.estado === 'vigente' ? x.desde <= v.desde : x.estado === 'sustituida' && x.desde === v.desde))
+
+export const NOMBRE_CLASE: Record<Clase, string> = { vigor: 'Activadas', borrador: 'Borradores', biblioteca: 'Biblioteca', antes: 'Ya no rigen' }
 
 export const ORIGEN: Record<Version['origen'], string> = { cegid: 'De Cegid, sin comprobar', boletin: 'Leído del boletín', mano: 'Puesto a mano' }
 
-export const estadoDe = (v: Version): { texto: string; tono: 'seguro' | 'duda' | 'neutro' } => {
-  const c = claseDe(v)
-  if (c === 'biblioteca') return { texto: 'Sin copiar', tono: 'neutro' }
-  if (c === 'borrador') return { texto: 'Borrador', tono: 'duda' }
-  if (c === 'antes') return { texto: 'Sustituida', tono: 'neutro' }
+export function estadoDe(v: Version, todas: readonly DeTabla[], hoy: string): { texto: string; tono: 'seguro' | 'duda' | 'neutro' } {
+  if (v.account_id === null) return { texto: 'Sin copiar', tono: 'neutro' }
+  if (v.estado === 'borrador') return { texto: 'Borrador', tono: 'duda' }
+  if (v.estado !== 'vigente') return { texto: 'Sustituida', tono: 'neutro' }
+  const r = rige(v, todas, hoy)
+  if (r === 'superada') return { texto: 'Anterior', tono: 'neutro' }
+  if (r === 'acabada') return { texto: 'Acabada', tono: 'duda' }
+  if (r === 'futura') return { texto: 'Aún no empieza', tono: 'neutro' }
   return v.origen === 'cegid' ? { texto: 'En vigor, sin comprobar', tono: 'duda' } : { texto: 'En vigor', tono: 'seguro' }
 }
 
@@ -64,14 +90,14 @@ export const vigencia = (v: Pick<Version, 'desde' | 'hasta'>) => `Desde el ${fec
 const cuantos = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
 
 /** La cuenta de la lista: el total y sus partes, que suman a la vista. */
-export function frase(vs: readonly Version[]): string {
+export function frase(vs: readonly Version[], hoy: string): string {
   if (vs.length === 0) return 'Ningún convenio todavía.'
-  const n = (c: Clase) => vs.filter((v) => claseDe(v) === c).length
+  const n = (c: Clase) => vs.filter((v) => claseDe(v, vs, hoy) === c).length
   const partes = [
-    n('vigor') && cuantos(n('vigor'), 'en vigor', 'en vigor'),
+    n('vigor') && cuantos(n('vigor'), 'activada', 'activadas'),
     n('borrador') && cuantos(n('borrador'), 'borrador', 'borradores'),
     n('biblioteca') && `${n('biblioteca')} en la biblioteca, sin copiar`,
-    n('antes') && cuantos(n('antes'), 'sustituida', 'sustituidas'),
+    n('antes') && cuantos(n('antes'), 'que ya no rige', 'que ya no rigen'),
   ].filter(Boolean)
   return `${cuantos(vs.length, 'tabla de convenio', 'tablas de convenio')}: ${partes.join(', ')}. Vale para todo el despacho, no solo para la empresa abierta.`
 }
@@ -164,7 +190,7 @@ export function textoRegla(r: Regla): string {
 export function numeroDe(t: string): number | null {
   const s = t.replace(/[%€\s]/g, '')
   if (!s) return 0
-  const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s)
+  const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '') : s)
   return Number.isFinite(n) ? n : null
 }
 
@@ -186,11 +212,26 @@ export const FALTA: Record<string, string> = {
   sin_tabla_antes: 'No había tabla con la que comparar',
 }
 
-/** Quien hoy tiene sueldo de tabla y con la nueva se quedaría sin él: con uno solo, no se activa. */
-export const sinSitio = (c: Comparacion): FilaComparada[] => c.filas.filter((f) => f.falta === 'categoria_desconocida' && f.antes !== null)
+/** Quien cobra por la tabla y con la nueva se quedaría sin sueldo (su categoría no está, o no se sabe calcular): con uno solo, no se activa. */
+export const sinSitio = (c: Comparacion): FilaComparada[] =>
+  c.filas.filter((f) => f.antes !== null && f.cobra === null && (f.falta === 'categoria_desconocida' || f.falta === 'no_se_calcula'))
+
+/** Con sueldo pactado por debajo de la tabla: activarla no les sube nada, hay que subírselo en su ficha. */
+export const pactadoCorto = (f: FilaComparada): boolean => f.cobra !== null && f.sube !== null && f.sube > 0
 
 export function fraseComparacion(c: Comparacion): string {
   if (c.personas === 0) return 'Nadie tiene puesto este convenio: activarlo no cambia ninguna nómina.'
-  const partes = [c.suben && `${c.suben} suben`, c.bajan && `${c.bajan} bajan`, c.igual && `${c.igual} se quedan igual`, c.por_mirar && `${c.por_mirar} por mirar`].filter(Boolean)
-  return `${cuantos(c.personas, 'persona', 'personas')} con este convenio: ${partes.join(', ')}. Suben ${eurosExactos(c.sube_al_anio)} al año entre todas.`
+  const cortos = c.filas.filter(pactadoCorto)
+  const falta = cortos.reduce((t, f) => t + (f.sube ?? 0), 0)
+  const suben = c.suben - cortos.length
+  const partes = [suben && `${suben} suben`, cortos.length && `${cortos.length} con sueldo pactado por debajo`, c.bajan && `${c.bajan} bajan`, c.igual && `${c.igual} se quedan igual`, c.por_mirar && `${c.por_mirar} por mirar`].filter(Boolean)
+  return `${cuantos(c.personas, 'persona', 'personas')} con este convenio: ${partes.join(', ')}.`
+    + (suben ? ` Suben ${eurosExactos(c.sube_al_anio - falta)} al año.` : '')
+    + (cortos.length ? ` A los de sueldo pactado les faltan ${eurosExactos(falta)} al año para llegar a la tabla: hay que subírselo en su ficha, la nómina no lo hace sola.` : '')
 }
+
+/** Lo que se manda a lab_convenio_guardar, con los nombres que lee _lab_convenio_poner. */
+export const paraGuardar = (importes: readonly Importe[]) => importes.map((i) => ({
+  categoria: i.categoria, nombre: i.categoria_nombre, grupo_profesional: i.grupo_profesional, grupo_cotizacion: i.grupo_cotizacion, concepto: i.concepto_codigo,
+  concepto_nombre: i.concepto_nombre, importe: i.importe, unidad: i.unidad, cada_mes: i.cada_mes, meses: i.meses, pagina: i.pagina, duda: i.duda,
+}))

@@ -48,7 +48,7 @@ test('ASP7 · convenios: la lista suma, la ficha enseña sueldos y no deja activ
   await expect(page).toHaveURL(/\/conta\/laboral\/convenios/, { timeout: 30_000 })
   const filas = page.locator('[data-prueba="conv-fila"]')
   await expect(filas).toHaveCount(3, { timeout: 30_000 })
-  await expect(page.locator('.s-frase-pagina')).toContainText('3 tablas de convenio: 1 en vigor, 1 borrador, 1 en la biblioteca, sin copiar.')
+  await expect(page.locator('.s-frase-pagina')).toContainText('3 tablas de convenio: 1 activada, 1 borrador, 1 en la biblioteca, sin copiar.')
   await page.screenshot({ path: `${DIR}/lista-${info.project.name}.png`, fullPage: true })
   await page.locator('[data-prueba="conv-fila"][data-clase="borrador"]').click()
   await expect(page.locator('[data-prueba="conv-categoria"]')).toHaveCount(2)

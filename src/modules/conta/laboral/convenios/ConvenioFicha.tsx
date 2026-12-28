@@ -5,15 +5,15 @@
 
 import { useMemo, useState, type ReactNode } from 'react'
 import { useLeer } from '@/modules/conta/libros/contexto'
-import { eurosExactos, fechaLarga } from '@/modules/conta/lib/formato'
+import { eurosExactos, fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { Boton, Campo, Chip, Dialogo, Fecha, Selector, Tarjeta, Texto } from '@/modules/conta/diseno'
 import { FiltroBuscar, FiltrosLista, PestanasEstado, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
 import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { useIsMobile } from '@/shell/useIsMobile'
-import { activar, comparar, copiar, guardarImportes, leerCodigos, leerImportes, leerPagasYReglas, quitar, type Contestado } from './conveniosService'
+import { activar, comparar, copiar, guardarImportes, guardarReglas, leerCodigos, leerImportes, leerPagasYReglas, quitar, type Contestado } from './conveniosService'
 import {
   FALTA, NOMBRE_REGLA, ORIGEN, buscarCategorias, claseDe, estadoDe, fraseComparacion, mesDia, nombreConcepto, numeroDe, porCategoria, sinSitio,
-  textoImporte, textoRegla, vigencia, type Categoria, type Comparacion, type FilaComparada, type Importe, type Version,
+  textoImporte, textoRegla, vigencia, pactadoCorto, posterior, quedaOtra, type Categoria, type Comparacion, type FilaComparada, type Importe, type Version,
 } from './convenios'
 
 type Pestana = 'categorias' | 'pagas' | 'demas' | 'cambia'
@@ -30,7 +30,8 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
   /** Ir a otra tabla (o a la lista, con null), diciendo lo que se ha hecho. */
   abrir: (id: string | null, hecho?: string) => void
 }) {
-  const clase = claseDe(v)
+  const hoy = hoyEnMadrid()
+  const clase = claseDe(v, todas, hoy)
   const borrador = clase === 'borrador'
   const movil = useIsMobile()
   const [pestana, setPestana] = useState<Pestana>('categorias')
@@ -51,6 +52,14 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
   const c = comparacion.datos
   const atascados = c ? sinSitio(c) : []
   const dudas = c?.dudas ?? []
+  // Lo que la comparación de la base no mira: que la tabla ya haya acabado, o que otra posterior siga mandando.
+  const caducada = borrador && v.hasta !== null && v.hasta < hoy
+  const despues = borrador ? posterior(v, todas) : null
+  const alcance = [
+    v.hasta && !caducada ? `Vale hasta el ${fechaLarga(v.hasta)}.` : '',
+    despues ? `Ojo: la tabla activada que empieza el ${fechaLarga(despues.desde)} seguirá mandando desde ese día; esta solo valdrá para antes.` : '',
+  ].filter(Boolean).join(' ')
+  const sinAntiguedad = borrador && !!resto.datos && !resto.datos.reglas.some((r) => r.clave === 'antiguedad')
 
   /** Lo que contesta la base: si falta algo, se dice; si está, se sigue. */
   async function hacer(cosa: () => Promise<Contestado | unknown>, tras: (r: Contestado) => void) {
@@ -64,11 +73,12 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
     } finally { setOcupado(false) }
   }
 
-  const estado = estadoDe(v)
+  const estado = estadoDe(v, todas, hoy)
   const principal = borrador
-    ? <Boton variante="principal" data-prueba="conv-activar" disabled={!c || atascados.length > 0 || ocupado} onClick={() => { setMal([]); setDialogo('activar') }}>Activar</Boton>
+    ? <Boton variante="principal" data-prueba="conv-activar" disabled={!c || atascados.length > 0 || caducada || ocupado} onClick={() => { setMal([]); setDialogo('activar') }}>Activar</Boton>
     : <Boton variante="principal" data-prueba="conv-copiar" onClick={() => { setMal([]); setDialogo('copiar') }}>{clase === 'biblioteca' ? 'Copiar al despacho' : 'Hacer la tabla nueva'}</Boton>
-  const sePuedeQuitar = borrador || (clase === 'vigor' && v.origen !== 'cegid')
+  const sePuedeQuitar = borrador || (v.estado === 'vigente' && v.origen !== 'cegid')
+  const queda = quedaOtra(v, todas)
   const secundarios = (
     <>
       <Boton data-prueba="conv-volver" onClick={volver}>Todos los convenios</Boton>
@@ -116,11 +126,19 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
           {atascados.length > 0 && (
             <p role="alert" data-prueba="conv-atascado">
               No se puede activar: {atascados.length === 1 ? '1 persona se quedaría' : `${atascados.length} personas se quedarían`} sin sueldo de tabla, porque su categoría se llama de otra
-              manera en esta. Sumied todavía no sabe emparejar las categorías de dos tablas.
+              manera en esta, o esta no se sabe calcular. Sumied todavía no sabe emparejar las categorías de dos tablas.
             </p>
           )}
           {c.atrasos_desde && <p className="lab-conv-gris">Empieza en un mes ya pasado ({fechaLarga(c.atrasos_desde)}). Sumied todavía no calcula los atrasos.</p>}
         </Tarjeta>
+      )}
+      {caducada && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="conv-caducada">Esta tabla acabó el {fechaLarga(v.hasta!)}: activarla dejaría a la gente sin tabla. Borra el borrador y copia de nuevo desde la biblioteca con otra fecha.</p>}
+      {borrador && alcance && <p className="s-aviso-lista" data-tono="duda" role="status">{alcance}</p>}
+      {sinAntiguedad && (
+        <Tarjeta titulo="Falta decir si hay antigüedad" apoyo="Sin eso no se puede activar. Sumied todavía no guarda aquí tramos de antigüedad: solo se puede decir que no la hay."
+          accion={<Boton data-prueba="conv-sin-antiguedad" disabled={ocupado} onClick={() => hacer(
+            () => guardarReglas(v.id, [...resto.datos!.reglas, { clave: 'antiguedad', valor: { tipo: 'no' }, articulo: null, pagina: null, texto: 'No hay antigüedad (dicho en el despacho).', duda: null }]),
+            () => { setDicho('Guardado: este convenio no tiene antigüedad.'); resto.recargar(); comparacion.recargar() })}>No hay antigüedad</Boton>} />
       )}
       {borrador && comparacion.error && <p className="s-aviso-lista" data-tono="falta" role="alert">{comparacion.error}</p>}
 
@@ -180,7 +198,7 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
 
       {pestana === 'cambia' && borrador && c && <QuienCambia c={c} movil={movil} />}
 
-      <Tablas todas={todas} v={v} abrir={abrir} />
+      <Tablas todas={todas} v={v} hoy={hoy} abrir={abrir} />
 
       {abierta && importes.datos && (
         <PanelImportes key={abierta} titulo={abierta === '*' ? 'Para todas las categorías' : categoria?.nombre ?? abierta} clave={abierta} importes={importes.datos}
@@ -198,25 +216,29 @@ export default function ConvenioFicha({ accountId, version: v, todas, aviso, vol
       )}
 
       {dialogo === 'activar' && c && (
-        <Activar v={v} c={c} dudas={dudas} ocupado={ocupado} mal={mal} alCerrar={() => setDialogo(null)}
+        <Activar v={v} c={c} alcance={alcance} dudas={dudas} ocupado={ocupado} mal={mal} alCerrar={() => setDialogo(null)}
           activar={() => hacer(() => activar(v.id, true), () => {
             setDialogo(null)
-            abrir(v.id, `En vigor desde el ${fechaLarga(v.desde)}. ${fraseComparacion(c)}`)
+            abrir(v.id, `Activada desde el ${fechaLarga(v.desde)}. ${alcance} ${fraseComparacion(c)}`)
           })} />
       )}
 
       {dialogo === 'quitar' && (
         <Dialogo titulo={borrador ? 'Borrar este borrador' : 'Quitar esta tabla'} alCerrar={() => setDialogo(null)}
-          explicacion={borrador ? 'Se borra lo que haya en él. No cambia ninguna nómina.' : 'Deja de valer y vuelve la que había desde ese mismo día. Las nóminas que se calculen desde ahora usan aquella.'}
+          explicacion={borrador ? 'Se borra lo que haya en él. No cambia ninguna nómina.' : queda ? 'Deja de valer y vuelve la que había. Las nóminas que se calculen desde ahora usan aquella.' : 'Deja de valer.'}
           acciones={(
             <>
               <Boton onClick={() => setDialogo(null)}>Cancelar</Boton>
               <Boton variante="principal" data-prueba="conv-quitar-si" disabled={ocupado}
-                onClick={() => hacer(() => quitar(v.id), () => { setDialogo(null); abrir(null, borrador ? `Borrado el borrador de ${v.nombre}.` : `Quitada la tabla de ${v.nombre}: vuelve a valer la anterior.`) })}>
+                onClick={() => hacer(() => quitar(v.id), (r) => {
+                  setDialogo(null)
+                  abrir(null, borrador ? `Borrado el borrador de ${v.nombre}.` : `Quitada la tabla de ${v.nombre}${(r as { vuelve?: string | null }).vuelve || queda ? ': vuelve a valer la anterior.' : ': no queda ninguna otra.'}`)
+                })}>
                 {borrador ? 'Borrar' : 'Quitar'}
               </Boton>
             </>
           )}>
+          {!borrador && !queda && <p className="s-aviso-lista" data-tono="falta" role="alert">No hay ninguna otra tabla anterior: quien cobra por tabla se queda sin sueldo de tabla.</p>}
           <Mal mal={mal} />
         </Dialogo>
       )}
@@ -228,13 +250,13 @@ const Mal = ({ mal }: { mal: readonly string[] }) => (mal.length === 0 ? null
   : <div className="s-aviso-lista" data-tono="falta" role="alert">{mal.map((m) => <p key={m}>{m}</p>)}</div>)
 
 /** Las otras tablas del mismo código: la de antes, el borrador que se está preparando. */
-function Tablas({ todas, v, abrir }: { todas: readonly Version[]; v: Version; abrir: (id: string) => void }) {
+function Tablas({ todas, v, hoy, abrir }: { todas: readonly Version[]; v: Version; hoy: string; abrir: (id: string) => void }) {
   const otras = todas.filter((x) => x.id !== v.id && x.convenio_codigo === v.convenio_codigo && x.account_id === v.account_id)
   if (otras.length === 0) return null
   return (
     <Tarjeta titulo="Otras tablas de este convenio">
       <ul className="lab-conv-lista">
-        {otras.map((x) => <li key={x.id}><Boton variante="enlace" onClick={() => abrir(x.id)}>{vigencia(x)}</Boton> <Chip tono={estadoDe(x).tono}>{estadoDe(x).texto}</Chip></li>)}
+        {otras.map((x) => <li key={x.id}><Boton variante="enlace" onClick={() => abrir(x.id)}>{vigencia(x)}</Boton> <Chip tono={estadoDe(x, todas, hoy).tono}>{estadoDe(x, todas, hoy).texto}</Chip></li>)}
       </ul>
     </Tarjeta>
   )
@@ -245,6 +267,7 @@ function QuienCambia({ c, movil }: { c: Comparacion; movil: boolean }) {
   const que = (f: FilaComparada): ReactNode => {
     if (f.falta) return FALTA[f.falta] ?? f.falta
     if (f.sube === null || f.sube === 0) return f.absorbe ? `Igual: lo absorbe lo que cobra de más (${dinero(f.absorbe)})` : 'Igual'
+    if (pactadoCorto(f)) return `Le faltan ${dinero(f.sube)}: hay que subirle el sueldo pactado`
     return f.sube > 0 ? 'Sube' : 'Baja'
   }
   const columnas: ColumnaLista<FilaComparada>[] = [
@@ -259,7 +282,7 @@ function QuienCambia({ c, movil }: { c: Comparacion; movil: boolean }) {
       <TablaLista etiqueta="Quién cambia" columnas={columnas} filas={c.filas} clave={(f) => f.employee_id} nombre={(f) => f.nombre} alAbrir={setAbierta} movil={movil}
         vacio={<p className="lab-conv-gris">Nadie tiene puesto este convenio.</p>}
         tarjeta={(f) => <span className="lab-conv-dos" data-prueba="conv-persona"><strong>{f.nombre}</strong><small>{f.categoria_nombre ?? f.categoria ?? 'Sin categoría'}</small><span>{dinero(f.sube)} · {que(f)}</span></span>} />
-      <p className="lab-conv-gris">Al año, a su jornada, con las pagas y sin antigüedad. Si tiene un sueldo pactado, solo sube lo que le falte para llegar a la tabla.</p>
+      <p className="lab-conv-gris">Al año, a su jornada, con las pagas y sin antigüedad. Quien tiene un sueldo pactado sigue cobrando ese: si no llega a la tabla, hay que subírselo en su ficha.</p>
       {abierta && (
         <Dialogo lateral titulo={abierta.nombre} alCerrar={() => setAbierta(null)}>
           <dl className="lab-conv-datos">
@@ -328,7 +351,7 @@ function Copiar({ accountId, v, ocupado, mal, alCerrar, copiar }: {
   const codigos = useLeer(biblioteca ? () => leerCodigos(accountId) : null, `${accountId}:conv:codigos`)
   const [codigo, setCodigo] = useState('')
   const [otro, setOtro] = useState('')
-  const [desde, setDesde] = useState(biblioteca ? v.desde : `${Number(v.desde.slice(0, 4)) + 1}-01-01`)
+  const [desde, setDesde] = useState(!biblioteca ? `${Number(v.desde.slice(0, 4)) + 1}-01-01` : v.hasta && v.hasta < hoyEnMadrid() ? `${Number(v.hasta.slice(0, 4)) + 1}-01-01` : v.desde)
   const [subida, setSubida] = useState('')
   const [error, setError] = useState<string | null>(null)
 
@@ -363,13 +386,13 @@ function Copiar({ accountId, v, ocupado, mal, alCerrar, copiar }: {
   )
 }
 
-function Activar({ v, c, dudas, ocupado, mal, alCerrar, activar }: {
-  v: Version; c: Comparacion; dudas: readonly string[]; ocupado: boolean; mal: readonly string[]; alCerrar: () => void; activar: () => void
+function Activar({ v, c, alcance, dudas, ocupado, mal, alCerrar, activar }: {
+  v: Version; c: Comparacion; alcance: string; dudas: readonly string[]; ocupado: boolean; mal: readonly string[]; alCerrar: () => void; activar: () => void
 }) {
   const [vistas, setVistas] = useState<ReadonlySet<string>>(new Set())
   return (
     <Dialogo titulo="Activar esta tabla" alCerrar={alCerrar}
-      explicacion={`Vale para todas las empresas del despacho desde el ${fechaLarga(v.desde)}. ${fraseComparacion(c)}`}
+      explicacion={`Vale para todas las empresas del despacho desde el ${fechaLarga(v.desde)}. ${alcance} ${fraseComparacion(c)}`}
       acciones={(
         <>
           <Boton onClick={alCerrar}>Cancelar</Boton>
