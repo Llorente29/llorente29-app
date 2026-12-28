@@ -5,6 +5,7 @@
 --   1 · Entran el administrador (administra) y la gente del equipo; no quien está de baja, inactivo o no es del equipo.
 --   2 · Dos veces: ni otro grupo ni gente repetida.
 --   3 · «Cobros»: usa el del ajuste aunque tenga otro nombre, y no quita a quien estaba.
+--   3b · Como usuario: a6 ve los tres grupos en su lista; a7, de baja, ninguno.
 --   4 · La vuelta atrás: borra el vacío, archiva (con su gente) el que tiene mensajes y deja «Cobros» como estaba.
 begin;
 do $$
@@ -49,6 +50,30 @@ begin
 
   r := public._conta_crm_chat_equipo_poner(a, 'Resumen diario', 'x', m);
   insert into public.conta_crm_comentario (account_id, objeto, objeto_id, tipo, autor_id, texto) values (a, 'chat', r, 'sistema', null, 'Prueba CHG1');
+end $$;
+
+set local role authenticated;
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_vistos int;
+begin
+  perform set_config('request.jwt.claims', '{"sub":"c01a0000-0000-4000-8000-0000000000a6","role":"authenticated"}', true);
+  select count(*) into v_vistos from public.conta_crm_chats(a) x where x.tipo = 'grupo' and x.archivado_at is null and x.nombre in ('General', 'Resumen diario', 'Impagados');
+  if v_vistos <> 3 then raise exception 'CHG1 · 3b: a6 ve % grupos y son 3', v_vistos; end if;
+  perform set_config('request.jwt.claims', '{"sub":"c01a0000-0000-4000-8000-0000000000a7","role":"authenticated"}', true);
+  select count(*) into v_vistos from public.conta_crm_chats(a) x where x.tipo = 'grupo' and x.archivado_at is null and x.nombre in ('General', 'Resumen diario', 'Impagados');
+  if v_vistos <> 0 then raise exception 'CHG1 · 3b: a7, de baja, ve % grupos', v_vistos; end if;
+end $$;
+reset role;
+
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a';
+        a6 constant uuid := 'c01a0000-0000-4000-8000-0000000000a6'; a8 constant uuid := 'c01a0000-0000-4000-8000-0000000000a8';
+        m constant timestamptz := '2026-12-28 19:50:00.433+00'; g uuid; r uuid; c uuid;
+begin
+  select id into g from public.conta_crm_chat where account_id = a and nombre = 'General' and creado_at = m;
+  select id into r from public.conta_crm_chat where account_id = a and nombre = 'Resumen diario' and creado_at = m;
+  select id into c from public.conta_crm_chat where account_id = a and nombre = 'Impagados' and archivado_at is null;
+  if g is null or r is null or c is null then raise exception 'CHG1 · 4: falta un grupo de los de antes'; end if;
   perform public._conta_crm_chat_equipo_quitar(a, m);
   if exists (select 1 from public.conta_crm_chat where id = g) then raise exception 'CHG1 · 4: el vacío sigue'; end if;
   if not exists (select 1 from public.conta_crm_chat where id = r and archivado_at is not null) then raise exception 'CHG1 · 4: el que tiene mensajes no se archivó'; end if;
