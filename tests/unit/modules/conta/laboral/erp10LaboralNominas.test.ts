@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { ClienteDiezNom } from '../../../../../supabase/functions/_shared/erp10Laboral'
 import {
-  FalloNuestro, mesesConNominas, nominasDelMes, pdfDeNomina, pintaAlgo, sinDatos, textoDeRespuesta, trabajadoresDe, vuelta, type Fuera, type NominaLeida,
+  FalloNuestro, mesesConNominas, motivoDeCegid, nominasDelMes, pdfDeNomina, pintaAlgo, textoDeRespuesta, trabajadoresDe, vuelta, type Fuera, type NominaLeida,
 } from '../../../../../supabase/functions/_shared/erp10LaboralNominas'
 
 type R = { status?: number; body?: unknown }
@@ -208,10 +208,10 @@ describe('LAB3g · una vuelta', () => {
 })
 
 describe('LAB3h · el motivo de Cegid, para el registro', () => {
-  it('sin números, nombres, correos ni nada entrecomillado', () => {
-    const t = sinDatos('{"message":"Object reference not set to an instance of an object. Persona Inventada Uno, 00000007F, \'PERSONA INVENTADA\' a@b.example 1.234,56"}')
-    expect(t).toContain('Object reference not set to an instance of an object')
-    for (const x of ['Inventada', 'INVENTADA', '00000007F', 'a@b', '234', '56']) expect(t).not.toContain(x)
-    expect(sinDatos('x'.repeat(900))).toHaveLength(300)
+  it('solo el tipo de error y frases conocidas: nunca su texto', () => {
+    const t = motivoDeCegid('{"m":"System.NullReferenceException: Object reference not set. GARCIA, LUCIA lucia garcia 00000007F","password":"claveInventada"}')
+    expect(t).toContain('System.NullReferenceException · object reference')
+    expect(t).not.toMatch(/garcia|lucia|00000007F|clave/i)
+    expect(motivoDeCegid('Persona Inventada Uno')).toBe('21 letras')
   })
 })

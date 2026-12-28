@@ -204,11 +204,16 @@ export async function pdfDeNomina(api: ClienteDiezNom, empresa: number, n: { ani
   return bytes
 }
 
-/** El texto de un error de Cegid para el registro, sin nada que pueda ser de una persona: fuera números, lo entrecomillado, los correos y los nombres. */
-export function sinDatos(texto: string): string {
-  return texto.replace(/<[^>]*>/g, ' ').replace(/\\[rnt]/g, ' ').replace(/\S+@\S+/g, '…').replace(/'[^']*'|«[^»]*»/g, '…').replace(/[^\s"{},:;()]*\d[^\s"{},:;()]*/g, '#')
-    // Dos palabras seguidas en mayúscula inicial o entera pueden ser un nombre.
-    .replace(/(?<![\p{L}.])\p{Lu}[\p{L}'-]+(?:\s+\p{Lu}[\p{L}'-]*)+/gu, '…').replace(/\s+/g, ' ').trim().slice(0, 300)
+const CONOCIDOS = ['object reference', 'timeout', 'timed out', 'deadlock', 'sequence contains', 'out of range', 'input string', 'could not find', 'not found', 'no existe', 'access denied', 'permission',
+  'license', 'out of memory', 'printer', 'null', 'plantilla', 'connection', 'invalid column', 'truncated', 'convert']
+/**
+ * De un error de Cegid, lo que se puede apuntar en el registro: el tipo de excepción y cuáles de unas frases conocidas trae. Nunca su texto, que
+ * puede llevar el nombre o el NIF de alguien.
+ */
+export function motivoDeCegid(texto: string): string {
+  const tipos = [...new Set(texto.match(/\b(?:[A-Z][A-Za-z]+\.)*[A-Z][A-Za-z]{2,40}Exception\b/g) ?? [])].slice(0, 3)
+  const bajo = texto.toLowerCase()
+  return [`${texto.length} letras`, ...tipos, ...CONOCIDOS.filter((c) => bajo.includes(c))].join(' · ')
 }
 
 /** Lo que hace falta de fuera: la base y el almacén. */

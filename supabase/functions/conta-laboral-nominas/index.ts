@@ -13,7 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { ClienteDiezNom, codigoDiezNom } from "../_shared/erp10Laboral.ts";
-import { FalloNuestro, sinDatos, textoDeRespuesta, vuelta, type Fuera } from "../_shared/erp10LaboralNominas.ts";
+import { FalloNuestro, motivoDeCegid, textoDeRespuesta, vuelta, type Fuera } from "../_shared/erp10LaboralNominas.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -22,6 +22,10 @@ const ALMACEN = "laboral-nominas";
 const CONECTOR = "erp10_laboral";
 /** No se empieza otra lectura pasado este tiempo. */
 const TOPE_MS = 105_000;
+/** Ni otra empresa pasado este: con lo que queda tiene que caberle la lista de sus meses. */
+const OTRA_MS = 40_000;
+/** Ni más PDF que estos por vuelta: descodificarlos y mirarlos gasta procesador, y la función tiene un tope de dos segundos. */
+const TOPE_BYTES = 3_000_000;
 /** Y a este se corta lo que se esté leyendo: la función muere a los 150 s, y antes hay que apuntar la vuelta y soltar el turno. */
 const CORTE_MS = 130_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,7 +41,7 @@ async function rpc<T>(f: string, args: Record<string, unknown>): Promise<T> {
 const motivos = new Set<string>();
 interface Turno { company_id: string; account_id: string; codigo: string; indice: boolean }
 
-async function leer(t: Turno, desde: number) {
+async function leer(t: Turno, desde: number, gastado: { bytes: number }) {
   const empresa = codigoDiezNom(t.codigo);
   if (empresa === null) throw new FalloNuestro("La empresa no tiene un código numérico de ERP10.");
   if (!(await cuentaPuedeSalir(srv, t.account_id))) throw new FalloNuestro("La cuenta no sale a Cegid (demo o pausada).");
@@ -55,8 +59,8 @@ async function leer(t: Turno, desde: number) {
       const queda = Math.max(1, Math.min(25_000, CORTE_MS - (Date.now() - desde)));
       const r = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(queda) });
       const texto = textoDeRespuesta(new Uint8Array(await r.arrayBuffer()));
-      // El motivo de Cegid, una vez por lectura y sin datos de nadie.
-      if (r.status >= 500 && !motivos.has(t.codigo)) { motivos.add(t.codigo); console.error(`conta-laboral-nominas · Cegid ${r.status} en ${new URL(url).pathname.split("/")[3] ?? "?"}: ${sinDatos(texto)}`); }
+      // El motivo de Cegid, una vez por lectura y sin su texto. El de la entrada no se mira: podría devolver las claves.
+      if (r.status >= 500 && !url.includes("/Auth/") && !motivos.has(t.codigo)) { motivos.add(t.codigo); console.error(`conta-laboral-nominas · Cegid ${r.status} en ${new URL(url).pathname.split("/")[3] ?? "?"}: ${motivoDeCegid(texto)}`); }
       return { status: r.status, text: () => Promise.resolve(texto) };
     },
   });
@@ -74,6 +78,7 @@ async function leer(t: Turno, desde: number) {
     },
     mesFallido: async (anio, mes, p_fallo) => { await rpc("_lab_nominas_cegid_mes_fallo", { p_company, p_anio: anio, p_mes: mes, p_fallo }); },
     guardarPdf: async (n, pdf) => {
+      gastado.bytes += pdf.length;
       const ruta = `${t.account_id}/${t.company_id}/${n.anio}/${String(n.mes).padStart(2, "0")}/${n.trabajador}-${n.contrato}.pdf`;
       const { error } = await srv.storage.from(ALMACEN).upload(ruta, pdf, { contentType: "application/pdf", upsert: true });
       if (error) throw new FalloNuestro("El almacén de Sumied no ha guardado un PDF.");
@@ -84,7 +89,7 @@ async function leer(t: Turno, desde: number) {
     },
   };
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
-  return await vuelta(api, { empresa, indice: t.indice, hoy, queda: () => Date.now() - desde < TOPE_MS }, fuera);
+  return await vuelta(api, { empresa, indice: t.indice, hoy, queda: () => Date.now() - desde < TOPE_MS && gastado.bytes < TOPE_BYTES }, fuera);
 }
 
 Deno.serve(async (req) => {
@@ -99,14 +104,15 @@ Deno.serve(async (req) => {
     try {
       const desde = Date.now();
       const hechas: Record<string, unknown>[] = [];
+      const gastado = { bytes: 0 };
       motivos.clear();
-      // Una empresa detrás de otra mientras quede más de media vuelta: con muchas pequeñas, una por despertar tardaría horas.
-      while (!hechas.length || Date.now() - desde < TOPE_MS / 2) {
+      // Una empresa detrás de otra: con muchas pequeñas, una por despertar tardaría horas. La que se suelta no vuelve a salir hasta que pase su espera.
+      while (!hechas.length || (Date.now() - desde < OTRA_MS && gastado.bytes < TOPE_BYTES)) {
         const t = await rpc<Turno | null>("_lab_nominas_cegid_tomar", { p_ya: b.ya === true });
         if (!t) break;
         let fallo: string | null;
         let hecho: Record<string, unknown> = {};
-        try { const v = await leer(t, desde); hecho = { ...v }; fallo = v.fallo; } catch (x) { fallo = x instanceof FalloNuestro ? x.message : "No se ha podido leer."; }
+        try { const v = await leer(t, desde, gastado); hecho = { ...v }; fallo = v.fallo; } catch (x) { fallo = x instanceof FalloNuestro ? x.message : "No se ha podido leer."; }
         await rpc("_lab_nominas_cegid_soltar", { p_company: t.company_id, p_fallo: fallo });
         const dicho = { codigo: t.codigo, ...hecho, fallo };
         console.log(`conta-laboral-nominas · ${JSON.stringify(dicho)}`);

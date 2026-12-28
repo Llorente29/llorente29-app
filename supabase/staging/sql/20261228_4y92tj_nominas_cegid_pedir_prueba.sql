@@ -17,11 +17,11 @@ select to_regprocedure('public._lab_nominas_cegid_pedir(uuid, uuid)') is not nul
 \i supabase/vuelta-atras/20261228T1600_4y92tj_nominas_cegid_pedir.down.sql
 \endif
 create temp table antes on commit drop as select p.oid::regprocedure::text as f, md5(p.prosrc) as h from pg_proc p where p.pronamespace = 'public'::regnamespace
-  union all select 'columna ' || attname, '' from pg_attribute where attrelid = 'public.lab_nomina_cegid_empresa'::regclass and attnum > 0 and not attisdropped;
+  union all select 'columna ' || attname, '' from pg_attribute where attrelid in ('public.lab_nomina_cegid_empresa'::regclass, 'public.lab_nomina_cegid_mes'::regclass) and attnum > 0 and not attisdropped;
 \i supabase/migrations/20261228T1600_4y92tj_nominas_cegid_pedir.sql
 \i supabase/vuelta-atras/20261228T1600_4y92tj_nominas_cegid_pedir.down.sql
 create temp table despues on commit drop as select p.oid::regprocedure::text as f, md5(p.prosrc) as h from pg_proc p where p.pronamespace = 'public'::regnamespace
-  union all select 'columna ' || attname, '' from pg_attribute where attrelid = 'public.lab_nomina_cegid_empresa'::regclass and attnum > 0 and not attisdropped;
+  union all select 'columna ' || attname, '' from pg_attribute where attrelid in ('public.lab_nomina_cegid_empresa'::regclass, 'public.lab_nomina_cegid_mes'::regclass) and attnum > 0 and not attisdropped;
 do $$ begin
   if exists ((select * from antes except select * from despues) union all (select * from despues except select * from antes)) then raise exception 'LAB3h: la vuelta atrás no lo deja como estaba'; end if;
 end $$;
@@ -83,14 +83,39 @@ select public._lab_nominas_cegid_pedir(pg_temp.i('a0'), pg_temp.i('c1'));
 select pg_temp.igual('a la que se está leyendo no se le quita su intento', (select intentos::text from public.lab_nomina_cegid_empresa where company_id = pg_temp.i('c1')), '1');
 update public.lab_nomina_cegid_empresa set reservada_en = null, fallo = null, fallo_en = null, intentos = 0, indice_en = now(), pedida_en = now() - interval '1 minute' where account_id = pg_temp.i('a0');
 
--- Con meses por leer o PDF por pedir sigue en la cola; lo pedido hace más de doce horas ya no.
+-- Con meses por leer o PDF por pedir sigue en la cola; lo pedido hace más de tres días ya no.
 insert into public.lab_nomina_cegid_mes (company_id, anio, mes, account_id, en_cegid) values (pg_temp.i('c1'), 2026, 5, pg_temp.i('a0'), 1);
 insert into public.lab_nomina_cegid (account_id, company_id, anio, mes, trabajador, contrato, recibo, nif, pdf_en, pdf_intentos) values
   (pg_temp.i('a0'), pg_temp.i('c2'), 2026, 5, 1, 1, 1, '00000012N', null, 1), (pg_temp.i('a0'), pg_temp.i('c2'), 2026, 4, 1, 1, 1, '00000012N', now(), 1);
 select pg_temp.igual('quedan meses o PDF', pg_temp.cola(), '9001/false,9002/false');
+select pg_temp.igual('la que tiene meses va antes que la que solo espera un PDF', (select codigo from public._lab_nominas_cegid_cola(true) where account_id = pg_temp.i('a0') limit 1), '9001');
+update public.lab_nomina_cegid_empresa set indice_en = now() - interval '5 seconds' where company_id = pg_temp.i('c2');
+select pg_temp.igual('aunque se mirase después', (select codigo from public._lab_nominas_cegid_cola(true) where account_id = pg_temp.i('a0') limit 1), '9001');
 select pg_temp.igual('el estado', (public._lab_nominas_cegid_estado(pg_temp.i('a0')))::text,
   '{"con_pdf": 1, "nominas": 2, "sin_pdf": 1, "empresas": 2, "con_fallo": 0, "pendientes": 1, "sin_persona": 0, "pdf_por_pedir": 1}');
-update public.lab_nomina_cegid_empresa set pedida_en = now() - interval '13 hours', indice_en = now() - interval '14 hours' where account_id = pg_temp.i('a0');
+-- Lo que acaba de fallar espera, en la cola y en lo que falta.
+select public._lab_nominas_cegid_mes_fallo(pg_temp.i('c1'), 2026, 5, 'x');
+select public._lab_nominas_cegid_pdf(pg_temp.i('c2'), 2026, 5, 1, 1, null, null, 'x');
+select pg_temp.igual('recién fallado, no se repite', pg_temp.cola(), null);
+select pg_temp.igual('ni se vuelve a pedir su PDF', (public._lab_nominas_cegid_falta(pg_temp.i('c2')) -> 'pdf')::text, '[]');
+update public.lab_nomina_cegid_mes set intento_en = now() - interval '61 minutes' where account_id = pg_temp.i('a0');
+update public.lab_nomina_cegid set pdf_intento_en = now() - interval '121 minutes' where account_id = pg_temp.i('a0') and pdf_en is null;
+select pg_temp.igual('pasada su espera, sí', pg_temp.cola(), '9001/false,9002/false');
+update public.lab_nomina_cegid set pdf_intentos = 3 where account_id = pg_temp.i('a0') and pdf_en is null;
+select pg_temp.igual('a la tercera, siete días', pg_temp.cola(), '9001/false');
+update public.lab_nomina_cegid_empresa set fallo = 'x', fallo_en = now(), intentos = 1 where company_id = pg_temp.i('c1');
+select pg_temp.igual('la que falla no deja el botón esperando', (select (e ->> 'pendientes') || '/' || (e ->> 'con_fallo') from public._lab_nominas_cegid_estado(pg_temp.i('a0')) e), '0/1');
+
+-- Al llegar los días de una nómina ya guardada, su PDF se queda; si cambia un importe, no.
+update public.lab_nomina_cegid_mes set en_cegid = 1 where company_id = pg_temp.i('c2');
+insert into public.lab_nomina_cegid_mes (company_id, anio, mes, account_id, en_cegid) values (pg_temp.i('c2'), 2026, 4, pg_temp.i('a0'), 1);
+update public.lab_nomina_cegid set pdf_ruta = 'r/x.pdf', liquido = 100 where company_id = pg_temp.i('c2') and mes = 4;
+create function pg_temp.abril(liq numeric, d date) returns text language sql as $$
+  select public._lab_nominas_cegid_guardar(pg_temp.i('c2'), 2026, 4, jsonb_build_array(jsonb_build_object('trabajador', 1, 'contrato', 1, 'recibo', 1, 'liquidacion', false, 'nif', '00000012N', 'desde', d, 'hasta', '2026-04-30', 'liquido', liq))) ->> 'borrar' $$;
+select pg_temp.igual('llegan los días', pg_temp.abril(100, '2026-04-01'), '[]');
+select pg_temp.igual('se guardan, con su PDF', (select desde || ' ' || pdf_ruta from public.lab_nomina_cegid where company_id = pg_temp.i('c2') and mes = 4), '2026-04-01 r/x.pdf');
+select pg_temp.igual('si cambian unos días que ya se sabían, es otra', pg_temp.abril(100, '2026-04-02'), '["r/x.pdf"]');
+update public.lab_nomina_cegid_empresa set pedida_en = now() - interval '4 days', indice_en = now() - interval '5 days' where account_id = pg_temp.i('a0');
 select pg_temp.igual('lo pedido caduca', pg_temp.cola(), null);
 do $$ begin
   if has_function_privilege('authenticated', 'public._lab_nominas_cegid_pedir(uuid, uuid)', 'execute') or has_function_privilege('anon', 'public._lab_nominas_cegid_estado(uuid)', 'execute')
