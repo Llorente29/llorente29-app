@@ -1,0 +1,59 @@
+{
+ "_que": "EMC10 · las facturas del despacho, apuntadas solas en los libros de sus clientes sociedad · medido en SOLO LECTURA en producción el 28/12/2026 a las 22:30Z, ANTES de la tanda: no existen sus cinco funciones ni su cron. Solo añade; al aplicarse no escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
+ "medido": "2026-12-28T22:30Z",
+ "tanda": {
+  "supabase/migrations/20261229T0230_lfbg0u_emc10_del_despacho_en_sociedades.sql": "6050a1a991e8cdc59dab56c80923b77c"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company",
+   "public.company_account",
+   "public.company_account_link",
+   "public.company_tax_profile",
+   "public.conta_alta_sociedad",
+   "public.conta_eje_analitico",
+   "public.conta_emitida_a_cliente",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_erp10_traida_sola",
+   "public.conta_erp10_traida_sola_doc",
+   "public.customer_invoice",
+   "public.customer_invoice_suplido",
+   "public.fiscal_period_lock",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.party",
+   "public.party_role",
+   "public.supplier",
+   "public.supplier_invoice",
+   "public.supplier_invoice_auto",
+   "public.tax_rate",
+   "public.vat_reopening",
+   "public.withholding_rate"
+  ],
+  "funciones": [
+   "public._conta_303_estimacion(uuid)",
+   "public._conta_de_quien(uuid)",
+   "public._conta_emitida_espera_a_cegid(uuid,uuid)",
+   "public._conta_iva_no_deducible_auto(uuid)",
+   "public._conta_iva_trimestre_cerrado(uuid,date)",
+   "public._conta_nif_clave(text)",
+   "public._conta_numero_final(text)",
+   "public._conta_traida_libros_presentado(uuid,date,date)",
+   "public._journal_entry_proponer(uuid,jsonb,jsonb,jsonb,text,uuid)",
+   "public._journal_entry_validar(uuid,text)",
+   "public.conta_clave_numero(text)",
+   "public.conta_impuesto_periodo_fechas(integer,text)",
+   "public.conta_mes_cerrado(uuid,date)",
+   "public.conta_primer_dia_iva_abierto(uuid,date)",
+   "public.conta_recibida_repetida(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
