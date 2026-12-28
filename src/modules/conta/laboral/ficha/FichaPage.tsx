@@ -40,6 +40,7 @@ import { useSumiedConEmpresa } from '../EmpresaLaboral'
 import { fetchDocuments } from '@/services/documentsService'
 import type { DocumentFile } from '@/types/personal'
 import TiempoPestana from './tiempo/TiempoPestana'
+import HistorialPestana from './HistorialPestana'
 import { cambiarPermisoLaboral, guardarDatos, leerDatos, leerFicha, ponerIban, type Ficha } from './fichaService'
 import {
   conCodigo, euros, fecha, frasesMinimo, ibanBonito, jornada, mesesDePagas,
@@ -233,12 +234,15 @@ function FichaDe() {
       {pestana === 'persona' && <Persona ficha={ficha} datos={datos} listas={listas} guardar={guardar} docs={docs} irA={irA} alCambiar={recargar} setHecho={setHecho} />}
       {pestana === 'nominas' && (
         <div className="ficha-columna">
-          <Nominas ficha={ficha} />
-          <Irpf ficha={ficha} datos={datos} listas={listas} guardar={guardar} />
+          <HistorialPestana id={id} privado={ficha.privado} sinPermiso={SOLO_CON_PERMISO} />
+          <div className="ficha-dos">
+            <Irpf ficha={ficha} />
+            {datos?.condicion && <TarjetaDatos titulo="Límites del porcentaje" prueba="ficha-limites" campos={LIMITES} datos={datos} listas={listas} puede={!ficha.contrato?.baja} guardar={guardar} />}
+          </div>
           <div ref={setHuecoTitulo} className="s-persona-titulo-acciones" />
           <TiempoPestana ficha={ficha} hueco={huecoTitulo} />
           {datos?.condicion && <TarjetaHorario horario={datos.condicion.horario as never} puede={!ficha.contrato?.baja} guardar={guardar} />}
-          <Pendiente titulo="Bajas, permisos, anticipos y embargos" que="Todo lo que le pase, con sus fechas y su efecto en la nómina." cuando="las incidencias del mes" />
+          <LoQueLlega />
         </div>
       )}
       {pestana === 'notas' && <Notas id={id} puede={puedeNotas} />}
@@ -579,7 +583,7 @@ function AccesosContrato({ irA }: { irA: (p: Pestana) => void }) {
   const aqui = (texto: string, a: Pestana) => <li key={texto}><button type="button" className="s-persona-enlace" onClick={() => irA(a)}>{texto}</button></li>
   const luego = (texto: string, cuando: string) => <li key={texto}><span className="s-apoyo">{texto} · pendiente, llega con {cuando}</span></li>
   const grupos: [string, ReactNode[]][] = [
-    ['Este contrato', [aqui('Tipo de IRPF', 'nominas'), aqui('Su nómina', 'nominas'), luego('Coste del año', 'las nóminas de Cegid'), luego('Hoja del trabajador', 'los informes de Laboral')]],
+    ['Este contrato', [aqui('Tipo de IRPF', 'nominas'), aqui('Su nómina', 'nominas'), aqui('Coste del año', 'nominas'), luego('Hoja del trabajador', 'los informes de Laboral')]],
     ['Contrato y prórroga', [luego('Sacar el contrato', 'los documentos laborales'), luego('Comunicar el contrato', 'la comunicación al SEPE'), luego('Sacar la prórroga', 'los documentos laborales')]],
     ['Trámites', [luego('Seguridad Social', 'el envío a la Seguridad Social'), aqui('Sus documentos', 'persona')]],
   ]
@@ -638,26 +642,35 @@ function ComoCobra({ ficha, alCambiar, setHecho }: {
 
 // ─── Impuestos (IRPF) (pantalla 3) ──────────────────────────────────────────
 
-function Irpf({ ficha, datos, listas, guardar }: Editar & { ficha: Ficha }) {
+function Irpf({ ficha }: { ficha: Ficha }) {
   const i = ficha.irpf
   if (!ficha.privado || !i) return <Tarjeta titulo="Su IRPF"><p className="s-apoyo">{SOLO_CON_PERMISO}.</p></Tarjeta>
   return (
-    <div className="ficha-columna">
-        <Tarjeta titulo="Su IRPF">
-          <p className="s-persona-enorme" data-prueba="ficha-irpf">{i.pct != null ? porcentaje(i.pct) : <Falta />}
-            {i.nomina_cegid && <Chip tono="neutro">De su nómina de Cegid · {i.nomina_cegid.periodo}</Chip>}</p>
-          <p className="s-persona-frase">
-            {i.nomina_cegid?.retencion != null
-              ? <>En su última nómina de Cegid le retuvimos <strong>{euros(i.nomina_cegid.retencion)}</strong>{i.nomina_cegid.base_irpf != null ? <> sobre <strong>{euros(i.nomina_cegid.base_irpf)}</strong> que cuentan para el IRPF</> : null}.</>
-              : 'Es el tipo que puso Cegid en su última nómina.'}
-          </p>
-        </Tarjeta>
-        <Tarjeta titulo="Cómo se ha calculado, paso a paso">
-          <p className="s-apoyo"><Chip tono="neutro">Pendiente</Chip> Sumied lo calculará solo, con el mismo cálculo que el programa de Hacienda, cuando haga las nóminas. Hasta entonces, el tipo es el que puso Cegid y no se explica aquí.</p>
-        </Tarjeta>
-    {datos?.condicion && <TarjetaDatos titulo="Límites del porcentaje" prueba="ficha-limites" campos={LIMITES} datos={datos} listas={listas} puede={!ficha.contrato?.baja} guardar={guardar} />}
-    <Pendiente titulo="Certificado de retenciones" que="El de cada año, para su declaración." cuando="los modelos de Hacienda" />
-    </div>
+    <Tarjeta titulo="Su IRPF">
+      <p className="s-persona-enorme" data-prueba="ficha-irpf">{i.pct != null ? porcentaje(i.pct) : <Falta />}
+        {i.nomina_cegid && <Chip tono="neutro">De su nómina de Cegid · {i.nomina_cegid.periodo}</Chip>}</p>
+      <p className="s-persona-frase">
+        {i.nomina_cegid?.retencion != null
+          ? <>En su última nómina de Cegid le retuvimos <strong>{euros(i.nomina_cegid.retencion)}</strong>{i.nomina_cegid.base_irpf != null ? <> sobre <strong>{euros(i.nomina_cegid.base_irpf)}</strong> que cuentan para el IRPF</> : null}.</>
+          : 'Es el tipo que puso Cegid en su última nómina.'}
+      </p>
+    </Tarjeta>
+  )
+}
+
+/** Lo que esta pestaña aún no hace, en una sola tarjeta: qué es y con qué llega. */
+function LoQueLlega() {
+  const filas: [string, string][] = [
+    ['Cada nómina línea a línea: conceptos, bases, días y vacaciones', 'el detalle de las nóminas'],
+    ['Lo que paga la empresa, línea a línea', 'el coste por trabajador'],
+    ['Cómo se calcula su IRPF, paso a paso', 'el cálculo propio de Sumied'],
+    ['El certificado de retenciones de cada año', 'los modelos de Hacienda'],
+    ['Anticipos y embargos, con su efecto en la nómina', 'las incidencias del mes'],
+  ]
+  return (
+    <Tarjeta titulo="Lo que aún no sale aquí">
+      <ul className="ficha-lista-simple">{filas.map(([que, cuando]) => <li key={que}><span className="s-apoyo">{que} · pendiente, llega con {cuando}</span></li>)}</ul>
+    </Tarjeta>
   )
 }
 
@@ -683,29 +696,6 @@ function Foto({ ficha, guardar }: { ficha: Ficha; guardar: Guardar }) {
       </div>
       {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
     </Tarjeta></div>
-  )
-}
-
-// ─── Nóminas y coste ────────────────────────────────────────────────────────
-
-function Nominas({ ficha }: { ficha: Ficha }) {
-  const n = ficha.salario?.nomina_cegid
-  return (
-    <div className="ficha-columna">
-      <Tarjeta titulo="Su última nómina de Cegid">
-        {!ficha.privado ? <p className="ficha-vacio">{SOLO_CON_PERMISO}.</p> : !n ? <p className="ficha-vacio">No hay ninguna nómina suya traída de Cegid.</p> : (
-          <dl className="ficha-datos">
-            <div><dt>Mes</dt><dd>{n.periodo}</dd></div>
-            <div><dt>Bruto</dt><dd>{euros(n.bruto)}</dd></div>
-            <div><dt>Le llega al banco</dt><dd>{euros(n.liquido)}</dd></div>
-            <div><dt>IRPF retenido</dt><dd>{euros(n.retencion)}</dd></div>
-            <div><dt>Le cuesta a la empresa</dt><dd>{euros(n.coste)}</dd></div>
-          </dl>
-        )}
-      </Tarjeta>
-      <Pendiente titulo="La nómina de cada mes, línea a línea" que="Por mes y por contrato: conceptos, bases, Seguridad Social, IRPF, días y vacaciones." cuando="las nóminas de Cegid primero y el cálculo propio después" />
-      <Pendiente titulo="Lo que paga la empresa y el coste del año" que="Cada línea con su base y su porcentaje, y el total del año." cuando="el coste por trabajador" />
-    </div>
   )
 }
 

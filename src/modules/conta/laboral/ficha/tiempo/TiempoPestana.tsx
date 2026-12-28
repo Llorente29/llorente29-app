@@ -205,14 +205,14 @@ export default function TiempoPestana({ ficha, hueco }: { ficha: Ficha; hueco?: 
           </dl>
         </Tarjeta>
         <Tarjeta titulo="Sus registros de jornada">
-          <table className="s-tabla s-tiempo-registros" data-prueba="tiempo-registros">
+          <div className="ficha-rueda"><table className="s-tabla s-tiempo-registros" data-prueba="tiempo-registros">
             <thead><tr><th>Mes</th><th className="s-num">Horas</th><th>Firma</th></tr></thead>
             <tbody>
               {meses.map((m) => (
                 <tr key={m}><td>{mesConAnio(m)}</td><td className="s-num">{informe ? horasYMinutos(porMes[m]) || '0' : '…'}</td><td>{m === meses[0] ? <Chip tono="neutro">Mes en curso</Chip> : chipFirma(m)}</td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </Tarjeta>
       </div>
     </div>

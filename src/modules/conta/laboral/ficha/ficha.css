@@ -52,3 +52,17 @@
 .s-ficha .ficha-lista-simple { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
 .s-ficha .ficha-lista-simple .s-persona-enlace { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
 .s-ficha .ficha-subtitulo { margin: 0 0 var(--s-1); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); }
+
+/* ASP3c · Nóminas del año y, al lado, contratos y ausencias. */
+.s-ficha .ficha-historico { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--s-4); align-items: start; }
+.s-ficha .ficha-cifra { margin: 0 0 var(--s-3); color: var(--s-apoyo); }
+.s-ficha .ficha-cifra b { color: var(--s-tinta); font-size: var(--c360-t-l, 1.375rem); }
+.s-ficha .ficha-rueda { overflow-x: auto; max-width: 100%; }
+.s-ficha .ficha-nominas { width: 100%; white-space: nowrap; }
+.s-ficha .ficha-nominas th, .s-ficha .ficha-nominas td { padding-left: var(--s-2); padding-right: var(--s-2); }
+.s-ficha .ficha-ausencias { width: 100%; }
+.s-ficha .ficha-ausencias th, .s-ficha .ficha-ausencias td { padding-left: var(--s-1); padding-right: var(--s-1); }
+.s-ficha .ficha-ausencias small { display: block; color: var(--s-apoyo); }
+@media (max-width: 86rem) { .s-ficha .ficha-historico { grid-template-columns: minmax(0, 1fr); } }
+.s-ficha .s-tiempo-dos > * { min-width: 0; }
+@media (max-width: 40rem) { .s-ficha .s-tiempo-registros th, .s-ficha .s-tiempo-registros td { padding-left: var(--s-1); padding-right: var(--s-1); } }
