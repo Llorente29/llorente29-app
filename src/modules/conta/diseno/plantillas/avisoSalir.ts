@@ -1,17 +1,19 @@
 // src/modules/conta/diseno/plantillas/avisoSalir.ts
 //
 // Salir con cambios sin guardar AVISA (encargo «Ficha de la recibida
-// completa», punto 2). Tres puertas, porque son tres salidas distintas:
+// completa», punto 2). Cuatro puertas, porque son cuatro salidas distintas:
 //
 //   1. Cerrar o recargar la pestaña: el aviso del navegador (beforeunload).
 //      El texto lo pone el navegador; no se puede cambiar.
-//   2. Un enlace de la app (el menú, las migas, la cinta…): se intercepta el
+//   2. «Atrás» y «Adelante» del navegador: se deshace el paso, se pregunta y, si
+//      se sale, se vuelve a dar.
+//   3. Un enlace de la app (el menú, las migas, la cinta…): se intercepta el
 //      clic en fase de CAPTURA, antes de que react-router lo procese, y sale
 //      «¿Salir sin guardar?». NO se usa useBlocker: la app monta
 //      <BrowserRouter> y no un data router, y ahí useBlocker LANZA (el mismo
 //      cuidado que kitchen/pages/PriceGridPage.tsx). Lo que navega con un
-//      botón y navigate() en vez de un enlace no pasa por aquí: para eso, la 3.
-//   3. Lo que la ficha hace por su cuenta (‹ › a otra factura, Esc, «Volver»):
+//      botón y navigate() en vez de un enlace no pasa por aquí: para eso, la 4.
+//   4. Lo que la ficha hace por su cuenta (‹ › a otra factura, Esc, «Volver»):
 //      la ficha llama a `pedirSalir(accion)`. Sin cambios, la acción va
 //      directa; con cambios, sale el aviso y la acción espera a que se elija.
 //
@@ -19,12 +21,13 @@
 // llegar a los manejadores de la ficha. Devuelve también `aviso`, el diálogo
 // ya montado, que la ficha pinta donde quiera. <AvisoSalir> (en
 // CambiosSinGuardar.tsx) es el mismo hook envuelto en un componente, para la
-// ficha que solo quiere las puertas 1 y 2 (o que prefiere un ref).
+// ficha que solo quiere las puertas 1, 2 y 3 (o que prefiere un ref).
 //
 // Y lo que el menú hace con un botón (irse.ts), con la misma pregunta.
 
 import { createElement, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { preguntarAlMoverse } from './atras'
 import { DialogoSalir } from './DialogoSalir'
 import { preguntarAlIrse } from './irse'
 import type { CambioCampo, ResultadoGuardar } from './cambios'
@@ -85,6 +88,13 @@ export function useAvisoSalir({ hay, cambios, donde, onGuardar, onDescartar }: O
       document.removeEventListener('click', alClic, true)
     }
   }, [hay, navigate])
+
+  // «Atrás» y «Adelante» del navegador (atras.ts). Se apunta otra vez si la ficha cambia de dirección.
+  const lugar = useLocation()
+  useEffect(() => {
+    if (!hay) return
+    return preguntarAlMoverse((accion) => { setFallo(null); setPendiente({ accion }) })
+  }, [hay, lugar])
 
   // Lo que el menú hace con un botón pasa por la misma pregunta (irse.ts).
   useEffect(() => {

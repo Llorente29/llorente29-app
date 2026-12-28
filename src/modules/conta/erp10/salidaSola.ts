@@ -109,3 +109,9 @@ export function listaDeHoy(xs: readonly SalidoHoy[]): FilaHoy[] {
   }))
 }
 
+
+/** Lo validado que lleva más de una hora sin salir; null si no hay nada o si la empresa espera a mandar su primera salida (K08). */
+export function fraseAtascados({ sinSalir, primeraHecha }: { sinSalir: number; primeraHecha: boolean }): string | null {
+  if (sinSalir <= 0 || !primeraHecha) return null
+  return `${sinSalir === 1 ? '1 asiento lleva' : `${sinSalir} asientos llevan`} más de una hora sin salir a ERP10.`
+}

@@ -121,7 +121,8 @@ export function MarcoAjustes({ entrada, children, titulo }: { entrada: string | 
   const actual = entrada ?? (movil ? null : 'empresa')
   const cabecera = definicion ? (!movil && <Cabecera antetitulo="Definiciones" titulo={titulo ?? TITULO_DEFINICION[entrada ?? '']} />) : (!movil || entrada === null) && (
     <>
-      <Cabecera antetitulo={CON_MARCA ? MARCA.nombre : 'Folvy Conta'} titulo="Ajustes" derecha={d && !movil ? <EtiquetaListo d={d} hoy={hoy} /> : undefined} />
+      {/* Verifactu, en el ordenador, lleva su propio título: se abre desde Facturas, no desde Ajustes. */}
+      {(entrada !== 'verifactu' || !activa) && <Cabecera antetitulo={CON_MARCA ? MARCA.nombre : 'Folvy Conta'} titulo="Ajustes" derecha={d && !movil ? <EtiquetaListo d={d} hoy={hoy} /> : undefined} />}
       {aMedias && <AvisoAltaAMedias e={aMedias} />}
     </>
   )

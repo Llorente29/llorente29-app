@@ -350,6 +350,7 @@
    se ahorra es para las líneas del asiento, que se tienen que ver sin bajar ─────────────────────────────────────────── */
 @media (max-height: 800px) {
   :root[data-piel='nueva'] .kr.kf-recibida { --krp-r1: 17px; --krp-r2: 59px; --krp-r3: 101px; --krp-iva: 153px; --krp-iva-paso: 29px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-nuevo-proveedor { top: calc(var(--krp-r2) - 20px); }
   :root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo {
     --krp-contra: calc(203px + var(--krp-x)); --krp-pago: calc(253px + var(--krp-x) + var(--krp-y));
     --krp-obs: calc(291px + var(--krp-x) + var(--krp-y)); --krp-abajo: calc(321px + var(--krp-x) + var(--krp-y));

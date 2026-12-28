@@ -27,14 +27,22 @@
 .kl-cabecera { flex-shrink: 0; display: flex; align-items: center; gap: 12px; padding: 7px 14px 7px 14px; }
 .kl-cabecera-botones { margin-left: auto; display: flex; gap: 8px; }
 
-.kl-cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.46fr) minmax(0, 1fr); }
+.kl-cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
 .kl-izquierda { min-height: 0; display: flex; flex-direction: column; padding: 0 16px 0 14px; }
 
+/* Con poco ancho (una tableta), el documento va debajo del listado y los datos del informe pasan de línea: ninguna cifra se corta. */
+.kl-listado { container: listado / inline-size; }
+.kl-titulo { margin: 0; font-size: 16px; font-weight: 700; }
+@container listado (max-width: 900px) {
+  .kl-listado:not([data-ancho]) .kl-cuerpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1.7fr) minmax(0, 1fr); }
+}
+
 /* ── Los datos del informe ──────────────────────────────────────────── */
-.kl-datos { flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 4px 0 8px; }
+.kl-datos { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 0 8px; }
 .kl-datos select, .kl-datos input {
   height: 26px; padding: 0 8px; border: 1px solid var(--kf-casilla-borde); border-radius: 4px; background: var(--k-blanco); color: var(--k-tinta); font: inherit;
 }
+.kl-rango { display: inline-flex; align-items: center; gap: 8px; }
 .kl-datos input { width: 108px; }
 .kl-datos input.kl-cuenta { width: 88px; }
 .kl-datos input[aria-invalid='true'] { border-color: var(--kf-ambar-borde); }
@@ -155,7 +163,7 @@
 .kl-tabla tr[data-clase='resumen'][data-nivel='1'] { background: transparent; font-weight: 600; }
 
 /* E4 · Las cinco salidas de ERP10 (Pantalla, Imprimir, PDF, XLS, Correo): arriba a la izquierda de cada ventana de Listados. */
-.kl-salidas-ventana { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 4px 8px 2px; background: #fff; }
+.kl-salidas-ventana { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 4px 8px 2px; }
 .kl-salidas { flex-shrink: 0; display: flex; align-items: center; gap: 2px; }
 .kl-listado > .kl-salidas { padding: 4px 6px 0; }
 .kl-salida { display: inline-grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 3px; background: none; color: #0f3d2e; cursor: pointer; }
