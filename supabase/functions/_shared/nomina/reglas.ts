@@ -142,11 +142,19 @@ const NOMBRES: Record<string, string> = {
   exento_dieta: 'el límite exento de las dietas', exento_kilometro: 'el límite exento por kilómetro', exento_comida: 'el límite exento de la comida',
   exento_seguro_medico: 'el límite exento del seguro médico', exento_indemnizacion: 'el límite exento de las indemnizaciones', retencion_atrasos: 'la retención de los atrasos de años anteriores',
   salario_minimo_mes: 'el salario mínimo', salario_minimo_dia: 'el salario mínimo por día', salario_minimo_anio: 'el salario mínimo del año',
+  irpf_escala_hasta: 'el tramo de la escala de retención', irpf_escala_tipo: 'el tipo de la escala de retención', irpf_sin_retencion: 'el límite para no llevar retención',
+  irpf_gastos: 'los otros gastos de la retención', irpf_trabajo_hasta: 'el límite de la reducción por trabajo', irpf_trabajo_cuantia: 'la reducción por trabajo',
+  irpf_trabajo_baja: 'lo que baja la reducción por trabajo', irpf_reduccion: 'la reducción de la retención', irpf_minimo: 'el mínimo personal y familiar',
+  irpf_salario_minimo_hasta: 'el límite de la rebaja cerca del salario mínimo', irpf_salario_minimo_entera: 'el límite de la rebaja entera cerca del salario mínimo',
+  irpf_salario_minimo_cuantia: 'la rebaja cerca del salario mínimo', irpf_salario_minimo_baja: 'lo que baja la rebaja cerca del salario mínimo',
+  irpf_techo_hasta: 'el límite del techo de la retención', irpf_techo_tipo: 'el techo de la retención', irpf_vivienda_hasta: 'el límite de la rebaja por vivienda',
+  irpf_vivienda_tipo: 'la rebaja por vivienda', irpf_tipo_minimo: 'el tipo mínimo de retención', irpf_tipo_maximo: 'el tipo máximo de retención', irpf_territorio: 'la rebaja de Ceuta, Melilla y La Palma',
 }
 const DETALLES: Record<string, (v: string) => string> = {
   grupo: (v) => `grupo ${v}`, contrato: (v) => `contrato ${v}`, cnae_version: (v) => `CNAE-${v}`, cnae: (v) => `actividad ${v}`, ocupacion: (v) => `ocupación ${v}`, trabajo: (v) => `trabajo ${v}`,
   tramo: (v) => `tramo ${v}`, paga: (v) => `parte ${v === 'empresa' ? 'de la empresa' : 'del trabajador'}`, tipo: (v) => (v === 'fuerza_mayor' ? 'fuerza mayor' : 'las demás'),
   contingencia: (v) => v.replaceAll('_', ' '),
+  situacion: (v) => `situación ${v}`, hijos: (v) => (v === '1' ? '1 hijo' : `${v} hijos`), de: (v) => v.replaceAll('_', ' '), por: (v) => v.replaceAll('_', ' '), donde: (v) => (v === 'la_palma' ? 'La Palma' : 'Ceuta y Melilla'),
 }
 
 /** «Falta la base mínima (grupo 4) del 31/01/2028.» Para enseñarlo tal cual. */
