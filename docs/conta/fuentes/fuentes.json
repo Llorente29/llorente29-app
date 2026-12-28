@@ -551,6 +551,13 @@
       "tipo": "pdf",
       "url": "https://sede.agenciatributaria.gob.es/static_files/common/internet/dep/aplicaciones/modelos/rw/retenciones2026.pdf",
       "debeContener": "etenc"
+    },
+    {
+      "clave": "rdl-38-2026",
+      "nombre": "Real Decreto-ley 38/2026, la rebaja de la retención cerca del salario mínimo en 2027 (NOM3)",
+      "tipo": "boe",
+      "id": "BOE-A-2026-24120",
+      "debeContener": "1.033,58"
     }
   ]
 }
