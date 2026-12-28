@@ -1,9 +1,12 @@
-# QBO · la retención de las nóminas de octubre a diciembre, a su cuenta, y el 111 y el 190 que la leen. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · las 5 compras de octubre repetidas, fuera de Sumied, y sus 3 pagos bien puestos. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
 #
-#   0200  FUNCIONES: el diario de retenciones pone las nóminas de tipo «trabajo» en [02] y [03] del 111 (no en profesionales), y el 190 no repite el sueldo. Con vuelta atrás.
-#   0210  DATOS de QBO: un asiento del 31/12 por 6.655,02, de la 47500000 a la 47510015. AUTORIZO con su nombre. Para si algo no está como se midió el 28/12.
-#         Encargo de Julio del 28/12. Sale después solo a ERP10.
-# Nada en el camino del pedido. La vuelta atrás de la 0210 anula el asiento con su contraasiento, y solo mientras no haya subido a ERP10.
-cuenta: scripts/conta/produccion/cuentas/qbo-retencion-nominas-o8phjc.sql
-supabase/migrations/20261229T0200_o8phjc_111_nominas_en_su_casilla.sql
-supabase/migrations/20261229T0210_o8phjc_qbo_retencion_nominas.sql
+#   0300  DATOS de QBO: quita los 8 asientos que Julio ya borró en ERP10 (5 compras y 3 pagos), con conta_erp10_cambio_igualar y su copia; apunta otra vez los 3 pagos, con
+#         fecha 01/11, a la factura que se queda, y las 3 quedan pagadas. AUTORIZO con su nombre. Para si algo no está como se midió el 28/12 o si cambia cualquier otra cuenta.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-repetidas-o8phjc.sql
+supabase/migrations/20261229T0300_o8phjc_qbo_repetidas_octubre.sql
+sin-vuelta-atras: supabase/migrations/20261229T0300_o8phjc_qbo_repetidas_octubre.sql · motivo: los 3 pagos nuevos están en ERP10 a los minutos y las compras ya no existen allí. Las copias guardan cómo estaban.
+esperado: qbo-repetidas-o8phjc · asientos que ERP10 ya no tiene, de 8 = 0
+esperado: qbo-repetidas-o8phjc · facturas que se quedan, sin pagar, de 3 = 0
+esperado: qbo-repetidas-o8phjc · movimientos cuyo documento dice que está dos veces, de 3 = 0
+esperado: qbo-repetidas-o8phjc · lo traído de ERP10 hasta el 30/09/2026 · cuántos · debe = como antes
