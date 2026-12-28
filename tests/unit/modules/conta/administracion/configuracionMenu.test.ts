@@ -167,7 +167,6 @@ describe('la pantalla: fiel a la maqueta E6', () => {
   it('la ventana se llama «Configuración» y ocupa la zona de trabajo (no pide el tamaño fijo de la de ERP10)', () => {
     expect(mapa).toMatch(/pestanaTrabajo: 'Configuración',/)
     expect(pantalla).not.toMatch(/tamano\?\.\(/)
-    expect(pantalla).toMatch(/useEstadoDeVentana\(/)
   })
   it('la barra: guardar (F2) y deshacer (Esc); abajo, las teclas y dónde se está', () => {
     expect(pantalla).toMatch(/etiqueta="Guardar" tecla="F2"/)

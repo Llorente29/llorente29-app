@@ -23,7 +23,6 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { usePestana, useSeVe } from '@/modules/conta/diseno/plantillas'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { leerDatosBancos, subirTicket, type BancoVista } from '@/modules/conta/services/bancosPantallas'
 import { bancoInicial, mesInicial } from '@/modules/conta/bancos/navegacion'
@@ -67,8 +66,6 @@ export default function PantallaTesoreria() {
   const quien = cuentaConta.userName ?? null
   const { activa } = useEmpresas()
   const companyId = activa?.id ?? ''
-  const pestana = usePestana()
-  const seVe = useSeVe()
   const [query, setQuery] = useSearchParams()
   const hoy = hoyEnMadrid()
   const [vuelta, setVuelta] = useState(0)
@@ -241,7 +238,7 @@ export default function PantallaTesoreria() {
   const elegirEjercicio = (x: string) => { const p = new URLSearchParams(query); p.set('ejercicio', x); if (banco) p.set('banco', banco.id); setQuery(p, { replace: true }); abierto.current = ''; setAviso(null); setNuevo(false) }
   useEffect(() => {
     const f = (e: globalThis.KeyboardEvent) => {
-      if (!seVe() || e.defaultPrevented) return
+      if (e.defaultPrevented) return
       const en = (e.target as HTMLElement | null)?.closest('input, textarea, select')
       // Re Pág y Av Pág: el ejercicio de antes y el de después (fuera de una casilla).
       if ((e.key === 'PageUp' || e.key === 'PageDown') && !e.ctrlKey && !e.altKey && !e.metaKey && anio && !en) {
@@ -250,9 +247,6 @@ export default function PantallaTesoreria() {
         if (i >= 0 && i < ejercicios.length) elegirEjercicio(ejercicios[i])
         return
       }
-      if (e.key !== 'Escape') return
-      if ((e.target as HTMLElement | null)?.closest('[role="dialog"]')) return
-      if (pestana?.cerrar) { e.preventDefault(); pestana.cerrar() }
     }
     window.addEventListener('keydown', f)
     return () => window.removeEventListener('keydown', f)
@@ -421,7 +415,7 @@ export default function PantallaTesoreria() {
 
   return (
     <div className="ts" data-prueba="tesoreria-nucleo" aria-busy={cargando || undefined}>
-      <Ventana id="ts" titulo="Introducción de asientos por tesorería" pestanas={['Movimientos']} alCerrar={pestana?.cerrar}>
+      <Ventana id="ts" titulo="Introducción de asientos por tesorería" pestanas={['Movimientos']}>
         {m && (
           <EnLaBarra hueco="accion" soloEnBarra>
             <Boton tipo="primario" tecla="Ctrl ↵" disabled={!escribe || ocupado} onClick={contabilizarLinea} data-prueba="contabilizar-tesoreria">{asientoSel ? 'Guardar el cambio' : 'Contabilizar'}</Boton>

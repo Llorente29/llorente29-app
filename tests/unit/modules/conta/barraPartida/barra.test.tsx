@@ -1,7 +1,6 @@
 // tests/unit/modules/conta/barraPartida/barra.test.tsx
 //
-// 26/12 · La barra partida: dónde se parte, qué lleva cada lado, que «Descartar» no está con la acción principal, y que
-// sin ella (el aspecto anterior) la barra de la ventana queda como estaba.
+// 26/12 · La barra partida: dónde se parte, qué lleva cada lado, que «Descartar» no está con la acción principal.
 
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -11,15 +10,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { dondeSeParte } from '@/modules/conta/nucleo/piezas/logica'
 import { Ventana } from '@/modules/conta/nucleo/piezas/Ventana'
 import { BarraDocumento, EnLaBarra } from '@/modules/conta/piel/barraPartida/BarraPartida'
-import { PestanaContexto, type PestanaDeTrabajo } from '@/modules/conta/diseno/plantillas/pestana'
-import { _reiniciarParaPruebas } from '@/modules/conta/piel/useAspecto'
 
 const nada = () => {}
-const pestana: PestanaDeTrabajo = { id: 'p', activa: true, ponerNombre: nada, ponerCambios: nada, esDeEstaPestana: () => true }
-const ventana = (aspecto: 'hoy' | 'nuevo') => {
-  _reiniciarParaPruebas(aspecto)
-  return renderToStaticMarkup(<MemoryRouter><PestanaContexto.Provider value={pestana}><Ventana id="x" titulo="Prueba" pestanas={[]} alCerrar={nada}><p>dentro</p></Ventana></PestanaContexto.Provider></MemoryRouter>)
-}
+const ventana = () => renderToStaticMarkup(<MemoryRouter><Ventana id="x" titulo="Prueba" pestanas={[]} alCerrar={nada}><p>dentro</p></Ventana></MemoryRouter>)
 
 describe('dónde se parte la barra', () => {
   const barra = { izquierda: 0, derecha: 1366 }
@@ -33,13 +26,12 @@ describe('dónde se parte la barra', () => {
 })
 
 describe('la ventana', () => {
-  it('con la piel nueva, la barra tiene sus huecos', () => {
-    const h = ventana('nuevo')
+  it('la barra tiene sus huecos', () => {
+    const h = ventana()
     expect(h).toContain('pl-bp')
     expect(h).toContain('pl-bp-accion')
     expect(h).toContain('pl-bp-der')
   })
-  it('con el aspecto anterior, la barra de siempre', () => expect(ventana('hoy')).not.toContain('pl-bp'))
 })
 
 describe('lo del documento', () => {

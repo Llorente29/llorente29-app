@@ -13,7 +13,6 @@ import { entradasDelMenu, estaAbierta, type ColorCrm, type GrupoMenu, type Icono
 import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
 import { useMenuFijo } from '@/modules/conta/crm/piel/menuFijo'
 import { aDondeVolver, leerPantallaDeSumied } from '@/modules/conta/crm/piel/volver'
-import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import type { Hacer } from '@/modules/conta/crm/buscar/modelo'
@@ -60,14 +59,11 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
   const [forma, cambiarForma] = useForma()
   const volver = aDondeVolver(leerPantallaDeSumied(), rutaConta(CONTA.rutas.inicio))
   const nombrePantalla = entradas.find((e) => e.id === actual)?.etiqueta
-  // Una pestaña vieja del CRM que quede en las ventanas de Sumied se pinta escondida: esa no toca el título.
-  const enVentana = usePestana() !== null
   useEffect(() => {
-    if (enVentana) return
     const antes = document.title
     document.title = nombrePantalla ? `${nombrePantalla} · ${MARCA_CRM.nombre} · Sumied` : `${MARCA_CRM.nombre} · Sumied`
     return () => { document.title = antes }
-  }, [nombrePantalla, enVentana])
+  }, [nombrePantalla])
   // CRM14 · Ctrl K (⌘K en Mac) abre el buscador desde cualquier pantalla del CRM, también escribiendo en un campo.
   const { accountId: cuenta, userId } = useCuentaConta()
   // Ficha v4 · El menú va plegado en un carril de 56 px y se despliega por encima al pasar el ratón; «Dejar el menú
@@ -78,7 +74,6 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
   const [abierto, setAbierto] = useState<{ ficha: string } | { persona: string } | null>(null)
   const equipoQ = useEquipo(buscando || abierto ? cuenta : null)
   useEffect(() => {
-    if (enVentana) return
     const tecla = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscando((v) => !v) }
     }
@@ -87,7 +82,7 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
     window.addEventListener('keydown', tecla)
     window.addEventListener(EVENTO_BUSCAR, abrir)
     return () => { window.removeEventListener('keydown', tecla); window.removeEventListener(EVENTO_BUSCAR, abrir) }
-  }, [enVentana])
+  }, [])
   const hacer = (h: Hacer) => {
     setBuscando(false)
     if ('ruta' in h) navegar(h.ruta)

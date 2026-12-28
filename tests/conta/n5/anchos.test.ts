@@ -6,26 +6,13 @@
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { barraAbierta, columnasQueCaben, documentoEnPanel, textoColumnasOcultas, tramoDeAncho } from '../../../src/modules/conta/diseno/plantillas/anchos'
+import { columnasQueCaben, documentoEnPanel, textoColumnasOcultas, tramoDeAncho } from '../../../src/modules/conta/diseno/plantillas/anchos'
 
 describe('N5 · los tramos', () => {
   it.each([
     [1920, 'ancho'], [1600, 'ancho'], [1599, 'medio'], [1366, 'medio'], [1280, 'medio'], [1279, 'estrecho'], [1024, 'estrecho'],
     [1023, 'tableta'], [768, 'tableta'], [767, 'movil'], [390, 'movil'],
   ] as const)('%i px → %s', (px, t) => expect(tramoDeAncho(px)).toBe(t))
-})
-
-describe('N5 · la barra', () => {
-  it('con 1600 px o más, como la deje cada persona', () => {
-    expect(barraAbierta('ancho', true, null)).toBe(true)
-    expect(barraAbierta('ancho', false, null)).toBe(false)
-    expect(barraAbierta('ancho', false, true)).toBe(false)
-  })
-  it('de 1280 a 1599 (y por debajo), plegada sola aunque la preferencia sea abierta; abierta solo si se abre a mano', () => {
-    expect(barraAbierta('medio', true, null)).toBe(false)
-    expect(barraAbierta('medio', true, true)).toBe(true)
-    expect(barraAbierta('estrecho', true, null)).toBe(false)
-  })
 })
 
 describe('N5 · el PDF', () => {

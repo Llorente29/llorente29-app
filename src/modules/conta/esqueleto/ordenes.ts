@@ -206,20 +206,6 @@ export function cintaDe(producto: IdProducto, pestana: string | null, ctx: Conte
     .filter((g) => g.ordenes.length > 0 || !!g.dePantalla)
 }
 
-export interface Favorito { id: string; orden: Orden | null; disponible: boolean }
-
-/**
- * Los favoritos guardados, en su orden. Uno que ya no existe en el catálogo o
- * que en esta empresa no se puede usar NO se esconde (regla 7): sale, y dice
- * por qué no se puede abrir. Quitarlo es cosa de la persona.
- */
-export function favoritosDe(ids: readonly string[], ctx: Contexto): Favorito[] {
-  return ids.map((id) => {
-    const orden = ordenPorId(id)
-    return { id, orden, disponible: !!orden && ordenDisponible(orden, ctx) }
-  })
-}
-
 /** Fijar o quitar un favorito; sin repetidos y sin perder el orden de los demás. */
 export function alternarFavorito(ids: readonly string[], id: string): string[] {
   return ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]

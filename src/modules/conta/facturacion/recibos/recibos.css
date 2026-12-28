@@ -16,7 +16,6 @@ section.e9:focus-visible{outline:0 !important}
 .e9 .wt .ico{width:18px;height:18px;border-radius:4px;background:#fff;color:var(--azul);font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center}
 .e9 .wt h1{font-size:13px;font-weight:600;letter-spacing:-.01em;margin:0}
 .e9 .wt .chip{font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
-.e9 .wt .wbtns{margin-left:auto;display:flex}
 /* Con la cinta (21/12), el título de las demás pantallas en vez de la barra de ventana de ERP10. */
 :root[data-cinta='si'] .e9 .wt{height:auto;padding:12px 12px 10px;background:none;color:var(--tinta)}
 :root[data-cinta='si'] .e9 .wt .ico{display:none}

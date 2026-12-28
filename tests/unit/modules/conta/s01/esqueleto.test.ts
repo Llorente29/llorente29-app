@@ -17,7 +17,7 @@ import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
 import {
   INTERRUPTORES, PRODUCTOS, dondeEsta, pestanasVisibles, productosVisibles, relativa, type Contexto,
 } from '@/modules/conta/esqueleto/productos'
-import { CINTAS, ORDENES, alternarFavorito, cintaDe, conConsulta, esLaActual, favoritosDe, ordenPorId } from '@/modules/conta/esqueleto/ordenes'
+import { CINTAS, ORDENES, alternarFavorito, cintaDe, conConsulta, esLaActual, ordenPorId } from '@/modules/conta/esqueleto/ordenes'
 import { DE_SERIE, aFila, claveDelNavegador, deFila, deNavegador } from '@/modules/conta/esqueleto/preferencias'
 import { logoDe } from '@/modules/conta/cuenta/contratoCuenta'
 import { MARCA } from '@/marca/marca'
@@ -383,15 +383,6 @@ describe('Favoritos', () => {
   it('fijar y quitar, sin repetidos y sin perder el orden', () => {
     expect(alternarFavorito(['a', 'b'], 'c')).toEqual(['a', 'b', 'c'])
     expect(alternarFavorito(['a', 'b', 'c'], 'b')).toEqual(['a', 'c'])
-  })
-  it('regla 7: lo que en esta empresa no se puede abrir sale, y lo dice; lo que ya no existe, también', () => {
-    const f = favoritosDe(['ir.compras.liquidaciones', 'asiento.expedida', 'algo.viejo'], NADA)
-    expect(f.map((x) => [x.id, x.orden?.etiqueta ?? null, x.disponible])).toEqual([
-      ['ir.compras.liquidaciones', 'Compras y gastos › Repartidores', false],
-      ['asiento.expedida', 'Nueva factura', true],
-      ['algo.viejo', null, false],
-    ])
-    expect(favoritosDe(['ir.compras.liquidaciones'], HOSTELERIA)[0].disponible).toBe(true)
   })
 })
 

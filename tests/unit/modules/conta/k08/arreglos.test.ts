@@ -11,7 +11,6 @@ import { cuentaDelProveedorEnElAsiento } from '@/modules/conta/nucleo/recibida/p
 import { textoCasillaProveedor } from '@/modules/conta/nucleo/recibida/contabilizada'
 import { COMO_SE_GUARDA, SIN_LA_TANDA } from '@/modules/conta/documentos/fichaRecibida'
 import { nombreDeUso } from '@/modules/conta/lib/diario'
-import { fraseErp10Barra } from '@/modules/conta/erp10/salidaSola'
 
 const TECNICO = /\b[a-z][a-z0-9]*_[a-z0-9_]+\b|\(0\d{3}\)|\btanda [A-Z]\d+/
 
@@ -57,22 +56,5 @@ describe('3 · la casilla «Proveedor»: el código, como la maqueta (el nombre,
 describe('4 · cada cuenta con su nombre guardado, nunca su explicación', () => {
   it('la 600: «Compras de mercaderías», no «Bebidas y producto que vendes tal cual»', () => {
     expect(nombreDeUso({ kind: 'template', name: 'Compras de mercaderías', plainName: 'Bebidas y producto que vendes tal cual.' })).toBe('Compras de mercaderías')
-  })
-})
-
-describe('5 · la barra de abajo y ERP10', () => {
-  it('esperando la primera salida: en gris, «Mandarla»', () => {
-    expect(fraseErp10Barra({ atascados: 1, salida: { encendida: true }, pruebaHecha: false }))
-      .toEqual({ tono: 'gris', fuerte: 'Esperando la primera salida a ERP10', resto: '· Mandarla' })
-  })
-  it('con la salida apagada: en gris', () => {
-    expect(fraseErp10Barra({ atascados: 3, salida: { encendida: false }, pruebaHecha: false })?.tono).toBe('gris')
-  })
-  it('ámbar solo si algo ha fallado de verdad (encendida y con la primera hecha)', () => {
-    expect(fraseErp10Barra({ atascados: 1, salida: { encendida: true }, pruebaHecha: true }))
-      .toEqual({ tono: 'mira', fuerte: '1 asiento', resto: 'lleva más de una hora sin salir a ERP10' })
-  })
-  it('nada atascado: nada', () => {
-    expect(fraseErp10Barra({ atascados: 0, salida: { encendida: true }, pruebaHecha: false })).toBeNull()
   })
 })

@@ -15,7 +15,6 @@
   min-height: auto; background-attachment: scroll; border-radius: var(--cx-radio-tarjeta);
   padding: 18px 18px 104px; display: flex; flex-direction: column; gap: 14px;
 }
-.cx-incrustado .cx-pregunta { left: 50%; width: min(620px, calc(100vw - 48px)); }
 
 /* ── Cabecera de la ficha ─────────────────────────────────────────── */
 .cxp-cabecera { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; }

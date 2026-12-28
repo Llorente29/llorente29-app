@@ -16,10 +16,8 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import '@/modules/conta/estilosDePantallas'
 import '@/modules/conta/estilo'
 import { MarcoMenu } from '@/modules/conta/menu/MarcoMenu'
-import { registrarRutasDelNucleo } from '@/modules/conta/nucleo/rutas'
 import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
 import EmitidaSegun, { EmitidasPorRevisar, LlevarAlAsiento, NuevaSegun } from '@/modules/conta/nucleo/emitida/EmitidaSegun'
-import { EnPielNueva } from '@/modules/conta/piel/EnPielNueva'
 import { ComoEnElNucleo } from '@/modules/conta/cinta360/NucleoEnCinta'
 import NovedadesPage from '@/shell/version/NovedadesPage'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
@@ -346,7 +344,7 @@ export const contaModule: ModuleDefinition = {
     // S02 · PR 2: Facturación › Facturas emitidas, y una nueva (la hoja del asiento, tipo expedida).
     // V01 · Ventas › Facturas: la lista, una nueva y la ficha. Lo de antes (Facturación › Facturas emitidas) lleva aquí.
     // D2 · En una pestaña del núcleo y con el aspecto nuevo, la lista de expedidas de la piel (la v0); si no, la de hoy, tal cual.
-    { path: CONTA.rutas.facturasVenta, element: enMarco(<EnPielNueva hoy={<FacturasPage />} nueva={<ListaExpedidas />} />, '¿Cuánto he facturado este mes?') },
+    { path: CONTA.rutas.facturasVenta, element: enMarco(<SegunMovil movil={<FacturasPage />}><ListaExpedidas /></SegunMovil>, '¿Cuánto he facturado este mes?') },
     { path: CONTA.rutas.nuevaFacturaVenta, element: enMarco(<NuevaSegun hoy={<FacturaVentaPage />} />, '¿Qué IVA lleva esta factura?') },
     // K05 · Dentro del núcleo, la emitida de Facturación con su asiento sale en la ficha nueva («hecha sola»); la borrador y la
     // rectificativa, y fuera del núcleo todas, con la de hoy (EmitidaSegun).
@@ -472,6 +470,3 @@ export const contaModule: ModuleDefinition = {
     items: [{ id: 'conta_ajustes', label: 'Ajustes', icon: Calculator, path: CONTA.rutas.empresa, requiredRole: 'admin' }],
   },
 }
-
-// K03 · Las mismas rutas, para que el marco del núcleo pinte cada pestaña de trabajo con su dirección.
-registrarRutasDelNucleo(contaModule.routes)

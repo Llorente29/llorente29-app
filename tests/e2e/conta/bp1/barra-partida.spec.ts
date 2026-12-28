@@ -27,7 +27,7 @@ test('la barra partida de la recibida nueva: la acción con los datos y lo del d
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
   await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
-  await page.goto('/conta/documentos/nueva?aspecto=nuevo', { timeout: 30_000 })
+  await page.goto('/conta/documentos/nueva', { timeout: 30_000 })
 
   await expect(barra(page)).toHaveAttribute('data-partida', 'si', { timeout: 30_000 })
   const accion = barra(page).getByRole('button', { name: /^Contabilizar/ })

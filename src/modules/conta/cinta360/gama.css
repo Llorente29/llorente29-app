@@ -30,7 +30,6 @@
     --l-linea: oklch(from var(--c360-marca) 0.92 calc(min(c, 0.05) * 0.4) h);
   }
   :root[data-cinta='si'] .s-laboral .bg-accent { background-color: var(--c360-primario); }
-  :root[data-cinta='si'] .s-laboral .hover\:bg-accent-hover:hover { background-color: var(--c360-marca); }
   :root[data-cinta='si'] .s-laboral .text-accent { color: var(--c360-primario); }
   :root[data-cinta='si'] .s-laboral .text-text-primary { color: oklch(from var(--c360-marca) 0.25 min(c, 0.06) h); }
   :root[data-cinta='si'] .s-laboral .text-text-secondary { color: oklch(from var(--c360-marca) 0.5 calc(min(c, 0.1) * 0.4) h); }

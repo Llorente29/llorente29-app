@@ -14,7 +14,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Check, ImageUp, Save, Search, Undo2, X } from 'lucide-react'
 import { useActiveAccount } from '@/modules/multitenancy/hooks/useActiveAccount'
-import { useEstadoDeVentana } from '@/modules/conta/nucleo/ventanas/contexto'
 import { BarraHerramientas, BarraTeclas, BotonBarra, Campo, Casilla, SeparadorBarra } from '@/modules/conta/piel/piezas'
 import { urlDelLogo } from '@/modules/conta/services/esqueletoService'
 import { normalizarDireccion, porQueNoValeLaDireccion } from '../../../../supabase/functions/_shared/despacho.ts'
@@ -57,7 +56,6 @@ export default function ConfiguracionDespacho() {
     return () => { vivo = false }
   }, [activeAccountId])
 
-  useEstadoDeVentana(conf?.datos.nombre ? { texto: conf.datos.nombre, tono: 'normal' } : null)
 
   const esAdmin = conf?.esAdmin === true
   const cambiado = !!conf && hayCambios(datos, conf.datos)

@@ -24,9 +24,6 @@ import { elMarco } from '../empresa'
 import { cargada, noRueda, zonaActiva } from '../k02/comun'
 import { irPorElMenu } from '../menuNuevo'
 
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -146,7 +143,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       // ── 1. La otra pantalla que hay hoy de cada listado: la del teléfono.
       await nucleo(false)
       await page.setViewportSize({ width: 390, height: 844 })
-      const sesion = await entrarComo(page, CUENTA_A.email, ANTERIOR)
+      const sesion = await entrarComo(page, CUENTA_A.email)
       const hoy = await leerLosDeHoy(page)
       await page.setViewportSize({ width: ancho, height: alto })
 

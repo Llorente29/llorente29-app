@@ -21,29 +21,6 @@
 import { useState, type ReactNode } from 'react'
 import { fechaEscrita, fechaVista } from './teclas'
 import './ficha.css'
-import { cifra, TECLAS_DE_LA_FICHA } from './textos'
-
-export function Casilla({ rotulo, origen, duda, ancho, htmlFor, children, accion }: {
-  rotulo: string
-  origen?: string | null
-  duda?: boolean
-  /** La parte del ancho de la fila (grid): 1 por defecto. */
-  ancho?: number
-  htmlFor: string
-  children: ReactNode
-  /** Un enlace a la derecha del rótulo, en lugar del origen. */
-  accion?: ReactNode
-}) {
-  return (
-    <div className="kf-casilla" data-duda={duda ? 'si' : undefined} style={ancho ? { gridColumn: `span ${ancho}` } : undefined}>
-      <div className="kf-rotulo">
-        <label htmlFor={htmlFor}>{rotulo}</label>
-        {accion ?? (origen ? <span className="kf-origen" data-prueba="origen">{origen}</span> : null)}
-      </div>
-      {children}
-    </div>
-  )
-}
 
 export type TonoEstado = 'ambar' | 'gris' | 'verde'
 
@@ -93,51 +70,6 @@ export function Duda({ fuerte = 'Mira esto.', texto, principal, secundario }: {
 }
 
 export interface LineaAsiento { codigo: string; nombre: string; debe: number | null; haber: number | null; aMano?: boolean }
-
-
-export function AsientoQueSale({ lineas, etiqueta, editar, nota }: {
-  lineas: readonly LineaAsiento[]
-  /** K10b · Por qué no hay asiento propuesto (regla 8), debajo de la cabecera. */
-  nota?: string | null
-  /** «Cuadra · 357,44» (verde), lo que le falta (ámbar), o «Se forma al escribir» (verde claro). */
-  etiqueta: { texto: string; tono: 'bien' | 'ambar' | 'vacio' }
-  editar?: { texto: string; hacer: () => void } | null
-}) {
-  return (
-    <section className="kf-asiento" aria-label="El asiento que sale">
-      <header>
-        <h3>El asiento que sale</h3>
-        <span className="kf-etiqueta" data-tono={etiqueta.tono} data-prueba="cuadra">{etiqueta.texto}</span>
-        <span className="kf-apoyo">Debe a la izquierda, haber a la derecha</span>
-        {editar && <button type="button" className="kf-enlace kf-asiento-editar" onClick={editar.hacer}>{editar.texto}</button>}
-      </header>
-      {nota && <p className="kf-asiento-nota" role="status" data-prueba="sin-propuesta">{nota}</p>}
-      {lineas.length > 0 && (
-        <table>
-          <tbody>
-            {lineas.map((l, i) => (
-              <tr key={`${l.codigo}-${i}`} data-a-mano={l.aMano ? 'si' : undefined}>
-                <td className="kf-asiento-cuenta">{l.codigo || '—'}</td>
-                <td className="kf-asiento-nombre">{l.nombre}</td>
-                <td className="kf-cifra">{cifra(l.debe)}</td>
-                <td className="kf-cifra">{cifra(l.haber)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
-  )
-}
-
-
-export function AyudaTeclas({ teclas = TECLAS_DE_LA_FICHA }: { teclas?: readonly { tecla: string; texto: string }[] }) {
-  return (
-    <footer className="kf-ayuda" aria-label="Teclas">
-      {teclas.map((t) => <span key={t.tecla}><kbd>{t.tecla}</kbd> {t.texto}</span>)}
-    </footer>
-  )
-}
 
 /**
  * Una fecha como se escribe en ERP10 (dd/mm/aaaa, «1/7/26», «01072026»), no el

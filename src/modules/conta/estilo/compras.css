@@ -1,9 +1,7 @@
 /* Compras (encargo «Contabilidad: las compras», maquetas N18–N21). */
 
 .cxc { display: flex; flex-direction: column; gap: 18px; }
-.cxc-entra { margin: 0; font-size: 15px; color: var(--cx-apoyo); }
 /* S01e: la frase de entrada y «Subir una factura», a la vista aunque la cinta esté plegada. */
-.cxc-entra-fila { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 .cxc-cuenta { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 26px; padding: 0 8px;
   border-radius: 999px; background: var(--cx-ambar-suave); color: var(--cx-ambar); font-size: 13px; font-weight: 700; margin-left: 8px; }
 .cxc-cuenta-cero { background: var(--cx-neutro-suave); color: var(--cx-neutro-texto); }
@@ -133,11 +131,6 @@
   .cxc-cosa-acciones > * { flex: 1 1 100%; height: 46px; }
   .cxc-cosa-acciones > .cxc-tipo-gasto { height: auto; }
   .cxc-tipo-gasto .cx-input { height: 46px; }
-  /* Lo que espera factura: proveedor e importe en una línea, cuándo llega debajo. */
-  .cxc-esperando { grid-template-columns: minmax(0, 1fr) auto; }
-  .cxc-esperando > .cxc-tabla-cabeza, .cxc-esperando > .cxc-solo-ancho { display: none; }
-  .cxc-esperando > .cxc-cuando { grid-column: 1 / -1; border-top: none; padding-top: 0; color: var(--cx-apoyo); }
-  .cxc-esperando > .cxc-cuando.cxc-tarde { color: var(--cx-ambar); }
   /* Las ventas por plataforma conservan sus columnas: más estrechas. */
   .cxc-tabla > * { padding: 8px 6px; }
   /* Dentro de un veredicto, la tabla sale de la sangría de la marca y las

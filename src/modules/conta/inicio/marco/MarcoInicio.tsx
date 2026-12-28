@@ -12,7 +12,6 @@
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, Check, EyeOff, GripVertical, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
-import { useEstadoDeVentana } from '@/modules/conta/nucleo/ventanas/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
 import { BarraTeclas, Boton } from '@/modules/conta/piel/piezas'
@@ -53,9 +52,6 @@ export function MarcoInicio<I extends string>({ clave, modulo, catalogo, conteni
   const [aviso, setAviso] = useState<string | null>(null)
   const viendo = borrador ?? config
   const titulo = (id: I) => catalogo.tarjetas.find((x) => x.id === id)?.titulo ?? ''
-  useEstadoDeVentana(borrador
-    ? { texto: 'Personalizando · solo lo ves tú hasta guardar', tono: 'mano' }
-    : { texto: esEstandar(catalogo, config) ? 'Configuración estándar' : 'Tu Inicio', tono: 'normal' })
 
   function empezar() { setBorrador(config); setElegida(null); setAviso(null) }
   function cancelar() { setBorrador(null); setElegida(null) }

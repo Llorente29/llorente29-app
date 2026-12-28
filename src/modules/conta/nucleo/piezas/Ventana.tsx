@@ -5,41 +5,30 @@
 // nombre en la línea y la casilla (el rótulo encima, en azul; blanca se escribe, gris la pone el programa).
 // Se hacen una vez y las usan todas las pantallas. Cada una lleva `data-pieza`: la e2e mide que cabe a 1366 × 768.
 
-import { useLayoutEffect, type ReactNode } from 'react'
-import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
-import { useVentanaDeTrabajo } from '../ventanas/contexto'
+import type { ReactNode } from 'react'
 import { ConBarraPartida, useBarraDeVentana } from '@/modules/conta/piel/barraPartida/contexto'
 import './piezas.css'
 
 /** 1 · La ventana: el título de ERP10 («Asiento general»…), su aspa, el cuerpo y la pestaña de abajo. */
 export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, children, etiqueta }: {
   id: string; titulo: string; pestanas: readonly string[]; activa?: string; alPestana?: (p: string) => void; alCerrar?: () => void; children: ReactNode
-  /** D2c · La etiqueta junto al título (la piel nueva: «Asiento manual»). Sin ella, la barra de siempre. */
+  /** D2c · La etiqueta junto al título («Asiento manual»). */
   etiqueta?: ReactNode
 }) {
-  // E1 · Dentro de una ventana de trabajo, esta barra es la de la ventana: se arrastra por ella y lleva minimizar,
-  // maximizar y cerrar (como ERP10); la ventana no pinta otra.
-  const ventana = useVentanaDeTrabajo()
-  const conTituloPropio = ventana?.conTituloPropio
-  useLayoutEffect(() => conTituloPropio?.(), [conTituloPropio])
-  // 26/12 · Con el aspecto nuevo, la barra partida: la acción principal arriba y lo del documento encima del documento.
-  const partida = useAspectoNuevo()
+  // 26/12 · La barra partida: la acción principal arriba y lo del documento encima del documento.
   const { barra, setAccion, setRaya, setDocumento, valor } = useBarraDeVentana()
-  const cerrar = ventana
-    ? ventana.botones
-    : alCerrar && <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" title="Cerrar (Esc)" onClick={alCerrar}>✕</button>
-  const ventanaEntera = (
+  return (
+    <ConBarraPartida value={valor}>
     <section className="kp-ventana" aria-labelledby={`${id}-titulo`} data-pieza="ventana">
-      <header className={partida ? 'kp-ventana-titulo pl-bp' : 'kp-ventana-titulo'} ref={barra} onPointerDown={ventana?.arrastrar}>
+      <header className="kp-ventana-titulo pl-bp" ref={barra}>
         <h1 id={`${id}-titulo`}>{titulo}</h1>
         {etiqueta && <span className="kp-ventana-etiqueta">{etiqueta}</span>}
-        {/* D3 · La etiqueta de estado que pone la pantalla (solo con el aspecto nuevo; sin él, nada). */}
-        {ventana?.estado}
-        {partida ? <>
-          <span className="pl-bp-accion" ref={setAccion} />
-          <span className="pl-bp-raya" ref={setRaya} />
-          <div className="pl-bp-der"><div className="pl-bp-sitio" ref={setDocumento} />{cerrar}</div>
-        </> : cerrar}
+        <span className="pl-bp-accion" ref={setAccion} />
+        <span className="pl-bp-raya" ref={setRaya} />
+        <div className="pl-bp-der">
+          <div className="pl-bp-sitio" ref={setDocumento} />
+          {alCerrar && <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" title="Cerrar (Esc)" onClick={alCerrar}>✕</button>}
+        </div>
       </header>
       <div className="kp-ventana-cuerpo">{children}</div>
       <div className="kp-ventana-pestanas" role="tablist" aria-label="Pestañas de la ventana">
@@ -48,8 +37,8 @@ export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, chi
         ))}
       </div>
     </section>
+    </ConBarraPartida>
   )
-  return partida ? <ConBarraPartida value={valor}>{ventanaEntera}</ConBarraPartida> : ventanaEntera
 }
 
 const Icono = ({ d, relleno = false }: { d: string; relleno?: boolean }) => (
@@ -166,14 +155,3 @@ export function OtrosDatos({ titulo = 'Otros datos', alCerrar, children }: { tit
 
 export interface LineaVisible { importe: number; cuenta: string; nombre: string; lado: 'debe' | 'haber' }
 
-/** 7 · La visualización del asiento: el debe a la izquierda y el haber a la derecha; en cada línea, el importe, la cuenta entre paréntesis y su nombre. */
-export function VisualizacionAsiento({ lineas, cifra }: { lineas: readonly LineaVisible[]; cifra: (n: number) => string }) {
-  const col = (lado: 'debe' | 'haber') => (
-    <ul className="kp-visual-col" aria-label={lado === 'debe' ? 'Debe' : 'Haber'}>
-      {lineas.filter((l) => l.lado === lado).map((l, i) => (
-        <li key={i}><span className="kp-num">{cifra(l.importe)}</span> <span className="kp-visual-cuenta">({l.cuenta})</span> <span>{l.nombre}</span></li>
-      ))}
-    </ul>
-  )
-  return <Bloque titulo="Visualización del asiento" className="kp-visual">{col('debe')}{col('haber')}</Bloque>
-}

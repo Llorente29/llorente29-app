@@ -29,7 +29,7 @@ export const PANTALLAS: readonly Pantalla[] = [
 
   { id: 'est.empresa', tipo: 'pantalla', nombre: 'Empresa', icono: 'empresa', ruta: 'ajustes/empresa', prefijos: [], pestanaTrabajo: 'Tu empresa',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ficheros', grupo: 'Empresas', orden: 10, macizo: 'empresa' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ficheros', grupo: 'Empresas', orden: 10 },
     ] },
   { id: 'erp10.estParametros', tipo: 'apagado', nombre: 'Parámetros', icono: 'parametros', ruta: null, prefijos: [],
     en: [
@@ -95,7 +95,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     ] },
   { id: 'empresa', tipo: 'pantalla', nombre: 'Tu empresa', icono: 'empresa', ruta: 'ajustes/empresa', prefijos: [R.empresa, 'ajustes/empresa'], pestanaTrabajo: 'Tu empresa',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Empresas', orden: 10, macizo: 'empresa' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Empresas', orden: 10 },
       { menu: 'ajustes', grupo: 'Empresa', orden: 10 },
       { menu: 'persona', orden: 10, id: 'ajustes.empresa' },
     ] },
@@ -103,91 +103,91 @@ export const PANTALLAS: readonly Pantalla[] = [
   // suya: sus niveles se encienden y se nombran en Parámetros › Parametrización; al entrar por su dirección, se marca aquí.
   { id: 'parametros', tipo: 'pantalla', nombre: 'Parámetros', icono: 'parametros', ruta: R.parametros, prefijos: [R.parametros, R.analitica], pestanaTrabajo: 'Parámetros de empresa',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Empresas', orden: 20, macizo: 'parametros' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Empresas', orden: 20 },
     ] },
   { id: 'ejercicio', tipo: 'pantalla', nombre: 'Ejercicio', icono: 'ejercicio', ruta: 'ajustes/ejercicio', prefijos: ['ajustes/ejercicio'], pestanaTrabajo: 'Ejercicio',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Tablas y ficheros', orden: 10, etiqueta: 'Periodos contables', chico: true, macizo: 'periodos' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Tablas y ficheros', orden: 10, etiqueta: 'Periodos contables' },
       { menu: 'ajustes', grupo: 'Empresa', orden: 40 },
       { menu: 'persona', orden: 40, id: 'ajustes.ejercicio' },
     ] },
   { id: 'tablas', tipo: 'pantalla', nombre: 'Tablas generales', icono: 'tablas', ruta: R.tablas, prefijos: [R.tablas], pestanaTrabajo: 'Tablas generales',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Tablas y ficheros', orden: 20, etiqueta: 'I.V.A. / retención', chico: true, macizo: 'iva' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Tablas y ficheros', orden: 20, etiqueta: 'I.V.A. / retención' },
       { menu: 'ajustes', grupo: 'Contabilidad', orden: 60 },
     ] },
   // E5a · Definiciones › Series: la ventana «Series de asientos» de ERP10 (antes, apagado).
   { id: 'series', tipo: 'pantalla', nombre: 'Series', icono: 'asientoIs', ruta: R.seriesAsiento, prefijos: [R.seriesAsiento], pestanaTrabajo: 'Series de asientos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Tablas y ficheros', orden: 30, chico: true, macizo: 'series' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Tablas y ficheros', orden: 30 },
     ] },
   { id: 'erp10.conceptos', tipo: 'apagado', nombre: 'Conceptos', icono: 'conceptos', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Tablas y ficheros', orden: 40, chico: true, macizo: 'conceptos' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Tablas y ficheros', orden: 40 },
     ] },
   { id: 'plan', tipo: 'pantalla', nombre: 'Plan contable', icono: 'plan', ruta: R.plan, prefijos: [R.plan], pestanaTrabajo: 'Plan contable',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 10, etiqueta: 'Subcuentas', macizo: 'subcuentas' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 10, etiqueta: 'Subcuentas' },
       { menu: 'ajustes', grupo: 'Contabilidad', orden: 50 },
     ] },
   { id: 'sitio', tipo: 'pantalla', nombre: 'Qué va a cada sitio', icono: 'plan', ruta: R.planSitio, prefijos: [R.planSitio], pestanaTrabajo: 'Qué va a cada sitio',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 20, chico: true, macizo: 'sitio' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 20 },
     ] },
   { id: 'cuentasBanco', tipo: 'pantalla', nombre: 'Cuentas y extractos', icono: 'bancos', ruta: `${R.bancos}/cuentas`, prefijos: [`${R.bancos}/cuentas`], pestanaTrabajo: 'Cuentas y extractos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 30, id: 'tesoreriaDef', etiqueta: 'Tesorería', atajo: true, chico: true, macizo: 'tesoreria' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 30, id: 'tesoreriaDef', etiqueta: 'Tesorería', atajo: true },
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Bancos', orden: 50 },
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Bancos', orden: 80, id: 'conexion', etiqueta: 'Conexión del banco', atajo: true },
     ] },
   { id: 'erp10.existenciasDef', tipo: 'apagado', nombre: 'Existencias', icono: 'existencias', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 40, chico: true, macizo: 'existencias' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 40 },
     ] },
   { id: 'erp10.inmovilizadoDef', tipo: 'apagado', nombre: 'Inmovilizado', icono: 'amortizacion', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 50, macizo: 'inmovilizado' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 50 },
     ] },
   { id: 'erp10.bienesDef', tipo: 'apagado', nombre: 'Bienes usados', icono: 'documentos', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 60, macizo: 'caja' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Plan de cuentas', orden: 60 },
     ] },
   { id: 'terceros', tipo: 'pantalla', nombre: 'Clientes y proveedores', icono: 'terceros', ruta: R.terceros, prefijos: [R.terceros], pestanaTrabajo: 'Clientes y proveedores', contador: 'contactos.todos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 10, etiqueta: 'Clientes proveedores', macizo: 'personas' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 10, etiqueta: 'Clientes proveedores' },
     ] },
   { id: 'clientes', tipo: 'pantalla', nombre: 'Clientes', icono: 'clientes', ruta: `${R.terceros}?ver=clientes`, prefijos: [R.terceros], ver: 'clientes', pestanaTrabajo: 'Clientes',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 20, chico: true, macizo: 'persona' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 20 },
     ] },
   { id: 'proveedores', tipo: 'pantalla', nombre: 'Proveedores', icono: 'proveedores', ruta: `${R.terceros}?ver=proveedores`, prefijos: [R.terceros], ver: 'proveedores', pestanaTrabajo: 'Proveedores',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 30, chico: true, macizo: 'camion' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 30 },
     ] },
   { id: 'plataformas', tipo: 'pantalla', nombre: 'Plataformas', icono: 'plataformas', ruta: `${R.terceros}?ver=plataformas`, prefijos: [R.terceros], ver: 'plataformas', pestanaTrabajo: 'Plataformas', ve: { solo: 'hosteleria' },
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 40, chico: true, macizo: 'tienda' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 40 },
     ] },
   { id: 'socios', tipo: 'pantalla', nombre: 'Socios de marca', icono: 'clientes', ruta: `${R.terceros}?ver=socios`, prefijos: [R.terceros], ver: 'socios', pestanaTrabajo: 'Socios de marca', ve: { solo: 'hosteleria' },
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 50, chico: true, macizo: 'socios' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Listados', orden: 50 },
     ] },
   { id: 'erp10.gruposDef', tipo: 'apagado', nombre: 'Grupos 8 y 9', icono: 'grupos', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Configuración', orden: 10, chico: true, macizo: 'grupos89' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Configuración', orden: 10 },
     ] },
   { id: 'erp10.predefinidosDef', tipo: 'apagado', nombre: 'Predefinidos', icono: 'predefinidos', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Configuración', orden: 20, chico: true, macizo: 'predefinidos' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Configuración', orden: 20 },
     ] },
   { id: 'erp10.divisas', tipo: 'apagado', nombre: 'Divisas', icono: 'divisas', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Configuración', orden: 30, chico: true, macizo: 'divisas' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'definiciones', grupo: 'Configuración', orden: 30 },
     ] },
   // N08: «Asientos», como en ERP10, abre la introducción de asientos (la ficha del asiento); se marca también en el diario y en cada asiento.
   { id: 'asientos', tipo: 'pantalla', nombre: 'Asientos', icono: 'asientos', ruta: R.nuevoAsiento, prefijos: [R.nuevoAsiento, R.libroDiario], pestanaTrabajo: 'Asiento', contador: 'contabilidad.asientos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 10, macizo: 'asientos' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 10 },
     ] },
   // K05 · En la cinta de Asientos, «Emitidas» es la ficha (ERP10, «Introducción de facturas expedidas»): la primera por revisar o una a mano.
   // E1 · La lista de emitidas sale de C y de F (maqueta 18e1).
@@ -195,103 +195,103 @@ export const PANTALLAS: readonly Pantalla[] = [
   // marca también en la de cada asiento. Las por revisar siguen en su ruta (emitidasPorRevisar).
   { id: 'emitidas', tipo: 'pantalla', nombre: 'Emitidas', icono: 'emitidas', ruta: R.emitidaAMano, prefijos: [R.facturasVenta], pestanaTrabajo: 'Introducción de facturas expedidas',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 20, etiqueta: 'Expedidas', macizo: 'expedidas' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 20, etiqueta: 'Expedidas' },
     ] },
   // E1 (maqueta 18e1) · «Recibidas», como en ERP10, abre «Introducción de facturas recibidas» con una nueva (no la lista); se
   // marca también en la ficha de cada recibida. La lista de recibidas sale de C (y de F).
   { id: 'recibidas', tipo: 'pantalla', nombre: 'Recibidas', icono: 'recibidas', ruta: R.recibidaAMano, prefijos: [R.recibidaAMano, 'documentos/recibidas'], pestanaTrabajo: 'Introducción de facturas recibidas', contador: 'compras.recibidas',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 30, macizo: 'recibidas' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 30 },
     ] },
   // X29 · Julio (23/11): «Conciliar» (la Gestión de extractos bancarios de ERP10), la primera; la Introducción de asientos
   // por tesorería del X28 se llama «Asiento manual».
   { id: 'conciliar', tipo: 'pantalla', nombre: 'Conciliar', icono: 'bancos', ruta: R.conciliar, prefijos: [R.conciliar], pestanaTrabajo: 'Conciliar', contador: 'bancos.movimientos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 40, etiqueta: 'Tesorería', icono: 'tesoreria', macizo: 'tesoreria' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 40, etiqueta: 'Tesorería', icono: 'tesoreria' },
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Conciliación', orden: 10, id: 'conciliacion', etiqueta: 'Conciliación', atajo: true },
     ] },
   { id: 'erp10.predefinidos', tipo: 'apagado', nombre: 'Predefinidos', icono: 'predefinidos', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 50, chico: true, macizo: 'predefinidos' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 50 },
     ] },
   { id: 'erp10.reparto', tipo: 'apagado', nombre: 'Reparto resultado', icono: 'reparto', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 60, chico: true, macizo: 'reparto' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 60 },
     ] },
   // «Ventas» a secas (lo de antes) lleva aquí, como en la barra de hoy.
   // R05 (decisión 9): con hostelería o con «ventas por día» encendido, como Cierres del día en la barra de hoy.
   { id: 'ventasDia', tipo: 'pantalla', nombre: 'Ventas del día', icono: 'ventasDia', ruta: R.cierres, prefijos: [R.cierres, R.ventas], pestanaTrabajo: 'Ventas del día', ve: { solo: 'ventas_por_dia' },
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 70, chico: true, macizo: 'ventas' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 70 },
       { menu: 'cinta', modulo: 'facturacion', pestana: 'ventas', grupo: 'Ventas', orden: 40, atajo: true },
     ] },
   // Decisión 8: sin número hasta que haya una marca de verdad de lo hecho solo.
   { id: 'hecho', tipo: 'pantalla', nombre: 'Hecho por Sumied', icono: 'hecho', ruta: `${R.bancos}/hecho`, prefijos: [`${R.bancos}/hecho`], pestanaTrabajo: 'Hecho por Sumied',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 80, chico: true, macizo: 'hecho' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Apuntes de diario', orden: 80 },
     ] },
   { id: 'erp10.grupos', tipo: 'apagado', nombre: 'Grupos 8 y 9', icono: 'grupos', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 10, chico: true, macizo: 'grupos89' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 10 },
     ] },
   { id: 'erp10.existencias', tipo: 'apagado', nombre: 'Existencias', icono: 'existencias', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 20, chico: true, macizo: 'existencias' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 20 },
     ] },
   { id: 'erp10.amortizacion', tipo: 'apagado', nombre: 'Amortización', icono: 'amortizacion', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 30, chico: true, macizo: 'amortizacion' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 30 },
     ] },
   { id: 'erp10.asientoIs', tipo: 'apagado', nombre: 'Asiento IS', icono: 'asientoIs', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 40, chico: true, macizo: 'asientois' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 40 },
     ] },
   { id: 'erp10.pyg', tipo: 'apagado', nombre: 'P. y G.', icono: 'pyg', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 50, chico: true, macizo: 'pyg' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 50 },
     ] },
   { id: 'cierre', tipo: 'pantalla', nombre: 'Cierre', icono: 'cierre', ruta: lib('cierre', 'cierre-ejercicio'), prefijos: [lib('cierre', 'cierre-ejercicio')], pestanaTrabajo: 'Cierre y apertura',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 60, chico: true, macizo: 'cierre' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 60 },
     ] },
   // Decisión 7: «Apertura» lleva a donde está hoy (Regularización, cierre y apertura).
   { id: 'apertura', tipo: 'pantalla', nombre: 'Apertura', icono: 'apertura', ruta: lib('cierre', 'cierre-ejercicio'), prefijos: [], pestanaTrabajo: 'Cierre y apertura',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 70, macizo: 'apertura' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Cierre y apertura', orden: 70 },
     ] },
   { id: 'erp10.borrado', tipo: 'apagado', nombre: 'Borrado', icono: 'borrado', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Utilidades', orden: 10, chico: true, macizo: 'borrado' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Utilidades', orden: 10 },
     ] },
   { id: 'buscar', tipo: 'accion', nombre: 'Búsqueda', icono: 'buscar', ruta: null, hace: 'buscar', prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Utilidades', orden: 20, chico: true, macizo: 'busqueda' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Utilidades', orden: 20 },
     ] },
   { id: 'documentos', tipo: 'pantalla', nombre: 'Documentos', icono: 'documentos', ruta: R.puerta, prefijos: [R.puerta], pestanaTrabajo: 'Documentos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Utilidades', orden: 30, id: 'digitalizacion', etiqueta: 'Digitalización', icono: 'digitalizacion', atajo: true, macizo: 'digitalizacion' },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'asientos', grupo: 'Utilidades', orden: 30, id: 'digitalizacion', etiqueta: 'Digitalización', icono: 'digitalizacion', atajo: true },
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'importaciones', grupo: 'Documentos', orden: 10 },
     ] },
   { id: 'est.expedidas', tipo: 'pantalla', nombre: 'Facturas expedidas', icono: 'emitidas', ruta: R.estExpedidas, prefijos: [R.estExpedidas], pestanaTrabajo: 'Introducción de facturas expedidas',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Facturas', orden: 10, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Facturas', orden: 10 },
     ] },
   { id: 'est.recibidas', tipo: 'pantalla', nombre: 'Facturas recibidas', icono: 'recibidas', ruta: R.estRecibidas, prefijos: [R.estRecibidas], pestanaTrabajo: 'Introducción de facturas recibidas',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Facturas', orden: 20, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Facturas', orden: 20 },
     ] },
   { id: 'est.otrosIngresos', tipo: 'pantalla', nombre: 'Otros ingresos', icono: 'cobros', ruta: R.estOtrosIngresos, prefijos: [R.estOtrosIngresos], pestanaTrabajo: 'Introducción de otros ingresos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Sin factura', orden: 10, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Sin factura', orden: 10 },
     ] },
   { id: 'est.otrosGastos', tipo: 'pantalla', nombre: 'Otros gastos', icono: 'pagos', ruta: R.estOtrosGastos, prefijos: [R.estOtrosGastos], pestanaTrabajo: 'Introducción de otros gastos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Sin factura', orden: 20, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Sin factura', orden: 20 },
     ] },
   // BAN1 · «Revisar el banco» (maqueta aprobada de autónomos, #banco): su grupo propio, Banco, en Ingresos / Gastos.
   { id: 'est.banco', tipo: 'pantalla', nombre: 'Revisar el banco', icono: 'bancos', ruta: R.estBanco, prefijos: [R.estBanco], pestanaTrabajo: 'Revisar el banco',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Banco', orden: 10, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'ingresos-gastos', grupo: 'Banco', orden: 10 },
     ] },
   { id: 'erp10.estEstimacionVentas', tipo: 'apagado', nombre: 'Estimación de ventas', icono: 'calendario', ruta: null, prefijos: [],
     en: [
@@ -356,20 +356,20 @@ export const PANTALLAS: readonly Pantalla[] = [
   // Recibidas) en sus datos del informe.
   { id: 'ivaListado', tipo: 'pantalla', nombre: 'I.V.A.', icono: 'iva', ruta: lib('registro', 'libro-iva'), prefijos: [lib('registro', 'libro-iva')], pestanaTrabajo: 'Libro de I.V.A.',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 10, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 10 },
     ] },
   // El índice de Libros (libros a secas) y la cuenta del plan (plan/:codigo) son del Mayor.
   { id: 'mayor', tipo: 'pantalla', nombre: 'Mayor', icono: 'mayor', ruta: lib('mayor', 'libro-mayor'), prefijos: [R.libros, `${R.libros}/mayor`, lib('mayor', 'libro-mayor'), 'plan'], pestanaTrabajo: 'Mayor',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 20, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 20 },
     ] },
   { id: 'sumas', tipo: 'pantalla', nombre: 'Sumas y saldos', icono: 'sumas', ruta: lib('mayor', 'sumas-saldos'), prefijos: [lib('mayor', 'sumas-saldos')], pestanaTrabajo: 'Sumas y saldos',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 30, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 30 },
     ] },
   { id: 'acumulados', tipo: 'pantalla', nombre: 'Acumulados', icono: 'acumulados', ruta: lib('mayor', 'acumulados'), prefijos: [lib('mayor', 'acumulados')], pestanaTrabajo: 'Acumulados',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 40, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 40 },
     ] },
   // E4 · Las listas de facturas (la de emitidas, sin botón desde el E1; la de recibidas, «Leídas por revisar» en
   // Importaciones) son el listado de «Facturación» de ERP10: una entrada cada una, en Listados › Generales. La de emitidas
@@ -377,40 +377,40 @@ export const PANTALLAS: readonly Pantalla[] = [
   // E4 (06/12) · Con el nombre de ERP10: «Facturación» (la lista de facturas emitidas).
   { id: 'facturasEmitidas', tipo: 'pantalla', nombre: 'Facturación', icono: 'emitidas', ruta: R.facturasVenta, prefijos: [R.facturasVenta], exacto: true, pestanaTrabajo: 'Facturación',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 50, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 50 },
     ] },
   { id: 'retenciones', tipo: 'pantalla', nombre: 'Retenciones', icono: 'retenciones', ruta: lib('registro', 'retenciones'), prefijos: [lib('registro', 'retenciones')], pestanaTrabajo: 'Retenciones',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 60, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 60 },
     ] },
   // E4 (06/12) · Generales › Balance y P. y G.: los listados del núcleo con comparativas (?ver=listado), lo que Julio pidió
   // («en P y G comparativa mensual y/o anual, que nadie se quede sin opciones de configuración»).
   { id: 'balanceListado', tipo: 'pantalla', nombre: 'Balance', icono: 'estados', ruta: `${lib('balances', 'balance')}?ver=listado`, prefijos: [lib('balances', 'balance')], ver: 'listado', pestanaTrabajo: 'Balance',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 70, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 70 },
     ] },
   { id: 'pygListado', tipo: 'pantalla', nombre: 'P. y G.', icono: 'pyg', ruta: `${lib('balances', 'pyg')}?ver=listado`, prefijos: [lib('balances', 'pyg')], ver: 'listado', pestanaTrabajo: 'P. y G.',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 80, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 80 },
     ] },
   // E4 (06/12) · Estados contables abreviados, como ERP10: el balance y la PyG del modelo oficial, cada uno en su vista
   // (Oficial o Detallado: ?ver=detallado) y el ECPN (el estado de cambios en el patrimonio neto). Mismos ids que antes
   // para el balance y la PyG oficiales: las ventanas guardadas siguen siendo las suyas.
   { id: 'balance', tipo: 'pantalla', nombre: 'Balance oficial', icono: 'estados', ruta: lib('balances', 'balance'), prefijos: [`${R.libros}/balances`, lib('balances', 'balance')], pestanaTrabajo: 'Balance oficial',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Estados contables abreviados', orden: 10, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Estados contables abreviados', orden: 10 },
     ] },
   { id: 'balanceDetallado', tipo: 'pantalla', nombre: 'Balance detallado', icono: 'estados', ruta: `${lib('balances', 'balance')}?ver=detallado`, prefijos: [lib('balances', 'balance')], ver: 'detallado', pestanaTrabajo: 'Balance detallado',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Estados contables abreviados', orden: 20, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Estados contables abreviados', orden: 20 },
     ] },
   { id: 'pyg', tipo: 'pantalla', nombre: 'P. y G. oficial', icono: 'pyg', ruta: lib('balances', 'pyg'), prefijos: [lib('balances', 'pyg')], pestanaTrabajo: 'P. y G. oficial',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Estados contables abreviados', orden: 30, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Estados contables abreviados', orden: 30 },
     ] },
   { id: 'pygDetallado', tipo: 'pantalla', nombre: 'P. y G. detallado', icono: 'pyg', ruta: `${lib('balances', 'pyg')}?ver=detallado`, prefijos: [lib('balances', 'pyg')], ver: 'detallado', pestanaTrabajo: 'P. y G. detallado',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Estados contables abreviados', orden: 40, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Estados contables abreviados', orden: 40 },
     ] },
   { id: 'erp10.igrpn', tipo: 'apagado', nombre: 'IGRPN', icono: 'estados', ruta: null, prefijos: [],
     en: [
@@ -437,11 +437,11 @@ export const PANTALLAS: readonly Pantalla[] = [
   // E4 (06/12) · Con los nombres de ERP10: «E-Facturas expedidas» y «R-Facturas recibidas».
   { id: 'iva', tipo: 'pantalla', nombre: 'E-Facturas expedidas', icono: 'emitidas', ruta: lib('registro', 'expedidas'), prefijos: [`${R.libros}/registro`], pestanaTrabajo: 'E-Facturas expedidas',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Libros registro', orden: 10, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Libros registro', orden: 10 },
     ] },
   { id: 'ivaRecibidas', tipo: 'pantalla', nombre: 'R-Facturas recibidas', icono: 'recibidas', ruta: lib('registro', 'recibidas'), prefijos: [lib('registro', 'recibidas')], pestanaTrabajo: 'R-Facturas recibidas',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Libros registro', orden: 20, dosLineas: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Libros registro', orden: 20 },
     ] },
   // E4 · Suplidos ya estaba en Sumied (Libros › Suplidos: el mayor de cada cuenta de suplidos) pero sin botón: entraba por la
   // dirección del libro de emitidas. Su botón, en Libros registro, como ERP10.
@@ -455,11 +455,11 @@ export const PANTALLAS: readonly Pantalla[] = [
   // emitidas (el listado de Facturación de ERP10). Mismo id: las ventanas guardadas siguen siendo la suya.
   { id: 'porRevisar', tipo: 'pantalla', nombre: 'Facturas recibidas', icono: 'recibidas', ruta: R.documentos, prefijos: [R.documentos], pestanaTrabajo: 'Facturas recibidas',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Libros registro', orden: 40, chico: true, aMasAntes: 2 },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Libros registro', orden: 40 },
     ] },
   { id: 'aeat', tipo: 'pantalla', nombre: 'Formato AEAT', icono: 'aeat', ruta: lib('registro', 'formato-aeat'), prefijos: [lib('registro', 'formato-aeat')], pestanaTrabajo: 'Formato AEAT',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Libros registro', orden: 50, chico: true, aMasAntes: 1 },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Libros registro', orden: 50 },
     ] },
   // E6p (maqueta E6, estado 7, aprobada el 07/12) · Listados › Analítica › «Análisis»: Resumen y Cuenta de resultados de la
   // empresa, con lo que se le dará al cliente. Lo de Sumied que no está en ERP10, detrás de lo de ERP10.
@@ -467,7 +467,7 @@ export const PANTALLAS: readonly Pantalla[] = [
   // menos uso (Formato AEAT y, si hace falta, Facturas recibidas: ver Libros registro).
   { id: 'analisis', tipo: 'pantalla', nombre: 'Análisis', icono: 'analitica', ruta: R.analisis, prefijos: [R.analisis], pestanaTrabajo: 'Análisis',
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Analítica', orden: 10, siempreALaVista: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Analítica', orden: 10 },
     ] },
   { id: 'erp10.graficas', tipo: 'apagado', nombre: 'Gráficas', icono: 'estados', ruta: null, prefijos: [],
     en: [
@@ -487,23 +487,23 @@ export const PANTALLAS: readonly Pantalla[] = [
     ] },
   { id: 'erp10.renumerar', tipo: 'apagado', nombre: 'Renumerar', icono: 'asientos', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 10, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 10 },
     ] },
   { id: 'erp10.errores', tipo: 'apagado', nombre: 'Búsqueda de errores', icono: 'buscar', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 20, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 20 },
     ] },
   { id: 'erp10.duplicadas', tipo: 'apagado', nombre: 'Facturas duplicadas', icono: 'recibidas', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 30, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 30 },
     ] },
   { id: 'erp10.cambioSubcuentas', tipo: 'apagado', nombre: 'Cambio de subcuentas', icono: 'asientos', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 40, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 40 },
     ] },
   { id: 'erp10.bloquear', tipo: 'apagado', nombre: 'Bloquear movimientos', icono: 'cierre', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 50, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'utilidades', grupo: 'Generales', orden: 50 },
     ] },
   { id: 'ejercicios', tipo: 'pantalla', nombre: 'Ejercicios', icono: 'ejercicio', ruta: lib('cierre', 'ejercicios'), prefijos: [`${R.libros}/cierre`], pestanaTrabajo: 'Ejercicios',
     en: [
@@ -581,7 +581,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     ] },
   { id: 'erp10.sinFavoritos', tipo: 'apagado', nombre: 'Sin favoritos', icono: 'buscar', ruta: null, prefijos: [],
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'favoritos', grupo: 'Favoritos', orden: 10, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'favoritos', grupo: 'Favoritos', orden: 10 },
     ] },
 
   // ── Facturación ───────────────────────────────────────────────────────────
@@ -751,8 +751,8 @@ export const PANTALLAS: readonly Pantalla[] = [
   // GRE1 · El del grupo de la empresa abierta: sociedades y autónomos (del autónomo, su IVA), en una cuenta que lleva clientes.
   { id: 'informeGrupo', tipo: 'pantalla', nombre: 'Informes del grupo', icono: 'acumulados', ruta: R.informeGrupo, prefijos: [R.informeGrupo], pestanaTrabajo: 'Informes del grupo', ve: { soloAlguna: ['asesoria', 'gestoria'] },
     en: [
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 900, chico: true },
-      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 900, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 900 },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 900 },
     ] },
   // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
   { id: 'notificacionesDespacho', tipo: 'pantalla', nombre: 'Notificaciones', icono: 'certificados', ruta: 'despacho/notificaciones', prefijos: ['despacho/notificaciones'], pestanaTrabajo: 'Notificaciones',

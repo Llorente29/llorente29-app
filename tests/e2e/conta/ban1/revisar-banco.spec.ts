@@ -143,7 +143,7 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await page.setViewportSize({ width: 1366, height: 768 })
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
@@ -319,7 +319,7 @@ test('PED1 · Pedir la factura: dice qué falta, avisa si el correo no ha salido
   test.skip(info.project.name === 'movil', 'Contabilidad de estimación, en el ordenador')
   test.setTimeout(150_000)
   await page.setViewportSize({ width: 1366, height: 768 })
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)

@@ -25,13 +25,12 @@
 //
 // Lo escribe solo el administrador del despacho (la función conta-usuarios lo comprueba con su sesión). Los demás lo ven.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
 import { useNavigate } from 'react-router-dom'
 import { tabla } from '@/modules/conta/services/bd'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { useActiveAccount } from '@/modules/multitenancy/hooks/useActiveAccount'
-import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { VACIO, cambiosDeBaja, fecha, leerUsuarios, rolAlMarcar, type Borrador, type UsuarioDespacho } from './usuarios'
 import { AUN_NO, Dibujo } from './dibujos'
 import { MINIMO_CLAVE, porQueNoValeLaClave } from '../../../../supabase/functions/_shared/despacho.ts'
@@ -100,9 +99,6 @@ const usadas = (lista: UsuarioDespacho[], k: 'categoria' | 'area') =>
 
 export default function UsuariosPage() {
   const { activeAccountId } = useActiveAccount() as { activeAccountId: string | null }
-  const ventana = useVentanaDeTrabajo()
-  const tamano = ventana?.tamano
-  useLayoutEffect(() => tamano?.(TAMANO_USUARIOS), [tamano])
 
   const [lista, setLista] = useState<UsuarioDespacho[]>([])
   const [elegido, setElegido] = useState<string | null>(null)
@@ -282,8 +278,6 @@ export default function UsuariosPage() {
     </div>
   )
 
-  // Dentro de una ventana de trabajo (E1), su barra de título es la de la ventana; fuera (móvil, núcleo apagado), la suya.
-  if (ventana) return cuerpo
   return (
     <div className="adu-fondo">
       <div className="adu-ventana" role="dialog" aria-label="Mantenimiento de usuarios" style={{ width: TAMANO_USUARIOS.w }}>

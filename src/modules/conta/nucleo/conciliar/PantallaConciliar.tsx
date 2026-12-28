@@ -24,7 +24,6 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { usePestana, useSeVe } from '@/modules/conta/diseno/plantillas'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { desapartar, facturasPendientes, ignorar, leerDatosBancos, type BancoVista, type FacturaPendiente } from '@/modules/conta/services/bancosPantallas'
 import { nombreCorto, PROPUESTA_RECALCULADA } from '@/modules/conta/lib/bancosVista'
@@ -60,7 +59,6 @@ import {
 } from './conciliar'
 import './conciliar.css'
 import { Ban, Check, FileUp, ListPlus, RefreshCw, RotateCcw, Settings2, SquareCheck, Square, Trash2 } from 'lucide-react'
-import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { BarraTeclas } from '@/modules/conta/piel/piezas'
 import './conciliarPiel.css'
 
@@ -129,12 +127,6 @@ export default function PantallaConciliar() {
   const quien = cuentaConta.userName ?? null
   const { activa } = useEmpresas()
   const companyId = activa?.id ?? ''
-  const pestana = usePestana()
-  const seVe = useSeVe()
-  // D2c · La piel nueva (el interruptor de cada persona): los iconos de la barra y las teclas abajo; el resto, su CSS
-  // (conciliarPiel.css). Sin él, lo de hoy tal cual (el mismo texto: el signo de siempre delante de cada botón).
-  const pielNueva = useAspectoNuevo()
-  const ico = (hoy: string, icono: ReactNode): ReactNode => (pielNueva ? icono : hoy)
   const [query, setQuery] = useSearchParams()
   const hoy = hoyEnMadrid()
   const [vuelta, setVuelta] = useState(0)
@@ -334,14 +326,13 @@ export default function PantallaConciliar() {
   const alternar = (x: Linea) => setMarcados((s) => { const n = new Set(s); if (n.has(x.m.id)) n.delete(x.m.id); else if (!x.antes) n.add(x.m.id); return n })
   useEffect(() => {
     const k = (e: globalThis.KeyboardEvent) => {
-      if (!seVe() || e.defaultPrevented) return
+      if (e.defaultPrevented) return
       if (e.key === 'F5' && !e.ctrlKey) { e.preventDefault(); validarMarcados(); return }
       if (e.key !== 'Escape') return
       if ((e.target as HTMLElement | null)?.closest('[role="dialog"]')) return
       // X30 · Escape cierra antes la ventana de las reglas que esté abierta que la pestaña.
       if (ventana) { e.preventDefault(); setVentana(ventana.que === 'regla' && ventana.volver ? { que: 'lista' } : null); return }
-      if (confirmaBorrar) { setConfirmaBorrar(false); return }
-      if (pestana?.cerrar) { e.preventDefault(); pestana.cerrar() }
+      if (confirmaBorrar) setConfirmaBorrar(false)
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
@@ -497,35 +488,35 @@ export default function PantallaConciliar() {
   const barra = (
     <div className="kp-barra cn-barra" role="toolbar" aria-label="La barra" data-pieza="barra">
       <EnLaBarra hueco="accion"><button type="button" className="cn-principal" data-boton="contabilizar" disabled={ocupado} onClick={() => contabilizarMarcados()} title="Contabiliza los marcados (o el elegido) en el diario, serie 3">
-        {ico('✔ ', <Check aria-hidden="true" />)}Contabilizar {marcadas.length ? 'los marcados' : 'el elegido'} <kbd>Intro</kbd>
+        <Check aria-hidden="true" />Contabilizar {marcadas.length ? 'los marcados' : 'el elegido'} <kbd>Intro</kbd>
       </button></EnLaBarra>
-      <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados} title={TITULO_VALIDAR}>{ico('☑ ', <SquareCheck aria-hidden="true" />)}Validar <kbd>F5</kbd></button>
+      <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados} title={TITULO_VALIDAR}><SquareCheck aria-hidden="true" />Validar <kbd>F5</kbd></button>
       {/* K4 (Julio, 21/12) · «Quitar validación» y «Permitir contabilizar», solo cuando lo marcado lo admite. */}
-      {objetivo().some((x) => x.validado) && <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>{ico('☐ ', <Square aria-hidden="true" />)}Quitar validación</button>}
+      {objetivo().some((x) => x.validado) && <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}><Square aria-hidden="true" />Quitar validación</button>}
       {igualesDe(l).length > 1 && <button type="button" data-boton="marcar-iguales" disabled={ocupado}
         title="Marca los pendientes con el mismo texto que el elegido: luego, «Crear regla para estos» o «Contabilizar los marcados»"
         onClick={() => setMarcados(new Set(igualesDe(l).map((x) => x.m.id)))}>Marcar iguales ({igualesDe(l).length})</button>}
       <button type="button" data-boton="crear-regla-barra" disabled={ocupado || (!marcadosIguales && (!m || !!l?.antes))} onClick={crearRegla}
         title={marcadosIguales ? 'Una regla para los marcados: los que tengan este texto irán siempre a la misma subcuenta, y se aplica ya a estos' : 'Una regla con lo de este movimiento: a qué va lo que tenga este concepto'}>
-        {ico('＋ ', <ListPlus aria-hidden="true" />)}{marcadosIguales ? `Crear regla para estos ${marcadosIguales}` : 'Crear regla'}
+        <ListPlus aria-hidden="true" />{marcadosIguales ? `Crear regla para estos ${marcadosIguales}` : 'Crear regla'}
       </button>
       <span className="cn-sep" aria-hidden="true" />
-      <button type="button" data-boton="no-contabilizar" disabled={ocupado} onClick={noContabilizar}>{ico('⊘ ', <Ban aria-hidden="true" />)}No contabilizar</button>
-      {objetivo().some((x) => x.m.estado === 'ignorado') && <button type="button" data-boton="permitir" disabled={ocupado} onClick={permitir}>{ico('↺ ', <RotateCcw aria-hidden="true" />)}Permitir contabilizar</button>}
+      <button type="button" data-boton="no-contabilizar" disabled={ocupado} onClick={noContabilizar}><Ban aria-hidden="true" />No contabilizar</button>
+      {objetivo().some((x) => x.m.estado === 'ignorado') && <button type="button" data-boton="permitir" disabled={ocupado} onClick={permitir}><RotateCcw aria-hidden="true" />Permitir contabilizar</button>}
       <span className="cn-sep" aria-hidden="true" />
-      <button type="button" data-boton="traer" disabled={ocupado} onClick={() => fichero.current?.click()} title="Norma 43 o Excel">{ico('⇪ ', <FileUp aria-hidden="true" />)}Traer el extracto</button>
+      <button type="button" data-boton="traer" disabled={ocupado} onClick={() => fichero.current?.click()} title="Norma 43 o Excel"><FileUp aria-hidden="true" />Traer el extracto</button>
       <input ref={fichero} type="file" hidden accept=".n43,.q43,.aeb,.txt,.csv,.xls,.xlsx,text/plain,text/csv" aria-label="Fichero del extracto" data-prueba="fichero-extracto"
         onChange={(e) => { const x = e.target.files?.[0]; if (x) leerFichero(x); e.target.value = '' }} />
       <button type="button" data-boton="conciliar-ahora" disabled={pasada.pasando} onClick={pasada.conciliarAhora}
         title="Sumied mira lo pendiente de todos los bancos: casa lo seguro y te propone el resto, en ámbar">
-        {ico('⟳ ', <RefreshCw aria-hidden="true" />)}{pasada.pasando ? 'Conciliando…' : 'Conciliar ahora'}
+        <RefreshCw aria-hidden="true" />{pasada.pasando ? 'Conciliando…' : 'Conciliar ahora'}
       </button>
       <span className="cn-sep" aria-hidden="true" />
-      <button type="button" data-boton="reglas" disabled={ocupado} onClick={() => setVentana({ que: 'lista' })} title="Las reglas del banco: cuántas veces ha saltado cada una, corregirlas, apagarlas o borrarlas">{ico('⚙ ', <Settings2 aria-hidden="true" />)}Reglas ({activas})</button>
+      <button type="button" data-boton="reglas" disabled={ocupado} onClick={() => setVentana({ que: 'lista' })} title="Las reglas del banco: cuántas veces ha saltado cada una, corregirlas, apagarlas o borrarlas"><Settings2 aria-hidden="true" />Reglas ({activas})</button>
       {m?.casado && <button type="button" data-boton="deshacer" disabled={ocupado} onClick={deshacer} title="Lo quita del diario y vuelve a estar sin contabilizar">Deshacer</button>}
       <span className="cn-sep cn-sep-borrar" aria-hidden="true" />
       <button type="button" data-boton="borrar" disabled={ocupado} onClick={borrar} data-confirma={confirmaBorrar ? 'si' : undefined}>
-        {confirmaBorrar ? `¿Borrar ${objetivo().length === 1 ? 'la línea' : `las ${objetivo().length}`}? Sí, borrar` : <>{ico('🗑 ', <Trash2 aria-hidden="true" />)}Borrar líneas</>}
+        {confirmaBorrar ? `¿Borrar ${objetivo().length === 1 ? 'la línea' : `las ${objetivo().length}`}? Sí, borrar` : <><Trash2 aria-hidden="true" />Borrar líneas</>}
       </button>
       {aviso && <div className="kp-barra-aviso"><span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto} data-prueba="aviso-conciliar">{aviso.texto}</span></div>}
     </div>
@@ -533,7 +524,7 @@ export default function PantallaConciliar() {
 
   return (
     <div className="cn" data-prueba="conciliar-nucleo" aria-busy={cargando || undefined}>
-      <Ventana id="cn" titulo="Gestión de extractos bancarios" pestanas={[]} alCerrar={pestana?.cerrar}>
+      <Ventana id="cn" titulo="Gestión de extractos bancarios" pestanas={[]}>
         {barra}
         <FranjaPasada pasada={pasada} />
         <FranjaFalloPasada pasada={pasada} />
@@ -610,7 +601,7 @@ export default function PantallaConciliar() {
               lado={lateral ? { pestana: pestanaLado, poner: setPestanaLado, datos: datosMovimiento } : null} />
           )}
         </div>
-        {pielNueva && <BarraTeclas teclas={[['↑ ↓', 'moverse'], ['Espacio', 'marca'], ['Intro', 'contabiliza'], ['F5', 'valida'], ['F4', 'lupa'], ['Esc', 'cerrar']]}
+        {<BarraTeclas teclas={[['↑ ↓', 'moverse'], ['Espacio', 'marca'], ['Intro', 'contabiliza'], ['F5', 'valida'], ['F4', 'lupa'], ['Esc', 'cerrar']]}
           derecha={banco ? `${nombreCorto(banco)} · ${banco.cuenta} · Serie ${serie} Tesorería` : undefined} />}
       </Ventana>
       {ventana?.que === 'regla' && (

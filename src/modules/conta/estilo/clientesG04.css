@@ -17,7 +17,6 @@
 .g4 a { color: var(--g4-azul); }
 .g4 a:hover { color: var(--g4-azul-oscuro); }
 .g4 button { font-family: inherit; }
-.g4-display { font-family: var(--g4-display); }
 
 /* Cabecera */
 .g4-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }

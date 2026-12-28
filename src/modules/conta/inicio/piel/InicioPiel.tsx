@@ -1,7 +1,6 @@
 // src/modules/conta/inicio/piel/InicioPiel.tsx
 //
-// D4b · El «Inicio» de Contabilidad con el aspecto nuevo (v0_inicio y la maqueta «Inicio de Contabilidad», 06/12). Solo
-// sale dentro de una ventana del núcleo con el aspecto nuevo (EnPielNueva); si no, el Inicio de hoy, tal cual.
+// D4b · El «Inicio» de Contabilidad en el ordenador (v0_inicio y la maqueta «Inicio de Contabilidad», 06/12).
 //
 // De serie, completo y útil (regla de Julio, 06/12 13:41): el estado del año mes a mes, lo pendiente de ti (cada línea con
 // su botón a su ventana), los últimos asientos, los bancos por conciliar y el IVA del trimestre. «Personalizar», discreto:

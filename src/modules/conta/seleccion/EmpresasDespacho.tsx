@@ -21,7 +21,6 @@ import { AltaErp10 } from './AltaErp10'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { CLAVES_LISTA, guardarClavesLista, leerConexionLista, leerListaErp10, probarLista, type ClaveLista, type ConexionLista } from '@/modules/conta/services/erp10ListaService'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
-import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
 import { enlazarEmpresa, ponerEmpresasDe, ponerResponsable } from '@/modules/conta/services/seleccionEmpresaService'
 import {
@@ -43,10 +42,6 @@ function Apagado({ icono, texto }: { icono: React.ReactNode; texto: string }) {
 export default function EmpresasDespacho() {
   const sel = useSeleccionEmpresa()
   const empresas = useEmpresasSiHay()
-  const ventana = useVentanaDeTrabajo()
-  const tamano = ventana?.tamano
-  // Como la maqueta: la ventana ancha (la lista y la ficha de 352 px), todo el alto de la zona de trabajo.
-  useLayoutEffect(() => tamano?.({ w: 1240, h: 2000 }), [tamano])
   const abiertaId = empresas?.activa?.id ?? null
   const lista = sel?.lista ?? null
   const despacho = lista?.despacho ?? null

@@ -164,24 +164,11 @@
 
 /* ── La página del sistema (ajustes/sistema-diseno, fuera de producción) ── */
 .s-muestra { min-height: 100%; display: flex; flex-direction: column; }
-.s-muestra-cabeza { padding: var(--s-6) var(--s-6) var(--s-4); background: var(--s-superficie); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
 .s-muestra-titulo { margin: 0; font-size: var(--s-t-titulo); font-weight: var(--s-peso-titulo); }
-.s-muestra-apoyo { margin: var(--s-1) 0 0; color: var(--s-apoyo); }
-.s-muestra-cuerpo { display: flex; flex-direction: column; gap: var(--s-6); padding: var(--s-6); }
-.s-muestra-rejilla { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--s-3); }
 .s-muestra-color { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--s-t-s); }
-.s-muestra-color code, .s-muestra-icono code { font-family: var(--s-letra-cifras); font-size: var(--s-t-xs); color: var(--s-apoyo); }
-.s-muestra-muestra { height: var(--s-8); border-radius: var(--s-radio-campo); border: var(--s-linea) solid var(--s-borde-decorativo); }
-.s-muestra-icono { display: flex; align-items: center; gap: var(--s-2); color: var(--s-tinta); }
-.s-muestra-letra { margin: 0; }
-.s-muestra-fila { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.s-muestra-color code { font-family: var(--s-letra-cifras); font-size: var(--s-t-xs); color: var(--s-apoyo); }
 .s-muestra-aviso { color: var(--s-ok); font-size: var(--s-t-s); min-height: var(--s-5); }
-.s-muestra-campos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); }
-.s-muestra-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); }
-.s-muestra-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); }
 @media (max-width: 767px) {
-  .s-muestra-cuerpo { padding: var(--s-4); gap: var(--s-4); }
-  .s-muestra-campos, .s-muestra-cifras, .s-muestra-dos { grid-template-columns: minmax(0, 1fr); }
   .s-tarjeta[data-compacta='si'] { overflow-x: auto; }
 }
 

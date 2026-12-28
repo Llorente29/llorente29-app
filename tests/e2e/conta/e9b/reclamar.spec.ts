@@ -36,7 +36,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const sim = await simular(page, Q)
     await encender(page, ['conta_nucleo'])
 
-    await page.goto(`/conta/ventas/recibos-y-cobros?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+    await page.goto(`/conta/ventas/recibos-y-cobros?empresa=${Q}`, { timeout: 30_000 })
     await expect(elMarco(page)).toBeVisible({ timeout: 40_000 })
     const pantalla = page.locator('[data-pantalla="recibos-y-cobros"]')
     await expect(pantalla).toHaveAttribute('data-cargada', 'si', { timeout: 40_000 })

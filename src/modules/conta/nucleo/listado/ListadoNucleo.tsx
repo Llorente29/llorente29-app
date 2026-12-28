@@ -32,15 +32,13 @@
 //
 // LAS CIFRAS, LAS DE HOY (regla 31): se leen con las mismas funciones que los
 // listados de hoy (librosService) y se calculan con las mismas (sumasYSaldos,
-// extracto, resumir, cifrasLibro). Detrás del interruptor conta_nucleo: fuera de
-// una pestaña del núcleo no se pinta nunca (ListadoSegun).
+// extracto, resumir, cifrasLibro). En el móvil no se pinta nunca (ListadoSegun).
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { usePestana, usePestanaActiva } from '@/modules/conta/diseno/plantillas'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -54,7 +52,6 @@ import {
   type Movimiento,
 } from '@/modules/conta/services/librosService'
 import { EstadoFicha, CasillaFecha } from '../ficha/piezas'
-import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { PanelDocumento } from '../ficha/PanelDocumento'
 import { cuentasQueEncajan } from '../ficha/teclas'
 import {
@@ -131,11 +128,8 @@ type Crudo =
   | { que: 'balance' | 'pyg'; columnas: { col: ColumnaPeriodo; saldos: SaldoPartido[] | null }[]; lineas: Awaited<ReturnType<typeof leerLineas>>; mapeo: Awaited<ReturnType<typeof leerMapeo>> }
 
 export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada?: string | null }) {
-  const piel = useAspectoNuevo()
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
-  const pestana = usePestana()
-  const viva = usePestanaActiva()
   const navegar = useNavigate()
   const [params] = useSearchParams()
   const hoy = hoyEnMadrid()
@@ -462,21 +456,18 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
     setHecho(`Configuración «${nombre}» puesta.`)
   }
 
-  // Esc: en la hoja, vuelve al listado; en el listado (no en una casilla), cierra la pestaña como la ficha.
+  // Esc: en la hoja, vuelve al listado.
   const raiz = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
-    if (!viva) return
     const f = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const foco = document.activeElement
       if (!foco || !raiz.current?.contains(foco)) return
-      if (imprimiendo) { e.preventDefault(); setImprimiendo(false); return }
-      if (foco.matches('input, select, textarea')) return
-      if (pestana?.cerrar) { e.preventDefault(); pestana.cerrar() }
+      if (imprimiendo) { e.preventDefault(); setImprimiendo(false) }
     }
     window.addEventListener('keydown', f)
     return () => window.removeEventListener('keydown', f)
-  }, [viva, imprimiendo, pestana])
+  }, [imprimiendo])
 
   const ponerFechas = (d: string, h: string) => { if (ejercicio) setFechas({ ejercicio: ejercicio.id, desde: d, hasta: h }) }
   const columnas = av?.columnas ?? []
@@ -643,7 +634,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
             <span>Dos veces sobre un movimiento abre su asiento en otra pestaña</span>
           </footer>
         </div>
-        {!anchoEntero && <PanelDocumento unaFila={piel}
+        {!anchoEntero && <PanelDocumento unaFila
           documento={entryId ? (doc.error ? null : doc.datos === null ? undefined : doc.datos.doc) : null}
           sinDocumentoTexto={entryId ? 'Este movimiento no tiene documento.' : 'Marca un movimiento y aquí sale su documento.'}
           accion={<button type="button" className="kf-enlace" disabled={!entryId} onClick={() => abrirAsiento(entryId ?? undefined)}>Abrir el asiento</button>}

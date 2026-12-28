@@ -143,25 +143,17 @@ export async function pedirSesion(email: string): Promise<Sesion> {
 
 /**
  * Deja la sesión en el navegador ANTES de que cargue la app.
- *
- * D6 · `aspecto`: el aspecto que ha ELEGIDO esta persona (de fábrica es el nuevo). Las pruebas de las pantallas de antes
- * piden `{ aspecto: 'hoy' }`: va en su perfil tal como lo lee la app (la sesión guardada) y en este navegador, sin
- * escribir nada en la base, así que no depende de lo que otra prueba dejara en el perfil.
  */
-export async function entrarComo(page: Page, email: string, { aspecto }: { aspecto?: 'hoy' | 'nuevo' } = {}): Promise<Sesion> {
+export async function entrarComo(page: Page, email: string): Promise<Sesion> {
   const s = await pedirSesion(email)
-  const guardada = aspecto
-    ? { ...s, user: { ...s.user, user_metadata: { ...((s.user as { user_metadata?: Record<string, unknown> }).user_metadata ?? {}), sumied_aspecto: aspecto } } }
-    : s
-  await page.addInitScript(([clave, valor, elegido]) => {
+  await page.addInitScript(([clave, valor]) => {
     window.localStorage.setItem(clave, valor)
-    if (elegido) window.localStorage.setItem('sumied.aspecto', elegido)
     // La franja «NO ES PRODUCCIÓN» va encima del menú nuevo y le quita alto. En producción no está: fuera, para medir la pantalla como la ve la persona.
     document.addEventListener('DOMContentLoaded', () => {
       const estilo = document.createElement('style')
       estilo.textContent = 'html:has(.m-marco) div[role="status"].bg-warning.sticky { display: none !important; }'
       document.head.append(estilo)
     })
-  }, [CLAVE_STORAGE, JSON.stringify(guardada), aspecto ?? ''] as const)
+  }, [CLAVE_STORAGE, JSON.stringify(s)] as const)
   return s
 }

@@ -135,7 +135,7 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   await page.setViewportSize({ width: 1366, height: 768 })
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
@@ -173,7 +173,7 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   //     de su proveedor (18, el de la traída) y el pago casado con su cargo. Encima de la lista, lo que no es factura.
   for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
-    await page.goto(`/conta/estimacion/facturas-recibidas?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+    await page.goto(`/conta/estimacion/facturas-recibidas?empresa=${Q}`, { timeout: 30_000 })
     await marcoDeSumied(`«Facturas recibidas» a ${ancho}`)
     const aviso = rec.locator('[data-prueba="aviso-propuesta"]')
     await expect(aviso).toContainText('leída del PDF factura-servicios-noviembre.pdf', { timeout: 40_000 })
@@ -287,17 +287,17 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   await page.setViewportSize({ width: 1366, height: 768 })
 
   // 7 · En «Otros gastos», lo traído lo dice.
-  await page.goto(`/conta/estimacion/otros-gastos?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+  await page.goto(`/conta/estimacion/otros-gastos?empresa=${Q}`, { timeout: 30_000 })
   const og = page.locator('[data-prueba="otros-gasto"]')
   await expect(og.getByLabel('Últimos gastos')).toContainText('Traído de ERP10 · n.º 1', { timeout: 40_000 })
   await page.screenshot({ path: `${DIR}/5_otros-gastos-traido-1366.png` })
 
   // 8 · AUT2 · Una sola pantalla: la lista de antes y el enlace a una factura abren la del libro.
-  await page.goto(`/conta/documentos?ver=por-revisar&empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+  await page.goto(`/conta/documentos?ver=por-revisar&empresa=${Q}`, { timeout: 30_000 })
   await expect(page).toHaveURL(/\/conta\/estimacion\/facturas-recibidas\?ver=propuestas/, { timeout: 40_000 })
   await expect(lista.locator('tr', { hasText: 'SV-1120' })).toBeVisible({ timeout: 40_000 })
   await expect(lista.locator('tr', { hasText: 'SV-0904' }), 'solo lo que falta por guardar').toHaveCount(0)
-  await page.goto(`/conta/documentos/recibidas/${DEL_PDF}?ver=por-revisar&empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+  await page.goto(`/conta/documentos/recibidas/${DEL_PDF}?ver=por-revisar&empresa=${Q}`, { timeout: 30_000 })
   await expect(page).toHaveURL(new RegExp(`/conta/estimacion/facturas-recibidas\\?factura=${DEL_PDF}`), { timeout: 40_000 })
   await expect(rec.locator('[data-prueba="aviso-propuesta"]')).toContainText('factura-servicios-noviembre.pdf', { timeout: 40_000 })
 

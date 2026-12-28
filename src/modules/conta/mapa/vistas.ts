@@ -35,13 +35,8 @@ export function botonDe(p: Pantalla, c: Cinta): Boton {
     ...(c.atajo ? { atajo: true } : {}),
     ...(p.ver ? { ver: p.ver } : {}),
     ...(p.aunNo ? { llega: p.aunNo } : {}),
-    ...(c.chico ? { chico: true } : {}),
     ...(p.tipo === 'apagado' ? { apagado: true } : {}),
-    ...(c.macizo ? { macizo: c.macizo } : {}),
-    ...(c.dosLineas ? { dosLineas: true } : {}),
     ...(p.exacto ? { exacto: true } : {}),
-    ...(c.aMasAntes !== undefined ? { aMasAntes: c.aMasAntes } : {}),
-    ...(c.siempreALaVista ? { siempreALaVista: true } : {}),
   }
 }
 

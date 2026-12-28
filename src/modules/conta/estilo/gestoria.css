@@ -151,7 +151,6 @@
 .cxg-campos > [role="tabpanel"] > .cxg-mapa { border-top: 0; padding-top: 4px; }
 .cxg-elegir { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 32px; font-size: 14px; }
 .cxg-elegir-linea { display: inline-flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.cxg-elegir-actual { display: flex; flex-direction: column; gap: 1px; font-size: 14px; }
 .cxg-elegir-tipo { font-size: 12px; color: var(--cx-apoyo); font-weight: 400; }
 .cxg-elegir-abierto { display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
 .cxg-elegir-lista { list-style: none; margin: 0; padding: 4px; max-height: 260px; overflow: auto; border: 1px solid var(--cx-borde-control); border-radius: var(--cx-radio-caja); background: var(--cx-blanco); }

@@ -146,7 +146,7 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
   await page.setViewportSize({ width: 1366, height: 768 })
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
@@ -165,7 +165,7 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
   }
   const abrir = async (t: number, ancho = 1366, alto = 768) => {
     await page.setViewportSize({ width: ancho, height: alto })
-    await page.goto(`/conta/estimacion/modelo-130?empresa=${Q}&anio=${ANIO}&t=${t}&aspecto=nuevo`, { timeout: 30_000 })
+    await page.goto(`/conta/estimacion/modelo-130?empresa=${Q}&anio=${ANIO}&t=${t}`, { timeout: 30_000 })
     await marcoDeSumied(`el 130 del ${t}T a ${ancho}`)
     await expect(m.locator('.m1-comp').first()).toBeVisible({ timeout: 40_000 })
   }

@@ -8,12 +8,8 @@
  * Nunca iconos, dibujos ni logos de ERP10, ni ventanas copiadas al píxel.
  *
  * REGLA DE ESTE FICHERO (la vigila tests/unit/modules/conta/d1piel/pielCss.test.ts): toda regla va debajo de
- * :root[data-piel='nueva'] (lo pone ConPiel solo a quien lleva el aspecto nuevo) o es de una pieza nueva .pl-*, que no
- * usa ninguna pantalla de hoy. Sin el interruptor, este fichero no pinta nada: Sumied queda exactamente como hoy.
- *
- * Fase 1: los colores, la letra y las piezas comunes; el marco (franja, pestañas, cinta plegable, módulos, escritorio) y
- * la ventana (su barra de título). Por dentro, las pantallas de hoy solo cambian de colores y de letra (sus medidas no:
- * las fichas calcadas de ERP10 van colocadas al píxel). Cada pantalla pasa a las piezas .pl-* en la fase 2.
+ * :root[data-piel='nueva'] (lo pone NucleoEnCinta mientras se ve una pantalla de contabilidad en el ordenador) o es de
+ * una pieza .pl-*.
  */
 
 /* ── 0 · Los colores y las medidas de la piel (tokens) ─────────────────────────────────────────────────────────────── */
@@ -58,141 +54,12 @@
 /* ── 1 · El marco: la letra y los colores del núcleo, los de la piel ───────────────────────────────────────────────── */
 :root[data-piel='nueva'] .cx.cxm.s-esqueleto.k-nucleo {
   --k-letra: var(--pl-letra);
-  --k-sistema: var(--pl-letra);
   --k-azul: var(--pl-azul);
-  --k-pestana: var(--pl-azul-hondo);
-  --k-crema: var(--pl-crema);
-  --k-crema-activa: var(--pl-crema-activa);
-  --k-crema-borde: var(--pl-crema-borde);
-  --k-tinta-19s: var(--pl-tinta-marco);
-  --k-turquesa: var(--pl-turquesa);
   --k-mira: var(--pl-ambar);
   --k-rojo: var(--pl-rojo);
   font-family: var(--pl-letra);
   color: var(--pl-tinta);
 }
-
-/* 1a · La franja de arriba (24 px): la de la solidez, con la letra nueva y lo abierto como en la maqueta. */
-:root[data-piel='nueva'] .k-nucleo .k-arriba { gap: 9px; padding-left: 8px; font-size: 12px; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba-izquierda { gap: 9px; }
-:root[data-piel='nueva'] .k-nucleo .k-empresa-nombre { font-weight: 400; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila { border-left: 1px solid #D3DBE5; padding-left: 10px; margin-left: 2px; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestanas { align-items: center; gap: 2px; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana {
-  height: 19px; border: 1px solid transparent; border-radius: 4px; background: none; color: #3B4656; font-size: 11.5px; box-shadow: none;
-}
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana:hover { background: #E1E8F0; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-activa='si'] {
-  background: var(--pl-blanco); border-color: #C3CEDA; color: var(--pl-tinta); font-weight: 600; box-shadow: 0 1px 0 rgba(22, 32, 46, .05);
-}
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-cerrar { border-radius: 3px; color: var(--pl-gris-claro); }
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-cerrar:hover { background: #E3E8EE; color: var(--pl-tinta); }
-:root[data-piel='nueva'] .k-nucleo .k-trabajo-punto { background: var(--pl-ambar); width: 6px; height: 6px; }
-:root[data-piel='nueva'] .k-nucleo .k-buscador { border-radius: 3px; font-size: 11.5px; }
-
-/* 1a2 · D3 · La franja, igual que la maqueta (Julio la vio en producción, 06/12). */
-/* El logo: el de Sumied de siempre (no el de la maqueta), más grande, para que se lea en la franja de 24 px (el «Sumied»
- * de la maqueta, de referencia). LogoHorizontal le pone el alto en línea: por eso el !important. */
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-marca img,
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-marca svg { height: 20px !important; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-marca { padding: 0 1px; border-radius: 3px; }
-/* La empresa entera, como en la maqueta: encoge antes la lista de lo abierto (que lleva lo que no cabe a «N más ▾»). */
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila { min-width: 200px; margin-left: 8px; }
-:root[data-piel='nueva'] .k-nucleo .k-empresa svg { color: #9AA6B4; }
-/* Las ventanas abiertas: con su icono (lista, ficha, mayor, inicio); la minimizada, igual que las demás (no en gris ni en
- * cursiva: en la maqueta no se distinguen). */
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana { padding: 0 3px 0 0; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-ir { display: inline-flex; align-items: center; gap: 5px; padding: 0 3px 0 7px; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-pestana[data-minimizada='si'] { font-style: normal; opacity: 1; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-cerrar { width: 15px; height: 15px; display: inline-flex; align-items: center; justify-content: center; padding: 0; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-cerrar svg { width: 11px; height: 11px; }
-.pl-pestana-icono { width: 12px; height: 12px; flex-shrink: 0; color: var(--pl-gris, #5F6B7A); }
-:root[data-piel='nueva'] .k-nucleo .k-trabajo-pestana[data-activa='si'] .pl-pestana-icono { color: var(--pl-azul); }
-/* «+» (abrir otra cosa) hace lo mismo que la caja del buscador, que está al lado: con el aspecto nuevo, solo la caja. */
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mas { display: none; }
-/* «El mayor» (F5): discreto. Sin cuenta elegida, solo su icono (con su pista); con cuenta, «El mayor de la 62900003».
- * F5 sigue igual, y la línea de teclas de la ficha lo dice. */
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mayor { gap: 4px; padding: 0 5px; border-radius: 3px; color: var(--pl-gris); }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mayor:hover { background: #E1E8F0; color: var(--pl-tinta); }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mayor svg { width: 13px; height: 13px; color: var(--pl-gris-claro); }
-:root[data-piel='nueva'] .k-nucleo .k-arriba > .k-trabajo-fila .k-trabajo-mayor[data-cuenta='no'] span { display: none; }
-/* «N pestañas abiertas en otra empresa»: sigue (lleva a esa empresa), en pequeño y en gris. */
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-otras .k-estado-frase { color: var(--pl-gris); font-size: 11px; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-trabajo-otras .k-estado-frase:hover { color: var(--pl-tinta); }
-/* El buscador, con su lupa y el ancho de la maqueta (300 px; 210 por debajo de 1500). */
-:root[data-piel='nueva'] .k-nucleo .k-arriba-derecha { gap: 14px; }
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-buscador {
-  flex: 0 1 300px; width: auto; height: 18px; padding: 0 6px 0 22px; overflow: hidden;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237B8794' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 6px center / 12px 12px;
-}
-:root[data-piel='nueva'] .k-nucleo .k-arriba .k-buscador > span { overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1500px) { :root[data-piel='nueva'] .k-nucleo .k-arriba .k-buscador { flex-basis: 210px; } }
-/* La persona: el círculo con sus iniciales y su nombre completo. */
-:root[data-piel='nueva'] .k-nucleo .k-persona { gap: 6px; padding: 0 2px; border-radius: 3px; }
-:root[data-piel='nueva'] .k-nucleo .k-persona:hover { background: #DFE7F1; }
-:root[data-piel='nueva'] .k-nucleo .k-persona[data-iniciales]:not([data-iniciales=''])::before {
-  content: attr(data-iniciales); width: 16px; height: 16px; flex-shrink: 0; border-radius: 50%; background: var(--pl-azul); color: #fff;
-  font: 600 9px/16px var(--pl-letra); text-align: center; letter-spacing: 0;
-}
-:root[data-piel='nueva'] .k-nucleo .k-persona-nombre { max-width: 200px; }
-
-/* 1b · La fila de las pestañas de la cinta (28 px) y sus pestañas (24 px), con la forma de ERP10 y los colores de Sumied. */
-:root[data-piel='nueva'] .k-nucleo .k-cinta-pestanas { height: 28px; background: var(--pl-crema); border-bottom: 1px solid var(--pl-crema-borde); }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-pestana {
-  height: 24px; margin-right: 2px; padding: 0 21px 0 11px; font-size: 11.5px; font-weight: 500; background: var(--pl-azul-hondo); color: #fff;
-}
-:root[data-piel='nueva'] .k-nucleo .k-cinta-pestana:hover { background: #33465F; }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-pestana[aria-selected='true'] { background: var(--pl-crema-activa); color: var(--pl-tinta-marco); font-weight: 700; }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-pestanas button:focus-visible { outline-color: var(--pl-turquesa); }
-/* D3 · Los iconos de hoy a la derecha de las pestañas (−, +, correo, Excel, NEW, carpeta, recargar) no están en la
- * maqueta: con el aspecto nuevo no se ven. Lo que hacen sigue a mano: la letra (densidad) y Novedades, en el menú de la
- * persona; Documentos, en la cinta (Importaciones › Documentos); correo y Excel ya estaban apagados («desde cada listado»);
- * recargar, la del navegador. */
-:root[data-piel='nueva'] .k-nucleo .k-cinta-derecha { display: none; }
-
-/* 1c · La cinta plegable (como Office): plegada, solo las pestañas; un clic la despliega FLOTANDO encima de la ventana;
- *      fija con la chincheta (o Ctrl+F1). La caja .pl-cinta la pone CintaSegunPiel alrededor de la cinta de siempre. */
-.pl-cinta { position: relative; z-index: 30; flex-shrink: 0; }
-:root[data-piel='nueva'] .pl-cinta[data-modo='fija'] .k-cinta-pestanas,
-:root[data-piel='nueva'] .pl-cinta[data-modo='flotando'] .k-cinta-pestanas { border-bottom-color: transparent; }
-:root[data-piel='nueva'] .pl-cinta[data-modo='plegada'] .k-cinta-botones { display: none; }
-:root[data-piel='nueva'] .pl-cinta[data-modo='plegada'] .k-cinta-pestana[aria-selected='true'] { box-shadow: inset 0 -2px 0 #D9CFA8; }
-:root[data-piel='nueva'] .pl-cinta[data-modo='flotando'] .k-cinta-botones {
-  position: absolute; left: 0; right: 0; top: 28px; z-index: 31; box-shadow: var(--pl-sombra-flota), 0 1px 0 var(--pl-crema-borde);
-}
-:root[data-piel='nueva'] .k-nucleo .k-cinta-botones { height: 84px; padding: 4px 6px 0; background: var(--pl-crema); border-bottom: 1px solid var(--pl-crema-borde); }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo { padding: 0 10px; border-right-color: var(--pl-crema-borde); }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo-nombre { font-size: 10px; letter-spacing: .02em; color: #6F6A5C; }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo .k-boton { font-size: 11px; border-radius: 3px; color: #000; }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo .k-boton[data-tam='grande'] { min-width: 60px; }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo .k-boton:hover { background: var(--pl-crema-hover); }
-:root[data-piel='nueva'] .k-nucleo .k-cinta-grupo .k-boton[aria-current='page'] { background: #E3ECFA; outline: 1px solid #BFD3F5; }
-:root[data-piel='nueva'] .k-nucleo .k-contador { background: var(--pl-azul-hondo); font-family: var(--pl-mono); font-weight: 600; }
-:root[data-piel='nueva'] .k-nucleo .k-contador[data-tono='vence'] { background: var(--pl-rojo); }
-.pl-ver-cinta {
-  position: absolute; right: 6px; top: 4px; z-index: 32; height: 21px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 8px;
-  border: 0; border-radius: 4px; background: none; color: #3B4656; font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer;
-}
-.pl-ver-cinta:hover { background: var(--pl-crema-hover, #ECEAE2); color: var(--pl-tinta, #16202E); }
-.pl-ver-cinta:focus-visible, .pl-chincheta:focus-visible { outline: 2px solid var(--pl-azul, #0B4F7C); outline-offset: 0; }
-@media (max-width: 1599px) { .pl-ver-cinta-texto { display: none; } .pl-ver-cinta { padding: 0 4px; } }
-.pl-chincheta {
-  position: absolute; right: 6px; top: calc(28px + 84px - 26px); z-index: 33; height: 22px; display: inline-flex; align-items: center; gap: 5px;
-  padding: 0 7px; border: 0; border-radius: 4px; background: none; color: #5E5949; font: inherit; font-size: 11px; cursor: pointer;
-}
-.pl-chincheta:hover { background: var(--pl-crema-hover, #ECEAE2); color: var(--pl-tinta, #16202E); }
-
-/* 1d · Los módulos, a la izquierda (76 px): círculos con su letra; el elegido, en turquesa. */
-:root[data-piel='nueva'] .k-nucleo .k-modulos { width: 76px; padding-top: 6px; background: var(--pl-crema); border-right-color: var(--pl-crema-borde); }
-:root[data-piel='nueva'] .k-nucleo .k-modulos-lista { gap: 2px; }
-:root[data-piel='nueva'] .k-nucleo .k-modulo { padding: 5px 0 6px; gap: 3px; }
-:root[data-piel='nueva'] .k-nucleo .k-modulo:hover:not(:disabled) { background: var(--pl-crema-hover); }
-:root[data-piel='nueva'] .k-nucleo .k-modulo-icono { width: 36px; height: 36px; font: 600 19px/36px var(--pl-letra); background: #DCE6F7; color: var(--pl-tinta-marco); }
-:root[data-piel='nueva'] .k-nucleo .k-modulo-nombre { font-size: 10.5px; letter-spacing: -.01em; color: #1D2735; }
-:root[data-piel='nueva'] .k-nucleo .k-modulo[aria-current='true'] { background: #E3F7F4; outline: 0; box-shadow: inset 0 0 0 1px #9FDCD3; }
-:root[data-piel='nueva'] .k-nucleo .k-modulo[aria-current='true'] .k-modulo-icono { background: var(--pl-turquesa); color: var(--pl-tinta-marco); }
-:root[data-piel='nueva'] .k-nucleo .k-modulo:disabled .k-modulo-icono { background: #E6E4DC; color: #B4AF9F; opacity: 1; }
-:root[data-piel='nueva'] .k-nucleo .k-modulo:disabled .k-modulo-nombre { color: #A39E8E; opacity: 1; }
 
 /* 1e · El escritorio: el azul de Sumied con el turquesa en la esquina, y solo el logo (sin el dibujo), abajo a la derecha. */
 :root[data-piel='nueva'] .k-nucleo .k-panel {
@@ -200,9 +67,6 @@
     radial-gradient(1200px 700px at 100% 100%, rgba(18, 191, 174, .22), rgba(18, 191, 174, 0) 60%),
     linear-gradient(160deg, #0B2A66 0%, #0A3F9E 55%, #0A5BF0 100%);
 }
-:root[data-piel='nueva'] .k-nucleo .k-fondo { right: 40px; bottom: 30px; }
-:root[data-piel='nueva'] .k-nucleo .k-fondo-dibujo { display: none; }
-:root[data-piel='nueva'] .k-nucleo .k-fondo-logo img { height: 84px !important; opacity: .95; }
 
 /* ── 2 · La ventana (E1): redondeada, con su sombra; la barra de título en el azul de Sumied ─────────────────────────── */
 :root[data-piel='nueva'] .k-nucleo .k-ventana {
@@ -210,20 +74,9 @@
   border: 1px solid #B9C6D4; outline: 0; border-radius: var(--pl-radio-ventana); overflow: hidden; box-shadow: var(--pl-sombra-ventana);
 }
 :root[data-piel='nueva'] .k-nucleo .k-ventana[data-maximizada='si'] { border-radius: 0; }
-/* D3 · Con sitio (900 px de alto o más) y dos ventanas o más a la vista, en escalera como la maqueta a 1920 × 1080 (la
- * lista detrás y la ficha delante, desplazadas): los márgenes los pone VentanaDeTrabajo (enEscalera). */
-@media (min-height: 900px) {
-  :root[data-piel='nueva'] .k-nucleo .k-ventana[data-escalera='si'] {
-    top: var(--pl-escalera-arriba); left: var(--pl-escalera-izquierda); right: var(--pl-escalera-derecha); bottom: var(--pl-escalera-abajo);
-  }
-}
-:root[data-piel='nueva'] .k-nucleo .k-ventana-titulo,
 :root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo {
   height: 28px; gap: 8px; padding: 0 4px 0 10px; border-bottom: 0;
   background: linear-gradient(#0E5A8C, var(--pl-azul)); color: #fff; font-family: var(--pl-letra);
-}
-:root[data-piel='nueva'] .k-nucleo .k-ventana-logo {
-  width: 18px; height: 18px; border-radius: 4px; background: #fff; color: var(--pl-azul); font: 800 11px/18px var(--pl-letra);
 }
 /* D3 · La barra de título propia de las fichas (la pieza Ventana), con el icono «S» a la izquierda del título, como la de
  * la ventana y la maqueta. */
@@ -231,29 +84,8 @@
   content: 'S'; width: 18px; height: 18px; flex-shrink: 0; border-radius: 4px; background: #fff; color: var(--pl-azul); font: 800 11px/18px var(--pl-letra); text-align: center;
 }
 :root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-/* La etiqueta de estado que pone la pantalla (useEstadoDeVentana), en pastilla a la derecha del título. */
-.pl-ventana-estado {
-  display: inline-flex; align-items: center; gap: 4px; min-width: 0; flex-shrink: 1; overflow: hidden; padding: 1px 8px; border-radius: 999px;
-  background: rgba(255, 255, 255, .16); color: #fff; font: 500 11px/1.35 var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif); white-space: nowrap;
-}
-.pl-ventana-estado[data-tono='leida'] { background: #D9F6F1; color: #08665D; }
-.pl-ventana-estado svg { width: 12px; height: 12px; flex-shrink: 0; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana-nombre,
 :root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo h1 { font-size: 13px; font-weight: 600; letter-spacing: -.01em; color: #fff; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana-boton {
-  width: 36px; height: 26px; border: 0; border-radius: 4px; background: none; color: #DCE8F2; font: 600 12px/26px var(--pl-letra);
-}
-:root[data-piel='nueva'] .k-nucleo .k-ventana-boton:hover { background: rgba(255, 255, 255, .14); color: #fff; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana-boton svg { width: 12px; height: 12px; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana-boton svg path, :root[data-piel='nueva'] .k-nucleo .k-ventana-boton svg rect { stroke-width: 1.3; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana-boton.k-ventana-cerrar { font-weight: 400; font-size: 13px; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana-boton.k-ventana-cerrar { width: 36px; background: none; border: 0; color: #DCE8F2; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana-boton.k-ventana-cerrar:hover { background: var(--pl-rojo); color: #fff; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana[data-activa='no'] .k-ventana-titulo,
-:root[data-piel='nueva'] .k-nucleo .k-ventana[data-activa='no'] .kp-ventana-titulo { background: linear-gradient(#7F98B1, #6F88A2); color: #fff; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana[data-activa='no'] .kp-ventana-titulo h1 { color: #fff; }
 :root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-aspa { color: #DCE8F2; }
-:root[data-piel='nueva'] .k-nucleo .k-ventana-asa { background: linear-gradient(135deg, transparent 50%, #B9C6D4 50%); }
 
 /* 2b · Por dentro, las piezas de hoy (kp-*) cambian de colores, no de medidas: los rótulos en gris, la cabecera de las
  *      rejillas en blanco como la v0, la fila elegida en azul suave, el foco en el azul de Sumied. */
@@ -295,15 +127,12 @@
 :root[data-piel='nueva'] .kp-separador { background: var(--pl-linea); }
 :root[data-piel='nueva'] .kp-separador:hover, :root[data-piel='nueva'] .kp-separador:focus-visible { background: var(--pl-azul); }
 :root[data-piel='nueva'] .kp-plegar { border-radius: 4px; border-color: var(--pl-linea); color: var(--pl-azul); }
-:root[data-piel='nueva'] .kp-documento { background: #E4E9EF; }
 :root[data-piel='nueva'] .kp-documento-barra { min-height: 32px; background: #fff; border-bottom-color: var(--pl-linea); color: var(--pl-gris); font-size: 12px; }
 :root[data-piel='nueva'] .kp-documento-barra > button { border-radius: 5px; color: var(--pl-gris); font-size: 12px; }
 :root[data-piel='nueva'] .kp-documento-barra > button:hover:not(:disabled) { background: var(--pl-fondo); color: var(--pl-tinta); }
-:root[data-piel='nueva'] .kp-documento-cuerpo { padding: 10px; }
-:root[data-piel='nueva'] .kp-hoja { box-shadow: 0 1px 3px rgba(0, 0, 0, .12); background: #fff; }
 
 /* ── 3 · Las piezas nuevas (.pl-*): las que usará cada pantalla al pasarla a la piel (fase 2) ──────────────────────── */
-.pl-pieza, .pl-lista-cabeza, .pl-segmentos, .pl-filtros, .pl-caja-panel, .pl-teclas, .pl-barra, .pl-boton, .pl-campo, .pl-caja, .pl-recuadro, .pl-rejilla-caja, .pl-pastilla, .pl-estado, .pl-con-pdf {
+.pl-lista-cabeza, .pl-segmentos, .pl-filtros, .pl-caja-panel, .pl-teclas, .pl-barra, .pl-boton, .pl-campo, .pl-caja, .pl-recuadro, .pl-rejilla-caja, .pl-pastilla, .pl-estado, .pl-con-pdf {
   font-family: var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif);
 }
 
@@ -415,7 +244,6 @@
 /* 3g · La ficha y su PDF: el separador de siempre (ConDocumento), con el aspecto de la piel. */
 .pl-con-pdf { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pl-con-pdf .kp-separador { background: var(--pl-linea, #DCE3EB); }
-.pl-con-pdf .kp-documento { background: #E4E9EF; }
 
 /* 3h · Lo de encima de una lista (la v0): el título y lo que hay; los segmentos con su número; los filtros en pastilla. */
 .pl-lista-cabeza { flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 10px 14px 8px; }

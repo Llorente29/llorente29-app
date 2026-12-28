@@ -1,8 +1,7 @@
 // src/modules/conta/nucleo/emitida/ListaExpedidas.tsx
 //
 // D2 · La lista de facturas expedidas con la piel nueva (las listas de la v0; la de recibidas de la maqueta del marco,
-// aprobada por Julio el 06/12, es su referencia). Solo sale en una pestaña del núcleo con el aspecto nuevo
-// (EnPielNueva); si no, la lista de hoy (ventas/FacturasPage), tal cual.
+// aprobada por Julio el 06/12, es su referencia). En el móvil, ventas/FacturasPage.
 //
 // Misma lógica y mismos servicios que la de hoy: las mismas facturas (leerFacturasVenta), las mismas pestañas con su
 // número (pestanasFacturas), los mismos filtros en la dirección (filtrosFacturas: ?ver, ?mes, ?origen, ?serie, ?local,
@@ -31,7 +30,7 @@ import { DialogoComprobarHacienda } from '@/modules/conta/verifactu/ComprobarCon
 import { PdfsQueFaltan } from '@/modules/conta/ventas/PdfsQueFaltan'
 import { localesDeLaCuenta } from '@/modules/conta/services/diarioService'
 import { MAX_FILAS } from '@/modules/conta/facturacion/emitidas'
-import { conCambio, escribirOrden, useNombreDePestana } from '@/modules/conta/diseno/plantillas'
+import { conCambio, escribirOrden } from '@/modules/conta/diseno/plantillas'
 import { excelLibroExpedidas } from '@/modules/conta/libros/exportar'
 import {
   NOMBRE_ORIGEN, cifrasFacturas, filasFacturas, filtrarSinPestana, filtrosFacturas, origenesQueHay, pestanasFacturas, seriesQueHay, textoTraspaso,
@@ -64,7 +63,6 @@ export default function ListaExpedidas() {
   const [errorPdf, setErrorPdf] = useState<string | null>(null)
   // D4a · Las marcadas (las casillas): para «Exportar libro registro». Se quedan las que siguen en la lista.
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set())
-  useNombreDePestana('Facturas expedidas')
   const hoy = hoyEnMadrid()
   const f = filtrosFacturas(query)
   // D4a · «por fecha de» y «Operación» (?por= ?op=), como recibidas: por introducción con un mes, se lee también lo de antes.
