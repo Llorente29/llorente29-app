@@ -20,7 +20,7 @@ import { leerEmpresasConCodigo } from '@/modules/conta/despacho/api'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import './traer.css'
 import {
-  ErrorDeListado, huellaDelListado, leerListado, norm, proponerMapeo, type FilaListado, type ListadoLeido,
+  ErrorDeListado, avisoDeColumna, huellaDelListado, leerListado, norm, proponerMapeo, type FilaListado, type ListadoLeido,
 } from './listadoCegid'
 import {
   abrirListado, aplicarListado, apartarFila, cargarListado, centroDeLote, deshacerListado, ensayarListado, leerFilasEnsayadas, mapearListado,
@@ -309,6 +309,11 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                     <small>{leido.ejemplos[c].join(' · ') || 'vacía'}</small>
                     <Selector valor={mapeo[c] ?? ''} alCambiar={(v) => asignar(c, v)} aria-label={`Qué es la columna ${c}`}
                       opciones={[{ valor: '', texto: 'Sin asignar' }, ...datos.map((d) => ({ valor: d.dato, texto: d.nombre }))]} />
+                    {avisoDeColumna(mapeo[c] ?? '', leido.ejemplos[c]) && (
+                      <small data-prueba="listado-columna-aviso" role="status" style={{ whiteSpace: 'normal', color: 'var(--s-aviso, #8a5a00)' }}>
+                        {avisoDeColumna(mapeo[c] ?? '', leido.ejemplos[c])} Mira que sea la columna que quieres.
+                      </small>
+                    )}
                   </div>
                 ))}
               </div>
