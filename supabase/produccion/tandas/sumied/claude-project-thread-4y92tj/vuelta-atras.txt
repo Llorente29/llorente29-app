@@ -1,3 +1,3 @@
-# LAB3g · vuelta atrás: repone las tres funciones y quita las tablas y la cola. Si ya hay nóminas leídas, sus tablas se quedan.
-supabase/vuelta-atras/20261228T1300_4y92tj_nominas_anteriores_cegid.down.sql
+# LAB3h · vuelta atrás: las cuatro funciones quedan como estaban y se quitan las tres nuevas y las dos columnas. No toca ninguna nómina.
+supabase/vuelta-atras/20261228T1600_4y92tj_nominas_cegid_pedir.down.sql
 cuenta: scripts/conta/produccion/cuentas/lab3g-nominas-cegid.sql

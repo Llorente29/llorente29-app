@@ -1,7 +1,7 @@
 // supabase/functions/conta-laboral-nominas/index.ts
 //
 // LAB3g · LAS NÓMINAS ANTERIORES HECHAS EN CEGID: leerlas y enseñar su PDF. De Cegid SOLO SE LEE (_shared/erp10Laboral.ts, lista blanca).
-//   · { accion: 'leer' }, solo con x-cron-secret: coge el turno de una empresa (_lab_nominas_cegid_tomar) y la sigue por donde iba: qué meses tiene, las
+//   · { accion: 'leer' }, solo con x-cron-secret: coge el turno de una empresa (_lab_nominas_cegid_tomar), y si acaba pronto el de otra, y la sigue por donde iba: qué meses tiene, las
 //     nóminas de cada mes y sus PDF, que van al almacén privado «laboral-nominas». La despierta _lab_nominas_cegid_despertar (cron), a las horas del
 //     despacho y solo si está encendido. Lo que hace una vuelta, en _shared/erp10LaboralNominas.ts.
 //   · { accion: 'pdf', persona, nomina }, con la sesión: una dirección de un minuto para abrir ese PDF. Quién puede lo dice la base con esa
@@ -13,7 +13,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { ClienteDiezNom, codigoDiezNom } from "../_shared/erp10Laboral.ts";
-import { FalloNuestro, textoDeRespuesta, vuelta, type Fuera } from "../_shared/erp10LaboralNominas.ts";
+import { FalloNuestro, motivoDeCegid, textoDeRespuesta, vuelta, type Fuera } from "../_shared/erp10LaboralNominas.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -22,6 +22,10 @@ const ALMACEN = "laboral-nominas";
 const CONECTOR = "erp10_laboral";
 /** No se empieza otra lectura pasado este tiempo. */
 const TOPE_MS = 105_000;
+/** Ni otra empresa pasado este: con lo que queda tiene que caberle la lista de sus meses. */
+const OTRA_MS = 40_000;
+/** Ni más PDF que estos por vuelta: descodificarlos y mirarlos gasta procesador, y la función tiene un tope de dos segundos. */
+const TOPE_BYTES = 3_000_000;
 /** Y a este se corta lo que se esté leyendo: la función muere a los 150 s, y antes hay que apuntar la vuelta y soltar el turno. */
 const CORTE_MS = 130_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,10 +38,10 @@ async function rpc<T>(f: string, args: Record<string, unknown>): Promise<T> {
   return data as T;
 }
 
+const motivos = new Set<string>();
 interface Turno { company_id: string; account_id: string; codigo: string; indice: boolean }
 
-async function leer(t: Turno) {
-  const desde = Date.now();
+async function leer(t: Turno, desde: number, gastado: { bytes: number }) {
   const empresa = codigoDiezNom(t.codigo);
   if (empresa === null) throw new FalloNuestro("La empresa no tiene un código numérico de ERP10.");
   if (!(await cuentaPuedeSalir(srv, t.account_id))) throw new FalloNuestro("La cuenta no sale a Cegid (demo o pausada).");
@@ -55,6 +59,8 @@ async function leer(t: Turno) {
       const queda = Math.max(1, Math.min(25_000, CORTE_MS - (Date.now() - desde)));
       const r = await fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(queda) });
       const texto = textoDeRespuesta(new Uint8Array(await r.arrayBuffer()));
+      // El motivo de Cegid, una vez por lectura y sin su texto. El de la entrada no se mira: podría devolver las claves.
+      if (r.status >= 500 && !url.includes("/Auth/") && !motivos.has(t.codigo)) { motivos.add(t.codigo); console.error(`conta-laboral-nominas · Cegid ${r.status} en ${new URL(url).pathname.split("/")[3] ?? "?"}: ${motivoDeCegid(texto)}`); }
       return { status: r.status, text: () => Promise.resolve(texto) };
     },
   });
@@ -72,6 +78,7 @@ async function leer(t: Turno) {
     },
     mesFallido: async (anio, mes, p_fallo) => { await rpc("_lab_nominas_cegid_mes_fallo", { p_company, p_anio: anio, p_mes: mes, p_fallo }); },
     guardarPdf: async (n, pdf) => {
+      gastado.bytes += pdf.length;
       const ruta = `${t.account_id}/${t.company_id}/${n.anio}/${String(n.mes).padStart(2, "0")}/${n.trabajador}-${n.contrato}.pdf`;
       const { error } = await srv.storage.from(ALMACEN).upload(ruta, pdf, { contentType: "application/pdf", upsert: true });
       if (error) throw new FalloNuestro("El almacén de Sumied no ha guardado un PDF.");
@@ -82,7 +89,7 @@ async function leer(t: Turno) {
     },
   };
   const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date());
-  return await vuelta(api, { empresa, indice: t.indice, hoy, queda: () => Date.now() - desde < TOPE_MS }, fuera);
+  return await vuelta(api, { empresa, indice: t.indice, hoy, queda: () => Date.now() - desde < TOPE_MS && gastado.bytes < TOPE_BYTES }, fuera);
 }
 
 Deno.serve(async (req) => {
@@ -95,15 +102,23 @@ Deno.serve(async (req) => {
     const esperado = Deno.env.get("CRON_SECRET") ?? "";
     if (!esperado || (req.headers.get("x-cron-secret") ?? "") !== esperado) return json({ error: "no autorizado" }, 401);
     try {
-      const t = await rpc<Turno | null>("_lab_nominas_cegid_tomar", { p_ya: b.ya === true });
-      if (!t) return json({ ok: true, nada: true });
-      let fallo: string | null;
-      let hecho: Record<string, unknown> = {};
-      try { const v = await leer(t); hecho = { ...v }; fallo = v.fallo; } catch (x) { fallo = x instanceof FalloNuestro ? x.message : "No se ha podido leer."; }
-      await rpc("_lab_nominas_cegid_soltar", { p_company: t.company_id, p_fallo: fallo });
-      const dicho = { codigo: t.codigo, ...hecho, fallo };
-      console.log(`conta-laboral-nominas · ${JSON.stringify(dicho)}`);
-      return json({ ok: !fallo, ...dicho });
+      const desde = Date.now();
+      const hechas: Record<string, unknown>[] = [];
+      const gastado = { bytes: 0 };
+      motivos.clear();
+      // Una empresa detrás de otra: con muchas pequeñas, una por despertar tardaría horas. La que se suelta no vuelve a salir hasta que pase su espera.
+      while (!hechas.length || (Date.now() - desde < OTRA_MS && gastado.bytes < TOPE_BYTES)) {
+        const t = await rpc<Turno | null>("_lab_nominas_cegid_tomar", { p_ya: b.ya === true });
+        if (!t) break;
+        let fallo: string | null;
+        let hecho: Record<string, unknown> = {};
+        try { const v = await leer(t, desde, gastado); hecho = { ...v }; fallo = v.fallo; } catch (x) { fallo = x instanceof FalloNuestro ? x.message : "No se ha podido leer."; }
+        await rpc("_lab_nominas_cegid_soltar", { p_company: t.company_id, p_fallo: fallo });
+        const dicho = { codigo: t.codigo, ...hecho, fallo };
+        console.log(`conta-laboral-nominas · ${JSON.stringify(dicho)}`);
+        hechas.push(dicho);
+      }
+      return json({ ok: hechas.every((h) => !h.fallo), empresas: hechas });
     } catch (x) {
       console.error(`conta-laboral-nominas · ${x instanceof FalloNuestro ? x.message : "error"}`);
       return json({ error: "no se ha podido seguir con las nóminas de Cegid" }, 500);

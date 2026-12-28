@@ -1,3 +1,6 @@
 # LAB3g · Laboral · las nóminas anteriores leídas del laboral de Cegid. Desde la rama, solo en ROLLBACK. Su prueba pasa también con la migración ya puesta.
 supabase/migrations/20261228T1300_4y92tj_nominas_anteriores_cegid.sql
 supabase/staging/sql/20261228_4y92tj_nominas_cegid_prueba.sql
+# LAB3h · pedir ahora las nóminas de Cegid (28/12). Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261228T1600_4y92tj_nominas_cegid_pedir.sql
+supabase/staging/sql/20261228_4y92tj_nominas_cegid_pedir_prueba.sql
