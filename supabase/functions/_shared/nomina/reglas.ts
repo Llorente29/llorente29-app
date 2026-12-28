@@ -157,9 +157,14 @@ const DETALLES: Record<string, (v: string) => string> = {
   situacion: (v) => `situación ${v}`, hijos: (v) => (v === '1' ? '1 hijo' : `${v} hijos`), de: (v) => v.replaceAll('_', ' '), por: (v) => v.replaceAll('_', ' '), donde: (v) => (v === 'la_palma' ? 'La Palma' : 'Ceuta y Melilla'),
 }
 
+/** «la base mínima (grupo 4)» */
+export function nombrarRegla(p: ReglaPedida): string {
+  const detalle = Object.entries(p.ambito).filter(([k]) => k in DETALLES).map(([k, v]) => DETALLES[k](String(v))).join(', ')
+  return `${NOMBRES[p.clave] ?? `«${p.clave}»`}${detalle ? ` (${detalle})` : ''}`
+}
+
 /** «Falta la base mínima (grupo 4) del 31/01/2028.» Para enseñarlo tal cual. */
 export function decirQueFalta(p: ReglaPedida, fecha: string): string {
-  const detalle = Object.entries(p.ambito).filter(([k]) => k in DETALLES).map(([k, v]) => DETALLES[k](String(v))).join(', ')
   const [a, m, d] = fecha.split('-')
-  return `Falta ${NOMBRES[p.clave] ?? `«${p.clave}»`}${detalle ? ` (${detalle})` : ''} del ${d}/${m}/${a}.`
+  return `Falta ${nombrarRegla(p)} del ${d}/${m}/${a}.`
 }

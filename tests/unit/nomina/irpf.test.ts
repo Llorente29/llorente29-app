@@ -1,5 +1,7 @@
 // NOM3a · La retención del IRPF. Los importes se leen de la propia migración y se cotejan con los textos de la Agencia Tributaria; los casos marcados «AEAT» son
 // los ejemplos que ella publica (docs/conta/fuentes/textos). Los demás son inventados y su cuenta, hecha a mano, va escrita al lado.
+// irpf.cotejo.json: 193 casos inventados con lo que da OTRA implementación, escrita aparte desde el texto oficial en la revisión del 28/12/2026, sin mirar esta.
+// Entonces se compararon 100.000; estos son los que tocan cada camino. Cada uno: [caso, [tipo, importe, vivienda, base, mínimo, cuota]].
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { calcularRetencion, regularizarRetencion, type Antes, type DatosRetencion, type Retencion } from '../../../supabase/functions/_shared/nomina/irpf'
@@ -39,6 +41,30 @@ describe('los importes son los que publica la Agencia Tributaria', () => {
       if (v27 !== 'null') expect(esta(de2027, v27), `${clave} ${ambito} ${v27}`).toBe(true)
     }
   })
+  it('cada una en su sitio: la tabla, escrita otra vez a mano desde el texto', () => {
+    // «clave ámbito» y sus valores, en el orden de la migración. Si 2026 y 2027 no son iguales, va cada uno por su lado.
+    const A_MANO: Record<string, string> = {
+      irpf_escala_hasta: '1:12450 2:20200 3:35200 4:60000 5:300000', irpf_escala_tipo: '1:19 2:24 3:30 4:37 5:45 6:47',
+      irpf_sin_retencion: '1,1:17644 1,2:18694 2,0:17197 2,1:18130 2,2:19262 3,0:15876 3,1:16342 3,2:16867',
+      irpf_gastos: 'todos:2000 mudanza:2000 discapacidad_33:3500 discapacidad_65:7750',
+      irpf_trabajo_hasta: '1:14852 2:17673.52 3:19747.5', irpf_trabajo_cuantia: '1:7302 2:7302 3:2364.34', irpf_trabajo_baja: '2:175 3:114',
+      irpf_reduccion: 'pensionista:600 desempleo:1200 tres_hijos:600',
+      irpf_minimo: 'contribuyente:5550 desde_65:1150 desde_75:1400 hijo_1:2400 hijo_2:2700 hijo_3:4000 hijo_4:4500 hijo_menor_3:2800 mayor:1150 mayor_desde_75:1400 '
+        + 'discapacidad_33:3000 discapacidad_65:9000 ayuda:3000 alimentos:1980',
+      irpf_techo_hasta: ':35200', irpf_techo_tipo: ':43', irpf_vivienda_hasta: ':33007.2', irpf_vivienda_tipo: ':2',
+      irpf_tipo_minimo: 'menos_de_un_anio,general:2 menos_de_un_anio,reducido:0.8 especial,general:15 especial,reducido:6', irpf_tipo_maximo: 'general:47 reducido:19',
+    }
+    const DE_2027: Record<string, string> = { ...A_MANO, irpf_salario_minimo_hasta: ':23171.89', irpf_salario_minimo_entera: ':18004', irpf_salario_minimo_cuantia: ':1033.58', irpf_salario_minimo_baja: ':20', irpf_territorio: 'ceuta_melilla:40 la_palma:100' }
+    const DE_2026: Record<string, string> = { ...A_MANO, irpf_salario_minimo_hasta: ':0', irpf_territorio: 'ceuta_melilla:40 la_palma:100' }
+    const hay = (dia: string) => {
+      const t: Record<string, string[]> = {}
+      for (const f of REGLAS.filter((x) => x.desde <= dia && dia <= (x.hasta ?? ''))) (t[f.clave] ??= []).push(`${Object.values(f.ambito).join(',')}:${Number(f.valor)}`)
+      return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, v.join(' ')]))
+    }
+    for (const dia of ['2026-01-01', '2026-09-09']) expect(hay(dia)).toEqual(DE_2026)
+    for (const dia of ['2026-09-10', '2026-12-31']) expect(hay(dia)).toEqual({ ...DE_2026, irpf_territorio: 'ceuta_melilla:40 la_palma:40' })
+    for (const dia of ['2027-01-01', '2027-12-31']) expect(hay(dia)).toEqual(DE_2027)
+  })
   it('la rebaja del salario mínimo solo está en 2027 y acaba justo donde dice', () => {
     expect(enero.includes('REDUSMI')).toBe(false)
     expect(septiembre.includes('REDUSMI')).toBe(false)
@@ -66,6 +92,22 @@ describe('los ejemplos de la Agencia Tributaria', () => {
     expect(primero).toMatchObject({ tipo: 1424, importe: 356000 })
     const r = vale(cambia({ ...d, vivienda: true }, { motivos: ['vivienda'], cobrado: eur(6250), retenido: eur(890), retribucion: eur(25000), importe: primero.importe }))
     expect(r).toMatchObject({ tipo: 1224, vivienda: 37500 })
+  })
+})
+
+describe('lo mismo que otra implementación del texto oficial', () => {
+  type Caso = { fecha: string; d: DatosRetencion; antes?: Antes }
+  const casos = JSON.parse(readFileSync('tests/unit/nomina/irpf.cotejo.json', 'utf8')) as [Caso, number[]][]
+  const da = (r: Retencion) => [r.tipo, r.importe, r.vivienda, r.base, r.minimo, r.cuota]
+  it('el tipo del principio del año', () => {
+    const suyos = casos.filter(([c]) => !c.antes)
+    expect(suyos).toHaveLength(80)
+    for (const [c, v] of suyos) expect(da(vale(calcularRetencion(c.d, lector(c.fecha)))), JSON.stringify(c)).toEqual(v)
+  })
+  it('el tipo nuevo cuando algo cambia', () => {
+    const suyos = casos.filter(([c]) => c.antes)
+    expect(suyos).toHaveLength(113)
+    for (const [c, v] of suyos) expect(da(vale(regularizarRetencion(c.d, c.antes!, lector(c.fecha)))), JSON.stringify(c)).toEqual(v)
   })
 })
 
@@ -175,7 +217,7 @@ describe('la cuota y el tipo', () => {
     expect(r.avisos).toEqual(['Cobra 33.007,20 € o más: la vivienda no baja la retención.'])
   })
   it('con menos de un año, al menos el 2 %, aunque no llegue al límite; una relación especial, el 15 %', () => {
-    expect(sale({ retribucion: eur(9000), cotizaciones: eur(585), contrato: 'menos_de_un_anio' })).toMatchObject({ tipo: 200, importe: 18000, sinRetencion: true })
+    expect(sale({ retribucion: eur(9000), cotizaciones: eur(585), contrato: 'menos_de_un_anio' })).toMatchObject({ tipo: 200, importe: 18000, sinRetencion: true, avisos: ['Saldría el 0,00 % y se queda en el 2,00 %: es el mínimo de un contrato de menos de un año.'] })
     expect(sale({ retribucion: eur(9000), cotizaciones: eur(585), contrato: 'especial' }).tipo).toBe(1500)
     expect(sale({ contrato: 'menos_de_un_anio' }).tipo).toBe(1596)
   })
@@ -192,7 +234,7 @@ describe('la cuota y el tipo', () => {
     const territorio = { donde: 'la_palma', trabaja: true } as const
     expect(sale({ territorio }, '2026-09-09')).toMatchObject({ tipo: 1596, provisional: false })
     expect(sale({ territorio }, '2026-09-10')).toMatchObject({ tipo: 638, provisional: false })
-    expect(sale({ territorio }, '2027-01-31')).toMatchObject({ tipo: 1596, provisional: true })
+    expect(sale({ territorio }, '2027-01-31')).toMatchObject({ tipo: 1596, provisional: true, avisos: ['Aún sin confirmar: la rebaja de Ceuta, Melilla y La Palma (La Palma).'] })
   })
 })
 
@@ -229,17 +271,21 @@ describe('cuando algo cambia a mitad de año', () => {
     expect(r).toMatchObject({ tipo: 1806, base: eur(27600), importe: 538965, avisos: [] })
   })
   it('si lo que tributa baja, el tipo no puede subir', () => {
-    // Le han retenido de menos: (4.551 − 1.000) / 14.250 saldría el 24,91 %.
+    // Le han retenido de menos: con un hijo la cuota baja a 4.323 €, y (4.323 − 1.000) / 14.250 = 23,31 %
     const r = vale(cambia({ hijos: [HIJO] }, antes({ motivos: ['minimo'], retenido: eur(1000) })))
     expect(r.tipo).toBe(1596)
-    expect(r.avisos[0]).toContain('no puede subir')
+    expect(r.avisos).toEqual(['Saldría el 23,31 % y se queda en el 15,96 %: no puede subir, porque lo que tributa no ha aumentado.'])
+  })
+  it('si lo que tributa se queda igual, tampoco', () => {
+    // La base sube 1.200 € y el mínimo, por el hijo, otros 1.200 €.
+    expect(vale(cambia({ retribucion: eur(29700), hijos: [HIJO] }, antes({ motivos: ['base', 'minimo'], retenido: eur(1000) }))).tipo).toBe(1596)
   })
   it('al subir, no se retiene más de lo que ha aumentado lo que tributa', () => {
     // Sube 100 € y antes se iban a retener 4.000 €: como mucho, 4.100 €. (4.100 − 1.000) / 14.350 = 21,60 %
     const r = vale(cambia({ retribucion: eur(28600) }, antes({ retenido: eur(1000), importe: eur(4000) })))
     expect(r.base - inicial.base).toBe(10000)
     expect(r.tipo).toBe(2160)
-    expect(r.avisos[0]).toContain('más de lo que ha aumentado')
+    expect(r.avisos[0]).toContain('más de lo que ha aumentado lo que tributa')
   })
   it('perder la situación 2 no lleva ese freno', () => {
     const r = vale(cambia({}, antes({ motivos: ['situacion'], retenido: eur(1000) })))
@@ -250,14 +296,48 @@ describe('cuando algo cambia a mitad de año', () => {
     const r = vale(cambia({}, { motivos: ['otras'], cobrado: eur(27000), retenido: 0 }))
     expect(r).toMatchObject({ tipo: 4700, importe: 70500 })
   })
-  it('sigue tras acabar un contrato: cuenta lo cobrado y lo retenido, y el mínimo del 2 % si dura menos de un año', () => {
-    expect(vale(cambia({ retribucion: eur(12000), cotizaciones: eur(780), contrato: 'menos_de_un_anio' }, { motivos: ['otras'], cobrado: eur(6000), retenido: eur(120) }))).toMatchObject({ tipo: 200, importe: 24000 })
+  it('renovar un contrato es un cambio de la base: se cuenta lo cobrado, lo retenido y la vivienda que ya tenía', () => {
+    // Seis meses, 14.250 €, al 2 % con la vivienda puesta. Al renovar cobra 28.500 € en el año: (4.551 − 285 − 570) / 14.250 = 25,936…
+    const corto: Partial<DatosRetencion> = { retribucion: eur(14250), cotizaciones: eur(850), contrato: 'menos_de_un_anio', vivienda: true }
+    const primero = sale(corto)
+    expect(primero).toMatchObject({ tipo: 200, importe: 28500, vivienda: 28500 })
+    const a: Antes = { motivos: ['base'], cobrado: eur(14250), retenido: 28500, retribucion: eur(14250), importe: 28500, base: primero.base, minimo: primero.minimo, tipo: 200, vivienda: 28500 }
+    expect(() => vale(cambia({ vivienda: true }, a))).not.toThrow()
+    expect(vale(cambia({ vivienda: true }, a))).toMatchObject({ vivienda: 57000, tipo: 2593 })
+    const poco = { retribucion: eur(16000), cotizaciones: eur(1040), contrato: 'menos_de_un_anio' } as const
+    const sin = sale({ ...poco, retribucion: eur(8000), cotizaciones: eur(520) })
+    expect(vale(cambia(poco, { motivos: ['base'], cobrado: eur(8000), retenido: eur(160), retribucion: eur(8000), importe: sin.importe, base: sin.base, minimo: sin.minimo, tipo: sin.tipo }))).toMatchObject({ tipo: 200, importe: 32000 })
+  })
+  it('tras el freno se mantiene el mínimo de una relación especial, también en 2027', () => {
+    // El texto de 2027, leído tal cual, lo dejaría en el 4,43 %. El Reglamento (arts. 86.2 y 87.3) no.
+    const d: Partial<DatosRetencion> = { retribucion: 3080421, cotizaciones: 200227, alimentos: 39635, contrato: 'especial' }
+    const a: Antes = { motivos: ['base'], retribucion: 3070193, importe: 199202, base: 2670631, minimo: 555000, tipo: 1531, cobrado: 767548, retenido: 106112 }
+    for (const dia of ['2026-06-30', '2027-01-01']) {
+      const r = vale(cambia(d, a, dia))
+      expect(r.tipo).toBe(1500)
+      expect(r.avisos).toHaveLength(1)
+      expect(r.avisos[0]).toContain('se queda en el 15,00 %: es el mínimo de una relación laboral especial')
+    }
+  })
+  it('quitar la vivienda y cambiar el sueldo son dos pasos, y el resultado es otro', () => {
+    const v = sale({ vivienda: true })
+    const sube = { retribucion: eur(30000), cotizaciones: eur(1800) }
+    const a = antes({ retenido: 198930, importe: v.importe, tipo: v.tipo, vivienda: v.vivienda })
+    const junto = cambia(sube, a)
+    expect(junto).toEqual({ ok: false, faltan: ['Ya no tiene la deducción por vivienda: primero se quita, y después se hace el otro cambio.'] })
+    const uno = vale(cambia({}, { motivos: ['sin_vivienda'], cobrado: eur(14250), retenido: 198930, retribucion: eur(28500), importe: v.importe, vivienda: v.vivienda }))
+    // (4.551 + 1.500 − 100 de Seguridad Social, al 30 % = 420 → 4.971 − 1.989,30 − 285) / 15.750 = 17,12 %
+    expect(vale(cambia(sube, { ...a, importe: uno.importe, tipo: uno.tipo, vivienda: uno.vivienda }))).toMatchObject({ tipo: 1712, vivienda: 28500 })
   })
   it('la vivienda: al dejar de tenerla se quita la de lo que queda', () => {
     const v = sale({ vivienda: true })
     // 570 − 2 % de 14.250 = 285. (4.551 − 1.989,30 − 285) / 14.250 = 15,97 %
     const r = vale(cambia({}, { motivos: ['sin_vivienda'], cobrado: eur(14250), retenido: 198930, retribucion: eur(28500), importe: v.importe, vivienda: v.vivienda }))
     expect(r).toMatchObject({ vivienda: 28500, tipo: 1597 })
+  })
+  it('la vivienda nunca pasa de su límite: 660,14 €', () => {
+    // 500 de antes y el 2 % de los 15.000 € que quedan serían 800 €.
+    expect(vale(cambia({ retribucion: eur(30000), vivienda: true }, { motivos: ['vivienda'], cobrado: eur(15000), retenido: eur(2000), retribucion: eur(30000), importe: eur(4000), vivienda: eur(500) })).vivienda).toBe(66014)
   })
   it('la vivienda, en un cambio de sueldo: el 2 % de la diferencia', () => {
     const v = sale({ vivienda: true })
@@ -285,6 +365,18 @@ describe('cuando algo cambia a mitad de año', () => {
     expect(no({ retribucion: eur(29000), vivienda: true }, antes({ motivos: ['vivienda'] }))).toContain('dos cambios')
     expect(no({ vivienda: true }, antes())).toContain('ese es el motivo')
     expect(no({ retribucion: eur(34000), vivienda: true }, antes({ vivienda: 57000 }))).toContain('dos cambios')
+    expect(no({ retribucion: eur(30000), vivienda: true }, antes({ retribucion: eur(34000), importe: eur(6000) }))).toContain('Primero el sueldo')
+    expect(no({ retribucion: eur(30000) }, antes({ vivienda: eur(5000) }))).toContain('no es válida')
+    expect(no({ retribucion: eur(30000), vivienda: true }, antes({ vivienda: 57001 }))).toContain('no es válida')
+    expect(no({}, antes())).toContain('es la misma')
+    expect(no({}, antes({ motivos: ['minimo'] }))).toContain('es el mismo')
+    expect(no({ vivienda: true }, { motivos: ['otras'], cobrado: eur(100), retenido: 0, vivienda: 100 })).toContain('otras causas')
+    // Tan cerca del final que quitar la vivienda de lo que queda pasa de lo que se había contado.
+    expect(no({}, { motivos: ['sin_vivienda'], cobrado: eur(14250), retenido: 0, retribucion: eur(28500), importe: 397860, vivienda: 28000 })).toContain('no cuadra')
+    const palma = { territorio: { donde: 'la_palma', trabaja: true } } as const
+    const enPalma = regularizarRetencion(persona({ ...palma, retribucion: eur(30000) }), antes(), lector('2026-09-30'))
+    expect(enPalma.ok ? '' : enPalma.faltan.join()).toContain('La Palma aún no se calcula')
+    expect(regularizarRetencion(persona({ ...palma, retribucion: eur(30000) }), antes(), lector('2026-08-31')).ok).toBe(true)
     expect(no({}, antes({ motivos: ['llega_territorio'] }))).toContain('territorio')
     expect(no({ territorio: { donde: 'ceuta_melilla', trabaja: true } }, antes())).toContain('territorio')
     expect(no({ territorio: { donde: 'ceuta_melilla', trabaja: true } }, { motivos: ['otras'], cobrado: 100, retenido: 0 })).toContain('aún no se calcula')
@@ -293,14 +385,16 @@ describe('cuando algo cambia a mitad de año', () => {
 
 describe('si falta algo, no hay un 0 % por defecto', () => {
   it('se dice qué falta', () => {
-    expect(falta({ retribucion: 0 })).toEqual(['Falta lo que va a cobrar en el año.'])
-    expect(falta({ cotizaciones: undefined })).toEqual(['Falta la Seguridad Social del año.'])
-    expect(falta({ nacimiento: 2028 })).toEqual(['Falta el año de nacimiento.'])
+    expect(falta({ retribucion: 0 })).toEqual(['Lo que va a cobrar en el año falta o no es válido.'])
+    expect(falta({ cotizaciones: undefined })).toEqual(['La Seguridad Social del año falta o no es válida.'])
+    expect(falta({ nacimiento: 2028 })).toEqual(['El año de nacimiento falta o no es válido.'])
     expect(falta({ situacion: undefined })).toEqual(['Falta la situación familiar: 1, 2 o 3.'])
     expect(falta({ situacion: 1 })).toHaveLength(1)
     expect(falta({ situacion: 1, hijos: [{ nacimiento: 1995, entero: true }] })).toHaveLength(1)
     expect(falta({ irregulares: eur(9000) })).toHaveLength(1)
     expect(falta({ ayuda: true })).toHaveLength(1)
+    expect(falta({ laboral: 'desempleo', contrato: 'menos_de_un_anio' })).toEqual(['Un contrato de menos de un año o especial es solo para quien trabaja.'])
+    expect(falta({ hijos: [{ nacimiento: 2020, adopcion: 2019, entero: true }] })).toEqual(['El año de adopción del hijo 1 no es válido.'])
     expect(falta({ mayores: [{ nacimiento: 1950, conviven: 0 }] })).toHaveLength(1)
   })
   it('sin los valores de ese año no se calcula: ni 2025 ni 2028', () => {

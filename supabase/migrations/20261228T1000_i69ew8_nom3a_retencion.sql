@@ -91,7 +91,7 @@ with v(clave, ambito, unidad, articulo, v26, v27) as (values
   ('irpf_tipo_maximo', '{"territorio": "general"}',  'pct', 'Reglamento, art. 87.5', 47, 47),
   ('irpf_tipo_maximo', '{"territorio": "reducido"}', 'pct', 'Reglamento, art. 87.5', 19, 19),
   -- Qué parte de la cuota se retiene a quien vive y trabaja allí
-  ('irpf_territorio', '{"donde": "ceuta_melilla"}', 'pct', 'Ley 35/2006, art. 68.4', 40, 40)
+  ('irpf_territorio', '{"donde": "ceuta_melilla"}', 'pct', 'Reglamento, art. 80.2; Ley 35/2006, art. 68.4', 40, 40)
 ),
 filas as (
   select v.clave, v.ambito, a.valor, v.unidad, a.desde, a.hasta, a.anio, v.articulo, 'publicado' as estado
