@@ -1,6 +1,8 @@
 // src/modules/conta/laboral/importar/TraerListadoCegid.tsx
 //
-// LAB3c · Laboral › Traer de Cegid › «Un listado de Cegid», en cuatro pasos:
+// LAB3f · Laboral › Traer de Cegid. Lo normal, por la conexión con el laboral: se elige una empresa, se lee de Cegid y se
+// pasa directamente a «Revisar» (3 y 4). De reserva, con un listado:
+// LAB3c · «Un listado de Cegid», en cuatro pasos:
 //   1. Subir el listado (Excel o CSV; se lee en el navegador).
 //   2. Qué es cada columna (propuesto por el nombre; lo recuerda por cabeceras).
 //   3. Revisar: UNA cifra («199 filas») y su desglose, que suma esas filas. Todas las filas a la vista.
@@ -25,7 +27,11 @@ import {
 import {
   abrirListado, aplicarListado, apartarFila, cargarListado, centroDeLote, deshacerListado, ensayarListado, leerFilasEnsayadas, mapearListado,
   type Deshecho, type FilaEnsayada, type LoteAbierto, type ResumenEnsayo, type Traidas,
+  leerEmpresasAbiertas,
 } from './listadoService'
+import { contenidoDeLectura, listadoDeLectura, resumenDeFaltas, sueldoEnCegid, type EmpresaAbierta } from './conexionCegid'
+import LeerDeCegid from './LeerDeCegid'
+import { leerConexionLaboral, leerTrabajadoresCegid, type LecturaCegid } from '@/modules/conta/services/erp10LaboralService'
 import { desgloseDelEnsayo, estaPorDecidir, faltaPorDecir, filasSinContratoNiAfiliacion, filtrarFilas, textoDeTraidas, type EstadoFila, type EstadoGrupo } from './listadoRevision'
 
 const MILES = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
@@ -35,6 +41,9 @@ type Paso = 'subir' | 'columnas' | 'revisar' | 'hecho'
 const PASOS: { id: Paso; texto: string }[] = [
   { id: 'subir', texto: 'Subir' }, { id: 'columnas', texto: 'Qué es cada columna' },
   { id: 'revisar', texto: 'Revisar' }, { id: 'hecho', texto: 'Traer' },
+]
+const PASOS_CONEXION: { id: Paso; texto: string }[] = [
+  { id: 'subir', texto: 'Elegir la empresa' }, { id: 'revisar', texto: 'Revisar' }, { id: 'hecho', texto: 'Traer' },
 ]
 
 const ESTADO: Record<EstadoFila, { texto: string; tono: TonoChip }> = {
@@ -72,15 +81,56 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   const [buscar, setBuscar] = useState('')
   const [tope, setTope] = useState(500)
   const yaDecididas = useRef<Set<string>>(new Set())
+  // ── La conexión (LAB3f) ──
+  const [conClaves, setConClaves] = useState<boolean | null>(null)
+  const [empresasCegid, setEmpresasCegid] = useState<EmpresaAbierta[] | null>(null)
+  const [errorConexion, setErrorConexion] = useState('')
+  const [empresaCegid, setEmpresaCegid] = useState('')
+  const [conBajas, setConBajas] = useState(false)
+  const [lectura, setLectura] = useState<LecturaCegid | null>(null)
+
+  useEffect(() => {
+    if (!activeAccountId || !asesoria) return
+    let vivo = true
+    Promise.all([leerConexionLaboral(activeAccountId), leerEmpresasAbiertas(activeAccountId)])
+      .then(([c, es]) => { if (vivo) { setConClaves(c.conClaves); setEmpresasCegid(es); setErrorConexion('') } })
+      .catch((e: unknown) => { if (vivo) setErrorConexion(e instanceof Error ? e.message : 'No se ha podido mirar la conexión con Cegid.') })
+    return () => { vivo = false }
+  }, [activeAccountId, asesoria])
 
   useEffect(() => {
     if (!activeAccountId) return
     leerEmpresasConCodigo(activeAccountId).then((r) => setAbiertas(new Set(r.enSumied))).catch(() => undefined)
   }, [activeAccountId])
 
-  // ── 1 · Subir ──
+  // ── 1 · Leer de Cegid por la conexión: las columnas ya se saben, así que va directamente a revisar ──
+  async function leerDeCegid(bajas = conBajas) {
+    const e = empresasCegid?.find((x) => x.id === empresaCegid)
+    if (!activeAccountId || !e) return
+    setError(''); setConfirmando(false); setConBajas(bajas)
+    try {
+      setOcupado(`Leyendo de Cegid a los trabajadores de ${e.nombre}…`)
+      const l = await leerTrabajadoresCegid(activeAccountId, e.id, bajas, (n, t) => setOcupado(`Leyendo de Cegid: ${num(n)} de ${num(t)} trabajadores…`))
+      if (!l.filas.length) {
+        setError(`En Cegid, ${e.nombre} no tiene a nadie de alta${l.deBaja ? ` y tiene ${num(l.deBaja)} de baja` : ''}.`)
+        setPaso('subir')
+        return
+      }
+      const { leido: como, mapeo: m, falta } = listadoDeLectura(l)
+      const h = await huellaDelListado(new TextEncoder().encode(contenidoDeLectura(l)).buffer as ArrayBuffer)
+      const abierto = await abrirListado(`Conexión con Cegid · ${e.nombre} (${e.codigo})`, h, como.columnas, 'conexion')
+      setOcupado('Guardando lo leído para revisarlo…')
+      await cargarListado(abierto.id, como.filas, undefined, abierto.repetido && abierto.estado !== 'aplicado')
+      await mapearListado(abierto.id, Object.fromEntries(Object.entries(m).filter(([, v]) => v)))
+      await ensayar(abierto.id, como.filas, m, falta)
+      setLectura(l); setLeido(como); setMapeo(m); setLote0(abierto); setLote(abierto.id); setFilasEnviadas(como.filas)
+      setEstadoFiltro('todos'); setBuscar(''); setTraidas(null); setDeshecho(null); setPaso('revisar')
+    } catch (x) { setError(x instanceof Error ? x.message : 'No se ha podido leer de Cegid.') } finally { setOcupado('') }
+  }
+
+  // ── 1 · Subir un listado ──
   async function subir(f: File | null) {
-    setError(''); setLeido(null)
+    setError(''); setLeido(null); setLectura(null)
     if (!f) return
     setOcupado('Leyendo el listado…')
     try {
@@ -153,12 +203,15 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
     } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido revisar el listado.') } finally { setOcupado('') }
   }
 
-  async function ensayar(id: string, filas: FilaListado[]) {
+  const faltaLeida = useMemo(() => (lectura ? listadoDeLectura(lectura).falta : null), [lectura])
+
+  async function ensayar(id: string, filas: FilaListado[], m = mapeo, falta: Map<number, string[]> | null = faltaLeida) {
+    const col = (dato: string) => Object.entries(m).find(([, v]) => v === dato)?.[0]
     setOcupado('Mirando qué pasaría con cada fila…')
     let r = await ensayarListado(id, filas.length)
     let fs = await leerFilasEnsayadas(id)
     // Regla 9: quien no trae ni contrato ni afiliación no entra solo como trabajador; se aparta y lo elige una persona.
-    const sin = filasSinContratoNiAfiliacion(filas, columnaDe('contrato_codigo'), columnaDe('naf'))
+    const sin = filasSinContratoNiAfiliacion(filas, col('contrato_codigo'), col('naf'))
     const aApartar = fs.filter((f) => sin.has(f.fila_n) && f.accion !== 'ignorar' && f.elegido === null && !yaDecididas.current.has(f.id))
     if (aApartar.length) {
       setOcupado(`Apartando ${num(aApartar.length)} filas sin contrato ni afiliación…`)
@@ -168,7 +221,8 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
       fs = await leerFilasEnsayadas(id)
     }
     setResumen(r)
-    setEnsayadas(fs)
+    // Lo que Cegid trae vacío o a cero va con los avisos de su fila: se ve y se filtra igual.
+    setEnsayadas(fs.map((f) => { const x = falta?.get(f.fila_n); return x?.length ? { ...f, mensajes: [...f.mensajes, `En Cegid está vacío o a cero: ${x.join(', ')}.`] } : f }))
   }
 
   /** Traer (o volver a apartar) filas sin contrato ni afiliación: lo elige una persona, fila a fila o todas. */
@@ -209,11 +263,12 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   const porFila = useMemo(() => new Map(filasEnviadas.map((f) => [f.fila, f.datos])), [filasEnviadas])
   const cEmpresa = columnaDe('empresa_codigo') ?? columnaDe('empresa_nif')
   const cNombre = columnaDe('nombre')
+  const cApellidos = [columnaDe('apellido1'), columnaDe('apellido2')]
   const cNomEmpresa = leido?.columnas.find((c) => norm(c) === 'empresa nombre')
   const cCodigo = columnaDe('trabajador_codigo')
   const quien = (fila: number) => {
     const d = porFila.get(fila) ?? {}
-    return { empresa: (cEmpresa && d[cEmpresa]) || '', nombreEmpresa: (cNomEmpresa && d[cNomEmpresa]) || '', persona: (cNombre && d[cNombre]) || '', codigo: (cCodigo && d[cCodigo]) || '' }
+    return { empresa: (cEmpresa && d[cEmpresa]) || '', nombreEmpresa: (cNomEmpresa && d[cNomEmpresa]) || '', persona: [cNombre, ...cApellidos].map((c) => (c && d[c]) || '').filter(Boolean).join(' '), codigo: (cCodigo && d[cCodigo]) || '' }
   }
   const sinCyA = useMemo(() => filasSinContratoNiAfiliacion(filasEnviadas, columnaDe('contrato_codigo'), columnaDe('naf')), [filasEnviadas, columnaDe])
   const vistas = useMemo(() => filtrarFilas(ensayadas, estadoFiltro, buscar, (n) => { const q = quien(n); return `${q.empresa} ${q.nombreEmpresa} ${q.codigo} ${q.persona}` }, sinCyA),
@@ -223,22 +278,28 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   const traerlasIds = useMemo(() => ensayadas.filter((f) => sinCyA.has(f.fila_n) && f.accion !== 'ignorar' && f.accion !== 'espera_empresa').map((f) => f.id), [ensayadas, sinCyA])
   const sinContrato = useMemo(() => { const c = columnaDe('contrato_codigo'); return c ? filasEnviadas.filter((f) => !f.datos[c]).length : null }, [filasEnviadas, columnaDe])
   const sinAfiliacion = useMemo(() => { const c = columnaDe('naf'); return c ? filasEnviadas.filter((f) => !f.datos[c]).length : null }, [filasEnviadas, columnaDe])
+  const faltas = useMemo(() => (lectura ? resumenDeFaltas(lectura) : []), [lectura])
   const desglose = resumen ? desgloseDelEnsayo(resumen, porDecidirIds.length) : null
   const locales = useMemo(() => locations.map((l) => ({ id: l.id, nombre: l.name, empresa: l.companyId ?? null })), [locations])
 
   const empresasEnviadas = new Set(cEmpresa ? filasEnviadas.map((f) => f.datos[cEmpresa]).filter(Boolean) : []).size
   const reconocidas = leido ? leido.columnas.filter((c) => mapeo[c]).length : 0
 
-  const apoyo = paso === 'subir' ? 'Un listado de Cegid con todas tus empresas y cada persona queda en la suya, con su contrato.'
+  const apoyo = paso === 'subir' ? (asesoria ? 'Elige una empresa: se leen sus trabajadores de Cegid y ves qué pasaría con cada uno antes de traerlos.' : 'Un listado de Cegid con todas tus empresas y cada persona queda en la suya, con su contrato.')
     : paso === 'columnas' && leido ? `Reconocidas ${num(reconocidas)} de ${num(leido.columnas.length)} columnas. Lo que dejes sin asignar no se usa.`
-      : paso === 'revisar' ? 'Esto es lo que va a pasar, fila a fila. Nada se guarda hasta que pulses «Traer», nadie recibe usuario, acceso, correo ni curso, y se puede deshacer.'
+      : paso === 'revisar' ? 'Esto es lo que va a pasar, fila a fila. No se crea ni se cambia ninguna ficha hasta que pulses «Traer», nadie recibe usuario, acceso, correo ni curso, y se puede deshacer.'
         : deshecho ? 'Deshecho: todo vuelve a como estaba.'
           : traidas ? `${num(traidas.creadas)} ${traidas.creadas === 1 ? 'nueva' : 'nuevas'} y ${num(traidas.completadas)} ${traidas.completadas === 1 ? 'completada' : 'completadas'}. Nadie ha recibido ningún acceso ni correo.`
             : undefined
-  const indice = PASOS.findIndex((p) => p.id === paso)
+  const pasos = asesoria && (paso === 'subir' || lectura) ? PASOS_CONEXION : PASOS
+  const indice = pasos.findIndex((p) => p.id === paso)
   const filasDeUna = leido ? num(soloUna ? empresas.find((e) => e.clave === soloEmpresa)?.filas ?? 0 : leido.filas.length) : ''
 
-  const principal = paso === 'columnas' && leido ? (
+  const principal = paso === 'subir' && asesoria && conClaves && empresasCegid?.length ? (
+    <Boton variante="principal" onClick={() => leerDeCegid()} disabled={!empresaCegid || !!ocupado} data-prueba="conexion-leer">
+      {empresaCegid ? 'Leer de Cegid' : 'Elige la empresa'}
+    </Boton>
+  ) : paso === 'columnas' && leido ? (
     <Boton variante="principal" onClick={revisar} disabled={faltan.length > 0 || !!ocupado || (soloUna && !soloEmpresa)} data-prueba="listado-revisar">
       {soloUna && !soloEmpresa ? 'Elige la empresa' : `Revisar las ${filasDeUna} filas`}
     </Boton>
@@ -252,7 +313,8 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   const secundarios = paso === 'columnas' ? <Boton onClick={() => { setPaso('subir'); setLeido(null) }}>Cambiar de listado</Boton>
     : paso === 'revisar' ? (
       <>
-        <Boton onClick={() => { setConfirmando(false); setPaso('columnas') }}>Cambiar columnas</Boton>
+        {lectura ? <Boton onClick={() => { setConfirmando(false); setPaso('subir') }} disabled={!!ocupado}>Elegir otra empresa</Boton>
+          : <Boton onClick={() => { setConfirmando(false); setPaso('columnas') }}>Cambiar columnas</Boton>}
         {traidas && <Boton onClick={() => setPaso('hecho')}>Volver a lo traído</Boton>}
       </>
     ) : undefined
@@ -260,8 +322,8 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
   return (
     <div className="s-pagina lab-traer" data-prueba="laboral-importar">
       <EncabezadoPagina titulo="Traer de Cegid" frase={apoyo} principal={principal} secundarios={secundarios} />
-      <ol className="lab-traer-pasos" aria-label="Pasos" data-prueba="listado-pasos">
-        {PASOS.map((p, i) => (
+      <ol className="lab-traer-pasos" aria-label="Pasos" data-prueba="listado-pasos" data-tres={pasos.length === 3 || undefined}>
+        {pasos.map((p, i) => (
           <li key={p.id} aria-current={p.id === paso ? 'step' : undefined} data-hecho={i < indice ? '' : undefined}>{i + 1}. {p.texto}</li>
         ))}
       </ol>
@@ -269,8 +331,8 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
       {error && <p className="s-aviso-lista" data-tono="falta" role="alert" data-prueba="listado-error">{error}</p>}
 
       <div className="lab-traer-cuerpo" data-prueba="listado-cegid">
-        {paso === 'subir' && (
-          <>
+        {paso === 'subir' && (() => {
+          const conListado = (
             <div className="lab-traer-dos">
               <Tarjeta titulo="Sube el listado de trabajadores" apoyo="Excel o CSV de Cegid (.xls, .xlsx, .csv). Un PDF no sirve.">
                 <label className="lab-traer-suelta" data-encima={encima || undefined}
@@ -293,9 +355,20 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                   <span><b>El fichero no sale de tu ordenador.</b> Se lee en este navegador; a Sumied van solo las filas, y las ve el administrador.</span></p>
               </Tarjeta>
             </div>
-            {otroOrigen}
-          </>
-        )}
+          )
+          if (!asesoria) return <>{conListado}{otroOrigen}</>
+          return (
+            <>
+              <LeerDeCegid empresas={empresasCegid} conClaves={conClaves} error={errorConexion} empresa={empresaCegid} alElegir={setEmpresaCegid}
+                conBajas={conBajas} alCambiarBajas={setConBajas} ocupado={!!ocupado} />
+              <details className="lab-traer-paquete" data-prueba="traer-modo-listado">
+                <summary><b>Con un listado de Cegid</b><small>De reserva, si la conexión no va: el «Listado de trabajadores» en Excel o CSV</small></summary>
+                {conListado}
+              </details>
+              {otroOrigen}
+            </>
+          )
+        })()}
 
         {paso === 'columnas' && leido && (
           <>
@@ -342,17 +415,36 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
         {paso === 'revisar' && resumen && desglose && (
           <>
             <div data-prueba="listado-resumen">
-              <Tarjeta titulo={`${num(resumen.filas)} ${resumen.filas === 1 ? 'fila' : 'filas'} en el listado${empresasEnviadas ? `, de ${num(empresasEnviadas)} ${empresasEnviadas === 1 ? 'empresa' : 'empresas'}` : ''}`}>
+              <Tarjeta titulo={lectura ? `${num(resumen.filas)} ${resumen.filas === 1 ? 'trabajador leído' : 'trabajadores leídos'} de Cegid, de ${lectura.empresa.nombre ?? `la empresa ${lectura.empresa.codigo}`}` : `${num(resumen.filas)} ${resumen.filas === 1 ? 'fila' : 'filas'} en el listado${empresasEnviadas ? `, de ${num(empresasEnviadas)} ${empresasEnviadas === 1 ? 'empresa' : 'empresas'}` : ''}`}>
                 <p className="lab-traer-gris" data-prueba="listado-suma">Las pestañas de abajo suman {desglose.grupos.map((g) => num(g.n)).join(' + ')} = {num(desglose.total)}: cada fila cae en un solo grupo.</p>
                 <p className="lab-traer-gris">Se {desglose.crear === 1 ? 'crea 1 ficha' : `crean ${num(desglose.crear)} fichas`} y se {desglose.completar === 1 ? 'completa 1' : `completan ${num(desglose.completar)}`}. Nadie recibe usuario, acceso, correo ni curso. Se puede deshacer.</p>
+                {lectura && (
+                  <p className="lab-traer-gris" data-prueba="conexion-cuenta">
+                    En Cegid hay {num(lectura.total)}: {num(lectura.deAlta)} de alta y {num(lectura.deBaja)} de baja.{' '}
+                    {lectura.pedidos === lectura.total ? 'Están todos aquí.' : `Aquí están los de alta; ${lectura.deBaja === 1 ? 'el de baja no se ha leído' : `los ${num(lectura.deBaja)} de baja no se han leído`}.`}
+                    {lectura.avisos.length > 0 && ` ${lectura.avisos.join(' ')}`}
+                    {lectura.pedidos < lectura.total && <> <Boton onClick={() => leerDeCegid(true)} disabled={!!ocupado} data-prueba="conexion-leer-bajas">Leer también a los de baja</Boton></>}
+                  </p>
+                )}
                 {(sinContrato !== null || sinAfiliacion !== null) && (
                   <p className="lab-traer-gris" data-prueba="listado-notas">
-                    De esas filas{sinContrato !== null ? `, ${num(sinContrato)} no traen contrato` : ''}{sinAfiliacion !== null ? `${sinContrato !== null ? ' y ' : ', '}${num(sinAfiliacion)} no traen número de afiliación` : ''}.
-                    {' '}El listado no dice quién es autónomo: las que no traen ni contrato ni afiliación se apartan hasta que elijas.
+                    De {lectura ? 'ellos' : 'esas filas'}{sinContrato !== null ? `, ${num(sinContrato)} no ${sinContrato === 1 ? 'trae' : 'traen'} contrato` : ''}{sinAfiliacion !== null ? `${sinContrato !== null ? ' y ' : ', '}${num(sinAfiliacion)} no ${sinAfiliacion === 1 ? 'trae' : 'traen'} número de afiliación` : ''}.
+                    {' '}{lectura ? 'Cegid' : 'El listado'} no dice quién es autónomo: {lectura ? 'los' : 'las'} que no traen ni contrato ni afiliación se apartan hasta que elijas.
                   </p>
                 )}
               </Tarjeta>
             </div>
+
+            {lectura && faltas.length > 0 && (
+              <div data-prueba="conexion-faltas">
+                <Tarjeta tono="duda" titulo="Lo que Cegid tiene vacío o a cero"
+                  apoyo="No se guarda como bueno: en Sumied queda en blanco para completarlo. El sueldo y el IRPF se enseñan en cada fila para compararlos con la nómina; todavía no pasan a la ficha.">
+                  <ul className="lab-traer-faltas">
+                    {faltas.map((x) => <li key={x.que}><span>{x.que.charAt(0).toUpperCase() + x.que.slice(1)}</span><b>{num(x.n)} de {num(lectura.filas.length)}</b></li>)}
+                  </ul>
+                </Tarjeta>
+              </div>
+            )}
 
             {(porDecidirIds.length > 0 || traerlasIds.length > 0 || resumen.centros_sin_casar.length > 0 || resumen.ya_no_vienen.length > 0) && (
               <div className="lab-traer-dos">
@@ -360,7 +452,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                   <div data-prueba="listado-por-decidir">
                     <Tarjeta tono="duda"
                       titulo={`Sin contrato ni afiliación: ${num(porDecidirIds.length + traerlasIds.length)}. ¿Los traemos?`}
-                      apoyo="Pueden ser autónomos, administradores u otras personas que no son trabajadores. No se traen salvo que lo elijas. Para saberlo, saca el listado otra vez en Cegid con «Autónomos» en «Excluir autónomos» y súbelo: quien no salga ahí es autónomo.">
+                      apoyo={"Pueden ser autónomos, administradores u otras personas que no son trabajadores. No se traen salvo que lo elijas." + (lectura ? '' : ' Para saberlo, saca el listado otra vez en Cegid con «Autónomos» en «Excluir autónomos» y súbelo: quien no salga ahí es autónomo.')}>
                       <div className="lab-traer-fila">
                         {porDecidirIds.length > 0 && <Boton onClick={() => decidir(porDecidirIds, true)} disabled={!!ocupado} data-prueba="listado-traer-todas-sin">{porDecidirIds.length === 1 ? 'Traerla como ficha' : `Traer las ${num(porDecidirIds.length)} como fichas`}</Boton>}
                         {traerlasIds.length > 0 && <Boton onClick={() => decidir(traerlasIds, false)} disabled={!!ocupado} data-prueba="listado-apartar-todas-sin">{traerlasIds.length === 1 ? 'Apartar la que se trae' : `Apartar las ${num(traerlasIds.length)} que se traen`}</Boton>}
@@ -431,7 +523,8 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                               {sinCyA.has(f.fila_n) && f.accion !== 'ignorar' && f.accion !== 'espera_empresa' && <Boton onClick={() => decidir([f.id], false)} disabled={!!ocupado} data-prueba="listado-fila-apartar">Apartar</Boton>}
                               {f.diferencias > 0 && <span className="lab-traer-gris">{f.diferencias} {f.diferencias === 1 ? 'diferencia' : 'diferencias'} con Sumied</span>}
                             </div>
-                            {f.mensajes.length > 0 && <small className="lab-traer-gris">{f.mensajes.join(' ')}</small>}
+                            {lectura && sueldoEnCegid(porFila.get(f.fila_n) ?? {}) && <small className="lab-traer-gris lab-traer-linea" data-prueba="conexion-sueldo">En Cegid: {sueldoEnCegid(porFila.get(f.fila_n) ?? {})}</small>}
+                            {f.mensajes.length > 0 && <small className="lab-traer-gris lab-traer-linea">{f.mensajes.join(' ')}</small>}
                           </td>
                         </tr>
                       )
@@ -450,7 +543,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                   </>
                 )}>
                 <p data-prueba="listado-confirmar">
-                  Se van a crear {num(desglose.crear)} fichas en {num(resumen.empresas.crear)} {resumen.empresas.crear === 1 ? 'empresa' : 'empresas'} y completar {num(desglose.completar)}.{porDecidirIds.length > 0 ? ` Quedan fuera ${num(porDecidirIds.length)} sin contrato ni afiliación.` : ''}
+                  Se van a crear {num(desglose.crear)} fichas en {num(resumen.empresas.crear)} {resumen.empresas.crear === 1 ? 'empresa' : 'empresas'} y completar {num(desglose.completar)}.{porDecidirIds.length > 0 ? ` ${porDecidirIds.length === 1 ? 'Queda' : 'Quedan'} fuera ${num(porDecidirIds.length)} sin contrato ni afiliación.` : ''}
                 </p>
               </Dialogo>
             )}
@@ -465,7 +558,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                 {traidas.esperan > 0 && (
                   <div>
                     <b>{num(traidas.esperan)} {traidas.esperan === 1 ? 'fila espera' : 'filas esperan'}</b>
-                    <span className="lab-traer-gris">Su empresa aún no está en Sumied. Cuando esté, sube otra vez este listado y entran.</span>
+                    <span className="lab-traer-gris">Su empresa aún no está en Sumied. Cuando esté, vuelve a traerlas y entran.</span>
                     {asesoria && <Link className="s-boton s-boton-secundario" to={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'empresas' })}>Ver las empresas</Link>}
                   </div>
                 )}
@@ -493,7 +586,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                 Quitadas {num(deshecho.borradas)} {deshecho.borradas === 1 ? 'ficha' : 'fichas'}; devueltos {num(deshecho.devueltos)} {deshecho.devueltos === 1 ? 'dato' : 'datos'} a como estaban.
                 {deshecho.sin_deshacer.length > 0 && ` No se ha podido deshacer ${num(deshecho.sin_deshacer.length)}: ${deshecho.sin_deshacer.map((s) => `${s.nombre ?? 'una ficha'} (${s.porque})`).join(' · ')}.`}
               </p>
-              <div><Boton onClick={() => { setPaso('subir'); setLeido(null); setDeshecho(null) }}>Subir otro listado</Boton></div>
+              <div><Boton onClick={() => { setPaso('subir'); setLeido(null); setLectura(null); setDeshecho(null) }}>{lectura ? 'Volver a empezar' : 'Subir otro listado'}</Boton></div>
             </Tarjeta>
           </div>
         )}
