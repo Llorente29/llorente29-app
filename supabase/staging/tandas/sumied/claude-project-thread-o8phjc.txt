@@ -1,2 +1,2 @@
-# QBO · 28 movimientos claros del 4T y un ingreso repetido. En ROLLBACK, con su prueba: la 2130 no hace nada en staging, son datos de producción.
-supabase/staging/sql/20261228_o8phjc_qbo_movimientos_claros_prueba.sql
+# El 111 y el 190 con las nóminas en su sitio, y la retención de las nóminas de QBO. En ROLLBACK, con su prueba: la 0210 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261229_o8phjc_111_nominas_prueba.sql
