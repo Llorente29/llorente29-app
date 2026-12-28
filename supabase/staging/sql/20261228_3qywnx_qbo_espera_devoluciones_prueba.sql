@@ -1,5 +1,6 @@
 -- supabase/staging/sql/20261228_3qywnx_qbo_espera_devoluciones_prueba.sql
 --
+-- sin usuario: lo que cambia solo lo llama el servidor (service_role); la prueba entra con ese papel en la sesión y comprueba que authenticated y anon no pueden.
 -- SOLO STAGING. Prueba de 20261228T1000_3qywnx_qbo_espera_devoluciones, en la cuenta A de pruebas, con cargos inventados (T11), y ROLLBACK: staging no cambia.
 --   1. La 1000, dos veces. De cada cargo, si está cobrado, qué día sale y si espera; sin días de espera, ninguno espera; lo del banco no se pregunta.
 --   2. Al pedir, un cargo que espera no se factura y dice su día; uno devuelto sigue sin facturarse por lo suyo (F15). Nadie más que el servidor pregunta.
