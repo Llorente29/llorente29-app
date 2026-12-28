@@ -13,8 +13,8 @@ const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType
 const EMPRESA = '5a5a5a5a-0000-4000-8000-000000000011'
 const COLUMNAS = [['Empresa', 'empresa_codigo'], ['Código', 'trabajador_codigo'], ['Nombre', 'nombre'], ['Afiliación', 'naf'], ['Contrato', 'contrato_codigo'], ['Sueldo del contrato', ''], ['IRPF del contrato (%)', '']]
 const PERSONAS = [
-  { codigo: 1, datos: { Empresa: '1140', Código: '1', Nombre: 'PERSONA INVENTADA UNO', Afiliación: '280000000192', Contrato: '100', 'Sueldo del contrato': JSON.stringify([{ codigo: 1, nombre: 'SALARIO BASE', importe: 1200, modalidad: 1 }]), 'IRPF del contrato (%)': '12' }, falta: ['IBAN'] },
-  { codigo: 2, datos: { Empresa: '1140', Código: '2', Nombre: 'PERSONA INVENTADA DOS', Contrato: '200' }, falta: ['IBAN', 'número de afiliación', '% de IRPF'] },
+  { codigo: 1, datos: { Empresa: '1140', Código: '1', Nombre: 'PERSONA INVENTADA UNO', Afiliación: '280000000192', Contrato: '100', 'Sueldo del contrato': JSON.stringify([{ codigo: 1, nombre: 'SALARIO BASE', importe: 1200, modalidad: 1 }]), 'IRPF del contrato (%)': '12' }, vacio: ['IBAN'], avisos: [], aparta: null },
+  { codigo: 2, datos: { Empresa: '1140', Código: '2', Nombre: 'PERSONA INVENTADA DOS', Contrato: '200' }, vacio: ['IBAN', 'número de afiliación', '% de IRPF'], avisos: [], aparta: null },
 ]
 const RESUMEN = {
   filas: 2, acciones: { crear: 1, completar: 0, igual: 1, espera_empresa: 0, duda: 0, ignorar: 0 }, empresas: { crear: 1, completar: 0, espera_empresa: 0 },
@@ -59,7 +59,7 @@ test('LAB3f · una empresa por la conexión: se lee por tandas, se revisa lo vac
   expect(pedido.abrir[0]).toMatchObject({ p_via: 'conexion' })
   expect((pedido.cargar[0] as { p_filas: unknown[] }).p_filas).toHaveLength(2)
   expect(pedido.mapear[0]).toMatchObject({ p_mapeo: { trabajadores: { Afiliación: 'naf', Contrato: 'contrato_codigo' } } })
-  expect(JSON.stringify(pedido.mapear[0])).not.toContain('IRPF')
+  expect(JSON.stringify(pedido.mapear[0]), 'el sueldo y el IRPF no pasan a la ficha').not.toContain('IRPF')
 
   await page.locator('[data-prueba="listado-traer"]').first().click()
   expect(pedido.aplicar, 'sin confirmar no se trae a nadie').toBeUndefined()

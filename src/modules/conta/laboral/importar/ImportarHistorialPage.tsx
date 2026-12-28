@@ -179,5 +179,5 @@ export default function ImportarHistorialPage() {
     </details>
   )
 
-  return <TraerListadoCegid asesoria={asesoria} otroOrigen={paquete} />
+  return <TraerListadoCegid key={activeAccountId ?? ''} asesoria={asesoria} otroOrigen={paquete} />
 }

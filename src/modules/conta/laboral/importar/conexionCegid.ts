@@ -9,13 +9,12 @@ import type { ListadoLeido } from './listadoCegid'
 export interface EmpresaAbierta { id: string; codigo: string; nombre: string }
 
 /** Lo leído, como un listado: una fila por persona, con sus columnas ya sabidas. */
-export function listadoDeLectura(l: LecturaCegid): { leido: ListadoLeido; mapeo: Record<string, string>; falta: Map<number, string[]> } {
+export function listadoDeLectura(l: LecturaCegid): { leido: ListadoLeido; mapeo: Record<string, string> } {
   const columnas = l.columnas.map(([c]) => c)
   const filas = l.filas.map((f, i) => ({ fila: i + 1, datos: f.datos }))
   return {
     leido: { columnas, filas, ejemplos: {}, fuera: { totales: 0, soloEmpresa: 0, vacias: 0 }, filaCabecera: 0, avisos: l.avisos },
     mapeo: Object.fromEntries(l.columnas),
-    falta: new Map(l.filas.map((f, i) => [i + 1, f.falta])),
   }
 }
 
@@ -23,23 +22,39 @@ export function listadoDeLectura(l: LecturaCegid): { leido: ListadoLeido; mapeo:
 export const contenidoDeLectura = (l: LecturaCegid): string =>
   JSON.stringify([l.empresa.codigo, l.columnas, l.filas.map((f) => Object.entries(f.datos).sort(([a], [b]) => (a < b ? -1 : 1)))])
 
-/** Qué falta en Cegid y a cuántos, de más a menos. Lo de entre paréntesis (una clave, un número) no separa. */
-export function resumenDeFaltas(l: LecturaCegid): { que: string; n: number }[] {
+/** Lo que hay que decir de cada persona, por su fila: lo que no deja saber si está de alta, los avisos y lo vacío. */
+export const avisosDeLectura = (l: LecturaCegid): Map<number, string[]> => new Map(l.filas.map((f, i) => [i + 1, [
+  ...(f.aparta ? [f.aparta] : []), ...f.avisos, ...(f.vacio.length ? [`Vacío o a cero en Cegid: ${f.vacio.join(', ')}.`] : []),
+]]))
+
+/** Las filas que no entran sin que alguien lo diga: no se sabe si siguen de alta. */
+export const filasPorAclarar = (l: LecturaCegid): Set<number> => new Set(l.filas.flatMap((f, i) => (f.aparta ? [i + 1] : [])))
+
+/** Qué está vacío o a cero en Cegid y a cuántas personas, de más a menos. */
+export function resumenDeVacios(l: LecturaCegid): { que: string; n: number }[] {
   const m = new Map<string, number>()
   for (const f of l.filas) {
-    const suyas = new Set(f.falta.map((x) => (x.startsWith('importe de ') ? 'importe de algún concepto del sueldo' : x.replace(/ \(.*\)$/, ''))))
-    for (const x of suyas) m.set(x, (m.get(x) ?? 0) + 1)
+    for (const x of new Set(f.vacio.map((v) => (v.startsWith('importe de ') ? 'importe de algún concepto del sueldo' : v)))) m.set(x, (m.get(x) ?? 0) + 1)
   }
   return [...m].map(([que, n]) => ({ que, n })).sort((a, b) => b.n - a.n || a.que.localeCompare(b.que))
 }
 
 const EUROS = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' })
-/** «Salario base 1.200,00 € · Plus de transporte 80,00 € · IRPF 12 %»: para compararlo con la nómina. Vacío si no hay nada. */
-export function sueldoEnCegid(datos: Record<string, string>): string {
-  let conceptos: { nombre: string; importe: number }[] = []
-  try { conceptos = JSON.parse(datos['Sueldo del contrato'] ?? '[]') } catch { /* sin sueldo */ }
+const pc = (n: number | string) => `${String(n).replace('.', ',')} %`
+const leer = <T,>(t: string | undefined): T | null => { try { return t ? JSON.parse(t) as T : null } catch { return null } }
+
+/**
+ * El sueldo del contrato y la última nómina, uno al lado de otra. Los importes, tal como los tiene Cegid: la modalidad de cobro
+ * (al mes, al día…) llega con una clave, y se enseña la clave.
+ */
+export function sueldoEnCegid(datos: Record<string, string>): { contrato: string; nomina: string } {
+  const conceptos = leer<{ nombre: string; importe: number; modalidad: number | null }[]>(datos['Sueldo del contrato']) ?? []
   const irpf = datos['IRPF del contrato (%)']
-  return [...conceptos.map((c) => `${c.nombre} ${EUROS.format(c.importe)}`), irpf ? `IRPF ${irpf.replace('.', ',')} %` : ''].filter(Boolean).join(' · ')
+  const n = leer<{ anio: number; mes: number; devengado: number; irpf: number }>(datos['Última nómina'])
+  return {
+    contrato: [...conceptos.map((c) => `${c.nombre} ${EUROS.format(c.importe)}${c.modalidad === null ? '' : ` (cobro ${c.modalidad})`}`), irpf ? `IRPF ${pc(irpf)}` : ''].filter(Boolean).join(' · '),
+    nomina: n ? `${String(n.mes).padStart(2, '0')}/${n.anio}: devengado ${EUROS.format(n.devengado)} · IRPF ${pc(n.irpf)}` : '',
+  }
 }
 
 /** Los códigos salen en orden de número; lo que no es un número no vale para la conexión. */
