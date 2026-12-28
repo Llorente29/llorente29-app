@@ -20,13 +20,11 @@ set local statement_timeout = '120s';
 set local lock_timeout = '120s';
 -- Con el día puesto en enero de 2027 (lo anterior no lo emite la vuelta).
 create or replace function public._conta_qbo_hoy() returns date language sql stable as $$ select date '2027-01-20' $$;
+\i supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql
+\i supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql
+-- Cómo estaban las cuatro antes de la 1000: su respaldo (staging puede haber pasado ya la migración delante de esta prueba).
 create temp table _edq (f text primary key, h text) on commit drop;
-insert into _edq select p.oid::regprocedure::text, md5(p.prosrc) from pg_proc p
- where p.oid in ('public._conta_cobro_en_espera(uuid,date)'::regprocedure, 'public._conta_cobrado_sin_factura(uuid,date)'::regprocedure, 'public.conta_qbo_solo_como(uuid,text,jsonb)'::regprocedure,
-   'public._conta_envio_solo_pendientes(uuid)'::regprocedure);
-
-\i supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql
-\i supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql
+insert into _edq select firma, huella from public.funcion_respaldo where migracion = '20261228T1000_3qywnx_qbo_espera_devoluciones';
 
 do $$
 declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_adm constant uuid := 'c01a0000-0000-4000-8000-0000000000a1';
@@ -139,7 +137,7 @@ end $$;
 -- 5
 \i supabase/vuelta-atras/20261228T1000_3qywnx_qbo_espera_devoluciones.down.sql
 do $$ begin
-  if exists (select 1 from _edq q join pg_proc p on p.oid::regprocedure::text = q.f where md5(p.prosrc) <> q.h) or (select count(*) from _edq) <> 4 then raise exception 'EDQ · 5: alguna función no ha vuelto como estaba.'; end if;
+  if exists (select 1 from _edq q where md5(pg_get_functiondef(to_regprocedure(q.f))) is distinct from q.h) or (select count(*) from _edq) <> 4 then raise exception 'EDQ · 5: alguna función no ha vuelto como estaba.'; end if;
   if to_regprocedure('public._conta_qbo_solo_salida(uuid,text[])') is not null or to_regprocedure('public._conta_qbo_solo_frena(uuid,text,jsonb)') is not null or to_regprocedure('public._conta_qbo_mes_abierto(uuid,text)') is not null then raise exception 'EDQ · 5: una función nueva sigue.'; end if;
 end $$;
 \i supabase/migrations/20261228T1000_3qywnx_qbo_espera_devoluciones.sql
