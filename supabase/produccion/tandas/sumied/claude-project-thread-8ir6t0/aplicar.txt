@@ -1,0 +1,11 @@
+# QBO · la factura de Solred de octubre (89,85) y su anticipo. Rama claude/project-thread-8ir6t0. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   2200  DATOS de QBO: apunta la factura el 01/11 a la 62800004, cancela su anticipo de la 40700000 y la deja pagada (encargo de Julio, 28/12).
+#         AUTORIZO con su nombre. Para si Cegid no está leído en los últimos 45 minutos o si algo no está como se midió. Sale después solo a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-solred-8ir6t0.sql
+supabase/migrations/20261228T2200_8ir6t0_qbo_solred_octubre.sql
+sin-vuelta-atras: supabase/migrations/20261228T2200_8ir6t0_qbo_solred_octubre.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se anula con su contraasiento.
+esperado: qbo-solred-8ir6t0 · factura sin contabilizar o sin pagar = 0
+esperado: qbo-solred-8ir6t0 · apuntes de 89,85 en la cuenta de Solred = 2
+esperado: qbo-solred-8ir6t0 · saldo de la cuenta de Solred = como antes
