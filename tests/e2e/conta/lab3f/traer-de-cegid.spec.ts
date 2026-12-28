@@ -125,7 +125,7 @@ test('LAB3f · «Actualizar con Cegid»: un botón, el avance, una cifra que sum
 })
 
 test('LAB3f · En la cuenta de un cliente no hay nada que pulsar: dice quién trae a sus trabajadores', async ({ page }) => {
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => json(r, { asesoria: false, clientes: 0, puede_gestionar: false, puede_marcar: false }))
   await page.route(/\/rest\/v1\/rpc\/lab_cegid_estado/, (r) => json(r, { conexion: false, lo_lleva: 'Despacho Inventado', abre: true, vuelta: null, empresas: [], revisar: [] }))
