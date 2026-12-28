@@ -40,6 +40,8 @@ export interface FilaPactada {
   concepto_codigo: string; importe: number | string; periodicidad: 'mes' | 'paga'; origen: 'pactado' | 'convenio'; vigente_desde: string; vigente_hasta: string | null
   /** Con lote, viene de Cegid: si es «pactado», es lo que cobró en su última nómina, quizá de medio mes. */
   lote_id: string | null
+  /** Acaba porque ese mismo día siguiente empieza otra fila del mismo concepto. Aquí no se mira: es para prever el año (mes.ts). */
+  sigue?: boolean
 }
 /** Lo que hace que ese día no se cobre como siempre: baja, permiso sin sueldo, ERTE, huelga. Las vacaciones no van aquí. */
 export interface Ausencia { nombre: string; desde: string; hasta: string | null }

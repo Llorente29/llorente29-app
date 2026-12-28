@@ -1,0 +1,3 @@
+# NOM3b · Laboral · la nómina de cada mes usa la retención de IRPF calculada. Desde la rama, solo en ROLLBACK. Su prueba pasa también con la migración ya puesta.
+supabase/migrations/20261228T1100_gst6gx_nom3b_retencion_en_la_nomina.sql
+supabase/staging/sql/20261228_gst6gx_nom3b_prueba.sql
