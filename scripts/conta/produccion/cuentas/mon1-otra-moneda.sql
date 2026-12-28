@@ -7,9 +7,10 @@
 --   4. Asientos de factura contra la subcuenta de OpenAI desde el 02/10/2026: ninguno. La tanda no contabiliza.
 --   5. El 303 de los siete trimestres presentados de las cuatro empresas que comparten la ficha: no se mueve ni una casilla.
 --   6. El 347 y el 349 de 2025 y de los tres primeros trimestres de 2026 de esas cuatro: igual.
-with cuatro(id) as (values ('58e574ec-012a-4483-9f5b-3501cc023ba4'::uuid), ('3cf06a42-47eb-4f94-a1c5-aa8dd0916ced'), ('c9153aee-0600-4191-ba00-fd2b3b7dd350'), ('ff1d2194-c180-4b03-8342-9f7204e53162')),
+-- En staging no están esas empresas: entonces no hay nada que medir.
+with cuatro(id) as (select c.id from public.company c where c.id in ('58e574ec-012a-4483-9f5b-3501cc023ba4', '3cf06a42-47eb-4f94-a1c5-aa8dd0916ced', 'c9153aee-0600-4191-ba00-fd2b3b7dd350', 'ff1d2194-c180-4b03-8342-9f7204e53162')),
 tri(y, p) as (values (2025, '1T'), (2025, '2T'), (2025, '3T'), (2025, '4T'), (2026, '1T'), (2026, '2T'), (2026, '3T'))
-select clave, valor from (
+select clave, coalesce(valor, 'no está aquí') valor from (
   -- quieta: una ficha por su id
   select 1 o, 'La ficha de OpenAI: país y NIF' clave, (select concat_ws(' · ', s.country_code, coalesce(s.tax_id_type, 'sin decir')) from public.supplier s where s.id = 'c6075f48-5dec-410b-9cb2-ea44adb425b0') valor
   union all
