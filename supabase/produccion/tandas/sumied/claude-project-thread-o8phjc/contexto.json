@@ -1,28 +1,34 @@
 {
- "_que": "QBO · retención de las nóminas de octubre a diciembre, a su cuenta, y las dos funciones que la leen · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-28T22:05Z",
+ "_que": "QBO · compras de octubre repetidas · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-28T23:00Z",
  "tanda": {
-  "supabase/migrations/20261229T0200_o8phjc_111_nominas_en_su_casilla.sql": "c412733976da93a6de552c12a5647f81",
-  "supabase/migrations/20261229T0210_o8phjc_qbo_retencion_nominas.sql": "382722c7972fe139c22cd0b33ce9eab1"
+  "supabase/migrations/20261229T0300_o8phjc_qbo_repetidas_octubre.sql": "10ed7c2992d6362ea3f5a71d0be99b27"
  },
  "contexto": {
   "tablas": [
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
    "public.company",
-   "public.company_account",
+   "public.conta_erp10_cambio",
+   "public.conta_justificante_revision",
+   "public.customer_invoice",
    "public.journal_entry",
    "public.journal_line",
-   "public.tax_return",
-   "public.withholding_rate"
+   "public.supplier_invoice"
   ],
-  "funciones": [
-   "public.conta_impuesto_retenciones_diario(uuid,integer,text)",
-   "public.conta_impuesto_190_calcular(uuid,integer)"
-  ],
+  "funciones": [],
   "filas": {
-   "public.company": 400,
-   "public.company_account": 43519,
-   "public.journal_entry": 123890,
-   "public.journal_line": 312608
+   "public.bank_match": 2891,
+   "public.bank_match_item": 211,
+   "public.bank_movement": 5677,
+   "public.company": 399,
+   "public.conta_erp10_cambio": 14,
+   "public.conta_justificante_revision": 1752,
+   "public.customer_invoice": 15919,
+   "public.journal_entry": 130309,
+   "public.journal_line": 316637,
+   "public.supplier_invoice": 65347
   },
   "otras": {},
   "camino": {

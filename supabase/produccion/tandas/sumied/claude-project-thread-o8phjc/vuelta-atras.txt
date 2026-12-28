@@ -1,4 +1,2 @@
-# QBO · retención de las nóminas: primero se anula el asiento (si no ha subido a ERP10) y después vuelven las dos funciones.
-cuenta: scripts/conta/produccion/cuentas/qbo-retencion-nominas-o8phjc.sql
-supabase/vuelta-atras/20261229T0210_o8phjc_qbo_retencion_nominas.down.sql
-supabase/vuelta-atras/20261229T0200_o8phjc_111_nominas_en_su_casilla.down.sql
+# QBO · compras de octubre repetidas: la 0300 no tiene vuelta atrás (se declara en aplicar.txt): sus 3 pagos suben a ERP10, que ya no tiene lo que se quita.
+cuenta: scripts/conta/produccion/cuentas/qbo-repetidas-o8phjc.sql
