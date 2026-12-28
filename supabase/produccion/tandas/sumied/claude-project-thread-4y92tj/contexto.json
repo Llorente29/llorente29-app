@@ -1,0 +1,16 @@
+{
+ "_que": "LAB3g · la tanda añade cuatro tablas vacías, un almacén privado, la cola (apagada) y cambia tres funciones de lectura sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
+ "medido": "2026-12-28T10:30Z",
+ "tanda": {
+  "supabase/migrations/20261228T1300_4y92tj_nominas_anteriores_cegid.sql": "84823e74d504330489ef6b0994b47f6b"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": ["public.lab_ficha_nominas(uuid)", "public.lab_ficha(uuid)", "public._nom_anio(uuid,uuid,int,int,uuid[])"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

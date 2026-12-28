@@ -25,6 +25,12 @@ export function pieDeNominas(filas: NominaMes[]) {
   return { devengado: de('devengado'), base: de('base'), ss: de('ss'), irpf: de('irpf'), otros: de('otros'), liquido: de('liquido'), coste: de('coste') }
 }
 
+/** La base de cotización no la da la conexión con Cegid: sin ninguna, su columna no sale. */
+export const hayBase = (filas: NominaMes[]) => filas.some((f) => f.base != null)
+
+/** El mes, como se nombra en la tabla: la liquidación se dice, para no leerla como otra mensualidad. */
+export const nombreDeNomina = (f: Pick<NominaMes, 'mes' | 'liquidacion'>) => `${MESES[f.mes - 1]}${f.liquidacion ? ' (liquidación)' : ''}`
+
 /** La columna «Otros» solo sale si alguna nómina tiene descuentos que no son Seguridad Social ni IRPF. */
 export const hayOtros = (filas: NominaMes[]) => filas.some((f) => Math.round(Number(f.otros ?? 0) * 100) !== 0)
 
