@@ -1,5 +1,5 @@
 {
-  "descargado": "2026-12-28T08:46:09.609Z",
+  "descargado": "2026-12-28T08:48:09.042Z",
   "fuentes": {
     "ley-37-1992": {
       "nombre": "Ley 37/1992, del Impuesto sobre el Valor Añadido",
@@ -1216,18 +1216,18 @@
     },
     "rdl-38-2026": {
       "nombre": "Real Decreto-ley 38/2026, la rebaja de la retención cerca del salario mínimo en 2027 (NOM3)",
-      "url": "BOE-A-2026-24120",
+      "url": "https://www.boe.es/boe/dias/2026/11/18/pdfs/BOE-A-2026-24120.pdf",
       "urlDatos": null,
-      "http": 404,
-      "titulo": "",
-      "actualizadoEnFuente": null,
-      "fecha": "2026-12-28T08:46:09.609Z",
-      "comprobado": "2026-12-28T08:46:09.609Z",
-      "sha256": null,
-      "bytes": 0,
-      "contieneLoEsperado": false,
-      "fichero": null,
-      "error": "No encontrada. Probado: BOE-A-2026-24120: «Real Decreto-ley 38/2026, de 17 de noviembre, por el que se »",
+      "http": 200,
+      "titulo": "Real Decreto-ley 38/2026, la rebaja de la retención cerca del salario mínimo en 2027 (NOM3)",
+      "actualizadoEnFuente": "Tue, 17 Nov 2026 22:06:37 GMT",
+      "fecha": "2026-12-28T08:48:09.042Z",
+      "comprobado": "2026-12-28T08:48:09.042Z",
+      "sha256": "5a92f6af93104bd12d197b9c334334da956dc8cf8992a848532a1c0836c2332d",
+      "bytes": 92309,
+      "contieneLoEsperado": true,
+      "fichero": "textos/rdl-38-2026.txt",
+      "error": null,
       "idBoe": null,
       "nota": null
     }
