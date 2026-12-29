@@ -21,7 +21,7 @@ select clave, valor from (
     '78f0223e-dc07-4e4f-a81f-96efd16440ad', 'b6d4bd3b-f722-4e42-9162-1d4f4f15e398', 'adaab203-0c81-492c-aae4-bbcc54fad86a'))
   union all
   -- quieta: el catálogo; con la 20261229T1830 pasa de 0 a 1
-  select 6, 'Quién se deduce el IVA, por su año', (select (position('El año de la factura, si ya tiene cinco compras' in prosrc) > 0)::int::text from pg_proc where oid = 'public._conta_estimacion_recibida_segura(uuid)'::regprocedure)
+  select 6, 'Quién se deduce el IVA, por su año', (select (position('El que este año se lo deduce todo' in prosrc) > 0)::int::text from pg_proc where oid = 'public._conta_estimacion_recibida_segura(uuid)'::regprocedure)
   union all
   -- quieta: dos filas fijas; de 0 a 2 (en staging, 0)
   select 7, 'Las dos del despacho del 1522 con su IVA al gasto', (select count(*)::text from public.supplier_invoice v where v.id in ('a56041bc-c279-4184-b951-595c76702402', 'd1bedb95-6911-492b-9dc5-c5577b9880b8') and v.vat_non_deductible)
