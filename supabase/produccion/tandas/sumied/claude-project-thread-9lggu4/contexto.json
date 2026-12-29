@@ -1,0 +1,37 @@
+{
+ "_que": "QBO · cerrar octubre, primera parte · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T19:05Z",
+ "tanda": {
+  "supabase/migrations/20261229T2030_9lggu4_qbo_octubre_conciliar.sql": "01b8766d95eb107801a22f6fc9d41ad0"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
+   "public.company",
+   "public.conta_justificante_revision",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.supplier_invoice"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.bank_match": 2962,
+   "public.bank_match_item": 211,
+   "public.bank_movement": 5687,
+   "public.company": 498,
+   "public.conta_justificante_revision": 1860,
+   "public.journal_entry": 169415,
+   "public.journal_line": 429581,
+   "public.supplier_invoice": 59729
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
