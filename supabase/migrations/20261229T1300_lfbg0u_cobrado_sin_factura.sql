@@ -6,7 +6,7 @@
 --
 -- Qué hace:
 --   1 · Emite cada factura con las piezas de «Facturar el mes» (conta_qbo_emitir), con la fecha de hoy: la serie no deja una anterior a su última factura. Antes pone
---       la dirección de tres clientes (la que dieron en GoCardless) y el código de cuatro que ya tienen su 430.
+--       lo que le falta a la dirección de tres clientes (la que dieron en GoCardless) y el código de cuatro que ya tienen su 430.
 --   2 · Ata cada una a su cobro (conta_gc_cobro_factura) y lo dice en «Facturar el mes» (conta_cegid_incidencia y conta_banco_decision).
 --   3 · Apunta el cobro de las de QBO: 28 ingresos del banco (_bank_casar_nucleo, como el botón de Bancos); los siete de GoCardless de octubre, con fecha 01/11 (octubre
 --       está cerrado, como en la 20261228T2130); 2 de tarjeta; y 1.000,00 € que estaban en la cuenta de suplidos de su cliente. Los de GoCardless de diciembre los
@@ -20,7 +20,7 @@
 -- medida (en Sumied o en Cegid: la regla de oro, Julio 22/12), un saldo que no es el que era, o si no suma.
 --
 -- autorizo: 20261229T1300_lfbg0u_cobrado_sin_factura.sql (encargo de Julio, 29/12).
--- destruye: update en customer_fiscal (tres direcciones que faltaban), conta_cegid_incidencia (seis líneas preparadas se deshacen), conta_banco_decision (tres que decían otra cosa; lo de antes queda en «antes»),
+-- destruye: update en customer_fiscal (lo que les faltaba a tres direcciones), conta_cegid_incidencia (seis líneas preparadas se deshacen), conta_banco_decision (tres que decían otra cosa; lo de antes queda en «antes»),
 --           conta_factura_correccion (una se deshace) y conta_factura_pendiente (una se resuelve). No borra nada. Nada en el camino del pedido.
 -- SIN VUELTA ATRÁS, a propósito: una factura emitida no se borra; se corrige con su rectificativa.
 
@@ -345,11 +345,12 @@ begin
 
   -- 1 · LAS FACTURAS -------------------------------------------------------------------------------------------------------
   v_antes := public._conta_cobro_como(v_julio, v_cuenta);
-  -- La dirección de tres clientes, la que dieron en GoCardless.
+  -- La dirección de tres clientes: lo que les falta (a uno, todo; a dos, la ciudad o el código postal), de la que dieron en GoCardless. Lo que ya tienen no se cambia.
   with d(party_id, gc_id) as (values ('ec3ffee4-659d-4cce-a696-55cfdb78039a'::uuid, 'CU001K0PQHZP9P'), ('fcc24466-529c-48e7-bfc8-3f7b2a85febd', 'CU01MMKJRDBHQ22F7A9B2PTE2X7Z'), ('9b93233e-e465-4d1c-bd8b-a884650af420', 'CU000K7X4H7BHR')),
   x as (select distinct on (d.party_id) d.party_id, g.calle, g.cp, g.ciudad, g.provincia from d join public.conta_gc_cliente_datos g on g.gc_id = d.gc_id and g.account_id = v_cuenta order by d.party_id, g.leido_at desc)
-  update public.customer_fiscal c set fiscal_street = x.calle, fiscal_postal_code = x.cp, fiscal_city = x.ciudad, fiscal_province = coalesce(c.fiscal_province, x.provincia)
-    from x where c.party_id = x.party_id and coalesce(btrim(c.fiscal_street), '') = '';
+  update public.customer_fiscal c set fiscal_street = coalesce(nullif(btrim(c.fiscal_street), ''), x.calle), fiscal_postal_code = coalesce(nullif(btrim(c.fiscal_postal_code), ''), x.cp),
+         fiscal_city = coalesce(nullif(btrim(c.fiscal_city), ''), x.ciudad), fiscal_province = coalesce(c.fiscal_province, x.provincia)
+    from x where c.party_id = x.party_id and coalesce(nullif(btrim(c.fiscal_postal_code), ''), x.cp) = x.cp;
   select string_agg(distinct f.n::text, ', ') into v_mal from _f f left join public.customer_fiscal c on c.party_id = f.party_id
    where coalesce(btrim(c.fiscal_street), '') = '' or coalesce(btrim(c.fiscal_postal_code), '') = '' or coalesce(btrim(c.fiscal_city), '') = '';
   if v_mal is not null then raise exception '%: sin dirección: %.', v_que, v_mal; end if;

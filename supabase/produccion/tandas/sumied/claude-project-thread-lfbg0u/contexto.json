@@ -2,7 +2,7 @@
  "_que": "QBO y Anny · 55 facturas de lo cobrado sin factura en el 4T · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada se envía a clientes.",
  "medido": "2026-12-29T09:00Z",
  "tanda": {
-  "supabase/migrations/20261229T1300_lfbg0u_cobrado_sin_factura.sql": "5c52404b3468853e8907a8bd371a65da"
+  "supabase/migrations/20261229T1300_lfbg0u_cobrado_sin_factura.sql": "feb78dfeac1591f949f9fc2f57f131ba"
  },
  "contexto": {
   "tablas": [
