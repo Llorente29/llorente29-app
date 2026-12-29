@@ -9,6 +9,9 @@
 //     del CRM; `buzon` para reconectar uno que ya existe). La vuelta es ESTA función; al terminar, el navegador vuelve
 //     a `origen` (un dominio de Sumied) + /conta/crm?correo=…
 //   · GET ?code&state: Google vuelve. El permiso que dura, al Vault; el buzón, «conectada», con su dirección.
+//   · POST { accion: 'borrador', cuenta, buzon, para, cc?, asunto, texto, html?, empresa? } (BOR1; con x-cron-secret o un
+//     administrador del CRM): deja un BORRADOR en ese buzón compartido. No envía. Con `empresa`, su logo en «cid:logo».
+//     El permiso se pide con { accion: 'conectar', buzon, borradores: true }.
 //   · POST { accion: 'desconectar', cuenta, buzon? } (con sesión): se le dice a Google y se borra del Vault. Con
 //     `buzon`, uno compartido (un administrador).
 //   · POST { accion: 'repasar' } con x-cron-secret (el repaso de cada minuto y conta_crm_mandar_mensaje): lee lo
@@ -33,6 +36,8 @@ import {
   gmail, leerMensaje, MENSAJES_POR_VUELTA, MINUTOS_AUTORIZAR, paginaDeGoogle, proponerReglas, proximoIntento, sePuedeRepetir, type MensajeCrm,
   type MensajeGmail, type Muestra,
 } from './correo.ts'
+import { correoDelBorrador, crearBorrador, leerPeticion } from './borrador.ts'
+import { logoDeLaFirma, type LogoAviso } from '../_shared/cobros/avisoCorreo.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -89,7 +94,7 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
   // CW6 · Abrir un correo y bajar un adjunto: lo pide quien puede ver ese mensaje (su RLS), a Gmail, sin guardarlo.
   if (b.accion === 'leer' || b.accion === 'adjunto') return await abrir(sb, db, cuenta, b)
 
-  const compartido = b.compartido === true || typeof b.buzon === 'string'
+  const compartido = b.compartido === true || typeof b.buzon === 'string' || b.accion === 'borrador'
   if (compartido && !(await esAdmin(db, cuenta, yo))) {
     return mal('Los buzones compartidos del despacho los conecta y desconecta un administrador del CRM.', 403)
   }
@@ -117,11 +122,13 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
     if (error) return mal(`No se ha podido empezar: ${error.message}`)
     const pista = compartido ? previo?.correo ?? null : u?.user?.email ?? null
     return json({
-      ok: true, url: paginaDeGoogle(CRED, VUELTA, state, pista),
+      ok: true, url: paginaDeGoogle(CRED, VUELTA, state, pista, compartido && b.borradores === true),
       texto: compartido ? 'Vas a Google: entra con la cuenta del buzón compartido y acepta ver y enviar correo.'
         : 'Vas a Google: entra con tu cuenta del despacho y acepta ver y enviar correo.',
     })
   }
+
+  if (b.accion === 'borrador') return await borrador(db, cuenta, b)
 
   if (b.accion === 'desconectar') {
     const q = db.from('conta_crm_canal_buzon').select('id').eq('account_id', cuenta)
@@ -191,6 +198,40 @@ async function abrir(sb: SupabaseClient, db: SupabaseClient, cuenta: string, b: 
     const f = e instanceof FalloCorreo ? e : new FalloCorreo('otro', String(e))
     if ((f as FalloCorreo & { estado?: number }).estado === 404) return mal('Gmail ya no tiene este correo (se borró del buzón).')
     return mal(`Gmail no ha contestado: ${f.message}`)
+  }
+}
+
+// ── BOR1 · Un borrador en un buzón compartido ──────────────────────────────────────────────────────────────────────
+
+async function borrador(db: SupabaseClient, cuenta: string, b: Record<string, unknown>): Promise<Response> {
+  const p = leerPeticion(b)
+  if (typeof p === 'string') return mal(p)
+  if (!(await cuentaPuedeSalir(db, cuenta))) return mal(EN_LA_DEMO)
+  const { data } = await db.from('conta_crm_canal_buzon').select(COLUMNAS).eq('id', String(b.buzon ?? '')).eq('account_id', cuenta).eq('compartido', true).maybeSingle()
+  const bz = data as Buzon | null
+  if (!bz || bz.estado !== 'conectada' || !bz.correo) return mal('Ese buzón compartido no está conectado.')
+  try {
+    let logo: LogoAviso | null = null
+    let nombre: string | null = null
+    if (p.empresa) {
+      const { data: emp } = await db.from('company').select('legal_name, trade_name, logo_path').eq('id', p.empresa).eq('account_id', cuenta).maybeSingle()
+      if (!emp) return mal('Esa empresa no es de esta cuenta.')
+      nombre = emp.trade_name ?? emp.legal_name
+      const { data: fi } = await db.from('conta_envio_firma').select('activa, logo_tipo, logo_b64').eq('company_id', p.empresa).maybeSingle()
+      logo = logoDeLaFirma(fi)
+      if (!logo && emp.logo_path) {
+        const { data: f, error } = await db.storage.from('company-logos').download(emp.logo_path)
+        if (error || !f) return mal('No se ha podido bajar el logo de la empresa: no se ha creado el borrador.')
+        logo = { bytes: new Uint8Array(await f.arrayBuffer()), tipo: f.type || 'image/png' }
+      }
+      if (!logo && p.html.includes('cid:logo')) return mal('Esa empresa no tiene logo: no se ha creado el borrador.')
+    }
+    const raw = correoDelBorrador(p, bz.correo, nombre, logo, `bor-${crypto.randomUUID()}`)
+    const r = await crearBorrador(fetch, await accesoDe(db, bz), raw)
+    // Un fallo aquí nunca desconecta el buzón: sin el permiso de borradores, leer y enviar siguen valiendo.
+    return r.ok ? json({ ok: true, id: r.id, texto: `Borrador creado en ${bz.correo} para ${p.para}. No se ha enviado.` }) : mal(r.porque)
+  } catch (e) {
+    return mal(e instanceof Error ? e.message : String(e))
   }
 }
 
@@ -475,5 +516,7 @@ Deno.serve(async (req) => {
       return mal('El repaso ha fallado.', 500)
     }
   }
+  // El servidor deja borradores sin sesión, con la misma clave que el repaso.
+  if (b.accion === 'borrador' && CRON && req.headers.get('x-cron-secret') === CRON) return await borrador(db, String(b.cuenta ?? ''), b)
   return await conPersona(req, db, b)
 })

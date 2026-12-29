@@ -20,6 +20,8 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 export const PERMISO_LEER = 'https://www.googleapis.com/auth/gmail.readonly'
 export const PERMISO_ENVIAR = 'https://www.googleapis.com/auth/gmail.send'
 export const PERMISOS = [PERMISO_LEER, PERMISO_ENVIAR]
+/** BOR1 · Crear borradores. Opcional: no entra en PERMISOS (sin él, el buzón se conecta igual). Ver borrador.ts. */
+export const PERMISO_REDACTAR = 'https://www.googleapis.com/auth/gmail.compose'
 const AUTORIZAR = 'https://accounts.google.com/o/oauth2/v2/auth'
 const TOKEN = 'https://oauth2.googleapis.com/token'
 export const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me'
@@ -46,9 +48,9 @@ export class FalloCorreo extends Error {
 }
 
 /** La página de Google: entra la persona con su cuenta del despacho y acepta leer y enviar. */
-export function paginaDeGoogle(c: Credenciales, vuelta: string, state: string, correo?: string | null): string {
+export function paginaDeGoogle(c: Credenciales, vuelta: string, state: string, correo?: string | null, borradores = false): string {
   const q = new URLSearchParams({
-    client_id: c.clientId, redirect_uri: vuelta, response_type: 'code', scope: PERMISOS.join(' '),
+    client_id: c.clientId, redirect_uri: vuelta, response_type: 'code', scope: (borradores ? [...PERMISOS, PERMISO_REDACTAR] : PERMISOS).join(' '),
     access_type: 'offline', prompt: 'consent', include_granted_scopes: 'false', state,
   })
   if (correo) q.set('login_hint', correo)

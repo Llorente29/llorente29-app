@@ -197,6 +197,7 @@ function privacidad(m: Marca): PaginaLegal {
             `${n} mira los correos nuevos del buzón conectado y guarda solo los que cruzas con personas de tu CRM, o los que el despacho deja «por clasificar» para decidir si son un posible cliente. Los demás (avisos, publicidad, organismos que el despacho bloquea) no se guardan.`,
             `De cada correo guarda el remitente, los destinatarios, el asunto, la fecha y los primeros 2.000 caracteres del texto. El cuerpo completo y los adjuntos se piden a Gmail al abrir el correo en la bandeja y no se guardan.`,
             `Envía solo los correos que una persona del despacho escribe y manda desde la bandeja.`,
+            `En un buzón compartido, y solo si un administrador lo permite, ${n} pide además <strong>crear borradores</strong> (en Google, <code>gmail.compose</code>): deja correos preparados en Borradores para que una persona los revise y los mande. ${n} no envía esos borradores.`,
           ) +
           p(`Se desconecta en ${n} (CRM › Bandeja › «Ajustes del correo» › Desconectar). Al desconectar se borra el permiso; las conversaciones ya guardadas siguen en el CRM de la empresa hasta que las borre o pida borrarlas.`) +
           `<h3>Lo que ${n} no hace con los datos de Google</h3>` +
