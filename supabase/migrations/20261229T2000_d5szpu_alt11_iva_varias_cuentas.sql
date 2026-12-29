@@ -10,12 +10,13 @@
 --       apuntados por el cuadre (conta_erp10_cuadre_diferencia.detalle). Solo si casan todos, uno a uno y al céntimo.
 --   2 · Su línea del libro la hace la función de siempre.
 --   3 · La cadena de huellas, vuelta a encadenar desde el primer asiento que cambia de cada sociedad. Antes tiene que cuadrar entera, y después también.
---   4 · Las compras cuyo asiento lleva la retención (4751) y su factura no: la misma retención que las demás de esa cuenta, si su base da el importe al céntimo.
--- Ni un asiento, ni una fecha, ni un importe, ni el saldo de una cuenta cambia: se comprueba al final. PARA, sin tocar nada, si queda alguna que no case.
+--   4 · Las compras cuyo asiento lleva la retención (4751) y su factura no. Con el importe solo no se sabe de qué es (alquiler y capital son los dos del 19 %): se pone
+--       únicamente el alquiler, y si la sociedad tiene otro igual (misma cuenta 4751, base y retención) en la 621 y el total ya la descuenta. Las demás se quedan como están y se dicen.
+-- Ni un asiento, ni una fecha, ni un importe, ni el saldo de una cuenta cambia: se comprueba al final. PARA, sin tocar nada, si queda alguna del I.V.A. que no case.
 -- Fuera de producción (sin sociedades dadas de alta) no hace nada. Se puede pasar dos veces. Ni nombres ni N.I.F. aquí (T11).
 --
 -- autorizo: 20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql (Julio, 24/12 0:30: «ok a lo de sociedades, adelante on ello»; 19/12 17:58: los hilos aplican solos;
--- 29/12 8:04, a hacerlo también en 2025: «si hay que corregirlo, la norma es igual sumied a cegid»). Ningún periodo presentado en Sumied: el candado del libro sigue puesto y pararía.
+-- 29/12 8:04, a hacerlo también en 2025: «si hay que corregirlo, la norma es igual sumied a cegid»). Ningún periodo presentado en Sumied: los candados no miran los asientos traídos, así que se comprueba aquí y para.
 -- destruye: update en journal_line (tipo, base y libro; la retención), en supplier_invoice (la retención que ya está en su asiento) y en journal_entry (solo la huella), con su respaldo (conta_respaldo_d5szpu_iva_cuentas). Las líneas del
 -- libro se añaden; las que ya tenga una de esas facturas se rehacen iguales. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T2000_d5szpu_alt11_iva_varias_cuentas.down.sql
@@ -54,16 +55,33 @@ begin
   select s.codigo, j.company_id c, j.id asiento, j.chain_seq, l.id linea, i.id factura, i.tax_base_total::numeric(14,2) base, l.credit - l.debit importe, w.id tipo_id, w.filed_in modelo
     from public.conta_alta_sociedad s
     join public.journal_entry j on j.company_id = s.company_id and j.source_type = 'migrated' and j.status = 'validado' and j.reverses_entry_id is null and j.entry_date >= v_desde
-    join public.supplier_invoice i on i.journal_entry_id = j.id and i.company_id = j.company_id and i.discarded_at is null and i.withholding_rate_id is null and i.withholding_amount is null
-    join public.journal_line l on l.entry_id = j.id and l.withholding_rate_id is null and l.credit > l.debit
+    join public.supplier_invoice i on i.journal_entry_id = j.id and i.company_id = j.company_id and i.discarded_at is null and i.status not in ('anulada', 'descartada')
+     and i.withholding_rate_id is null and i.withholding_amount is null and i.withholding_base is null
+    join public.journal_line l on l.entry_id = j.id and l.withholding_rate_id is null and l.withholding_base is null and l.withholding_model is null and l.withholding_period is null and l.credit > l.debit
     join public.company_account a on a.id = l.company_account_id and a.code like '4751%'
-    join lateral (select x.withholding_rate_id r from public.journal_line x where x.company_account_id = l.company_account_id and x.withholding_rate_id is not null group by 1 order by count(*) desc, 1 limit 1) u on true
-    join public.withholding_rate w on w.id = u.r and round(i.tax_base_total * w.rate / 100, 2) = l.credit - l.debit
-   where s.estado = 'dentro'
+    join lateral (select distinct w.id, w.filed_in from public.journal_line x join public.withholding_rate w on w.id = x.withholding_rate_id and w.code = 'alquiler'
+                   where x.company_account_id = l.company_account_id and x.withholding_base = i.tax_base_total and x.credit - x.debit = l.credit - l.debit
+                     and exists (select 1 from public.journal_line z join public.company_account y on y.id = z.company_account_id where z.entry_id = x.entry_id and y.code like '621%')) w on true
+   where s.estado = 'dentro' and round(i.grand_total, 2) = round(i.tax_base_total + i.tax_total + coalesce(i.surcharge_total, 0) - (l.credit - l.debit), 2)
      and (select count(*) from public.journal_line x join public.company_account y on y.id = x.company_account_id where x.entry_id = j.id and y.code like '4751%') = 1
-     and (select count(*) from public.supplier_invoice x where x.journal_entry_id = j.id) = 1;
+     and (select count(*) from public.supplier_invoice x where x.journal_entry_id = j.id) = 1
+     and not exists (select 1 from public.journal_line x join public.company_account y on y.id = x.company_account_id where x.entry_id = j.id and y.code like '66%');   -- unos intereses no son un alquiler
+  if (select count(*) <> count(distinct factura) from _w11) then raise exception 'ALT11: una compra casa con dos retenciones.'; end if;
+  select string_agg(codigo || ': ' || n, ', ' order by codigo) into v_mal from (
+    select s.codigo, count(distinct i.id) n from public.conta_alta_sociedad s
+      join public.journal_entry j on j.company_id = s.company_id and j.source_type = 'migrated' and j.status = 'validado' and j.reverses_entry_id is null and j.entry_date >= v_desde
+      join public.supplier_invoice i on i.journal_entry_id = j.id and i.company_id = j.company_id and i.discarded_at is null and i.withholding_rate_id is null
+      join public.journal_line l on l.entry_id = j.id and l.withholding_rate_id is null and l.credit <> l.debit join public.company_account a on a.id = l.company_account_id and a.code like '4751%'
+     where s.estado = 'dentro' and not exists (select 1 from _w11 w where w.factura = i.id) group by 1) q;
+  if v_mal is not null then raise notice 'ALT11: compras con la 4751 en su asiento que se quedan sin retención en la factura, por no saber de qué es: %.', v_mal; end if;
   create temp table _c11 on commit drop as select c, codigo, min(chain_seq) s, count(*) = count(chain_seq) en_cadena from (select c, codigo, chain_seq from _a11 union all select c, codigo, chain_seq from _w11) x group by 1, 2;
   if not exists (select 1 from _c11) then raise notice 'ALT11: no hay ninguna factura así. No se hace nada.'; return; end if;
+  if exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas) then raise exception 'ALT11: ya se aplicó y hay facturas nuevas. Con dos pasadas no se podría volver atrás: hace falta otra migración.'; end if;
+  -- Lo presentado no se toca. Los candados del libro y de las retenciones dejan pasar los asientos traídos.
+  select string_agg(distinct codigo, ', ') into v_mal from (
+    select d.codigo from _a11 d join public.journal_entry j on j.id = d.asiento where public.conta_iva_presentado(d.c, j.entry_date) is not null
+    union all select d.codigo from _w11 d join public.journal_entry j on j.id = d.asiento where public._conta_retenciones_presentado(d.c, j.entry_date) is not null) q;
+  if v_mal is not null then raise exception 'ALT11: hay facturas de un periodo ya presentado en Sumied, en %. No se toca nada.', v_mal; end if;
   -- Con 472 y 477 a la vez puede ser una autoliquidada: no es de estas.
   select string_agg(distinct codigo, ', ') into v_mal from _a11 d where exists (select 1 from public.journal_line l join public.company_account a on a.id = l.company_account_id
     where l.entry_id = d.asiento and (l.debit <> 0 or l.credit <> 0) and a.code like case when d.libro = 'received' then '477%' else '472%' end);
@@ -121,9 +139,14 @@ begin
   insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila, antes) select 'quitado:vat_book_entry', v.id, to_jsonb(v) from public.vat_book_entry v where v.entry_id in (select asiento from _a11);
   delete from public.vat_book_entry v where v.entry_id in (select asiento from _a11);
   for r in select distinct asiento from _a11 loop perform public.conta_vat_book_desde_asiento(r.asiento); end loop;
+  select string_agg(distinct d.codigo, ', ') into v_mal from _a11 d join public.vat_book_entry v on v.entry_id = d.asiento
+   where public.conta_iva_presentado(d.c, public._conta_iva_dia_del_libro(v.book, v.deduction_year, v.deduction_period, v.received_date, v.issue_date, v.operation_date)) is not null;
+  if v_mal is not null then raise exception 'ALT11: hay facturas que irían al libro de un periodo ya presentado en Sumied, en %. No se toca nada.', v_mal; end if;
   insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila) select 'añadido:vat_book_entry', v.id from public.vat_book_entry v join _a11 d on d.asiento = v.entry_id;
 
-  insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila) select 'retencion:journal_line', linea from _w11 union all select 'retencion:supplier_invoice', factura from _w11;
+  insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila, antes)
+  select t.tabla, t.fila, jsonb_build_object('tipo', w.tipo_id, 'base', w.base, 'importe', w.importe, 'modelo', w.modelo)   -- lo puesto: antes no había nada
+    from _w11 w cross join lateral (values ('retencion:journal_line', w.linea), ('retencion:supplier_invoice', w.factura)) t(tabla, fila);
   update public.journal_line l set withholding_rate_id = w.tipo_id, withholding_base = w.base, withholding_model = w.modelo from _w11 w where l.id = w.linea;
   update public.supplier_invoice i set withholding_rate_id = w.tipo_id, withholding_amount = w.importe, withholding_base = w.base from _w11 w where i.id = w.factura;
 

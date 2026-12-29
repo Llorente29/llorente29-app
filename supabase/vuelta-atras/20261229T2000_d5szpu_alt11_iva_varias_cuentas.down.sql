@@ -9,6 +9,12 @@ do $$
 declare v_prev text; r record; e record;
 begin
   if to_regclass('public.conta_respaldo_d5szpu_iva_cuentas') is null or not exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas) then return; end if;
+  -- Si alguien ha cambiado después una de esas retenciones, para: quitarla dejaría la factura descuadrada.
+  if exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas b left join public.supplier_invoice i on i.id = b.fila where b.tabla = 'retencion:supplier_invoice'
+              and (i.withholding_rate_id::text, i.withholding_base, i.withholding_amount) is distinct from (b.antes->>'tipo', (b.antes->>'base')::numeric, (b.antes->>'importe')::numeric))
+     or exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas b left join public.journal_line l on l.id = b.fila where b.tabla = 'retencion:journal_line'
+              and (l.withholding_rate_id::text, l.withholding_base, l.withholding_model) is distinct from (b.antes->>'tipo', (b.antes->>'base')::numeric, b.antes->>'modelo')) then
+    raise exception 'ALT11: una de las retenciones ha cambiado después. Hay que mirarla antes de volver atrás.'; end if;
   delete from public.vat_book_entry v using public.conta_respaldo_d5szpu_iva_cuentas b where b.tabla = 'añadido:vat_book_entry' and v.id = b.fila;
   insert into public.vat_book_entry select (jsonb_populate_record(null::public.vat_book_entry, b.antes)).* from public.conta_respaldo_d5szpu_iva_cuentas b where b.tabla = 'quitado:vat_book_entry';
   update public.journal_line l set tax_rate_id = null, tax_base = null, vat_book = null, vat_deductible = null from public.conta_respaldo_d5szpu_iva_cuentas b where b.tabla = 'journal_line' and l.id = b.fila;
