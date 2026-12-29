@@ -1,2 +1,2 @@
-# QBO · documentos de Bitrix y Drive. En ROLLBACK, con su prueba: la 2000 no hace nada en staging, son datos de producción.
+# QBO · documentos de Bitrix y Drive. En ROLLBACK, con su prueba: ni la 2000 ni la 2010 hacen nada en staging, son datos de producción.
 supabase/staging/sql/20261229_pckqu4_qbo_documentos_bitrix_prueba.sql
