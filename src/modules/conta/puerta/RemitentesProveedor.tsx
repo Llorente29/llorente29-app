@@ -5,13 +5,14 @@
 // por la puerta de siempre (sin duplicar lo que ya está en Sumied o en Cegid). No crea conversaciones ni prospectos.
 import { useState } from 'react'
 import { useLeer } from '@/modules/conta/libros/contexto'
-import { guardarRemitente, leerRemitentes, quitarRemitente } from '@/modules/conta/services/driveGuardarService'
+import { asignarCorreo, guardarRemitente, leerARevisar, leerRemitentes, quitarRemitente } from '@/modules/conta/services/driveGuardarService'
 
 type Aviso = { texto: string; tono?: 'falta' | 'duda' }
 
 export function RemitentesProveedor({ cuenta, companyId, quien }: { cuenta: string; companyId: string; quien: string | null }) {
   const [vuelta, setVuelta] = useState(0)
   const lista = useLeer(() => leerRemitentes(cuenta), `${cuenta}:${vuelta}`)
+  const revisar = useLeer(() => leerARevisar(cuenta), `${cuenta}:${vuelta}`)
   const [patron, setPatron] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -28,7 +29,8 @@ export function RemitentesProveedor({ cuenta, companyId, quien }: { cuenta: stri
         <p className="cxdo-correo-nota">
           Apunta aquí quién te manda las facturas (una dirección, como facturas@proveedor.es, o todo un dominio, como @proveedor.es).
           Sus PDF, fotos y XML se copian solos a la carpeta de gastos de esta empresa, desde el 1 de octubre, y entran como cualquier
-          otra factura: si ya está en Sumied o en Cegid, no se repite. Una dirección solo puede ser de una empresa.
+          otra factura: si ya está en Sumied o en Cegid, no se repite. Si el mismo remitente factura a varias empresas (GoCardless), apúntalo en cada una: se reparte
+          por el NIF o el nombre que lleve el correo y, si no está claro, no se guarda: te lo pone abajo para que elijas la empresa.
         </p>
         {mias.length === 0 && <p className="cxdo-correo-nota">Aún no hay ningún remitente apuntado para esta empresa.</p>}
         {mias.map((r) => (
@@ -50,6 +52,17 @@ export function RemitentesProveedor({ cuenta, companyId, quien }: { cuenta: stri
               return { texto: `Apuntado ${r.patron}. ${r.carpeta ? 'Sus facturas se copian en la próxima pasada (cada 5 minutos).' : 'Esta empresa aún no tiene carpeta de gastos activa: se copiará en cuanto la haya.'}`, tono: r.carpeta ? undefined : 'duda' }
             })}>Apuntar</button>
         </p>
+        {(revisar.datos ?? []).filter((x) => (x.candidatas ?? []).some((c) => c.id === companyId)).map((x) => (
+          <p key={x.gmail_id} className="cxdo-correo-nota" data-tono="duda" data-prueba="correo-a-revisar">
+            <strong>Sin saber de qué empresa es:</strong> «{x.asunto || 'sin asunto'}» de {x.de ?? 'remitente desconocido'}. No se ha guardado.{' '}
+            {(x.candidatas ?? []).map((c) => (
+              <button key={c.id} type="button" className="cxdo-boton-blanco" disabled={ocupado}
+                onClick={() => void hacer(async () => { await asignarCorreo(cuenta, x.buzon, x.gmail_id, c.id); return { texto: `Es de ${c.nombre}: se copia a su carpeta de gastos en la próxima pasada.` } })}>
+                Es de {c.nombre}
+              </button>
+            ))}
+          </p>
+        ))}
         {aviso && <p className="s-aviso-lista" data-tono={aviso.tono} role={aviso.tono ? 'alert' : 'status'} data-prueba="remitentes-aviso">{aviso.texto}</p>}
       </div>
     </section>

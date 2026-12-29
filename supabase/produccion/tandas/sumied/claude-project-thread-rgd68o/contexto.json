@@ -1,5 +1,5 @@
 {
- "_que": "GDP1 · Proveedores de contacto@ a la carpeta de gastos · la tanda solo añade dos tablas y siete funciones nuevas; no cambia nada existente. Contexto sin medir en producción todavía (se mide al lanzar el ensayo).",
+ "_que": "GDP1 · Proveedores de contacto@ a la carpeta de gastos · la tanda solo añade dos tablas y once funciones nuevas; no cambia nada existente. Contexto sin medir en producción todavía (se mide al lanzar el ensayo).",
  "medido": "2026-12-29T21:30Z",
  "tanda": {
   "supabase/migrations/20261229T2200_rgd68o_gdp1_proveedores_drive.sql": "7fc26649d55bdb91829b92158f92a210"

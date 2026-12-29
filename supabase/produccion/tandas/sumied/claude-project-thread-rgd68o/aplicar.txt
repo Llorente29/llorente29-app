@@ -1,7 +1,7 @@
 # GDP1 · Las facturas de proveedores de contacto@ acaban solas en la carpeta de gastos de su empresa (Julio, 29/12). APAGADO: sin remitentes apuntados no copia nada.
 # Rama claude/project-thread-rgd68o. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   2200  Añade dos tablas (conta_drive_remitente, conta_drive_proveedor_correo) y siete funciones. Solo añade: ninguna fila ni función existente cambia.
+#   2200  Añade dos tablas (conta_drive_remitente, conta_drive_proveedor_correo) y once funciones. Solo añade: ninguna fila ni función existente cambia.
 #
 # Nada en el camino del pedido. No toca cobros, bancos ni Cegid.
 cuenta: scripts/conta/produccion/cuentas/gdp1-proveedores-drive.sql

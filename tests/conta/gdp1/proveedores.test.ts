@@ -2,7 +2,7 @@
 //
 // GDP1 · Remitentes de proveedores del despacho. Direcciones inventadas.
 import { describe, expect, it } from 'vitest'
-import { consultaGmail, normalizarPatron, patronCoincide, reglaDe } from '../../../supabase/functions/_shared/drive/proveedores'
+import { consultaGmail, empresaPorContenido, normalizarPatron, patronCoincide, reglaDe } from '../../../supabase/functions/_shared/drive/proveedores'
 
 describe('GDP1 · remitentes de proveedores', () => {
   it('normaliza lo que escribe una persona y rechaza lo que no es una dirección', () => {
@@ -27,5 +27,16 @@ describe('GDP1 · remitentes de proveedores', () => {
   })
   it('la búsqueda de Gmail lleva el día y los remitentes sin repetir', () => {
     expect(consultaGmail(['@a.com', 'b@c.es', '@a.com'], '2026-10-01')).toBe('has:attachment from:(a.com OR b@c.es) after:2026/10/01')
+  })
+  it('un remitente común (GoCardless) se reparte por el NIF o el nombre, y si no está claro no se adivina', () => {
+    const qbo = { company_id: 'qbo', nif: 'B12345674', nombres: ['Despacho Ejemplo Uno SL', null] }
+    const anny = { company_id: 'anny', nif: '12345678Z', nombres: ['Ana Ejemplo Dos', 'Anny'] }
+    expect(empresaPorContenido([qbo], 'sin nada')).toBe('qbo')
+    expect(empresaPorContenido([qbo, anny], 'Factura a B-12345674 por comisiones')).toBe('qbo')
+    expect(empresaPorContenido([qbo, anny], 'Cliente: ANA EJEMPLO DOS, NIF 12345678Z')).toBe('anny')
+    expect(empresaPorContenido([qbo, anny], 'Factura para Despacho Ejemplo Uno, S.L.')).toBe('qbo')
+    expect(empresaPorContenido([qbo, anny], 'Tu factura de comisiones de diciembre')).toBeNull()
+    expect(empresaPorContenido([qbo, anny], 'B12345674 y 12345678Z en el mismo correo')).toBeNull()
+    expect(empresaPorContenido([qbo, anny], 'Anny')).toBeNull() // nombre corto: no basta
   })
 })
