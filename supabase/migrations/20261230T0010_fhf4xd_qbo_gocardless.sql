@@ -47,7 +47,7 @@ begin
      or not exists (select 1 from public.supplier s where s.id = v_s and s.country_code = 'FR' and s.tax_id_type = 'vat_eu' and s.archived_at is null) then
     raise exception 'QBO · GoCardless: la ficha del proveedor o sus cuentas no están como se midieron.' using errcode = 'GC002'; end if;
   select pr.party_id into v_party from public.party_role pr where pr.role = 'supplier' and pr.supplier_id = v_s limit 1;
-  select t.id into v_tipo from public.tax_rate t where t.tax_system = 'iva' and t.code like 'iva\_%' and t.rate = 21 and t.valid_to is null and t.is_system;
+  select t.id into v_tipo from public.tax_rate t where t.code = 'ue_compra' and t.is_system and t.rate = 21 and t.treatment = 'intra_eu' and t.valid_to is null;   -- «Compra en otro país de la UE»
   if v_party is null or v_tipo is null then raise exception 'QBO · GoCardless: falta su tercero o el tipo de IVA.' using errcode = 'GC003'; end if;
   -- La regla de oro: su subcuenta no tiene nada desde el 01/10, ni aquí ni en lo traído de ERP10.
   if exists (select 1 from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id

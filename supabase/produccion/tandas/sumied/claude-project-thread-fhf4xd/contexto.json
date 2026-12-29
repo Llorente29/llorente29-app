@@ -2,7 +2,7 @@
  "_que": "QBO · comisiones de GoCardless de septiembre a noviembre · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T22:52Z",
  "tanda": {
-  "supabase/migrations/20261230T0010_fhf4xd_qbo_gocardless.sql": "800d9703504e5b0060998f8eb8981aa1"
+  "supabase/migrations/20261230T0010_fhf4xd_qbo_gocardless.sql": "f232f0bb8c301e089dbbdec887e73650"
  },
  "contexto": {
   "tablas": [
