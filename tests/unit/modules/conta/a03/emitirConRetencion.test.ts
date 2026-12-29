@@ -40,14 +40,14 @@ describe('A03 · emitir con retención', () => {
     for (const f of lote.facturas) for (const x of f.lineas) if (x.retencion_cent) expect(x.retencion_cent).toBe(Math.round(x.base_cent * 0.15))
   })
   it('el asiento: la 430 por lo cobrado, la 473 al debe por la retención, la 705 y la 477 al haber', () => {
-    const ap = asientoDe(lote.facturas[0], { c430: '43000901', c705: '70500000', c477: '47700021', c521: [] })
+    const ap = asientoDe(lote.facturas[0], { c430: '43000901', c705: '70500000', c477: '47700021', c555: [] })
     expect(ap).toEqual([{ cuenta: '43000901', debe: 6510, haber: 0 }, { cuenta: '47300000', debe: 750, haber: 0 }, { cuenta: '70500000', debe: 0, haber: 6000 }, { cuenta: '47700021', debe: 0, haber: 1260 }])
     expect(ap.reduce((t, a) => t + a.debe - a.haber, 0)).toBe(0)
   })
   it('QBO, sin retención: las líneas no llevan retencion_cent y el asiento, sin 473', () => {
     const q = loteAEmitir(armarRevision(entrada([l(901, '00001', 'GESTORIA MENSUAL', 60, 72.6)], { retiene: false, comoQbo: null })).facturas)
     expect(q.facturas[0].lineas.every((x) => !('retencion_cent' in x))).toBe(true)
-    expect(asientoDe(q.facturas[0], { c430: '43000901', c705: '70500000', c477: '47700021', c521: [] }).map((a) => a.cuenta)).toEqual(['43000901', '70500000', '47700021'])
+    expect(asientoDe(q.facturas[0], { c430: '43000901', c705: '70500000', c477: '47700021', c555: [] }).map((a) => a.cuenta)).toEqual(['43000901', '70500000', '47700021'])
   })
   it('la factura de la laboral, en su grupo como QBO: la fila «Gestión laboral · octubre 2026» y un trabajador por línea', () => {
     const g = r.facturas.find((f) => f.cliente.codigo === 902)!.filas.map((a) => a.fila).find((x) => x.tipo === 'grupo')

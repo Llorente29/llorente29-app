@@ -19,6 +19,9 @@
 // a sus clientes sociedad y Sumied apuntó en sus libros, de sociedades con la salida apagada (conta_del_despacho_cegid_cola). De cada una
 // se lee el asiento que ha hecho ERP10. No coge nada de la cola de siempre, ni la de siempre nada de esta.
 //
+// FEC1 (29/12) · Con {"fechas": true} (cron conta-erp10-fechas): cambia la fecha de los asientos de conta_erp10_fecha, primero en ERP10 y
+// después en Sumied (_shared/erp10Fecha.ts). No coge nada de las otras dos colas.
+//
 // Sin sesión: verify_jwt = false (config.toml) y la cabecera x-cron-secret tiene que ser CRON_SECRET,
 // como los demás vigías. En el registro, solo recuentos (sin textos de ERP10: esos van a la base).
 
@@ -26,6 +29,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, diaProbado, subclaseProbada, tomarTurno } from "../_shared/erp10Puerto.ts";
+import { pasarFechas, type FechaPendiente } from "../_shared/erp10Fecha.ts";
 import { pasadaDeLaCola, type EnCola, type PdfPendiente } from "../_shared/erp10Sacar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -55,17 +59,46 @@ async function bajaUnoSubido(srv: any): Promise<{ status: number; bytes: number 
   return { status, bytes };
 }
 
+/** FEC1 · Las fechas que hay que cambiar: una empresa por pasada, con su turno, para no cruzarse con lo que sale. */
+async function lasFechas(srv: Parameters<typeof tomarTurno>[0], t0: number) {
+  const { data, error } = await srv.rpc("conta_erp10_fecha_pendientes", { p_limite: POR_PASADA });
+  if (error) throw new Error(`no se han podido leer las fechas por cambiar: ${error.message}`);
+  const xs = (data ?? []) as FechaPendiente[];
+  if (!xs.length || !(await cuentaPuedeSalir(srv, xs[0].account_id))) return { hechas: 0, paradas: 0, otra_vez: 0 };
+  const { company_id: companyId, account_id: accountId } = xs[0];
+  const turno = await tomarTurno(srv, companyId, "cola");
+  if (!turno) return { hechas: 0, paradas: 0, otra_vez: 0, sin_turno: true };
+  try {
+    const c = await clienteErp10(srv, accountId, companyId, { escribir: true });
+    if (!c) return { hechas: 0, paradas: 0, otra_vez: 0, sin_conexion: true };
+    const llama = async (fn: string, args: Record<string, unknown>) => { const { error } = await srv.rpc(fn, args); if (error) throw new Error(`${fn}: ${error.message}`); };
+    return await pasarFechas(xs.filter((x) => x.company_id === companyId), async () => ({
+      leer: (e, s, d) => c.cliente.asientoSuelto(e, s, d),
+      corregir: (ap) => c.cliente.corregirAsiento(ap),
+      hecha: (id) => llama("conta_erp10_fecha_hecha", { p_entry: id }),
+      fallo: (id, motivo, parar) => llama("conta_erp10_fecha_fallo", { p_entry: id, p_motivo: motivo, p_parar: parar }),
+    }), () => Date.now() - t0 > TOPE_MS);
+  } finally {
+    await soltarTurno(srv, companyId, turno).catch(() => {});
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
   const esperado = Deno.env.get("CRON_SECRET") ?? "";
   const dado = req.headers.get("x-cron-secret") ?? "";
   if (!esperado || dado !== esperado) return json({ error: "no autorizado" }, 401);
 
-  const pide = (await req.json().catch(() => null)) as { solo_un_pdf?: unknown; del_despacho?: unknown } | null;
+  const pide = (await req.json().catch(() => null)) as { solo_un_pdf?: unknown; del_despacho?: unknown; fechas?: unknown } | null;
   const soloUnPdf = pide?.solo_un_pdf === true, delDespacho = pide?.del_despacho === true && !soloUnPdf;
   const t0 = Date.now();
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   try {
+    if (pide?.fechas === true) {
+      const r = await lasFechas(srv, t0);
+      console.log(`conta-erp10-cola · fechas · ${JSON.stringify(r)}`);
+      return json(r);
+    }
     const r = await pasadaDeLaCola({
       pendientes: async (limite) => {
         const { data, error } = await srv.rpc(delDespacho ? "conta_del_despacho_cegid_cola" : "conta_erp10_cola", { p_limite: limite });

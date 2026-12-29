@@ -11,7 +11,7 @@ import { jsPDF } from 'jspdf'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf'
-import type { Cuenta521, FacturaAEmitir, FacturaFuera } from '@/modules/conta/gestoria/r23/emitir'
+import type { Cuenta555, FacturaAEmitir, FacturaFuera } from '@/modules/conta/gestoria/r23/emitir'
 import { avanceDeLaBase, emitidaDeLaBase, type AvanceEmision, type EmitidaGuardada, type FacturaParaPedir, type FechasDeSerie } from '@/modules/conta/gestoria/r23/lote'
 import { simplificadasDeLaBase, type SimplificadasMes } from '@/modules/conta/gestoria/r23n/simplificadas'
 
@@ -53,12 +53,12 @@ export const leerCobrosFacturados = async (companyId: string, claves: readonly s
 
 export interface Emitidas { emitidas: { cliente: number; factura: string; numero: string; fecha: string; total_cent: number }[]; frase: string }
 /**
- * Emite un lote. `cuentas521`: la 521 elegida en pantalla para los suplidos de cada cliente (sin elegir, la decide la base:
+ * Emite un lote. `cuentas555`: la 555 elegida en pantalla para los suplidos de cada cliente (sin elegir, la decide la base:
  * la única del cliente, la que cuadra con su saldo o una nueva «Suplidos <cliente>»).
  */
 // R23g · Cada factura lleva lo que pinta su PDF (`pdf`): la base lo comprueba contra sus líneas y lo guarda con ella.
-const paraLaBase = (facturas: readonly (FacturaAEmitir & { pdf?: FacturaParaPedir['pdf'] })[], cuentas521: ReadonlyMap<number, string>) => facturas.map((f) => ({ cliente: f.cliente, cobros: f.cobros, lineas: f.lineas,
-  suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })), pdf: f.pdf ?? null }))
+const paraLaBase = (facturas: readonly (FacturaAEmitir & { pdf?: FacturaParaPedir['pdf'] })[], cuentas555: ReadonlyMap<number, string>) => facturas.map((f) => ({ cliente: f.cliente, cobros: f.cobros, lineas: f.lineas,
+  suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas555.get(f.cliente) ?? null })), pdf: f.pdf ?? null }))
 const fueraParaLaBase = (fuera: readonly FacturaFuera[]) => fuera.map((f) => ({ cliente: f.cliente, total_cent: f.total_cent, porque: f.porque }))
 
 // R23g (Julio, 30/11): no se emite una factura suelta desde la pantalla: el mes se emite de una vez, con conta_qbo_emision_pedir.
@@ -70,16 +70,16 @@ const fueraParaLaBase = (fuera: readonly FacturaFuera[]) => fuera.map((f) => ({ 
  */
 export interface Comprobado { ok: boolean; fallos: { cliente: number; porque: string }[]; lote: string | null; frase: string }
 export const comprobarQbo = (companyId: string, mes: string, serie: string, facturas: readonly (FacturaAEmitir & { pdf?: FacturaParaPedir['pdf'] })[], fuera: readonly FacturaFuera[], quien: string | null,
-  cuentas521: ReadonlyMap<number, string> = new Map()) =>
+  cuentas555: ReadonlyMap<number, string> = new Map()) =>
   rpc<Comprobado>('conta_qbo_comprobar', {
-    p_company: companyId, p_mes: mes, p_serie: serie, p_facturas: paraLaBase(facturas, cuentas521), p_fuera: fueraParaLaBase(fuera), p_quien_nombre: quien,
+    p_company: companyId, p_mes: mes, p_serie: serie, p_facturas: paraLaBase(facturas, cuentas555), p_fuera: fueraParaLaBase(fuera), p_quien_nombre: quien,
   })
 
-/** R23d · Las 521 de cada cliente (las que llevan su nombre, con su saldo) y la siguiente libre de la 5210. */
-export interface CuentasSuplido { siguiente: string | null; porCliente: Map<number, Cuenta521[]> }
+/** R23d · Las 555 de cada cliente (las que llevan su nombre, con su saldo) y la siguiente libre de la 555. */
+export interface CuentasSuplido { siguiente: string | null; porCliente: Map<number, Cuenta555[]> }
 export async function leerCuentasSuplido(companyId: string, clientes: readonly number[]): Promise<CuentasSuplido> {
   if (!clientes.length) return { siguiente: null, porCliente: new Map() }
-  const r = await rpc<{ siguiente: string | null; clientes: { cliente: number; cuentas: Cuenta521[] }[] }>('conta_qbo_cuentas_suplido', { p_company: companyId, p_clientes: [...clientes] })
+  const r = await rpc<{ siguiente: string | null; clientes: { cliente: number; cuentas: Cuenta555[] }[] }>('conta_qbo_cuentas_suplido', { p_company: companyId, p_clientes: [...clientes] })
   return { siguiente: r.siguiente ?? null, porCliente: new Map((r.clientes ?? []).map((x) => [Number(x.cliente), x.cuentas.map((c) => ({ ...c, saldo_cent: Number(c.saldo_cent) }))])) }
 }
 

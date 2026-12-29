@@ -45,6 +45,8 @@ export type EmpresaSimulada = {
   sinAsientoPorNumero?: boolean
   /** FRC2 · ERP10 no deja corregir un asiento, o al corregirlo estropea el IVA de la factura. */
   noCorrige?: boolean
+  /** FEC1 · Contesta que sí al corregir, pero deja la fecha que tenía. */
+  noCambiaLaFecha?: boolean
   corregirCambiaElIva?: boolean
   /** X38 · El nombre de la empresa que da /api/parametros. */
   nombre?: string
@@ -187,6 +189,7 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
       const ap = e.apuntes.find((a) => a.Serie === String(b.Serie) && a.Documento === Number(b.Documento))
       if (!ap) return r(404, { Message: 'No encontrado' })
       ap.Detalles = (b.Detalles ?? []).map((l) => ({ Cuenta: l.Cuenta, Debe: Number(l.Debe ?? 0), Haber: Number(l.Haber ?? 0) }))
+      if (b.Fecha && !e.noCambiaLaFecha) ap.Fecha = Number(b.Fecha)
       if (e.corregirCambiaElIva) for (const f of (e.facturas ?? []).filter((q) => q.Documento === ap.Documento)) f.CuotaIVA1 = 0
       return r(200, { ...ap, Ejercicio: '2026' })
     }

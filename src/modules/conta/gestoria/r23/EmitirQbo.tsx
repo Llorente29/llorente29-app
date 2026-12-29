@@ -5,7 +5,7 @@
 //     pueden volver a mandar a Cegid»;
 //   · «Volver a mandar a Cegid», discreto, solo mientras Sumied no haya emitido nada del mes;
 //   · lo que queda fuera, con su porqué, y lo emitido, con su número, su fecha y su PDF;
-//   · R23d · los suplidos, en «Lo que se emite» con su 521: la del cliente, una nueva «Suplidos <cliente>» o, si no se
+//   · R23d · los suplidos, en «Lo que se emite» con su 555: la del cliente, una nueva «Suplidos <cliente>» o, si no se
 //     sabe cuál, un desplegable con sus saldos; sin elegir, no se emite y se dice al lado del botón.
 // R23u (01/12): no se emite con alguna factura del mes sin revisar (de cualquier serie: la 1, Contasimple y las simplificadas).
 // R23g (Julio, 30/11): no hay «Emitir solo esta para probar»: el mes se emite de una vez, nunca una factura suelta.
@@ -67,7 +67,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   // paso 3 «Revisar y emitir»: una sola manera de emitir. Aquí solo se pinta.
   const em = useEmision(p)
   const { sinCegid, error, n, m, emitidas, cs, csMes, trabajo, erp10, erp10Fallo, ocupado, avance, hecho, fallo, confirmar, pdfs, lote, contasimple, cent3, total,
-    fecha, cuenta521, elegidas, incidencias, bloqueo, deEsta, sinPdf, pct, seVe, enMarcha, setElegidas, setConfirmar } = em
+    fecha, cuenta555, elegidas, incidencias, bloqueo, deEsta, sinPdf, pct, seVe, enMarcha, setElegidas, setConfirmar } = em
 
   if (error) return <section className="r23-emitir" style={{ maxWidth: 900, margin: '24px auto', padding: '0 20px' }}>
     <p className="cxt-ambar" role="alert">No se puede emitir: {error}</p>
@@ -191,7 +191,7 @@ export function EmitirQbo(p: PropsEmitirQbo) {
               ...f.suplidos.map((x, i) => (
                 <tr key={`${f.cliente}-s${i}`} data-prueba="linea-suplido"><td></td>
                   <td><strong>Suplidos</strong> · {x.frase}<br /><span style={{ color: 'var(--g-64748b, #64748b)', fontSize: 13 }}>{euros(x.cent)} sin IVA y fuera de la base · <CuentaSuplido
-                    c={cuenta521.get(f.cliente)!} siguiente={cs.siguiente} nombre={f.nombre} elegida={elegidas.get(f.cliente) ?? ''}
+                    c={cuenta555.get(f.cliente)!} siguiente={cs.siguiente} nombre={f.nombre} elegida={elegidas.get(f.cliente) ?? ''}
                     alElegir={(id) => setElegidas((mm) => { const nn = new Map(mm); if (id) nn.set(f.cliente, id); else nn.delete(f.cliente); return nn })} /></span></td>
                   <td className="cxl-der">—</td><td className="cxl-der">sin IVA</td></tr>)),
             ])}</tbody>
@@ -253,14 +253,14 @@ export function EmitirQbo(p: PropsEmitirQbo) {
   )
 }
 
-/** R23d · A qué 521 va el suplido: la que se sabe (y por qué), una nueva, o un desplegable con los saldos. */
+/** R23d · A qué 555 va el suplido: la que se sabe (y por qué), una nueva, o un desplegable con los saldos. */
 function CuentaSuplido(p: { c: CuentaDeSuplido; siguiente: string | null; nombre: string; elegida: string; alElegir: (id: string) => void }) {
   if (p.c.tipo === 'esta') return <span data-prueba="cuenta-suplido">a la {p.c.cuenta.code} «{p.c.cuenta.name}» ({p.c.porque})</span>
-  if (p.c.tipo === 'abrir') return <span data-prueba="cuenta-suplido">a una cuenta nueva{p.siguiente ? `, la ${p.siguiente}` : ''} «Suplidos {p.nombre}» (no tiene ninguna 521)</span>
+  if (p.c.tipo === 'abrir') return <span data-prueba="cuenta-suplido">a una cuenta nueva{p.siguiente ? `, la ${p.siguiente}` : ''} «Suplidos {p.nombre}» (no tiene ninguna 555)</span>
   return (
     <label data-prueba="cuenta-suplido">a la cuenta{' '}
       <select value={p.elegida} onChange={(e) => p.alElegir(e.target.value)} aria-label={`Cuenta de los suplidos de ${p.nombre}`}>
-        <option value="">Elige la 521…</option>
+        <option value="">Elige la 555…</option>
         {p.c.cuentas.map((x) => <option key={x.id} value={x.id}>{x.code} · {x.name} · saldo {euros(x.saldo_cent)}</option>)}
       </select>
     </label>
