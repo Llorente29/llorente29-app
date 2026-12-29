@@ -24,7 +24,7 @@
 -- destruye: update en conta_justificante_revision (uno que decía «falta»), en journal_entry y en supplier_invoice (los del núcleo de conciliar). Con su respaldo
 --           (conta_respaldo_o8phjc_siete). No borra nada. Nada en el camino del pedido.
 -- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra, y a los minutos está en ERP10. Uno mal puesto se deshace en Bancos.
--- OJO: los de cuentas de suplidos esperan, como los demás, a que cuadre su mes en «Facturas del mes» (_conta_erp10_factura_frenada).
+-- OJO: también los de cuentas de suplidos suben a ERP10 a los minutos. Solo espera a «Facturas del mes» lo marcado como suplido recibido, y aquí no se marca nada.
 
 create table if not exists public.conta_respaldo_o8phjc_siete (
   id       uuid primary key references public.bank_movement(id) on delete cascade,

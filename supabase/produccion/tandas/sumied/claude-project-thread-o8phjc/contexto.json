@@ -2,7 +2,7 @@
  "_que": "QBO · las 7 propuestas del 4T · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T14:46Z",
  "tanda": {
-  "supabase/migrations/20261229T1530_o8phjc_qbo_siete_propuestas.sql": "404747bf9b575e357d10e29b192ff80f"
+  "supabase/migrations/20261229T1530_o8phjc_qbo_siete_propuestas.sql": "57e5760d826740f826c3ff2f4af6dd2e"
  },
  "contexto": {
   "tablas": [
