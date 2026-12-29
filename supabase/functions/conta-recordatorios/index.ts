@@ -24,7 +24,8 @@
 // verify_jwt = false (config.toml): el cron llama sin sesión; la prueba se
 // comprueba aquí (getUser y el permiso en conta_recordatorio_prueba_datos).
 
-import { contactoPuedeRecibir, cuentaPuedeSalir, EN_LA_DEMO, NO_ESCRIBIR } from "../_shared/puerta.ts";
+import { cuentaPuedeSalir, EN_LA_DEMO } from "../_shared/puerta.ts";
+import { contactoPuedeRecibir, NO_ESCRIBIR } from "../_shared/noEscribir.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { MARCAS } from "../_shared/marcas.ts";

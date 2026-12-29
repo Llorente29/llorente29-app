@@ -38,25 +38,6 @@ export async function cuentaPuedeSalir(db: ConRpc, accountId: string | null | un
   return data !== false
 }
 
-/** NOE1 · Lo que se dice cuando alguien ha pedido no recibir nada de Sumied. */
-export const NO_ESCRIBIR = 'ha pedido no recibir nada de Sumied.'
-
-/**
- * NOE1 · ¿Se le puede escribir a este contacto (correo o teléfono) desde esta cuenta? Falso si está en conta_crm_no_escribir
- * (la lista de la cuenta o la de «todas»). Cada función que manda un correo o un WhatsApp a un cliente pregunta aquí antes de salir,
- * además del freno de la base en los mensajes del CRM. Sin contacto, sí (quien llama decide). Antes de que la base tenga la función,
- * sí, como hasta ahora; cualquier otro error, lanza: el envío falla como fallaría sin la pregunta y su reintento de siempre lo repite.
- */
-export async function contactoPuedeRecibir(db: ConRpc, accountId: string | null | undefined, contacto: string | null | undefined): Promise<boolean> {
-  if (!contacto) return true
-  const { data, error } = await db.rpc('conta_puede_escribir', { p_cuenta: accountId ?? null, p_contacto: contacto })
-  if (error) {
-    if (error.code === 'PGRST202' || error.code === '42883') return true
-    throw new Error(`No se ha podido preguntar si se le puede escribir: ${error.message}`)
-  }
-  return data !== false
-}
-
 /** El cuerpo de lo que contesta una función cuando la cuenta es de demo: como hecho, y dicho. */
 export function hechoEnLaDemo(extra: Record<string, unknown> = {}): Record<string, unknown> {
   return { status: 'ok', demo: true, enviado: false, mensaje: EN_LA_DEMO, ...extra }

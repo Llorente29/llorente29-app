@@ -19,7 +19,8 @@
 //     portal con verifyOtp (token_hash), como /acceso del portal del trabajador.
 //     Fuera de producción, el enlace va también en la respuesta, para probar.
 
-import { contactoPuedeRecibir, cuentaPuedeSalir, NO_ESCRIBIR } from '../puerta.ts'
+import { cuentaPuedeSalir } from '../puerta.ts'
+import { contactoPuedeRecibir, NO_ESCRIBIR } from '../noEscribir.ts'
 import { correoDeSalida } from '../puertaDePruebas.ts'
 import { MARCAS } from '../marcas.ts'
 import { frenoDelPortal } from './avisos.ts'

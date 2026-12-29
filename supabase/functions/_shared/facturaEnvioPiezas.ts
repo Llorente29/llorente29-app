@@ -9,7 +9,8 @@
 
 import { lineaAparte } from "./cobro/avisoDeCargo.ts";
 import type { Herramientas } from "./cobro/facturaRecibo.ts";
-import { contactoPuedeRecibir, cuentaPuedeSalir } from "./puerta.ts";
+import { cuentaPuedeSalir } from "./puerta.ts";
+import { contactoPuedeRecibir } from "./noEscribir.ts";
 import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
 import { PLANTILLA_FACTURA_VENTA } from "./facturaVentaCorreo.ts";

@@ -24,7 +24,8 @@
 /** El cliente de Supabase con la clave de servicio (el de esm.sh o el de npm: aquí da igual cuál). */
 // deno-lint-ignore no-explicit-any
 type SupabaseClient = any;
-import { contactoPuedeRecibir, cuentaPuedeSalir, NO_ESCRIBIR } from "./puerta.ts";
+import { cuentaPuedeSalir } from "./puerta.ts";
+import { contactoPuedeRecibir, NO_ESCRIBIR } from "./noEscribir.ts";
 import { correoDeSalida } from "./puertaDePruebas.ts";
 import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";

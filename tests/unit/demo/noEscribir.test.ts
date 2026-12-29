@@ -3,7 +3,7 @@
 // NOE1 (29/12/2026) · Quien ha pedido no recibir nada de Sumied no recibe nada: la pregunta de _shared/puerta.ts y los envíos que la hacen.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { contactoPuedeRecibir } from '../../../supabase/functions/_shared/puerta'
+import { contactoPuedeRecibir } from '../../../supabase/functions/_shared/noEscribir'
 
 const bd = (data: unknown, error: { message: string; code?: string } | null = null) => ({ rpc: async () => ({ data, error }) })
 
@@ -28,6 +28,6 @@ describe('los envíos a clientes que no pasan por el CRM preguntan antes de sali
   for (const f of quienes) it(f, () => { expect(readFileSync(f, 'utf8')).toMatch(/contactoPuedeRecibir/) })
   it('el freno de la base está en la migración, para todo mensaje del CRM que sale', () => {
     const sql = readFileSync('supabase/migrations/20261229T1500_37rd5o_no_escribir_a_nadie.sql', 'utf8')
-    expect(sql).toMatch(/create trigger conta_crm_canal_mensaje_noe1 before insert or update of estado on public\.conta_crm_canal_mensaje/)
+    expect(sql).toMatch(/create or replace trigger conta_crm_canal_mensaje_noe1 before insert or update of estado on public\.conta_crm_canal_mensaje/)
   })
 })
