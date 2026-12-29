@@ -1,21 +1,23 @@
 {
- "_que": "El PDF de lo emitido del mes, tres facturas del despacho, una a una, y los ingresos facturados que siguen pagando sus cuotas devueltas · medido en PRODUCCIÓN en solo lectura el 29/12: cambia cuatro funciones (misma firma), añade una fila a conta_union_codigo_mano, marca una recibida y casa 7 ingresos con 18 cuotas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T14:08Z",
+ "_que": "Quién se deduce el IVA de sus compras, por lo que hace este año · medido en PRODUCCIÓN en solo lectura el 29/12: cambia una función (misma firma) y deja dos recibidas con su IVA al gasto. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T17:25Z",
  "tanda": {
-  "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "a489450367b83a9d1d11c564eab77f65",
-  "supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql": "82f7592cd0e23f551e221fa7c933aa61",
-  "supabase/migrations/20261229T1520_lfbg0u_el_ingreso_facturado_sigue_pagando.sql": "6a81eff2c1f2f51b07307ec7a42fdc6c"
+  "supabase/migrations/20261229T1830_lfbg0u_iva_al_gasto_de_este_anio.sql": "8d97747cd9790d2204e2a6ae483c9fab"
  },
  "contexto": {
   "tablas": [
    "public.company",
    "public.company_account",
+   "public.company_tax_profile",
    "public.conta_banco_cobro",
    "public.conta_banco_cobro_recibo",
    "public.conta_banco_decision",
    "public.conta_cobro_cliente",
    "public.conta_despacho_empresa",
    "public.conta_erp10_salida_empresa",
+   "public.conta_estimacion_erp10",
+   "public.conta_estimacion_erp10_tipo",
+   "public.conta_estimacion_grupo",
    "public.conta_factura_envio",
    "public.conta_factura_sumied_emitida",
    "public.conta_gc_cliente",
@@ -36,12 +38,15 @@
    "public.journal_line",
    "public.payment_method",
    "public.supplier_invoice",
+   "public.supplier_invoice_change",
    "public.verifactu_operacion",
    "public.verifactu_registro",
    "public.withholding_rate"
   ],
   "funciones": [
    "public._conta_del_despacho_segura(uuid)",
+   "public._conta_estimacion_recibida_segura(uuid)",
+   "public._conta_iva_al_gasto(uuid)",
    "public._conta_venta_cifras(uuid)",
    "public._conta_venta_diferencia(uuid)",
    "public._respaldar_funcion(text,text)",

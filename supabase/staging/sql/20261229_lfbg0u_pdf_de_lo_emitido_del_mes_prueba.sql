@@ -3,6 +3,11 @@
 -- El PDF que falta de «Facturar el mes»: conta_facturas_sin_pdf da las que llevan dos horas sin él, con lo mismo que conta_qbo_pdf_de_emitidas,
 -- y ninguna otra. La vuelta atrás la deja como estaba. Todo inventado, en ROLLBACK. sin usuario: la función es solo del servicio.
 begin;
+-- La función que cambia nació en la 20261223T1240, que en staging no se llegó a aplicar: si no está, la prueba la pone primero.
+select to_regprocedure('public.conta_facturas_sin_pdf(integer)') is null as falta \gset
+\if :falta
+\i supabase/migrations/20261223T1240_i2azfe_pdf_que_falta.sql
+\endif
 \i supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql
 do $$
 declare
