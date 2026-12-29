@@ -2,7 +2,7 @@
  "_que": "LAB3f · la tanda cambia una función de la lectura de Cegid sin tocar su firma y añade dos de consulta. No toca filas. Medido en SOLO LECTURA el 29/12.",
  "medido": "2026-12-29T07:00Z",
  "tanda": {
-  "supabase/migrations/20261229T0800_kw505m_igual_que_cegid.sql": "9df8133a78d17a5fc4c24bb3687e7c30"
+  "supabase/migrations/20261229T0800_kw505m_igual_que_cegid.sql": "d5ba363b12d85ce4503971fceb50fce9"
  },
  "contexto": {
   "tablas": [],

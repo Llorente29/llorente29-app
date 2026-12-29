@@ -24,8 +24,8 @@ const ficha = (codigo: number, x: Fila = {}): Fila => ({
   fechaAlta: 20240301, fechaBaja: 0, categoria: 208, convenio: 12, codigoContrato: 200, fechaAntiguedad: 20240301, fechaNacimiento: 19900215, sexo: 2, centroTrabajo: 1, iban: 'ES0000000000000000000000',
   nacionalidad: 724, nivelFormativo: 23, detalleContrataciones: [contrato()], ...x,
 })
-/** Cada una con su NIF, inventado. */
-const suya = (codigo: number, x: Fila = {}): Fila => ficha(codigo, { nif: `0000000${codigo}T`, ...x })
+/** Cada una con su NIF y su afiliación, inventados. */
+const suya = (codigo: number, x: Fila = {}): Fila => ficha(codigo, { nif: `0000000${codigo}T`, numeroAfiliacion: `28000000000${codigo}`, ...x })
 const EMPRESA: Fila = { codigo: 1140, nombre: 'EMPRESA INVENTADA SL', cif: 'B00000000', cuentaCotizacion: '28000000001', cuentasCotizacionPorCentro: false, centrosDeTrabajo: [{ numeroCentro: 1, nombreCentro: 'OBRADOR', cuentaCotizacion: '28000000002' }] }
 const ctx: ContextoEmpresa = { codigo: 1140, nombre: 'Empresa Inventada', nif: 'B00000000', nominas: null, cuenta: '28000000001', cuentaPorCentro: false, centros: new Map([[1, { numeroCentro: 1, nombreCentro: 'OBRADOR', cuentaCotizacion: '28000000002' }]]) }
 
@@ -140,7 +140,12 @@ describe('LAB3f · una ficha de Cegid en las columnas del listado', () => {
     expect(f.avisos).toEqual(['Tiene otro contrato que empieza el 01/01/2027: no se trae hasta entonces.'])
     expect(filaDeFicha(ficha(7, { detalleContrataciones: [viejo, enero] }), ctx, HOY).avisos).toEqual(['Su contrato empieza el 01/01/2027.'])
     expect(filaDeFicha(ficha(7, { detalleContrataciones: [viejo] }), ctx, HOY).avisos).toEqual(['Sigue de alta, pero su último contrato en Cegid ya acabó.'])
-    expect(filaDeFicha(ficha(7, { detalleContrataciones: [hoy, contrato({ numeroContratacion: 4, fechaAlta: 20250101 })] }), ctx, HOY).avisos).toEqual(['Tiene 2 contratos en vigor a la vez: se trae el último.'])
+    expect(filaDeFicha(ficha(7, { detalleContrataciones: [hoy, contrato({ numeroContratacion: 4, fechaAlta: 20250101 })] }), ctx, HOY).avisos).toEqual(['Tiene 2 contratos en vigor a la vez.'])
+    // El que Cegid no ha cerrado también viene; si la persona ya está de baja, acaba con ella.
+    const dos = { detalleContrataciones: [contrato({ numeroContratacion: 2, fechaAlta: 20250101 }), contrato({ fechaAlta: 20240301 })] }
+    const suyos = (x: Fila) => filaDeFicha(ficha(7, { ...dos, ...x }), ctx, HOY).contratos.map((c) => [c['Inicio del contrato'], c['Final del contrato']])
+    expect(suyos({})).toEqual([['2025-01-01', undefined], ['2024-03-01', undefined]])
+    expect(suyos({ fechaBaja: 20250630 })).toEqual([['2025-01-01', '2025-06-30'], ['2024-03-01', '2025-06-30']])
   })
 
   it('los contratos que ya acabaron van detrás del que está en vigor, cada uno solo con lo suyo', () => {
@@ -342,16 +347,16 @@ describe('LAB3f · en la pantalla', () => {
 
   it('dos fichas de Cegid con el mismo NIF son una persona: la que sigue de alta, con los contratos de las dos', async () => {
     const baja = { fechaAlta: 20230101, fechaBaja: 20231231, detalleContrataciones: [contrato({ fechaAlta: 20230101, fechaBaja: 20231231 })] }
-    const t = await leer(doble([suya(1), suya(2, { ...baja, nif: '00000009T' }), suya(3, { nif: '00000009T' }), suya(4, { nif: '' }), suya(5, { nif: '' })]), { conBajas: true })
+    const t = await leer(doble([suya(1), suya(2, { ...baja, nif: '00000009T', numeroAfiliacion: '280000000003' }), suya(3, { nif: '00000009T' }), suya(4, { nif: '' }), suya(5, { nif: '' }), suya(6, { nif: '00000001T' })]), { conBajas: true })
     const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
     const { lectura, repetidas } = unirRepetidas(l, HOY)
     expect(repetidas).toBe(1)
-    expect(lectura.filas.map((f) => f.codigo), 'sin NIF no se junta a nadie').toEqual([1, 3, 4, 5])
-    expect([lectura.total, lectura.deAlta, lectura.deBaja]).toEqual([4, 4, 0])
+    expect(lectura.filas.map((f) => f.codigo), 'sin NIF, o con el de otro mal puesto, no se junta a nadie').toEqual([1, 3, 4, 5, 6])
+    expect([lectura.total, lectura.deAlta, lectura.deBaja]).toEqual([5, 5, 0])
     const c = lectura.filas[1].contratos
     expect(c.map((k) => [k['Código'], k['Inicio del contrato'], k['Final del contrato'], k['Número de contrato']])).toEqual([['3', '2024-03-01', undefined, '1'], ['3', '2023-01-01', '2023-12-31', undefined]])
     const r = await actualizarEmpresa(baseDoble().base, { id: 'e', codigo: '1140', nombre: 'x' }, l, { traer: new Set(), noTraer: new Set(), borrados: new Set() }, HOY)
-    expect(r.cuenta).toMatchObject({ personas: 4, deAlta: 4, deBaja: 0, repetidas: 1 })
+    expect(r.cuenta).toMatchObject({ personas: 5, deAlta: 5, deBaja: 0, repetidas: 1 })
     expect(unirRepetidas(lectura, HOY).lectura, 'sin repetidas, tal cual').toBe(lectura)
   })
 

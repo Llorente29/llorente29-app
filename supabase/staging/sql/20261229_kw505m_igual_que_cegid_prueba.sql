@@ -63,9 +63,9 @@ declare v_lote text; v_res jsonb; v_filas jsonb; v_n int; v_sale text; v_map jso
 begin
   with x as (select row_number() over (order by cod) n, * from cegid),
   f as (select n fila, 'trabajadores' hoja, '{"empresa_codigo":"9101"}'::jsonb || jsonb_build_object('trabajador_codigo', cod) || p datos from x
-        union all select n * 1000 + t.o, 'contratos', '{"empresa_codigo":"9101"}'::jsonb || jsonb_build_object('trabajador_codigo', x.cod) || t.v from x, jsonb_array_elements(x.k) with ordinality t(v, o))
+        union all select n * 1000 + t.o, 'contratos', '{"empresa_codigo":"9101"}'::jsonb || jsonb_strip_nulls(jsonb_build_object('trabajador_codigo', x.cod, 'nif', x.p ->> 'nif')) || t.v from x, jsonb_array_elements(x.k) with ordinality t(v, o))
   select jsonb_agg(to_jsonb(f)), count(*) into v_filas, v_n from f;
-  v_map := '{"trabajadores":["empresa_codigo","trabajador_codigo","nif","naf","nombre","apellido1","nacimiento","puesto","domicilio","alta","baja"],"contratos":["empresa_codigo","trabajador_codigo","contrato_codigo","contrato_alta","contrato_fin","contrato_baja","puesto"]}';
+  v_map := '{"trabajadores":["empresa_codigo","trabajador_codigo","nif","naf","nombre","apellido1","nacimiento","puesto","domicilio","alta","baja"],"contratos":["empresa_codigo","trabajador_codigo","nif","contrato_codigo","contrato_alta","contrato_fin","contrato_baja","puesto"]}';
   if p_servidor then
     v_lote := pg_temp.listado('abrir', jsonb_build_object('nombre', 'Conexión con Cegid · Empresa Inventada (9101)', 'huella', encode(sha256(convert_to(clock_timestamp()::text, 'UTF8')), 'hex'), 'cabeceras', v_map)) ->> 'id';
     perform pg_temp.listado('cargar', jsonb_build_object('lote', v_lote, 'de_nuevo', false, 'filas', v_filas));
@@ -127,7 +127,7 @@ select pg_temp.pon('7', '{"nif":"00000008P","naf":"280000000802","nombre":"OCHO"
 select pg_temp.leer(false, false) as v \gset
 select pg_temp.igual('en un listado subido a mano no se elige nada solo', (select count(*) filter (where (d ->> 'elegida')::boolean) || ' de ' || (count(*) > 0) from public.lab_import_fila f, jsonb_array_elements(f.plan -> 'diferencias') d where f.lote_id = current_setting('p.lote')::uuid), '0 de true');
 select pg_temp.igual('y ahí el que ha cambiado de código sigue siendo una duda', (select string_agg(accion, ' ') from public.lab_import_fila where lote_id = current_setting('p.lote')::uuid and hoja = 'trabajadores' and datos ->> 'trabajador_codigo' = '8'), 'duda');
-select pg_temp.igual('en la actualización, sí', pg_temp.leer(), '1 completar, 2 completar, 4 igual, 5 igual, 6 completar, 7 duda+igual, 8 completar+igual');
+select pg_temp.igual('en la actualización, sí', pg_temp.leer(), '1 completar, 2 completar, 4 igual, 5 igual, 6 completar, 7 duda, 8 completar+igual');
 select pg_temp.igual('1: DNI y puesto nuevos, y el domicilio que Cegid ya no trae se queda', pg_temp.queda('UNO INVENTADO') || ' ' || (select p.domicilio from public.lab_persona p where p.codigo_cegid = '1' and p.account_id = pg_temp.i('a0')), 'alta · 1 · 00000001R · ENCARGADO · 2024-03-01/-/- CL INVENTADA 1');
 select pg_temp.igual('2: de baja, con su contrato cerrado', pg_temp.queda('DOS INVENTADO'), 'baja 2026-10-31 · 2 · 00000002W · COCINERO · 2024-03-01/-/2026-10-31');
 select pg_temp.igual('3: de alta otra vez, con su código nuevo y los dos contratos', pg_temp.queda('TRES INVENTADO'), 'alta · 8 · 00000003A · 2023-01-01/-/2023-12-31 2026-09-01/-/-');
@@ -136,7 +136,7 @@ select pg_temp.igual('5: y la prórroga', pg_temp.queda('CINCO INVENTADO'), 'alt
 select pg_temp.igual('6: el NIF incorrecto no pisa', pg_temp.queda('SEIS INVENTADO'), 'alta · 6 · 00000006Y · ADMINISTRADOR');
 select pg_temp.igual('7: no se mezcla con otra persona', pg_temp.queda('SIETE INVENTADO'), 'alta · 7 · 00000007F · 2024-03-01/-/-');
 select pg_temp.igual('lo cambiado queda en su historial', (select count(*)::text from public.lab_cambio c join public.employees e on e.id = c.employee_id where e.account_id = pg_temp.i('a0') and e.name = 'UNO INVENTADO' and c.motivo = 'Listado de Cegid' and c.antes is not null and c.antes <> 'null'), '3');
-select pg_temp.igual('y la vez siguiente está todo igual', pg_temp.leer(), '1 igual, 2 igual, 4 igual, 5 igual, 6 igual, 7 duda+igual, 8 igual');
+select pg_temp.igual('y la vez siguiente está todo igual', pg_temp.leer(), '1 igual, 2 igual, 4 igual, 5 igual, 6 igual, 7 duda, 8 igual');
 
 -- ═══ 4 · Cegid se corrige ═══
 update cegid set p = p - 'baja', k = '[{"contrato_codigo":"100","contrato_alta":"2024-03-01"}]' where cod = '2'; -- la baja era un error
@@ -150,6 +150,45 @@ update cegid set p = p - 'baja' where cod = '4';
 select pg_temp.leer() as v \gset
 select pg_temp.igual('4: vuelve a entrar después de la baja', pg_temp.queda('CUATRO INVENTADO'), 'alta · 4 · 00000004G · 2024-03-01/-/2026-12-01 2026-12-10/-/-');
 select pg_temp.igual('y se queda así', pg_temp.leer(), '1 igual, 2 igual, 4 igual, 5 igual, 6 igual, 7 igual, 8 igual');
+
+-- ═══ 5 · Un dato mal puesto en Cegid no mezcla a dos personas ═══
+select pg_temp.pon('9', '{"nif":"00000001R","naf":"280000000802","nombre":"NUEVE","apellido1":"INVENTADO","nacimiento":"1992-01-09","alta":"2026-12-01"}'); -- con el NIF de UNO
+update cegid set p = (p - 'nif') || '{"naf":"280000000802","nombre":"DIEZ","nacimiento":"1993-01-01"}' where cod = '7';                                       -- el código de SIETE, ahora de alguien sin NIF
+create temp table antes5 on commit drop as select pg_temp.queda('UNO INVENTADO') uno, pg_temp.queda('SIETE INVENTADO') siete;
+select pg_temp.igual('quedan por revisar', regexp_replace(pg_temp.leer(), '\S+ igual, |, \S+ igual', '', 'g'), '1 duda, 7 duda, 9 duda');
+select pg_temp.igual('y nadie cambia', pg_temp.queda('UNO INVENTADO') || pg_temp.queda('SIETE INVENTADO'), (select uno || siete from antes5));
+delete from cegid where cod = '9';
+update cegid set p = p || '{"nif":"00000007F","naf":"280000000701","nombre":"SIETE","nacimiento":"1990-01-07"}' where cod = '7';
+-- Vuelve a entrar con otro código y ya con DNI: es la misma por su afiliación y su nombre.
+delete from cegid where cod = '7';
+select pg_temp.pon('11', '{"nif":"00000009D","naf":"280000000701","nombre":"SIETE","apellido1":"INVENTADO","nacimiento":"1990-01-07","alta":"2024-03-01"}', '[{"contrato_codigo":"100","contrato_alta":"2024-03-01"}]');
+-- Un NIF incorrecto no impide que su baja cierre el contrato.
+select pg_temp.pon('6', '{"nif":"00000006X","alta":"2025-01-01"}', '[{"contrato_codigo":"100","contrato_alta":"2025-01-01"}]');
+select pg_temp.leer() as v \gset
+select pg_temp.igual('SIETE, la misma ficha con lo nuevo', pg_temp.queda('SIETE INVENTADO'), 'alta · 11 · 00000009D · 2024-03-01/-/-');
+select pg_temp.pon('6', '{"baja":"2026-06-30"}', '[{"contrato_codigo":"100","contrato_alta":"2025-01-01","contrato_baja":"2026-06-30"}]');
+select pg_temp.leer() as v \gset
+select pg_temp.igual('SEIS, de baja y con el contrato cerrado', pg_temp.queda('SEIS INVENTADO'), 'baja 2026-06-30 · 6 · 00000006Y · ADMINISTRADOR · 2025-01-01/-/2026-06-30');
+
+-- ═══ 6 · Lo decidido vale mientras Cegid siga con lo de antes; y un inicio corregido ═══
+select pg_temp.pon('5', '{"nif":"00000005M"}', '[{"contrato_codigo":"402","contrato_alta":"2024-03-01","contrato_fin":"2099-06-30"}]'); -- Cegid ya tiene la prórroga, y más larga
+update cegid set p = p - 'baja' where cod = '5';
+select pg_temp.pon('2', '{"puesto":"JEFE DE COCINA"}', '[{"contrato_codigo":"100","contrato_alta":"2024-03-11"}]'); -- el inicio era el 11, no el 1
+select pg_temp.leer() as v \gset
+select pg_temp.igual('5: manda Cegid', pg_temp.queda('CINCO INVENTADO'), 'alta · 5 · 00000005M · 2024-03-01/2099-06-30/-');
+select pg_temp.igual('2: el mismo contrato, con su inicio', pg_temp.queda('DOS INVENTADO'), 'alta · 2 · 00000002W · JEFE DE COCINA · 2024-03-11/-/-');
+select pg_temp.pon('5', '{}', '[{"contrato_codigo":"402","contrato_alta":"2024-03-01"}]'); -- a uno temporal le falta el fin
+select pg_temp.leer() as v \gset
+select pg_temp.igual('5: que falte el fin de uno temporal no lo borra', pg_temp.queda('CINCO INVENTADO'), 'alta · 5 · 00000005M · 2024-03-01/2099-06-30/-');
+-- El nombre y el domicilio que alguien escribió por partes no se quedan diciendo otra cosa.
+update public.lab_persona p set nombre_pila = 'UNO', apellido1 = 'INVENTADO', tipo_via = 'CL', domicilio = 'INVENTADA', via_numero = '1', documento_tipo = 'nie' from public.employees e where e.id = p.employee_id and e.account_id = pg_temp.i('a0') and e.name = 'UNO INVENTADO';
+select pg_temp.pon('1', '{"domicilio":"CL INVENTADA 1"}');
+select pg_temp.leer() as v \gset
+select pg_temp.igual('el mismo domicilio por partes es el mismo', (select concat_ws('|', tipo_via, domicilio, via_numero, documento_tipo) from public.lab_persona where codigo_cegid = '1' and account_id = pg_temp.i('a0')), 'CL|INVENTADA|1|nif');
+select pg_temp.pon('1', '{"domicilio":"AV OTRA INVENTADA 5","nombre":"PRIMERO"}');
+select pg_temp.leer() as v \gset
+select pg_temp.igual('y otro, entero', (select concat_ws('|', nombre_pila, tipo_via, domicilio, via_numero) from public.lab_persona where codigo_cegid = '1' and account_id = pg_temp.i('a0')), 'PRIMERO|AV OTRA INVENTADA 5');
+select pg_temp.igual('y al final, todo igual', pg_temp.leer(), '1 igual, 11 igual, 2 igual, 4 igual, 5 igual, 6 igual, 8 igual');
 select pg_temp.igual('nadie repetido y ningún acceso', (select count(*) || ' ' || count(distinct dni) from public.employees where account_id = pg_temp.i('a0')) || ' ' || (select count(*) from public.user_profiles where account_id = pg_temp.i('a0') and employee_id is not null), '7 7 0');
 
 rollback;
