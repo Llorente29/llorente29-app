@@ -72,6 +72,8 @@ export interface FacturaParaLaBase {
   cuota: number
   total: number
   retencion: { tipo: number | null; importe: number } | null
+  /** VEX3 · De una emitida con una parte sin I.V.A., qué operación es según ERP10 (operacionDeErp10): va al libro con ella y decide su casilla. Sin esto, exenta. */
+  operacionIva?: OperacionIva
   /** Su asiento del diario («2.18|2026-01-20»), si casa. */
   asiento: string | null
   /** Lo que queda pendiente según el saldo del tercero (0: pagada o cobrada). Nulo si no se sabe (falta su tercero o el diario). */
@@ -99,18 +101,30 @@ export interface DatosDeLaCarga {
   frases: string[]
 }
 
+/** Como las guarda verifactu_operacion: S2, inversión del sujeto pasivo ([122] del 303); E5, venta a otro país de la U.E. ([59]). */
+export type OperacionIva = 'S2' | 'E5'
+
+/**
+ * VEX3 · Qué es una emitida sin I.V.A., por su tipo de factura en ERP10 (una empresa con plan general; un autónomo en estimación usa otros números): 6, inversión del
+ * sujeto pasivo, y 7, intracomunitaria (medido en las recibidas, I01f y A30, y en el 303 del 4T de una sociedad: sus ventas a clientes de fuera, todas en la [122];
+ * Julio, 29/12: «La 122, como está en Cegid»). Se sigue lo que diga ERP10, no el N.I.F. ni el país.
+ */
+export function operacionDeErp10(f: Pick<Factura, 'tipoErp' | 'tramos'>): OperacionIva | null {
+  if (!f.tramos.some((t) => t.tipo === 0 && t.cuota === 0 && t.base !== 0)) return null
+  return f.tipoErp === 6 ? 'S2' : f.tipoErp === 7 ? 'E5' : null
+}
+
 const claveAsiento = (a: Pick<Asiento, 'clave' | 'fecha'>) => `${a.clave}|${a.fecha}`
 
 /**
  * SOC4 · La parte sin I.V.A. de una emitida va al libro de emitidas en su línea de venta (70x, 75x…), con su base y sin cuota, como quedó en QBO el 23/12: en
  * ERP10 está en el libro, y sin esto Sumied la dejaba fuera. Devuelve, por línea, cuánto de ella va sin I.V.A. (con su signo). Vacío si no se sabe cuál es: no se
- * adivina, y el cuadre de cada noche la enseña. Solo suplidos (base 0) no es del libro. Un cliente de fuera de España puede ser exportación o venta a la U.E., que
- * van a otras casillas: tampoco se adivina.
+ * adivina, y el cuadre de cada noche la enseña. Solo suplidos (base 0) no es del libro. Si no se sabe a qué casilla va (`dudosa`), tampoco se adivina.
  */
-function ventaSinIva(a: Asiento, f: Factura, deFuera: boolean): Map<number, number> {
+function ventaSinIva(a: Asiento, f: Factura, dudosa: boolean): Map<number, number> {
   const nada = new Map<number, number>()
   const exenta = f.tramos.filter((t) => t.cuota === 0 && t.tipo === 0).reduce((s, t) => s + t.base, 0)
-  if (!exenta || deFuera) return nada
+  if (!exenta || dudosa) return nada
   const ventas = a.apuntes.map((x, i) => ({ i, v: x.haber - x.debe, dosLados: x.haber !== 0 && x.debe !== 0 }))
     .filter(({ i, v }) => a.apuntes[i].subcuenta.startsWith('7') && v !== 0)
   if (ventas.some((x) => x.dosLados)) return nada
@@ -121,9 +135,13 @@ function ventaSinIva(a: Asiento, f: Factura, deFuera: boolean): Map<number, numb
   return !justas.length && ventas.length === 1 && caben.length === 1 ? new Map([[caben[0].i, exenta]]) : nada
 }
 
-/** De fuera de España, o con la duda: lo dice su tipo en ERP10 (U.E. o inversión del sujeto pasivo), un N.I.F. que no es español o, sin él, el país de su cliente. */
-function ventaDeFuera(a: Asiento, f: Factura, paisDe: ReadonlyMap<string, string | null | undefined>): boolean {
-  if (f.tipoErp != null && [3, 5, 7, 8, 11].includes(f.tipoErp)) return true
+/**
+ * ¿No se sabe a qué casilla va? Con el tipo de ERP10 se sabe: 1 (corriente), 6 y 7 (operacionDeErp10), sea de donde sea el cliente. Con otro tipo de los de fuera, no. Y sin
+ * tipo (los ficheros no lo traen) puede ser exportación o venta a la U.E. si su N.I.F. no es español o, sin él, si su cliente es de otro país.
+ */
+function ventaDudosa(a: Asiento, f: Factura, paisDe: ReadonlyMap<string, string | null | undefined>): boolean {
+  if (f.tipoErp != null && [1, 6, 7].includes(f.tipoErp)) return false
+  if (f.tipoErp != null && [3, 5, 8, 11].includes(f.tipoErp)) return true
   if (f.nif) return !/^([0-9XYZKLM]\d{7}[A-Z]|[A-HJP-W]\d{7}[0-9A-J])$/.test(f.nif)
   return a.apuntes.some((x) => { const p = paisDe.get(x.subcuenta); return !!p && p !== 'ES' })
 }
@@ -150,11 +168,11 @@ function tramoDeCadaCuota(cuotas: { i: number; v: number; cuenta: string }[], f:
 }
 
 /** Parte el apunte de IVA de un asiento casado en uno por tipo, y pone la retención. */
-function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedidas' | null, deFuera = false): ApunteParaLaBase[] {
+function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedidas' | null, dudosa = false): ApunteParaLaBase[] {
   const out: ApunteParaLaBase[] = []
   const prefijo = libro === 'recibidas' ? '472' : libro === 'expedidas' ? '477' : null
   const deIva = a.apuntes.filter((x) => /^47[27]/.test(x.subcuenta))
-  const sinIva = f && libro === 'expedidas' ? ventaSinIva(a, f, deFuera) : new Map<number, number>()
+  const sinIva = f && libro === 'expedidas' ? ventaSinIva(a, f, dudosa) : new Map<number, number>()
   const deSuCuota = f && prefijo ? tramoDeCadaCuota(a.apuntes.map((x, i) => ({ i, x })).filter(({ x }) => x.subcuenta.startsWith(prefijo) && (x.debe !== 0 || x.haber !== 0))
     .map(({ i, x }) => ({ i, cuenta: x.subcuenta, v: libro === 'recibidas' ? x.debe - x.haber : x.haber - x.debe })), f) : new Map<number, Factura['tramos'][number]>()
   let sinCuota = deSuCuota.size && !sinIva.size ? f!.tramos.filter((t) => t.cuota === 0 && t.tipo === 0) : []
@@ -237,9 +255,11 @@ export function paraLaBase(carga: CargaParaLaBase, programa = 'erp10'): DatosDeL
   const facturas: FacturaParaLaBase[] = []
   for (const [libro, l] of [['recibidas', carga.recibidas], ['expedidas', carga.expedidas]] as const) {
     for (const f of l?.facturas ?? []) {
+      const operacionIva = libro === 'expedidas' ? operacionDeErp10(f) : null
       facturas.push({
         libro, numero: f.numero, serie: serieQueCabe(f.serie), numeroSolo: f.numeroSolo, fecha: f.expedicion, operacion: f.operacion, periodo: f.periodo,
         ejercicio: f.ejercicio, nif: f.nif, nombre: f.nombre, tramos: f.tramos, base: f.base, cuota: f.cuota, total: f.total, retencion: f.retencion,
+        ...(operacionIva ? { operacionIva } : {}),
         asiento: asientoDe.get(f) ?? null,
         pendiente: f.nif && conSaldo.has(f.nif) && carga.diario ? (pendienteDe.get(`${f.nif}|${f.numero}|${f.expedicion}`) ?? 0) : null,
       })
@@ -248,7 +268,7 @@ export function paraLaBase(carga: CargaParaLaBase, programa = 'erp10'): DatosDeL
   const paisDe = new Map((carga.clientes?.terceros ?? []).map((t) => [t.codigo, t.pais]))
   const asientos: AsientoParaLaBase[] = (carga.diario?.asientos ?? []).map((a) => {
     const c = casada.get(claveAsiento(a))
-    return { clave: a.clave, serie: a.serie, documento: a.documento, fecha: a.fecha, concepto: a.apuntes[0]?.concepto ?? '', apuntesLeidos: a.apuntes.length, apuntes: apuntesDe(a, c?.f ?? null, c?.libro ?? null, c ? ventaDeFuera(a, c.f, paisDe) : false) }
+    return { clave: a.clave, serie: a.serie, documento: a.documento, fecha: a.fecha, concepto: a.apuntes[0]?.concepto ?? '', apuntesLeidos: a.apuntes.length, apuntes: apuntesDe(a, c?.f ?? null, c?.libro ?? null, c ? ventaDudosa(a, c.f, paisDe) : false) }
   })
   // Las cuentas: las del plan y las que usan el diario y los listados (con el nombre que traigan).
   const cuentas = new Map<string, string>()

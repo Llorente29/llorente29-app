@@ -126,10 +126,10 @@ describe('las emitidas sin I.V.A. van al libro en su línea de venta', () => {
     expect(recibida([['62900000', 3500, 0], ['47200010', 100, 0], ['47200021', 420, 0], ['40000001', 0, 4020]], [...t, sin(500), { base: 900, tipo: 21, cuota: 0 }], 4020)).toEqual([
       ['47200010', 100, 0, '10% de 1000 received'], ['47200010', 0, 0, '0% de 500 received'], ['47200021', 420, 0, '21% de 2000 received']])
   })
-  it('no se adivina: solo suplidos, dos líneas que no lo aclaran o un cliente de fuera de España', () => {
+  it('no se adivina: solo suplidos, dos líneas que no lo aclaran o un cliente de fuera de España sin su tipo de ERP10', () => {
     expect(lineas([['43000001', 1000, 0], ['55500000', 0, 1000]], [sin(0)])).toEqual([['55500000', 0, 1000, '-']])
     expect(lineas([['43000001', 12420, 0], ['70000000', 0, 6000], ['75000000', 0, 6000], ['47700000', 0, 420]], [{ base: 2000, tipo: 21, cuota: 420 }, sin(10000)]).map((y) => y[3]).filter((y) => y.toString().includes('exento'))).toEqual([])
-    const exenta = (pais: string, nif: string, tipoErp: number | null = 1) => {
+    const exenta = (pais: string, nif: string, tipoErp: number | null = null) => {
       const s = sociedad([asiento('1', 1, 20261005, [['43000001', 10000, 0], ['70000000', 0, 10000]])], [factura('1', 1, 20261005, 10000, { tramos: [sin(10000)], total: 10000, nif, tipoErp })],
         { subcuentas: PLAN.map((c) => (c.codigo === '43000001' ? { ...c, pais, nif } : c)) })
       return s.desdeElInicio(new Set())[0].asientos[0].apuntes.some((y) => y.iva?.exento)
@@ -138,6 +138,15 @@ describe('las emitidas sin I.V.A. van al libro en su línea de venta', () => {
     expect([exenta('ES', 'A00000000'), exenta('PT', 'A00000000'), exenta('', '00000000T'), exenta('ES', ''), exenta('', '')]).toEqual([true, true, true, true, true])
     // De fuera: por su N.I.F. aunque el país falte o esté mal, por el país si no hay N.I.F., y por su tipo en ERP10.
     expect([exenta('PT', 'PT500000000'), exenta('', 'PT500000000'), exenta('ES', 'PT500000000'), exenta('US', ''), exenta('ES', 'A00000000', 5)]).toEqual([false, false, false, false, false])
+    // VEX3 · Con su tipo de ERP10, manda él: corriente (1), inversión del sujeto pasivo (6) o intracomunitaria (7), sea de donde sea el cliente.
+    expect([exenta('PT', 'PT500000000', 1), exenta('US', '', 6), exenta('ES', 'A00000000', 6), exenta('PT', 'PT500000000', 7)]).toEqual([true, true, true, true])
+  })
+  it('VEX3 · la emitida sin I.V.A. dice qué operación es, por su tipo de ERP10', () => {
+    const op = (tipoErp: number | null, tramos: T[] = [sin(10000)], serie = '1') => sociedad([asiento(serie, 1, 20261005, serie === '1' ? [['43000001', 10000, 0], ['70000000', 0, 10000]] : [['62900000', 10000, 0], ['40000001', 0, 10000]])],
+      [factura(serie, 1, 20261005, 10000, { tramos, total: 10000, tipoErp })]).desdeElInicio(new Set())[0].facturas[0].operacionIva
+    expect([op(6), op(7), op(1), op(5), op(null)]).toEqual(['S2', 'E5', undefined, undefined, undefined])
+    // Toda con I.V.A., solo suplidos o una recibida: no lleva operación.
+    expect([op(6, [{ base: 10000, tipo: 21, cuota: 2100 }]), op(6, [sin(0)]), op(7, [sin(10000)], '2')]).toEqual([undefined, undefined, undefined])
   })
 })
 
