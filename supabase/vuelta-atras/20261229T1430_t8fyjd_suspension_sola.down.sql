@@ -1,6 +1,6 @@
 -- supabase/vuelta-atras/20261229T1430_t8fyjd_suspension_sola.down.sql
 -- Vuelta atrás de SUS5: las ocho funciones como estaban y fuera lo añadido.
--- La columna `repartir` SE QUEDA (nula no hace nada): las funciones de correo de SUS5 la leen y, sin ella, no saldría ningún aviso, ni a mano.
+-- Las funciones de correo de SUS5 leen la fila entera del ajuste: sin la columna `repartir`, los avisos a mano siguen saliendo.
 -- Si algún recibo se saltó un aviso (1 y 3), su siguiente aviso a mano fallará por número repetido: ese recibo lo termina una persona.
 select public._restaurar_funcion('public._conta_recobro_auto_motivo(uuid)', '20261229T1430_t8fyjd_suspension_sola');
 select public._restaurar_funcion('public._conta_recobro_semaforo(uuid)', '20261229T1430_t8fyjd_suspension_sola');
@@ -27,7 +27,7 @@ drop function if exists public._conta_recobro_hechos(uuid);
 drop function if exists public._conta_recobro_reparto(date, int, int, int);
 drop function if exists public._conta_recobro_aviso_que_toca(date, int, int, int);
 drop function if exists public._conta_recobro_dia_suspension(date, int);
-update public.conta_recobro_ajuste set repartir = null where repartir is not null;
+alter table public.conta_recobro_ajuste drop column if exists repartir;
 alter table public.conta_recobro_ajuste drop column if exists suspension_sola_por;
 alter table public.conta_recobro_ajuste drop column if exists suspension_sola_at;
 alter table public.conta_recobro_ajuste drop column if exists suspension_sola_desde;

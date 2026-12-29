@@ -28,7 +28,8 @@ async function una(bd: BdAviso, tabla: string, columnas: string, por: string, va
 /** La plantilla, el color y el logo de la empresa: primero el logo de la firma del envío (conta_envio_firma); si no hay, el de Ajustes. */
 export async function decoradoDeLaEmpresa(bd: BdAviso, empresa: string): Promise<DecoradoEmpresa> {
   const emp = await una(bd, 'company', 'color, logo_path', 'id', empresa)
-  const aj = await una(bd, 'conta_recobro_ajuste', 'plantilla, repartir', 'company_id', empresa)
+  // La fila entera: si la vuelta atrás quita `repartir`, los avisos siguen saliendo.
+  const aj = await una(bd, 'conta_recobro_ajuste', '*', 'company_id', empresa)
   let logo: LogoAviso | null = logoDeLaFirma(await una(bd, 'conta_envio_firma', 'activa, logo_tipo, logo_b64', 'company_id', empresa))
   const ruta = typeof emp?.logo_path === 'string' ? emp.logo_path : ''
   if (!logo && ruta) {
