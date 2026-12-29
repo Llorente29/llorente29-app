@@ -224,7 +224,12 @@ async function desdeElWorkflow(db: Db, cuerpo: Fila): Promise<Response> {
       const dueno = await duenoDeLaClave((u, init) => sinDireccion(u, init), url, esperar)
       const { data, error } = await db.rpc('conta_bitrix_directos_de', { p_cuenta: cuenta, p_dueno: dueno, p_encender: accion === 'directos_encender' })
       mal('No se ha podido comprobar de quién es la conexión', error)
-      const de = data as Record<string, number>
+      let de = data as Record<string, number>
+      if (accion === 'directos_mirar') {
+        const { data: medida, error: e } = await db.rpc('conta_bitrix_julios_medir', { p_cuenta: cuenta, p_dueno: dueno })
+        mal('No se ha podido medir qué cuelga de cada usuario', e)
+        de = { ...de, ...(medida as Record<string, number>) }
+      }
       if (de.la_conexion_es_de_julio !== 1) return json(200, { ok: true, numeros: de })
       const l = await listarDirectos(lector((u, init) => sinDireccion(u, init), url, esperar, dueno), dueno, true)
       return json(200, { ok: true, numeros: { ...de, directos_en_bitrix: l.chats.length, ...Object.fromEntries(Object.entries(l.fuera).map(([k, n]) => [`fuera_${k}`, n])), ...await estado(db, cuenta) } })

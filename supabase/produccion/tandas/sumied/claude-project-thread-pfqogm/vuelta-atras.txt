@@ -1,3 +1,4 @@
-# CHB2 · la vuelta atrás: se dejan de copiar los directos. Lo ya copiado se queda, con la misma gente.
-cuenta: scripts/conta/produccion/cuentas/chb2-directos.sql
-supabase/vuelta-atras/20261229T0740_pfqogm_chb2_directos_de_su_dueno.down.sql
+# CHB5 y CHB4 · la vuelta atrás: el usuario viejo, activo otra vez, y la comprobación de antes.
+cuenta: scripts/conta/produccion/cuentas/chb5-un-solo-julio.sql
+supabase/vuelta-atras/20261229T0940_pfqogm_chb5_un_solo_usuario_de_julio.down.sql
+supabase/vuelta-atras/20261229T0930_pfqogm_chb4_la_conexion_de_un_usuario_unido.down.sql

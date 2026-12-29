@@ -341,3 +341,13 @@ a.tar-boton { text-decoration: none; }
   .tf-hechos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tf-copiar { display: none; }
 }
+
+/* AVI2 · El panel «Avisos»: colgando de su botón y, en el móvil, como hoja de abajo que se desplaza (antes se salía por la izquierda). */
+.tar-avisos { position: absolute; right: 0; top: 110%; z-index: 50; width: 340px; box-sizing: border-box; display: grid; gap: 8px; }
+.tar-avisos-cerrar { display: none; }
+@media (max-width: 760px) {
+  .tar-avisos { position: fixed; left: 8px; right: 8px; top: auto; bottom: 12px; width: auto; max-height: calc(100dvh - 96px); overflow-y: auto; z-index: 70; box-shadow: 0 8px 32px rgba(16, 24, 40, .28); }
+  .tar-avisos-cerrar { display: grid; place-items: center; position: sticky; top: 0; justify-self: end; width: 40px; height: 40px; margin-bottom: -40px; border: 0; border-radius: 8px; background: var(--s-superficie); color: var(--s-apoyo); cursor: pointer; }
+  /* Lo que contesta cada botón, siempre a la vista aunque el panel no quepa entero. */
+  .tar-avisos > [role='status'] { position: sticky; bottom: calc(-1 * var(--s-2)); margin: 0; padding: 10px 0; background: var(--s-superficie); }
+}
