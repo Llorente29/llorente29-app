@@ -188,7 +188,43 @@ select pg_temp.igual('el mismo domicilio por partes es el mismo', (select concat
 select pg_temp.pon('1', '{"domicilio":"AV OTRA INVENTADA 5","nombre":"PRIMERO"}');
 select pg_temp.leer() as v \gset
 select pg_temp.igual('y otro, entero', (select concat_ws('|', nombre_pila, tipo_via, domicilio, via_numero) from public.lab_persona where codigo_cegid = '1' and account_id = pg_temp.i('a0')), 'PRIMERO|AV OTRA INVENTADA 5');
-select pg_temp.igual('y al final, todo igual', pg_temp.leer(), '1 igual, 11 igual, 2 igual, 4 igual, 5 igual, 6 igual, 8 igual');
-select pg_temp.igual('nadie repetido y ningún acceso', (select count(*) || ' ' || count(distinct dni) from public.employees where account_id = pg_temp.i('a0')) || ' ' || (select count(*) from public.user_profiles where account_id = pg_temp.i('a0') and employee_id is not null), '7 7 0');
+
+-- ═══ 7 · Contratos cortos y seguidos, y lo decidido cuando Cegid va por otro lado ═══
+create function pg_temp.k(p text) returns jsonb language sql as $$ -- «inicio/final inicio/final»
+  select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('contrato_codigo', '402', 'contrato_alta', split_part(x, '/', 1),
+    'contrato_baja', case when split_part(x, '/', 2)::text < current_date::text then nullif(split_part(x, '/', 2), '') end, 'contrato_fin', case when split_part(x, '/', 2) >= current_date::text then split_part(x, '/', 2) end))), '[]') from unnest(string_to_array(p, ' ')) x $$;
+create function pg_temp.dia(n int) returns text language sql stable as $$ select ((now() at time zone 'Europe/Madrid')::date + n)::text $$;
+create function pg_temp.decide(p_nombre text, p_campo text, p_antes jsonb, p_despues jsonb) returns void language sql as $$
+  insert into public.lab_cambio (account_id, employee_id, company_id, tabla, registro_id, campo, antes, despues, fecha_efecto)
+  select k.account_id, k.employee_id, k.company_id, 'lab_contrato', k.id, p_campo, p_antes, p_despues, current_date from public.employees e join public.lab_contrato k on k.employee_id = e.id where e.name = p_nombre and e.account_id = pg_temp.i('a0') $$;
+select pg_temp.pon('20', jsonb_build_object('nif', '00000010X', 'nombre', 'VEINTE', 'apellido1', 'INVENTADO', 'alta', pg_temp.dia(-60)), pg_temp.k(pg_temp.dia(-60) || '/' || pg_temp.dia(30)));
+select pg_temp.pon('21', jsonb_build_object('nif', '00000011B', 'nombre', 'VEINTIUNO', 'apellido1', 'INVENTADO', 'alta', pg_temp.dia(-20)), pg_temp.k(pg_temp.dia(-20) || '/'));
+select pg_temp.pon('22', jsonb_build_object('nif', '00000012N', 'nombre', 'VEINTIDOS', 'apellido1', 'INVENTADO', 'alta', pg_temp.dia(-90)), pg_temp.k(pg_temp.dia(-90) || '/' || pg_temp.dia(2)));
+select pg_temp.leer() as v \gset
+-- 20: baja decidida aquí hace 9 días; Cegid sigue con el fin de dentro de 30.
+select pg_temp.decide('VEINTE INVENTADO', 'baja', '{"active": true}', jsonb_build_object('fecha_baja', pg_temp.dia(-9)));
+select set_config('lab.decidiendo', '1', true) as v \gset
+update public.employees set active = false, end_date = pg_temp.dia(-9)::date where account_id = pg_temp.i('a0') and name = 'VEINTE INVENTADO';
+update public.lab_contrato k set fecha_baja = pg_temp.dia(-9)::date from public.employees e where e.id = k.employee_id and e.account_id = pg_temp.i('a0') and e.name = 'VEINTE INVENTADO';
+select set_config('lab.decidiendo', '', true) as v \gset
+-- 21: Cegid corrige el inicio (un día más tarde, y ya acabado) y añade otro; y aquí se ha hecho a mano uno futuro, que no se toca.
+select pg_temp.pon('21', '{}', pg_temp.k(pg_temp.dia(-19) || '/' || pg_temp.dia(-15) || ' ' || pg_temp.dia(-12) || '/'));
+insert into public.lab_contrato (account_id, employee_id, numero, clave, fecha_alta, fecha_baja, origen) select e.account_id, e.id, 'A1', '402', pg_temp.dia(4)::date, pg_temp.dia(6)::date, 'sumied' from public.employees e where e.account_id = pg_temp.i('a0') and e.name = 'VEINTIUNO INVENTADO';
+select pg_temp.leer() as v \gset
+select pg_temp.igual('20: la baja decidida se respeta aunque Cegid tenga un fin futuro', pg_temp.queda('VEINTE INVENTADO'), format('baja %s · 20 · 00000010X · %s/%s/%s', pg_temp.dia(-9), pg_temp.dia(-60), pg_temp.dia(30), pg_temp.dia(-9)));
+select pg_temp.igual('21: el corregido es el mismo, el nuevo entra y el hecho a mano se queda', pg_temp.queda('VEINTIUNO INVENTADO'),
+  format('alta · 21 · 00000011B · %s/-/%s %s/-/- %s/-/%s', pg_temp.dia(-19), pg_temp.dia(-15), pg_temp.dia(-12), pg_temp.dia(4), pg_temp.dia(6)));
+-- 20: Cegid recoge la baja y abre otro contrato, con el alta de siempre. 22: la prórroga decidida aquí es allí otro contrato.
+select pg_temp.pon('20', '{}', pg_temp.k(pg_temp.dia(-60) || '/' || pg_temp.dia(-9) || ' ' || pg_temp.dia(-3) || '/'));
+update public.lab_contrato k set fecha_fin_prevista = pg_temp.dia(-5)::date from public.employees e where e.id = k.employee_id and e.account_id = pg_temp.i('a0') and e.name = 'VEINTIDOS INVENTADO';
+select pg_temp.decide('VEINTIDOS INVENTADO', 'prorroga', jsonb_build_object('fin', pg_temp.dia(-5)), jsonb_build_object('fin', pg_temp.dia(60)));
+update public.lab_contrato k set fecha_fin_prevista = pg_temp.dia(60)::date from public.employees e where e.id = k.employee_id and e.account_id = pg_temp.i('a0') and e.name = 'VEINTIDOS INVENTADO';
+select pg_temp.pon('22', '{}', pg_temp.k(pg_temp.dia(-90) || '/' || pg_temp.dia(-5) || ' ' || pg_temp.dia(-4) || '/'));
+select pg_temp.leer() as v \gset
+select pg_temp.igual('20: vuelve a estar de alta con el nuevo', pg_temp.queda('VEINTE INVENTADO'), format('alta · 20 · 00000010X · %s/%s/%s %s/-/-', pg_temp.dia(-60), pg_temp.dia(30), pg_temp.dia(-9), pg_temp.dia(-3)));
+select pg_temp.igual('22: el de antes acabó y sigue con el otro', pg_temp.queda('VEINTIDOS INVENTADO'), format('alta · 22 · 00000012N · %s/%s/%s %s/-/-', pg_temp.dia(-90), pg_temp.dia(60), pg_temp.dia(-5), pg_temp.dia(-4)));
+select pg_temp.igual('no queda ningún ajuste puesto', coalesce(current_setting('lab.decidiendo', true), ''), '');
+select pg_temp.igual('y al final, todo igual', pg_temp.leer(), '1 igual, 11 igual, 2 igual, 20 igual, 21 igual, 22 igual, 4 igual, 5 igual, 6 igual, 8 igual');
+select pg_temp.igual('nadie repetido y ningún acceso', (select count(*) || ' ' || count(distinct dni) from public.employees where account_id = pg_temp.i('a0')) || ' ' || (select count(*) from public.user_profiles where account_id = pg_temp.i('a0') and employee_id is not null), '10 10 0');
 
 rollback;

@@ -228,9 +228,8 @@ export interface EnsayoConexion {
 export async function ensayarLote(base: BaseLote, lote: string, l: LecturaCegid, yaDecididas: Set<string>, dicho: Decisiones = NADA_DICHO, espejo = false): Promise<EnsayoConexion> {
   const leer = async (): Promise<[FilaEnsayada[], FilaEnsayada[]]> => {
     const [p, c] = await Promise.all([base.filas(lote, 'trabajadores'), base.filas(lote, 'contratos')])
-    // El contrato abierto en Sumied es uno de los que da Cegid (o el mismo, con el inicio corregido): no es otro. Entran todos, y el de antes se cierra si allí ha acabado.
-    const cerca = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) <= 31 * 86_400_000
-    const esSuyo = ({ abiertoDesde: a, fila_n }: FilaEnsayada) => !!a && !!l.filas[fila_n - 1]?.contratos.some((k) => cerca(k['Inicio del contrato'] ?? '', a))
+    // El contrato abierto en Sumied es uno de los que da Cegid: no es otro, es que ha empezado uno nuevo. Entran todos, y el de antes se cierra si allí ha acabado.
+    const esSuyo = (f: FilaEnsayada) => !!f.abiertoDesde && !!l.filas[f.fila_n - 1]?.contratos.some((k) => k['Inicio del contrato'] === f.abiertoDesde)
     return [espejo ? p.map((f) => (f.otroContrato && esSuyo(f) ? { ...f, otroContrato: false } : f)) : p, c]
   }
   let resumen = await base.ensayar(lote, l.filas.length + (await base.filas(lote, 'contratos')).length)
@@ -310,17 +309,17 @@ export interface CuentaEmpresa {
 export interface PorRevisar { fila: number; codigo: number; que: 'no' | 'duda' | 'mismo_nombre' | 'por_aclarar' | 'borrada' | 'apartada'; motivo?: string }
 
 /** Lo que dice la base de un dato que no vale o de un contrato que no entra. */
-const MAL = /no es correct|[Nn]o se entiende|contrato suyo no entra|no está en el catálogo/
+const MAL = /no es correct|[Nn]o se entiende|contrato suyo no entra|no está en el catálogo|ya no está en Cegid/
 
 export interface Actualizada { estado: 'hecha' | 'sin_nadie'; lote: string | null; cuenta: CuentaEmpresa | null; revisar: PorRevisar[] }
 
 type Leida = LecturaCegid['filas'][number]
 const deLetras = (x: string | undefined) => (x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const comoSeLlama = (f: Leida) => deLetras([f.datos.Nombre, f.datos['Primer apellido'], f.datos['Segundo apellido']].join(''))
+const afiliacion = (f: Leida) => (f.datos['Afiliación'] ?? '').replace(/\D/g, '').replace(/^0+/, '')
 /** Un NIF mal puesto no junta a dos personas: tienen que coincidir también la afiliación o el nombre (y con otro NIF, los dos). Es el mismo criterio que _lab_misma_persona en la base. */
 function mismaPersona(a: Leida, b: Leida): boolean {
   const iguales = (x: string, y: string) => x !== '' && x === y
-  const afiliacion = (f: Leida) => (f.datos['Afiliación'] ?? '').replace(/\D/g, '').replace(/^0+/, '')
   const mismoNif = iguales(deLetras(a.datos.NIF), deLetras(b.datos.NIF)), mismaAfiliacion = iguales(afiliacion(a), afiliacion(b)), seLlamaIgual = iguales(comoSeLlama(a), comoSeLlama(b))
   return mismoNif ? mismaAfiliacion || seLlamaIgual : mismaAfiliacion && seLlamaIgual
 }
@@ -332,7 +331,13 @@ function mismaPersona(a: Leida, b: Leida): boolean {
 export function unirRepetidas(l: LecturaCegid, hoy: string): { lectura: LecturaCegid; repetidas: number } {
   const deBaja = (f: Leida) => !!f.datos.Baja && f.datos.Baja < hoy
   const grupos: Leida[][] = []
-  for (const f of l.filas) { const g = grupos.find((x) => x.some((o) => mismaPersona(o, f))); if (g) g.push(f); else grupos.push([f]) }
+  const por = new Map<string, Leida[][]>()  // los grupos con ese NIF o esa afiliación
+  for (const f of l.filas) {
+    const claves = [`N${deLetras(f.datos.NIF)}`, `A${afiliacion(f)}`].filter((k) => k.length > 1)
+    let g = claves.flatMap((k) => por.get(k) ?? []).find((x) => x.some((o) => mismaPersona(o, f)))
+    if (g) g.push(f); else grupos.push(g = [f])
+    for (const k of claves) { const suyos = por.get(k) ?? []; if (!suyos.includes(g)) por.set(k, [...suyos, g]) }
+  }
   if (grupos.length === l.filas.length) return { lectura: l, repetidas: 0 }
   let bajas = 0
   const filas = grupos.map((g) => {

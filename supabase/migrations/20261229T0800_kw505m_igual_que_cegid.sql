@@ -1,5 +1,5 @@
 -- LABORAL · LAB3f · «Actualizar con Cegid» deja a los trabajadores igual que en Cegid.
--- cambia: _lab_listado_mirar · prueba: supabase/staging/sql/20261229_kw505m_igual_que_cegid_prueba.sql
+-- cambia: _lab_listado_mirar, _lab_cegid_listado · prueba: supabase/staging/sql/20261229_kw505m_igual_que_cegid_prueba.sql
 --
 --   · Julio, 29/12: «tienes que traer todos y que esten igual que en cegid». Hasta ahora solo se rellenaba lo vacío: una baja, un DNI o un puesto que cambiaban en
 --     Cegid se quedaban aquí como estaban. Ahora, solo en esa actualización (cuando la hace el servidor en su turno), manda lo que diga Cegid.
@@ -7,7 +7,7 @@
 --   · Se respeta lo decidido en Vencimientos (baja, prórroga, indefinido) mientras Cegid siga con lo de antes, y un NIF o una afiliación incorrectos no pisan los que hay.
 --   · El código de Cegid de una persona puede cambiar (vuelve a entrar en la empresa) y su NIF también (de NIE a DNI). Es la misma si coinciden su afiliación o su
 --     nombre; si no, queda por revisar: un NIF o un código mal puestos en Cegid no mezclan a dos personas.
---   · Un contrato con la fecha de inicio corregida en Cegid es el mismo contrato, si no hay otro con el que confundirlo.
+--   · Un contrato que vino de Cegid y al que allí le han corregido el inicio es el mismo contrato. Los hechos en Sumied no se tocan por parecerse.
 --   · Lo que se cambia queda en el historial de la persona (lab_cambio) y se puede deshacer, como todo lo traído. Esta migración no toca ninguna fila.
 --   · El listado en Excel y la lectura de una empresa suelta siguen igual: enseñan lo distinto y lo decide una persona.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T0800_kw505m_igual_que_cegid.down.sql
@@ -120,11 +120,13 @@ $b$),
           v_plan := (v_plan - 'situacion') || jsonb_build_object('lab_persona', (r -> 'poner') || v_quitar);$b$),
     (14, $a$coalesce(public._lab_cod(x.numero) = public._lab_cod(v_numero), false) desc, x.created_at limit 1;
 $a$, $b$coalesce(public._lab_cod(x.numero) = public._lab_cod(v_numero), false) desc, x.created_at limit 1;
-            -- Cegid ha corregido el inicio: el único de Sumied que allí no está, si es de por esos días y no puede ser otro.
+            -- Cegid ha corregido el inicio: uno que vino de allí y ya no está, con el nuevo que le queda más cerca (y al revés).
             if k.id is null and v_desp is not null and f.hoja = 'contratos' then
-              select x.* into k from public.lab_contrato x where x.employee_id = v_emp and x.fecha_alta <> all(f.desdes) and abs(x.fecha_alta - v_desde) <= 31
-                 and (select count(*) from public.lab_contrato y where y.employee_id = v_emp and y.fecha_alta <> all(f.desdes) and abs(y.fecha_alta - v_desde) <= 31) = 1
-                 and (select count(*) from unnest(f.desdes) u where abs(u - x.fecha_alta) <= 31 and not exists (select 1 from public.lab_contrato y where y.employee_id = v_emp and y.fecha_alta = u)) = 1;
+              select x.* into k from public.lab_contrato x
+               where x.employee_id = v_emp and x.origen = 'cegid' and x.fecha_alta <= v_hoy and x.sepe_presentado_el is null and x.fecha_alta <> all(f.desdes) and abs(x.fecha_alta - v_desde) <= 31
+               order by abs(x.fecha_alta - v_desde), x.fecha_alta limit 1;
+              if k.id is not null and v_desde is distinct from (select u from unnest(f.desdes) u where not exists (select 1 from public.lab_contrato y where y.employee_id = v_emp and y.fecha_alta = u)
+                                                                 order by abs(k.fecha_alta - u), u limit 1) then k := null; end if;
             end if;
 $b$),
     (5, $a$        if f.hoja = 'trabajadores' and f.puesto_n = 1 then
@@ -132,7 +134,7 @@ $b$),
             v_ficha := v_ficha - 'end_date';
 $a$, $b$        if f.hoja = 'trabajadores' and f.puesto_n = 1 then
           if v_desp is not null then
-            if v_baja is null and public._lab_decidido(e.id, null, array['baja'], v_alta)
+            if coalesce(v_baja >= v_hoy, true) and public._lab_decidido(e.id, null, array['baja'], greatest(v_alta, (select max(u) from unnest(f.desdes) u)))
                or v_baja is not null and public._lab_decidido(e.id, null, array['prorroga', 'indefinido'], null, v_baja) then
               v_pisar := v_pisar - 'employees.situacion'; v_ficha := v_ficha - 'end_date';
             end if;
@@ -152,7 +154,8 @@ $a$, $b$            v_abierto_alli := v_desp is not null and not v_con ? 'fecha_
                           and not exists (select 1 from public.lab_cambio z where z.account_id = x.account_id and z.campo = 'deshecho' and z.registro_id = x.id) loop
                 if v_dec.campo = 'baja' then
                   if v_abierto_alli then v_pisar := v_pisar - 'lab_contrato.fecha_baja'; v_abierto_alli := false; end if;
-                else
+                -- Si allí ya hay otro contrato después de aquel fin, no se prorrogó: se hizo otro.
+                elsif coalesce((select max(u) from unnest(f.desdes) u) <= (v_dec.antes ->> 'fin')::date, true) then
                   if v_dec.campo = 'indefinido' and v_con ->> 'clave' = v_dec.antes ->> 'clave' then v_con := v_con - 'clave' - 'descripcion' - 'fecha_fin_prevista'; end if;
                   if v_con ->> 'fecha_fin_prevista' = v_dec.antes ->> 'fin' then v_con := v_con - 'fecha_fin_prevista'; end if;
                   if v_con ->> 'fecha_baja' = v_dec.antes ->> 'fin' then v_con := v_con - 'fecha_baja'; end if;
@@ -169,8 +172,32 @@ $a$, $b$            v_abierto_alli := v_desp is not null and not v_con ? 'fecha_
             end loop;
 $b$),
     (8, $a$if cc.location_id is null and v_loc is not null then$a$, $b$if v_loc is not null and (cc.location_id is null or v_desp is not null and cc.location_id <> v_loc) then$b$)
+    -- «Otro contrato abierto» es uno hecho en Sumied. Uno que vino de Cegid y allí ya no está se dice, y no frena a los demás.
+    ,(16, $a$where x.employee_id = v_emp and x.fecha_baja is null order by x.fecha_alta desc nulls last limit 1;$a$,
+          $b$where x.employee_id = v_emp and x.fecha_baja is null and not (v_desp is not null and x.origen = 'cegid') order by x.fecha_alta desc nulls last limit 1;$b$)
+    ,(17, $a$          -- También si aquí sigue de alta,$a$, $b$          select x.fecha_alta into v_fecha from public.lab_contrato x where v_desp is not null and x.employee_id = e.id and x.fecha_baja is null and x.origen = 'cegid'
+             and x.fecha_alta <> all(f.desdes) and cardinality(f.desdes) > 0 limit 1;
+          if found then v_msg := v_msg || ('Tiene abierto un contrato desde el ' || to_char(v_fecha, 'DD/MM/YYYY') || ' que ya no está en Cegid.'); end if;
+          -- También si aquí sigue de alta,$b$)
     ,(15, $a$jsonb_build_object('situacion', jsonb_build_object('active', v_activa, 'end_date', v_baja));$a$,
           $b$jsonb_build_object('situacion', jsonb_build_object('active', v_activa, 'end_date', v_baja) || case when v_desp is not null and v_activa then '{"termination_type": null, "termination_reason": null}' else '{}' end::jsonb);$b$)
+  ) x(n, antes, ahora) order by n loop
+    if (length(v_def) - length(replace(v_def, r.antes, ''))) / length(r.antes) <> 1 then raise exception '% (trozo %): no está, o está más de una vez. Ha cambiado: no se toca.', v_firma, r.n; end if;
+    v_def := replace(v_def, r.antes, r.ahora);
+  end loop;
+  execute v_def;
+end $$;
+
+-- ── _lab_cegid_listado: lo decidido en Vencimientos ya lo ha mirado la función de arriba, contrato a contrato. Al escribir, el disparador que lo protege no repite el trabajo ──
+do $$
+declare r record; v_def text; v_firma constant text := 'public._lab_cegid_listado(uuid,text,jsonb)';
+begin
+  perform public._respaldar_funcion(v_firma, '20261229T0800');
+  v_def := pg_get_functiondef(v_firma::regprocedure);
+  if position('lab.decidiendo' in v_def) > 0 then return; end if;
+  for r in select * from (values
+    (1, $a$set_config('lab.cegid_despacho', v.account_id::text, true);$a$, $b$set_config('lab.cegid_despacho', v.account_id::text, true), set_config('lab.decidiendo', case p_que when 'aplicar' then '1' else '' end, true);$b$),
+    (2, $a$set_config('lab.cegid_despacho', '', true);$a$, $b$set_config('lab.cegid_despacho', '', true), set_config('lab.decidiendo', '', true);$b$)
   ) x(n, antes, ahora) order by n loop
     if (length(v_def) - length(replace(v_def, r.antes, ''))) / length(r.antes) <> 1 then raise exception '% (trozo %): no está, o está más de una vez. Ha cambiado: no se toca.', v_firma, r.n; end if;
     v_def := replace(v_def, r.antes, r.ahora);
