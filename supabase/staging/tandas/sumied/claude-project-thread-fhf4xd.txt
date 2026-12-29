@@ -1,2 +1,2 @@
-# QBO · los dos asientos de noviembre que no han llegado a ERP10. En ROLLBACK, con su prueba.
-supabase/staging/sql/20261229_fhf4xd_suplido_recibido_al_dia_prueba.sql
+# QBO · dos simplificadas y un abono. En ROLLBACK, con su prueba: la 0005 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261230_fhf4xd_qbo_simplificadas_prueba.sql
