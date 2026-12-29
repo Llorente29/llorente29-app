@@ -1,4 +1,4 @@
-# ALT12 · Un asiento que en ERP10 no cuadra por céntimos (hasta 0,10 €) entra tal cual, marcado, también en el alta de sociedades. Rama claude/project-thread-d5szpu. Antes de fusionar.
-#   1630  CAMBIA siete funciones, cada una en su trozo, y crea una. No escribe filas. Nada en el camino del pedido.
+# ALT13 · Una subcuenta de ERP10 bajo una cuenta con hijas (28100000, 43011111) entra también en el alta de sociedades. Rama claude/project-thread-d5szpu. Antes de fusionar.
+#   1730  CAMBIA tres funciones, cada una en su trozo. No escribe filas. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261229T1630_d5szpu_alt12_centimos_de_erp10.sql
+supabase/migrations/20261229T1730_d5szpu_alt13_cuentas_bajo_una_con_hijas.sql
