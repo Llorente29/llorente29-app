@@ -317,11 +317,11 @@ type Leida = LecturaCegid['filas'][number]
 const deLetras = (x: string | undefined) => (x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 const comoSeLlama = (f: Leida) => deLetras([f.datos.Nombre, f.datos['Primer apellido'], f.datos['Segundo apellido']].join(''))
 const afiliacion = (f: Leida) => (f.datos['Afiliación'] ?? '').replace(/\D/g, '').replace(/^0+/, '')
-/** Un NIF mal puesto no junta a dos personas: tienen que coincidir también la afiliación o el nombre (y con otro NIF, los dos). Es el mismo criterio que _lab_misma_persona en la base. */
+/** Un NIF mal puesto no junta a dos personas: tienen que coincidir también la afiliación, el nombre o, si falta alguna afiliación, el nacimiento (y con otro NIF, la afiliación y el nombre). Es el mismo criterio que _lab_misma_persona en la base. */
 function mismaPersona(a: Leida, b: Leida): boolean {
   const iguales = (x: string, y: string) => x !== '' && x === y
   const mismoNif = iguales(deLetras(a.datos.NIF), deLetras(b.datos.NIF)), mismaAfiliacion = iguales(afiliacion(a), afiliacion(b)), seLlamaIgual = iguales(comoSeLlama(a), comoSeLlama(b))
-  return mismoNif ? mismaAfiliacion || seLlamaIgual : mismaAfiliacion && seLlamaIgual
+  return mismoNif ? mismaAfiliacion || seLlamaIgual || (iguales(a.datos.Nacimiento ?? '', b.datos.Nacimiento ?? '') && !(afiliacion(a) && afiliacion(b))) : mismaAfiliacion && seLlamaIgual
 }
 
 /**
