@@ -1,3 +1,3 @@
-# ALT9 · vuelta atrás: el alta en bloque, otra vez solo para la directa simplificada.
+# ALT12 · vuelta atrás: las siete funciones, como estaban, y fuera la nueva.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/vuelta-atras/20261228T2345_d5szpu_alt9_modulos_en_bloque.down.sql
+supabase/vuelta-atras/20261229T1630_d5szpu_alt12_centimos_de_erp10.down.sql

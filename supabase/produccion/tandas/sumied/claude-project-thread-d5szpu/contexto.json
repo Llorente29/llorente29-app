@@ -1,8 +1,8 @@
 {
- "_que": "ALT9 · conta_alta_bloque_crear, conta_semaforo_guardar_lectura y la regla de la modalidad en conta_alta_bloque_item. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-28T22:20Z",
+ "_que": "ALT12 · siete funciones de traer de ERP10 y de validar. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-29T15:30Z",
  "tanda": {
-  "supabase/migrations/20261228T2345_d5szpu_alt9_modulos_en_bloque.sql": "5422af488f23c153e59a631a2b33c6c0"
+  "supabase/migrations/20261229T1630_d5szpu_alt12_centimos_de_erp10.sql": "12860417cfe668264f81bb59b58197f3"
  },
  "contexto": {
   "tablas": [],
