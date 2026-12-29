@@ -92,15 +92,17 @@ describe('lo nuevo de ERP10 en noviembre', () => {
   })
 
   it('lo que no se puede traer se dice y no va en ningún trozo', () => {
-    const malo = ap('3', 5001, 20261111, [l('57200000', 100, 0), l('43000901', 0, 90)])
+    const malo = ap('3', 5001, 20261111, [l('57200000', 100, 0), l('43000901', 0, 89)])
     const sinCuenta = ap('3', 5002, 20261112, [l('57200000', 100, 0), l('', 0, 100)])
     const y = loNuevo({ subcuentas: SUBS, apuntes: [COBRO, malo, sinCuenta], facturas: [] }, CONOCIDOS, '2026-11-01', '2026-11-30')
     expect(y.filas.map((f) => f.numero)).toEqual(['3/5000'])
     expect(y.noSe).toEqual([
-      'El asiento 3/5001 del 11/11/2026 no cuadra en ERP10 (1,00 € al debe y 0,90 € al haber): corrígelo allí.',
+      'El asiento 3/5001 del 11/11/2026 no cuadra en ERP10 (1,00 € al debe y 0,89 € al haber): corrígelo allí.',
       'El asiento 3/5002 del 12/11/2026 lleva una línea con importe y sin cuenta: corrígelo en ERP10.',
     ])
     expect(y.trozos.flatMap((t) => t.asientos.map((a) => a.clave))).toEqual(['3.5000'])
+    // Hasta 0,10 € de redondeo, tal cual.
+    expect(porQueNoSeTrae(ap('3', 5004, 20261112, [l('57200000', 100, 0), l('43000901', 0, 90)]))).toBeNull()
     // Una línea sin cuenta y a 0 no impide nada (X14o).
     expect(porQueNoSeTrae(ap('3', 5003, 20261112, [l('57200000', 100, 0), l('43000901', 0, 100), l('', 0, 0)]))).toBeNull()
   })

@@ -162,8 +162,8 @@ begin
   r := pg_temp.iguala('2026|3|9112', pg_temp.doc('cobro', '9112', '2026-11-07', null, 2100, '3'));
   if r->>'estado' <> 'igualado' or (select import_pending from public.customer_invoice where entry_id = e2) <> 121 then
     raise exception 'PRUEBA ESP7 · 4: el cobro corregido no devuelve lo pendiente: % %', r, (select import_pending from public.customer_invoice where entry_id = e2); end if;
-  -- Lo que ERP10 tiene descuadrado no entra, y Sumied se queda como estaba.
-  r := pg_temp.iguala('2026|3|9113', jsonb_set(pg_temp.doc('cobro', '9113', '2026-11-08', null, 800, '3'), '{asientos,0,apuntes,0,debe}', '799'));
+  -- Lo que ERP10 tiene descuadrado en más de 0,10 € no entra, y Sumied se queda como estaba.
+  r := pg_temp.iguala('2026|3|9113', jsonb_set(pg_temp.doc('cobro', '9113', '2026-11-08', null, 800, '3'), '{asientos,0,apuntes,0,debe}', '780'));
   if r->>'estado' <> 'consultar' or r->>'motivo' not like '%no cuadra%' or (select sum(debit) from public.journal_line where entry_id = e4) <> 7 then raise exception 'PRUEBA ESP7 · 4: un descuadre entra: %', r; end if;
   -- Y si allí lo arreglan como estaba, queda resuelto solo.
   perform public.conta_erp10_cambios_comparar(emp, '2026-11-08', '2026-11-08', jsonb_build_array(pg_temp.leido(pg_temp.doc('cobro', '9113', '2026-11-08', null, 700, '3'))));

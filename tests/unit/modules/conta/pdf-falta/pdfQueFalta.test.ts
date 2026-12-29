@@ -4,7 +4,7 @@
 // pinta, falla y se dice; y una que falla no para a las demás. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
-import { datosDeSinPdf, hacerLosQueFaltan, type FacturaSinPdf, type PiezasPdf } from '../../../../../supabase/functions/_shared/factura/pdfQueFalta'
+import { datosDe, datosDeSinPdf, hacerLosQueFaltan, type EmitidaSinPdf, type FacturaSinPdf, type PiezasPdf } from '../../../../../supabase/functions/_shared/factura/pdfQueFalta'
 import { comprobarFacturaQbo, facturaQboPdf } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 
 const emisor = { nombre: 'Gestoría Inventada SL', nif: 'B00000000', direccion: ['Calle Falsa 1', '28000 Madrid'], contacto: null, logo: null }
@@ -67,5 +67,21 @@ describe('el PDF que falta', () => {
     }
     const r = await hacerLosQueFaltan(p, 2)
     expect(r.hechos).toEqual(['4', '5']); expect(r.fallos).toHaveLength(3)
+  })
+  it('una de «Facturar el mes» sale con lo guardado al emitirla: sus filas, su periodo, su cobro y sus suplidos', async () => {
+    const f: EmitidaSinPdf = { id: 'm', numero: '2026/1/9100', guardada: { invoice_id: 'm', serie: '1', cliente: 9100, numero: '2026/1/9100', fecha: '2026-12-29', con_pdf: false,
+      customer: { nombre: 'Cliente Inventado SL', nif: 'B11111111', calle: 'Calle Inventada 2', cp: '28001', ciudad: 'Madrid', provincia: 'Madrid' },
+      base_cent: 10000, iva_cent: 2100, total_cent: 13100, retencion_cent: 0, retencion_pct: null, retencion_tipos: 0, suplidos: [{ frase: 'Tasa inventada', cent: 1000 }],
+      datos: { filas: [{ tipo: 'linea', nombre: 'Servicio A', mes: 'noviembre 2026', explicacion: null, cantidad: 1, precioCent: 10000, importeCent: 10000 }], pago: { forma: 'Transferencia bancaria', detalle: null },
+        pagado: { fecha: '2026-11-12', cent: 13100 }, mes_servicio: 'noviembre 2026' } } }
+    const d = datosDe(f, emisor)
+    expect([d.baseCent, d.ivaCent, d.totalCent, d.periodo, d.cliente.codigo, d.pago.forma]).toEqual([10000, 2100, 13100, 'noviembre 2026', 9100, 'Transferencia bancaria'])
+    expect(d.pagado).toEqual({ fecha: '2026-11-12', cent: 13100 }); expect(d.suplidos).toEqual([{ frase: 'Tasa inventada', cent: 1000 }])
+    expect(comprobarFacturaQbo(d)).toEqual([])
+    const guardados: string[] = []
+    const p: PiezasPdf = { pendientes: async () => [f, { ...f, id: 'n', numero: '2026/1/9101', guardada: { ...f.guardada, datos: null } }].map((x) => ({ id: x.id, account_id: 'cta', company_id: 'emp', factura: x })),
+      emisor: async () => emisor, pintar: (x) => facturaQboPdf(jsPDF, x), guardar: async (_c, id) => { guardados.push(id) } }
+    const r = await hacerLosQueFaltan(p)
+    expect(guardados).toEqual(['m']); expect(r.fallos).toEqual([{ numero: '2026/1/9101', motivo: expect.stringContaining('no tiene guardado') }])
   })
 })

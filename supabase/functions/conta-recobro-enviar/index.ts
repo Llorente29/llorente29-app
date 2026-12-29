@@ -24,11 +24,8 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { credencialesGoogle, enviarPorGmail, nombreVisible } from "../_shared/gmail/gmail.ts";
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "../_shared/gmail/conexion.ts";
-import { enviarAvisoRecobro, logoDeLaFirma, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro, type LogoAviso } from "../_shared/cobros/avisoCorreo.ts";
-import { hoyEnMadrid, plantillaDe } from "../_shared/cobros/plantillaAviso.ts";
-import { clasificar } from "../_shared/cobros/impagados.ts";
-import { recargoDevuelto } from "../_shared/cobros/recobro.ts";
-import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from "../_shared/cobros/desgloseCarta.ts";
+import { enviarAvisoRecobro, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro } from "../_shared/cobros/avisoCorreo.ts";
+import { decoradoDeLaEmpresa, situacionDelRecibo, type BdAviso } from "../_shared/cobros/situacionRecibo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -122,39 +119,9 @@ Deno.serve(async (req) => {
       return typeof data === "string" && data ? data : null;
     },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
-    decorado: async (empresa) => {
-      const { data: emp, error: e1 } = await srv.from("company").select("color, logo_path").eq("id", empresa).maybeSingle();
-      if (e1) throw new Error(e1.message);
-      const { data: aj, error: e2 } = await srv.from("conta_recobro_ajuste").select("plantilla").eq("company_id", empresa).maybeSingle();
-      if (e2) throw new Error(e2.message);
-      // CS1 · Primero el logo de la firma del envío (conta_envio_firma: Anny, el de QBO); si no hay, el de Ajustes.
-      const { data: fi, error: e4 } = await srv.from("conta_envio_firma").select("activa, logo_tipo, logo_b64").eq("company_id", empresa).maybeSingle();
-      if (e4) throw new Error(e4.message);
-      let logo: LogoAviso | null = logoDeLaFirma(fi);
-      const ruta = typeof emp?.logo_path === "string" ? emp.logo_path : "";
-      if (!logo && ruta) {
-        const { data: b, error: e3 } = await srv.storage.from("company-logos").download(ruta);
-        if (e3 || !b) throw new Error(`no se ha podido bajar el logo de la empresa${e3 ? `: ${e3.message}` : ""}`);
-        const tipo = b.type || (/\.jpe?g$/i.test(ruta) ? "image/jpeg" : "image/png");
-        logo = { bytes: new Uint8Array(await b.arrayBuffer()), tipo };
-      }
-      return { plantilla: plantillaDe(aj?.plantilla), colorEmpresa: typeof emp?.color === "string" ? emp.color : null, logo };
-    },
-    // CS1 · Nombres dentro de cadena comprobados contra producción el 16/12 (regla 40): conta_recibo_control (id,
-    // party_id) y conta_impagados(p_company, p_hoy).
-    desglose: async (e) => {
-      const { data: rec, error: e0 } = await sb.from("conta_recibo_control").select("party_id").eq("id", e.recibo).maybeSingle();
-      if (e0) throw new Error(e0.message);
-      const party = typeof rec?.party_id === "string" ? rec.party_id : null;
-      if (!party) return null;
-      const { data: imp, error: e1 } = await sb.rpc("conta_impagados", { p_company: e.company_id, p_hoy: null });
-      if (e1) throw new Error(e1.message);
-      const b = (imp ?? {}) as { hoy?: string; cuotas?: Record<string, unknown>[]; cobros_sin_cuota?: Record<string, unknown>[]; ajustes?: { recargo_cent?: number | null } };
-      const { cuotas, sinCuota } = cuotasDeLaBase(b.cuotas ?? [], b.cobros_sin_cuota ?? []);
-      const cs = clasificar(cuotas, sinCuota, b.hoy ?? hoyEnMadrid(), recargoDevuelto(b.ajustes?.recargo_cent).totalCent);
-      const x = await leerExtrasDesglose(sb as unknown as LectorBd, e.company_id, party, pagadasOtraViaDe(cs, party));
-      return desgloseDelCliente(cs, party, x);
-    },
+    // La cara de la empresa (servicio) y la situación de la cuenta (con la sesión de quien pulsa): situacionRecibo.ts.
+    decorado: (empresa) => decoradoDeLaEmpresa(srv as unknown as BdAviso, empresa),
+    desglose: (e) => situacionDelRecibo(sb as unknown as BdAviso, e),
     situacion,
   });
   return json(r);

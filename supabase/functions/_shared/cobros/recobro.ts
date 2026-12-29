@@ -26,9 +26,16 @@ export interface AjustesRecobro {
   /**
    * FP2d (Julio, 14/12) · El día del mes (1–28) en que se prepara la suspensión del servicio por impago, una vez salidos
    * todos los avisos y pasados cadaDias desde el último. null o sin poner: no hay suspensión y, tras los avisos, «lo decide».
-   * La suspensión nunca sale sola: la prepara el calendario y sale cuando una persona la confirma (como los avisos).
+   * La prepara el calendario y sale cuando una persona la confirma (como los avisos) o, si la empresa lo enciende, sola (SUS5).
    */
   suspensionDia?: number | null
+  /**
+   * SUS5 (Julio, 29/12: «divide los plazos de los comunicados entre los días que queden desde la devolución hasta la suspensión
+   * día 19») · Con día de suspensión, los avisos no van cada cadaDias: se reparten por igual entre el primero y ese día.
+   */
+  repartir?: boolean
+  /** SUS5 · Lo que sale solo cada mañana (Ajustes › Pagos y TPV › «Recobro automático»): solo cambia cómo se cuenta en pantalla. */
+  solos?: { avisos: boolean; suspension: boolean }
   /**
    * REC1 (Julio, 16/12) · El recargo por devuelto de la empresa, en céntimos con el IVA incluido (de serie 200 = 2,00 €).
    * Cada empresa pone el suyo en Ajustes › Pagos y TPV; 0 = sin recargo. Obligatorio al devolverse, pero configurable.
@@ -83,8 +90,42 @@ export const diasDeLosAvisos = (a: AjustesRecobro) => Array.from({ length: aviso
 /** El día que pasa a «Lo decide QBO» (de serie: el 9). */
 export const diaDecideQbo = (a: AjustesRecobro) => avisosNormales(a) * a.cadaDias
 
+/** SUS5 · ¿Se reparten los avisos hasta la suspensión? Solo tiene sentido con un día de suspensión. */
+export const seReparten = (a: Pick<AjustesRecobro, 'repartir' | 'suspensionDia'>) => !!a.repartir && !!a.suspensionDia
+
+/** SUS5 · El número del último aviso enviado (0: ninguno). No es cuántos hay: repartidos se puede saltar uno. */
+export const ultimoAviso = (xs: readonly { n: number }[]) => xs.reduce((m, a) => Math.max(m, a.n), 0)
+
+/** SUS5 · El día de suspensión que viene después de un día (nunca el mismo): devuelto el 19, el 19 del mes siguiente. */
+export const suspensionTras = (el: string, dia: number) => proximoDiaDelMes(sumar(el, 1), dia)
+
+/**
+ * SUS5 · Qué aviso toca si sale el día `el`, con el `hechos` ya salido de `normales`: el siguiente o, si ya no caben más antes de la
+ * suspensión (dos días entre uno y otro), el último, que es el que avisa de ella. Como _conta_recobro_aviso_que_toca en la base.
+ */
+export function avisoQueToca(el: string, hechos: number, normales: number, dia: number): number {
+  const caben = Math.max(1, Math.floor(diasEntre(el, suspensionTras(el, dia)) / 2))
+  return Math.min(normales - hechos, caben) <= 1 ? normales : hechos + 1
+}
+
+/**
+ * SUS5 · Salido el aviso `hecho` el día `ultimo`, cuándo va lo siguiente (otro aviso o la suspensión), a partes iguales hasta el día de
+ * suspensión de ese mes. La misma cuenta que _conta_recobro_reparto en la base (devuelto el 7: 7, 11, 15 y suspensión el 19).
+ */
+export function repartoDe(ultimo: string, hecho: number, normales: number, dia: number): string {
+  const suspension = suspensionTras(ultimo, dia)
+  if (hecho >= normales) return suspension
+  const d = diasEntre(ultimo, suspension)
+  const faltan = Math.max(1, Math.min(normales - hecho, Math.floor(d / 2) - 1))
+  return sumar(ultimo, Math.max(1, Math.floor(d / (faltan + 1))))
+}
+
 /** Los ajustes en palabras, para Ajustes › Cobros: «3 avisos: los días 0, 3 y 6. El día 9, lo decide QBO.» */
 export function textoAjustes(a: AjustesRecobro): string {
+  if (seReparten(a)) {
+    const n = avisosNormales(a)
+    return `${n === 1 ? '1 aviso, el día de la devolución' : `${n} avisos repartidos por igual entre la devolución y la suspensión; si no caben, salen menos`}. Si sigue sin pagar, la suspensión del servicio sale el día ${a.suspensionDia} del mes.`
+  }
   const ds = diasDeLosAvisos(a)
   const lista = ds.length === 1 ? `${ds[0]}` : `${ds.slice(0, -1).join(', ')} y ${ds[ds.length - 1]}`
   const fin = a.suspensionDia
@@ -115,6 +156,8 @@ export interface EntradaCalendario {
   parada: Parada
   /** Los días (AAAA-MM-DD) en que salió cada aviso ya enviado, en orden. */
   avisosEnviados: readonly string[]
+  /** SUS5 · El número del último aviso enviado: repartidos se puede saltar uno (1 y 3). Sin él, tantos como días. */
+  hechos?: number
 }
 
 export interface EstadoCalendario {
@@ -145,31 +188,37 @@ const nombrePaso = (p: Paso, total: number) => (p.tipo === 'decide_qbo' ? 'lo de
  * el siguiente se corre. «Lo decide QBO» llega cadaDias después del último aviso (de serie, el día 9).
  * FP2d · Con día de suspensión, en vez de «lo decide» toca la suspensión: el primer día de suspensión del mes que cae
  * cadaDias después del último aviso o más tarde (devuelto el 04/12, avisos 04, 07 y 10: suspensión el 18/12).
+ * SUS5 · Con `repartir`, del último aviso enviado a la suspensión, a partes iguales (repartoDe) y con los que quepan (avisoQueToca).
  */
 export function calendario(e: EntradaCalendario): EstadoCalendario {
   const dia = Math.max(0, diasEntre(e.devueltoEl, e.hoy))
   const total = e.ajustes.avisos
   // CAL3 · Con día de suspensión, el último de los avisos es la suspensión: avisos normales = total − 1.
   const normales = avisosNormales(e.ajustes)
-  const hechos = Math.min(e.avisosEnviados.length, total)
-  const ultimo = hechos ? e.avisosEnviados[hechos - 1] : null
+  const hechos = Math.min(e.hechos ?? e.avisosEnviados.length, total)
+  const ultimo = hechos ? e.avisosEnviados[Math.min(hechos, e.avisosEnviados.length) - 1] ?? null : null
   if (e.parada) {
     const por = e.parada === 'pagado' ? 'ha entrado el pago' : e.parada === 'dice_que_ha_pagado' ? 'el cliente dice que ha pagado: se espera a ver el dinero' : 'QBO lo ha pausado'
     return { dia, tocaHoy: null, siguiente: null, frase: `Parado: ${por}.` }
   }
   const suspende = hechos >= normales && !!e.ajustes.suspensionDia
-  const paso: Paso = hechos < normales ? { tipo: 'aviso', n: hechos + 1 } : suspende ? { tipo: 'suspension' } : { tipo: 'decide_qbo' }
+  const reparte = seReparten(e.ajustes)
+  const diaSusp = e.ajustes.suspensionDia as number
   const previsto = sumar(e.devueltoEl, hechos < normales ? hechos * e.ajustes.cadaDias : diaDecideQbo(e.ajustes))
   const tras = ultimo ? sumar(ultimo, e.ajustes.cadaDias) : previsto
   const antes = previsto > tras ? previsto : tras
-  const el = suspende ? proximoDiaDelMes(antes, e.ajustes.suspensionDia as number) : antes
-  const va = ultimo ? `Enviados ${hechos} de ${total} avisos (el último, el ${ddmm(ultimo)}).` : `Devuelto hace ${dia} ${dia === 1 ? 'día' : 'días'}. Sin avisos todavía.`
+  // SUS5 · Repartidos: del último comunicado a la suspensión, a partes iguales.
+  const el = reparte && ultimo ? repartoDe(ultimo, hechos, normales, diaSusp) : suspende ? proximoDiaDelMes(antes, diaSusp) : antes
+  const paso: Paso = hechos < normales
+    ? { tipo: 'aviso', n: reparte ? avisoQueToca(el > e.hoy ? el : e.hoy, hechos, normales, diaSusp) : hechos + 1 }
+    : suspende ? { tipo: 'suspension' } : { tipo: 'decide_qbo' }
+  const va = ultimo && e.avisosEnviados.length < hechos ? `Enviado el aviso ${hechos} de ${total}, el ${ddmm(ultimo)}.` : ultimo ? `Enviados ${hechos} de ${total} avisos (el último, el ${ddmm(ultimo)}).` : `Devuelto hace ${dia} ${dia === 1 ? 'día' : 'días'}. Sin avisos todavía.`
   const toca = el <= e.hoy
   const luego = paso.tipo === 'decide_qbo'
     ? (toca ? ' Ya no hay más avisos: lo decide QBO.' : ` ${cuandoEs(e.hoy, el)} pasa a «Lo decide QBO».`)
     : paso.tipo === 'suspension'
-    ? (toca ? ' Hoy toca la suspensión del servicio: sale cuando la confirméis.' : ` ${cuandoEs(e.hoy, el)} toca la suspensión del servicio.`)
-    : (toca ? ` Hoy toca ${nombrePaso(paso, total)}: sale cuando lo confirméis.` : ` ${cuandoEs(e.hoy, el)} toca ${nombrePaso(paso, total)}.`)
+    ? (toca ? ` Hoy toca la suspensión del servicio: ${e.ajustes.solos?.suspension ? 'sale sola a las 9:00' : 'sale cuando la confirméis'}.` : ` ${cuandoEs(e.hoy, el)} toca la suspensión del servicio.`)
+    : (toca ? ` Hoy toca ${nombrePaso(paso, total)}: ${e.ajustes.solos?.avisos ? 'sale solo a las 9:00' : 'sale cuando lo confirméis'}.` : ` ${cuandoEs(e.hoy, el)} toca ${nombrePaso(paso, total)}.`)
   return { dia, tocaHoy: toca ? paso : null, siguiente: { paso, el }, frase: `${va}${luego}` }
 }
 

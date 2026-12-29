@@ -1,2 +1,2 @@
-# QBO, 12 movimientos con su documento. En ROLLBACK, con su prueba: son datos de producción y en staging no hace nada.
-supabase/staging/sql/20261229_o8phjc_qbo_enlazar_pdf_prueba.sql
+# QBO · las 7 propuestas del 4T. En ROLLBACK, con su prueba: la 1530 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261229_o8phjc_qbo_siete_propuestas_prueba.sql
