@@ -1,3 +1,3 @@
-# La vuelta atrás de la 1830.
+# La vuelta atrás de la 1930.
 cuenta: scripts/conta/produccion/cuentas/facturas-del-despacho-que-faltan.sql
-supabase/vuelta-atras/20261229T1830_lfbg0u_iva_al_gasto_de_este_anio.down.sql
+supabase/vuelta-atras/20261229T1930_lfbg0u_dos_del_despacho_iva_al_gasto.down.sql

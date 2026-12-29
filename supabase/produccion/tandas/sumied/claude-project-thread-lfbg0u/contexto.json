@@ -1,8 +1,8 @@
 {
- "_que": "Quién se deduce el IVA de sus compras, por lo que hace este año · medido en PRODUCCIÓN en solo lectura el 29/12: cambia una función (misma firma), sin tocar filas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T17:25Z",
+ "_que": "Las dos del despacho del 1522, con su IVA al gasto como en Cegid · medido en PRODUCCIÓN en solo lectura el 29/12: cuatro filas nuevas, ninguna factura cambia. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T18:30Z",
  "tanda": {
-  "supabase/migrations/20261229T1830_lfbg0u_iva_al_gasto_de_este_anio.sql": "41095e4011bc01ff6010bed05d4faa5e"
+  "supabase/migrations/20261229T1930_lfbg0u_dos_del_despacho_iva_al_gasto.sql": "17d536ab8e786188fec054ee28d5ec00"
  },
  "contexto": {
   "tablas": [
