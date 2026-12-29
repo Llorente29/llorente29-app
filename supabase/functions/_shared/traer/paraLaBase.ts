@@ -136,6 +136,8 @@ function tramoDeCadaCuota(cuotas: { i: number; v: number; cuenta: string }[], f:
   const nada = new Map<number, Factura['tramos'][number]>()
   const con = f.tramos.filter((t) => t.cuota !== 0)
   if (cuotas.length < 2 || con.length !== cuotas.length || f.tramos.some((t) => t.tipo === null)) return nada
+  // La carga solo sabe de los tipos vigentes: con uno que ya no lo es (2 o 7,5 % de 2024) entraría a medias en el libro. Entera o nada.
+  if (con.some((t) => ![4, 10, 21].includes(t.tipo!))) return nada
   const r = new Map<number, Factura['tramos'][number]>()
   const usados = new Set<Factura['tramos'][number]>()
   for (const { i, v, cuenta } of cuotas) {
