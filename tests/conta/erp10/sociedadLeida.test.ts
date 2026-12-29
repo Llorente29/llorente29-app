@@ -107,7 +107,11 @@ describe('las emitidas sin I.V.A. van al libro en su línea de venta', () => {
     expect(enElLibro([t21, { base: 1000, tipo: 4, cuota: 41 }])).toEqual([])          // una no casa
     expect(enElLibro([t21, t4, { base: 100, tipo: 10, cuota: 10 }])).toEqual([])      // sobra un tramo
     expect(enElLibro([t21, { base: 1000, tipo: null, cuota: 40 }])).toEqual([])       // sin saber el tipo
-    expect(lineas([['43000001', 3080, 0], ['70000000', 0, 3000], ['47700004', 0, 40], ['47700010', 0, 40]], [t4, { base: 400, tipo: 10, cuota: 40 }]).filter((y) => y[3] !== '-')).toEqual([])   // la misma cuota
+    // La misma cuota en dos tipos: lo dice la cuenta (…10, …04); si no lo dice, no se adivina.
+    const misma = (a: string, b: string) => lineas([['43000001', 3080, 0], ['70000000', 0, 3000], [a, 0, 40], [b, 0, 40]], [t4, { base: 400, tipo: 10, cuota: 40 }]).filter((y) => y[3] !== '-').map((y) => [y[0], y[3]])
+    expect(misma('47700010', '47700004')).toEqual([['47700010', '10% de 400'], ['47700004', '4% de 1000']])
+    expect(misma('47700001', '47700002')).toEqual([])
+    expect(misma('47700010', '47700002')).toEqual([])
   })
   it('la recibida con cada tipo en su cuenta (ALT10): al libro de recibidas, también su abono y con una parte sin I.V.A.', () => {
     const recibida = (ls: L[], tramos: T[], total: number) => sociedad([asiento('2', 1, 20261005, ls)], [factura('2', 1, 20261005, 10000, { tramos, total })])

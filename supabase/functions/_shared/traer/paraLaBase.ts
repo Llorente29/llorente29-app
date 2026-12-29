@@ -130,17 +130,18 @@ function ventaDeFuera(a: Asiento, f: Factura, paisDe: ReadonlyMap<string, string
 
 /**
  * ALT10 · Cada tipo de IVA en su cuenta (47200021, 47200010, 47200004…): qué tramo de la factura es cada apunte, por su cuota. Vacío si no casan todos, uno a
- * uno y al céntimo, o si dos tipos llevan la misma cuota: no se adivina. Sin esto, la factura entraba con su asiento y fuera del libro, y el 303 no la contaba.
+ * uno y al céntimo. Si dos tipos llevan la misma cuota (0,05 al 4 y al 10), decide cómo acaba la cuenta (…04, …10); si no lo dice, no se adivina. Sin esto, la factura entraba con su asiento y fuera del libro, y el 303 no la contaba.
  */
-function tramoDeCadaCuota(cuotas: { i: number; v: number }[], f: Factura): Map<number, Factura['tramos'][number]> {
+function tramoDeCadaCuota(cuotas: { i: number; v: number; cuenta: string }[], f: Factura): Map<number, Factura['tramos'][number]> {
   const nada = new Map<number, Factura['tramos'][number]>()
   const con = f.tramos.filter((t) => t.cuota !== 0)
   if (cuotas.length < 2 || con.length !== cuotas.length || f.tramos.some((t) => t.tipo === null)) return nada
   const r = new Map<number, Factura['tramos'][number]>()
   const usados = new Set<Factura['tramos'][number]>()
-  for (const { i, v } of cuotas) {
-    const caben = con.filter((t) => !usados.has(t) && t.cuota === v)
-    if (!caben.length || caben.some((t) => t.tipo !== caben[0].tipo)) return nada
+  for (const { i, v, cuenta } of cuotas) {
+    let caben = con.filter((t) => !usados.has(t) && t.cuota === v)
+    if (con.some((t) => t.cuota === v && t.tipo !== caben[0]?.tipo)) caben = caben.filter((t) => t.tipo === Number(cuenta.slice(-2)))
+    if (!caben.length) return nada
     r.set(i, caben[0]); usados.add(caben[0])
   }
   return r
@@ -153,7 +154,7 @@ function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedida
   const deIva = a.apuntes.filter((x) => /^47[27]/.test(x.subcuenta))
   const sinIva = f && libro === 'expedidas' ? ventaSinIva(a, f, deFuera) : new Map<number, number>()
   const deSuCuota = f && prefijo ? tramoDeCadaCuota(a.apuntes.map((x, i) => ({ i, x })).filter(({ x }) => x.subcuenta.startsWith(prefijo) && (x.debe !== 0 || x.haber !== 0))
-    .map(({ i, x }) => ({ i, v: libro === 'recibidas' ? x.debe - x.haber : x.haber - x.debe })), f) : new Map<number, Factura['tramos'][number]>()
+    .map(({ i, x }) => ({ i, cuenta: x.subcuenta, v: libro === 'recibidas' ? x.debe - x.haber : x.haber - x.debe })), f) : new Map<number, Factura['tramos'][number]>()
   let sinCuota = deSuCuota.size && !sinIva.size ? f!.tramos.filter((t) => t.cuota === 0 && t.tipo === 0) : []
   for (const [i, x] of a.apuntes.entries()) {
     const base: ApunteParaLaBase = { cuenta: x.subcuenta, nombre: x.nombre, concepto: x.concepto, debe: x.debe, haber: x.haber }
