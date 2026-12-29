@@ -1,5 +1,7 @@
-# QBO y Anny · el PDF de lo emitido con «Facturar el mes» (o por una tanda) que a las dos horas sigue sin él lo hace el servidor. Sin PDF, la factura no pasa a Cegid ni a los libros de su cliente.
-# Rama claude-project-thread-lfbg0u (sus tandas anteriores están aplicadas y fusionadas: #1930, #1932, #1933, #1935 y #1951). CAMBIA 1 función, conta_facturas_sin_pdf: mismos parámetros y permisos; la llama un cron (AUTORIZO).
-# No toca ningún dato ni envía nada a clientes. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/pdf-de-lo-emitido-del-mes.sql
+# QBO y Anny · que cada factura llegue a su cliente. Rama claude-project-thread-lfbg0u (sus tandas anteriores están aplicadas y fusionadas: #1930, #1932, #1933, #1935 y #1951).
+#   1500  El PDF de lo emitido con «Facturar el mes» (o por una tanda) que a las dos horas sigue sin él lo hace el servidor. CAMBIA conta_facturas_sin_pdf (la llama un cron: AUTORIZO).
+#   1510  Tres facturas del despacho que no entraban solas (145,20 €): CAMBIA conta_emitidas_a_clientes_pendientes y _conta_del_despacho_segura, con su respaldo, y una fila de supplier_invoice (AUTORIZO).
+# Nada se envía a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/facturas-del-despacho-que-faltan.sql
 supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql
+supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql

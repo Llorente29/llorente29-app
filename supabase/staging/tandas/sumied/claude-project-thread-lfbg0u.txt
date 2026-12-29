@@ -1,2 +1,3 @@
-# El PDF que falta de «Facturar el mes», hecho en el servidor a las dos horas. La función con su prueba, en ROLLBACK.
+# El PDF que falta de «Facturar el mes» (1500) y tres del despacho, una a una (1510). Con su prueba, en ROLLBACK.
 supabase/staging/sql/20261229_lfbg0u_pdf_de_lo_emitido_del_mes_prueba.sql
+supabase/staging/sql/20261229_lfbg0u_tres_del_despacho_prueba.sql

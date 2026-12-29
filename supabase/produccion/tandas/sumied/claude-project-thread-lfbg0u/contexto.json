@@ -1,31 +1,40 @@
 {
- "_que": "El PDF de lo emitido del mes · medido en PRODUCCIÓN en solo lectura el 29/12: cambia una función (misma firma), ningún dato. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "_que": "El PDF de lo emitido del mes y tres facturas del despacho, una a una · medido en PRODUCCIÓN en solo lectura el 29/12: cambia tres funciones (misma firma), añade una fila a conta_union_codigo_mano y marca una recibida. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T13:30Z",
  "tanda": {
-  "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "eac535926e01acb080727218bf8cd8cc"
+  "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "eac535926e01acb080727218bf8cd8cc",
+  "supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql": "03567a28e8fbb32cf09feee8bf0f2d3d"
  },
  "contexto": {
   "tablas": [
+   "public.company_account",
    "public.conta_cobro_cliente",
+   "public.conta_despacho_empresa",
    "public.conta_erp10_salida_empresa",
    "public.conta_factura_envio",
    "public.conta_factura_sumied_emitida",
    "public.conta_qbo_simplificada_emitida",
    "public.conta_recibo",
    "public.conta_respaldo_lfbg0u_cobrado",
+   "public.conta_union_codigo_mano",
    "public.customer_invoice",
    "public.customer_invoice_event",
    "public.customer_invoice_line",
    "public.customer_invoice_payment",
    "public.customer_invoice_suplido",
+   "public.journal_line",
    "public.payment_method",
+   "public.supplier_invoice",
    "public.verifactu_operacion",
    "public.verifactu_registro",
    "public.withholding_rate"
   ],
   "funciones": [
+   "public._conta_del_despacho_segura(uuid)",
    "public._conta_venta_cifras(uuid)",
    "public._conta_venta_diferencia(uuid)",
+   "public._respaldar_funcion(text,text)",
+   "public.conta_emitidas_a_clientes_pendientes(integer)",
    "public.conta_facturas_sin_pdf(integer)"
   ],
   "filas": {},

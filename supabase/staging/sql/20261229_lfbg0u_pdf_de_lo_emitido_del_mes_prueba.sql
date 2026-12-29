@@ -4,28 +4,35 @@
 -- y ninguna otra. La vuelta atrás la deja como estaba. Todo inventado, en ROLLBACK. sin usuario: la función es solo del servicio.
 begin;
 \i supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql
-set local session_replication_role = replica;
 do $$
 declare
-  a uuid := gen_random_uuid(); em uuid := gen_random_uuid(); u uuid := gen_random_uuid(); p uuid := gen_random_uuid(); f uuid[] := '{}'; k int; v uuid; r jsonb; q jsonb; n int;
+  a uuid := gen_random_uuid(); em uuid := gen_random_uuid(); u uuid := gen_random_uuid(); p uuid := gen_random_uuid(); f uuid[] := '{}'; k int; v uuid; j uuid; fy uuid := gen_random_uuid(); cta uuid := gen_random_uuid(); t text; r jsonb; q jsonb; n int;
   v_iva uuid := (select id from public.tax_rate where code = 'iva_general' and is_system);
   -- 1, la suya · 2, emitida hace una hora · 3, ya con PDF · 4, de prueba · 5, sin lo que pinta su PDF · 6, de hace cuatro días · 7, modificada después · 8, un borrador · 9, sin asiento
   c constant int := 9;
 begin
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  -- Los datos de partida, sin disparadores (en staging no se puede cambiar session_replication_role).
+  set constraints all immediate;
+  foreach t in array array['accounts', 'company', 'party', 'fiscal_year', 'company_account', 'journal_entry', 'customer_invoice', 'customer_invoice_line', 'customer_invoice_suplido', 'customer_invoice_event', 'conta_factura_sumied_emitida', 'user_profiles'] loop
+    execute format('alter table public.%I disable trigger user', t); end loop;
   insert into public.accounts (id, name, slug) values (a, 'Despacho inventado', 'pdfm-' || left(a::text, 8));
   insert into public.company (id, account_id, legal_name, tax_id, is_active) values (em, a, 'Gestoría Inventada SL', 'B99999997', true);
   insert into public.party (id, account_id, name) values (p, a, 'Cliente Inventado');
+  insert into public.fiscal_year (id, account_id, company_id, code, starts_on, ends_on) values (fy, a, em, '2026', '2026-01-01', '2026-12-31');
+  insert into public.company_account (id, account_id, company_id, plan, code, template_code, name, kind, source, status) values (cta, a, em, 'pymes', '70500001', '705', 'Cuenta inventada', 'own', 'manual', 'activa');
   for k in 1..c loop
-    v := gen_random_uuid(); f := f || v;
+    v := gen_random_uuid(); f := f || v; j := gen_random_uuid();
+    insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, entry_date, concept, source_type, status) values (j, a, em, fy, 1, '2026-12-29', 'Inventado', 'manual', 'borrador');
     insert into public.customer_invoice (id, account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date, due_date, party_id, customer,
                                          base, tax, total, entry_id, pdf_path, issued_at, updated_at)
     values (v, a, em, case when k = 8 then 'borrador' else 'emitida' end, 'factura', 'a_mano', '1', 2026, 9000 + k, '2026/1/' || (9000 + k), current_date, current_date, p,
-            jsonb_build_object('nombre', 'Cliente Inventado', 'nif', 'B00000000'), 100, 21, 131, case when k <> 9 then gen_random_uuid() end, case when k = 3 then 'a.pdf' end,
+            jsonb_build_object('nombre', 'Cliente Inventado', 'nif', 'B00000000'), 100, 21, 131, case when k <> 9 then j end, case when k = 3 then 'a.pdf' end,
             now() - case k when 2 then interval '1 hour' when 6 then interval '4 days' else interval '3 hours' end, now() - interval '1 hour');
     if k = 7 then insert into public.customer_invoice_event (account_id, company_id, invoice_id, kind, text) values (a, em, v, 'modificada', 'Inventado'); end if;
     insert into public.customer_invoice_line (account_id, company_id, invoice_id, position, concept, quantity, unit_price, tax_rate_id, tax_pct, revenue_account_id, amount, tax_amount)
-    values (a, em, v, 1, 'Servicio inventado', 1, 100, v_iva, 21, gen_random_uuid(), 100, 21);
-    insert into public.customer_invoice_suplido (account_id, company_id, invoice_id, position, concept, amount, company_account_id) values (a, em, v, 1, 'Tasa inventada', 10, gen_random_uuid());
+    values (a, em, v, 1, 'Servicio inventado', 1, 100, v_iva, 21, cta, 100, 21);
+    insert into public.customer_invoice_suplido (account_id, company_id, invoice_id, position, concept, amount, company_account_id) values (a, em, v, 1, 'Tasa inventada', 10, cta);
     insert into public.conta_factura_sumied_emitida (company_id, account_id, mes, serie, cliente, invoice_id, prueba, emitida_por, pdf_datos)
     values (em, a, '2026-12', '1', 9000 + k, v, k = 4, 'Prueba', case when k <> 5 then
             jsonb_build_object('filas', jsonb_build_array(jsonb_build_object('tipo', 'linea', 'nombre', 'Servicio inventado', 'mes', 'diciembre 2026', 'explicacion', null, 'cantidad', 1, 'precioCent', 10000, 'importeCent', 10000)),
