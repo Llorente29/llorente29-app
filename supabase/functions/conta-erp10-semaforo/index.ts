@@ -24,6 +24,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOPE_MS = 50_000;
+const TOPE_UNO_MS = 110_000; // un solo código pedido por la base: hay empresas que ERP10 tarda más de 50 s en dar
 const MAX_CODIGOS = 2;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -121,6 +122,7 @@ Deno.serve(async (req) => {
     for (const x of (abiertos ?? []) as { codigo: string }[]) enLote.add(x.codigo);
   }
 
+  const topeMs = deLaBase && pedidos.length === 1 ? TOPE_UNO_MS : TOPE_MS;
   const resultados: { codigo: string; bien: boolean; texto: string }[] = [];
   for (const codigo of pedidos) {
     if (enLote.has(codigo)) { resultados.push({ codigo, bien: false, texto: "Está en un lote abierto: se lee cuando acabe." }); continue; }
@@ -129,7 +131,7 @@ Deno.serve(async (req) => {
     try {
       const c = await clienteErp10Alta(srv, despacho, codigo);
       if (!c) return json({ error: "Conecta ERP10 en Conectores: este despacho aún no tiene la conexión.", enlace: "/conectores", resultados }, 409);
-      const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), TOPE_MS); });
+      const tope = new Promise<"tarde">((r) => { reloj = setTimeout(() => r("tarde"), topeMs); });
       // Lo que Sumied ya sabe de la empresa (si ya está en Sumied; puede ser de otra cuenta: por eso con service_role).
       const cid = filaDe.get(codigo)?.company_id ?? null;
       let perfil: Fila | null = null;
@@ -150,7 +152,7 @@ Deno.serve(async (req) => {
       if (e instanceof FrenoErp10) return json({ error: e.message, enlace: "/conectores", resultados }, 409);
       else if (e instanceof SinTipo) texto = "ERP10 no ha dado el tipo de contabilidad de esta empresa";
       else if (e instanceof ElCodigoNoExiste) texto = "El código no existe en ERP10";
-      else if ((e as Error).message === "tarde") texto = "ERP10 tardó más de 50 s";
+      else if ((e as Error).message === "tarde") texto = `ERP10 tardó más de ${topeMs / 1000} s`;
       else texto = `ERP10 no ha contestado bien (${((e as { status?: number }).status ?? "error")})`;
       await srv.rpc("conta_semaforo_guardar_lectura", { p_despacho: despacho, p_codigo: codigo, p_lectura: null, p_error: texto });
       resultados.push({ codigo, bien: false, texto });

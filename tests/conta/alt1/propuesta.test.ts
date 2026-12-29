@@ -113,6 +113,17 @@ describe('ALT1 · propuesta', () => {
     expect(iaeDe(1, '799', new Set(['2_799']))).toEqual({ code: '2_799', porque: null })
   })
 
+  it('iaeDe: un epígrafe que no existe entra con su grupo de tres cifras y un aviso; sin grupo, sigue siendo freno', () => {
+    const cat = new Set(['1_999', '2_511', '1_722'])
+    expect(iaeDe(1, '999.1', cat)).toMatchObject({ code: '1_999', porque: null, aviso: expect.stringMatching(/999\.1 .*no existe.*el 999/) })
+    expect(iaeDe(1, '511.2', cat).code).toBe('2_511')
+    expect(iaeDe(1, '722A', cat)).toEqual({ code: '1_722', porque: null })
+    expect(iaeDe(1, '888.1', cat)).toMatchObject({ code: null, porque: expect.stringMatching(/888\.1 no está/) })
+    const r = proponerAlta(entrada({ actividades: [act(1, '999.1', 1, 20180101)], catalogoIae: cat }))
+    expect(r).toMatchObject({ ok: true, actividades: [{ iae_code: '1_999', erp10_epigrafe: '999.1' }] })
+    expect(r.avisos.join(' ')).toMatch(/La actividad 1: el epígrafe 999\.1/)
+  })
+
   it('sin CIF o sin nombre: freno; tipo de actividad 3 se lleva como profesional', () => {
     expect(proponerAlta(entrada({ parametros: { TipoContabilidad: 1, NombreFiscal: 'X' } })).frenos.join(' ')).toMatch(/CIF/)
     expect(proponerAlta(entrada({ parametros: { CIF: 'X1234567L', TipoContabilidad: 1 } })).frenos.join(' ')).toMatch(/nombre/)
