@@ -1,7 +1,7 @@
 # supabase/produccion/tandas/sumied/claude-project-thread-7methj/aplicar.txt
 # VEX3 · Las ventas sin I.V.A. traídas de ERP10, al libro con su operación y a su casilla del 303 (hilo «Completar las ventas sin IVA al extranjero», 29/12).
 # Rama claude-project-thread-7methj.
-#   1000  AÑADE una función y CAMBIA cuatro de la traída de ERP10, con su respaldo. No escribe en ninguna fila.
+#   1000  AÑADE dos funciones y CAMBIA seis de la traída y el cuadre con ERP10, con su respaldo. No escribe en ninguna fila.
 #   1010  CORRIGE las 13 ventas del 4T de 2026 de la 1441, la 1006, la 955 y la 1489 (12 que faltan en el libro, 103.122,45 €, y una sin casilla), con su respaldo.
 # Ningún saldo ni cuota cambia. Nada anterior al 01/10/2026. Nada va a clientes ni a ERP10, y nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/vex3-ventas-de-fuera-4t.sql

@@ -5,10 +5,12 @@
 --   1. El alta (cargar, seguir y dar por bueno): una de inversión del sujeto pasivo, a la [122]; una intracomunitaria, a la [59]; una sin operación, exenta y sin casilla, como antes;
 --      y una con I.V.A. al 21 % y una parte sin él.
 --   2. Lo nuevo de cada día, por el mismo camino.
---   3. Una operación que no se conoce no entra, y nadie de fuera puede llamar a la función.
---   4. La vuelta atrás deja las cuatro funciones como estaban.
+--   3. Si el asiento entra y su factura no (dejada fuera, sin número o repetida), su venta no se queda en el libro como exenta: fuera, y el cuadre la enseña. Una sin operación, como antes.
+--   4. El cuadre recibe la operación de cada emitida, y una cambiada en ERP10 se queda con la nueva.
+--   5. Una operación que no se conoce no entra, y nadie de fuera puede llamar a la función.
+--   6. La vuelta atrás deja las seis funciones como estaban.
 --
--- sin usuario: _conta_traer_operacion solo la llaman las funciones de la traída (revocada a authenticated: se comprueba en el 3).
+-- sin usuario: _conta_traer_operacion solo la llaman las funciones de la traída (revocada a authenticated: se comprueba en el 5).
 
 \set ON_ERROR_STOP 1
 begin;
@@ -20,7 +22,7 @@ end $$;
 set local statement_timeout = '120s';
 create function pg_temp.huellas() returns text language sql as $f$
   select string_agg(md5(pg_get_functiondef(p.oid)), ',' order by p.proname) from pg_proc p where p.pronamespace = 'public'::regnamespace
-     and p.proname in ('_conta_traer_seguir', 'conta_traer_dar_por_bueno', '_conta_traer_lo_nuevo', 'conta_vat_book_desde_asiento') $f$;
+     and p.proname in ('_conta_traer_seguir', 'conta_traer_dar_por_bueno', '_conta_traer_lo_nuevo', 'conta_vat_book_desde_asiento', 'conta_erp10_cambio_igualar', 'conta_erp10_cuadre_sociedad_emitidas') $f$;
 -- Desde cómo estaba antes, si esta base ya la tiene.
 do $$ begin if exists (select 1 from public.funcion_respaldo where migracion = '20261229T1000') then
   perform public._restaurar_funcion(firma, migracion) from (select firma, migracion from public.funcion_respaldo where migracion = '20261229T1000') x; end if; end $$;
@@ -51,7 +53,7 @@ create function pg_temp.libro() returns text language sql as $f$
 
 -- 1 · El alta. ------------------------------------------------------------------------------------------------------------------
 do $$
-declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; c constant uuid := '7e7a0000-0000-4000-8000-0000000000c1'; r jsonb; v text;
+declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; c constant uuid := '7e7a0000-0000-4000-8000-0000000000c1'; c2 constant uuid := '7e7a0000-0000-4000-8000-0000000000c2'; r jsonb; v text;
 begin
   insert into public.company (id, account_id, legal_name, tax_id, tax_id_type, entity_kind, setup_step, setup_completed_at) values (c, a, 'Prueba VEX3 inventada', 'B00000000', 'nif_es', 'company', 'hecho', now());
   insert into public.company_tax_profile (account_id, company_id, tax_territory, chart_kind, account_digits, tax_forms) values (a, c, 'peninsula_baleares', 'pymes', 8, array['303']);
@@ -80,20 +82,60 @@ begin
   if public._conta_cadena_rota(c) <> 0 then raise exception 'PRUEBA VEX3 · 2: la cadena no cuadra.'; end if;
   raise notice 'PRUEBA VEX3 · 2 · lo nuevo de cada día, igual. OK';
 
-  -- 3 · Lo que no se conoce, y quién puede. ---------------------------------------------------------------------------------------
+  -- 3 · El asiento sin su factura. --------------------------------------------------------------------------------------------------
+  perform public._conta_traer_lo_nuevo(c, '2026-10-08', '2026-10-09', pg_temp.datos(jsonb_build_array(pg_temp.exenta('8', '2026-10-08', 70000), pg_temp.exenta('9', '2026-10-09', 80000)),
+    jsonb_build_array(pg_temp.factura('8', '2026-10-08', 70000, 0, 'S2') || '{"numeroSolo": "5"}', pg_temp.factura('9', '2026-10-09', 80000, 0, null) || '{"numeroSolo": "5"}')), 'Prueba VEX3', false);
+  v := pg_temp.libro();
+  if v like '% 8:700.00:%' or v not like '% 9:800.00:E1' then raise exception 'PRUEBA VEX3 · 3: lo nuevo repetido no queda bien: %', v; end if;
+  if (select count(*) from public.journal_entry where company_id = c and external_number in ('8', '9') and status = 'validado') <> 2 then raise exception 'PRUEBA VEX3 · 3: sus asientos no han entrado.'; end if;
+  insert into public.company (id, account_id, legal_name, tax_id, tax_id_type, entity_kind, setup_step, setup_completed_at) values (c2, a, 'Prueba VEX3 inventada 2', 'A00000000', 'nif_es', 'company', 'hecho', now());
+  insert into public.company_tax_profile (account_id, company_id, tax_territory, chart_kind, account_digits, tax_forms) values (a, c2, 'peninsula_baleares', 'pymes', 8, array['303']);
+  insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on) values (a, c2, '2026', '2026-01-01', '2026-12-31');
+  r := public.conta_traer_cargar(c2, '2026', pg_temp.datos(jsonb_build_array(pg_temp.exenta('1', '2026-10-01', 10000), pg_temp.exenta('2', '2026-10-02', 20000), pg_temp.exenta('3', '2026-10-03', 30000)),
+    jsonb_build_array(pg_temp.factura('1', '2026-10-01', 10000, 0, 'S2'), pg_temp.factura('2', '2026-10-02', 20000, 0, 'S2'), pg_temp.factura('3', '2026-10-03', 30000, 0, 'S2') || '{"numeroSolo": "0"}')), 'Prueba VEX3');
+  while coalesce((r->>'acabado')::boolean, true) is false loop r := public.conta_traer_seguir((r->>'carga')::uuid); end loop;
+  update public.import_run set detail = detail || '{"sumas_de": "lectura_completa"}' where id = (r->>'carga')::uuid;
+  perform public.conta_traer_dejar_fuera((r->>'carga')::uuid, array[(select (y->>'id')::uuid from public.import_run i, jsonb_array_elements(i.detail->'emitidas') y where i.id = (r->>'carga')::uuid and y->>'numero' = '2')], true);
+  perform public.conta_traer_dar_por_bueno((r->>'carga')::uuid, 'Prueba VEX3');
+  select string_agg(b.tax_base || ':' || coalesce(b.qualification, b.exempt_cause), ' ') into v from public.vat_book_entry b where b.company_id = c2;
+  if v is distinct from '100.00:S2' or (select count(*) from public.journal_entry where company_id = c2 and status = 'validado') <> 3 then raise exception 'PRUEBA VEX3 · 3: el alta no queda bien: %', v; end if;
+  if public._conta_cadena_rota(c) <> 0 or public._conta_cadena_rota(c2) <> 0 then raise exception 'PRUEBA VEX3 · 3: la cadena no cuadra.'; end if;
+  raise notice 'PRUEBA VEX3 · 3 · un asiento sin su factura no va al libro en otra casilla. OK';
+
+  -- 4 · El cuadre. ------------------------------------------------------------------------------------------------------------------
+  select string_agg((x->>'documento') || '=' || (x->>'operacion'), ' ' order by (x->>'documento')::int) into v
+    from jsonb_array_elements(public.conta_erp10_cuadre_sociedad_emitidas(c, '2026-10-01', '2026-10-31')) x where x->>'facturaId' is not null;
+  if v is distinct from '1=S2 2=E5 3=E1 4=S2 5=S2 6=E5 7=E1' then raise exception 'PRUEBA VEX3 · 4: el cuadre no recibe la operación: %', v; end if;
+  raise notice 'PRUEBA VEX3 · 4 · el cuadre: %. OK', v;
+  -- Una cambiada en ERP10: la 6 pasa de la U.E. a inversión, y la 7, de corriente a la U.E. La lista de sociedades con la traída encendida, solo aquí, es la de la prueba.
+  create or replace function public._conta_erp10_cambios_vivas() returns setof public.conta_erp10_traida_sola language sql stable security definer set search_path to 'public' as
+    $f$ select (jsonb_populate_record(null::public.conta_erp10_traida_sola, '{"company_id": "7e7a0000-0000-4000-8000-0000000000c1"}')).* $f$;
+  insert into public.conta_erp10_cambio (company_id, account_id, clave, tipo, fecha, numero, huella, se_puede, primero_en)
+    select c, a, '2026|1|' || n, 'cambiado', ('2026-10-0' || n)::date, '1/' || n, 'prueba', true, now() - interval '1 hour' from unnest(array['6', '7']) n;
+  if public.conta_erp10_cambio_igualar(c, '2026|1|6', pg_temp.datos(jsonb_build_array(pg_temp.exenta('6', '2026-10-06', 51000)), jsonb_build_array(pg_temp.factura('6', '2026-10-06', 51000, 0, 'S2'))))->>'estado' is distinct from 'igualado'
+     or public.conta_erp10_cambio_igualar(c, '2026|1|7', pg_temp.datos(jsonb_build_array(pg_temp.exenta('7', '2026-10-07', 61000)), jsonb_build_array(pg_temp.factura('7', '2026-10-07', 61000, 0, 'E5'))))->>'estado' is distinct from 'igualado' then
+    raise exception 'PRUEBA VEX3 · 4: no se han igualado.'; end if;
+  v := pg_temp.libro();
+  if v not like '% 6:510.00:S2:122%' or v not like '% 7:610.00:E5:59%' then raise exception 'PRUEBA VEX3 · 4: igualadas, pero con otra operación: %', v; end if;
+  if (select string_agg(coalesce(o.calificacion, o.exenta), ' ' order by i.issue_date) from public.customer_invoice i join public.verifactu_operacion o on o.invoice_id = i.id where i.company_id = c and i.issue_date in ('2026-10-06', '2026-10-07')) is distinct from 'S2 E5' then
+    raise exception 'PRUEBA VEX3 · 4: la factura que se queda no lleva la operación nueva.'; end if;
+  raise notice 'PRUEBA VEX3 · 4 · una cambiada en ERP10 se queda con su operación nueva. OK';
+
+  -- 5 · Lo que no se conoce, y quién puede. ---------------------------------------------------------------------------------------
   begin
     perform public._conta_traer_operacion((select id from public.customer_invoice where company_id = c and number_text = 'VX-3'), 'E2');
-    raise exception 'PRUEBA VEX3 · 3: ha guardado una operación que no se conoce.';
+    raise exception 'PRUEBA VEX3 · 5: ha guardado una operación que no se conoce.';
   exception when check_violation then null; end;
-  if has_function_privilege('authenticated', 'public._conta_traer_operacion(uuid,text)', 'execute') or has_function_privilege('anon', 'public._conta_traer_operacion(uuid,text)', 'execute') then
-    raise exception 'PRUEBA VEX3 · 3: la puede llamar cualquiera.'; end if;
-  raise notice 'PRUEBA VEX3 · 3 · ni operaciones desconocidas ni gente de fuera. OK';
+  if has_function_privilege('authenticated', 'public._conta_traer_operacion(uuid,text)', 'execute') or has_function_privilege('anon', 'public._conta_traer_operacion(uuid,text)', 'execute')
+     or has_function_privilege('authenticated', 'public._conta_traer_sin_operacion(uuid,text)', 'execute') then
+    raise exception 'PRUEBA VEX3 · 5: la puede llamar cualquiera.'; end if;
+  raise notice 'PRUEBA VEX3 · 5 · ni operaciones desconocidas ni gente de fuera. OK';
 end $$;
 
--- 4 · La vuelta atrás. --------------------------------------------------------------------------------------------------------------
+-- 6 · La vuelta atrás. --------------------------------------------------------------------------------------------------------------
 \i supabase/vuelta-atras/20261229T1000_7methj_vex3_operacion_de_la_emitida.down.sql
 do $$ begin
-  if (select h from _vex_h) is distinct from pg_temp.huellas() or to_regprocedure('public._conta_traer_operacion(uuid,text)') is not null then raise exception 'PRUEBA VEX3 · 4: no quedan como estaban.'; end if;
-  raise notice 'PRUEBA VEX3 · 4 · la vuelta atrás las deja como estaban. OK';
+  if (select h from _vex_h) is distinct from pg_temp.huellas() or to_regprocedure('public._conta_traer_operacion(uuid,text)') is not null or to_regprocedure('public._conta_traer_sin_operacion(uuid,text)') is not null then raise exception 'PRUEBA VEX3 · 6: no quedan como estaban.'; end if;
+  raise notice 'PRUEBA VEX3 · 6 · la vuelta atrás las deja como estaban. OK';
 end $$;
 rollback;
