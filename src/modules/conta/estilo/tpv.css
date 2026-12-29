@@ -84,7 +84,6 @@
 .tpv-aviso[data-tono='ok'] { background: var(--s-ok-fondo); box-shadow: inset 4px 0 0 var(--s-ok); color: var(--s-ok); }
 .tpv-aviso p { margin: 0; }
 .tpv-aviso p + p { margin-top: var(--s-2); }
-.tpv-aviso-problemas { margin: var(--s-2) 0 0; padding-left: var(--s-5); color: var(--s-falta); font-size: var(--s-t-s); }
 
 /* «Por dentro»: tarjetas con filas de cifra a la derecha. */
 .tpv-tarjeta { border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-1); }
@@ -107,6 +106,8 @@
 .tpv-formas td { padding: var(--s-2) var(--s-3); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); vertical-align: middle; }
 .tpv-formas tr:last-child td { border-bottom: 0; }
 .tpv-formas .tpv-cifra { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* La cabecera sí parte de línea («Noviembre, sin IVA»): en un portátil no cabía en su columna. Las cifras, no. */
+.tpv-formas th.tpv-cifra { white-space: normal; }
 .tpv-forma-nombre { font-weight: var(--s-peso-fuerte); }
 .tpv-formas { table-layout: fixed; }
 .tpv-formas col.tpv-col-forma { width: 38%; } .tpv-formas col.tpv-col-cuenta { width: 42%; } .tpv-formas col.tpv-col-mes { width: 20%; }

@@ -1,0 +1,38 @@
+[
+ {
+  "id": "1910-1",
+  "pr": 1910,
+  "fecha": "2026-12-28T17:27:42Z",
+  "producto": "sumied",
+  "apartado": "Un solo menú",
+  "frase": "se quita la opción de volver al de antes. Todo lo que tenía está en el nuevo.",
+  "ruta": null
+ },
+ {
+  "id": "1910-2",
+  "pr": 1910,
+  "fecha": "2026-12-28T17:27:42Z",
+  "producto": "sumied",
+  "apartado": "Permisos",
+  "frase": "cada persona ve en el menú solo lo que tiene permitido.",
+  "ruta": null
+ },
+ {
+  "id": "1910-3",
+  "pr": 1910,
+  "fecha": "2026-12-28T17:27:42Z",
+  "producto": "sumied",
+  "apartado": "Empresas inactivas",
+  "frase": "se pueden mirar, y hay que activarlas para trabajar en ellas.",
+  "ruta": null
+ },
+ {
+  "id": "1910-4",
+  "pr": 1910,
+  "fecha": "2026-12-28T17:27:42Z",
+  "producto": "folvy",
+  "apartado": "Un solo menú en la contabilidad",
+  "frase": "se quita la opción de volver al de antes.",
+  "ruta": null
+ }
+]

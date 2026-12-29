@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1889-1",
+  "pr": 1889,
+  "fecha": "2026-12-27T23:21:11Z",
+  "producto": "sumied",
+  "apartado": "Ficha del trabajador, pestaña Contrato",
+  "frase": "contrato y puesto en tarjetas separadas, accesos al IRPF, la nómina y los documentos, y el salario dividido entre lo de su categoría y lo pactado con la persona.",
+  "ruta": null
+ },
+ {
+  "id": "1889-2",
+  "pr": 1889,
+  "fecha": "2026-12-27T23:21:11Z",
+  "producto": "folvy",
+  "apartado": "Ficha del trabajador",
+  "frase": "sin cambios visibles; la pantalla es de Sumied y Folvy no pasa por ella.",
+  "ruta": null
+ }
+]

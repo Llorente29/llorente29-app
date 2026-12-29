@@ -4,9 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  MODULOS_ACCESO, PERFILES, accesoDeBoton, dePerfil, nivelEn, perfilQueEs, puedeBoton, puedeModulo, resumen, sinRepetidos, type AccesoMio,
-} from '../../../../../src/modules/conta/administracion/permisos'
-import { MODULOS } from '../../../../../src/modules/conta/nucleo/mapa'
+  PERFILES, dePerfil, nivelEn, perfilQueEs, resumen, sinRepetidos } from '../../../../../src/modules/conta/administracion/permisos'
 
 const SQL = readFileSync('supabase/migrations/20261211T0200_a_permisos_anade.sql', 'utf8')
 
@@ -63,35 +61,5 @@ describe('el resumen en una línea', () => {
     const f = dePerfil('facturacion')
     expect(resumen('Luis', { perfil: 'facturacion', ...f, todas: true, empresas: [] })).toBe('Luis · Facturación: Despacho y Facturación · todas las empresas · sin borrar')
     expect(resumen('Nadie', { perfil: 'personalizado', modulos: {}, apartados: {}, todas: true, empresas: [] })).toMatch(/no entra en ningún módulo/)
-  })
-})
-
-describe('la cinta', () => {
-  it('cada botón de la cinta va a un módulo y apartado que existen', () => {
-    for (const m of MODULOS) for (const p of m.pestanas) for (const g of p.grupos) for (const x of g.botones) {
-      const d = accesoDeBoton(m.id, p.id, g.titulo, x.id)
-      if (!d) continue
-      const ma = MODULOS_ACCESO.find((y) => y.id === d[0])
-      expect(ma, `${m.id}/${x.id}`).toBeDefined()
-      if (d[1]) expect(ma!.apartados.map((a) => a.id), `${m.id}/${x.id}`).toContain(d[1])
-    }
-  })
-  it('sin límites, todo se puede; con Laboral, los asientos no y lo laboral sí', () => {
-    expect(puedeBoton(null, 'contabilidad', 'asientos', 'Apuntes de diario', 'asientos')).toBe(true)
-    expect(puedeBoton({ libre: true }, 'contabilidad', 'asientos', 'Apuntes de diario', 'asientos')).toBe(true)
-    const lab: AccesoMio = { libre: false, perfil: 'laboral', ...dePerfil('laboral'), todas: true, empresas: [] }
-    expect(puedeBoton(lab, 'contabilidad', 'asientos', 'Apuntes de diario', 'asientos')).toBe(false)
-    expect(puedeBoton(lab, 'personal', 'laboral-equipo', 'Equipo', 'personas')).toBe(true)
-    expect(puedeModulo(lab, 'contabilidad')).toBe(false)
-    expect(puedeModulo(lab, 'personal')).toBe(true)
-    expect(puedeModulo(lab, 'administracion')).toBe(false)
-  })
-  it('lo de la gestoría está en Despacho pero es Facturación (P01f): Facturación ve Despacho, emitir no lo pulsa… sí lo ve', () => {
-    const f: AccesoMio = { libre: false, perfil: 'facturacion', ...dePerfil('facturacion'), todas: true, empresas: [] }
-    expect(accesoDeBoton('despacho', 'clientes', 'Gestoría', 'cuotas')).toEqual(['facturacion', 'cuotas'])
-    expect(accesoDeBoton('despacho', 'clientes', 'Gestoría', 'facturarMes')).toEqual(['facturacion', 'emitir'])
-    expect(puedeModulo(f, 'despacho')).toBe(true)
-    expect(puedeBoton(f, 'despacho', 'clientes', 'Gestoría', 'facturarMes')).toBe(true)
-    expect(puedeBoton(f, 'contabilidad', 'utilidades', 'Bancos', 'bancos')).toBe(false)
   })
 })

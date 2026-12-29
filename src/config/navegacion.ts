@@ -160,6 +160,8 @@ export const CONTA = {
     bandeja: 'bandeja',
     /** Sumied (21/12) · El resumen de la cinta (cinta360/InicioCinta): con la cinta, el Inicio es Hoy y este queda a un botón. */
     resumenCinta: 'inicio/resumen',
+    /** 28/12 · La portada de cada área del menú (inicio/modulos/ResumenDelArea): la de contabilidad, facturas, impuestos… */
+    resumenArea: 'inicio/resumen/:area',
     /** V02d · Inicio › Documentos › Qué esperas cada mes (tablero 23): una página, no un cuadro. */
     queEsperas: 'inicio/documentos/que-esperas',
     /** Tu empresa (Ajustes). Es la portada del módulo con Folvy (sin Inicio). */

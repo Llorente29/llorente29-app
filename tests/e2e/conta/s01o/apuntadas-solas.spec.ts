@@ -219,47 +219,45 @@ test.describe('IVA1 · por qué espera, dentro de la factura', () => {
   // El núcleo es del ordenador.
   test.skip(({ viewport }) => (viewport?.width ?? 1440) < 768, 'el núcleo es del ordenador')
 
-  for (const aspecto of ['nuevo', 'hoy'] as const) {
-    test(`la factura pregunta por su IVA y no se contabiliza sin contestar (${aspecto === 'nuevo' ? 'diseño nuevo' : 'el de antes'})`, async ({ page }) => {
-      test.setTimeout(180_000)
-      await page.setViewportSize({ width: 1366, height: 768 })
-      let contestada = false
-      let mandado: unknown = null
-      let validar = 0
-      await page.route(/\/rest\/v1\/rpc\/journal_entry_(proponer|validar)/, async (r) => { validar += 1; await r.abort() })
-      await page.route(/\/rest\/v1\/rpc\/conta_factura_espera/, (r) => json(r, contestada
-        ? { espera: true, solas: true, segura: true, motivo: null, iva: null, no_deducible: true }
-        : { espera: true, solas: true, segura: false, motivo: 'Falta la cuenta de gasto en la ficha de Proveedor Inventado.', no_deducible: false,
-          iva: { clase: 'regalo', texto: 'Parece un regalo o un obsequio: su IVA, en general, no se deduce.' } }))
-      await page.route(/\/rest\/v1\/rpc\/conta_iva_dudoso_responder/, async (r) => {
-        mandado = r.request().postDataJSON(); contestada = true
-        await json(r, { deduce: false, texto: 'Guardado: su IVA no se deduce y va entero al gasto.' })
-      })
-      await entrarComo(page, NUCLEO.email, { aspecto })
-      await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-      await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
-      await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-      await elegirEmpresa(page, new RegExp(`^${EMPRESA}`))
-      await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(EMPRESA), { timeout: 30_000 })
-      await abierta(page, 'Inicio')
-      await page.goto(`/conta/documentos/recibidas/${FACTURA}?ver=por-revisar`, { timeout: 30_000 })
-
-      const iva = fichaNucleo(page).locator('[data-prueba="espera-iva"]')
-      const motivo = fichaNucleo(page).locator('[data-prueba="espera-motivo"]')
-      await expect(iva).toContainText('Parece un regalo', { timeout: 30_000 })
-      await expect(motivo).toContainText('Falta la cuenta de gasto en la ficha de')
-      await expect(motivo.getByRole('button', { name: /^Guardar la \d+ en su ficha$/ })).toBeVisible({ timeout: 30_000 })
-      await page.evaluate(() => document.fonts.ready)
-      mkdirSync(DIR, { recursive: true })
-      await page.screenshot({ path: `${DIR}/iva1-por-que-espera-${aspecto}.png` })
-
-      await iva.getByRole('button', { name: 'No se deduce' }).click()
-      await expect(iva).toHaveCount(0, { timeout: 30_000 })
-      await expect(motivo).toContainText('Está todo.')
-      await expect(fichaNucleo(page).getByText('Guardado: su IVA no se deduce y va entero al gasto.').first()).toBeVisible()
-      expect(mandado).toMatchObject({ p_invoice: FACTURA, p_deduce: false })
-      expect(validar, 'contestar no contabiliza').toBe(0)
-      await page.screenshot({ path: `${DIR}/iva1-contestada-${aspecto}.png` })
+  test('la factura pregunta por su IVA y no se contabiliza sin contestar', async ({ page }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: 1366, height: 768 })
+    let contestada = false
+    let mandado: unknown = null
+    let validar = 0
+    await page.route(/\/rest\/v1\/rpc\/journal_entry_(proponer|validar)/, async (r) => { validar += 1; await r.abort() })
+    await page.route(/\/rest\/v1\/rpc\/conta_factura_espera/, (r) => json(r, contestada
+      ? { espera: true, solas: true, segura: true, motivo: null, iva: null, no_deducible: true }
+      : { espera: true, solas: true, segura: false, motivo: 'Falta la cuenta de gasto en la ficha de Proveedor Inventado.', no_deducible: false,
+        iva: { clase: 'regalo', texto: 'Parece un regalo o un obsequio: su IVA, en general, no se deduce.' } }))
+    await page.route(/\/rest\/v1\/rpc\/conta_iva_dudoso_responder/, async (r) => {
+      mandado = r.request().postDataJSON(); contestada = true
+      await json(r, { deduce: false, texto: 'Guardado: su IVA no se deduce y va entero al gasto.' })
     })
-  }
+    await entrarComo(page, NUCLEO.email)
+    await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
+    await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
+    await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
+    await elegirEmpresa(page, new RegExp(`^${EMPRESA}`))
+    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(EMPRESA), { timeout: 30_000 })
+    await abierta(page, 'Inicio')
+    await page.goto(`/conta/documentos/recibidas/${FACTURA}?ver=por-revisar`, { timeout: 30_000 })
+
+    const iva = fichaNucleo(page).locator('[data-prueba="espera-iva"]')
+    const motivo = fichaNucleo(page).locator('[data-prueba="espera-motivo"]')
+    await expect(iva).toContainText('Parece un regalo', { timeout: 30_000 })
+    await expect(motivo).toContainText('Falta la cuenta de gasto en la ficha de')
+    await expect(motivo.getByRole('button', { name: /^Guardar la \d+ en su ficha$/ })).toBeVisible({ timeout: 30_000 })
+    await page.evaluate(() => document.fonts.ready)
+    mkdirSync(DIR, { recursive: true })
+    await page.screenshot({ path: `${DIR}/iva1-por-que-espera.png` })
+
+    await iva.getByRole('button', { name: 'No se deduce' }).click()
+    await expect(iva).toHaveCount(0, { timeout: 30_000 })
+    await expect(motivo).toContainText('Está todo.')
+    await expect(fichaNucleo(page).getByText('Guardado: su IVA no se deduce y va entero al gasto.').first()).toBeVisible()
+    expect(mandado).toMatchObject({ p_invoice: FACTURA, p_deduce: false })
+    expect(validar, 'contestar no contabiliza').toBe(0)
+    await page.screenshot({ path: `${DIR}/iva1-contestada.png` })
+  })
 })

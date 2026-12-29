@@ -15,15 +15,22 @@
 // validado a mano se cambia mientras el IVA de su trimestre no esté presentado (conta_asiento_modificar, el mismo
 // número). Los que vienen de otro sitio (una factura, el banco, las ventas) se ven aquí y se cambian en su ficha.
 
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { facturaDelAsiento } from '@/modules/conta/services/ventasService'
+import { FranjaIvaPresentado } from '@/modules/conta/diseno/CandadoIva'
+import { useIvaPresentado } from '@/modules/conta/hooks/useIvaPresentado'
+import { candadoDelAsiento, mensajePresentado } from '@/modules/conta/lib/ivaPresentado'
+import { avisoYaEnErp10 } from '@/modules/conta/erp10/salidaSola'
+import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
+import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { rutaAsiento, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
+import { rutaAsiento, rutaFacturaVenta, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useAvisoSalir } from '@/modules/conta/diseno/plantillas/avisoSalir'
-import { useNombreDePestana, useSeVe } from '@/modules/conta/diseno/plantillas/pestana'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { atajoDeSubcuenta } from '@/modules/conta/lib/asientoNucleo'
 import { fechaEscrita, fechaVista } from '@/modules/conta/nucleo/ficha/teclas'
@@ -36,18 +43,16 @@ import {
 import { documentoDelAsiento } from '@/modules/conta/nucleo/listado/servicio'
 import { claseDeFichero, motivoExpedida } from '@/modules/conta/lib/expedidaPdf'
 import { useFicheroElegido } from '@/modules/conta/libro/ficheroElegido'
-import { Barra, Bloque, BotonMas, Casilla, OtrosDatos, Ventana } from '@/modules/conta/nucleo/piezas/Ventana'
+import { BotonMas, Casilla, OtrosDatos, Ventana } from '@/modules/conta/nucleo/piezas/Ventana'
 import { CasillaLupa } from '@/modules/conta/nucleo/piezas/Lupa'
-import { ConDocumento, DocumentoDerecha } from '@/modules/conta/nucleo/piezas/Documento'
-import { Lineas, type Columna } from '@/modules/conta/nucleo/piezas/Lineas'
+import { DocumentoDerecha } from '@/modules/conta/nucleo/piezas/Documento'
 import { CasillaImporte } from '@/modules/conta/nucleo/piezas/Importe'
 import { formatoImporte as cifra, siguienteEscribible } from '@/modules/conta/nucleo/piezas/logica'
 import { aLineas, apunteVacio, deLineas, lineaVacia, porQueNoSeGraba, problemasDeLaLinea, subirLinea, totalesDe, type ApunteEd } from './asientoGeneral'
 import './asientoGeneral.css'
-import { ArrowLeft, ArrowRight, BookOpen, Ban, Copy, FilePlus2, FileText, Paperclip, Pencil, Plus, Save, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Ban, Copy, Ellipsis, FilePlus2, FileText, Paperclip, Pencil, Plus, Save, X } from 'lucide-react'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { NOMBRE_SERIE } from '@/modules/conta/lib/libro'
-import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { EnLaBarra } from '@/modules/conta/piel/barraPartida/BarraPartida'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Campo, Casilla as CasillaPiel, ConPdf, Fila, Recuadro, SeparadorBarra } from '@/modules/conta/piel/piezas'
 import { ejesDelApunte, frasePie, fraseDePuesto, MAYOR_TECLA, type Puesto } from './asientoGeneralPiel'
@@ -69,16 +74,13 @@ type Aviso = { texto: string; tono: 'bien' | 'ambar' | 'gris'; id?: string }
 const EDICION = ['subcuenta', 'concepto', 'local', 'marca', 'plataforma', 'debe', 'haber'] as const
 type CasillaEd = (typeof EDICION)[number]
 
-export function AsientoGeneral({ entryId }: { entryId?: string }) {
+export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCompleta?: () => void }) {
   const { accountId, cargando, userId, userName } = useCuentaConta()
   const { activa } = useEmpresas()
   const navegar = useNavigate()
   const location = useLocation()
-  const seVe = useSeVe()
   useConPropias()
   const hoy = hoyEnMadrid()
-  // D2c · La piel nueva (el interruptor de cada persona): otra cara, la misma lógica. Sin él, lo de hoy tal cual.
-  const pielNueva = useAspectoNuevo()
   const analitica = useAnalitica()
   const ficheroPiel = useRef<HTMLInputElement>(null)
   const [filaPiel, setFilaPiel] = useState<number | null>(null)
@@ -210,7 +212,6 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     onGuardar: async () => (await guardar()) ? true : (fallo ?? 'No se ha guardado.'),
     onDescartar: () => { if (modo === 'nuevo') limpiar(); else setVuelta((v) => v + 1) },
   })
-  useNombreDePestana(asiento ? `Asiento · ${asiento.numero ? `${asiento.serie} / ${asiento.numero}` : asiento.cabecera.concepto}` : cab.concepto ? `Asiento · ${cab.concepto}` : 'Asiento nuevo')
 
   // ← →: el de antes y el de después.
   const [lado, setLado] = useState<{ antes: string | null; despues: string | null }>({ antes: null, despues: null })
@@ -243,7 +244,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
   function siguienteEd(c: CasillaEd) {
     if (c === 'debe' && ed.debe.trim() && !(propuesto === 'debe' && !ed.cuentaId)) { subir(); return }
     // D2c · Con la piel, la analítica apagada no se pinta: Intro salta lo que no está (sin la piel, está todo).
-    const i = siguienteEscribible(EDICION.map((x) => ({ escribible: !pielNueva || !!ventana.current?.querySelector(`#ag-ed-${x}`) })), EDICION.indexOf(c))
+    const i = siguienteEscribible(EDICION.map((x) => ({ escribible: !!ventana.current?.querySelector(`#ag-ed-${x}`) })), EDICION.indexOf(c))
     if (i === 'fin') { subir(); return }
     enfocarEd(EDICION[i])
   }
@@ -340,6 +341,17 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     finally { setAdjuntando(false) }
   }
   const [anulando, setAnulando] = useState(false)
+  // X10f · Si ha salido a ERP10, y lo que se avisa al anular algo que ya está allí.
+  const erp10 = useLineaErp10({ accountId, companyId: activa?.id ?? null, entryId: asiento?.id ?? null, validado: asiento?.estado === 'validado', fecha: asiento?.cabecera.fecha ?? null })
+  // V01 · El asiento de una factura emitida no se anula aquí: se corrige desde ella. Ni el que ya es un contraasiento.
+  const deFactura = !!asiento && (asiento.origen === 'customer_invoice' || asiento.origen === 'sales_day')
+  const suFactura = useLeer(accountId && asiento && deFactura ? async () => ({ f: await facturaDelAsiento(accountId, asiento.id) }) : null, `${asiento?.id}:su-factura`)
+  const facturaDe = suFactura.datos?.f && !suFactura.datos.f.cobro ? suFactura.datos.f : null
+  // V04 · El candado del IVA: con el de su periodo presentado no se anula ni se cambia, y se dice.
+  const iva = useIvaPresentado(activa?.id, asiento ? [Number(asiento.cabecera.fecha.slice(0, 4))] : [])
+  const candado = asiento ? candadoDelAsiento({ fecha: asiento.cabecera.fecha, origen: asiento.origen, apuntes: asiento.lineas.map((l) => ({ cuenta: l.codigo, iva: null })) }, iva.presentados) : null
+  const sePuedeAnular = asiento?.estado === 'validado' && !candado && asiento.origen !== 'reversal' && (!deFactura || (!!suFactura.datos && !facturaDe))
+  const yaEnErp10 = erp10.datos ? avisoYaEnErp10(erp10.datos) : null
   const [motivo, setMotivo] = useState('')
   async function hacerAnular() {
     if (!asiento || !motivo.trim()) return
@@ -356,7 +368,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
   const teclas = useRef<(e: globalThis.KeyboardEvent) => void>(() => undefined)
   useEffect(() => {
     teclas.current = (e) => {
-      if (!seVe() || e.defaultPrevented) return
+      if (e.defaultPrevented) return
       const enCasilla = (e.target as HTMLElement)?.closest?.('input, select, textarea, button, [role="dialog"], tr[tabindex]')
       // Esc con «Otros datos» abierto lo cierra (aunque el foco esté fuera de la hoja); si no, deja el asiento.
       if (e.key === 'Escape' && otros) { e.preventDefault(); setOtros(false); return }
@@ -383,35 +395,12 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
   const ed1 = ed.cuentaId ? porId.get(ed.cuentaId) ?? null : null
   const cuentaDeFila = (a: ApunteEd) => (a.cuentaId ? porId.get(a.cuentaId) ?? porCodigo.get(a.codigo) : porCodigo.get(a.codigo)) ?? null
 
-  const columnas: Columna[] = [
-    { clave: 'subcuenta', titulo: <span className="ag-con-lupa-cabeza"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" strokeWidth="2.6" /><path d="M15.5 15.5l5 5" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" /></svg>Subcuenta</span>, ancho: '92px' },
-    { clave: 'nombre', titulo: '', ancho: '19%' },
-    { clave: 'concepto', titulo: 'Concepto', ancho: '22%' },
-    { clave: 'local', titulo: 'Local', ancho: '10%' },
-    { clave: 'marca', titulo: 'Marca', ancho: '8%' },
-    { clave: 'plataforma', titulo: 'Plataforma', ancho: '11%' },
-    { clave: 'debe', titulo: 'Debe', cifra: true, ancho: '9%' },
-    { clave: 'haber', titulo: 'Haber', cifra: true, ancho: '9%' },
-  ]
-  const celda = (a: ApunteEd, c: string, i: number) => {
-    switch (c) {
-      case 'subcuenta': return <span data-cuenta={cuentaDeFila(a)?.code}>{a.codigo}</span>
-      case 'nombre': return cuentaDeFila(a)?.oficial ?? ''
-      case 'concepto': return a.concepto
-      case 'local': return nombreDe(base.locales, a.local)
-      case 'marca': return nombreDe(base.marcas, a.marca)
-      case 'plataforma': return nombreDe(base.plataformas, a.plataforma)
-      case 'debe': return a.debe
-      case 'haber': return <span className="ag-haber">{a.haber}{escribe && <button type="button" className="ag-quitar" aria-label={`Quitar la línea ${i + 1}`} tabIndex={-1} onClick={(e) => { e.stopPropagation(); quitarFila(i) }}>×</button>}</span>
-      default: return null
-    }
-  }
-
   const dialogoAnular = anulando && asiento && (
     <div className="kp-lupa-velo" role="dialog" aria-modal="true" aria-labelledby="ag-anular">
       <div className="kp-lupa ag-confirmar">
         <header className="kp-lupa-titulo"><strong id="ag-anular">Anular el asiento {asiento.serie} / {String(asiento.numero ?? '').padStart(4, '0')}</strong></header>
         <div className="ag-confirmar-cuerpo">
+          {yaEnErp10 && <p className="kp-aviso" data-tono="ambar" data-prueba="ya-en-erp10">{yaEnErp10}</p>}
           <Casilla rotulo="Por qué" htmlFor="ag-motivo"><input id="ag-motivo" autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Casilla>
           <div className="ag-confirmar-botones">
             <button type="button" className="kp-barra-mas" disabled={!motivo.trim() || ocupado} onClick={() => void hacerAnular()}>Anular</button>
@@ -422,235 +411,6 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     </div>
   )
 
-  /**
-   * D2c · La cara nueva (la pestaña «Asiento manual» de la maqueta aprobada el 06/12): «Introducción de asientos»; la
-   * barra con guardar, cancelar, nuevo, ← →, el documento, Predefinidos y Copiar (D4a: en uno nuevo, ponen sus apuntes) y
-   * Mayor (F5); el recuadro «Asiento» (tipo F8, periodo, serie, documento, fecha, concepto, documento externo y
-   * observaciones); los apuntes a todo el alto; la línea que se edita abajo (cuenta con lupa, nombre, saldo, concepto,
-   * la analítica encendida, debe, haber y «Añadir ↵»); los totales con el descuadre; y las teclas. La misma lógica: lo
-   * que hace cada botón y cada tecla es lo de la cara de hoy.
-   */
-  function pintarConPiel() {
-    const ejes = ejesDelApunte(analitica)
-    const registrosEje = (e: 'local' | 'marca' | 'plataforma') => (e === 'local' ? base!.locales : e === 'marca' ? base!.marcas : base!.plataformas)
-    const frase = escribe ? frasePie(t.descuadre, apuntes.length) : null
-    const numero = asiento?.numero ? String(asiento.numero) : 'nuevo'
-    const serie = asiento?.serie ?? SERIE_ASIENTO_GENERAL
-    const nombreSerie = NOMBRE_SERIE[serie as keyof typeof NOMBRE_SERIE] ?? ''
-    const cuentaMayor = ed1?.code ?? (filaPiel !== null && apuntes[filaPiel] ? cuentaDeFila(apuntes[filaPiel])?.code : undefined)
-    const puedeAdjuntar = modo === 'nuevo' || (asiento?.origen === 'manual' && asiento.estado === 'validado')
-    const columnasEd = `118px minmax(110px, 1.1fr) 96px minmax(130px, 1fr)${ejes.map(() => ' 118px').join('')} 104px 104px 96px`
-    const fecha = (x: string) => { const f = fechaEscrita(x, hoy); if (f) setCab((c) => ({ ...c, fecha: f })); setFechaTexto(null) }
-    const avisos = estado || aviso || fallo
-    const filaDe = (t: EventTarget): number | null => { const tr = (t as HTMLElement).closest<HTMLElement>('tr[data-fila]'); return tr ? Number(tr.dataset.fila) : null }
-
-    const cuerpo = (
-      <div className="agp-cuerpo">
-        <Recuadro nombre="Asiento">
-          <div onKeyDown={teclaCabecera} className="agp-cabecera">
-            <Fila columnas="150px 88px 230px 92px 106px minmax(0, 1fr)">
-              <Campo rotulo="Tipo de introducción"><CasillaPiel id="ag-tipo" readOnly tabIndex={-1} value="Asiento general" unidad="F8" title="F8 cambia a factura recibida o emitida" /></Campo>
-              <Campo rotulo="Periodo"><CasillaPiel id="ag-periodo" codigo readOnly tabIndex={-1} value={ejercicio?.code ?? ''} title={ejercicio ? `Ejercicio ${ejercicio.code}` : 'Sin ejercicio'} /></Campo>
-              <Campo rotulo="Serie">
-                <span className="agp-serie"><CasillaPiel id="ag-serie" codigo readOnly tabIndex={-1} value={String(serie)} title="La serie del asiento a mano: fija" />
-                  <CasillaPiel readOnly tabIndex={-1} aria-label="Nombre de la serie" value={nombreSerie} /></span>
-              </Campo>
-              <Campo rotulo="Documento"><CasillaPiel id="ag-documento" codigo readOnly tabIndex={-1} value={numero} /></Campo>
-              <Campo rotulo="Fecha">
-                <CasillaPiel id="ag-fecha" data-cab codigo readOnly={!escribe} viene={intentado && !/^\d{4}-\d{2}-\d{2}$/.test(cab.fecha) ? 'falta' : undefined}
-                  value={fechaTexto ?? fechaVista(cab.fecha)} onChange={(e) => setFechaTexto(e.target.value)}
-                  onBlur={() => { if (fechaTexto !== null) fecha(fechaTexto) }}
-                  onKeyDown={(e) => { if (e.key === 'Enter' && fechaTexto !== null) fecha(fechaTexto) }} />
-              </Campo>
-              <span />
-            </Fila>
-            <Fila columnas="minmax(240px, 1fr) 150px minmax(180px, 1fr) auto">
-              <Campo rotulo="Concepto del asiento">
-                <CasillaPiel id="ag-concepto" data-cab readOnly={!escribe} viene={intentado && !cab.concepto.trim() ? 'falta' : undefined} value={cab.concepto}
-                  onChange={(e) => {
-                    const v = e.target.value
-                    setEd((a) => (a.concepto === cab.concepto || !a.concepto.trim() ? { ...a, concepto: v } : a))
-                    setCab((c) => ({ ...c, concepto: v }))
-                  }} />
-              </Campo>
-              <Campo rotulo="Documento externo">
-                <CasillaPiel id="ag-doc-externo" data-cab codigo readOnly={!escribe} value={cab.documento} onChange={(e) => setCab((c) => ({ ...c, documento: e.target.value }))} />
-              </Campo>
-              <Campo rotulo="Observaciones">
-                <CasillaPiel id="ag-observaciones" data-cab readOnly={!escribe} placeholder={escribe ? 'opcional' : undefined} value={cab.notas} onChange={(e) => setCab((c) => ({ ...c, notas: e.target.value }))} />
-              </Campo>
-              <span className="agp-otros">
-                <BotonMas etiqueta="Otros datos: tercero y fecha del documento" abierto={otros} hacer={() => setOtros((x) => !x)} />
-                {otros && (
-                  <OtrosDatos alCerrar={() => { setOtros(false); enfocar('#ag-concepto') }}>
-                    <Casilla rotulo="Tercero" htmlFor="ag-tercero" gris={!escribe} className="kp-ancha">
-                      <CasillaLupa id="ag-tercero" etiqueta="Tercero" registros={base!.terceros} valor={cab.tercero} gris={!escribe}
-                        vista={(r) => r.descripcion} poner={(r) => setCab((c) => ({ ...c, tercero: r?.id ?? null }))} alIntro={() => enfocar('#ag-fecha-doc')} />
-                    </Casilla>
-                    <Casilla rotulo="Fecha del documento" htmlFor="ag-fecha-doc" gris={!escribe}>
-                      <FechaLibre id="ag-fecha-doc" iso={cab.fechaDocumento} hoy={hoy} gris={!escribe} poner={(f) => setCab((c) => ({ ...c, fechaDocumento: f }))}
-                        alIntro={() => { setOtros(false); enfocarEd('subcuenta') }} />
-                    </Casilla>
-                  </OtrosDatos>
-                )}
-              </span>
-            </Fila>
-          </div>
-        </Recuadro>
-
-        <section className="agp-apuntes" aria-label="Apuntes">
-          <header className="agp-apuntes-cabeza">
-            <h3>Apuntes</h3>
-            {escribe && <span className="agp-pista">Intro en la línea de abajo la añade · doble clic en un apunte para corregirlo · Supr lo quita</span>}
-          </header>
-          <div className="agp-rejilla">
-            <table className="agp-tabla" aria-label="Apuntes del asiento">
-              <colgroup>
-                <col style={{ width: 34 }} /><col style={{ width: 96 }} /><col /><col style={{ width: '28%' }} />
-                {ejes.map((x) => <col key={x.eje} style={{ width: 120 }} />)}
-                <col style={{ width: 110 }} /><col style={{ width: 110 }} />{escribe && <col style={{ width: 28 }} />}
-              </colgroup>
-              <thead>
-                <tr>
-                  <th scope="col">#</th><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Concepto</th>
-                  {ejes.map((x) => <th key={x.eje} scope="col">{x.nombre}</th>)}
-                  <th scope="col" data-numero="si">Debe</th><th scope="col" data-numero="si">Haber</th>{escribe && <th scope="col"><span className="cx-oculto">Quitar</span></th>}
-                </tr>
-              </thead>
-              <tbody onClick={(e) => {
-                const q = (e.target as HTMLElement).closest<HTMLElement>('[data-quitar]')
-                if (q) { quitarFila(Number(q.dataset.quitar)); setFilaPiel(null); return }
-                const i = filaDe(e.target); if (i !== null) setFilaPiel(i)
-              }}
-                onDoubleClick={(e) => { const i = filaDe(e.target); if (i !== null) elegirFila(i) }}
-                onKeyDown={(e) => {
-                  const i = filaDe(e.target)
-                  if (i === null || !(e.target as HTMLElement).matches('tr')) return
-                  if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); elegirFila(i) }
-                  else if (e.key === 'Delete' && escribe) { e.preventDefault(); quitarFila(i); setFilaPiel(null) }
-                  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                    e.preventDefault()
-                    const j = Math.max(0, Math.min(apuntes.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))
-                    setFilaPiel(j); (e.currentTarget.children[j] as HTMLElement | undefined)?.focus()
-                  }
-                }}>
-                {apuntes.map((a, i) => (
-                  <tr key={i} data-fila={i} data-cuenta={cuentaDeFila(a)?.code} aria-selected={filaPiel === i || en === i || undefined} data-corrigiendo={en === i ? 'si' : undefined}
-                    tabIndex={0} title={escribe ? 'Doble clic o Intro: corregirlo · Supr: quitarlo' : undefined}>
-                    <td className="agp-n">{i + 1}</td>
-                    <td data-mono="si">{a.codigo}</td>
-                    <td className="agp-corta" title={cuentaDeFila(a)?.oficial}>{cuentaDeFila(a)?.oficial ?? ''}</td>
-                    <td className="agp-corta" title={a.concepto}>{a.concepto}</td>
-                    {ejes.map((x) => <td key={x.eje} className="agp-corta">{nombreDe(registrosEje(x.eje), a[x.eje]) || <span className="agp-raya">—</span>}</td>)}
-                    <td data-mono="si" data-numero="si">{a.debe}</td>
-                    <td data-mono="si" data-numero="si">{a.haber}</td>
-                    {escribe && <td className="agp-td-quitar"><button type="button" className="agp-quitar" data-quitar={i} aria-label={`Quitar la línea ${i + 1}`} title="Quitar (Supr)" tabIndex={-1}><X size={13} aria-hidden="true" /></button></td>}
-                  </tr>
-                ))}
-                {apuntes.length === 0 && <tr><td className="agp-vacia" colSpan={6 + ejes.length + (escribe ? 1 : 0)}>{escribe ? 'Escribe el primer apunte en la línea de abajo: la cuenta (F4 la busca), el concepto y el importe.' : 'Sin apuntes.'}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-          {escribe && (
-            <div className="agp-linea" data-cuenta={ed1?.code} aria-label={en === null ? 'El apunte nuevo' : `Corrigiendo el apunte ${en + 1}`} role="group">
-              <div className="agp-linea-fila" style={{ gridTemplateColumns: columnasEd }}>
-                <label className="agp-rotulo" htmlFor="ag-ed-subcuenta">Cuenta</label><span className="agp-rotulo">Nombre</span>
-                <span className="agp-rotulo" data-numero="si">Saldo</span><label className="agp-rotulo" htmlFor="ag-ed-concepto">Concepto</label>
-                {ejes.map((x) => <label key={x.eje} className="agp-rotulo" htmlFor={`ag-ed-${x.eje}`}>{x.nombre}</label>)}
-                <label className="agp-rotulo" htmlFor="ag-ed-debe" data-numero="si">Debe</label><label className="agp-rotulo" htmlFor="ag-ed-haber" data-numero="si">Haber</label><span />
-                <span className="agp-caja agp-con-lupa">
-                  <CasillaLupa id="ag-ed-subcuenta" etiqueta="Cuenta" registros={registrosCuenta} valor={ed.cuentaId}
-                    resolver={(texto) => { const a = atajoDeSubcuenta(texto, digitos, plan); const c = a.codigo ? registrosCuenta.find((r) => r.codigo === a.codigo) ?? null : null; return { registro: c, abrir: !c } }}
-                    poner={(r) => cambiaEd({ cuentaId: r?.id ?? null, codigo: r?.codigo ?? '' })} alIntro={() => siguienteEd('subcuenta')}
-                    crear={crearCuenta}
-                    teclas={(e) => teclaEd('subcuenta', e)} />
-                </span>
-                <CasillaPiel id="ag-ed-nombre" readOnly tabIndex={-1} aria-label="Nombre de la cuenta" value={ed1?.oficial ?? ''} title={ed1?.oficial} />
-                <CasillaPiel id="ag-ed-saldo" numero readOnly tabIndex={-1} aria-label="Saldo a la fecha" value={saldo === null ? '' : cifra(saldo)} />
-                <CasillaPiel id="ag-ed-concepto" data-ed="concepto" value={ed.concepto} onChange={(e) => cambiaEd({ concepto: e.target.value })} onKeyDown={(e) => teclaEd('concepto', e)} />
-                {ejes.map((x) => (
-                  <span key={x.eje} className="agp-caja agp-con-lupa">
-                    <CasillaLupa id={`ag-ed-${x.eje}`} etiqueta={x.nombre} registros={registrosEje(x.eje)} valor={ed[x.eje]} vista={(r) => r.descripcion}
-                      poner={(r) => cambiaEd({ [x.eje]: r?.id ?? null })} alIntro={() => siguienteEd(x.eje)} teclas={(e) => teclaEd(x.eje, e)} />
-                  </span>
-                ))}
-                <span className="agp-caja" data-viene={propuesto === 'debe' ? 'propuesto' : undefined} title={propuesto === 'debe' ? 'Lo que falta para cuadrar: lo propone Sumied' : undefined}>
-                  <CasillaImporte id="ag-ed-debe" valor={ed.debe} poner={(v) => cambiaEd({ debe: v })} teclas={(e) => teclaEd('debe', e)} />
-                </span>
-                <span className="agp-caja" data-viene={propuesto === 'haber' ? 'propuesto' : undefined} title={propuesto === 'haber' ? 'Lo que falta para cuadrar: lo propone Sumied' : undefined}>
-                  <CasillaImporte id="ag-ed-haber" valor={ed.haber} poner={(v) => cambiaEd({ haber: v })} teclas={(e) => teclaEd('haber', e)} />
-                </span>
-                <Boton icono={<Plus />} tecla="↵" onClick={() => { subir() }} title={en === null ? 'Añadir el apunte (Intro)' : 'Cambiar el apunte (Intro)'}>{en === null ? 'Añadir' : 'Cambiar'}</Boton>
-              </div>
-            </div>
-          )}
-          <footer className="agp-pie" aria-label="Totales">
-            <span className="agp-frase" data-tono={frase?.tono}>{frase?.texto}</span>
-            <span className="agp-total">Total debe<b id="ag-total-debe">{cifra(t.debe)}</b></span>
-            <span className="agp-total">Total haber<b id="ag-total-haber">{cifra(t.haber)}</b></span>
-            <span className="agp-descuadre" data-tono={descuadre ? 'falta' : 'cuadra'}>Descuadre<b id="ag-descuadre">{cifra(t.descuadre)}</b></span>
-          </footer>
-        </section>
-      </div>
-    )
-
-    return (
-      <div className="ag agp" ref={ventana} onKeyDown={(e) => { if (e.key === 'Enter' && e.ctrlKey && !e.defaultPrevented && (escribe || modo === 'validar')) { e.preventDefault(); void guardarYSiguiente() } }}>
-        <Ventana id="ag" titulo="Introducción de asientos" etiqueta={<><Pencil size={12} aria-hidden="true" />Asiento manual</>} pestanas={[]}
-          alCerrar={() => pedirSalir(() => { limpiar(); navegar(rutaLibroDiario()) })}>
-          <BarraHerramientas etiqueta="Barra del asiento" derecha={<>
-            {puedeAdjuntar && <>
-              <Boton icono={<Paperclip />} disabled={adjuntando} onClick={() => ficheroPiel.current?.click()}>{documento ? 'Cambiar justificante' : 'Adjuntar justificante'}</Boton>
-              <input ref={ficheroPiel} type="file" hidden accept="application/pdf,image/jpeg,image/png" aria-label="Justificante"
-                onChange={(e) => { const f = e.target.files?.[0]; if (f) void adjuntar(f); e.target.value = '' }} />
-            </>}
-            {(escribe || modo === 'validar') && (
-              <EnLaBarra hueco="accion"><Boton tipo="primario" tecla="Ctrl ↵" disabled={ocupado} onClick={() => void guardarYSiguiente()}>
-                {modo === 'validar' ? 'Validar' : modo === 'cambiar' ? 'Guardar los cambios' : 'Contabilizar y nuevo'}
-              </Boton></EnLaBarra>
-            )}
-          </>}>
-            <BotonBarra icono={<Save />} etiqueta={modo === 'validar' ? 'Validar' : 'Guardar'} tecla="Intro" destacado disabled={!(escribe || modo === 'validar') || ocupado} onClick={() => void guardarYSiguiente()} />
-            <BotonBarra icono={<X />} etiqueta="Cancelar lo escrito" disabled={!(escribe && hayCambios)} onClick={() => { if (modo === 'nuevo') limpiar(); else setVuelta((v) => v + 1) }} />
-            <BotonBarra icono={<FilePlus2 />} etiqueta="Nuevo asiento" onClick={() => pedirSalir(() => { limpiar(); navegar(rutaNuevoAsiento()) })} />
-            <SeparadorBarra />
-            <BotonBarra icono={<ArrowLeft />} etiqueta="El asiento de antes" disabled={!lado.antes} onClick={() => ir(lado.antes)} />
-            <BotonBarra icono={<ArrowRight />} etiqueta="El asiento de después" disabled={!lado.despues} onClick={() => ir(lado.despues)} />
-            <SeparadorBarra />
-            <span className="agp-documento"><span>Documento</span><CasillaPiel codigo readOnly tabIndex={-1} aria-label="Documento" value={numero} /></span>
-            <BotonBarra icono={<FileText />} etiqueta={modo === 'nuevo' ? 'Asientos predefinidos: pone sus apuntes' : 'Asientos predefinidos: en un asiento nuevo'} texto="Predefinidos"
-              disabled={modo !== 'nuevo'} onClick={() => setEligiendo('predefinido')} />
-            <BotonBarra icono={<Copy />} etiqueta={modo === 'nuevo' ? 'Copiar de otro asiento: pone sus apuntes' : 'Copiar de otro asiento: en un asiento nuevo'} texto="Copiar"
-              disabled={modo !== 'nuevo'} onClick={() => setEligiendo('copiar')} />
-            <BotonBarra icono={<BookOpen />} etiqueta="Mayor de la cuenta de la línea" tecla={MAYOR_TECLA} texto="Mayor" data-cuenta={cuentaMayor} disabled={!cuentaMayor}
-              onClick={(e) => { const b = e.currentTarget; b.focus(); b.dispatchEvent(new KeyboardEvent('keydown', { key: MAYOR_TECLA, bubbles: true })) }} />
-            {/* 26/12 · «Anular», a la izquierda: lejos de la acción principal, que está arriba a la derecha. */}
-            {asiento?.estado === 'validado' && <><SeparadorBarra /><BotonBarra icono={<Ban />} etiqueta="Anular el asiento" texto="Anular" onClick={() => setAnulando(true)} /></>}
-          </BarraHerramientas>
-          {avisos && (
-            <div className="agp-avisos">
-              {estado && <span className="kp-aviso" data-tono={estado.tono} role="status" title={estado.texto}>{estado.texto}</span>}
-              {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto}>{aviso.texto}{aviso.id && <> <Link to={rutaAsiento(aviso.id)}>Verlo</Link></>}</span>}
-              {fallo && <span className="kp-aviso" data-tono="ambar" role="alert" title={fallo}>{fallo}</span>}
-            </div>
-          )}
-          {documento
-            ? <ConPdf persona={accountId && userId ? { cuenta: accountId, usuario: userId } : null} minimo={MINIMO_PANTALLA} ficha={cuerpo}
-              pdf={<DocumentoDerecha documento={documento} adjuntando={adjuntando} alAdjuntar={puedeAdjuntar ? (f) => void adjuntar(f) : undefined} acepta="application/pdf,image/jpeg,image/png" />} />
-            : cuerpo}
-          <BarraTeclas teclas={[['Intro', 'añade la línea'], ['F4', 'lupa'], ['F5', 'mayor'], ['F8', 'asiento ↔ factura'], ['Ctrl ↵', 'contabilizar']]}
-            derecha={`Periodo ${ejercicio?.code ?? '—'} · Serie ${serie} ${nombreSerie} · Documento ${numero}`} />
-        </Ventana>
-        {dialogoAnular}
-        {dialogoSalir}
-        {eligiendo && accountId && activa && (
-          <PredefinidosYCopiar que={eligiendo} accountId={accountId} companyId={activa.id} codigoDe={new Map((base?.cuentas ?? []).map((c) => [c.id, c.code]))}
-            alCerrar={() => { setEligiendo(null); enfocar('#ag-concepto') }} alPoner={poner} />
-        )}
-      </div>
-    )
-  }
-
   /** D4a · Lo elegido en «Predefinidos» o «Copiar», al asiento nuevo: sus apuntes y su concepto (si aún no tiene). */
   function poner(p: Puesto, que: string) {
     setApuntes(p.apuntes); setEd(apunteVacio(cab.concepto.trim() ? cab.concepto : p.concepto)); setEn(null); setPropuesto(null); setFilaPiel(null)
@@ -660,135 +420,233 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     enfocar('#ag-fecha')
   }
 
-  if (pielNueva) return pintarConPiel()
+  // La pantalla (la maqueta aprobada el 06/12): la barra con guardar, cancelar, nuevo, ← →, el documento, Predefinidos y
+  // Copiar (D4a: en uno nuevo, ponen sus apuntes) y Mayor (F5); el recuadro «Asiento»; los apuntes a todo el alto; la línea
+  // que se edita abajo (cuenta con lupa, nombre, saldo, concepto, la analítica encendida, debe, haber y «Añadir ↵»); los
+  // totales con el descuadre; y las teclas.
+  const ejes = ejesDelApunte(analitica)
+  const registrosEje = (e: 'local' | 'marca' | 'plataforma') => (e === 'local' ? base!.locales : e === 'marca' ? base!.marcas : base!.plataformas)
+  const frase = escribe ? frasePie(t.descuadre, apuntes.length) : null
+  const numero = asiento?.numero ? String(asiento.numero) : 'nuevo'
+  const serie = asiento?.serie ?? SERIE_ASIENTO_GENERAL
+  const nombreSerie = NOMBRE_SERIE[serie as keyof typeof NOMBRE_SERIE] ?? ''
+  const cuentaMayor = ed1?.code ?? (filaPiel !== null && apuntes[filaPiel] ? cuentaDeFila(apuntes[filaPiel])?.code : undefined)
+  const puedeAdjuntar = modo === 'nuevo' || (asiento?.origen === 'manual' && asiento.estado === 'validado')
+  const columnasEd = `minmax(96px, 118px) minmax(90px, 1.1fr) minmax(76px, 96px) minmax(110px, 1fr)${ejes.map(() => ' minmax(84px, 118px)').join('')} minmax(84px, 104px) minmax(84px, 104px) 96px`
+  const fecha = (x: string) => { const f = fechaEscrita(x, hoy); if (f) setCab((c) => ({ ...c, fecha: f })); setFechaTexto(null) }
+  const avisos = estado || aviso || fallo
+  const filaDe = (t: EventTarget): number | null => { const tr = (t as HTMLElement).closest<HTMLElement>('tr[data-fila]'); return tr ? Number(tr.dataset.fila) : null }
 
-  const izquierda = (
-    <div className="ag-pantalla">
-      <Barra
-        guardar={{ hacer: () => void guardarYSiguiente(), puede: (escribe || modo === 'validar') && !ocupado, titulo: modo === 'validar' ? 'Validar (Intro)' : 'Guardar (Intro)' }}
-        cancelar={{ hacer: () => { if (modo === 'nuevo') limpiar(); else setVuelta((v) => v + 1) }, puede: escribe && !!hayCambios, titulo: 'Cancelar lo escrito' }}
-        nuevo={{ hacer: () => pedirSalir(() => { limpiar(); navegar(rutaNuevoAsiento()) }), titulo: 'Nuevo asiento' }}
-        anterior={{ hacer: () => ir(lado.antes), puede: !!lado.antes, titulo: 'El asiento de antes' }}
-        siguiente={{ hacer: () => ir(lado.despues), puede: !!lado.despues, titulo: 'El asiento de después' }}
-        documento={{ hacer: () => enfocar('.kp-documento-barra button'), hay: !!documento, titulo: documento ? documento.titulo : 'Sin documento' }}
-        extra={asiento?.estado === 'validado' ? <button type="button" className="kp-barra-mas ag-anular" onClick={() => setAnulando(true)}>Anular</button> : undefined}
-        aviso={<>
-          {estado && <span className="kp-aviso" data-tono={estado.tono} role="status" title={estado.texto}>{estado.texto}</span>}
-          {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto}>{aviso.texto}{aviso.id && <> <Link to={rutaAsiento(aviso.id)}>Verlo</Link></>}</span>}
-          {fallo && <span className="kp-aviso" data-tono="ambar" role="alert" title={fallo}>{fallo}</span>}
-        </>}
-      />
-      <div className="ag-cuerpo">
-        <Bloque titulo="Datos asiento" className="ag-datos">
-          <div className="ag-fila-datos" onKeyDown={teclaCabecera}>
-            <Casilla rotulo="Tipo de introducción" htmlFor="ag-tipo" gris><input id="ag-tipo" readOnly value="Asiento general" title="F8 cambia a factura recibida o emitida" /></Casilla>
-            <Casilla rotulo="Periodo contable" htmlFor="ag-periodo" gris className="ag-periodo">
-              <input id="ag-periodo" readOnly value={ejercicio?.code ?? ''} /><input readOnly aria-label="Ejercicio" value={ejercicio ? `Ejercicio ${ejercicio.code}` : 'Sin ejercicio'} />
-            </Casilla>
-            <Casilla rotulo="Documento" htmlFor="ag-documento" gris><input id="ag-documento" readOnly value={asiento?.numero ? String(asiento.numero) : ''} title={`Serie ${asiento?.serie ?? SERIE_ASIENTO_GENERAL}`} /></Casilla>
-            <Casilla rotulo="Fecha" htmlFor="ag-fecha" gris={!escribe} ambar={intentado && !/^\d{4}-\d{2}-\d{2}$/.test(cab.fecha)}>
-              <input id="ag-fecha" data-cab readOnly={!escribe} value={fechaTexto ?? fechaVista(cab.fecha)}
-                onChange={(e) => setFechaTexto(e.target.value)}
-                onBlur={() => { if (fechaTexto !== null) { const f = fechaEscrita(fechaTexto, hoy); if (f) setCab((c) => ({ ...c, fecha: f })); setFechaTexto(null) } }}
-                onKeyDown={(e) => { if (e.key === 'Enter' && fechaTexto !== null) { const f = fechaEscrita(fechaTexto, hoy); if (f) setCab((c) => ({ ...c, fecha: f })); setFechaTexto(null) } }} />
-            </Casilla>
-          </div>
-          <div className="ag-fila-concepto" onKeyDown={teclaCabecera}>
-            <Casilla rotulo="Concepto asiento" htmlFor="ag-concepto" gris={!escribe} ambar={intentado && !cab.concepto.trim()}>
-              <input id="ag-concepto" data-cab readOnly={!escribe} value={cab.concepto}
+  const cuerpo = (
+    <div className="agp-cuerpo">
+      <Recuadro nombre="Asiento">
+        <div onKeyDown={teclaCabecera} className="agp-cabecera">
+          <Fila columnas="150px 88px 230px 92px 106px minmax(0, 1fr)">
+            <Campo rotulo="Tipo de introducción"><CasillaPiel id="ag-tipo" readOnly tabIndex={-1} value="Asiento general" unidad="F8" title="F8 cambia a factura recibida o emitida" /></Campo>
+            <Campo rotulo="Periodo"><CasillaPiel id="ag-periodo" codigo readOnly tabIndex={-1} value={ejercicio?.code ?? ''} title={ejercicio ? `Ejercicio ${ejercicio.code}` : 'Sin ejercicio'} /></Campo>
+            <Campo rotulo="Serie">
+              <span className="agp-serie"><CasillaPiel id="ag-serie" codigo readOnly tabIndex={-1} value={String(serie)} title="La serie del asiento a mano: fija" />
+                <CasillaPiel readOnly tabIndex={-1} aria-label="Nombre de la serie" value={nombreSerie} /></span>
+            </Campo>
+            <Campo rotulo="Documento"><CasillaPiel id="ag-documento" codigo readOnly tabIndex={-1} value={numero} /></Campo>
+            <Campo rotulo="Fecha">
+              <CasillaPiel id="ag-fecha" data-cab codigo readOnly={!escribe} viene={intentado && !/^\d{4}-\d{2}-\d{2}$/.test(cab.fecha) ? 'falta' : undefined}
+                value={fechaTexto ?? fechaVista(cab.fecha)} onChange={(e) => setFechaTexto(e.target.value)}
+                onBlur={() => { if (fechaTexto !== null) fecha(fechaTexto) }}
+                onKeyDown={(e) => { if (e.key === 'Enter' && fechaTexto !== null) fecha(fechaTexto) }} />
+            </Campo>
+            <span />
+          </Fila>
+          <Fila columnas="minmax(240px, 1fr) 150px minmax(180px, 1fr) auto">
+            <Campo rotulo="Concepto del asiento">
+              <CasillaPiel id="ag-concepto" data-cab readOnly={!escribe} viene={intentado && !cab.concepto.trim() ? 'falta' : undefined} value={cab.concepto}
                 onChange={(e) => {
                   const v = e.target.value
-                  // El concepto de la cabecera pasa a la línea que se edita si llevaba el de antes (o nada).
                   setEd((a) => (a.concepto === cab.concepto || !a.concepto.trim() ? { ...a, concepto: v } : a))
                   setCab((c) => ({ ...c, concepto: v }))
                 }} />
-            </Casilla>
-            <BotonMas etiqueta="Otros datos" abierto={otros} hacer={() => setOtros((x) => !x)} />
-            {otros && (
-              <OtrosDatos alCerrar={() => { setOtros(false); enfocar('#ag-concepto') }}>
-                <Casilla rotulo="Tercero" htmlFor="ag-tercero" gris={!escribe} className="kp-ancha">
-                  <CasillaLupa id="ag-tercero" etiqueta="Tercero" registros={base.terceros} valor={cab.tercero} gris={!escribe}
-                    vista={(r) => r.descripcion} poner={(r) => setCab((c) => ({ ...c, tercero: r?.id ?? null }))} alIntro={() => enfocar('#ag-doc-externo')} />
-                </Casilla>
-                <Casilla rotulo="Documento externo" htmlFor="ag-doc-externo" gris={!escribe}>
-                  <input id="ag-doc-externo" readOnly={!escribe} value={cab.documento} onChange={(e) => setCab((c) => ({ ...c, documento: e.target.value }))}
-                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); enfocar('#ag-fecha-doc') } }} />
-                </Casilla>
-                <Casilla rotulo="Fecha del documento" htmlFor="ag-fecha-doc" gris={!escribe}>
-                  <FechaLibre id="ag-fecha-doc" iso={cab.fechaDocumento} hoy={hoy} gris={!escribe} poner={(f) => setCab((c) => ({ ...c, fechaDocumento: f }))}
-                    alIntro={() => { setOtros(false); enfocarEd('subcuenta') }} />
-                </Casilla>
-              </OtrosDatos>
-            )}
+            </Campo>
+            <Campo rotulo="Documento externo">
+              <CasillaPiel id="ag-doc-externo" data-cab codigo readOnly={!escribe} value={cab.documento} onChange={(e) => setCab((c) => ({ ...c, documento: e.target.value }))} />
+            </Campo>
+            <Campo rotulo="Observaciones">
+              <CasillaPiel id="ag-observaciones" data-cab readOnly={!escribe} placeholder={escribe ? 'opcional' : undefined} value={cab.notas} onChange={(e) => setCab((c) => ({ ...c, notas: e.target.value }))} />
+            </Campo>
+            <span className="agp-otros">
+              <BotonMas etiqueta="Otros datos: tercero y fecha del documento" abierto={otros} hacer={() => setOtros((x) => !x)} />
+              {otros && (
+                <OtrosDatos alCerrar={() => { setOtros(false); enfocar('#ag-concepto') }}>
+                  <Casilla rotulo="Tercero" htmlFor="ag-tercero" gris={!escribe} className="kp-ancha">
+                    <CasillaLupa id="ag-tercero" etiqueta="Tercero" registros={base!.terceros} valor={cab.tercero} gris={!escribe}
+                      vista={(r) => r.descripcion} poner={(r) => setCab((c) => ({ ...c, tercero: r?.id ?? null }))} alIntro={() => enfocar('#ag-fecha-doc')} />
+                  </Casilla>
+                  <Casilla rotulo="Fecha del documento" htmlFor="ag-fecha-doc" gris={!escribe}>
+                    <FechaLibre id="ag-fecha-doc" iso={cab.fechaDocumento} hoy={hoy} gris={!escribe} poner={(f) => setCab((c) => ({ ...c, fechaDocumento: f }))}
+                      alIntro={() => { setOtros(false); enfocarEd('subcuenta') }} />
+                  </Casilla>
+                </OtrosDatos>
+              )}
+            </span>
+          </Fila>
+        </div>
+      </Recuadro>
+
+      <section className="agp-apuntes" aria-label="Apuntes">
+        <header className="agp-apuntes-cabeza">
+          <h3>Apuntes</h3>
+          {escribe && <span className="agp-pista">Intro en la línea de abajo la añade · doble clic en un apunte para corregirlo · Supr lo quita</span>}
+        </header>
+        <div className="agp-rejilla">
+          <table className="agp-tabla" aria-label="Apuntes del asiento">
+            <colgroup>
+              <col style={{ width: 34 }} /><col style={{ width: 96 }} /><col /><col style={{ width: ejes.length > 1 ? '20%' : '28%' }} />
+              {ejes.map((x) => <col key={x.eje} style={{ width: ejes.length > 1 ? 100 : 120 }} />)}
+              <col style={{ width: 110 }} /><col style={{ width: 110 }} />{escribe && <col style={{ width: 28 }} />}
+            </colgroup>
+            <thead>
+              <tr>
+                <th scope="col">#</th><th scope="col">Cuenta</th><th scope="col">Nombre</th><th scope="col">Concepto</th>
+                {ejes.map((x) => <th key={x.eje} scope="col">{x.nombre}</th>)}
+                <th scope="col" data-numero="si">Debe</th><th scope="col" data-numero="si">Haber</th>{escribe && <th scope="col"><span className="cx-oculto">Quitar</span></th>}
+              </tr>
+            </thead>
+            <tbody onClick={(e) => {
+              const q = (e.target as HTMLElement).closest<HTMLElement>('[data-quitar]')
+              if (q) { quitarFila(Number(q.dataset.quitar)); setFilaPiel(null); return }
+              const i = filaDe(e.target); if (i !== null) setFilaPiel(i)
+            }}
+              onDoubleClick={(e) => { const i = filaDe(e.target); if (i !== null) elegirFila(i) }}
+              onKeyDown={(e) => {
+                const i = filaDe(e.target)
+                if (i === null || !(e.target as HTMLElement).matches('tr')) return
+                if (e.key === 'Enter' && !e.ctrlKey) { e.preventDefault(); elegirFila(i) }
+                else if (e.key === 'Delete' && escribe) { e.preventDefault(); quitarFila(i); setFilaPiel(null) }
+                else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                  e.preventDefault()
+                  const j = Math.max(0, Math.min(apuntes.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))
+                  setFilaPiel(j); (e.currentTarget.children[j] as HTMLElement | undefined)?.focus()
+                }
+              }}>
+              {apuntes.map((a, i) => (
+                <tr key={i} data-fila={i} data-cuenta={cuentaDeFila(a)?.code} aria-selected={filaPiel === i || en === i || undefined} data-corrigiendo={en === i ? 'si' : undefined}
+                  tabIndex={0} title={escribe ? 'Doble clic o Intro: corregirlo · Supr: quitarlo' : undefined}>
+                  <td className="agp-n">{i + 1}</td>
+                  <td data-mono="si">{a.codigo}</td>
+                  <td className="agp-corta" title={cuentaDeFila(a)?.oficial}>{cuentaDeFila(a)?.oficial ?? ''}</td>
+                  <td className="agp-corta" title={a.concepto}>{a.concepto}</td>
+                  {ejes.map((x) => <td key={x.eje} className="agp-corta">{nombreDe(registrosEje(x.eje), a[x.eje]) || <span className="agp-raya">—</span>}</td>)}
+                  <td data-mono="si" data-numero="si">{a.debe}</td>
+                  <td data-mono="si" data-numero="si">{a.haber}</td>
+                  {escribe && <td className="agp-td-quitar"><button type="button" className="agp-quitar" data-quitar={i} aria-label={`Quitar la línea ${i + 1}`} title="Quitar (Supr)" tabIndex={-1}><X size={13} aria-hidden="true" /></button></td>}
+                </tr>
+              ))}
+              {apuntes.length === 0 && <tr><td className="agp-vacia" colSpan={6 + ejes.length + (escribe ? 1 : 0)}>{escribe ? 'Escribe el primer apunte en la línea de abajo: la cuenta (F4 la busca), el concepto y el importe.' : 'Sin apuntes.'}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+        {escribe && (
+          <div className="agp-linea" data-cuenta={ed1?.code} aria-label={en === null ? 'El apunte nuevo' : `Corrigiendo el apunte ${en + 1}`} role="group">
+            <div className="agp-linea-fila" style={{ gridTemplateColumns: columnasEd }}>
+              <label className="agp-rotulo" htmlFor="ag-ed-subcuenta">Cuenta</label><span className="agp-rotulo">Nombre</span>
+              <span className="agp-rotulo" data-numero="si">Saldo</span><label className="agp-rotulo" htmlFor="ag-ed-concepto">Concepto</label>
+              {ejes.map((x) => <label key={x.eje} className="agp-rotulo" htmlFor={`ag-ed-${x.eje}`}>{x.nombre}</label>)}
+              <label className="agp-rotulo" htmlFor="ag-ed-debe" data-numero="si">Debe</label><label className="agp-rotulo" htmlFor="ag-ed-haber" data-numero="si">Haber</label><span />
+              <span className="agp-caja agp-con-lupa">
+                <CasillaLupa id="ag-ed-subcuenta" etiqueta="Cuenta" registros={registrosCuenta} valor={ed.cuentaId}
+                  resolver={(texto) => { const a = atajoDeSubcuenta(texto, digitos, plan); const c = a.codigo ? registrosCuenta.find((r) => r.codigo === a.codigo) ?? null : null; return { registro: c, abrir: !c } }}
+                  poner={(r) => cambiaEd({ cuentaId: r?.id ?? null, codigo: r?.codigo ?? '' })} alIntro={() => siguienteEd('subcuenta')}
+                  crear={crearCuenta}
+                  teclas={(e) => teclaEd('subcuenta', e)} />
+              </span>
+              <CasillaPiel id="ag-ed-nombre" readOnly tabIndex={-1} aria-label="Nombre de la cuenta" value={ed1?.oficial ?? ''} title={ed1?.oficial} />
+              <CasillaPiel id="ag-ed-saldo" numero readOnly tabIndex={-1} aria-label="Saldo a la fecha" value={saldo === null ? '' : cifra(saldo)} />
+              <CasillaPiel id="ag-ed-concepto" data-ed="concepto" value={ed.concepto} onChange={(e) => cambiaEd({ concepto: e.target.value })} onKeyDown={(e) => teclaEd('concepto', e)} />
+              {ejes.map((x) => (
+                <span key={x.eje} className="agp-caja agp-con-lupa">
+                  <CasillaLupa id={`ag-ed-${x.eje}`} etiqueta={x.nombre} registros={registrosEje(x.eje)} valor={ed[x.eje]} vista={(r) => r.descripcion}
+                    poner={(r) => cambiaEd({ [x.eje]: r?.id ?? null })} alIntro={() => siguienteEd(x.eje)} teclas={(e) => teclaEd(x.eje, e)} />
+                </span>
+              ))}
+              <span className="agp-caja" data-viene={propuesto === 'debe' ? 'propuesto' : undefined} title={propuesto === 'debe' ? 'Lo que falta para cuadrar: lo propone Sumied' : undefined}>
+                <CasillaImporte id="ag-ed-debe" valor={ed.debe} poner={(v) => cambiaEd({ debe: v })} teclas={(e) => teclaEd('debe', e)} />
+              </span>
+              <span className="agp-caja" data-viene={propuesto === 'haber' ? 'propuesto' : undefined} title={propuesto === 'haber' ? 'Lo que falta para cuadrar: lo propone Sumied' : undefined}>
+                <CasillaImporte id="ag-ed-haber" valor={ed.haber} poner={(v) => cambiaEd({ haber: v })} teclas={(e) => teclaEd('haber', e)} />
+              </span>
+              <Boton icono={<Plus />} tecla="↵" onClick={() => { subir() }} title={en === null ? 'Añadir el apunte (Intro)' : 'Cambiar el apunte (Intro)'}>{en === null ? 'Añadir' : 'Cambiar'}</Boton>
+            </div>
           </div>
-        </Bloque>
-
-        <Bloque titulo="Apuntes" crece className="ag-apuntes">
-          <Lineas etiqueta="Apuntes" columnas={columnas} filas={apuntes} celda={celda} elegida={en} alElegir={escribe ? elegirFila : undefined}
-            otra={escribe ? () => { setEn(null); setEd(apunteVacio(cab.concepto)); setPropuesto(null); enfocarEd('subcuenta') } : undefined}
-            edicion={escribe ? (
-              <div className="ag-edicion" data-cuenta={ed1?.code}>
-                <Casilla rotulo="Subcuenta" htmlFor="ag-ed-subcuenta">
-                  <CasillaLupa id="ag-ed-subcuenta" etiqueta="Subcuenta" registros={registrosCuenta} valor={ed.cuentaId}
-                    resolver={(texto) => { const a = atajoDeSubcuenta(texto, digitos, plan); const c = a.codigo ? registrosCuenta.find((r) => r.codigo === a.codigo) ?? null : null; return { registro: c, abrir: !c } }}
-                    poner={(r) => cambiaEd({ cuentaId: r?.id ?? null, codigo: r?.codigo ?? '' })} alIntro={() => siguienteEd('subcuenta')}
-                    crear={crearCuenta}
-                    teclas={(e) => teclaEd('subcuenta', e)} />
-                </Casilla>
-                <Casilla rotulo="" htmlFor="ag-ed-nombre" gris><input id="ag-ed-nombre" readOnly tabIndex={-1} aria-label="Nombre de la subcuenta" value={ed1?.oficial ?? ''} /></Casilla>
-                <Casilla rotulo="Saldo a la fecha" htmlFor="ag-ed-saldo" gris><input id="ag-ed-saldo" className="kp-num" readOnly tabIndex={-1} value={saldo === null ? '' : cifra(saldo)} /></Casilla>
-                <Casilla rotulo="Concepto" htmlFor="ag-ed-concepto">
-                  <input id="ag-ed-concepto" data-ed="concepto" value={ed.concepto} onChange={(e) => cambiaEd({ concepto: e.target.value })} onKeyDown={(e) => teclaEd('concepto', e)} />
-                </Casilla>
-                <Casilla rotulo="Local" htmlFor="ag-ed-local">
-                  <CasillaLupa id="ag-ed-local" etiqueta="Local" registros={base.locales} valor={ed.local} vista={(r) => r.descripcion}
-                    poner={(r) => cambiaEd({ local: r?.id ?? null })} alIntro={() => siguienteEd('local')} teclas={(e) => teclaEd('local', e)} />
-                </Casilla>
-                <Casilla rotulo="Marca" htmlFor="ag-ed-marca">
-                  <CasillaLupa id="ag-ed-marca" etiqueta="Marca" registros={base.marcas} valor={ed.marca} vista={(r) => r.descripcion}
-                    poner={(r) => cambiaEd({ marca: r?.id ?? null })} alIntro={() => siguienteEd('marca')} teclas={(e) => teclaEd('marca', e)} />
-                </Casilla>
-                <Casilla rotulo="Plataforma" htmlFor="ag-ed-plataforma">
-                  <CasillaLupa id="ag-ed-plataforma" etiqueta="Plataforma" registros={base.plataformas} valor={ed.plataforma} vista={(r) => r.descripcion}
-                    poner={(r) => cambiaEd({ plataforma: r?.id ?? null })} alIntro={() => siguienteEd('plataforma')} teclas={(e) => teclaEd('plataforma', e)} />
-                </Casilla>
-                <Casilla rotulo="Debe" htmlFor="ag-ed-debe" ambar={propuesto === 'debe'}>
-                  <CasillaImporte id="ag-ed-debe" valor={ed.debe} poner={(v) => cambiaEd({ debe: v })} teclas={(e) => teclaEd('debe', e)} />
-                </Casilla>
-                <Casilla rotulo="Haber" htmlFor="ag-ed-haber" ambar={propuesto === 'haber'}>
-                  <CasillaImporte id="ag-ed-haber" valor={ed.haber} poner={(v) => cambiaEd({ haber: v })} teclas={(e) => teclaEd('haber', e)} />
-                </Casilla>
-              </div>
-            ) : undefined}
-            suma={(
-              <div className="ag-totales" aria-label="Totales">
-                <Casilla rotulo="Total debe" htmlFor="ag-total-debe" gris><input id="ag-total-debe" className="kp-num" readOnly value={cifra(t.debe)} /></Casilla>
-                <Casilla rotulo="Total haber" htmlFor="ag-total-haber" gris><input id="ag-total-haber" className="kp-num" readOnly value={cifra(t.haber)} /></Casilla>
-                <Casilla rotulo="Descuadre" htmlFor="ag-descuadre" gris ambar={descuadre}><input id="ag-descuadre" className="kp-num" readOnly value={cifra(t.descuadre)} data-ambar={descuadre ? 'si' : undefined} /></Casilla>
-              </div>
-            )} />
-        </Bloque>
-
-        <Bloque titulo="Observaciones" className="ag-observaciones">
-          <input aria-label="Observaciones" readOnly={!escribe} value={cab.notas} onChange={(e) => setCab((c) => ({ ...c, notas: e.target.value }))} />
-        </Bloque>
-      </div>
+        )}
+        <footer className="agp-pie" aria-label="Totales">
+          <span className="agp-frase" data-tono={frase?.tono}>{frase?.texto}</span>
+          <span className="agp-total">Total debe<b id="ag-total-debe">{cifra(t.debe)}</b></span>
+          <span className="agp-total">Total haber<b id="ag-total-haber">{cifra(t.haber)}</b></span>
+          <span className="agp-descuadre" data-tono={descuadre ? 'falta' : 'cuadra'}>Descuadre<b id="ag-descuadre">{cifra(t.descuadre)}</b></span>
+        </footer>
+      </section>
     </div>
   )
 
   return (
-    <div className="ag" ref={ventana}>
-      <Ventana id="ag" titulo="Asiento general" pestanas={['Apuntes']} alCerrar={() => pedirSalir(() => { limpiar(); navegar(rutaLibroDiario()) })}>
-        <ConDocumento minimo={MINIMO_PANTALLA} persona={accountId && userId ? { cuenta: accountId, usuario: userId } : null}
-          izquierda={izquierda}
-          derecha={<DocumentoDerecha documento={documento} adjuntando={adjuntando}
-            alAdjuntar={modo === 'nuevo' || (asiento?.origen === 'manual' && asiento.estado === 'validado') ? (f) => void adjuntar(f) : undefined}
-            acepta="application/pdf,image/jpeg,image/png" />} />
+    <div className="ag agp" ref={ventana} onKeyDown={(e) => { if (e.key === 'Enter' && e.ctrlKey && !e.defaultPrevented && (escribe || modo === 'validar')) { e.preventDefault(); void guardarYSiguiente() } }}>
+      <Ventana id="ag" titulo="Introducción de asientos" etiqueta={<><Pencil size={12} aria-hidden="true" />Asiento manual</>} pestanas={[]}
+        alCerrar={() => pedirSalir(() => { limpiar(); navegar(rutaLibroDiario()) })}>
+        <BarraHerramientas etiqueta="Barra del asiento" derecha={<>
+          {puedeAdjuntar && <>
+            <Boton icono={<Paperclip />} disabled={adjuntando} onClick={() => ficheroPiel.current?.click()}>{documento ? 'Cambiar justificante' : 'Adjuntar justificante'}</Boton>
+            <input ref={ficheroPiel} type="file" hidden accept="application/pdf,image/jpeg,image/png" aria-label="Justificante"
+              onChange={(e) => { const f = e.target.files?.[0]; if (f) void adjuntar(f); e.target.value = '' }} />
+          </>}
+          {(escribe || modo === 'validar') && (
+            <EnLaBarra hueco="accion"><Boton tipo="primario" tecla="Ctrl ↵" disabled={ocupado} onClick={() => void guardarYSiguiente()}>
+              {modo === 'validar' ? 'Validar' : modo === 'cambiar' ? 'Guardar los cambios' : 'Contabilizar y nuevo'}
+            </Boton></EnLaBarra>
+          )}
+        </>}>
+          <BotonBarra icono={<Save />} etiqueta={modo === 'validar' ? 'Validar' : 'Guardar'} tecla="Intro" destacado disabled={!(escribe || modo === 'validar') || ocupado} onClick={() => void guardarYSiguiente()} />
+          <BotonBarra icono={<X />} etiqueta="Cancelar lo escrito" disabled={!(escribe && hayCambios)} onClick={() => { if (modo === 'nuevo') limpiar(); else setVuelta((v) => v + 1) }} />
+          <BotonBarra icono={<FilePlus2 />} etiqueta="Nuevo asiento" onClick={() => pedirSalir(() => { limpiar(); navegar(rutaNuevoAsiento()) })} />
+          <SeparadorBarra />
+          <BotonBarra icono={<ArrowLeft />} etiqueta="El asiento de antes" disabled={!lado.antes} onClick={() => ir(lado.antes)} />
+          <BotonBarra icono={<ArrowRight />} etiqueta="El asiento de después" disabled={!lado.despues} onClick={() => ir(lado.despues)} />
+          <SeparadorBarra />
+          <span className="agp-documento"><span>Documento</span><CasillaPiel codigo readOnly tabIndex={-1} aria-label="Documento" value={numero} /></span>
+          <BotonBarra icono={<FileText />} etiqueta={modo === 'nuevo' ? 'Asientos predefinidos: pone sus apuntes' : 'Asientos predefinidos: en un asiento nuevo'} texto="Predefinidos"
+            disabled={modo !== 'nuevo'} onClick={() => setEligiendo('predefinido')} />
+          <BotonBarra icono={<Copy />} etiqueta={modo === 'nuevo' ? 'Copiar de otro asiento: pone sus apuntes' : 'Copiar de otro asiento: en un asiento nuevo'} texto="Copiar"
+            disabled={modo !== 'nuevo'} onClick={() => setEligiendo('copiar')} />
+          <BotonBarra icono={<BookOpen />} etiqueta="Mayor de la cuenta de la línea" tecla={MAYOR_TECLA} texto="Mayor" data-cuenta={cuentaMayor} disabled={!cuentaMayor}
+            onClick={(e) => { const b = e.currentTarget; b.focus(); b.dispatchEvent(new KeyboardEvent('keydown', { key: MAYOR_TECLA, bubbles: true })) }} />
+          {/* 26/12 · «Anular», a la izquierda: lejos de la acción principal, que está arriba a la derecha. */}
+          {sePuedeAnular && <><SeparadorBarra /><BotonBarra icono={<Ban />} etiqueta="Anular el asiento" texto="Anular" onClick={() => setAnulando(true)} /></>}
+          {facturaDe && <><SeparadorBarra /><Link className="agp-enlace" to={rutaFacturaVenta(facturaDe.id)} title="Se corrige desde la factura" data-prueba="ir-a-la-factura">Ir a la factura {facturaDe.numero ?? ''}</Link></>}
+          {alCompleta && <><SeparadorBarra /><BotonBarra icono={<Ellipsis />} etiqueta="La ficha completa: corregir, descartar, su contraasiento y su envío" texto="Ficha completa" onClick={() => pedirSalir(alCompleta)} /></>}
+        </BarraHerramientas>
+        {avisos && (
+          <div className="agp-avisos">
+            {estado && <span className="kp-aviso" data-tono={estado.tono} role="status" title={estado.texto}>{estado.texto}</span>}
+            {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto}>{aviso.texto}{aviso.id && <> <Link to={rutaAsiento(aviso.id)}>Verlo</Link></>}</span>}
+            {fallo && <span className="kp-aviso" data-tono="ambar" role="alert" title={fallo}>{fallo}</span>}
+          </div>
+        )}
+        {candado && asiento?.estado !== 'anulado' && <div className="agp-candado"><FranjaIvaPresentado texto={mensajePresentado(candado, modo === 'validar' ? 'factura' : 'corregir')} /></div>}
+        <FranjaErp10 linea={erp10.linea} companyId={activa?.id ?? null} entryId={asiento?.id ?? null} fecha={asiento?.cabecera.fecha ?? null} quien={userName ?? null} releer={erp10.releer} />
+        {documento
+          ? <ConPdf persona={accountId && userId ? { cuenta: accountId, usuario: userId } : null} minimo={MINIMO_PANTALLA} ficha={cuerpo}
+            pdf={<DocumentoDerecha documento={documento} adjuntando={adjuntando} alAdjuntar={puedeAdjuntar ? (f) => void adjuntar(f) : undefined} acepta="application/pdf,image/jpeg,image/png" />} />
+          : cuerpo}
+        <BarraTeclas teclas={[['Intro', 'añade la línea'], ['F4', 'lupa'], ['F5', 'mayor'], ['F8', 'asiento ↔ factura'], ['Ctrl ↵', 'contabilizar']]}
+          derecha={`Periodo ${ejercicio?.code ?? '—'} · Serie ${serie} ${nombreSerie} · Documento ${numero}`} />
       </Ventana>
       {dialogoAnular}
       {dialogoSalir}
+      {eligiendo && accountId && activa && (
+        <PredefinidosYCopiar que={eligiendo} accountId={accountId} companyId={activa.id} codigoDe={new Map((base?.cuentas ?? []).map((c) => [c.id, c.code]))}
+          alCerrar={() => { setEligiendo(null); enfocar('#ag-concepto') }} alPoner={poner} />
+      )}
     </div>
   )
+
 }
 
 /** Una fecha que se escribe como en ERP10 (12112026, 12/11, 12-11-26…) y se puede dejar vacía. */

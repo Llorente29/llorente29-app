@@ -30,7 +30,7 @@
 // elegida a fecha de hoy con lo que ha leído la pantalla y lo descarga (situacionDescarga.ts, cargado al pulsar). No se
 // envía a nadie. Arriba dice qué se ha descargado y con qué cifra, o por qué no (regla 8).
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarClock, AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, ReceiptText, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
@@ -40,7 +40,6 @@ import { FRASE_DE_CAMINO } from '../../../../../supabase/functions/_shared/cobro
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { diaYHora } from '@/lib/fechas'
 import { excelTabla } from '@/modules/conta/libros/exportar'
-import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { cobradoEnOtraEmpresa, cobradoPorOtraVia, darIncobrable, enviarAviso, leerExtrasDeCarta, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
 import { leerCaminoMotivo, leerFormasPago, leerPlazos, leerSemaforo, leerSemaforoEncendido, leerSinRecorrido, saltarSemaforo } from '@/modules/conta/services/cobrosService'
 import { SemaforoSuspension } from './SemaforoSuspension'
@@ -114,9 +113,6 @@ export default function RecibosCobrosPage() {
   const { activa, empresas } = useEmpresas()
   const empresa = activa?.id ?? null
   const navigate = useNavigate()
-  const ventana = useVentanaDeTrabajo()
-  const conTituloPropio = ventana?.conTituloPropio
-  useLayoutEffect(() => conTituloPropio?.(), [conTituloPropio])
 
   const hoy = hoyEnMadrid()
   // PROM1 · La dirección abre un cliente o un recibo concreto (el CRM enlaza directo): ?cliente=<id>, ?recibo=<id> y, si no es de este mes, &mes=AAAA-MM.
@@ -472,11 +468,10 @@ export default function RecibosCobrosPage() {
   const explicado = `${rep.delMes}${rep.teDeben ? ` ${rep.teDeben}` : ''} «Cobrado y facturado» es lo que ha entrado con estos recibos: suma atrasos y recargos y no cuenta lo pagado por otra vía.`
   return (
     <section className="e9" data-llena="si" aria-label="Recibos y cobros" onKeyDown={teclas} tabIndex={-1} data-pantalla="recibos-y-cobros" data-cargada={datos ? 'si' : 'no'}>
-      <header className="wt" onPointerDown={ventana?.arrastrar}>
+      <header className="wt">
         <span className="ico" aria-hidden="true">S</span>
         <h1>{solo ? 'Recibos y cobros · Impagados' : 'Recibos y cobros'}</h1>
         <span className="chip">{mesEnPalabras(mes)}</span>
-        <span className="wbtns">{ventana?.botones}</span>
       </header>
 
       <div className="tb" role="toolbar" aria-label="La barra">

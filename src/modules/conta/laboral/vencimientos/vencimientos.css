@@ -1,47 +1,24 @@
 /* src/modules/conta/laboral/vencimientos/vencimientos.css
  *
- * Lo propio de Vencimientos (la línea de 60 días, las columnas y la tarjeta de cada fecha), sobre las piezas comunes.
+ * Lo propio de «Contratos que vencen» sobre las piezas de Sumied (encabezado, pestañas, filtros, tabla, panel): las dos líneas de una
+ * celda, los grupos, el panel de una fila y lo que se imprime. Todo con los tokens `--s-*`.
  */
-.cx .lab-venc-cabeza { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; justify-content: space-between; }
-.cx .lab-venc-filtros { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
-.cx .lab-venc-filtros label { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; font-weight: 600; min-width: 170px; }
-.cx .lab-venc-nota { margin: 0; color: var(--lab-gris); font-size: 14px; }
-
-.cx .lab-venc-linea { overflow-x: auto; }
-.cx .lab-venc-linea > div { position: relative; height: 128px; min-width: 640px; margin: 0 22px; }
-.cx .lab-venc-eje { position: absolute; left: 0; right: 0; top: 62px; height: 6px; border-radius: 9px; background: #E1EAE5; }
-.cx .lab-venc-punto { position: absolute; margin-left: -20px; display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; top: 4px; }
-.cx .lab-venc-punto[data-abajo] { top: 66px; flex-direction: column-reverse; }
-.cx .lab-venc-punto .lab-av { width: 38px; height: 38px; font-size: 13px; border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(11, 61, 46, .2); }
-.cx .lab-venc-punto em { font-style: normal; font-size: 12px; font-weight: 650; white-space: nowrap; }
-.cx .lab-venc-hoy { position: absolute; left: 0; top: 57px; width: 16px; height: 16px; margin-left: -8px; border-radius: 50%; background: var(--lab-marca); border: 3px solid var(--lab-sol); }
-
-.cx .lab-venc-columnas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; }
-.cx .lab-venc-columnas > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.cx .lab-venc-columnas h2 { margin: 0; font-size: 19px; display: flex; align-items: baseline; gap: 9px; color: var(--lab-tinta); }
-.cx .lab-venc-columnas h2 small { font-weight: 500; font-size: 14px; color: var(--lab-gris); }
-.cx .lab-venc { background: #fff; border-radius: 20px; padding: 16px; box-shadow: 0 1px 2px rgba(11, 61, 46, .06), 0 8px 24px rgba(11, 61, 46, .06); display: flex; flex-direction: column; gap: 12px; }
-.cx .lab-venc[data-vencido] { box-shadow: inset 0 0 0 2px #C0392B; }
-.cx .lab-venc[data-visto] { background: #EDF1EF; box-shadow: none; }
-.cx .lab-venc-arriba { display: flex; gap: 13px; }
-.cx .lab-venc-fecha { flex: none; width: 60px; border-radius: 15px; background: var(--lab-sol-suave); color: #5C3D00; text-align: center; padding: 7px 0 8px; line-height: 1.05; }
-.cx .lab-venc[data-vencido] .lab-venc-fecha { background: #9C1C12; color: #fff; }
-.cx .lab-venc-fecha b { display: block; font-size: 25px; letter-spacing: -.03em; }
-.cx .lab-venc-fecha span { font-size: 12.5px; font-weight: 600; }
-.cx .lab-venc-arriba strong { display: block; font-size: 16px; line-height: 1.25; }
-.cx .lab-venc small { color: var(--lab-gris); font-size: 13.5px; }
-.cx .lab-venc-quien { display: flex; align-items: center; gap: 10px; line-height: 1.3; font-size: 14.5px; }
-.cx .lab-venc-quien > span:last-child { min-width: 0; }
-.cx .lab-venc-quien small { display: block; }
-.cx .lab-venc p { margin: 0; font-size: 14.5px; }
-.cx .lab-venc-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cx .lab-venc { min-width: 0; }
+.cx .lab-venc p { margin: 0; }
+.cx .lab-venc-gris { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-venc-lista { margin: 0; padding-left: var(--s-5); }
+.cx .lab-venc-fechaf { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--s-t-s); color: var(--s-apoyo); }
+.cx .lab-venc-fechaf .s-control { width: auto; }
+.cx .lab-venc-grupo { display: flex; flex-direction: column; gap: var(--s-2); min-width: 0; }
+.cx .lab-venc-grupo h2 { margin: 0; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+.cx .lab-venc-grupo h2 small { font-weight: var(--s-peso-normal); color: var(--s-apoyo); }
+.cx .lab-venc-dos { display: flex; flex-direction: column; gap: 2px; }
+.cx .lab-venc-dos small { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-venc-dos [data-vencido] { color: var(--s-falta); }
+.cx .lab-venc-datos { display: grid; gap: var(--s-3); margin: 0 0 var(--s-3); }
+.cx .lab-venc-datos dt { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.cx .lab-venc-datos dd { margin: 0; }
 .cx .lab-venc-impreso { display: none; }
-
-@container (max-width: 1240px) { .cx .lab-venc-columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@container (max-width: 760px) {
-  .cx .lab-venc-columnas { grid-template-columns: minmax(0, 1fr); }
-  .cx .lab-venc-filtros label { min-width: 100%; }
-}
 
 /* Imprimir (o guardar como PDF): solo la tabla de lo filtrado. */
 @media print {

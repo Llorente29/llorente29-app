@@ -57,83 +57,15 @@
 .cxm-cifra { font-family: var(--cxm-letra-cifras); font-variant-numeric: tabular-nums; }
 .cxm .cxm-apoyo { color: var(--cxm-apoyo); font-weight: 400; }
 
-/* ── El cuerpo ────────────────────────────────────────────────────────── */
-.cxm-cuerpo { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-
 /* ── 2 · Barra de arriba: una sola fila, 48 px ─────────────────────────── */
 .cxm-arriba {
   position: sticky; top: 0; z-index: 30; height: 48px; flex-shrink: 0;
   display: flex; align-items: center; gap: 12px; padding: 0 16px;
   background: var(--cxm-superficie); border-bottom: 1px solid var(--cxm-borde); font-family: var(--cxm-letra);
 }
-.cxm-arriba-izquierda {
-  display: flex; align-items: center; gap: 6px; flex-shrink: 0; height: 100%;
-  padding-right: 12px; border-right: 1px solid var(--cxm-borde);
-}
-.cxm-arriba-centro { flex: 1; min-width: 0; height: 100%; }
-.cxm-arriba-derecha { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.cxm-periodo { display: flex; align-items: center; gap: 6px; }
-.cxm-periodo:empty { display: none; }
-
-.cxm .cxm-empresa {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; max-width: 300px;
-  border: none; border-radius: var(--cxm-radio-boton); background: none; cursor: pointer; text-decoration: none;
-  color: var(--cxm-texto); font-size: 13px;
-}
-.cxm .cxm-empresa:hover { background: var(--cxm-suave); }
-.cxm-empresa-nombre { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cxm-flecha { color: var(--cxm-apoyo); font-size: 11px; }
-
-.cxm-desplegable { position: relative; height: 100%; display: flex; align-items: center; }
-.cxm-menu {
-  position: absolute; top: calc(100% + 4px); left: 0; z-index: 45; min-width: 240px; max-height: 60vh; overflow-y: auto;
-  background: var(--cxm-superficie); border: 1px solid var(--cxm-borde); border-radius: var(--cxm-radio-bloque);
-  box-shadow: var(--cxm-sombra); padding: 6px; display: flex; flex-direction: column; gap: 2px;
-}
-.cxm-menu-derecha { left: auto; right: 0; }
 .cxm-menu-titulo { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--cxm-apoyo); padding: 4px 10px 6px; }
 .cxm-menu-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.cxm .cxm-menu-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%;
-  padding: 7px 10px; border: none; border-radius: var(--cxm-radio-boton); background: none; cursor: pointer;
-  font: inherit; font-size: 13px; color: var(--cxm-texto); text-align: left; text-decoration: none; white-space: nowrap;
-}
-.cxm .cxm-menu-item:hover { background: var(--cxm-suave); }
-.cxm .cxm-menu-item[aria-current='true'], .cxm .cxm-menu-item[aria-current='page'] { background: var(--cxm-propuesto); color: var(--cxm-azul); font-weight: 600; }
-.cxm .cxm-menu-item-enlace { color: var(--cxm-azul); }
-
-/* Las pestañas del módulo: 14 px; la activa en azul, negrita y subrayada (2 px). */
-.cxm-pestanas-caja { position: relative; height: 100%; }
-.cxm-pestanas-medida { position: absolute; visibility: hidden; pointer-events: none; display: flex; gap: 4px; white-space: nowrap; height: 0; overflow: hidden; }
-.cxm-pestanas { display: flex; align-items: stretch; gap: 4px; height: 100%; }
-.cxm .cxm-pestana {
-  display: inline-flex; align-items: center; padding: 0 10px; white-space: nowrap;
-  font: inherit; font-size: 14px; color: var(--cxm-apoyo); text-decoration: none;
-  background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer;
-}
-.cxm .cxm-pestana:hover { color: var(--cxm-texto); }
-.cxm .cxm-pestana[aria-current='page'], .cxm .cxm-pestana-activa { color: var(--cxm-azul); font-weight: 600; border-bottom-color: var(--cxm-azul); }
-
-.cxm .cxm-buscar {
-  display: inline-flex; align-items: center; gap: 8px; height: 32px; min-width: 220px; padding: 0 6px 0 10px;
-  border: 1px solid var(--cxm-borde-campo); border-radius: var(--cxm-radio-campo); background: var(--cxm-suave);
-  color: var(--cxm-apoyo); font: inherit; font-size: 13px; cursor: pointer; text-align: left;
-}
-.cxm .cxm-buscar:hover { border-color: var(--cxm-apoyo); }
-.cxm-buscar .cxm-tecla { margin-left: auto; }
 .cxm-lupa { font-size: 15px; line-height: 1; }
-
-.cxm-densidad { display: inline-flex; border: 1px solid var(--cxm-borde-campo); border-radius: var(--cxm-radio-boton); overflow: hidden; }
-.cxm .cxm-densidad button {
-  height: 30px; padding: 0 10px; border: none; background: var(--cxm-superficie); color: var(--cxm-apoyo);
-  font: inherit; font-size: 12px; cursor: pointer;
-}
-.cxm .cxm-densidad button + button { border-left: 1px solid var(--cxm-borde-campo); }
-.cxm .cxm-densidad button[aria-pressed='true'] { background: var(--cxm-propuesto); color: var(--cxm-azul); font-weight: 600; }
-
-.cxm .cxm-usuario { font-size: 13px; color: var(--cxm-texto); white-space: nowrap; }
-.cxm .cxm-usuario-boton { height: 32px; padding: 0 8px; border: none; border-radius: var(--cxm-radio-boton); background: none; font: inherit; font-size: 13px; cursor: pointer; }
-.cxm .cxm-usuario-boton:hover { background: var(--cxm-suave); }
 
 /* Las teclas dibujadas: mono 11 px, borde y la línea de abajo más gruesa. */
 .cxm-tecla, .cxm kbd.cxm-tecla {
@@ -212,22 +144,8 @@
 /* ── Móvil: los módulos abajo, la barra de arriba compacta ────────────── */
 .cx.cxm.cxm-es-movil { flex-direction: column; }
 .cxm-es-movil .cxm-arriba { padding: 0 12px; gap: 8px; }
-.cxm-es-movil .cxm-arriba-izquierda { flex: 1; min-width: 0; border-right: none; padding-right: 0; }
-.cxm-es-movil .cxm-arriba-centro { display: none; }
-.cxm.cxm-es-movil .cxm-empresa { max-width: 100%; flex: 0 1 auto; min-width: 0; }
 /* M01 (Julio, 16/10): en el móvil, la empresa y el ejercicio encogen (la empresa
    con «…») y la lupa nunca tapa el selector: cada cosa en su sitio de la fila. */
-.cxm-es-movil .cxm-arriba-izquierda { overflow: hidden; }
-.cxm-es-movil .cxm-periodo { flex: 0 1 auto; min-width: 0; }
-.cxm-es-movil .cxm-periodo > * { display: flex; min-width: 0; max-width: 100%; }
-.cxm.cxm-es-movil .cxm-periodo .cxm-select { max-width: 132px; min-width: 0; height: 36px; }
-.cxm-es-movil .cxm-arriba-derecha { flex-shrink: 0; }
-.cxm.cxm-es-movil .cxm-buscar { min-width: 0; width: 40px; height: 40px; justify-content: center; padding: 0; }
-.cxm-pestanas-movil {
-  height: 40px; overflow-x: auto; padding: 0 8px; background: var(--cxm-superficie); border-bottom: 1px solid var(--cxm-borde);
-  scrollbar-width: none;
-}
-.cxm-menu-movil { position: fixed; top: 52px; left: 12px; right: 12px; min-width: 0; }
 .cxm.cxm-es-movil .cx-principal { padding: 12px 16px calc(88px + env(safe-area-inset-bottom, 0px)); }
 .cxm-es-movil .cxm-acciones { padding: 8px 16px; }
 
@@ -243,11 +161,7 @@
   background: none; color: var(--cxm-apoyo); font: inherit; font-size: 13px; white-space: nowrap; text-decoration: none; cursor: pointer;
 }
 .cxm .cxm-sub:hover { color: var(--cxm-texto); background: var(--cxm-suave); }
-.cxm .cxm-sub[aria-current='page'], .cxm .cxm-sub-activa { color: var(--cxm-azul); font-weight: 600; background: var(--cxm-propuesto); }
-.cxm .cxm-sub-gris { opacity: 0.6; }
-.cxm-sub-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--cxm-ambar); display: inline-block; flex-shrink: 0; }
-.cxm .cxm-sub-numero { color: inherit; }
-.cxm .cxm-sub-numero .cxm-cifra { font-size: 12px; }
+.cxm .cxm-sub[aria-current='page'] { color: var(--cxm-azul); font-weight: 600; background: var(--cxm-propuesto); }
 
 /* M01 · La barra de acciones en el móvil: el principal y «⋯» con el resto. */
 .cxm-acciones-mas { position: relative; margin-left: auto; }

@@ -28,7 +28,7 @@ async function preparar(page: Page, grupos: ReturnType<typeof grupoInventado>[])
   })
   await page.route('**/rest/v1/rpc/conta_grupo_saldos', (r) => json(r, SALDOS[pedido(r).p_company]))
   await page.route('**/rest/v1/rpc/conta_grupo_iva', (r) => json(r, IVA[pedido(r).p_company]))
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   return estado
 }
 async function foto(page: Page, nombre: string) {

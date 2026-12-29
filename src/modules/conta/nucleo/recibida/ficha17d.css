@@ -86,9 +86,7 @@
 .kr .kp-ventana-aspa { width: 28px; height: 16px; background: #b42318; color: #fff; border-radius: 2px; font-size: 11px; line-height: 16px; }
 .kr .kp-ventana-pestanas { border-top: 0; padding: 0 0 3px 3px; background: #fff; }
 .kr .kp-ventana-pestanas button { height: 24px; padding: 0 8px; background: var(--kr-azul); color: #fff; font-size: 12px; }
-.kr .kr-dos { flex: 1; min-height: 0; display: flex; }
 .kr .kr-ficha-col { flex: 0 0 calc(var(--kr-ficha) + 3px); width: calc(var(--kr-ficha) + 3px); box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; border-right: 3px solid var(--kr-borde); }
-.kr .kr-dos > .kf-panel { flex: 1; min-width: 0; }
 
 /* La barra de la ficha (40 px): guardar, cancelar, nueva · anterior, siguiente · «Documento» y «Ficha proveedor». */
 .kr .kp-barra { box-sizing: border-box; height: 40px; margin: 0; padding: 0 0 0 5px; gap: 0; border-bottom: 2px solid var(--kr-borde); background: #fff; }
@@ -101,7 +99,6 @@
 .kr .kp-barra-texto { color: var(--kr-tinta); font-size: 11px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; }
 .kr .kp-barra-texto[data-boton='documento'] { margin-left: 112px; }
 .kr .kp-barra-texto[aria-disabled='true'] { opacity: .5; }
-.kr .kr-barra-doc { margin-left: 112px; }
 .kr .kr-barra-prov { margin-left: 20px; }
 .kr .kp-barra-texto svg { color: var(--kr-azul); }
 .kr .kp-barra-aviso .kf-cola { color: #5b6670; white-space: nowrap; font-size: 11px; flex-shrink: 0; }
@@ -205,27 +202,6 @@
 .kr .kr-dudas .kf-duda > div { display: flex; flex-direction: row-reverse; gap: 6px; flex-shrink: 0; }
 .kr .kr-dudas .kf-aviso { margin: 0; padding: 2px 8px; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kr-abajo > .kr-hd { position: relative; left: 4px; top: 0; width: 827px; flex-shrink: 0; margin-bottom: 2px; }
-.kr .kr-visual-marco { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid #993333; border-radius: 0; background: #fff; width: 832px; padding: 0; margin: 0; box-sizing: border-box; }
-.kr-visual-cabeza { flex-shrink: 0; display: flex; align-items: center; gap: 10px; height: 21px; margin-top: 7px; padding: 0 4px; background: var(--kr-azul-claro); white-space: nowrap; font-size: 11px; }
-.kr-visual-cabeza > .kr-visual-fecha { margin: 0 auto; position: relative; left: 40px; }
-.kr-visual-ed { color: var(--kr-azul); cursor: default; }
-.kr-visual-cuerpo { flex: 1; min-height: 0; overflow-y: auto; }
-.kr-visual-nota { padding: 1px 8px; color: #6b4300; }
-.kr-visual-asiento + .kr-visual-asiento { border-top: 1px solid #f0c0c0; }
-.kr-visual-asiento > .kr-visual-cabeza { margin-top: 0; }
-.kr-visual-cols { display: flex; font-size: 11px; }
-.kr-visual-cols > div { flex: 1; min-width: 0; }
-.kr-visual-cols > div:first-child { border-right: 1px solid #993333; }
-.kr-al { padding: 3px 4px 1px 10px; white-space: nowrap; display: flex; gap: 16px; overflow: hidden; }
-.kr-al > b { font-weight: 400; min-width: 96px; text-align: right; flex-shrink: 0; }
-.kr-al > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.kr-ar { padding: 3px 4px 1px 6px; display: flex; gap: 8px; white-space: nowrap; }
-.kr-ar > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.kr-ar > span:last-child { margin-left: auto; flex-shrink: 0; }
-@media (max-width: 1400px) {
-  .kr-visual-cabeza { height: 18px; margin-top: 3px; }
-  .kr-al, .kr-ar { padding-top: 1px; padding-bottom: 0; line-height: 15px; }
-}
 
 /* Las casillas, como ERP10: blancas, borde fino (gris arriba e izquierda, claro abajo y derecha), Tahoma 12 px; las que no
    se escriben, con el texto en gris; la de la duda, en ámbar. */
@@ -241,14 +217,10 @@
 .kf-ficha.kr .kp-ventana .kr-c[data-ambar='si'] input:not([type='checkbox']), .kf-ficha.kr .kp-ventana .kr-c input[data-ambar='si'], .kf-ficha.kr .kp-ventana .kr-c input[data-duda='si'],
 .kf-ficha.kr .kp-ventana .kr-c[data-ambar='si'] textarea, .kf-ficha.kr .kp-ventana .kr-c textarea[data-duda='si'] { background: #fde7b0; border-color: #d99a00; color: #000; }
 .kf-ficha.kr .kr-pantalla .kr-dudas { max-width: none; }
-.kf-ficha.kr .kr-visual-marco .kp-visual-cuenta { font-style: normal; color: inherit; }
-.kf-ficha.kr .kr-ar .kp-visual-cuenta { color: #000; }
-.kf-ficha.kr .kr-visual-marco .kp-visual-cuenta.kr-falta { background: #fde7b0; color: #7a4b00; font-weight: 600; padding: 0 3px; border-radius: 2px; }
 .kr-nuevo-proveedor { position: absolute; top: calc(var(--kr-r2) - 15px); left: 70px; height: 14px; padding: 0 4px; border: 0; background: none; color: var(--kr-azul); font-size: 11px; cursor: pointer; }
 .kr-alta { flex-shrink: 1; min-height: 0; overflow: auto; margin-bottom: 4px; }
 
 /* ── El documento (17d): la barra de iconos de ERP10 y el visor con su marco ── */
-.kr .kr-dos > .kf-panel { display: flex; flex-direction: column; background: #a0a0a0; border: 0; border-radius: 0; padding: 0; }
 .kr .kf-panel-erp10 { position: relative; flex-shrink: 0; height: 40px; background: #fff; border-bottom: 2px solid var(--kr-borde); }
 .kr .kf-panel-erp10 > button { position: absolute; top: 7px; height: 24px; padding: 0; border: 0; background: none; color: var(--kr-azul); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .kr .kf-panel-erp10 > button:disabled { color: #b7c0ca; cursor: default; }
@@ -260,19 +232,11 @@
 .kr .kf-panel-erp10 > button:nth-of-type(6) { left: 197px; width: 21px; }
 .kr .kf-panel-erp10 > button:nth-of-type(7) { left: 261px; width: 23px; }
 .kr .kf-panel-erp10-hueco { display: none; }
-.kr .kr-dos > .kf-panel .kf-panel-cuerpo { flex: 1; min-height: 0; margin: 3px 0 0 8px; border: 3px solid var(--kr-azul); border-bottom: 0; background: #fff; overflow: auto; }
 .kr .kf-panel-volver { margin: 0; padding: 3px 8px; background: #fff; font-size: 12px; }
 
 /* K13r · A 800 de alto o menos (1366 × 768), la nota de por qué no hay asiento («Falta la cuenta de gasto») no baja las
  * líneas: va en la cabecera del recuadro, a la derecha, antes del ✎ (Julio: al menos 4 líneas del asiento a 1366 × 768,
  * también con una duda). */
-@media (max-height: 800px) {
-  .kr .kr-visual-marco { position: relative; }
-  .kr .kr-visual-cuerpo > .kr-visual-nota:first-child {
-    position: absolute; top: 3px; right: 26px; max-width: 300px; height: 18px; padding: 0; line-height: 18px; font-size: 11px;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-}
 
 /* E2 · Lo que falta, entero, debajo de la barra (no cortado); la casilla, en ámbar (data-falta). */
 .kr .kr-falta-linea { margin: 2px 8px 4px; padding: 3px 8px; font-size: 12px; line-height: 1.35; white-space: normal;
@@ -300,6 +264,3 @@
 .kr-borrado-uno { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 12px; border-bottom: 1px solid #c9d3dc; }
 .kr-borrado-uno label { display: flex; flex-direction: column; gap: 2px; max-width: 420px; }
 .kr-borrado-uno input { height: 22px; font-size: 12px; }
-
-/* E3 · La línea del asiento del cobro (X23) en la expedida: en su sitio, encima de la visualización, y en varias líneas si no cabe. */
-.kr .kr-nota-cobro { margin: 2px 0 4px; white-space: normal; overflow-wrap: anywhere; max-width: 100%; }

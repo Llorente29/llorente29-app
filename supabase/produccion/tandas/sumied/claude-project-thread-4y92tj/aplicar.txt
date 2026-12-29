@@ -1,0 +1,6 @@
+# LAB3k · Laboral · las nóminas de una empresa con su propia cuenta, solo con permiso del cliente. Rama claude/project-thread-4y92tj (28/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Las anteriores de esta rama ya están en producción.
+#
+#   2000  Una función del servidor que se cambia sin tocar su firma. No toca ninguna fila.
+supabase/migrations/20261228T2000_4y92tj_nominas_cegid_permiso.sql
+cuenta: scripts/conta/produccion/cuentas/lab3g-nominas-cegid.sql

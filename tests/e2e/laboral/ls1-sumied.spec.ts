@@ -11,7 +11,7 @@
 //      la entrada dentro de «Para revisar»; y saca el informe para la
 //      Inspección (PDF).
 //   2. Cada pantalla de Laboral abre sin errores, sin «Folvy» y sin «local»
-//      (en Sumied es «centro»); las que aún no existen dicen «En preparación».
+//      (en Sumied es «centro»); las que aún no existen dicen «Todavía no».
 //
 // El interruptor `conta_laboral` de la empresa del carril lo enciende la
 // plataforma del carril (feature_flags solo lo escribe la plataforma). Todo lo
@@ -141,7 +141,7 @@ test('de cero: un centro, una persona (con el portal apagado), corregir en «Par
   await page.locator('[data-prueba="equipo-alta"]').click()
   await expect(page.locator('[data-prueba="laboral-alta"]')).toBeVisible({ timeout: 30_000 })
   await page.locator('[data-prueba="alta-nif"]').fill(dniAlAzar())
-  await page.locator('[data-prueba="alta-nombre"]').fill(nombre)
+  await page.locator('[data-prueba="alta-nombrePila"]').fill(nombre)
   const empresa = page.locator('[data-prueba="alta-empresa"]')
   if (!(await empresa.inputValue())) {
     await empresa.selectOption((await empresa.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean)))[0])
@@ -150,7 +150,6 @@ test('de cero: un centro, una persona (con el portal apagado), corregir en «Par
   await page.locator('[data-prueba="alta-alta"]').fill(`${d}/${m}/${a}`)
   await page.locator('[data-prueba="alta-jornada-completa"]').click()
   // El centro recién creado, para que fiche y salga en «Para revisar».
-  await page.locator('[data-prueba="alta-bloque-contrato"]').click()
   await page.locator('[data-prueba="alta-centro"]').selectOption({ label: centro })
   await captura(page, '04-alta')
   await page.locator('[data-prueba="alta-guardar"]:visible, [data-prueba="alta-guardar-movil"]:visible').first().click()
@@ -248,7 +247,7 @@ test('cada pantalla de Laboral abre sin errores, sin «Folvy» ni «local», y l
 
   for (const que of LLEGA) {
     await page.goto(`/conta/laboral/llega/${que}`, { timeout: 30_000 })
-    await expect(page.locator('[data-prueba="laboral-llega"]')).toContainText('En preparación', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="laboral-llega"]')).toContainText('Todavía no', { timeout: 30_000 })
     await captura(page, `llega-${que}`)
   }
 

@@ -12,14 +12,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import '@/modules/conta/nucleo/nucleo.css'
 import './nucleoEnCinta.css'
-import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
-import { useVaEnLaCinta } from './useVaEnLaCinta'
 import { ATRIBUTO_PIEL } from '@/modules/conta/piel/atributo'
-import { APAGADO_PARA_TODOS, ConLaPielSiempre } from '@/modules/conta/piel/useAspecto'
 import '@/modules/conta/piel/piel.css'
 import { useNucleoEnCinta } from './interruptor'
 
-export function NucleoEnCinta({ children }: { children: ReactNode }) {
+/** `enMovil`: la pantalla no tiene otra para el móvil y se adapta sola: también allí, con su piel. */
+export function NucleoEnCinta({ children, enMovil = false }: { children: ReactNode; enMovil?: boolean }) {
   const raiz = useRef<HTMLDivElement>(null)
   const [arriba, setArriba] = useState(0)
   useLayoutEffect(() => {
@@ -33,7 +31,7 @@ export function NucleoEnCinta({ children }: { children: ReactNode }) {
     window.addEventListener('resize', medir)
     return () => { vigia?.disconnect(); window.removeEventListener('resize', medir) }
   }, [])
-  const conPiel = useVaEnLaCinta() === 'cinta' && !APAGADO_PARA_TODOS
+  const conPiel = useNucleoEnCinta() || enMovil
   useLayoutEffect(() => {
     if (!conPiel) return
     const html = document.documentElement
@@ -41,7 +39,6 @@ export function NucleoEnCinta({ children }: { children: ReactNode }) {
     return () => html.removeAttribute(ATRIBUTO_PIEL)
   }, [conPiel])
   return (
-    <ConLaPielSiempre.Provider value={conPiel}>
     <div ref={raiz} className="cx cxm s-esqueleto k-nucleo bxn" data-nucleo-fuera="si" data-prueba="nucleo-en-cinta" style={{ height: `calc(100dvh - ${arriba}px)` }}>
       <div className="k-cuerpo">
         <div className="k-trabajo">
@@ -53,16 +50,11 @@ export function NucleoEnCinta({ children }: { children: ReactNode }) {
         </div>
       </div>
     </div>
-    </ConLaPielSiempre.Provider>
   )
 }
 
-/**
- * 21/12 · Una pantalla que es la misma dentro y fuera del núcleo (el libro diario): con la cinta y
- * fuera de una pestaña del núcleo, dentro de NucleoEnCinta, como en el núcleo; si no, tal cual. Solo cambia el marco.
- */
+/** Una pantalla que es la misma en el ordenador y en el móvil (el libro diario): en el ordenador, dentro de NucleoEnCinta. */
 export function ComoEnElNucleo({ children }: { children: ReactNode }) {
-  const enPestana = usePestana() !== null
   const enCinta = useNucleoEnCinta()
-  return !enPestana && enCinta ? <NucleoEnCinta>{children}</NucleoEnCinta> : <>{children}</>
+  return enCinta ? <NucleoEnCinta>{children}</NucleoEnCinta> : <>{children}</>
 }

@@ -97,9 +97,9 @@ describe('La gama de la cinta · se lee con todos los colores del selector', () 
 })
 
 describe('El CRM, dentro del menú nuevo', () => {
-  it('todas sus rutas van en EnLaCinta', () => {
+  it('todas sus rutas van en el menú, sin empresa arriba', () => {
     const module = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(module).toContain('const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>')
+    expect(module).toContain('const enCrm = (pagina: ReactNode) => <EmpresasProveedor><MarcoMenu entera>{pagina}</MarcoMenu></EmpresasProveedor>')
     for (const l of module.split('\n').filter((x) => /path: 'crm/.test(x) && !/Navigate|Ir[A-Z]/.test(x))) expect(l).toContain('enCrm(')
   })
 })
@@ -108,12 +108,10 @@ describe('En la cinta, las pantallas del núcleo van con la piel nueva', () => {
   const lee = (f: string) => readFileSync(`src/modules/conta/${f}`, 'utf8')
   it('NucleoEnCinta la enciende solo en la cinta, y la quita al salir', () => {
     const t = lee('cinta360/NucleoEnCinta.tsx')
-    expect(t).toContain("const conPiel = useVaEnLaCinta() === 'cinta' && !APAGADO_PARA_TODOS")
+    expect(t).toContain('const conPiel = useNucleoEnCinta() || enMovil')
     expect(t).toContain('return () => html.removeAttribute(ATRIBUTO_PIEL)')
-    expect(t).toContain('<ConLaPielSiempre.Provider value={conPiel}>')
   })
-  it('las listas de emitidas y recibidas, siempre la nueva', () => {
-    expect(lee('piel/EnPielNueva.tsx')).toContain('enCinta || enPiel ? nueva : hoy')
-    expect(lee('documentos/DocumentosPage.tsx')).toContain('(aspectoNuevo && enPestana && !movil) || enCinta')
+  it('la lista de emitidas del móvil, solo en el móvil', () => {
+    expect(lee('module.tsx')).toContain('<SegunMovil movil={<FacturasPage />}><ListaExpedidas /></SegunMovil>')
   })
 })

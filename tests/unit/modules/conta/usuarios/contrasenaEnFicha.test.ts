@@ -43,9 +43,8 @@ const despachoConfig = leer('src/modules/conta/administracion/despacho.ts')
 const css = leer('src/modules/conta/administracion/usuarios.css')
 
 describe('Mantenimiento de usuarios, fiel a la maqueta 18a2', () => {
-  it('ventana de trabajo de tamaño fijo (920 × 560), centrada con el sistema de ventanas del E1', () => {
+  it('de tamaño fijo (920 × 560)', () => {
     expect(pantalla).toMatch(/TAMANO_USUARIOS = \{ w: 920, h: 560 \}/)
-    expect(pantalla).toMatch(/useLayoutEffect\(\(\) => tamano\?\.\(TAMANO_USUARIOS\), \[tamano\]\)/)
   })
   it('la barra: iconos de guardar, nuevo y documento; sin botones de texto', () => {
     for (const d of ['guardar', 'nuevo', 'documento']) expect(pantalla).toContain(`<Dibujo d="${d}"`)

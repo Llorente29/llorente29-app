@@ -16,9 +16,6 @@ import { STAGING_URL, anonKey, enCarril, entrarComo, type Sesion } from '../sesi
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
 import { elegirEmpresa, empresaAbierta, elMarco, conNombre } from '../empresa'
 
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -50,7 +47,7 @@ async function vara(s: Sesion) {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
+  const s = await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
@@ -90,7 +87,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await page.getByRole('option', { name: /^62800000 · / }).click()
     // El local, con su lupa (K11b · 4): «Común» e Intro; apagada (sin locales), no se toca.
     const local = ficha(page).getByRole('textbox', { name: 'Local', exact: true })
-    if (await local.count() && await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
+    if (await local.isEditable({ timeout: 5_000 }).catch(() => false)) { await local.fill('Común'); await local.press('Enter') }
     await ficha(page).getByRole('checkbox', { name: 'Guardarla sin documento' }).check()
     await ficha(page).getByRole('textbox', { name: 'Por qué no tiene documento' }).fill('Prueba e2e X26: escrita a mano, sin documento')
     // Si aún está leyendo cómo se paga, la ficha lo dice y no guarda: se vuelve a pulsar (e2e 44957890884).

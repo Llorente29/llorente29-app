@@ -108,7 +108,7 @@ async function mismasCifras(page: Page) {
 
 async function importar(page: Page) {
   await encender(page, ['conta_nucleo'])
-  await page.goto(`${RUTA}?aspecto=nuevo`, { waitUntil: 'load' })
+  await page.goto(`${RUTA}`, { waitUntil: 'load' })
   await marcoDeSumied(page, 'al abrir «Importación empresa»')
   const v = page.locator('[aria-label="Importación empresa"]').first()
   await page.locator('input[type="file"][accept=".zip"]').setInputFiles({ name: 'ESTE00001.zip', mimeType: 'application/zip', buffer: Buffer.from('PK inventado') })
@@ -122,7 +122,7 @@ test('IMP2 · por fases y comprobada: lo que no cuadra, en rojo y con su porqué
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await page.setViewportSize({ width: 1366, height: 768 })
-  await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   const llamadas = await simular(page, CON_DIFERENCIAS)
   await importar(page)
   const comp = page.locator('[data-prueba="imp2-comprobacion"]')
@@ -162,7 +162,7 @@ test('IMP2 · una empresa que cuadra: «igual que en ERP10», en verde', async (
   test.skip(info.project.name === 'movil', 'Administración del despacho, en el ordenador')
   test.setTimeout(150_000)
   await page.setViewportSize({ width: 1366, height: 768 })
-  await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await simular(page, CUADRA)
   await importar(page)
   const frase = page.locator('[data-prueba="imp2-frase"]')

@@ -1,0 +1,16 @@
+{
+ "_que": "VEX2 · el cuadre de una sociedad concreta y el turno de la cola · medido en SOLO LECTURA en producción el 29/12/2026 a las 07:15Z, ANTES de la tanda: conta_erp10_cuadre_traidas_pendientes es la de CN6. La cambia con su respaldo; al aplicarse no escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
+ "medido": "2026-12-29T07:15Z",
+ "tanda": {
+  "supabase/migrations/20261229T0830_7methj_vex2_cuadre_de_una_sociedad.sql": "fa5bfc7d7e207a483eb517909bf0312e"
+ },
+ "contexto": {
+  "tablas": ["public.accounts", "public.company", "public.conta_erp10_cuadre", "public.conta_erp10_cuadre_reserva", "public.conta_erp10_cuadre_sociedad_mes", "public.conta_erp10_salida_empresa"],
+  "funciones": ["public._respaldar_funcion(text,text)", "public.conta_erp10_cuadre_es_traida(uuid)", "public.conta_erp10_cuadre_traidas_pendientes(date)", "public.cuenta_puede_salir(uuid)"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

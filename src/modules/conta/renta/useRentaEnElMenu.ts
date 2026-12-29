@@ -1,8 +1,7 @@
 // src/modules/conta/renta/useRentaEnElMenu.ts
 //
 // Renta P1 · Dónde vive el interruptor «Renta» en el menú (menu.ts dice qué vale): en el perfil de la persona
-// (user_metadata, `sumied_renta`), copiado en este navegador para que el menú no parpadee al entrar. El mismo patrón que
-// el aspecto nuevo (piel/useAspecto.ts).
+// (user_metadata, `sumied_renta`), copiado en este navegador para que el menú no parpadee al entrar.
 //
 // Lo de este navegador solo vale mientras se lee el perfil: leído, manda el perfil (y si no dice nada, apagado). Así
 // otra persona que entre después en el mismo ordenador no hereda el menú de la anterior.

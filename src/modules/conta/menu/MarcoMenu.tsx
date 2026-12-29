@@ -30,16 +30,18 @@ import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { iniciales } from '@/modules/conta/piel/marco'
-import { useInstalarAplicacion, usePantallaCompleta } from '@/modules/conta/nucleo/aplicacion'
+import { PISTA_SAFARI, useInstalarAplicacion, usePantallaCompleta } from '@/modules/conta/nucleo/aplicacion'
 import { useSinContestarCrm } from '@/modules/conta/bandeja/useSinContestarCrm'
 import { useParaHoy } from '@/modules/conta/crm/hoy/useParaHoy'
 import { useCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
 import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
-import { HOY, INICIO, MEDIDAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type TipoTarjeta } from './datosMenu'
-import { areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta, type Cuentas } from './modeloMenu'
+import { COLORES_DE_LAS_PANTALLAS, HOY, INICIO, MEDIDAS, NIVELES_DEL_MENU, TECLAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type SinHacer, type TipoTarjeta } from './datosMenu'
+import { apartadosDe, areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta, type Cuentas } from './modeloMenu'
 import { useAbiertas } from './pestanasAbiertas'
-import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
+import { useMiAcceso } from '@/modules/conta/administracion/useMiAcceso'
+import { conMisPermisos } from './permisosDelMenu'
+import { alternarFavorita, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import { usePorRevisar } from './usePorRevisar'
 import { useTeclasDelMenu } from './useTeclasDelMenu'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
@@ -84,7 +86,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const [buscando, setBuscando] = useState(false)
   const [aviso, setAviso] = useState('')
   // El panel y el cajón se abren EN una pantalla: al ir a otra, se cierran solos.
-  const [panel, setPanel] = useState<{ id: string; en: string } | null>(null)
+  const [panel, setPanel] = useState<{ id: string; en: string; apartado?: string } | null>(null)
   const [cajonEn, setCajonEn] = useState<string | null>(null)
   const panelId = panel?.en === key ? panel.id : null
   const cajon = cajonEn === key
@@ -101,12 +103,13 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }, [marca])
 
   const abrirBuscador = useCallback(() => setBuscando(true), [])
-  const { ctx: ctxAhora, listo, marco, setHuecoPeriodo, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+  const { ctx: ctxAhora, listo, marco, setHuecoPeriodo, cambiarPreferencias, avisoPreferencias, quitarAvisoPreferencias, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
   // Al cambiar de empresa, lo suyo tarda un momento en leerse: mientras, el menú se queda como estaba, no se encoge y vuelve.
   const [ultimo, setUltimo] = useState(ctxAhora)
   if (listo && ultimo !== ctxAhora) setUltimo(ctxAhora)
   const ctx = listo ? ctxAhora : ultimo
-  const areas = useMemo(() => areasQueSalen(ctx), [ctx])
+  const mio = useMiAcceso(accountId)
+  const areas = useMemo(() => conMisPermisos(areasQueSalen(ctx), mio), [ctx, mio])
   const arriba = useMemo(() => sueltasQueSalen(ctx), [ctx])
   const despacho = llevaClientes(ctx)
   // Lo que espera, con la misma vara que cada pantalla: lo de la empresa, lo del CRM, lo de hoy y lo de todos los clientes.
@@ -124,6 +127,9 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     return favoritas.flatMap((id) => { const x = todas.get(id); return x ? [x] : [] })
   }, [areas, favoritas])
   const lasDelPanel = panelId ? areas.find((a) => a.id === panelId) ?? null : null
+  // Un área partida en apartados se abre por el de la pantalla que se mira.
+  const apartados = lasDelPanel ? apartadosDe(lasDelPanel) : []
+  const apartado = panel?.apartado ?? (lasDelPanel && area?.id === lasDelPanel.id ? sitio.tarjeta?.apartado : undefined) ?? apartados[0]
   const buscarOpciones = useCallback((q: string) => buscarEnElMenu(q, areas, rutaConta, arriba), [areas, arriba])
 
   // La pantalla del menú que se mira se queda en las abiertas, con la empresa y la dirección por la que se va.
@@ -216,6 +222,13 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     const t = window.setTimeout(() => setAviso(''), 4000)
     return () => window.clearTimeout(t)
   }, [aviso])
+  // El nivel se guarda en la base: se dice cuando ha quedado guardado, o que no ha podido ser.
+  useEffect(() => {
+    if (!avisoPreferencias) return
+    const t = window.setTimeout(quitarAvisoPreferencias, 4000)
+    return () => window.clearTimeout(t)
+  }, [avisoPreferencias, quitarAvisoPreferencias])
+  const dicho = aviso || (avisoPreferencias?.texto ?? '')
   const marcar = (p: Pantalla) => {
     const estaba = favoritas.includes(p.id)
     if (!alternarFavorita(p.id)) { setAviso(`Ya tienes ${TOPE_FAVORITAS} favoritas. Quita una para añadir «${p.nombre}».`); return }
@@ -252,8 +265,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const deArea = (a: Area) => (
     <Boton key={a.id} cuantas={cuentaDelArea(a, cuentas)} icono={a.icono} nombre={a.nombre} actual={area?.id === a.id} abierto={panelId === a.id} id={a.id} alPulsar={(b) => abrirPanel(a.id, b)} />
   )
-  const fila = (p: Pantalla, tipo: TipoTarjeta) => (
-    <Fila key={p.id} cuantas={cuentaDe(p, cuentas)} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
+  const fila = (p: Pantalla, tipo: TipoTarjeta, corta = false) => (
+    <Fila key={p.id} corta={corta} cuantas={cuentaDe(p, cuentas)} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
   )
   // El logo de la empresa, si lo ha puesto en «Tu empresa»; si no, sus letras con su color.
   const ficha = ctx.logoEmpresa ? <img className="m-ficha" src={ctx.logoEmpresa} alt="" /> : <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
@@ -287,9 +300,23 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
               </span>
               <button type="button" className="m-suave" onClick={cerrar}><X size={16} aria-hidden="true" />{TEXTOS.cerrar}</button>
             </div>
+            {lasDelPanel && panel && apartados.length > 0 && (
+              <div className="m-apartados" role="group" aria-label={`Apartados de ${lasDelPanel.nombre}`}>
+                {apartados.map((x) => (
+                  <button key={x} type="button" aria-pressed={x === apartado} onClick={() => setPanel({ ...panel, apartado: x })}>
+                    {x}<Cuantas n={cuentaDelArea({ ...lasDelPanel, tarjetas: lasDelPanel.tarjetas.filter((t) => t.apartado === x) }, cuentas)} />
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="m-tarjetas">
               {lasDelPanel
-                ? lasDelPanel.tarjetas.map((t) => <Tarjeta key={t.titulo} titulo={t.titulo} tipo={t.tipo}>{t.pantallas.map((p) => fila(p, t.tipo))}</Tarjeta>)
+                ? lasDelPanel.tarjetas.filter((t) => t.apartado === undefined || t.apartado === apartado).map((t) => (
+                  <Tarjeta key={t.titulo} titulo={t.titulo} tipo={t.tipo}>
+                    {t.pantallas.map((p) => fila(p, t.tipo, true))}
+                    {t.sinHacer?.map((x) => <FilaSinHacer key={x.ruta} que={x} actual={camino === x.ruta} alIr={() => { setPanel(null); setCajonEn(null) }} />)}
+                  </Tarjeta>
+                ))
                 : areas.map((a) => {
                   const suyas = favoritasQueSalen.filter((x) => x.area.id === a.id)
                   return suyas.length > 0 && <Tarjeta key={a.id} titulo={a.nombre} tipo="configurar">{suyas.map((x) => fila(x.pantalla, x.tarjeta.tipo))}</Tarjeta>
@@ -299,6 +326,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             {!lasDelPanel && recientes.length > 0 && (
               <div className="m-tarjetas"><Tarjeta titulo={TEXTOS.recientes} tipo="consultar"><ListaRecientes de={activa?.id} lista={recientes} alIr={irAPestana} alFijar={movil ? undefined : fijar} /></Tarjeta></div>
             )}
+            {lasDelPanel?.tarjetas.some((t) => t.sinHacer?.length) && <p className="m-en-gris">{TEXTOS.enGris}</p>}
             {lasDelPanel && <Faltan nombres={faltanEn(lasDelPanel, ctx)} />}
           </nav>
         )}
@@ -333,7 +361,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             </div>
             <div className="m-persona-hueco">
               <Campana clase="c360-campana" />
-              <Persona nombre={userName} aFolvy={!ctx.solo} conOscuro={/^(crm|renta)(\/|$)/.test(camino)} densidad={densidad} cambiarDensidad={cambiarDensidad} />
+              <Persona nombre={userName} aFolvy={!ctx.solo} conOscuro={/^(crm|renta)(\/|$)/.test(camino)} densidad={densidad} cambiarDensidad={cambiarDensidad}
+                nivel={marco.nivel ?? 'medio'} cambiarNivel={(n) => cambiarPreferencias({ nivel: n.nivel }, `${TEXTOS.nivel}: ${n.nombre.toLowerCase()}.`)} />
             </div>
           </header>
 
@@ -357,7 +386,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
                 {area.nombre}<ChevronDown size={15} aria-hidden="true" />
               </button>
               {hermanas.length > 1 && hermanas.map((p) => (
-                <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined}>{nombreEntero(p)}</Link>
+                <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined}>{p.corto ?? nombreEntero(p)}</Link>
               ))}
               {sitio.exacta && pantalla && (
                 <button type="button" className="m-fijar" aria-pressed={favoritas.includes(pantalla.id)}
@@ -369,7 +398,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
           )}
 
           <div className="m-cuerpo">
-            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado}>{children}</CuerpoCinta></div>
+            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado} deLaEmpresa={area?.de === 'empresa' && !sitio.tarjeta?.deLaPersona} salidas={sitio.exacta && !movil && pantalla?.salidas && !/[?&]ver=listado\b/.test(search) ? { titulo: pantalla.nombre, cuales: pantalla.salidas } : undefined}>{children}</CuerpoCinta></div>
             {conNexo && nexo && accountId && activa && (
               <aside className="m-nexo-lado" aria-label={TEXTOS.nexo} data-prueba="menu-nexo-lado">
                 <div className="m-nexo-cabeza"><span>{ficha}<b>{activa.nombre}</b></span>
@@ -380,7 +409,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
           </div>
         </div>
 
-        <p className="m-aviso" role="status" data-visible={aviso !== '' || undefined}>{aviso}</p>
+        <p className="m-aviso" role="status" data-visible={dicho !== '' || undefined}>{dicho}</p>
         {buscando && <div className="cx cxm c360-suelto"><Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} pantallas={buscarOpciones} /></div>}
       </div>
     </MarcoContexto.Provider>
@@ -409,12 +438,25 @@ function Tarjeta({ titulo, tipo, children }: { titulo: string; tipo: TipoTarjeta
   return <section className="m-tarjeta" aria-label={titulo} style={{ '--m-tinta': TIPOS_DE_TARJETA[tipo].tinta } as CSSProperties}><h3>{titulo}</h3>{children}</section>
 }
 
-function Fila({ cuantas, pantalla: p, tipo, actual, favorita, marcar, alIr }: { cuantas: number; pantalla: Pantalla; tipo: TipoTarjeta; actual: boolean; favorita: boolean; marcar: () => void; alIr: () => void }) {
+/** Una función que aún no está: en gris, y lleva a su «Todavía no». */
+function FilaSinHacer({ que, actual, alIr }: { que: SinHacer; actual: boolean; alIr: () => void }) {
+  return (
+    <div className="m-fila" data-falta data-actual={actual || undefined}>
+      <Link to={rutaConta(que.ruta)} title={TEXTOS.todaviaNo} aria-current={actual ? 'page' : undefined} data-prueba={`menu-falta-${que.ruta.split('/').pop()}`} onClick={alIr}>
+        <span className="m-fila-icono" aria-hidden="true" /><span>{que.nombre}</span><span className="m-oculto">, {TEXTOS.todaviaNo}</span>
+      </Link>
+    </div>
+  )
+}
+
+function Fila({ corta, cuantas, pantalla: p, tipo, actual, favorita, marcar, alIr }: { corta: boolean; cuantas: number; pantalla: Pantalla; tipo: TipoTarjeta; actual: boolean; favorita: boolean; marcar: () => void; alIr: () => void }) {
   const { tinta, fondo } = TIPOS_DE_TARJETA[tipo]
+  const seLlama = (corta && p.corto) || p.nombre
+  const entero = p.numero ? `${p.numero} · ${seLlama}` : seLlama
   return (
     <div className="m-fila" data-actual={actual || undefined} style={{ '--m-tinta': tinta, '--m-fondo': fondo } as CSSProperties}>
-      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={cuantas ? `${nombreEntero(p)}, ${cuantas.toLocaleString('es-ES')} ${TEXTOS.pendientes}` : nombreEntero(p)} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
-        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{p.nombre}</span><Cuantas n={cuantas} />
+      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={cuantas ? `${entero}, ${cuantas.toLocaleString('es-ES')} ${TEXTOS.pendientes}` : entero} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
+        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{seLlama}</span><Cuantas n={cuantas} />
       </Link>
       {p.formas?.map((f) => <Link key={f.nombre} className="m-forma" to={rutaConta(f.ruta)} aria-label={`${p.nombre}, ${f.nombre}`} onClick={alIr}>{f.nombre}</Link>)}
       <button type="button" className="m-estrella" aria-pressed={favorita} aria-label={`${favorita ? TEXTOS.quitar : TEXTOS.anadir}: ${p.nombre}`} onClick={marcar}><Star size={16} aria-hidden="true" /></button>
@@ -428,8 +470,14 @@ function Faltan({ nombres }: { nombres: readonly string[] }) {
   return <details className="m-faltan"><summary>{TEXTOS.faltan} ({nombres.length})</summary><ul>{nombres.map((n) => <li key={n}>{n}</li>)}</ul></details>
 }
 
-function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad }: { nombre: string | null; aFolvy: boolean; conOscuro: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void }) {
+type NivelDelMenu = (typeof NIVELES_DEL_MENU)[number]
+
+function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad, nivel, cambiarNivel }: {
+  nombre: string | null; aFolvy: boolean; conOscuro: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void; nivel: string; cambiarNivel: (n: NivelDelMenu) => void
+}) {
   const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
+  const { esDemo } = useCuentaConta()
+  const [enAyuda, setEnAyuda] = useState(false)
   // El carril del CRM no sale con este menú (piel.css): su «Tu forma de verlo» se cambia desde aquí.
   const [forma, cambiarForma] = useForma()
   const app = useInstalarAplicacion()
@@ -447,23 +495,43 @@ function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad }: { nom
   const enlace = (a: string, texto: string) => <Link role="menuitem" to={rutaConta(a)} onClick={() => setAbierto(false)}>{texto}</Link>
   return (
     <div className="c360-salir" ref={caja}>
-      <button type="button" ref={boton} className="c360-persona" aria-haspopup="menu" aria-expanded={abierto} aria-label={nombre ?? 'Tu cuenta'} data-prueba="menu-persona" onClick={alternar}>{iniciales(nombre)}</button>
-      {abierto && (
+      <button type="button" ref={boton} className="c360-persona" aria-haspopup="menu" aria-expanded={abierto} aria-label={nombre ?? 'Tu cuenta'} data-prueba="menu-persona" onClick={() => { setEnAyuda(false); alternar() }}>{iniciales(nombre)}</button>
+      {abierto && enAyuda && <Ayuda volver={() => setEnAyuda(false)} />}
+      {abierto && !enAyuda && (
         <div className="c360-menu" role="menu">
           {nombre && <span className="c360-menu-titulo">{nombre}</span>}
-          {enlace('ajustes/cuenta', 'Tu cuenta')}
+          {/* Solo una cuenta de demostración tiene esa pantalla (volver a empezar): a las demás las llevaba a Ajustes. */}
+          {esDemo && enlace('ajustes/cuenta', 'Tu cuenta')}
           {enlace(CONTA.rutas.colorPrograma, 'Color del programa')}
           {enlace(CONTA.rutas.novedades, 'Novedades')}
+          <button type="button" role="menuitem" data-prueba="menu-ayuda" onClick={() => setEnAyuda(true)}>{TEXTOS.ayuda}</button>
           <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarDensidad(otra); cambiarForma({ densidad: otra === 'comoda' ? 'comodo' : 'compacto' }) }}>{otra === 'comoda' ? 'Ver más holgado' : 'Ver más junto'}</button>
           {conOscuro && <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarForma({ tema: forma.tema === 'oscuro' ? 'claro' : 'oscuro' }) }}>{forma.tema === 'oscuro' ? 'Ver en claro' : 'Ver en oscuro'}</button>}
           {app.estado === 'instalable' && CON_MARCA && <button type="button" role="menuitem" onClick={() => { setAbierto(false); void app.instalar() }}>{`Instalar ${MARCA.nombre} en este ordenador`}</button>}
+          {app.estado === 'safari' && CON_MARCA && <span className="c360-menu-titulo">{PISTA_SAFARI}</span>}
           {pantalla.puede && app.estado !== 'instalada' && <button type="button" role="menuitem" onClick={() => { setAbierto(false); pantalla.alternar() }}>{pantalla.activa ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>}
+          <div role="group" aria-label={TEXTOS.nivel} className="m-niveles">
+            <span className="c360-menu-titulo">{TEXTOS.nivel}</span>
+            {NIVELES_DEL_MENU.map((n) => (
+              <button key={n.nivel} type="button" role="menuitemradio" aria-checked={nivel === n.nivel} title={n.dice} onClick={() => { setAbierto(false); cambiarNivel(n) }}>{n.nombre}</button>
+            ))}
+          </div>
           {aFolvy && <Link role="menuitem" to="/">{TEXTOS.folvy}</Link>}
-          <button type="button" role="menuitem" data-prueba="menu-de-antes" onClick={() => cambiarMenu('antes')}>{TEXTOS.menuDeAntes}</button>
           <button type="button" role="menuitem" onClick={() => { void salir() }}>Cerrar sesión</button>
           {errorSalir && <span className="c360-menu-titulo" role="alert">{errorSalir}</span>}
         </div>
       )}
+    </div>
+  )
+}
+
+/** Las teclas y lo que dice cada color, en el mismo desplegable. */
+function Ayuda({ volver }: { volver: () => void }) {
+  return (
+    <div className="c360-menu m-ayuda" role="group" aria-label={TEXTOS.ayuda} data-prueba="menu-ayuda-abierta">
+      <button type="button" onClick={volver} autoFocus>{TEXTOS.deLaAyuda}</button>
+      <dl>{TECLAS.map((t) => <div key={t.tecla}><dt><kbd>{t.tecla}</kbd></dt><dd>{t.hace}</dd></div>)}</dl>
+      <div className="cx cxm c360-suelto"><ul>{COLORES_DE_LAS_PANTALLAS.map((c) => <li key={c.tono}><span className="s-chip" data-tono={c.tono}>{c.nombre}</span> {c.dice}</li>)}</ul></div>
     </div>
   )
 }

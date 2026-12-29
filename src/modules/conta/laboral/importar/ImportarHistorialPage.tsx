@@ -26,11 +26,11 @@ import { huellaDelFichero, leerCabeceras } from './leerCabeceras'
 import { leerFilas, resumenFilas, type ResultadoFilas } from './leerFilas'
 import { cargarFilas, guardarCabeceras, leerLotes, type LoteImportacion, ponerEmpresaAlLote } from './importarService'
 import VolcadoTarjeta from './VolcadoTarjeta'
+import ActualizarCegid from './ActualizarCegid'
+import { leerEstadoCegid } from './actualizar'
 import TraerListadoCegid from './TraerListadoCegid'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
-import { Plegado } from '../piezas/Piezas'
-import { pestanasLaboral } from '../piezas/pestanas'
 
 const ESTADO: Record<ComparacionHoja['estado'], { texto: string; tono: 'seguro' | 'duda' | 'falta' | 'neutro' }> = {
   igual: { texto: 'Como se esperaba', tono: 'seguro' },
@@ -46,6 +46,8 @@ export default function ImportarHistorialPage() {
   const { activeAccountId } = useApp()
   const soy = useLeer(activeAccountId ? () => leerSoyAsesoria(activeAccountId) : null, `${activeAccountId}:traer-soy`)
   const asesoria = soy.datos?.asesoria === true
+  // La cuenta de un cliente: si su despacho ya le trae a los trabajadores, se dice eso y no se piden ficheros. En Folvy no hay respuesta (es solo de Sumied) y sigue igual.
+  const estado = useLeer(activeAccountId && soy.datos?.asesoria === false ? () => leerEstadoCegid().catch(() => null) : null, `${activeAccountId}:traer-lo-lleva:${soy.datos?.asesoria}`)
   const { empresaId } = useProductoLaboral()
   const [fichero, setFichero] = useState<File | null>(null)
   const [leyendo, setLeyendo] = useState(false)
@@ -107,7 +109,8 @@ export default function ImportarHistorialPage() {
   }
 
   const paquete = (
-    <Plegado titulo="El paquete de nueve hojas" resumen="Cargar el historial de personal entero, leer sus cabeceras y ver los lotes ya leídos" prueba="traer-modo-paquete">
+    <details className="lab-traer-paquete" data-prueba="traer-modo-paquete">
+      <summary><b>El paquete de nueve hojas</b><small>Cargar el historial de personal entero, leer sus cabeceras y ver los lotes ya leídos</small></summary>
       <div className="s-pagina">
       <Tarjeta titulo="Importar el historial de personal"
         apoyo="Del paquete de Cegid (lab_paquete_personal.xlsx), en dos pasos. Primero se leen solo las cabeceras de cada hoja, para comprobar que el fichero es el que se espera. Después, si lo es, se cargan sus filas en Sumied tal cual, para pasarlas a las fichas. El fichero se lee en este navegador y no se guarda; las filas, con sus datos personales, solo las ve el administrador de la cuenta." />
@@ -177,8 +180,9 @@ export default function ImportarHistorialPage() {
         )}
       </Tarjeta>
       </div>
-    </Plegado>
+    </details>
   )
 
-  return <TraerListadoCegid pestanas={pestanasLaboral(asesoria)} asesoria={asesoria} otroOrigen={paquete} />
+  if (estado.datos?.lo_lleva) return <ActualizarCegid otrasFormas={null} />
+  return <TraerListadoCegid key={activeAccountId ?? ''} asesoria={asesoria} otroOrigen={paquete} />
 }

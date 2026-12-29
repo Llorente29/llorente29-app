@@ -26,8 +26,6 @@
 
 import { CONTA } from '@/config/navegacion'
 import { cumple, type Contexto } from '@/modules/conta/mapa/condiciones'
-import { MARCA_CRM } from '@/modules/conta/crm/menu'
-import { MARCA_RENTA } from '@/modules/conta/renta/menu'
 import { modulosDelMapa, menuPersonaDelMapa } from '@/modules/conta/mapa/vistas'
 import type { Boton, EntradaPersona, IdModulo, Modulo, PestanaCinta } from '@/modules/conta/mapa/tipos'
 
@@ -37,38 +35,8 @@ export type { Boton, EntradaPersona, Grupo, IdModulo, Modulo, PestanaCinta } fro
 
 const R = CONTA.rutas
 
-/**
- * E6p (Julio, 08/12) · El orden en que los botones pasan a «Más ▾» cuando la fila no cabe: primero lo de menos uso
- * (`aMasAntes`, el 1 el primero); luego los demás, del último al primero. Lo que va siempre a la vista no sale.
- */
-export function ordenDeSalida(grupos: readonly { botones: readonly Boton[] }[]): Boton[] {
-  const todos = grupos.flatMap((g) => g.botones)
-  const antes = todos.filter((b) => b.aMasAntes !== undefined).sort((a, b) => (a.aMasAntes ?? 0) - (b.aMasAntes ?? 0))
-  const resto = todos.filter((b) => b.aMasAntes === undefined && !b.siempreALaVista).reverse()
-  return [...antes, ...resto]
-}
-
 /** Los módulos de la izquierda con su cinta: calculados de mapa/pantallas.ts (NAV1). */
 export const MODULOS: Modulo[] = modulosDelMapa()
-
-/**
- * K13r · La barra de la izquierda de ERP10 (maqueta 17d), con su letra y su nombre: A Administración, D Despacho, L Laboral,
- * C Contabilidad, F Facturación, O Obligaciones y S Servicios. A y S aún no tienen módulo en Sumied: salen como en ERP10,
- * apagadas (Julio, 05/12, opción A).
- */
-export const LETRAS: { letra: string; nombre: string; modulo: IdModulo | null; soloSiSale?: boolean }[] = [
-  { letra: 'A', nombre: 'Administración', modulo: 'administracion' },
-  { letra: 'D', nombre: 'Despacho', modulo: 'despacho' },
-  { letra: 'L', nombre: 'Laboral', modulo: 'personal' },
-  { letra: 'C', nombre: 'Contabilidad', modulo: 'contabilidad' },
-  { letra: 'F', nombre: 'Facturación', modulo: 'facturacion' },
-  { letra: 'O', nombre: 'Obligaciones', modulo: 'impuestos' },
-  { letra: 'S', nombre: 'Servicios', modulo: null },
-  // CRM07 · No es de ERP10: sale solo a quien lo tiene encendido (soloSiSale), nunca apagado como A o S.
-  { letra: MARCA_CRM.letra, nombre: MARCA_CRM.nombre, modulo: 'crm', soloSiSale: true },
-  // Renta P1 · Igual: solo a quien lo tiene encendido.
-  { letra: MARCA_RENTA.letra, nombre: MARCA_RENTA.nombre, modulo: 'renta', soloSiSale: true },
-]
 
 // ── El menú de la persona (decisión 5) ─────────────────────────────────
 
@@ -149,7 +117,7 @@ export function sitioDe(rel: string, search = '', modulo: IdModulo | null = null
   return mejor?.sitio ?? null
 }
 
-/** El nombre de la pestaña de trabajo de una dirección. */
+/** El nombre de la pantalla de una dirección. */
 export function nombreDePestana(s: Sitio | null): string {
   if (!s) return 'Sumied'
   if (s.tipo === 'inicio') return 'Inicio'

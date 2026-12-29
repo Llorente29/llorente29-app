@@ -105,7 +105,7 @@ test('GRP1 · una factura repartida en varios grupos: el «+», sus líneas, «V
   await page.setViewportSize({ width: 1366, height: 768 })
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
-  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const s = await entrarComo(page, CUENTA_A.email)
   const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
   const Q = r.datos?.[0]?.id
   if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
@@ -137,7 +137,7 @@ test('GRP1 · una factura repartida en varios grupos: el «+», sus líneas, «V
   // 1 · La propuesta, repartida en dos grupos con el «+»: mientras no suman la base, lo dice y Guardar no se enciende.
   for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
-    await page.goto(`/conta/estimacion/facturas-recibidas?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+    await page.goto(`/conta/estimacion/facturas-recibidas?empresa=${Q}`, { timeout: 30_000 })
     await marcoDeSumied(`«Facturas recibidas» a ${ancho}`)
     await expect(rec.locator('[data-prueba="aviso-propuesta"]')).toContainText('P26-0029', { timeout: 40_000 })
     const guardar = rec.locator('[data-prueba="aviso-propuesta"]').getByRole('button', { name: 'Guardar' })
@@ -194,7 +194,7 @@ test('GRP1 · una factura repartida en varios grupos: el «+», sus líneas, «V
   await page.setViewportSize({ width: 1366, height: 768 })
 
   // 4 · El libro de gastos la reparte por grupo: dos filas con su parte, que suman el total de la factura.
-  await page.goto(`/conta/estimacion/libro-gastos?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+  await page.goto(`/conta/estimacion/libro-gastos?empresa=${Q}`, { timeout: 30_000 })
   const libro = page.locator('[data-prueba="libro-gastos"]')
   await expect(libro.locator('table.au-libro tbody tr', { hasText: 'CW-260120' })).toHaveCount(2, { timeout: 40_000 })
   const partes = libro.locator('table.au-libro tbody tr', { hasText: 'CW-260120' })

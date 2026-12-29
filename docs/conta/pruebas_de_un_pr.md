@@ -13,7 +13,7 @@ En cada push de un PR corre esto (`scripts/e2e/area.mjs`, `queCorre`):
 
 | Qué toca el PR | Qué corre |
 |---|---|
-| Siempre | Su **zona**: la carpeta de su rama (`conta/b02-…` → `tests/e2e/conta/b01`) o la de lo que toca (inventario), y el juego común (`c00/marco`, `rls`). Más **cada `.spec.ts` que cambia el PR**. |
+| Siempre | Su **zona**: la carpeta de su rama (`conta/b02-…` → `tests/e2e/conta/b01`) o la de lo que toca (inventario), y el juego común (`menu/menu`, `rls`). Más **cada `.spec.ts` que cambia el PR**. |
 | Lo común (el marco, el menú, `module.tsx`, el diseño, el arranque de la app, `package.json`…: `LO_COMUN_SUMIED` y `LO_COMUN_AMBOS`) | Además, **la rápida de pantallas**: `tests/e2e/conta/humo/pantallas.spec.ts`. Abre cada pantalla de Sumied una vez, en ordenador y en móvil. Como mucho 10 min. |
 | Pedidos, cocina o reparto (`PEDIDOS`) | Además, **la corta** (`reparto/direccion-falta` y `reparto/quien-reparte`, 91 s). |
 | Una tanda | Además, su prueba de staging en ROLLBACK, el ensayo y el real (W01). |

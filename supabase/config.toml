@@ -206,9 +206,20 @@ verify_jwt = false
 verify_jwt = true
 
 # (27/12) conta-erp10-laboral · LCN1. «Probar» la conexión con el laboral de Cegid (API DiezNOM), solo lectura; con la
-# sesión de quien pulsa (administrador del despacho). Nada la llama sola.
+# sesión de quien pulsa (administrador del despacho), que la función comprueba. (28/12) «campos» entra sin sesión, con
+# x-cron-secret, y solo devuelve cuentas de campos rellenos. Nada la llama sola.
 [functions.conta-erp10-laboral]
-verify_jwt = true
+verify_jwt = false
+
+# (28/12) conta-laboral-nominas · LAB3g. Las nóminas anteriores hechas en Cegid: las lee el cron (x-cron-secret) y su PDF se abre con la sesión de quien
+# pulsa; las dos llaves se comprueban dentro. De Cegid solo lee.
+[functions.conta-laboral-nominas]
+verify_jwt = false
+
+# (28/12) conta-laboral-actualizar · LAB3f. «Actualizar con Cegid»: lee las empresas del despacho y trae a sus trabajadores. La despierta la base
+# (x-cron-secret): el botón de Laboral o el cron. De Cegid solo lee.
+[functions.conta-laboral-actualizar]
+verify_jwt = false
 
 # (27/12) conta-nomina-calcular · NOM2c. Calcula en borrador las nóminas de una empresa en un mes, de prueba; con la sesión de quien
 # pulsa (Laboral, modificar, en esa empresa). Nada la llama sola.
@@ -685,9 +696,9 @@ verify_jwt = false
 verify_jwt = true
 
 # (19/12) conta-erp10-semaforo · SEM1a. Lee de ERP10 (solo GET) lo que necesita el semáforo de autónomos de 1 o 2 códigos del
-# despacho y lo guarda con conta_semaforo_guardar_lectura. Solo el administrador del despacho.
+# despacho y lo guarda con conta_semaforo_guardar_lectura. La puerta, dentro: el administrador del despacho o la llave del cron.
 [functions.conta-erp10-semaforo]
-verify_jwt = true
+verify_jwt = false
 
 [functions.conta-erp10-pdf]
 verify_jwt = false
@@ -725,6 +736,11 @@ verify_jwt = false
 # ESPJ (25/12) conta-crm-tarea-espejo · Una tarea del CRM igual en Sumied y en Bitrix24, en los dos sentidos. Solo con x-cron-secret (la
 # despierta la base cada minuto, conta_crm_tarea_espejo_despertar, y solo si hay alguna tarea con la copia puesta).
 [functions.conta-crm-tarea-espejo]
+verify_jwt = false
+
+# CHB1 (28/12) conta-bitrix-chats · Los chats de grupo de Bitrix24, copiados al chat de Sumied (de Bitrix24 solo se lee). Con x-cron-secret (cada
+# minuto, si está encendido) o, desde su workflow en main, con la clave de servicio. La función comprueba las dos.
+[functions.conta-bitrix-chats]
 verify_jwt = false
 
 # REN14 (25/12) conta-renta-papeles · El enlace con el que un cliente contesta y sube los papeles de su renta. No tiene cuenta: la función comprueba en

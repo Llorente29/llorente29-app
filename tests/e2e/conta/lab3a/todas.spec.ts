@@ -18,7 +18,7 @@ const fila = (n: number, cliente: string, empresa: string | null, persona: strin
 })
 
 async function preparar(page: Page) {
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => json(r, { asesoria: true, clientes: 2, puede_gestionar: true, puede_marcar: false }))
   // La lista tarda a propósito: mientras llega, la pantalla dice «Cargando…» y no afirma nada.

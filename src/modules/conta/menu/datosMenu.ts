@@ -16,20 +16,21 @@
 // cada dirección exista y que no haya dos ids iguales.
 
 import {
-  AlarmClock, Armchair, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Award, BadgeCheck, Banknote, Bell, BellRing, Bike, Blocks,
-  BookMarked, BookOpen, Bot, Boxes, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock,
-  CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser,
-  ClipboardCheck, ClipboardList, Clock, Contact, Copy, CreditCard, DatabaseBackup, DoorOpen, Download, EqualApproximately, Eye,
-  FileBadge, FileClock, FileCode, FileDown, FilePenLine, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter,
-  Folder, FolderMinus, FolderOpen, FolderPlus, Gauge, GitCompare, GraduationCap, Hand, HandCoins, HandHelping, Handshake, Hash, History,
-  Hourglass, House, IdCard, Inbox, KeyRound, Landmark, Layers, LayoutTemplate, ListChecks, ListTodo, ListTree,
-  Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, Network, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
-  PiggyBank, QrCode, Radio, Receipt, ReceiptText, Repeat, Scale, ScanEye, Scissors, SearchCheck, Settings, Settings2, Shield,
-  ShieldCheck, ShoppingBag, Sigma, Signpost, SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tablet, Tags,
-  TrafficCone, Trash2, TreePalm, TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Waypoints, Link
-  as LinkIcono, type LucideIcon,
+  AlarmClock, Armchair, ArrowDownToLine, ArrowUpFromLine, Award, BadgeCheck, Bell, BellRing, Bike, Blocks, BookMarked,
+  BookOpen, Bot, Boxes, Building2, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn,
+  ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser, ClipboardCheck, ClipboardList,
+  Contact, Copy, CreditCard, DatabaseBackup, Download, EqualApproximately, Eye, FileBadge, FileClock, FileCode,
+  FileDown, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter, Folder, FolderMinus, FolderOpen,
+  FolderPlus, Gauge, GitCompare, Globe, Hand, HandCoins, HandHelping, Handshake, Hash, House, IdCard, Inbox, KeyRound,
+  Landmark, Layers, LayoutDashboard, LayoutTemplate, ListChecks, ListTodo, ListTree, Lock, Mail, MailCheck, MessageCircle,
+  MessagesSquare, Network, Package, PackageCheck, Palette, Pencil, Percent, PiggyBank, QrCode, Receipt, ReceiptText,
+  Repeat, Scale, ScanEye, Scissors, Settings, Settings2, Shield, ShieldCheck, ShoppingBag, Sigma, Signpost,
+  SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tags, TrafficCone, Trash2,
+  TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Waypoints,
+  Link   as LinkIcono, type LucideIcon,
 } from 'lucide-react'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
+import { TARJETAS_LABORAL } from './menuLaboral'
 import type { Condicion, Interruptor } from '@/modules/conta/mapa/condiciones'
 
 export const MEDIDAS = {
@@ -66,12 +67,40 @@ export const TEXTOS = {
   sinFavoritas: 'Pulsa la estrella de cualquier pantalla y sale aquí.',
   anadir: 'Añadir a favoritas',
   quitar: 'Quitar de favoritas',
+  todaviaNo: 'Todavía no',
+  enGris: 'En gris, lo que aún no está en Sumied.',
   pendientes: 'por mirar',
   nexo: 'Lo que Nexo tiene de esta empresa',
-  menuDeAntes: 'Volver al menú de antes',
-  menuNuevo: 'Volver al menú nuevo',
   folvy: 'Volver a Folvy',
+  nivel: 'Las palabras del programa',
+  ayuda: 'Teclas y colores',
+  deLaAyuda: 'Volver',
 } as const
+
+/** Lo que cada persona elige de cómo se lo cuenta el programa: cambian las palabras y la ayuda, nunca dónde está cada cosa. */
+export const NIVELES_DEL_MENU = [
+  { nivel: 'sin_experiencia', nombre: 'Sin experiencia', dice: 'Con palabras de todos los días.' },
+  { nivel: 'medio', nombre: 'Medio', dice: 'Con los nombres de la contabilidad, sin códigos.' },
+  { nivel: 'experto', nombre: 'Experto', dice: 'Con cuentas, claves y referencias a la norma.' },
+] as const
+
+/** Las teclas que valen en cualquier pantalla (menu/useTeclasDelMenu.ts) y las que se repiten en muchas. */
+export const TECLAS = [
+  { tecla: 'Ctrl K', hace: 'Buscar una pantalla, un cliente o algo que hacer' },
+  { tecla: 'Ctrl E', hace: 'Cambiar de empresa' },
+  { tecla: 'F4', hace: 'Buscar, como Ctrl K' },
+  { tecla: 'F5', hace: 'El mayor de la cuenta en la que estás, en otra pestaña' },
+  { tecla: 'F8', hace: 'De recibida a emitida y a asiento' },
+  { tecla: 'F2', hace: 'Guardar, validar o emitir lo que estás escribiendo' },
+  { tecla: 'Esc', hace: 'Cerrar lo que está abierto encima' },
+] as const
+
+/** Qué quiere decir cada color en las pantallas. */
+export const COLORES_DE_LAS_PANTALLAS = [
+  { tono: 'propuesto', nombre: 'Propuesto', dice: 'lo ha puesto Sumied y espera tu visto bueno' },
+  { tono: 'duda', nombre: 'Por revisar', dice: 'te pide una decisión' },
+  { tono: 'seguro', nombre: 'Hecho', dice: 'ya está' },
+] as const
 
 /** El color de cada tarjeta dice qué se hace en ella: el mismo tipo, siempre del mismo color. */
 export const TIPOS_DE_TARJETA = {
@@ -99,24 +128,38 @@ export interface Pantalla {
   segun?: true
   /** Con `segun`: la dirección del menú de antes que la hace salir, si no es la suya (la entrada lleva a una vista de otra pantalla). */
   saleCon?: string
+  /** Direcciones de más adentro que no cuelgan de la suya. */
+  dentro?: readonly string[]
   /** La misma pantalla vista de otra forma: enlaces pequeños al lado del nombre. */
   formas?: readonly { nombre: string; ruta: string }[]
   /** Lo que espera en ella: sale un número a su lado, y el área suma los de sus pantallas. */
   cuenta?: readonly Cuenta[]
+  /** Encima de la pantalla, las salidas de lo que se ve: Pantalla, Imprimir, PDF, XLS y Correo. La que ya tiene su PDF o su Excel no los repite. */
+  salidas?: 'todas' | 'sinExcel' | 'sinPdfNiExcel'
+  /** Cómo sale en su tarjeta y entre sus vecinas, si ahí sobra parte del nombre («Vacaciones», dentro de «Ausencias»). */
+  corto?: string
 }
+/** Una función que aún no está: sale en gris en su tarjeta y su dirección dice «Todavía no». */
+export interface SinHacer { nombre: string; ruta: string }
 export interface Tarjeta {
   titulo: string
   tipo: TipoTarjeta
   pantallas: readonly Pantalla[]
+  /** Un área con mucho dentro se parte en apartados: el panel los pone en una fila y enseña las tarjetas del elegido. */
+  apartado?: string
+  /** Lo que aún no está, en gris detrás de sus pantallas. */
+  sinHacer?: readonly SinHacer[]
   /** Solo en una cuenta que lleva clientes. */
   soloDespacho?: true
   /** Sus pantallas ya se cambian con las pestañas de la propia pantalla: no salen otra vez arriba. */
   pestanasPropias?: true
+  /** Es de quien mira, no de la empresa abierta: también se puede cambiar mirando una empresa inactiva. */
+  deLaPersona?: true
   /** Lo que se lleva al pasar de una vecina a otra (la campaña elegida). */
   conserva?: readonly string[]
 }
 /** Lo que se sabe contar: lo de la empresa (marco/useCuentasMenu) y las conversaciones del CRM sin contestar. */
-export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm' | 'vencimientos'
+export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm' | 'vencimientos' | 'erp10'
 /** Lo que aún no existe, por tipo de empresa: el panel lo dice al pie. */
 export type Faltan = Partial<Record<'siempre' | Condicion, readonly string[]>>
 export interface Area {
@@ -212,6 +255,7 @@ export const AREAS: readonly Area[] = [
   } },
   { id: 'despacho', nombre: 'Despacho', nombreSinDespacho: 'Administración', icono: UserCog, de: 'todos', tarjetas: [
     { titulo: 'El mes', tipo: 'trabajar', soloDespacho: true, pantallas: [
+      { id: 'resumenDespacho', nombre: 'Resumen del despacho', corto: 'Resumen', icono: LayoutDashboard, ruta: 'inicio/resumen/despacho' },
       { id: 'elMes', nombre: 'El mes de un vistazo', icono: CalendarDays, ruta: 'ventas/clientes-y-cuotas/inicio' },
       { id: 'cuotasMes', nombre: 'Lo previsto del mes', icono: CalendarClock, ruta: 'ventas/clientes-y-cuotas/cuotas-del-mes' },
       { id: 'cobroMes', nombre: 'Revisar el cobro', icono: Wallet, ruta: 'ventas/clientes-y-cuotas/cobro' },
@@ -226,6 +270,7 @@ export const AREAS: readonly Area[] = [
       { id: 'gocardless', nombre: 'Comparar con GoCardless', icono: GitCompare, ruta: 'ventas/clientes-y-cuotas/frente-a-gocardless' },
     ] },
     { titulo: 'Equipo y permisos', tipo: 'configurar', pantallas: [
+      { id: 'resumenUsuarios', nombre: 'Resumen de usuarios y conexiones', corto: 'Resumen', icono: LayoutDashboard, ruta: 'inicio/resumen/usuarios' },
       { id: 'usuarios', nombre: 'Usuarios', icono: Users, ruta: 'administracion/usuarios' },
       { id: 'permisos', nombre: 'Permisos', icono: ShieldCheck, ruta: 'administracion/permisos' },
       { id: 'permisosModulo', nombre: 'Permisos por módulo', icono: Shield, ruta: 'administracion/permisos-modulo' },
@@ -245,6 +290,7 @@ export const AREAS: readonly Area[] = [
   } },
   { id: 'contabilidad', nombre: 'Contabilidad', icono: BookOpen, de: 'empresa', tarjetas: [
     { titulo: 'Trabajar', tipo: 'trabajar', pantallas: [
+      { id: 'resumenContabilidad', nombre: 'Resumen de contabilidad', corto: 'Resumen', icono: LayoutDashboard, ruta: 'inicio/resumen/contabilidad' },
       { id: 'diario', nombre: 'Diario', icono: BookOpen, ruta: 'libros/diario', solo: 'plan_general', cuenta: ['libros'], formas: [{ nombre: 'detallado', ruta: 'libros/diario/diario-detallado' }, { nombre: 'resumido', ruta: 'libros/diario/resumido' }] },
       { id: 'nuevo', nombre: 'Nuevo asiento', icono: SquarePen, ruta: 'libros/diario/nuevo', solo: 'plan_general' },
       { id: 'estIngresos', nombre: 'Ingresos', icono: TrendingUp, ruta: 'estimacion/libro-ingresos', solo: 'estimacion' },
@@ -258,14 +304,14 @@ export const AREAS: readonly Area[] = [
       { id: 'mayor', nombre: 'Mayor', icono: BookMarked, ruta: 'libros/mayor/libro-mayor', solo: 'plan_general' },
       { id: 'sumas', nombre: 'Sumas y saldos', icono: Sigma, ruta: 'libros/mayor/sumas-saldos', solo: 'plan_general', segun: true },
       { id: 'acumulados', nombre: 'Acumulados', icono: Layers, ruta: 'libros/mayor/acumulados', solo: 'plan_general', segun: true },
-      { id: 'balance', nombre: 'Balance', icono: Scale, ruta: 'libros/balances/balance', solo: 'plan_general', formas: [{ nombre: 'detallado', ruta: 'libros/balances/balance?ver=detallado' }, { nombre: 'listado', ruta: 'libros/balances/balance?ver=listado' }] },
-      { id: 'pyg', nombre: 'Pérdidas y ganancias', icono: ChartColumn, ruta: 'libros/balances/pyg', solo: 'plan_general', segun: true, formas: [{ nombre: 'detallado', ruta: 'libros/balances/pyg?ver=detallado' }, { nombre: 'listado', ruta: 'libros/balances/pyg?ver=listado' }] },
-      { id: 'ecpn', nombre: 'Cambios en el patrimonio neto', icono: Landmark, ruta: 'libros/balances/ecpn', solo: 'plan_general', segun: true },
-      { id: 'resultados', nombre: 'Análisis del negocio', icono: ChartLine, ruta: 'listados/analitica/analisis', solo: 'plan_general' },
+      { id: 'balance', nombre: 'Balance', icono: Scale, ruta: 'libros/balances/balance', salidas: 'sinPdfNiExcel', solo: 'plan_general', formas: [{ nombre: 'detallado', ruta: 'libros/balances/balance?ver=detallado' }, { nombre: 'listado', ruta: 'libros/balances/balance?ver=listado' }] },
+      { id: 'pyg', nombre: 'Pérdidas y ganancias', icono: ChartColumn, ruta: 'libros/balances/pyg', salidas: 'sinPdfNiExcel', solo: 'plan_general', segun: true, formas: [{ nombre: 'detallado', ruta: 'libros/balances/pyg?ver=detallado' }, { nombre: 'listado', ruta: 'libros/balances/pyg?ver=listado' }] },
+      { id: 'ecpn', nombre: 'Cambios en el patrimonio neto', icono: Landmark, ruta: 'libros/balances/ecpn', salidas: 'sinPdfNiExcel', solo: 'plan_general', segun: true },
+      { id: 'resultados', nombre: 'Análisis del negocio', icono: ChartLine, ruta: 'listados/analitica/analisis', salidas: 'sinPdfNiExcel', solo: 'plan_general' },
       { id: 'estResultados', nombre: 'Pérdidas y ganancias', icono: ChartLine, ruta: 'estimacion/cuenta-resultados', solo: 'estimacion' },
       { id: 'estRegistroVentas', nombre: 'Registro de ventas e ingresos', icono: FileUp, ruta: 'estimacion/registro-ventas', solo: 'estimacion', segun: true },
       { id: 'estRegistroCompras', nombre: 'Registro de compras y gastos', icono: FileDown, ruta: 'estimacion/registro-compras', solo: 'estimacion', segun: true },
-      { id: 'informeGrupo', nombre: 'Informes del grupo', icono: Blocks, ruta: 'informe-del-grupo', segun: true },
+      { id: 'informeGrupo', nombre: 'Informes del grupo', icono: Blocks, ruta: 'informe-del-grupo', salidas: 'sinPdfNiExcel', segun: true },
     ] },
     { titulo: 'Libros de IVA', tipo: 'impuestos', pantallas: [
       { id: 'libroIva', nombre: 'Libro de IVA', icono: Percent, ruta: 'libros/registro/libro-iva', solo: 'plan_general', segun: true },
@@ -273,7 +319,9 @@ export const AREAS: readonly Area[] = [
       { id: 'registroRecibidas', nombre: 'Registro de recibidas', icono: FileDown, ruta: 'libros/registro/recibidas', solo: 'plan_general', segun: true },
       { id: 'retenciones', nombre: 'Libro de retenciones', icono: Scissors, ruta: 'libros/registro/retenciones', solo: 'plan_general', segun: true },
       { id: 'suplidos', nombre: 'Suplidos', icono: HandHelping, ruta: 'libros/registro/suplidos', solo: 'plan_general', segun: true },
-      { id: 'aeat', nombre: 'Formato de Hacienda', icono: FileCode, ruta: 'libros/registro/formato-aeat', solo: 'plan_general', segun: true },
+      { id: 'bienesInversion', nombre: 'Bienes de inversión', icono: Package, ruta: 'libros/registro/bienes-inversion', salidas: 'sinExcel', solo: 'plan_general' },
+      { id: 'intracomunitarias', nombre: 'Intracomunitarias', icono: Globe, ruta: 'libros/registro/intracomunitarias', salidas: 'sinPdfNiExcel', solo: 'plan_general' },
+      { id: 'aeat', nombre: 'Formato de Hacienda', icono: FileCode, ruta: 'libros/registro/formato-aeat', salidas: 'sinExcel', solo: 'plan_general', segun: true },
       { id: 'estLibroIva', nombre: 'Libro de IVA', icono: Percent, ruta: 'estimacion/libro-iva', solo: 'estimacion', segun: true },
       { id: 'estLibroBienes', nombre: 'Bienes de inversión', icono: Package, ruta: 'estimacion/libro-bienes', solo: 'estimacion', segun: true },
       { id: 'estSuplidos', nombre: 'Suplidos', icono: HandHelping, ruta: 'estimacion/suplidos', solo: 'estimacion', segun: true },
@@ -283,6 +331,7 @@ export const AREAS: readonly Area[] = [
       { id: 'cierreAnual', nombre: 'Cierre anual', icono: Lock, ruta: 'libros/cierre/cierre-ejercicio', solo: 'plan_general' },
       { id: 'ejercicios', nombre: 'Ejercicios', icono: CalendarRange, ruta: 'libros/cierre/ejercicios', solo: 'plan_general', segun: true },
       { id: 'cuentasAnuales', nombre: 'Cuentas anuales', icono: FileBadge, ruta: 'libros/anuales/cuentas-anuales', solo: 'plan_general', segun: true },
+      { id: 'mapeoCuentas', nombre: 'Qué cuentas alimentan cada línea', icono: ListTree, ruta: 'libros/anuales/mapeo', solo: 'plan_general' },
     ] },
     { titulo: 'Configurar', tipo: 'configurar', pantallas: [
       { id: 'plan', nombre: 'Plan contable', icono: ListTree, ruta: 'ajustes/plan', segun: true },
@@ -307,7 +356,8 @@ export const AREAS: readonly Area[] = [
   } },
   { id: 'facturas', nombre: 'Facturas', icono: ReceiptText, de: 'empresa', tarjetas: [
     { titulo: 'Ventas', tipo: 'trabajar', pantallas: [
-      { id: 'emitidas', nombre: 'Facturas emitidas', icono: FileUp, ruta: 'ventas/facturas' },
+      { id: 'resumenFacturas', nombre: 'Resumen de facturas', corto: 'Resumen', icono: LayoutDashboard, ruta: 'inicio/resumen/facturas' },
+      { id: 'emitidas', nombre: 'Facturas emitidas', icono: FileUp, ruta: 'ventas/facturas', salidas: 'todas' },
       { id: 'nuevaVenta', nombre: 'Hacer una factura', icono: FilePlus, ruta: 'ventas/facturas/nueva' },
       { id: 'emitidaAMano', nombre: 'Apuntar una emitida', icono: Pencil, ruta: 'ventas/facturas/a-mano', segun: true },
       { id: 'estExpedidas', nombre: 'Facturas expedidas del libro', icono: FileUp, ruta: 'estimacion/facturas-expedidas', solo: 'estimacion' },
@@ -317,12 +367,12 @@ export const AREAS: readonly Area[] = [
       { id: 'verifactu', nombre: 'Verifactu', icono: QrCode, ruta: 'ajustes/verifactu', segun: true },
     ] },
     { titulo: 'Compras', tipo: 'trabajar', pantallas: [
-      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos', solo: 'plan_general', cuenta: ['recibidas', 'aclarar'] },
+      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos', salidas: 'todas', solo: 'plan_general', cuenta: ['recibidas', 'aclarar'] },
       // AUT2 · Un autónomo de libros tiene UNA pantalla de recibidas, la del libro, con la cuenta de lo que falta por guardar.
       { id: 'estRecibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'estimacion/facturas-recibidas', solo: 'estimacion', cuenta: ['recibidas', 'aclarar'] },
       { id: 'recibidaAMano', nombre: 'Apuntar una recibida', icono: Pencil, ruta: 'documentos/nueva', segun: true },
       { id: 'recepciones', nombre: 'Recepciones del local', icono: PackageCheck, ruta: 'compras', segun: true, cuenta: ['compras'] },
-      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'documentos?ver=por-revisar', solo: 'plan_general', segun: true, saleCon: 'compras', cuenta: ['recibidas'] },
+      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'documentos?ver=por-revisar', salidas: 'todas', solo: 'plan_general', segun: true, saleCon: 'compras', cuenta: ['recibidas'] },
       { id: 'estOtrosGastos', nombre: 'Otros gastos', icono: CircleMinus, ruta: 'estimacion/otros-gastos', solo: 'estimacion', segun: true },
       { id: 'repartidores', nombre: 'Repartidores', icono: Bike, ruta: 'compras/repartidores', segun: true },
     ] },
@@ -359,6 +409,7 @@ export const AREAS: readonly Area[] = [
   ] },
   { id: 'impuestos', nombre: 'Impuestos', icono: Stamp, de: 'empresa', interruptor: 'conta_impuestos', tarjetas: [
     { titulo: 'Trimestre', tipo: 'impuestos', pantallas: [
+      { id: 'resumenImpuestos', nombre: 'Resumen de impuestos', corto: 'Resumen', icono: LayoutDashboard, ruta: 'inicio/resumen/impuestos' },
       { id: 'trimestre', nombre: 'Este trimestre', icono: CalendarDays, ruta: 'impuestos/trimestre', segun: true },
       { id: 'm303', nombre: 'IVA', numero: '303', ruta: 'impuestos/trimestre?de=modelos' },
       { id: 'm111', nombre: 'Retenciones', numero: '111', ruta: 'impuestos/trimestre?de=modelos' },
@@ -382,48 +433,8 @@ export const AREAS: readonly Area[] = [
       { id: 'certificadosHacienda', nombre: 'Certificados de Hacienda', icono: BadgeCheck, ruta: 'impuestos/certificados', segun: true },
     ] },
   ] },
-  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: [
-    { titulo: 'Personas', tipo: 'consultar', pantallas: [
-      // LAB3a · En un despacho, la primera: la gente de todos sus clientes (no solo de la empresa abierta).
-      { id: 'laboralTodas', nombre: 'Trabajadores de todos los clientes', icono: UsersRound, ruta: 'laboral/empresas', solo: 'asesoria', segun: true },
-      // LAB9a · Los vencimientos de contratos de todas las empresas, con su número (pasado o a 7 días).
-      { id: 'laboralVencimientos', nombre: 'Vencimientos', icono: CalendarClock, ruta: 'laboral/vencimientos', segun: true, cuenta: ['vencimientos'] },
-      { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
-      // ALT1b · Dar de alta a un trabajador (formulario entero).
-      { id: 'laboralAlta', nombre: 'Dar de alta', icono: UserPlus, ruta: 'laboral/alta', segun: true },
-      { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true },
-      { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true },
-      { id: 'formacion', nombre: 'Formación', icono: GraduationCap, ruta: 'laboral/formacion', segun: true },
-      { id: 'centros', nombre: 'Centros de trabajo', icono: MapPin, ruta: 'laboral/centros', segun: true },
-      { id: 'portal', nombre: 'Portal del empleado', icono: Smartphone, ruta: 'laboral/portal', segun: true },
-      { id: 'laboralImportar', nombre: 'Importar historial', icono: History, ruta: 'laboral/importar-historial', segun: true },
-    ] },
-    { titulo: 'Fichajes', tipo: 'trabajar', pantallas: [
-      { id: 'ahora', nombre: 'Ahora mismo', icono: Radio, ruta: 'laboral/ahora-mismo', segun: true },
-      { id: 'fichajesPorRevisar', nombre: 'Para revisar', icono: SearchCheck, ruta: 'laboral/para-revisar', segun: true },
-      { id: 'control', nombre: 'Control horario', icono: Clock, ruta: 'laboral/control-horario', segun: true },
-      { id: 'registro', nombre: 'Registro', icono: NotebookPen, ruta: 'laboral/registro-jornada', segun: true },
-      { id: 'bolsa', nombre: 'Bolsa de horas', icono: Hourglass, ruta: 'laboral/bolsa-horas', segun: true },
-      { id: 'recordatorios', nombre: 'Recordatorios de fichaje', icono: AlarmClock, ruta: 'laboral/recordatorios-fichaje', segun: true },
-      { id: 'kiosko', nombre: 'Fichar en una tablet', icono: Tablet, ruta: 'laboral/kiosko', segun: true },
-    ] },
-    { titulo: 'Turnos', tipo: 'trabajar', pantallas: [
-      { id: 'cuadrante', nombre: 'Cuadrante', icono: CalendarRange, ruta: 'laboral/calendario', segun: true },
-      { id: 'cambios', nombre: 'Cambios', icono: ArrowLeftRight, ruta: 'laboral/cambios', segun: true },
-      { id: 'turnosTipo', nombre: 'Turnos tipo', icono: Copy, ruta: 'laboral/plantilla-turnos', segun: true },
-      { id: 'disponibilidad', nombre: 'Disponibilidad', icono: Hand, ruta: 'laboral/disponibilidad', segun: true },
-      { id: 'abiertos', nombre: 'Turnos abiertos', icono: DoorOpen, ruta: 'laboral/turnos-abiertos', segun: true },
-      { id: 'horasContrato', nombre: 'Horas y contrato', icono: FileClock, ruta: 'laboral/plantilla', segun: true },
-    ] },
-    { titulo: 'Gestoría', tipo: 'configurar', pantallas: [
-      { id: 'contrato', nombre: 'Contrato y convenio', icono: FilePenLine, ruta: 'laboral/llega/contrato', segun: true },
-      { id: 'calcular', nombre: 'Nóminas calculadas', icono: Calculator, ruta: 'laboral/llega/nominasSumied', segun: true },
-      { id: 'liquidacion', nombre: 'Seguros sociales', icono: Shield, ruta: 'laboral/llega/seguros', segun: true },
-      { id: 'sepe', nombre: 'SEPE', icono: Building, ruta: 'laboral/llega/sepe', segun: true },
-    ] },
-  ], faltan: {
-    siempre: ['Incidencias', 'Afiliación'],
-  } },
+  // Lo de Laboral, por apartados y con lo que falta en su sitio, está en menuLaboral.ts. Se pinta como las demás áreas.
+  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: TARJETAS_LABORAL },
   { id: 'documentos', nombre: 'Documentos', icono: Folder, de: 'empresa', tarjetas: [
     { titulo: 'Lo que llega', tipo: 'trabajar', pantallas: [
       { id: 'documentos', nombre: 'Documentos', icono: FolderOpen, ruta: 'inicio/documentos' },
@@ -433,7 +444,7 @@ export const AREAS: readonly Area[] = [
       { id: 'traerErp10', nombre: 'Traer de ERP10', icono: Download, ruta: 'libros/diario/traer-erp10', solo: 'plan_general', segun: true },
       { id: 'estTraerErp10', nombre: 'Traer facturas de ERP10', icono: Download, ruta: 'estimacion/facturas-recibidas?traer=1', solo: 'estimacion', segun: true },
       { id: 'diez', nombre: 'Pendientes de Diez', icono: ClipboardList, ruta: 'libros/diario/pendientes-diez', segun: true },
-      { id: 'salidaErp10', nombre: 'Salida a ERP10', icono: Upload, ruta: 'libros/cierre/salida-erp10', segun: true },
+      { id: 'salidaErp10', nombre: 'Salida a ERP10', icono: Upload, ruta: 'libros/cierre/salida-erp10', segun: true, cuenta: ['erp10'] },
       { id: 'cuadreErp10', nombre: 'Cuadre con ERP10', icono: EqualApproximately, ruta: 'libros/cierre/cuadre-erp10', segun: true },
     ] },
   ], faltan: {
@@ -459,7 +470,7 @@ export const AREAS: readonly Area[] = [
       { id: 'ventasPorDia', nombre: 'Ventas por día', icono: CalendarDays, ruta: 'ajustes/ventas-por-dia', segun: true },
       { id: 'correoFacturas', nombre: 'Correo de facturas', icono: Mail, ruta: 'ajustes/correo-facturas', segun: true },
     ] },
-    { titulo: 'Avisos y aspecto', tipo: 'configurar', pantallas: [
+    { titulo: 'Avisos y aspecto', deLaPersona: true, tipo: 'configurar', pantallas: [
       { id: 'avisos', nombre: 'Avisos', icono: BellRing, ruta: 'ajustes/avisos', segun: true },
       { id: 'color', nombre: 'Color del programa', icono: Palette, ruta: 'ajustes/color' },
     ] },

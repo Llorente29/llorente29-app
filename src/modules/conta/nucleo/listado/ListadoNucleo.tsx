@@ -32,15 +32,13 @@
 //
 // LAS CIFRAS, LAS DE HOY (regla 31): se leen con las mismas funciones que los
 // listados de hoy (librosService) y se calculan con las mismas (sumasYSaldos,
-// extracto, resumir, cifrasLibro). Detrás del interruptor conta_nucleo: fuera de
-// una pestaña del núcleo no se pinta nunca (ListadoSegun).
+// extracto, resumir, cifrasLibro). En el móvil no se pinta nunca (ListadoSegun).
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { usePestana, usePestanaActiva } from '@/modules/conta/diseno/plantillas'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -54,7 +52,6 @@ import {
   type Movimiento,
 } from '@/modules/conta/services/librosService'
 import { EstadoFicha, CasillaFecha } from '../ficha/piezas'
-import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { PanelDocumento } from '../ficha/PanelDocumento'
 import { cuentasQueEncajan } from '../ficha/teclas'
 import {
@@ -87,13 +84,13 @@ const NOMBRE: Record<QueListado, string> = {
 
 /** El ancho de cada columna en pantalla (%), el mismo en el listado y en su total (si el árbol no trae los suyos). */
 const ANCHOS: Record<QueListado, number[]> = {
-  sumas: [17, 30, 13, 13, 13.5, 13.5],
-  mayor: [13, 8, 31, 12, 12, 12, 12],
+  sumas: [19, 21, 15, 15, 15, 15],
+  mayor: [17, 8, 15, 15, 15, 15, 15],
   diario: [18, 46, 18, 18],
-  emitidas: [11, 15, 12, 20, 11, 6, 12, 13],
-  recibidas: [11, 15, 12, 20, 11, 6, 12, 13],
-  iva: [11, 15, 12, 20, 11, 6, 12, 13],
-  detallado: [8, 8, 24, 30, 10, 10, 10],
+  emitidas: [13, 14, 12, 17, 13, 6, 12, 13],
+  recibidas: [13, 14, 12, 17, 13, 6, 12, 13],
+  iva: [13, 14, 12, 17, 13, 6, 12, 13],
+  detallado: [12, 8, 19, 20, 11, 15, 15],
   balance: [60, 4, 36],
   pyg: [60, 4, 36],
   // E4c · Las de Libros traen sus anchos en el árbol.
@@ -131,11 +128,8 @@ type Crudo =
   | { que: 'balance' | 'pyg'; columnas: { col: ColumnaPeriodo; saldos: SaldoPartido[] | null }[]; lineas: Awaited<ReturnType<typeof leerLineas>>; mapeo: Awaited<ReturnType<typeof leerMapeo>> }
 
 export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada?: string | null }) {
-  const piel = useAspectoNuevo()
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
-  const pestana = usePestana()
-  const viva = usePestanaActiva()
   const navegar = useNavigate()
   const [params] = useSearchParams()
   const hoy = hoyEnMadrid()
@@ -462,21 +456,18 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
     setHecho(`Configuración «${nombre}» puesta.`)
   }
 
-  // Esc: en la hoja, vuelve al listado; en el listado (no en una casilla), cierra la pestaña como la ficha.
+  // Esc: en la hoja, vuelve al listado.
   const raiz = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
-    if (!viva) return
     const f = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const foco = document.activeElement
       if (!foco || !raiz.current?.contains(foco)) return
-      if (imprimiendo) { e.preventDefault(); setImprimiendo(false); return }
-      if (foco.matches('input, select, textarea')) return
-      if (pestana?.cerrar) { e.preventDefault(); pestana.cerrar() }
+      if (imprimiendo) { e.preventDefault(); setImprimiendo(false) }
     }
     window.addEventListener('keydown', f)
     return () => window.removeEventListener('keydown', f)
-  }, [viva, imprimiendo, pestana])
+  }, [imprimiendo])
 
   const ponerFechas = (d: string, h: string) => { if (ejercicio) setFechas({ ejercicio: ejercicio.id, desde: d, hasta: h }) }
   const columnas = av?.columnas ?? []
@@ -493,6 +484,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       data-ancho={anchoEntero || undefined} data-compacta={columnas.length > 8 || undefined}>
       {!enVentana && <BarraSalidas s={salidas} />}
       <header className="kl-cabecera">
+        <h1 className="kl-titulo">{NOMBRE[ef]}</h1>
         {a && (a.cuadra === null
           ? <EstadoFicha tono="gris" fuerte={cuantasTexto(ef, a.cuantas)} resto="" />
           : a.cuadra
@@ -577,12 +569,12 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                   </>
                 )}
                 {conCuentas(que) && (
-                  <>
+                  <span className="kl-rango">
                     <span className="kl-apoyo">{que === 'acumulados' ? 'Subcuenta inicial' : 'De la cuenta'}</span>
                     <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rango.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, desde: v }))} />
                     <span className="kl-apoyo">{que === 'acumulados' ? 'final' : 'a la'}</span>
                     <CasillaCuenta id="kl-cuenta-hasta" etiqueta="A la cuenta" valor={rango.hasta} marca="última" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, hasta: v }))} />
-                  </>
+                  </span>
                 )}
               </div>
               {panel && <PanelOpciones que={que} vals={vals} poner={poner} cuentas={cuentas.datos ?? []} empresa={activa?.razonSocial || activa?.nombre || ''} />}
@@ -643,7 +635,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
             <span>Dos veces sobre un movimiento abre su asiento en otra pestaña</span>
           </footer>
         </div>
-        {!anchoEntero && <PanelDocumento unaFila={piel}
+        {!anchoEntero && <PanelDocumento unaFila
           documento={entryId ? (doc.error ? null : doc.datos === null ? undefined : doc.datos.doc) : null}
           sinDocumentoTexto={entryId ? 'Este movimiento no tiene documento.' : 'Marca un movimiento y aquí sale su documento.'}
           accion={<button type="button" className="kf-enlace" disabled={!entryId} onClick={() => abrirAsiento(entryId ?? undefined)}>Abrir el asiento</button>}

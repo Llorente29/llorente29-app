@@ -67,7 +67,10 @@ export interface VistaMes {
   anterior: { anio: number; mes: number; personas: PersonaAnterior[] } | null
 }
 /** Lo que se sabe de cada recibo calculado del mes, para explicar qué ha cambiado. */
-export interface DelRecibo { retencion: number | null; lineas: LineaImporte[] }
+export interface DelRecibo { retencion: number | null; lineas: LineaImporte[]; datos?: DatosRecibo; bases?: Bases; nif?: string; discapacidad?: number }
+export interface Bases { irpf: number; comunes: number; accidentes: number }
+/** Por lo que se puede agrupar el resumen: lo que regía al calcular. */
+export interface DatosRecibo { grupo?: string; categoria?: string; puesto?: string; cuenta?: string; clave?: string }
 
 export const calculadas = (v: VistaMes): Fila[] => v.filas.filter((f) => f.calculado === true)
 export const fuera = (v: VistaMes): Fila[] => v.filas.filter((f) => f.calculado !== true)
@@ -142,7 +145,7 @@ export const PASOS = [
 
 // ── Confirmar antes de calcular (nom_confirmar_ver) ──
 export interface Concepto { id: string; codigo: string; nombre: string; importe: number; periodicidad: 'mes' | 'paga'; origen: string; copiado: boolean; toca: boolean; desde: string; hasta: string }
-export interface Retencion { cegid: string | null; pedida: string | null; confirmada: string | null; minimo: string | null; maximo: string | null }
+export interface Retencion { cegid: string | null; pedida: string | null; confirmada: string | null; ha_cambiado?: boolean; minimo: string | null; maximo: string | null }
 export interface PorConfirmar {
   employee_id: string
   contrato_id: string
@@ -159,19 +162,12 @@ export interface Actividad { version: '2009' | '2025'; codigo: string; cuenta: s
 export interface VistaConfirmar { puede_modificar: boolean; personas: PorConfirmar[]; actividades: Actividad[] }
 
 export const sueldoPendiente = (p: PorConfirmar): boolean => p.falta_base || p.conceptos.some((c) => c.toca)
-export const retencionPendiente = (p: PorConfirmar): boolean => p.retencion.confirmada === null
 
-/** La que se propone: la mayor entre la última de Cegid y la que ha pedido. Nulo si no hay ninguna. */
-export function retencionPropuesta(r: Retencion): string | null {
-  const hay = [r.cegid, r.pedida].filter((x): x is string => x !== null)
-  return hay.length ? hay.reduce((a, b) => (Number(b) > Number(a) ? b : a)) : null
-}
+/** De dónde sale su retención (NOM3b): la calcula Sumied, salvo que alguien la haya puesto a mano. Lo de Cegid y lo que ha pedido la persona, a la vista. */
 export function deDondeLaRetencion(r: Retencion): string {
-  if (r.confirmada !== null) return 'Confirmada.'
-  const p = retencionPropuesta(r)
-  if (p === null) return 'No hay ninguna: escríbela.'
-  if (r.pedida !== null && p === r.pedida && r.pedida !== r.cegid) return r.cegid !== null ? `La ha pedido la persona. Cegid llevaba el ${coma(Number(r.cegid))} %.` : 'La ha pedido la persona.'
-  return 'La última de Cegid.'
+  const dice = (t: string | null, como: string): string[] => (t === null ? [] : [`${como} el ${coma(Number(t))} %.`])
+  if (r.confirmada !== null) return ['Puesta a mano.', ...(r.ha_cambiado ? ['Después ha cambiado la de Cegid o la que ha pedido: mírala.'] : []), ...dice(r.cegid, 'Cegid llevaba'), ...dice(r.pedida, 'Ha pedido')].join(' ')
+  return ['Al calcular la nómina.', ...dice(r.cegid, 'Cegid llevaba'), ...dice(r.pedida, 'Ha pedido')].join(' ')
 }
 
 /** El bruto de un mes entero sin pagas: lo de cada mes, con lo que rige el último día. */
@@ -188,23 +184,22 @@ export function dudaDeSueldo(p: PorConfirmar): boolean {
   const bases = p.conceptos.filter((c) => c.codigo.toLowerCase() === 'salario_base')
   return bases.some((a, i) => bases.some((b, j) => j > i && a.desde <= b.hasta && b.desde <= a.hasta))
 }
-/** Se puede confirmar sin escribir nada: tiene sueldo, sin dudas, y una retención que proponer. */
+/** Se puede confirmar sin escribir nada: tiene sueldo y sin dudas. */
 export const sinDudas = (p: PorConfirmar): boolean =>
-  (sueldoPendiente(p) || retencionPendiente(p)) && !p.falta_base && p.conceptos.length > 0 && !dudaDeSueldo(p) && (!retencionPendiente(p) || retencionPropuesta(p.retencion) !== null)
+  sueldoPendiente(p) && !p.falta_base && p.conceptos.length > 0 && !dudaDeSueldo(p)
 
 export const versionCnae = (anio: number): '2009' | '2025' => (anio >= 2026 ? '2025' : '2009')
 export const cuentas = (v: VistaConfirmar): string[] => [...new Set(v.personas.map((p) => p.condicion?.cuenta_cotizacion).filter((x): x is string => !!x))].sort()
 export const actividadDe = (v: VistaConfirmar, cuenta: string, anio: number): Actividad | null =>
   v.actividades.find((a) => a.cuenta === cuenta && a.version === versionCnae(anio)) ?? null
 
-/** Cuántos datos hay por confirmar y cuántos son: una actividad por cuenta, y sueldo y retención por contrato. */
+/** Cuántos datos hay por confirmar y cuántos son: una actividad por cuenta y un sueldo por contrato. La retención la calcula Sumied. */
 export function cuentaDeDatos(v: VistaConfirmar, anio: number) {
   const cs = cuentas(v)
   const actividad = cs.filter((c) => !actividadDe(v, c, anio)).length
   const sueldos = v.personas.filter(sueldoPendiente).length
-  const retenciones = v.personas.filter(retencionPendiente).length
-  const total = cs.length + v.personas.length * 2
-  return { actividad, sueldos, retenciones, pendientes: actividad + sueldos + retenciones, total, cuentas: cs.length, contratos: v.personas.length }
+  const total = cs.length + v.personas.length
+  return { actividad, sueldos, pendientes: actividad + sueldos, total, cuentas: cs.length, contratos: v.personas.length }
 }
 
 /** «1.480,00», «1480» o «14,5» → número; nulo si no se entiende. */
@@ -213,14 +208,79 @@ export function leerNumero(t: string): number | null {
   return m ? Number(`${m[1].replace(/\./g, '')}.${m[2] ?? '0'}`) : null
 }
 
-/** Lo que se manda a nom_confirmar: todos los trozos tal como se ven, con lo que se haya cambiado. */
-export function loQueSeManda(p: PorConfirmar, cambios: { importes?: Record<string, number>; base?: number; retencion?: number | null }) {
+/** Lo que se manda a nom_confirmar: todos los trozos tal como se ven, con lo que se haya cambiado. La retención, solo si se pone a mano («calcular» quita la que hubiera). */
+export function loQueSeManda(p: PorConfirmar, cambios: { importes?: Record<string, number>; base?: number; retencion?: number | 'calcular' }) {
   const clave = (c: Concepto) => `${c.id}|${c.desde}`
   const sueldo: { id?: string; desde?: string; importe: string }[] = p.conceptos.map((c) => ({ id: c.id, desde: c.desde, importe: String(cambios.importes?.[clave(c)] ?? c.importe) }))
   if (cambios.base !== undefined) sueldo.push({ importe: String(cambios.base) })
-  const ret = cambios.retencion ?? (p.retencion.confirmada !== null ? null : retencionPropuesta(p.retencion))
-  return { employee_id: p.employee_id, contrato_id: p.contrato_id, sueldo, ...(ret === null || ret === undefined ? {} : { retencion: String(ret) }) }
+  return { employee_id: p.employee_id, contrato_id: p.contrato_id, sueldo, ...(cambios.retencion === undefined ? {} : { retencion: String(cambios.retencion) }) }
 }
 
 /** El color de cada parte del bruto en la barra. */
 export const TONO: Record<Parte, string> = { liquido: 'ok', ss_trabajador: 'sol', irpf: 'falta', otros: 'azul' }
+
+// ── ASP6b · Cómo va el mes y Resumen del mes. Las dos salen de nom_mes_ver, como «Calcular todas»: el mismo mes da la misma cifra. ──
+export interface EmpresaDelMes { id: string; nombre: string; vista: VistaMes }
+
+export type Situacion = 'sin' | 'calculada'
+export const SITUACION: Record<Situacion, string> = { sin: 'Sin calcular', calculada: 'Calculada' }
+export interface FilaSituacion { clave: string; empresaId: string; empresa: string; fila: Fila; situacion: Situacion; falta: string }
+
+/** Cada nómina en una sola situación: las situaciones suman el total. Lo que falta, con las palabras del cálculo. */
+export function situaciones(empresas: readonly EmpresaDelMes[]): FilaSituacion[] {
+  return empresas.flatMap((e) => e.vista.filas.map((f) => {
+    const calculada = f.calculado === true
+    const falta = calculada
+      ? (f.cambios.length ? `Volver a calcular. ${f.cambios.join(' ')}` : '')
+      : [...(f.motivos?.length ? f.motivos : ['Calcularla.']), ...f.cambios].join(' ')
+    return { clave: `${e.id}:${f.employee_id}:${f.contrato_id}`, empresaId: e.id, empresa: e.nombre, fila: f, situacion: calculada ? 'calculada' as const : 'sin' as const, falta }
+  })).sort((a, b) => a.empresa.localeCompare(b.empresa, 'es') || (a.situacion === b.situacion ? a.fila.nombre.localeCompare(b.fila.nombre, 'es') : a.situacion === 'sin' ? -1 : 1))
+}
+
+/** La suma de unas filas calculadas, al céntimo. */
+export function sumaFilas(filas: readonly Fila[]): Totales {
+  const s = (k: keyof Totales) => filas.reduce((t, f) => t + cent(f[k] ?? 0), 0) / 100
+  return { devengado: s('devengado'), ss_trabajador: s('ss_trabajador'), irpf: s('irpf'), otros: s('otros'), liquido: s('liquido'), ss_empresa: s('ss_empresa'), pago_delegado: s('pago_delegado'), coste: s('coste') }
+}
+
+export interface Concepto2 { codigo: string; nombre: string; personas: number; total: number }
+/** Lo devengado, concepto a concepto (todo lo que no es descuento). Su suma es el devengado. */
+export function porConcepto(filas: readonly Fila[], del: ReadonlyMap<string, DelRecibo>): Concepto2[] {
+  const m = new Map<string, { nombre: string; gente: Set<string>; centimos: number }>()
+  for (const f of filas) for (const l of (f.recibo_id ? del.get(f.recibo_id)?.lineas : undefined) ?? []) {
+    if (l.clase === 'deduccion') continue
+    let x = m.get(l.codigo)
+    if (!x) { x = { nombre: l.nombre, gente: new Set(), centimos: 0 }; m.set(l.codigo, x) }
+    x.gente.add(f.employee_id); x.centimos += cent(l.importe)
+  }
+  return [...m].map(([codigo, x]) => ({ codigo, nombre: x.nombre, personas: x.gente.size, total: x.centimos / 100 })).sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+export const AGRUPAR = [
+  { valor: '', texto: 'Sin agrupar' },
+  { valor: 'grupo', texto: 'Grupo de cotización' },
+  { valor: 'categoria', texto: 'Categoría' },
+  { valor: 'puesto', texto: 'Puesto' },
+  { valor: 'clave', texto: 'Contrato' },
+  { valor: 'cuenta', texto: 'Cuenta de cotización' },
+] as const
+export type Agrupar = keyof DatosRecibo
+
+/** Las nóminas repartidas por un dato del recibo. Cada una está en un grupo y solo en uno. */
+export function grupos(filas: readonly Fila[], del: ReadonlyMap<string, DelRecibo>, por: Agrupar | null): { nombre: string; filas: Fila[] }[] {
+  if (!por) return [{ nombre: '', filas: [...filas] }]
+  const m = new Map<string, Fila[]>()
+  for (const f of filas) {
+    const v = (f.recibo_id ? del.get(f.recibo_id)?.datos?.[por] : undefined)?.trim() || 'Sin dato'
+    m.set(v, [...(m.get(v) ?? []), f])
+  }
+  return [...m].map(([nombre, fs]) => ({ nombre, filas: fs })).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }))
+}
+
+/** Cómo se llama cada cuota en el recibo y en los totales. */
+export const CONTINGENCIA: Record<string, string> = {
+  comunes: 'Contingencias comunes', desempleo: 'Desempleo', formacion: 'Formación profesional', equidad: 'Equidad entre generaciones (MEI)', garantia_salarial: 'Garantía salarial (FOGASA)',
+  incapacidad_temporal: 'Accidentes de trabajo (baja)', invalidez_y_muerte: 'Accidentes de trabajo (invalidez y muerte)', horas_extra: 'Horas extra', horas_extra_mayor: 'Horas extra por fuerza mayor',
+  solidaridad: 'Cotización de solidaridad', contrato_corto: 'Contrato corto',
+}
+export const nombreCuota = (c: string): string => CONTINGENCIA[c] ?? (c.charAt(0).toUpperCase() + c.slice(1)).replace(/_/g, ' ')

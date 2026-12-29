@@ -126,7 +126,7 @@ test.describe('B02 · Bancos, conciliar', () => {
           else if (esqueleto && w.__conDatos) { w.__esqueletos++; w.__conDatos = false; w.__donde.push(`${Math.round(performance.now())} ${location.pathname}${location.search}`) }
         }).observe(document, { subtree: true, childList: true })
       })
-      await page.goto(`/conta/bancos?banco=${MERCADO}&mes=2026-10`)
+      await page.goto(`/conta/bancos/movimientos?banco=${MERCADO}&mes=2026-10`)
       // S02 · PR 2: el título de la página es el h1 de su encabezado.
       await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
 
@@ -228,7 +228,7 @@ test.describe('B02 · Bancos, conciliar', () => {
       await expect(page.locator('.cx-guardado, .cx-error').first()).toContainText('Confirmados los 3')
 
       // Casados solos: en Norte, cada línea dice de qué movimiento habla y se deshace desde ella.
-      await page.goto(`/conta/bancos?banco=${NORTE}&mes=2026-10&ver=casados`)
+      await page.goto(`/conta/bancos/movimientos?banco=${NORTE}&mes=2026-10&ver=casados`)
       const casados = page.getByRole('list', { name: 'Casados solos' })
       await expect(casados.getByRole('listitem').first()).toContainText('Casado con')
       const antes = await casados.getByRole('listitem').count()
@@ -255,7 +255,7 @@ test.describe('B02 · Bancos, conciliar', () => {
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
-      await page.goto(`/conta/bancos?banco=${MERCADO}&mes=2026-10`)
+      await page.goto(`/conta/bancos/movimientos?banco=${MERCADO}&mes=2026-10`)
       await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()
       await expect(page.getByRole('group', { name: 'Bandejas' }).getByRole('button')).toHaveText([/^Para confirmar \d+$/, /^Por aclarar \d+$/, /^Casados solos \d+$/, /^Todos \d+$/])
       await expect(page.getByTestId('contador-validar')).toHaveCount(0)
@@ -284,7 +284,7 @@ test.describe('B02 · Bancos, conciliar', () => {
       await expect(page.getByText(asientos[0].concept, { exact: true })).toHaveCount(0)
 
       // La dirección vieja de «Por validar» lleva a Movimientos, sin esa bandeja en la dirección.
-      await page.goto(`/conta/bancos?banco=${MERCADO}&mes=2026-10&ver=validar`)
+      await page.goto(`/conta/bancos/movimientos?banco=${MERCADO}&mes=2026-10&ver=validar`)
       await expect(page).not.toHaveURL(/ver=validar/)
       await expect(page.getByRole('group', { name: 'Bandejas' }).getByRole('button', { name: /^Todos \d+$/ })).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByRole('grid', { name: /^Movimientos de octubre de / })).toBeVisible()
@@ -302,7 +302,7 @@ test.describe('B02 · Bancos, conciliar', () => {
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
-      await page.goto(`/conta/bancos?banco=${MERCADO}&mes=2026-10`)
+      await page.goto(`/conta/bancos/movimientos?banco=${MERCADO}&mes=2026-10`)
       // S02 · PR 2: sin la portada por niveles (y su enlace «Confirmar los 3 seguros»): el móvil abre
       // Movimientos en «Para confirmar», con «Confirmar los 3 seguros» arriba, en el bloque.
       await expect(page.getByRole('heading', { name: 'Movimientos', level: 1 })).toBeVisible()

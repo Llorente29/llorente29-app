@@ -32,7 +32,7 @@ const LISTA = {
 const VACIA = { ...LISTA, filas: [], temporales: 0 }
 
 async function abrir(page: Page, lista: unknown, movil: boolean) {
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/lab_vencimientos/, (r) => json(r, lista))
   await page.goto('/conta/inicio/resumen', { timeout: 30_000 })
@@ -52,19 +52,22 @@ test('LAB9a · la lista: una cifra con su desglose, filtros y visto', async ({ p
   const marcas: Record<string, unknown>[] = []
   await page.route(/\/rest\/v1\/rpc\/lab_vencimiento_marcar/, (r) => { marcas.push(r.request().postDataJSON()); return json(r, { ok: true, visto: true }) })
   await abrir(page, LISTA, info.project.name === 'movil')
+  // En el ordenador y en el móvil, cada vencimiento lleva data-prueba="venc-fila"; al pulsarlo se abre su panel.
   const filas = page.locator('[data-prueba="venc-fila"]')
+  const pestana = (texto: string) => page.getByRole('tab', { name: new RegExp(texto) })
   await expect(filas).toHaveCount(6, { timeout: 30_000 })
-  await expect(page.locator('.lab-cifra-total')).toContainText('6 vencimientos en 60 días, de 6 personas')
+  await expect(page.locator('.s-frase-pagina')).toContainText('6 vencimientos en los próximos 60 días, de 6 personas')
+  await expect(pestana('^Todos')).toContainText('6')
   await page.screenshot({ path: `${DIR}/lista-${info.project.name}.png`, fullPage: true })
-  // Cada parte de la barra filtra, y dice cuántos se ven
-  await page.locator('.lab-leyenda button', { hasText: 'Fin de la prueba' }).click()
+  // Cada pestaña filtra, y dice cuántos se ven
+  await pestana('Fin de la prueba').click()
   await expect(filas).toHaveCount(1)
   await expect(page.locator('[data-prueba="venc-filtrado"]')).toContainText('Se ven 1 de 6')
   await page.locator('[data-prueba="venc-filtrado"] button').click()
   await expect(filas).toHaveCount(6)
-  await filas.first().locator('[data-prueba="venc-visto"]').click()
+  await filas.first().click()
   await page.locator('[data-prueba="venc-nota"]').fill('Llamado el cliente')
-  await page.locator('[data-prueba="venc-guardar-visto"]').click()
+  await page.locator('[data-prueba="venc-visto"]').click()
   await expect(page.locator('[data-prueba="venc-aviso"]')).toContainText('Visto', { timeout: 15_000 })
   expect(marcas).toEqual([{ p_clave: `terminado:${id(1)}`, p_fecha: '2026-12-20', p_nota: 'Llamado el cliente', p_visto: true }])
   expect(errores, 'errores de la página').toEqual([])

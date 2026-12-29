@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { TODOS, cambiosDe, casillaDe, enPalabras, nombreDe, type Datos } from '@/modules/conta/laboral/ficha/campos'
+import { CONTRATO, CONTRATO_DATOS, PUESTO, TODOS, cambiosDe, casillaDe, enPalabras, nombreDe, type Datos } from '@/modules/conta/laboral/ficha/campos'
 
 const datos: Datos = {
   persona: { phone: '600000000', discapacidad: '33', autonomo: false }, empresa: null, contrato: { fecha_alta: '2026-01-05' },
@@ -22,5 +22,14 @@ describe('la ficha del trabajador: lo que se manda al guardar', () => {
     expect(enPalabras('2026-01-05')).toBe('05/01/2026')
     expect(enPalabras(null)).toBe('nada')
     expect(enPalabras(false)).toBe('no')
+  })
+})
+
+describe('ASP3b: el contrato y el puesto, en dos tarjetas', () => {
+  it('juntos son la misma lista de siempre, en el mismo orden', () => {
+    expect(CONTRATO).toEqual([...CONTRATO_DATOS, ...PUESTO])
+    expect(CONTRATO_DATOS.every((c) => c.sec === 'contrato')).toBe(true)
+    expect(PUESTO.every((c) => c.sec === 'condicion')).toBe(true)
+    expect(CONTRATO.length).toBe(17)
   })
 })

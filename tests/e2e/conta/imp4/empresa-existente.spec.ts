@@ -64,10 +64,10 @@ async function marcoDeSumied(page: Page, donde: string) {
 
 async function abrirYElegir(page: Page) {
   await page.setViewportSize({ width: 1366, height: 768 })
-  await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   const llamadas = await simular(page)
   await encender(page, ['conta_nucleo'])
-  await page.goto(`${RUTA}?aspecto=nuevo`, { waitUntil: 'load' })
+  await page.goto(`${RUTA}`, { waitUntil: 'load' })
   await marcoDeSumied(page, 'al abrir «Importación empresa»')
   await page.locator('input[type="file"][accept=".zip"]').setInputFiles({ name: 'ESTE00001.zip', mimeType: 'application/zip', buffer: Buffer.from('PK inventado') })
   await page.getByRole('button', { name: 'Importar', exact: true }).click()

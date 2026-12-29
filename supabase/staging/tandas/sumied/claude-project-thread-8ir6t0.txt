@@ -1,0 +1,2 @@
+# QBO · la factura de Solred de octubre y su anticipo. En ROLLBACK, con su prueba: la 2200 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261228_8ir6t0_qbo_solred_prueba.sql

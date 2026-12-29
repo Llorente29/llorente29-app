@@ -1,0 +1,2 @@
+# QBO, las compras de octubre repetidas. En ROLLBACK, con su prueba: son datos de producción y en staging no hace nada.
+supabase/staging/sql/20261229_o8phjc_qbo_repetidas_octubre_prueba.sql

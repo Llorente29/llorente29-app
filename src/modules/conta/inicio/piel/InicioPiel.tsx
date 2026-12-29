@@ -1,7 +1,6 @@
 // src/modules/conta/inicio/piel/InicioPiel.tsx
 //
-// D4b · El «Inicio» de Contabilidad con el aspecto nuevo (v0_inicio y la maqueta «Inicio de Contabilidad», 06/12). Solo
-// sale dentro de una ventana del núcleo con el aspecto nuevo (EnPielNueva); si no, el Inicio de hoy, tal cual.
+// D4b · El «Inicio» de Contabilidad en el ordenador (v0_inicio y la maqueta «Inicio de Contabilidad», 06/12).
 //
 // De serie, completo y útil (regla de Julio, 06/12 13:41): el estado del año mes a mes, lo pendiente de ti (cada línea con
 // su botón a su ventana), los últimos asientos, los bancos por conciliar y el IVA del trimestre. «Personalizar», discreto:
@@ -121,7 +120,7 @@ function TarjetaPendiente({ ir }: { ir: (ruta: string) => void }) {
   const total = con.reduce((s, l) => s + (n(l.id) ?? 0), 0)
   return (
     <Tarjeta titulo="Pendiente de ti" nota={contando ? '…' : veces(con.length, 'tarea', 'tareas')}
-      pie={sinContar.length > 0 ? <span className="ip-gris">No he podido contar {sinContar.length === 1 ? 'una parte' : `${sinContar.length} partes`}: va con «—».</span> : total > 0 ? <span className="ip-gris">Lo mismo que los globos de la cinta</span> : undefined}>
+      pie={sinContar.length > 0 ? <span className="ip-gris">No he podido contar {sinContar.length === 1 ? 'una parte' : `${sinContar.length} partes`}: va con «—».</span> : total > 0 ? <span className="ip-gris">Lo mismo que los números del menú</span> : undefined}>
       {contando && con.length === 0 ? <Leyendo />
         : con.length === 0 && sinContar.length === 0 ? <p className="ip-al-dia"><Check aria-hidden="true" />Nada pendiente. Todo al día.</p>
           : (

@@ -16,25 +16,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { rutaAsiento, rutaBandeja, rutaConciliar, rutaConta, rutaDocumentos, rutaLibroDiario, rutaNuevoAsiento, rutaPuerta, rutaRevisarFactura } from '@/config/navegacion'
+import { rutaAsiento, rutaConciliar, rutaConta, rutaDocumentos, rutaLibroDiario, rutaNuevoAsiento, rutaPuerta, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { CuandoSeSepaLaPiel } from '@/modules/conta/cinta360/SegunCinta'
-import { usePiel } from '@/modules/conta/cinta360/interruptor'
 import { useSumiedMovil } from '@/modules/conta/movil/interruptor'
 import { FichasMovil } from '@/modules/conta/movil/SegunMovil'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { AvisoHecho, Boton, FilaTrabajo } from '@/modules/conta/diseno'
 import { REVISAR } from '@/modules/conta/menu/datosMenu'
-import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 import { usePideAlCliente } from '@/modules/conta/crm/useCrmEnElMenu'
 import { PedirAlCliente } from '@/modules/conta/nexo/pedir/PedirAlCliente'
 import type { QuePedir } from '@/modules/conta/nexo/pedir/pedirCliente'
 import { clavePorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { aprobar, leerBandeja, type Quien } from '@/modules/conta/services/bandejaService'
 import {
-  ESPERA_DESHACER, NOMBRE_TIPO, SIN_FILTRO, TIPOS_BANDEJA, filtrar, hayFiltro, itemsDe, leerFiltro, numeroEs, pluralEs, porCliente, queCrm, quienCrm, quienFila,
+  ESPERA_DESHACER, NOMBRE_TIPO, SIN_FILTRO, TIPOS_BANDEJA, filtrar, hayFiltro, itemsDe, leerFiltro, numeroEs, pluralEs, porCliente, queCrm, quienCrm,
   resumen, siguiente, textoEnEspera, textoResultado, totalBandeja, tramo, type BandejaEmpresa, type Filtro, type ItemBandeja, type TipoBandeja,
 } from './bandeja'
 import { Filtros } from './Filtros'
@@ -73,11 +70,8 @@ interface Espera { id: number; tipo: TipoBandeja; xs: ItemBandeja[]; reloj: numb
 type Aviso = { texto: string; tono: 'ok' | 'falta'; deshacer?: readonly number[] } | null
 
 export default function BandejaPage() {
-  const cinta = usePiel()
-  // Sin la cinta, como hasta hoy: la puerta por la que entra todo. En el móvil, con la cinta en la cuenta, la de móvil.
   const movil = useSumiedMovil()
   if (movil) return <FichasMovil><Bandeja movil /></FichasMovil>
-  if (cinta !== 'cinta') return <CuandoSeSepaLaPiel><Navigate to={rutaPuerta()} replace /></CuandoSeSepaLaPiel>
   // 21/12 · Las fichas del sistema (--s-* de .s-despacho): si no, otro aspecto.
   return <div className="cx-colores s-despacho" data-tema="claro" data-densidad="comoda"><Bandeja /></div>
 }
@@ -86,8 +80,6 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
   const { accountId, userName, userId } = useCuentaConta()
   const { empresas, activa, elegir, cargando } = useEmpresas()
   const crm = useSinContestarCrm(accountId)
-  // 26/12 · Con el menú nuevo se llama Revisar y se entra ya en la lista, con lo propuesto al lado (la maqueta aprobada).
-  const junta = useMenuNuevo()
   const navegar = useNavigate()
   const [query, setQuery] = useSearchParams()
   const verQ = query.get('ver')
@@ -143,7 +135,7 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
     setAviso((a) => (t.tono === 'falta' || a?.deshacer === undefined || a.deshacer.includes(e.id) ? { texto: t.texto, tono: t.tono } : a))
   }, [])
 
-  // De tipos distintos a la vez (la lista junta del menú nuevo), cada tipo por su camino y un solo «Deshacer» para todo.
+  // De tipos distintos a la vez (la lista va junta), cada tipo por su camino y un solo «Deshacer» para todo.
   const aprobarEstos = (xs: ItemBandeja[]) => {
     const nuevas = TIPOS_BANDEJA.flatMap((tipo) => {
       const suyos = xs.filter((x) => x.tipo === tipo)
@@ -235,16 +227,15 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
       <section className="bj-cabeza">
         <div className="bj-titulos">
           <p className="bj-miga">
-            {ver && !junta ? <><Link to={rutaBandeja()} onClick={(ev) => { ev.preventDefault(); verTipo(null) }}>Bandeja</Link> · Contabilidad</> : 'Lo que espera tu sí, de todos tus clientes'}
+            Lo que espera tu sí, de todos tus clientes
           </p>
           <h1 className="bj-titulo">
-            {ver && !junta ? NOMBRE_TIPO[ver].titulo : <>{junta ? REVISAR.nombre : 'Bandeja'}{total !== null && <> <span className="bj-contador s-cifra">{filtrado ? `${numeroEs(total)} de ${numeroEs(totalDeTodos ?? 0)}` : numeroEs(total)}</span></>}</>}
+            {REVISAR.nombre}{total !== null && <> <span className="bj-contador s-cifra">{filtrado ? `${numeroEs(total)} de ${numeroEs(totalDeTodos ?? 0)}` : numeroEs(total)}</span></>}
           </h1>
           <p className="bj-apoyo">{ver ? NOMBRE_TIPO[ver].apoyo : 'Lo he preparado yo; tú revisas y apruebas. Lo que no veo claro, te lo dejo para que lo mires.'}</p>
         </div>
         <div className="bj-acciones">
           <Boton variante="secundario" tecla="M" atajo="M" onClick={() => navegar(rutaNuevoAsiento())}>Asiento manual</Boton>
-          {ver && !junta && datos && faltan === 0 && <AprobarListas tipo={ver} xs={itemsDe(datos, ver, fuera)} aprobar={aprobarEstos} />}
         </div>
       </section>
 
@@ -271,23 +262,14 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
       {todos && (totalDeTodos !== 0 || filtrado) && (
         <Filtros filtro={filtro} poner={ponerFiltro} clientes={porCliente(todos, fuera)} elegida={empresas.find((e) => e.id === cliente) ?? null} />
       )}
-      {datos && junta && <PorTipo empresas={datos} fuera={fuera} ver={ver} verTipo={verTipo} />}
-      {datos && junta && <SinLeer empresas={datos} fuera={fuera} />}
-      {datos && junta && (
+      {datos && <PorTipo empresas={datos} fuera={fuera} ver={ver} verTipo={verTipo} />}
+      {datos && <SinLeer empresas={datos} fuera={fuera} />}
+      {datos && (
         <UnaAUna key={ver ?? 'todo'} tipo={ver} leyendo={faltan > 0} quitarFiltros={filtrado ? () => ponerFiltro(SIN_FILTRO) : null} empresas={datos} fuera={fuera} aprobar={aprobarEstos}
           corregir={(x) => ir(x.empresaId, rutaCorregir(x))} deSiempre={(t) => ir(itemsDe(datos, t, fuera)[0]?.empresaId ?? activa?.id ?? '', DE_SIEMPRE[t].ruta())} />
       )}
-      {datos && !junta && filtrado && !ver && total === 0 && totalDeTodos !== 0 && faltan === 0 && (
-        <p className="bj-vacio">Nada con estos filtros. <button type="button" className="bj-enlace" onClick={() => ponerFiltro(SIN_FILTRO)}>Quitar los filtros</button></p>
-      )}
-
-      {datos && !junta && !ver && (total !== 0 || !filtrado || datos.some((e) => TIPOS_BANDEJA.some((t) => e.items[t] === null))) && <Resumen empresas={datos} fuera={fuera} verTipo={verTipo} aprobar={faltan > 0 ? null : aprobarEstos} />}
       {datos && !ver && cliente === null && <PorCliente clientes={porCliente(datos, fuera)} abrir={(id) => ponerFiltro({ ...filtro, cliente: id })} />}
       {!ver && !filtrado && crm && <SinContestar crm={crm} abrir={() => navegar(RUTA_CRM_SIN_CONTESTAR)} />}
-      {datos && ver && !junta && (
-        <UnaAUna key={ver} tipo={ver} leyendo={faltan > 0} quitarFiltros={filtrado ? () => ponerFiltro(SIN_FILTRO) : null} empresas={datos} fuera={fuera} aprobar={aprobarEstos} corregir={(x) => ir(x.empresaId, rutaCorregir(x))}
-          deSiempre={(t) => ir(itemsDe(datos, t, fuera)[0]?.empresaId ?? activa?.id ?? '', DE_SIEMPRE[t].ruta())} />
-      )}
     </div>
   )
 }
@@ -295,43 +277,7 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
 const escribiendo = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
-function AprobarListas({ tipo, xs, aprobar: aprobarEstos }: { tipo: TipoBandeja; xs: ItemBandeja[]; aprobar: (xs: ItemBandeja[]) => void }) {
-  const listas = xs.filter((x) => x.deConfianza)
-  if (listas.length === 0) return null
-  const t = NOMBRE_TIPO[tipo]
-  return (
-    <Boton variante="secundario" data-prueba="bandeja-aprobar-listas" onClick={() => aprobarEstos(listas)}>
-      {listas.length === xs.length ? `Aprobar ${listas.length === 1 ? `1 ${t.uno}` : `las ${numeroEs(listas.length)}`}` : `Aprobar las ${numeroEs(listas.length)} que están listas`}
-    </Boton>
-  )
-}
-
 // ── Sin `ver`: una fila por tipo ──────────────────────────────────────────────────────────────────
-
-function Resumen({ empresas, fuera, verTipo, aprobar: aprobarEstos }: {
-  empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>; verTipo: (t: TipoBandeja) => void
-  /** null: aún faltan clientes por leer. */
-  aprobar: ((xs: ItemBandeja[]) => void) | null
-}) {
-  const filas = TIPOS_BANDEJA.map((t) => resumen(empresas, t, fuera))
-  const conAlgo = filas.filter((r) => r.total > 0)
-  return (
-    <section className="bj-filas" aria-label="Contabilidad por aprobar">
-      <h2 className="bj-grupo">Contabilidad</h2>
-      {conAlgo.length === 0 && aprobarEstos && <p className="bj-vacio">Nada espera tu sí en ningún cliente.</p>}
-      {conAlgo.map((r) => (
-        <div key={r.tipo} data-prueba={`bandeja-fila-${r.tipo}`}>
-          <FilaTrabajo numero={r.total} aprobables={r.deConfianza} que={NOMBRE_TIPO[r.tipo].titulo} quien={quienFila(r)}
-            tono={r.deConfianza > 0 ? 'accion' : 'duda'}
-            unaAUna={() => verTipo(r.tipo)}
-            aprobar={r.deConfianza > 0 && aprobarEstos ? () => aprobarEstos(itemsDe(empresas, r.tipo, fuera).filter((x) => x.deConfianza)) : undefined} />
-        </div>
-      ))}
-      <SinLeer empresas={empresas} fuera={fuera} />
-      <p className="bj-nota">Las compras por mirar, las facturas por aclarar y los movimientos por aclarar siguen en Hoy y en su pantalla: necesitan que decidas tú.</p>
-    </section>
-  )
-}
 
 /** Lo que no se ha podido leer se dice, con los clientes. */
 function SinLeer({ empresas, fuera }: { empresas: BandejaEmpresa[]; fuera: ReadonlySet<string> }) {
@@ -436,7 +382,6 @@ function UnaAUna({ tipo, leyendo, quitarFiltros, empresas, fuera, aprobar: aprob
   // La lista crece mientras se lee: la que se está mirando se deja elegida, para que no cambie sola justo al aprobar.
   const laPrimera = leyendo && actual && pedida !== actual.clave ? actual.clave : null
   useEffect(() => { if (laPrimera) elegir(laPrimera) }, [laPrimera, elegir])
-  const junta = useMenuNuevo()
   const { accountId } = useCuentaConta()
   const conNexo = usePideAlCliente()
   // 26/12 · Lo que se le está pidiendo al cliente (con el diálogo abierto, las teclas de la lista no hacen nada).
@@ -505,7 +450,7 @@ function UnaAUna({ tipo, leyendo, quitarFiltros, empresas, fuera, aprobar: aprob
   const i = lista.findIndex((x) => x.clave === actual.clave)
   const queEs = actual.tipo === 'bancosConfirmar' ? 'Con qué lo caso' : 'Asiento que propongo'
   return (
-    <section className="bj-tres" data-junta={junta || undefined} data-tipo={actual.tipo}>
+    <section className="bj-tres" data-junta data-tipo={actual.tipo}>
       <nav className="bj-caja bj-paso" aria-label="Moverse por la lista">
         <Boton variante="secundario" disabled={i <= 0} aria-label="La anterior" onClick={() => elegir(lista[i - 1].clave)}>‹</Boton>
         <span className="bj-paso-que">
@@ -553,21 +498,19 @@ function UnaAUna({ tipo, leyendo, quitarFiltros, empresas, fuera, aprobar: aprob
         <button type="button" className="bj-enlace bj-cola-pie" onClick={() => deSiempre(actual.tipo)}>Abrir {DE_SIEMPRE[actual.tipo].nombre} como siempre</button>
       </div>
 
-      {!(junta && actual.tipo === 'libros') && (
+      {actual.tipo !== 'libros' && (
         <div className="bj-caja bj-centro">
           <Documento x={actual} />
         </div>
       )}
 
       <div className="bj-caja bj-propuesta">
-        {junta && (
-          <div className="bj-cual">
-            <h2>{actual.titulo}</h2><strong className="s-cifra">{eurosDe(actual.importe)}</strong>
-            <span className="bj-apoyo">{actual.empresaNombre} · {actual.detalle}</span>
-          </div>
-        )}
+        <div className="bj-cual">
+          <h2>{actual.titulo}</h2><strong className="s-cifra">{eurosDe(actual.importe)}</strong>
+          <span className="bj-apoyo">{actual.empresaNombre} · {actual.detalle}</span>
+        </div>
         <div className="bj-propuesta-cabeza">
-          {junta ? <h3 className="bj-caja-titulo">{queEs}</h3> : <h2 className="bj-caja-titulo">{queEs}</h2>}
+          <h3 className="bj-caja-titulo">{queEs}</h3>
           <span className="bj-chip" data-tono={actual.deConfianza ? 'ok' : 'duda'}>{actual.deConfianza ? 'Lista para aprobar' : 'Míralo tú'}</span>
         </div>
         <Propuesta x={actual} />

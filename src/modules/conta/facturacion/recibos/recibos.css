@@ -16,7 +16,6 @@ section.e9:focus-visible{outline:0 !important}
 .e9 .wt .ico{width:18px;height:18px;border-radius:4px;background:#fff;color:var(--azul);font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center}
 .e9 .wt h1{font-size:13px;font-weight:600;letter-spacing:-.01em;margin:0}
 .e9 .wt .chip{font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
-.e9 .wt .wbtns{margin-left:auto;display:flex}
 /* Con la cinta (21/12), el título de las demás pantallas en vez de la barra de ventana de ERP10. */
 :root[data-cinta='si'] .e9 .wt{height:auto;padding:12px 12px 10px;background:none;color:var(--tinta)}
 :root[data-cinta='si'] .e9 .wt .ico{display:none}
@@ -346,8 +345,8 @@ section.e9:focus-visible{outline:0 !important}
 }
 /* La lista enseña siempre al menos tres recibos: si con «Impagados» no cabe todo, rueda la página, y no desaparece la lista. */
 @media (min-width:961px){
-  :root[data-cinta='si'] .e9{flex:1 0 auto;height:auto}
-  :root[data-cinta='si'] .e9 .rej-wrap{contain:size;min-height:126px}
+  .e9{flex:1 0 auto;height:auto}
+  .e9 .rej-wrap{contain:size;min-height:126px}
   :root[data-cinta='si'] .e9 .panelR{height:226px}
 }
 /* A 768 de alto se recorta el aire de arriba: lo que se ahorra es para las filas de la lista, con el recibo elegido debajo. */
@@ -359,4 +358,9 @@ section.e9:focus-visible{outline:0 !important}
   .e9 .reparto{padding-bottom:4px}
   .e9 .reparto p:not(.dobles){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .e9 .rl td{padding:1px 8px;height:32px}
+}
+/* En una tableta, la barra y el recuadro de «Recobro» pasan de línea: ningún botón se queda fuera. */
+@media (max-width:1200px){
+  .e9 .tb{height:auto;min-height:40px;flex-wrap:wrap;row-gap:4px;padding-block:4px}
+  .e9 .filtros fieldset{max-width:100%;flex-wrap:wrap}
 }

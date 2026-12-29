@@ -16,10 +16,9 @@
 
 import { supabase } from '@/lib/supabase'
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
-import { leerDatosBancos, leerMovimientos, type BancoVista, type DatosBancos, type Extracto } from '@/modules/conta/services/bancosPantallas'
+import { leerMovimientos, type BancoVista, type DatosBancos, type Extracto } from '@/modules/conta/services/bancosPantallas'
 import { cuadreDe, puntoDePartida, type Cuadre } from '@/modules/conta/lib/conciliarVista'
-import { mesesElegibles, type MovimientoBanco } from '@/modules/conta/lib/bancosVista'
-import { mesInicial } from '@/modules/conta/bancos/navegacion'
+import { type MovimientoBanco } from '@/modules/conta/lib/bancosVista'
 import { corteDelMes } from './mes'
 import { cifra } from '../ficha/textos'
 import { fechaVista } from '../ficha/teclas'
@@ -119,20 +118,6 @@ export async function leerBancos(accountId: string, companyId: string, datos: Da
   const cuadre = cuadreDe(movs, saldos.bancoCent, saldos.libroCent, mes)
   const delAsiento = await cuentasDeLosAsientos(companyId, movs.map((m) => m.casado?.asientoId).filter((x): x is string => !!x), banco.cuenta)
   return { movs, cuadre, extractoHasta: saldos.extractoHasta, extractoLlego: saldos.extractoLlego, delAsiento }
-}
-
-/**
- * «Bancos cuadrados» (la línea de estado): cada banco con su 572 y un extracto
- * con saldo, en el mes con el que se abre (mesInicial, el de su último
- * extracto), con la MISMA regla que la cabecera de la pantalla (saldosDelCuadre).
- * Los que no tienen extracto con saldo no se cuentan: no se sabe.
- */
-export async function bancosCuadrados(accountId: string, companyId: string, hoy: string): Promise<{ cuadran: number; de: number }> {
-  const datos = await leerDatosBancos(accountId, companyId)
-  const meses = mesesElegibles(datos.primerMovimiento, hoy)
-  const r = await Promise.all(datos.bancos.filter((b) => b.cuenta && b.ultimoExtracto).map((b) => saldosDelCuadre(companyId, datos, b, mesInicial(meses, b, hoy), hoy)))
-  const sabidos = r.filter((x) => x.bancoCent !== null && x.libroCent !== null)
-  return { cuadran: sabidos.filter((x) => x.bancoCent === x.libroCent).length, de: sabidos.length }
 }
 
 /** De cada asiento, la cuenta que no es la del banco (la primera, por posición). */

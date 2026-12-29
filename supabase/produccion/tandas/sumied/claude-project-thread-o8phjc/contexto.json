@@ -1,0 +1,41 @@
+{
+ "_que": "QBO · compras de octubre repetidas · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-28T23:00Z",
+ "tanda": {
+  "supabase/migrations/20261229T0300_o8phjc_qbo_repetidas_octubre.sql": "56e17b0eeb3c0a93b4e5a35b1abb3efa"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
+   "public.company",
+   "public.conta_erp10_cambio",
+   "public.conta_justificante_revision",
+   "public.customer_invoice",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.supplier_invoice"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.bank_match": 2891,
+   "public.bank_match_item": 211,
+   "public.bank_movement": 5677,
+   "public.company": 399,
+   "public.conta_erp10_cambio": 14,
+   "public.conta_justificante_revision": 1752,
+   "public.customer_invoice": 15919,
+   "public.journal_entry": 130309,
+   "public.journal_line": 316637,
+   "public.supplier_invoice": 65347
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

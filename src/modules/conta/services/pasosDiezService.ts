@@ -35,10 +35,3 @@ export async function crearSubcuentasDeBanco(accountId: string, companyId: strin
   return hechas
 }
 
-/** Cuántas subcuentas llegaron de Diez sin nombre y esperan uno. */
-export async function subcuentasSinNombre(accountId: string, companyId: string): Promise<number> {
-  const { count, error } = await tabla('company_account').select('id', { count: 'exact', head: true })
-    .eq('account_id', accountId).eq('company_id', companyId).eq('name_pending', true)
-  if (error) throw new Error(mensaje('No se han podido leer las subcuentas sin nombre', error))
-  return count ?? 0
-}

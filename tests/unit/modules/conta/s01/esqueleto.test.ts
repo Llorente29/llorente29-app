@@ -17,7 +17,7 @@ import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
 import {
   INTERRUPTORES, PRODUCTOS, dondeEsta, pestanasVisibles, productosVisibles, relativa, type Contexto,
 } from '@/modules/conta/esqueleto/productos'
-import { CINTAS, ORDENES, alternarFavorito, cintaDe, conConsulta, esLaActual, favoritosDe, ordenPorId } from '@/modules/conta/esqueleto/ordenes'
+import { CINTAS, ORDENES, alternarFavorito, cintaDe, conConsulta, esLaActual, ordenPorId } from '@/modules/conta/esqueleto/ordenes'
 import { DE_SERIE, aFila, claveDelNavegador, deFila, deNavegador } from '@/modules/conta/esqueleto/preferencias'
 import { logoDe } from '@/modules/conta/cuenta/contratoCuenta'
 import { MARCA } from '@/marca/marca'
@@ -41,7 +41,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     // Paso 3 de Sumied · La Bandeja única es de la cinta y del menú nuevo, no de la barra de productos.
     bandeja: null,
     // Sumied (21/12) · El resumen de la cinta, bajo Inicio (su sitio está en el menú nuevo, menu/datosMenu.ts).
-    resumenCinta: 'inicio',
+    resumenCinta: 'inicio', resumenArea: 'inicio',
     // S02: las páginas de Ajustes son las de su índice (ajustes/impuestos es «Tus impuestos»).
     empresa: 'ajustes.empresa', empresaApartado: 'ajustes.empresa', ajustesEntrada: 'ajustes.impuestos', alta: 'ajustes',
     // Sumied (26/12) · Ajustes › Color del programa: su botón está en el menú nuevo (menu/datosMenu.ts).
@@ -196,7 +196,7 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
       'Todas las empresas', 'Vencimientos', 'Equipo', 'Dar de alta', 'Ahora mismo', 'Para revisar',
       'Control horario', 'Registro de jornada', 'Bolsa de horas', 'Recordatorios de fichaje', 'Fichar en una tablet',
       'Cuadrante', 'Turnos tipo', 'Disponibilidad', 'Turnos abiertos', 'Cambios de turno', 'Horas y contrato',
-      'Vacaciones y ausencias', 'Formación', 'Nóminas de la gestoría', 'Centros de trabajo', 'Portal del empleado', 'Importar historial',
+      'Vacaciones y ausencias', 'Formación', 'Nóminas de la gestoría', 'Centros de trabajo', 'Portal del empleado', 'Convenios', 'Importar historial',
       'Contrato y convenio', 'Nóminas calculadas por Sumied', 'Seguros sociales', 'SEPE',
     ])
   })
@@ -383,15 +383,6 @@ describe('Favoritos', () => {
   it('fijar y quitar, sin repetidos y sin perder el orden', () => {
     expect(alternarFavorito(['a', 'b'], 'c')).toEqual(['a', 'b', 'c'])
     expect(alternarFavorito(['a', 'b', 'c'], 'b')).toEqual(['a', 'c'])
-  })
-  it('regla 7: lo que en esta empresa no se puede abrir sale, y lo dice; lo que ya no existe, también', () => {
-    const f = favoritosDe(['ir.compras.liquidaciones', 'asiento.expedida', 'algo.viejo'], NADA)
-    expect(f.map((x) => [x.id, x.orden?.etiqueta ?? null, x.disponible])).toEqual([
-      ['ir.compras.liquidaciones', 'Compras y gastos › Repartidores', false],
-      ['asiento.expedida', 'Nueva factura', true],
-      ['algo.viejo', null, false],
-    ])
-    expect(favoritosDe(['ir.compras.liquidaciones'], HOSTELERIA)[0].disponible).toBe(true)
   })
 })
 

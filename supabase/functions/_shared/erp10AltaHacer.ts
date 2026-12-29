@@ -9,6 +9,7 @@
 
 import { cuantasNoEntran, traerPorLotes } from "./erp10TraerLotes.ts";
 import { cifDeParametros, codigoLimpio, nifLimpio, type ClienteErp10 } from "./erp10Cliente.ts";
+import { enGrupos } from "./erp10Despacho.ts";
 import { proponerAlta, todasDeBaja, type CodigoPostal, type EntradaAlta, type Propuesta } from "./erp10Alta.ts";
 import { fraseAlta, resumenDeLoLeido } from "./erp10AltaLeer.ts";
 import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "./erp10IngresosTraer.ts";
@@ -152,11 +153,13 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
   const ids = [...new Set(delDespacho.map((x) => x.company_id).filter((x): x is string => !!x))];
   const { data: c1, error: e1 } = await srv.from("company").select("id, legal_name, trade_name, tax_id").eq("account_id", despacho);
   if (e1) return fin(500, { error: `No se han podido leer las empresas del despacho: ${e1.message}` });
-  let otras: unknown[] = [];
-  if (ids.length) {
-    const { data: c2, error: e2 } = await srv.from("company").select("id, legal_name, trade_name, tax_id").in("id", ids);
+  // Solo las que no son de la cuenta, y por grupos: todas en una dirección no caben (28/12).
+  const deLaCuenta = new Set(((c1 ?? []) as { id: string }[]).map((m) => m.id));
+  const otras: unknown[] = [];
+  for (const grupo of enGrupos(ids.filter((x) => !deLaCuenta.has(x)))) {
+    const { data: c2, error: e2 } = await srv.from("company").select("id, legal_name, trade_name, tax_id").in("id", grupo);
     if (e2) return fin(500, { error: `No se han podido leer las empresas del despacho: ${e2.message}` });
-    otras = c2 ?? [];
+    otras.push(...(c2 ?? []));
   }
   const empresas = [...new Map([...((c1 ?? []) as unknown[]), ...otras].map((m) => [(m as { id: string }).id, m as { id: string; legal_name: string | null; trade_name: string | null; tax_id: string | null }])).values()];
   // Freno 1: el código ya tiene empresa (fila del despacho, salida o conexión de empresa con ese código).
@@ -166,9 +169,10 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     if (es1) return fin(500, { error: `No se ha podido leer la salida a ERP10: ${es1.message}` });
     idsYa = (sal as { company_id?: string }[] | null)?.[0]?.company_id ?? null;
   }
-  if (!idsYa && empresas.length) {
+  for (const grupo of enGrupos(empresas.map((m) => m.id))) {
+    if (idsYa) break;
     const { data: cx, error: e3 } = await srv.from("account_connector").select("company_id, connector!inner(code)").eq("scope", "company").eq("connector.code", "erp10")
-      .eq("external_account_id", codigo).in("company_id", empresas.map((m) => m.id)).limit(1);
+      .eq("external_account_id", codigo).in("company_id", grupo).limit(1);
     if (e3) return fin(500, { error: `No se ha podido leer la conexión con ERP10: ${e3.message}` });
     idsYa = (cx as { company_id?: string }[] | null)?.[0]?.company_id ?? null;
   }
@@ -212,6 +216,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     return fin(409, { error, frenos: [error] });
   }
   if (!atando && !yaDeAlta && propuesta.perfil?.puede_elegir_simplificada === false && regimen === "simplificada") {
+    if (Number((parametros as Fila | null)?.TipoContabilidad) === 3) return fin(409, { error: "Está en directa normal en ERP10: la modalidad es la normal." });
     return fin(409, { error: "Más de 600.000 € de cifra de negocios el año anterior: la modalidad es la normal." });
   }
   const territorio = typeof pedido.territorio === "string" && pedido.territorio ? pedido.territorio : propuesta.perfil?.tax_territory ?? null;

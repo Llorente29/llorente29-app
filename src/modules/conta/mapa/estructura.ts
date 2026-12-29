@@ -54,7 +54,7 @@ export const ESTRUCTURA: readonly EstructuraModulo[] = [
       { id: 'financiera', etiqueta: 'Financiera', solo: 'plan_general', grupos: ['Financiera'] },
       { id: 'mercantil', etiqueta: 'R.Mercantil', solo: 'plan_general', grupos: ['Registro Mercantil'] },
       { id: 'sociedades', etiqueta: 'Impuesto Sociedades', solo: 'plan_general', interruptor: 'conta_impuestos', grupos: ['Impuesto de sociedades'] },
-      // Los favoritos de la persona: los pone el marco (MarcoNucleo, de sus preferencias).
+      // Los favoritos de la persona: los pone el menú (menu/MarcoMenu, de sus preferencias).
       { id: 'favoritos', etiqueta: 'Favoritos', grupos: ['Favoritos'] },
     ],
   },

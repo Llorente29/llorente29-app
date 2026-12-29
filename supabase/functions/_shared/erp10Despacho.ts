@@ -82,6 +82,23 @@ export async function conexionDeLaCuenta(srv: Srv, accountId: string): Promise<{
   return data ? { id: String(data.id), config: (data.config as Record<string, unknown> | null) ?? {} } : null
 }
 
+/** Cuántas sociedades se piden de una vez a la base: van en la dirección, y con más de 380 la respuesta ya no llegaba (28/12). */
+export const SOCIEDADES_POR_PETICION = 100
+/** Una lista de sociedades, en grupos que caben en una petición. */
+export function enGrupos(ids: readonly string[]): string[][] {
+  return Array.from({ length: Math.ceil(ids.length / SOCIEDADES_POR_PETICION) }, (_, i) => ids.slice(i * SOCIEDADES_POR_PETICION, (i + 1) * SOCIEDADES_POR_PETICION))
+}
+
+/** El NIF de cada sociedad de la cuenta, pedido por grupos. Si un grupo falla, falla todo: la lista cerrada va entera o no va. */
+async function nifDeLasSociedades(srv: Srv, accountId: string, ids: readonly string[]): Promise<Map<string, string | null>> {
+  const leidos = await Promise.all(enGrupos([...new Set(ids)]).map(async (grupo) => {
+    const { data, error } = await srv.from('company').select('id, tax_id').eq('account_id', accountId).in('id', grupo)
+    if (error) throw new Error(`no se han podido leer las sociedades: ${error.message}`)
+    return (data ?? []) as { id: string; tax_id: string | null }[]
+  }))
+  return new Map(leidos.flat().map((c) => [c.id, c.tax_id]))
+}
+
 /** Las sociedades conectadas de la cuenta, con su código y su NIF: la lista cerrada. */
 export async function sociedadesConectadas(srv: Srv, accountId: string): Promise<(ConexionErp10 & { nif: string | null })[]> {
   const { data, error } = await srv.from('account_connector')
@@ -90,9 +107,7 @@ export async function sociedadesConectadas(srv: Srv, accountId: string): Promise
   if (error) throw new Error(`no se han podido leer las sociedades conectadas con ERP10: ${error.message}`)
   const filas = (data ?? []) as { id: string; company_id: string; external_account_id: string | null; status: string }[]
   if (!filas.length) return []
-  const { data: cs, error: e2 } = await srv.from('company').select('id, tax_id').eq('account_id', accountId).in('id', filas.map((f) => f.company_id))
-  if (e2) throw new Error(`no se han podido leer las sociedades: ${e2.message}`)
-  const nif = new Map(((cs ?? []) as { id: string; tax_id: string | null }[]).map((c) => [c.id, c.tax_id]))
+  const nif = await nifDeLasSociedades(srv, accountId, filas.map((f) => f.company_id))
   // Una conexión cuya sociedad no es de la cuenta no entra en la lista.
   return filas.filter((f) => nif.has(f.company_id)).map((f) => ({
     id: String(f.id), companyId: String(f.company_id), codEmpresa: String(f.external_account_id ?? '').trim(), status: String(f.status), nif: nif.get(f.company_id) ?? null,
@@ -108,9 +123,7 @@ export async function sociedadesConSalida(srv: Srv, accountId: string): Promise<
   if (error) throw new Error(`no se ha podido leer la salida a ERP10: ${error.message}`)
   const filas = ((data ?? []) as { company_id: string; codigo_erp10: string | null; encendida: boolean; es_pruebas?: boolean | null }[]).filter((f) => String(f.codigo_erp10 ?? '').trim())
   if (!filas.length) return []
-  const { data: cs, error: e2 } = await srv.from('company').select('id, tax_id').eq('account_id', accountId).in('id', filas.map((f) => f.company_id))
-  if (e2) throw new Error(`no se han podido leer las sociedades: ${e2.message}`)
-  const nif = new Map(((cs ?? []) as { id: string; tax_id: string | null }[]).map((c) => [c.id, c.tax_id]))
+  const nif = await nifDeLasSociedades(srv, accountId, filas.map((f) => f.company_id))
   return filas.filter((f) => nif.has(f.company_id)).map((f) => ({ companyId: String(f.company_id), codEmpresa: String(f.codigo_erp10).trim(), encendida: f.encendida === true, nif: nif.get(f.company_id) ?? null, pruebas: f.es_pruebas === true }))
 }
 

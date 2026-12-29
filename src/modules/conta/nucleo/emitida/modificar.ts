@@ -20,6 +20,8 @@ import { aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ven
 import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
 import { enviarADiez } from '@/modules/conta/services/conDiezService'
 import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura, type FacturaGuardada } from '@/modules/conta/services/ventasService'
+import { redondeoComoLaBase, venceCon } from '@/modules/conta/lib/facturasVenta'
+import { retieneQ10 } from '@/modules/conta/gestoria/q10/serie'
 import { deLaBase, type SerieParaEmitir } from './serieAlEmitir'
 
 type Fila = Record<string, unknown>
@@ -66,13 +68,17 @@ export async function sePuedeModificar(facturaId: string): Promise<SePuede> {
 // ── La factura tal como está ─────────────────────────────────────────────────────────────────────────────────────────
 export type Linea = { concepto: string; cantidad: number; precio: number; descuento: number; tipoId: string; pct: number; cuentaId: string; retencionId: string | null }
 export type Suplido = { concepto: string; importe: number; cuentaId: string }
-export type Cliente = { id: string; nombre: string; nif: string; calle: string; cp: string; ciudad: string; cuenta: string | null }
+export type Cliente = { id: string; nombre: string; nif: string; calle: string; cp: string; ciudad: string; cuenta: string | null
+  /** El país de su ficha: de él depende por qué puede ir una venta sin IVA. */
+  pais?: string | null }
 export type Emitida = {
   id: string; companyId: string; numero: string; fecha: string; vence: string | null; formaCobroId: string | null; retencionId: string | null
   cliente: Cliente; lineas: Linea[]; suplidos: Suplido[]; total: number; entryId: string | null
   /** E8d · Lo demás de la factura guardada: su estado, su serie, lo que no se ve en la ficha (se conserva al guardar) y, si es
    *  rectificativa, a cuál corrige, cómo y por qué; y el porqué de las líneas sin IVA. */
   estado?: 'borrador' | 'emitida' | 'anulada'; serie?: string | null; notas?: string | null; localId?: string | null; correo?: string | null
+  /** REQ2 · Lleva recargo de equivalencia (el cliente es un minorista en ese régimen). */
+  recargo?: boolean
   rectifica?: { id: string; numero: string; tipo: 'importes' | 'anular' | 'datos'; motivo: string; lineas: Linea[] } | null
   /** E8e · De dónde viene (la resumen de un cierre no rectifica datos del cliente) y el nombre de su serie. */
   origen?: string | null; serieNombre?: string | null
@@ -82,7 +88,7 @@ export type Emitida = {
   fechaOperacion?: string | null
 }
 export type Catalogos = {
-  tipos: { id: string; nombre: string; pct: number; exento: boolean }[]
+  tipos: { id: string; nombre: string; pct: number; exento: boolean; /** El % de recargo de equivalencia del tipo (5,2 con el 21). */ recargo?: number | null }[]
   cuentasVenta: { id: string; codigo: string; nombre: string }[]
   cuentasSuplido: { id: string; codigo: string; nombre: string }[]
   retenciones: { id: string; nombre: string; pct: number }[]
@@ -95,7 +101,7 @@ const aLinea = (y: Fila): Linea => ({ concepto: s(y.concept), cantidad: n(y.quan
 
 export async function leerEmitida(accountId: string, facturaId: string): Promise<Emitida> {
   const [f, l, su] = await Promise.all([
-    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id, status, doc_type, origin, series_code, notes, location_id, email_to, corrects_id, correction_kind, correction_reason, pdf_path, operation_date')
+    tabla('customer_invoice').select('id, company_id, party_id, customer, number_text, issue_date, due_date, payment_method_id, withholding_rate_id, total, entry_id, status, doc_type, origin, series_code, notes, location_id, email_to, surcharge, corrects_id, correction_kind, correction_reason, pdf_path, operation_date')
       .eq('account_id', accountId).eq('id', facturaId).maybeSingle(),
     tabla('customer_invoice_line').select('position, concept, quantity, unit_price, discount_pct, tax_rate_id, tax_pct, revenue_account_id, withholding_rate_id')
       .eq('account_id', accountId).eq('invoice_id', facturaId).order('position'),
@@ -115,13 +121,13 @@ export async function leerEmitida(accountId: string, facturaId: string): Promise
   const o = op.data as Fila | null
   return {
     estado: (s(x.status) || 'emitida') as Emitida['estado'], serie: (x.series_code as string) ?? null, notas: (x.notes as string) ?? null, localId: (x.location_id as string) ?? null,
-    correo: (x.email_to as string) ?? null, pdf: !!x.pdf_path, porque: o ? dePorque(o.calificacion as string, o.exenta as string) : null,
+    correo: (x.email_to as string) ?? null, pdf: !!x.pdf_path, recargo: x.surcharge === true, porque: o ? dePorque(o.calificacion as string, o.exenta as string) : null,
     rectifica: x.doc_type === 'rectificativa' && x.corrects_id ? { id: s(x.corrects_id), numero: s((orig.data as Fila | null)?.number_text), tipo: (s(x.correction_kind) || 'importes') as 'importes' | 'anular' | 'datos', motivo: s(x.correction_reason), lineas: ((origL.data ?? []) as Fila[]).map(aLinea) } : null,
     origen: (x.origin as string) ?? null, serieNombre: ((ser.data as Fila | null)?.name as string) ?? null,
     id: s(x.id), companyId: s(x.company_id), numero: s(x.number_text), fecha: s(x.issue_date), vence: (x.due_date as string) ?? null,
     fechaOperacion: (x.operation_date as string) ?? null,
     formaCobroId: (x.payment_method_id as string) ?? null, retencionId: (x.withholding_rate_id as string) ?? null, total: n(x.total), entryId: (x.entry_id as string) ?? null,
-    cliente: { id: s(x.party_id), nombre: s(c.nombre), nif: s(c.nif), calle: s(c.calle), cp: s(c.cp), ciudad: s(c.ciudad), cuenta },
+    cliente: { id: s(x.party_id), nombre: s(c.nombre), nif: s(c.nif), calle: s(c.calle), cp: s(c.cp), ciudad: s(c.ciudad), cuenta, pais: s(c.pais) || null },
     lineas: ((l.data ?? []) as Fila[]).map(aLinea),
     suplidos: ((su.data ?? []) as Fila[]).map((y) => ({ concepto: s(y.concept), importe: n(y.amount), cuentaId: s(y.company_account_id) })),
   }
@@ -139,7 +145,7 @@ export async function cuentaDelCliente(companyId: string, partyId: string): Prom
 
 export async function leerCatalogos(accountId: string, companyId: string, fecha: string): Promise<Catalogos> {
   const [t, c, w, p] = await Promise.all([
-    tabla('tax_rate').select('id, name, rate, treatment, company_id, valid_from, valid_to').in('treatment', ['taxed', 'exempt']),
+    tabla('tax_rate').select('id, name, rate, surcharge_rate, treatment, company_id, valid_from, valid_to').in('treatment', ['taxed', 'exempt']),
     // 17/12 · TODAS, por páginas (leerTodas): la API corta cada lectura en 1.000 filas, y en QBO (1.339 del grupo 4) las 5 y
     // las 7 quedaban detrás del corte: «Subcuenta de ingreso» vacía en Nueva factura y el asiento sin su 477.
     leerTodas<Fila>((a, b) => tabla('company_account').select('id, code, name, status').eq('company_id', companyId).eq('status', 'activa')
@@ -152,7 +158,7 @@ export async function leerCatalogos(accountId: string, companyId: string, fecha:
   const cuentas = (c.data ?? []) as Fila[]
   return {
     tipos: ((t.data ?? []) as Fila[]).filter((y) => (!y.company_id || y.company_id === companyId) && vale(y))
-      .map((y) => ({ id: s(y.id), nombre: s(y.name), pct: n(y.rate), exento: y.treatment === 'exempt' })).sort((a, b) => b.pct - a.pct),
+      .map((y) => ({ id: s(y.id), nombre: s(y.name), pct: n(y.rate), exento: y.treatment === 'exempt', recargo: y.surcharge_rate === null ? null : n(y.surcharge_rate) })).sort((a, b) => b.pct - a.pct),
     cuentasVenta: cuentas.filter((y) => s(y.code).startsWith('7')).map((y) => ({ id: s(y.id), codigo: s(y.code), nombre: s(y.name) })),
     cuentasSuplido: cuentas.filter((y) => s(y.code).startsWith('5')).map((y) => ({ id: s(y.id), codigo: s(y.code), nombre: s(y.name) })),
     retenciones: ((w.data ?? []) as Fila[]).filter((y) => !y.company_id || y.company_id === companyId).map((y) => ({ id: s(y.id), nombre: s(y.name), pct: n(y.rate) })),
@@ -165,38 +171,43 @@ export async function leerCatalogos(accountId: string, companyId: string, fecha:
 export async function buscarClientes(accountId: string, companyId: string, q: string): Promise<Cliente[]> {
   const t = q.trim().replace(/[%,()*]/g, ' ').trim().replace(/\s+/g, '%')
   if (t.length < 2) return []
-  const { data, error } = await tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city)')
+  const { data, error } = await tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city, country_code)')
     .eq('account_id', accountId).or(`name.ilike.%${t}%,tax_id.ilike.%${t}%`).order('name').limit(12)
   if (error) throw new Error(mensaje('No he podido buscar el cliente', error))
   const filas = (data ?? []) as Fila[]
   return Promise.all(filas.map(async (y) => {
     const fx = (Array.isArray(y.customer_fiscal) ? y.customer_fiscal[0] : y.customer_fiscal) as Fila | null
     return { id: s(y.id), nombre: s(fx?.legal_name) || s(y.name), nif: s(y.tax_id), calle: s(fx?.fiscal_street), cp: s(fx?.fiscal_postal_code), ciudad: s(fx?.fiscal_city),
-             cuenta: await cuentaDelCliente(companyId, s(y.id)) }
+             pais: s(fx?.country_code) || null, cuenta: await cuentaDelCliente(companyId, s(y.id)) }
   }))
 }
 
 // ── Las cuentas en vivo ─────────────────────────────────────────────────────────────────────────────────────────────
 export const importeLinea = (l: Linea): number => redondear(l.cantidad * l.precio * (1 - l.descuento / 100))
 
-export type Cifras = { base: number; iva: number; retencion: number; suplidos: number; total: number; porTipo: { pct: number; base: number; iva: number; exento: boolean }[] }
+export type Cifras = { base: number; iva: number; recargo: number; retencion: number; suplidos: number; total: number; porTipo: { pct: number; base: number; iva: number; recargo: number; exento: boolean }[] }
 
-export function cifras(lineas: readonly Linea[], suplidos: readonly Suplido[], retencionPct: number | null, retencionLinea: (id: string) => number, cat: Pick<Catalogos, 'tipos'>): Cifras {
-  const porTipo = new Map<string, { pct: number; base: number; exento: boolean }>()
+/** REQ2 · El recargo de un tipo, como la base: en céntimos y centésimas de %, con el medio hacia fuera del cero. */
+const recargoDe = (base: number, pct: number): number => redondeoComoLaBase(Math.round(base * 100) * Math.round(pct * 100), 10000) / 100
+
+export function cifras(lineas: readonly Linea[], suplidos: readonly Suplido[], retencionPct: number | null, retencionLinea: (id: string) => number, cat: Pick<Catalogos, 'tipos'>,
+  conRecargo = false): Cifras {
+  const porTipo = new Map<string, { pct: number; rec: number; base: number; exento: boolean }>()
   for (const l of lineas) {
     const t = cat.tipos.find((x) => x.id === l.tipoId)
     const k = l.tipoId || String(l.pct)
-    const e = porTipo.get(k) ?? { pct: t?.pct ?? l.pct, base: 0, exento: !!t?.exento }
+    const e = porTipo.get(k) ?? { pct: t?.pct ?? l.pct, rec: t?.recargo ?? 0, base: 0, exento: !!t?.exento }
     e.base = redondear(e.base + importeLinea(l))
     porTipo.set(k, e)
   }
-  const tipos = [...porTipo.values()].map((x) => ({ ...x, iva: x.exento ? 0 : redondear(x.base * x.pct / 100) })).sort((a, b) => b.pct - a.pct)
+  const tipos = [...porTipo.values()].map(({ rec, ...x }) => ({ ...x, iva: x.exento ? 0 : redondear(x.base * x.pct / 100), recargo: conRecargo && !x.exento ? recargoDe(x.base, rec) : 0 })).sort((a, b) => b.pct - a.pct)
   const base = redondear(tipos.reduce((a, x) => a + x.base, 0))
   const iva = redondear(tipos.reduce((a, x) => a + x.iva, 0))
+  const recargo = redondear(tipos.reduce((a, x) => a + x.recargo, 0))
   const retencion = retencionPct !== null ? redondear(base * retencionPct / 100)
     : redondear(lineas.reduce((a, l) => a + (l.retencionId ? redondear(importeLinea(l) * retencionLinea(l.retencionId) / 100) : 0), 0))
   const sup = redondear(suplidos.reduce((a, x) => a + x.importe, 0))
-  return { base, iva, retencion, suplidos: sup, total: redondear(base + iva - retencion + sup), porTipo: tipos }
+  return { base, iva, recargo, retencion, suplidos: sup, total: redondear(base + iva + recargo - retencion + sup), porTipo: tipos }
 }
 
 export type Apunte = { cuenta: string; nombre: string; concepto: string; debe: number; haber: number; antes?: string | null }
@@ -220,6 +231,8 @@ export function asientoEnVivo(o: {
     if (t.exento || !t.iva) continue
     const cod = o.cuenta477(t.pct)
     sal.push({ cuenta: cod, nombre: o.nombreDe(cod), concepto: `IVA factura ${o.numero}`, debe: Math.max(-t.iva, 0), haber: Math.max(t.iva, 0) })
+    // REQ2 · El recargo, a la misma 477 y sin libro, como la base.
+    if (t.recargo) sal.push({ cuenta: cod, nombre: o.nombreDe(cod), concepto: `Recargo de equivalencia factura ${o.numero}`, debe: Math.max(-t.recargo, 0), haber: Math.max(t.recargo, 0) })
   }
   if (o.c.retencion) sal.push({ cuenta: o.cuenta473 ?? '473…', nombre: o.cuenta473 ? o.nombreDe(o.cuenta473) : 'Retenciones que te hacen tus clientes', concepto: `Retención factura ${o.numero}`, debe: o.c.retencion, haber: 0 })
   return sal
@@ -331,7 +344,7 @@ export const ROTULO_CAMPO: Record<string, string> = {
 
 // ── Lo que enseña la ficha además: el asiento, el cobro, el saldo y el tipo de operación ─────────────────────────────────
 export type DeLaFicha = {
-  asiento: { concepto: string; serie: number | null; numero: number | null; fecha: string } | null
+  asiento: { concepto: string; serie: number | null; numero: number | null; fecha: string; validado: boolean } | null
   cobro: { cuenta: string; nombre: string } | null
   saldo: number | null
   operacion: string | null
@@ -341,7 +354,7 @@ export type DeLaFicha = {
 
 export async function deLaFicha(accountId: string, f: Emitida, cobros: readonly string[], hoy: string): Promise<DeLaFicha> {
   const [e, cf, lin, ev] = await Promise.all([
-    f.entryId ? tabla('journal_entry').select('concept, series, number, entry_date').eq('account_id', accountId).eq('id', f.entryId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    f.entryId ? tabla('journal_entry').select('concept, series, number, entry_date, status').eq('account_id', accountId).eq('id', f.entryId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     tabla('customer_fiscal').select('operation_scope, equivalence_surcharge, email').eq('party_id', f.cliente.id).maybeSingle(),
     cobros.length ? tabla('journal_line').select('entry_id, company_account:company_account_id(code, name)').eq('account_id', accountId).in('entry_id', [...cobros]) : Promise.resolve({ data: [], error: null }),
     tabla('customer_invoice_event').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('invoice_id', f.id),
@@ -361,7 +374,7 @@ export async function deLaFicha(accountId: string, f: Emitida, cobros: readonly 
   }
   const scope = (fis?.operation_scope as string) ?? 'domestic'
   return {
-    asiento: ent ? { concepto: s(ent.concept), serie: ent.series as number ?? null, numero: ent.number as number ?? null, fecha: s(ent.entry_date) } : null,
+    asiento: ent ? { concepto: s(ent.concept), serie: ent.series as number ?? null, numero: ent.number as number ?? null, fecha: s(ent.entry_date), validado: ent.status === 'validado' } : null,
     cobro: banco ? { cuenta: s(banco.code), nombre: s(banco.name) } : null,
     saldo,
     operacion: fis?.equivalence_surcharge ? 'Recargo de equivalencia' : scope === 'eu' ? 'Entregas intracomunitarias' : scope === 'export' ? 'Exportaciones' : 'Operaciones interiores',
@@ -374,28 +387,29 @@ export async function deLaFicha(accountId: string, f: Emitida, cobros: readonly 
  * La vista previa del PDF con los cambios: EL MISMO PDF que se guardará (pdfDeLaFactura, el de «Hacer los PDF que faltan»),
  * hecho aquí con la factura leída y lo que se está cambiando. Devuelve su dirección (blob) para enseñarlo.
  */
-export async function vistaPreviaPdf(accountId: string, facturaId: string | null, cambios: { cliente: Cliente; fecha: string; fechaOperacion?: string | null; lineas: readonly Linea[]; c: Cifras; tipos: Catalogos['tipos']; forma: string | null; nueva?: boolean; companyId?: string }): Promise<string> {
+export async function vistaPreviaPdf(accountId: string, facturaId: string | null, cambios: { cliente: Cliente; fecha: string; fechaOperacion?: string | null; lineas: readonly Linea[]; c: Cifras; recargo?: boolean; tipos: Catalogos['tipos']; forma: string | null; nueva?: boolean; companyId?: string }): Promise<string> {
   // E8c · La nueva (en blanco o copiada) aún no existe: el PDF sale con sus datos y sin número, como la V01 (id vacío: sin recibo).
   const base = facturaId ? await leerFactura(accountId, facturaId) : null
   if (facturaId && !base) throw new Error('No encuentro la factura.')
   const nueva = !facturaId || cambios.nueva
   const f = base ?? facturaEnBlanco()
   const empresa = await empresaDelPdf(accountId, cambios.companyId ?? await companyDe(accountId, facturaId!))
+  const conRecargo = cambios.recargo ?? f.recargo
   const g = {
-    ...f, companyId: cambios.companyId ?? f.companyId, id: nueva ? NIL : f.id, numero: nueva ? 'sin número hasta emitirla' : f.numero, estado: nueva ? 'borrador' as const : f.estado, fecha: cambios.fecha, clienteId: cambios.cliente.id,
+    ...f, recargo: conRecargo, recargoImporte: cambios.c.recargo, companyId: cambios.companyId ?? f.companyId, id: nueva ? NIL : f.id, numero: nueva ? 'sin número hasta emitirla' : f.numero, estado: nueva ? 'borrador' as const : f.estado, fecha: cambios.fecha, clienteId: cambios.cliente.id,
     ...(cambios.fechaOperacion !== undefined ? { fechaOperacion: cambios.fechaOperacion } : {}),
-    cliente: { ...f.cliente, nombre: cambios.cliente.nombre, nif: cambios.cliente.nif, calle: cambios.cliente.calle, cp: cambios.cliente.cp, ciudad: cambios.cliente.ciudad },
+    cliente: { ...f.cliente, nombre: cambios.cliente.nombre, nif: cambios.cliente.nif, calle: cambios.cliente.calle, cp: cambios.cliente.cp, ciudad: cambios.cliente.ciudad, pais: cambios.cliente.pais ?? f.cliente.pais },
     lineas: cambios.lineas.map((l, i) => {
       const t = cambios.tipos.find((x) => x.id === l.tipoId)
-      return { id: `v${i}`, concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipoId: l.tipoId, tipo: t?.exento ? 0 : (t?.pct ?? l.pct), recargo: null, cuentaId: l.cuentaId, importe: importeLinea(l), cuota: null }
+      return { id: `v${i}`, concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipoId: l.tipoId, tipo: t?.exento ? 0 : (t?.pct ?? l.pct), recargo: conRecargo && !t?.exento ? t?.recargo ?? null : null, cuentaId: l.cuentaId, importe: importeLinea(l), cuota: null }
     }),
     base: cambios.c.base, iva: cambios.c.iva, retencion: cambios.c.retencion, total: cambios.c.total, pdf: null,
   }
   // Una rectificativa sale con la que corrige (sus cifras son la diferencia; sin ella no cuadran).
   const orig = f.corrige ? await leerFactura(accountId, f.corrige.id) : null
   if (orig && f.corrige) {
-    const k = f.corrige.tipo === 'anular' ? { base: 0, iva: 0 } : f.corrige.tipo === 'datos' ? { base: orig.base, iva: orig.iva } : { base: cambios.c.base, iva: cambios.c.iva }
-    g.base = redondear(k.base - orig.base); g.iva = redondear(k.iva - orig.iva); g.total = redondear(g.base + g.iva); g.retencion = 0
+    const k = f.corrige.tipo === 'anular' ? { base: 0, iva: 0, rec: 0 } : f.corrige.tipo === 'datos' ? { base: orig.base, iva: orig.iva, rec: orig.recargoImporte } : { base: cambios.c.base, iva: cambios.c.iva, rec: cambios.c.recargo }
+    g.base = redondear(k.base - orig.base); g.iva = redondear(k.iva - orig.iva); g.recargoImporte = redondear(k.rec - orig.recargoImporte); g.total = redondear(g.base + g.iva + g.recargoImporte); g.retencion = 0
   }
   const datos = datosDelPdf(empresa, g, orig, cambios.forma)
   const bytes = await pdfDeLaFactura(accountId, g, datos.cliente.nif ? datos : { ...datos, cliente: { ...datos.cliente, nif: 'consumidor final' } })
@@ -418,7 +432,7 @@ function facturaEnBlanco(): FacturaGuardada {
 }
 
 /** La factura nueva de la ficha: copiada de otra (todo igual salvo el número y con fecha de hoy) o en blanco. */
-export async function emitidaNueva(accountId: string, companyId: string, copiaDe: string | null, hoy: string, borradorId?: string | null): Promise<Emitida & { serie: string | null }> {
+export async function emitidaNueva(accountId: string, companyId: string, copiaDe: string | null, hoy: string, borradorId?: string | null, clienteId?: string | null): Promise<Emitida & { serie: string | null }> {
   // E8d · Un borrador guardado (factura o rectificativa sin emitir) se abre tal cual, para seguir y emitirlo.
   if (borradorId) { const x = await leerEmitida(accountId, borradorId); return { ...x, numero: '', serie: x.serie ?? null } }
   if (copiaDe) {
@@ -429,23 +443,74 @@ export async function emitidaNueva(accountId: string, companyId: string, copiaDe
   const { data } = await tabla('invoice_series').select('code, is_default').eq('company_id', companyId).eq('is_active', true).eq('doc_type', 'invoice')
     .order('is_default', { ascending: false }).order('code').limit(1)
   const serie = s(((data ?? []) as Fila[]).find((x) => x.is_default)?.code) || '1'
-  return { id: '', companyId, numero: '', fecha: hoy, vence: null, formaCobroId: null, retencionId: null, total: 0, entryId: null, serie, estado: 'borrador',
+  const blanca = { id: '', companyId, numero: '', fecha: hoy, vence: null, formaCobroId: null, retencionId: null, recargo: false, total: 0, entryId: null, serie, estado: 'borrador' as const,
     cliente: { id: '', nombre: '', nif: '', calle: '', cp: '', ciudad: '', cuenta: null }, lineas: [], suplidos: [], rectifica: null, porque: null }
+  if (!clienteId) return blanca
+  // Desde la ficha de un cliente («Hacer la factura»): la nueva, con él y sus condiciones puestos.
+  const [cliente, x] = await Promise.all([clientePorId(accountId, companyId, clienteId), condicionesDelCliente(accountId, companyId, clienteId)])
+  return { ...blanca, cliente, ...conCondiciones(blanca, x) }
+}
+
+/** Lo que la ficha del cliente propone para su factura: su retención, sus días de pago, su forma de cobro, el correo de la última y si va con recargo. */
+export type Condiciones = { retencionId: string | null; dias: number | null; formaCobroId: string | null; correo: string | null; recargo: boolean }
+
+/** customer_fiscal guarda la forma de cobro con su palabra (lista cerrada) y payment_method la suya; «prepaid» no tiene. */
+const FORMA_DE_LA_FICHA: Record<string, string> = { transfer: 'transferencia', direct_debit: 'domiciliacion', card: 'tarjeta', cash: 'efectivo' }
+
+export async function condicionesDelCliente(accountId: string, companyId: string, partyId: string): Promise<Condiciones> {
+  const [f, e, em] = await Promise.all([
+    tabla('customer_fiscal').select('withholding_rate_id, payment_method, payment_terms_days, equivalence_surcharge').eq('account_id', accountId).eq('party_id', partyId).maybeSingle(),
+    tabla('customer_invoice').select('email_to').eq('account_id', accountId).eq('company_id', companyId).eq('party_id', partyId).not('email_to', 'is', null).order('created_at', { ascending: false }).limit(1),
+    tabla('company').select('tax_id').eq('id', companyId).maybeSingle(),
+  ])
+  for (const r of [f, e, em]) if (r.error) throw new Error(mensaje('No he podido leer las condiciones del cliente', r.error))
+  const x = (f.data ?? {}) as Fila
+  const [ret, forma] = await Promise.all([
+    x.withholding_rate_id ? tabla('withholding_rate').select('id, code').eq('id', s(x.withholding_rate_id)).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    FORMA_DE_LA_FICHA[s(x.payment_method)] ? tabla('payment_method').select('id, account_id').eq('code', FORMA_DE_LA_FICHA[s(x.payment_method)]).or(`account_id.is.null,account_id.eq.${accountId}`).order('sort_order').limit(1) : Promise.resolve({ data: [], error: null }),
+  ])
+  for (const r of [ret, forma]) if (r.error) throw new Error(mensaje('No he podido leer las condiciones del cliente', r.error))
+  // RET1 · La retención de profesionales de la ficha solo la trae una empresa persona física: a una sociedad no se le retiene por sus servicios.
+  const w = ret.data as Fila | null
+  const retiene = !!w && (s(w.code) !== 'profesional' || retieneQ10((em.data as Fila | null)?.tax_id))
+  return {
+    retencionId: retiene ? s(w!.id) : null, dias: x.payment_terms_days === null || x.payment_terms_days === undefined ? null : n(x.payment_terms_days),
+    formaCobroId: s(((forma.data ?? []) as Fila[])[0]?.id) || null, correo: s(((e.data ?? []) as Fila[])[0]?.email_to) || null, recargo: x.equivalence_surcharge === true,
+  }
+}
+
+/** Las condiciones del cliente sobre lo escrito: solo rellenan lo que está vacío; el recargo, siempre el de su ficha. */
+export function conCondiciones(e: { fecha: string; vence?: string | null; formaCobroId: string | null; retencionId: string | null; correo?: string | null }, x: Condiciones):
+{ vence: string | null; formaCobroId: string | null; retencionId: string | null; correo: string | null; recargo: boolean } {
+  return { vence: e.vence ?? venceCon(e.fecha, x.dias), formaCobroId: e.formaCobroId ?? x.formaCobroId, retencionId: e.retencionId ?? x.retencionId, correo: e.correo || x.correo, recargo: x.recargo }
 }
 
 /**
- * Emitir la nueva con las funciones de siempre: la copiada nace de conta_venta_copiar (sus suplidos y el porqué de lo exento),
+ * La nueva se guarda y se emite con las funciones de siempre: la copiada nace de conta_venta_copiar (sus suplidos y el porqué de lo exento),
  * la de en blanco de conta_venta_guardar; las dos se guardan con lo escrito y se emiten con conta_venta_emitir.
  */
-export async function emitirNueva(o: { accountId: string; companyId: string; copiaDe: string | null; borradorId?: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
-  /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
-  leerErp10?: boolean
+export interface DatosNueva { companyId: string; copiaDe: string | null; borradorId?: string | null; serie: string | null; cliente: Cliente; fecha: string; lineas: readonly Linea[]
   /** btgor2 · La fecha de operación si no es la de la factura; null o vacía = la de la factura. */
   fechaOperacion?: string | null
   formaCobroId: string | null; retencionId: string | null; suplidos: readonly Suplido[]; porque?: PorqueSinIva | null; antes?: Emitida | null; motivo?: string | null
+  /** REQ2 · Con recargo de equivalencia. Una rectificativa lleva el de la que corrige: la base no deja elegirlo. */
+  recargo?: boolean
   vence?: string | null; notas?: string | null; localId?: string | null; correo?: string | null; enviarA?: string | null
-  diezMensual: boolean; quien: string | null }): Promise<{ id: string; numero: string; pasos: string[] }> {
-  const pasos: string[] = []
+  quien: string | null
+  /** En cuanto está guardada en borrador: si algo falla después, el siguiente intento sigue con esa y no hace otra. */
+  alGuardarse?: (id: string) => void }
+
+/** Lo que aún no está escrito no se guarda: la línea y el suplido que siguen en blanco. */
+export const sinLasVacias = <T extends { concepto: string }>(l: readonly T[], importe: (x: T) => number): T[] => l.filter((x) => x.concepto.trim() !== '' || importe(x) !== 0)
+
+/** Qué le falta a un suplido para poder guardarlo, o null (la base lo pide entero también en borrador). */
+export function faltaEnSuplidos(l: readonly Suplido[]): string | null {
+  const i = l.findIndex((x) => x.concepto.trim() === '' || !(x.importe > 0) || !x.cuentaId)
+  return i < 0 ? null : `Al suplido ${i + 1} le falta su concepto, su importe o su cuenta`
+}
+
+/** Guardar la nueva en borrador, sin emitirla: sin número y sin asiento. */
+export async function guardarNueva(o: DatosNueva): Promise<{ id: string }> {
   const rect = o.antes?.rectifica ?? null
   let id: string | null = o.borradorId ?? null
   if (!id && o.copiaDe) id = (await rpc<{ id: string }>('conta_venta_copiar', { p_id: o.copiaDe, p_quien_nombre: o.quien })).id
@@ -454,11 +519,23 @@ export async function emitirNueva(o: { accountId: string; companyId: string; cop
     // Todo lo de la factura: conta_venta_guardar escribe la cabecera entera (lo que no se ve en la ficha se conserva).
     p_datos: { cliente_id: o.cliente.id, fecha: o.fecha, fecha_operacion: o.fechaOperacion || null, vence: o.vence ?? null, serie: o.serie, forma_cobro_id: o.formaCobroId, retencion_id: o.retencionId,
       local_id: o.localId ?? null, notas: o.notas ?? null, correo: o.correo ?? null, motivo: o.motivo ?? rect?.motivo ?? null,
+      ...(o.recargo !== undefined && !rect ? { recargo: o.recargo } : {}),
       ...(o.porque !== undefined ? { tipo_venta: aTipoVenta(o.porque) } : {}) },
     p_lineas: o.lineas.map((l) => ({ concepto: l.concepto, cantidad: l.cantidad, precio: l.precio, descuento: l.descuento, tipo_id: l.tipoId, cuenta_id: l.cuentaId, retencion_id: l.retencionId })),
     p_quien_nombre: o.quien,
   })
+  o.alGuardarse?.(g.id)
   if (!rect) await rpc('conta_venta_suplidos_poner', { p_id: g.id, p_suplidos: o.suplidos.map((x) => ({ concepto: x.concepto, importe: x.importe, cuenta_id: x.cuentaId })) })
+  return { id: g.id }
+}
+
+/** Emitir la nueva: guardarla con lo escrito y darle su número (conta_venta_emitir). */
+export async function emitirNueva(o: DatosNueva & { accountId: string; diezMensual: boolean
+  /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
+  leerErp10?: boolean }): Promise<{ id: string; numero: string; pasos: string[] }> {
+  const pasos: string[] = []
+  const rect = o.antes?.rectifica ?? null
+  const g = await guardarNueva(o)
   // F27 · Una rectificativa de QBO (serie 2): antes de numerarla, Sumied vuelve a leer ERP10, como hacía su ficha de antes.
   // ha8in7 · Una factura nueva en una serie con la numeración de QBO, igual: lo de ERP10 entra antes de numerar, y la base sigue
   // detrás de lo último de ERP10 (nunca repite). Si ERP10 no se puede leer, no se emite: la factura queda en borrador.
@@ -478,9 +555,9 @@ export async function emitirNueva(o: { accountId: string; companyId: string; cop
 }
 
 /** Las cifras de unas líneas, sin retención ni suplidos (para la diferencia de una rectificativa). */
-export function baseEIva(ls: readonly Linea[], cat: Pick<Catalogos, 'tipos'>): { base: number; iva: number } {
-  const c = cifras(ls, [], null, () => 0, cat)
-  return { base: c.base, iva: c.iva }
+export function baseEIva(ls: readonly Linea[], cat: Pick<Catalogos, 'tipos'>, conRecargo = false): { base: number; iva: number; recargo: number } {
+  const c = cifras(ls, [], null, () => 0, cat, conRecargo)
+  return { base: c.base, iva: c.iva, recargo: c.recargo }
 }
 
 /** ha8in7 · Las series que se pueden elegir al emitir en la empresa, con el número que saldría (conta_venta_series_para_emitir). */
@@ -510,11 +587,11 @@ export const SE_NUEVA: SePuede = {
 
 /** E8d · Un cliente por su id (el recién dado de alta desde la ficha), con los datos fiscales de su ficha y su 430. */
 export async function clientePorId(accountId: string, companyId: string, partyId: string): Promise<Cliente> {
-  const { data, error } = await tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city)').eq('account_id', accountId).eq('id', partyId).maybeSingle()
+  const { data, error } = await tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city, country_code)').eq('account_id', accountId).eq('id', partyId).maybeSingle()
   if (error || !data) throw new Error(mensaje('No he podido leer el cliente nuevo', error))
   const y = data as Fila
   const fx = (Array.isArray(y.customer_fiscal) ? y.customer_fiscal[0] : y.customer_fiscal) as Fila | null
-  return { id: s(y.id), nombre: s(fx?.legal_name) || s(y.name), nif: s(y.tax_id), calle: s(fx?.fiscal_street), cp: s(fx?.fiscal_postal_code), ciudad: s(fx?.fiscal_city), cuenta: await cuentaDelCliente(companyId, s(y.id)) }
+  return { id: s(y.id), nombre: s(fx?.legal_name) || s(y.name), nif: s(y.tax_id), calle: s(fx?.fiscal_street), cp: s(fx?.fiscal_postal_code), ciudad: s(fx?.fiscal_city), pais: s(fx?.country_code) || null, cuenta: await cuentaDelCliente(companyId, s(y.id)) }
 }
 
 /** E8d · Lo justo para saber cómo abrir una factura de Facturación en la ficha: su estado y su empresa. */

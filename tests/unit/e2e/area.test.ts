@@ -14,13 +14,13 @@ const RAMAS = {
   'conta/b02-cuadre': ['tests/e2e/conta/b01', ...COMUN],
   'conta/d01-facturas-recibidas': ['tests/e2e/conta/d01', ...COMUN],
   'conta/c06b-respuesta-6': ['tests/e2e/conta/c06', ...COMUN],
-  'conta/m01-marco': ['tests/e2e/conta/m01', ...COMUN],
+  'conta/m01-marco': ['tests/e2e/conta/menu', 'tests/e2e/conta/rls.spec.ts'],
   'conta/c02c-traer': ['tests/e2e/conta/c02c', ...COMUN],
   'conta/c04-fusionar': ['tests/e2e/conta/c04', ...COMUN],
   'conta/c03-terceros': ['tests/e2e/conta/c03', ...COMUN],
-  // 09/12: la carpeta propia antes que la del frente (D6 trae ya tests/e2e/conta/d6).
+  // 09/12: la carpeta propia antes que la del frente.
   'conta/d5-inicio-administracion': ['tests/e2e/conta/d5', ...COMUN],
-  'conta/d6-aspecto-nuevo-de-serie': ['tests/e2e/conta/d6', ...COMUN],
+  'conta/d6-aspecto-nuevo-de-serie': COMUN,
   'conta/cierre-mes': ['tests/e2e/conta/cierre', ...COMUN],
   'conta/w02-staging-al-dia': COMUN,
 }
@@ -64,8 +64,8 @@ describe('la e2e de un push corre solo su área', () => {
     expect(pruebasDeLaZona('conta/d6-aspecto-nuevo-de-serie', sinD6)).toEqual([...COMUN])
   })
 
-  it('conta/c00: su carpeta ya lleva el marco, no se repite', () => {
-    expect(pruebasDeLaZona('conta/c00-alta')).toEqual(['tests/e2e/conta/c00', 'tests/e2e/conta/rls.spec.ts'])
+  it('conta/menu: su carpeta ya lleva la del menú, no se repite', () => {
+    expect(pruebasDeLaZona('conta/menu-nuevo')).toEqual(['tests/e2e/conta/menu', 'tests/e2e/conta/rls.spec.ts'])
   })
 
   it('la carpeta más larga que casa: c02c antes que c02', () => {

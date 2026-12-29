@@ -23,7 +23,6 @@ import { AlertTriangle, Check, FileSpreadsheet, FileText, Info, Printer, XCircle
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useAnalitica, useConPropias } from '@/modules/conta/marco/nuevo/contexto'
-import { useEstadoDeVentana } from '@/modules/conta/nucleo/ventanas/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { leerImagenInforme, leerInformeCliente, leerInformePlataformas } from '@/modules/conta/services/informeClienteService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -87,7 +86,6 @@ export default function AnalisisPage() {
 
   // Su barra es la suya (la de la maqueta): sin el «Ver: …» que el marco pone a las pantallas de hoy.
   useConPropias()
-  useEstadoDeVentana(activa ? { texto: activa.razonSocial || activa.nombre, tono: 'normal' } : null)
 
   const nombreEje = (e: Eje) => (e === 'local' ? ejes.local?.nombre ?? 'Local' : e === 'marca' ? ejes.marca?.nombre ?? 'Marca' : ejes.plataforma?.nombre ?? 'Plataforma')
   // E6i · El informe para el cliente: la imagen (despacho o empresa) se lee al pulsar; el PDF y el Excel se cargan entonces.

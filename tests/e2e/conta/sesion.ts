@@ -21,7 +21,6 @@
 // que vive sin empresa) es una por frente, porque el alta borra todas las suyas.
 
 import { test, type Page } from '@playwright/test'
-import { CON_EL_MENU_DE_ANTES } from './menuDeAntes'
 
 export const STAGING_URL = 'https://oseymswjlzplqoxrfjzi.supabase.co'
 export const CLAVE_STORAGE = 'sb-oseymswjlzplqoxrfjzi-auth-token'
@@ -124,23 +123,10 @@ export function anonKey(): string {
 
 export interface Sesion { access_token: string; refresh_token: string; expires_at: number; user: { id: string } }
 
-/**
- * 26/12 · Las pruebas entran con el menú nuevo, el de todos. Las que aún miran el marco de antes están en una sola lista,
- * menuDeAntes.ts; quien pase `{ menu }` manda sobre ella. Va en el perfil tal como lo lee la app (la sesión guardada), sin
- * escribir nada en la base. `E2E_MENU=nuevo` pasa todas con el nuevo, para ver cuáles se pueden quitar de la lista.
- */
-export type MenuDePrueba = 'nuevo' | 'antes'
-
 /** El fichero de la prueba que corre, dentro de tests/e2e/conta/. */
 const fichero = (): string => test.info().file.replaceAll('\\', '/').split('/tests/e2e/conta/')[1] ?? ''
 
-function menuDeFabrica(): MenuDePrueba {
-  const pedido = process.env.E2E_MENU
-  if (pedido === 'nuevo' || pedido === 'antes') return pedido
-  return CON_EL_MENU_DE_ANTES.has(fichero()) ? 'antes' : 'nuevo'
-}
-
-export async function pedirSesion(email: string, { menu = menuDeFabrica() }: { menu?: MenuDePrueba } = {}): Promise<Sesion> {
+export async function pedirSesion(email: string): Promise<Sesion> {
   const clave = process.env.CLAVE_PRUEBAS
   if (!clave) throw new Error('Falta CLAVE_PRUEBAS (la genera el workflow)')
   const r = await fetch(`${STAGING_URL}/auth/v1/token?grant_type=password`, {
@@ -152,30 +138,22 @@ export async function pedirSesion(email: string, { menu = menuDeFabrica() }: { m
   const s = await r.json() as Sesion & { user: { user_metadata?: Record<string, unknown> } }
   // Nexo sale de fábrica en el menú de un despacho; las cuentas de prueba son empresas, así que las pruebas de Nexo lo encienden.
   const deNexo = fichero().startsWith('crm/') ? { sumied_crm: 'encendido' } : {}
-  return { ...s, user: { ...s.user, user_metadata: { ...(s.user.user_metadata ?? {}), ...deNexo, sumied_menu: menu } } } as Sesion
+  return { ...s, user: { ...s.user, user_metadata: { ...(s.user.user_metadata ?? {}), ...deNexo } } } as Sesion
 }
 
 /**
  * Deja la sesión en el navegador ANTES de que cargue la app.
- *
- * D6 · `aspecto`: el aspecto que ha ELEGIDO esta persona (de fábrica es el nuevo). Las pruebas de las pantallas de antes
- * piden `{ aspecto: 'hoy' }`: va en su perfil tal como lo lee la app (la sesión guardada) y en este navegador, sin
- * escribir nada en la base, así que no depende de lo que otra prueba dejara en el perfil.
  */
-export async function entrarComo(page: Page, email: string, { aspecto, menu }: { aspecto?: 'hoy' | 'nuevo'; menu?: MenuDePrueba } = {}): Promise<Sesion> {
-  const s = await pedirSesion(email, { menu })
-  const guardada = aspecto
-    ? { ...s, user: { ...s.user, user_metadata: { ...((s.user as { user_metadata?: Record<string, unknown> }).user_metadata ?? {}), sumied_aspecto: aspecto } } }
-    : s
-  await page.addInitScript(([clave, valor, elegido]) => {
+export async function entrarComo(page: Page, email: string): Promise<Sesion> {
+  const s = await pedirSesion(email)
+  await page.addInitScript(([clave, valor]) => {
     window.localStorage.setItem(clave, valor)
-    if (elegido) window.localStorage.setItem('sumied.aspecto', elegido)
     // La franja «NO ES PRODUCCIÓN» va encima del menú nuevo y le quita alto. En producción no está: fuera, para medir la pantalla como la ve la persona.
     document.addEventListener('DOMContentLoaded', () => {
       const estilo = document.createElement('style')
       estilo.textContent = 'html:has(.m-marco) div[role="status"].bg-warning.sticky { display: none !important; }'
       document.head.append(estilo)
     })
-  }, [CLAVE_STORAGE, JSON.stringify(guardada), aspecto ?? ''] as const)
+  }, [CLAVE_STORAGE, JSON.stringify(s)] as const)
   return s
 }

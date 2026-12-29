@@ -16,9 +16,12 @@ export function areasQueSalen(ctx: Contexto): Area[] {
   return AREAS.filter((a) => cumple(a.solo, ctx)).map((a) => ({
     ...a,
     nombre: despacho ? a.nombre : a.nombreSinDespacho ?? a.nombre,
-    tarjetas: a.tarjetas.filter((t) => despacho || !t.soloDespacho).map((t) => ({ ...t, pantallas: t.pantallas.filter((p) => sale(a, p)) })).filter((t) => t.pantallas.length > 0),
-  })).filter((a) => a.tarjetas.length > 0)
+    tarjetas: a.tarjetas.filter((t) => despacho || !t.soloDespacho).map((t) => ({ ...t, pantallas: t.pantallas.filter((p) => sale(a, p)) })).filter((t) => t.pantallas.length + (t.sinHacer?.length ?? 0) > 0),
+  })).filter((a) => a.tarjetas.some((t) => t.pantallas.length > 0))
 }
+
+/** Los apartados de un área, en su orden; la que no se parte, ninguno. */
+export const apartadosDe = (a: Area): string[] => [...new Set(a.tarjetas.flatMap((t) => (t.apartado ? [t.apartado] : [])))]
 
 /** ¿La cuenta es un despacho? Una empresa suelta no ve la cartera, las cuotas ni «Todos los clientes». */
 export const llevaClientes = (ctx: Contexto): boolean => ctx.asesoria === true || ctx.gestoria === true || ctx.crm === true
@@ -72,10 +75,12 @@ function casa(ruta: string, camino: string, search: string): number {
  * llevan a la misma (los modelos del trimestre), la última pulsada; si no se sabe con cuál entró, ninguna es `exacta`.
  */
 export function dondeEstas(areas: readonly Area[], camino: string, search: string, pulsada: string | null = null): Sitio {
+  // Lo que aún no está: su tarjeta, y ninguna pantalla.
+  for (const area of areas) for (const tarjeta of area.tarjetas) if (tarjeta.sinHacer?.some((x) => x.ruta === camino)) return { area, tarjeta, pantalla: null, exacta: false }
   let mejor: { n: number; sitio: Sitio } | null = null
   let iguales = 0
   for (const area of areas) for (const tarjeta of area.tarjetas) for (const pantalla of tarjeta.pantallas) {
-    const n = Math.max(casa(pantalla.ruta, camino, search), ...(pantalla.formas ?? []).map((f) => casa(f.ruta, camino, search)))
+    const n = Math.max(casa(pantalla.ruta, camino, search), ...(pantalla.formas ?? []).map((f) => casa(f.ruta, camino, search)), pantalla.dentro?.includes(camino) ? 999 : 0)
     if (n === 0 || n < (mejor?.n ?? 0)) continue
     if (mejor && n === mejor.n) { iguales += 1; if (pantalla.id !== pulsada) continue }
     else iguales = 0
@@ -99,7 +104,7 @@ export function buscarEnElMenu(q: string, areas: readonly Area[], completa: (r: 
   const sueltas = [...arriba, INICIO].map((p) => ({ nombre: p.nombre, apoyo: 'Menú', ruta: p.ruta, id: p.id }))
   const delMenu = todasLasQueSalen(areas).flatMap(({ area, tarjeta, pantalla: p }) => {
     const nombre = p.numero ? `${p.numero} · ${p.nombre}` : p.nombre
-    const apoyo = `${area.nombre} › ${tarjeta.titulo}`
+    const apoyo = [area.nombre, tarjeta.apartado, tarjeta.titulo].filter(Boolean).join(' › ')
     return [{ nombre, apoyo, ruta: p.ruta, id: p.id }, ...(p.formas ?? []).map((f) => ({ nombre: `${nombre}, ${f.nombre}`, apoyo, ruta: f.ruta, id: `${p.id}-${f.nombre}` }))]
   })
   return [...sueltas, ...delMenu]

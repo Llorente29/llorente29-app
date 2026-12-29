@@ -43,53 +43,14 @@
 .cx-cifra { font-family: var(--cx-letra-cifras); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ── Marco ──────────────────────────────────────────────────────────── */
-.cx-marco { display: flex; gap: 18px; padding: 18px; min-height: 100vh; }
 .cx-principal {
   flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px;
   padding: 10px 8px 104px 4px;
 }
 
 /* ── Menú flotante ─────────────────────────────────────────────────── */
-.cx-menu {
-  width: 262px; flex-shrink: 0; align-self: flex-start;
-  position: sticky; top: 18px; max-height: calc(100vh - 36px); overflow-y: auto;
-  background: var(--cx-blanco); border: 1px solid var(--cx-linea); border-radius: var(--cx-radio-tarjeta);
-  padding: 18px 12px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--cx-sombra-menu);
-}
-.cx-menu-empresa {
-  display: flex; align-items: center; gap: 12px; padding: 6px 10px 16px; text-decoration: none;
-  color: var(--cx-texto); background: none; border: none; text-align: left; cursor: pointer;
-  border-radius: var(--cx-radio-boton); width: 100%; min-height: 44px;
-}
-.cx-menu-empresa-nombre { font-size: 15px; font-weight: 600; display: block; }
-.cx-menu-empresa-accion { font-size: 13px; color: var(--cx-apoyo); display: block; }
-.cx-menu-logo {
-  width: 40px; height: 40px; border-radius: 13px; background: var(--cx-azul); color: var(--cx-blanco);
-  display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; flex-shrink: 0;
-}
-.cx-menu-item {
-  display: flex; align-items: center; gap: 12px; padding: 0 12px; height: 44px; border-radius: var(--cx-radio-boton);
-  text-decoration: none; font-size: 15px; color: var(--cx-texto);
-}
-.cx .cx-menu-item { color: var(--cx-texto); }
-.cx-menu-item:hover { background: var(--cx-fondo); }
-.cx .cx-menu-item[aria-current='page'] { background: var(--cx-azul-suave); color: var(--cx-azul); font-weight: 600; }
-.cx-menu-item-texto { flex-grow: 1; }
-.cx-menu-separador { height: 1px; background: var(--cx-linea); margin: 8px 10px; }
-.cx-insignia {
-  font-family: var(--cx-letra-cifras); font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
-  background: var(--cx-ia); color: var(--cx-texto);
-}
 .cx-menu-cuenta { margin-left: auto; background: var(--cx-ambar-suave); color: var(--cx-ambar); }
 .cx-menu-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.cx-menu-empresas {
-  margin: 0 4px 10px; padding: 6px; border: 1px solid var(--cx-linea); border-radius: var(--cx-radio-caja);
-  display: flex; flex-direction: column; gap: 2px;
-}
-/* En el móvil, la misma cabecera dentro de una tarjeta, arriba de «Tu empresa». */
-.cx-empresa-movil { padding: 10px 8px; }
-.cx-empresa-movil .cx-menu-empresa { padding: 6px 10px; }
-.cx-empresa-movil .cx-menu-empresas { margin: 8px 0 0; }
 
 /* ── Cabecera de página y pestañas en píldora ─────────────────────── */
 .cx-cabecera { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
@@ -132,8 +93,6 @@
 .cx-dato-etiqueta { color: var(--cx-apoyo); }
 .cx-dato-valor { display: flex; align-items: center; gap: 8px; font-weight: 600; text-align: right; }
 .cx-dato-vacio { color: var(--cx-apoyo); font-weight: 400; }
-.cx-rejilla-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.cx-rejilla-2-1 { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; }
 
 /* ── Bloque de la IA (verde suave) ─────────────────────────────────── */
 .cx-ia-bloque {
@@ -225,24 +184,6 @@ textarea.cx-input { height: auto; min-height: 88px; padding: 12px 16px; resize: 
 .cx-vacio { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; color: var(--cx-apoyo); font-size: 15px; }
 
 /* ── Barra «Pregunta o pide algo» (ordenador) ──────────────────────── */
-.cx-pregunta {
-  position: fixed; bottom: 22px; left: calc(298px + (100vw - 298px) / 2); transform: translateX(-50%);
-  width: min(620px, calc(100vw - 298px - 48px)); z-index: 40;
-}
-.cx-pregunta-barra {
-  height: 58px; background: var(--cx-blanco); border: 1px solid var(--cx-borde-control); border-radius: 999px;
-  display: flex; align-items: center; gap: 12px; padding: 0 8px 0 20px; box-shadow: var(--cx-sombra-flotante);
-}
-.cx-pregunta-punto { width: 12px; height: 12px; border-radius: 50%; background: var(--cx-ia); box-shadow: var(--cx-halo-ia); flex-shrink: 0; }
-.cx-pregunta-barra:focus-within { outline: 3px solid var(--cx-azul); outline-offset: 2px; }
-.cx .cx-pregunta-input:focus-visible { outline: none; }
-.cx-pregunta-input {
-  flex-grow: 1; border: none; outline: none; background: transparent; font-size: 16px; color: var(--cx-texto); min-width: 0; height: 44px;
-}
-.cx-tecla {
-  font-family: var(--cx-letra-cifras); font-size: 12px; color: var(--cx-apoyo); border: 1px solid var(--cx-borde-campo);
-  border-radius: 8px; padding: 4px 8px; white-space: nowrap;
-}
 .cx-voz {
   width: 44px; height: 44px; border-radius: 50%; border: none; background: var(--cx-azul); color: var(--cx-blanco);
   cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -251,26 +192,6 @@ textarea.cx-input { height: auto; min-height: 88px; padding: 12px 16px; resize: 
   position: absolute; bottom: 68px; left: 50%; transform: translateX(-50%); white-space: nowrap;
   background: var(--cx-texto); color: var(--cx-blanco); font-size: 14px; font-weight: 600; padding: 8px 14px; border-radius: 12px;
 }
-
-/* ── Barra inferior (móvil) ────────────────────────────────────────── */
-.cx-barra-inferior {
-  position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); height: 68px; z-index: 40;
-  background: var(--cx-blanco); border: 1px solid var(--cx-linea); border-radius: var(--cx-radio-tarjeta);
-  display: flex; align-items: center; justify-content: space-around; box-shadow: var(--cx-sombra-barra);
-}
-.cx-barra-item {
-  display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 60px; min-height: 44px;
-  justify-content: center; text-decoration: none; font-size: 12px; font-weight: 500;
-}
-.cx .cx-barra-item { color: var(--cx-apoyo); }
-.cx .cx-barra-item[aria-current='page'] { color: var(--cx-azul); font-weight: 600; }
-.cx-barra-ia {
-  width: 56px; height: 56px; border-radius: 50%; border: none; background: var(--cx-azul); display: flex;
-  align-items: center; justify-content: center; cursor: pointer; margin-top: -22px; box-shadow: var(--cx-sombra-ia);
-}
-.cx-barra-inferior .cx-muy-pronto { bottom: 84px; }
-.cx-barra-mas { background: none; border: none; font-family: inherit; cursor: pointer; padding: 0; }
-.cx-hoja-menu .cx-menu-item { padding: 12px 8px; }
 
 /* ── Lista de filas enlazadas (móvil) ──────────────────────────────── */
 .cx-lista {
@@ -421,8 +342,6 @@ textarea.cx-input { height: auto; min-height: 88px; padding: 12px 16px; resize: 
 .cx-dato-etiqueta .cx-marca-ia { margin-left: 6px; }
 
 /* Los doce caben en una fila del móvil (390 px), como en M2. */
-.cx-meses-mini { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 3px; padding-top: 8px; max-width: 330px; }
-.cx-meses-mini .cx-mes { min-height: 0; height: 30px; border-radius: 8px; font-size: 12px; }
 .cx-socios { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .cx-socio {
   display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border: none; border-top: 1px solid var(--cx-linea);
@@ -652,11 +571,10 @@ button.cx-llevamos-fila:hover { background: var(--cx-azul-suave); }
 
 /* ── Móvil ─────────────────────────────────────────────────────────── */
 @media (max-width: 767px) {
-  .cx-marco { flex-direction: column; padding: 18px 16px calc(108px + env(safe-area-inset-bottom, 0px)); gap: 12px; }
   /* La barra de abajo flota sobre el contenido: la última fila necesita su hueco (repaso de compras, 10/10). */
   .cx-principal { padding: 0 0 112px; gap: 12px; }
   .cx-titulo { font-size: 28px; letter-spacing: -1px; }
-  .cx-rejilla-3, .cx-rejilla-2-1, .cx-formulario-fila { grid-template-columns: minmax(0, 1fr); }
+  .cx-formulario-fila { grid-template-columns: minmax(0, 1fr); }
   .cx-tarjeta { border-radius: var(--cx-radio-bloque); padding: 16px; }
   .cx-ia-bloque { flex-direction: column; align-items: stretch; padding: 14px 16px; gap: 10px; }
   .cx-ia-acciones > * { flex: 1; height: 46px; font-size: 15px; }

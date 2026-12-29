@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1921-1",
+  "pr": 1921,
+  "fecha": "2026-12-28T20:34:42Z",
+  "producto": "sumied",
+  "apartado": "Cambios sin guardar",
+  "frase": "el botón Atrás del navegador pregunta antes de salir si hay cambios sin guardar.",
+  "ruta": null
+ },
+ {
+  "id": "1921-2",
+  "pr": 1921,
+  "fecha": "2026-12-28T20:34:42Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "avisa de los asientos que llevan más de una hora sin salir.",
+  "ruta": null
+ },
+ {
+  "id": "1921-3",
+  "pr": 1921,
+  "fecha": "2026-12-28T20:34:42Z",
+  "producto": "sumied",
+  "apartado": "Listados y fichas",
+  "frase": "se leen enteros en portátil y en tableta.",
+  "ruta": null
+ }
+]

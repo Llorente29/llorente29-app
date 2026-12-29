@@ -446,32 +446,6 @@ export async function decirEsOtro(envioId: string, quien: string | null): Promis
   return r?.texto ?? 'Es otro: sale en la siguiente salida.'
 }
 
-/** K08 · La salida a ERP10 de la empresa (null: no tiene) y si ya hizo su primera salida (la misma regla que la ficha). */
-export async function leerSalidaDeLaEmpresa(accountId: string, companyId: string): Promise<{ salida: { encendida: boolean } | null; pruebaHecha: boolean }> {
-  hayBase()
-  const [z, primera] = await Promise.all([
-    tabla('conta_erp10_salida_empresa').select('encendida').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
-    tabla('conta_erp10_envio').select('creado_en').eq('account_id', accountId).eq('company_id', companyId).eq('estado', 'en_erp10').order('creado_en', { ascending: true }).limit(1),
-  ])
-  for (const r of [z, primera]) if (r.error) throw new Error(`No se ha podido leer la salida a ERP10: ${r.error.message}`)
-  const desde = ((primera.data ?? []) as Fila[])[0]?.creado_en as string | undefined
-  let pruebaHecha = false
-  if (desde) {
-    const { data: g, error } = await tabla('conta_erp10_igualado').select('id').eq('account_id', accountId).eq('company_id', companyId).gt('igualado_en', desde).limit(1)
-    if (error) throw new Error(`No se ha podido leer lo igualado: ${error.message}`)
-    pruebaHecha = ((g ?? []) as Fila[]).length > 0
-  }
-  const s = z.data as Fila | null
-  return { salida: s ? { encendida: s.encendida === true } : null, pruebaHecha }
-}
-
-/** Cuántos asientos llevan más de una hora validados sin salir a ERP10 (la barra de abajo). */
-export async function leerAtascadosErp10(companyId: string): Promise<number> {
-  hayBase()
-  const d = await rpc<Fila | null>('conta_erp10_atascados', { p_company: companyId })
-  return Number(d?.sin_salir ?? 0)
-}
-
 /** REC1 · Lo que dice «Traer de ERP10» de un autónomo: lo que entraría (ensayo) o lo traído, con sus avisos. */
 export interface TraidoDeErp10 {
   ensayo: boolean; texto: string; avisos: string[]
@@ -511,4 +485,19 @@ export async function traerEstimacionDeErp10(companyId: string, ensayo: boolean)
     otros: { nuevos: n(o.nuevos), ya: n(o.ya), casados: n(o.casados), renumerados: n(o.renumerados), no_entran: n(o.no_entran), repartidos: n(o.repartidos) },
     actividades: Array.isArray(d.actividadesAtadas) ? (d.actividadesAtadas as Fila[]).map((a) => ({ numero: n(a.numero), atada: a.atada === true, texto: String(a.texto ?? '') })) : [],
   }
+}
+
+/** Cuántos asientos llevan más de una hora validados sin salir a ERP10, y si la empresa ya hizo su primera salida (K08: hasta entonces no ha fallado nada). */
+export async function leerAtascadosErp10(accountId: string, companyId: string): Promise<{ sinSalir: number; primeraHecha: boolean }> {
+  hayBase()
+  const d = await rpc<Fila | null>('conta_erp10_atascados', { p_company: companyId })
+  const sinSalir = Number(d?.sin_salir ?? 0)
+  if (sinSalir === 0) return { sinSalir, primeraHecha: false }
+  const primera = await tabla('conta_erp10_envio').select('creado_en').eq('account_id', accountId).eq('company_id', companyId).eq('estado', 'en_erp10').order('creado_en', { ascending: true }).limit(1)
+  if (primera.error) throw new Error(`No se ha podido leer la salida a ERP10: ${primera.error.message}`)
+  const desde = ((primera.data ?? []) as Fila[])[0]?.creado_en as string | undefined
+  if (!desde) return { sinSalir, primeraHecha: false }
+  const igualado = await tabla('conta_erp10_igualado').select('id').eq('account_id', accountId).eq('company_id', companyId).gt('igualado_en', desde).limit(1)
+  if (igualado.error) throw new Error(`No se ha podido leer lo igualado: ${igualado.error.message}`)
+  return { sinSalir, primeraHecha: ((igualado.data ?? []) as Fila[]).length > 0 }
 }

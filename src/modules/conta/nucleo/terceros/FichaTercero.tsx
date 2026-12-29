@@ -22,7 +22,6 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useAvisoSalir } from '@/modules/conta/diseno/plantillas/avisoSalir'
-import { useNombreDePestana, useSeVe } from '@/modules/conta/diseno/plantillas/pestana'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { cifra } from '@/modules/conta/nucleo/ficha/textos'
 import { fechaVista } from '@/modules/conta/nucleo/ficha/teclas'
@@ -46,7 +45,6 @@ export function FichaTercero({ tipo, id: idRuta }: { tipo: TipoTercero; id: stri
   const { activa } = useEmpresas()
   const navegar = useNavigate()
   const location = useLocation()
-  const seVe = useSeVe()
   useConPropias()
   const hoy = hoyEnMadrid()
   const id = idRuta === NUEVO ? null : idRuta
@@ -110,7 +108,6 @@ export function FichaTercero({ tipo, id: idRuta }: { tipo: TipoTercero; id: stri
     onGuardar: async () => (await guardar()) ? true : (fallo ?? 'No se ha guardado.'),
     onDescartar: () => { setB(antes); setIntentado(false) },
   })
-  useNombreDePestana(b.nombre || antes.nombre ? `${prov ? 'Proveedor' : 'Cliente'} · ${antes.nombre || b.nombre}` : prov ? 'Proveedor nuevo' : 'Cliente nuevo')
   // La de conta siempre (rutaFichaProveedor lleva a la de Cocina fuera de Sumied): esta ficha es la del núcleo.
   const rutaDe = (x: string) => (prov ? rutaConta(CONTA.rutas.fichaProveedor, { supplierId: x }) : rutaFichaTercero(x))
   const ir = (x: string | null) => { if (x) pedirSalir(() => navegar(rutaDe(x))) }
@@ -156,7 +153,7 @@ export function FichaTercero({ tipo, id: idRuta }: { tipo: TipoTercero; id: stri
   const teclas = useRef<(e: globalThis.KeyboardEvent) => void>(() => undefined)
   useEffect(() => {
     teclas.current = (e) => {
-      if (!seVe() || e.defaultPrevented) return
+      if (e.defaultPrevented) return
       const enCasilla = (e.target as HTMLElement)?.closest?.('input, select, textarea, button, [role="dialog"], tr[tabindex]')
       if (e.key === 'Escape') { e.preventDefault(); pedirSalir(volver); return }
       if (e.key === 'Enter' && !enCasilla && !e.altKey && !e.shiftKey && pestana === nombreDatos) { e.preventDefault(); void guardar() }

@@ -2,9 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { conImpuesto, impuestoDelTerritorio, palabrasDelTerritorio, palabrasImpuesto } from '@/modules/conta/lib/impuestoIndirecto'
 import { TERRITORIOS } from '@/modules/conta/empresa/datosEmpresa'
 import { TIPOS_ASIENTO } from '@/modules/conta/lib/tipoAsiento'
-import { lineasIva } from '@/modules/conta/lib/inicio'
 import { texto } from '@/modules/conta/textos/textos'
-import { eurosExactos } from '@/modules/conta/lib/formato'
 
 describe('S01e · el impuesto según dónde está la empresa (IVA, IGIC, IPSI)', () => {
   it('cada territorio del alta tiene su impuesto; sin territorio, IVA', () => {
@@ -51,8 +49,5 @@ describe('S01e · el impuesto según dónde está la empresa (IVA, IGIC, IPSI)',
     expect(texto('inicio.iva', 'medio', { impuesto: 'IGIC' })).toBe('IGIC del trimestre')
     expect(texto('inicio.iva', 'sin_experiencia', { impuesto: 'IVA' })).toBe('IVA de este trimestre')
     expect(texto('inicio.iva', 'experto', { impuesto: 'IGIC' })).toBe('IGIC (477 − 472)')
-    expect(lineasIva(8.99, 5, eurosExactos, 'IGIC').map((l) => l.etiqueta)).toEqual(['IGIC de tus ventas', 'IGIC de tus compras', 'A pagar'])
-    // Sin decir el impuesto, lo de siempre.
-    expect(lineasIva(8.99, 5, eurosExactos).map((l) => l.etiqueta)).toEqual(['IVA de tus ventas', 'IVA de tus compras', 'A pagar'])
   })
 })

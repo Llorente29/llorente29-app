@@ -564,6 +564,16 @@
     "bloque": "Personas"
    },
    {
+    "id": "convenios",
+    "etiqueta": "Convenios",
+    "icono": "documento",
+    "ruta": "laboral/convenios",
+    "prefijos": [
+     "laboral/convenios"
+    ],
+    "bloque": "Personas"
+   },
+   {
     "id": "importar",
     "etiqueta": "Importar historial",
     "icono": "importar",

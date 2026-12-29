@@ -1,7 +1,7 @@
 // tests/e2e/conta/menu/menu.spec.ts
 //
 // Sumied (Julio, 26/12) · El menú nuevo, el de todos: un área abre su panel, una pantalla se abre desde él y se cierra solo,
-// cada pantalla se nombra una vez, y se puede volver al menú de antes y otra vez al nuevo. En ordenador y en móvil.
+// cada pantalla se nombra una vez, y no hay otro menú al que volver. En ordenador y en móvil.
 
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_D, entrarComo } from '../sesion'
@@ -15,7 +15,7 @@ async function abrirArea(page: Page, id: string, movil: boolean) {
 
 test('de un área a su pantalla, sin nombrarla dos veces, y sin que la página se salga de ancho', async ({ page }, info) => {
   const movil = info.project.name === 'movil'
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/inicio/resumen')
   await expect(marco(page)).toBeVisible({ timeout: 40_000 })
   // El Inicio de la empresa: cómo va, con sus cinco cifras, y lo que queda por hacer.
@@ -41,22 +41,17 @@ test('de un área a su pantalla, sin nombrarla dos veces, y sin que la página s
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
 
-test('se puede volver al menú de antes y otra vez al nuevo', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'El menú de antes en el móvil es otro cajón; el cambio es el mismo')
-  await entrarComo(page, CUENTA_D.email, { menu: 'nuevo' })
-  await page.goto('/conta/ajustes/empresa')
+test('un solo menú: ni el botón ni la dirección llevan al de antes', async ({ page }) => {
+  await entrarComo(page, CUENTA_D.email)
+  await page.goto('/conta/ajustes/empresa?menu=antes')
   await expect(marco(page)).toBeVisible({ timeout: 40_000 })
   await page.locator('[data-prueba="menu-persona"]').click()
-  await page.locator('[data-prueba="menu-de-antes"]').click()
-  await expect(marco(page)).toHaveCount(0)
-  const volver = page.locator('[data-prueba="menu-nuevo"]')
-  if (!(await volver.isVisible().catch(() => false))) await page.locator('.k-persona').click()
-  await volver.click()
-  await expect(marco(page)).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Cerrar sesión' })).toBeVisible()
+  await expect(page.locator('[data-prueba="menu-de-antes"]')).toHaveCount(0)
 })
 
 test('Revisar se abre en la lista, con todo junto o de un tipo', async ({ page }) => {
-  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/bandeja')
   await expect(page.locator('[data-prueba="bandeja"] h1')).toContainText('Revisar', { timeout: 40_000 })
   await expect(page.locator('[data-prueba="bandeja-tipo-todo"]')).toHaveAttribute('aria-current', 'true', { timeout: 40_000 })
@@ -67,7 +62,7 @@ test('Revisar se abre en la lista, con todo junto o de un tipo', async ({ page }
 })
 
 test('Nexo se abre al lado de cualquier pantalla de la empresa y se cierra', async ({ page }) => {
-  await entrarComo(page, CUENTA_D.email, { menu: 'nuevo' })
+  await entrarComo(page, CUENTA_D.email)
   await page.goto('/conta/ajustes/empresa?crm=encendido')
   try {
     await expect(marco(page)).toBeVisible({ timeout: 40_000 })

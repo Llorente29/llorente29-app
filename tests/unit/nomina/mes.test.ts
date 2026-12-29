@@ -44,7 +44,6 @@ const uno = (entrada: Partial<EntradaPersona> = {}): Recibo => correr([persona(e
 const contrato = (x: Partial<NonNullable<EntradaPersona['contrato']>>) => ({ contrato: { ...ENTRADA.contrato!, ...x } })
 const ficha = (x: Partial<EntradaPersona['ficha']>) => ({ ficha: { ...ENTRADA.ficha, ...x } })
 const con = (x: Partial<CondicionDelMes>) => ({ condiciones: [condicion(x)] })
-const PROVISIONAL = 'La retención es del 12,5 %, la confirmada: Sumied aún no la calcula.'
 const desempleo = (r: Recibo): (number | null)[] => r.cuotas.filter((q) => q.contingencia === 'desempleo').map((q) => q.tipo)
 
 describe('un mes normal', () => {
@@ -58,7 +57,11 @@ describe('un mes normal', () => {
     expect(r.cuotas.filter((q) => q.paga === 'empresa').reduce((s, q) => s + q.centimos, 0)).toBe(56263)
     expect(r.detalle?.retencion.reduce((s, x) => s + x.centimos, 0)).toBe(21875)
   })
-  it('mientras no se calcule la retención, es provisional', () => expect(r.avisos).toEqual([PROVISIONAL]))
+  it('no queda nada a medias: no es provisional', () => expect(r.avisos).toEqual([]))
+  it('la retención puesta a mano se ve en su cuenta', () => {
+    expect(r.detalle?.retencion[0].cuenta).toBe('1.750,00 × 12,50 %, puesta a mano')
+    expect(r.detalle?.irpf).toEqual({ aplicado: 1250, de: 'a_mano', calculado: null })
+  })
   it('guarda lo que ha usado, y nada más', () => {
     expect(r.conceptos).toEqual({ salario_base: 'h-salario_base', prorrata_pagas: 'h-prorrata_pagas' })
     expect(r.huellas).toEqual({ ficha: 'a' })
@@ -101,8 +104,7 @@ describe('lo que no se calcula dice por qué y no lleva ninguna cifra', () => {
     ['clave rara', contrato({ clave: '999' }), '«999»'],
     ['jubilación parcial', contrato({ clave: '540' }), 'jubilación parcial'],
     ['artistas', contrato({ clave: '407' }), 'artistas'],
-    ['sin retención', { retencion: { ...ENTRADA.retencion, cegid: null, confirmada: null } }, 'Falta el porcentaje de retención'],
-    ['retención sin confirmar', { retencion: { ...ENTRADA.retencion, confirmada: null } }, 'Falta que alguien confirme su retención'],
+    ['de un año sin tablas de retención y sin ponerla a mano', { retencion: { ...ENTRADA.retencion, confirmada: null } }, 'Su retención de IRPF se pone a mano. Sumied no tiene las tablas de 2026.'],
     ['baja médica', { ausencias: [{ tipo: 'baja_medica', desde: '2026-03-31', hasta: '2026-04-20', estado: 'solicitada', pagada: true }] }, 'baja médica'],
     ['permiso sin sueldo', { ausencias: [{ tipo: 'asuntos_propios', desde: '2026-03-02', hasta: '2026-03-02', estado: 'aprobada', pagada: false }] }, 'sin sueldo'],
     ['permiso sin decir', { ausencias: [{ tipo: 'permiso_mudanza', desde: '2026-03-02', hasta: '2026-03-02', estado: 'aprobada', pagada: null }] }, 'sin decir si se paga'],
@@ -176,41 +178,41 @@ describe('lo que se calcula y se avisa', () => {
   it('el contrato y la jornada no casan', () => {
     avisa(contrato({ clave: '200' }), 'a tiempo parcial y su jornada es completa')
     avisa(con({ jornada: 'parcial', coef_parcial: '0.5' }), 'a tiempo completo y su jornada es parcial')
-    expect(uno(con({ jornada: 'parcial', coef_parcial: '0.5', guarda_legal: true })).avisos).toEqual([PROVISIONAL])
+    expect(uno(con({ jornada: 'parcial', coef_parcial: '0.5', guarda_legal: true })).avisos).toEqual([])
   })
   it('ayuda sin apuntar, fijo discontinuo y sin fecha de nacimiento', () => {
     avisa(contrato({ clave: '150' }), 'bonificación')
     avisa(contrato({ clave: '300' }), 'fijo discontinuo')
     avisa(ficha({ nacimiento: null }), 'fecha de nacimiento')
     avisa(con({ tipo_contratacion: 'otra' }), '«otra»')
-    expect(uno({ ...ficha({ discapacidad: 'No' }), ...contrato({ clave: '402' }) }).avisos).toEqual([PROVISIONAL])
+    expect(uno({ ...ficha({ discapacidad: 'No' }), ...contrato({ clave: '402' }) }).avisos).toEqual([])
   })
   it('un permiso pedido y sin contestar; el pagado es un día normal', () => {
     avisa({ ausencias: [{ tipo: 'permiso_mudanza', desde: '2026-03-02', hasta: '2026-03-02', estado: 'solicitada', pagada: null }] }, '«permiso por mudanza» desde el 02/03/2026')
-    expect(uno({ ausencias: [{ tipo: 'permiso_mudanza', desde: '2026-03-02', hasta: '2026-03-02', estado: 'aprobada', pagada: true }] }).avisos).toEqual([PROVISIONAL])
+    expect(uno({ ausencias: [{ tipo: 'permiso_mudanza', desde: '2026-03-02', hasta: '2026-03-02', estado: 'aprobada', pagada: true }] }).avisos).toEqual([])
   })
   it('conceptos sueltos', () => avisa({ salario: { ...ENTRADA.salario, sueltas: 1 } }, 'ningún contrato'))
   it('festivos que faltan, solo si van por horas', () => {
     const festivos = { dias: [], faltan: ['los de su municipio'] }
     avisa({ ...contrato({ clave: '200' }), ...con({ jornada: 'parcial', coef_parcial: '0.5' }), festivos }, 'faltan los festivos: los de su municipio')
-    expect(uno({ festivos }).avisos).toEqual([PROVISIONAL])
+    expect(uno({ festivos }).avisos).toEqual([])
   })
-  it('la retención es la confirmada, no la de Cegid ni la pedida', () => {
+  it('la puesta a mano manda sobre la de Cegid y la pedida', () => {
     const r = uno({ retencion: { ...ENTRADA.retencion, cegid: '9', pedida: '15', confirmada: '15' } })
     expect(r.totales?.irpf).toBe(26250)
-    expect(r.avisos[0]).toContain('15 %, la confirmada')
+    expect(r.avisos).toEqual([])
     expect(uno({ retencion: { ...ENTRADA.retencion, cegid: '15', confirmada: '0' } }).totales?.irpf).toBe(0)
   })
-  it('confirmar menos de lo que ha pedido se avisa', () => avisa({ retencion: { ...ENTRADA.retencion, pedida: '15', confirmada: '9' } }, 'Ha pedido que le retengan el 15 %'))
+  it('confirmar menos de lo que ha pedido se avisa', () => avisa({ retencion: { ...ENTRADA.retencion, pedida: '15', confirmada: '9' } }, 'Ha pedido que le retengan el 15,00 %'))
   it('la retención se sale de lo que pide el contrato', () => {
-    avisa({ retencion: { ...ENTRADA.retencion, minimo: '15' } }, 'al menos el 15 %')
-    avisa({ retencion: { ...ENTRADA.retencion, maximo: '2.5' } }, 'como mucho el 2,5 %')
-    expect(uno({ retencion: { ...ENTRADA.retencion, minimo: '2', maximo: '15' } }).avisos).toEqual([PROVISIONAL])
+    avisa({ retencion: { ...ENTRADA.retencion, minimo: '15' } }, 'al menos el 15,00 %')
+    avisa({ retencion: { ...ENTRADA.retencion, maximo: '2.5' } }, 'como mucho el 2,50 %')
+    expect(uno({ retencion: { ...ENTRADA.retencion, minimo: '2', maximo: '15' } }).avisos).toEqual([])
   })
   it('la antigüedad de solo lo trabajado, si la cobra', () => {
     const filas = [...ENTRADA.salario.filas, { ...ENTRADA.salario.filas[0], concepto_codigo: 'trienios', importe: '0', periodicidad: 'mes' as const }]
     avisa({ ...contrato({ antiguedad_solo_trabajado: true }), salario: { filas, sueltas: 0 } }, 'solo los días trabajados')
-    expect(uno(contrato({ antiguedad_solo_trabajado: true })).avisos).toEqual([PROVISIONAL])
+    expect(uno(contrato({ antiguedad_solo_trabajado: true })).avisos).toEqual([])
   })
 })
 
@@ -263,8 +265,8 @@ describe('el convenio y el salario mínimo', () => {
   })
   it('avisa si cobra menos que el salario mínimo, por el año y por su jornada', () => {
     // 1.200 × 14 = 16.800.
-    expect(uno(pactar('1200')).avisos).toEqual([PROVISIONAL, 'Cobra 16.800,00 € al año y el salario mínimo es de 17.094,00 €.'])
-    expect(uno(pactar('1221')).avisos).toEqual([PROVISIONAL])
+    expect(uno(pactar('1200')).avisos).toEqual(['Cobra 16.800,00 € al año y el salario mínimo es de 17.094,00 €.'])
+    expect(uno(pactar('1221')).avisos).toEqual([])
     // A media jornada, la mitad: 8.547. 600 × 14 = 8.400.
     const media = con({ jornada: 'parcial', coef_parcial: '0.5', horas_semana: '20' }), clave = contrato({ clave: '200' })
     expect(uno({ ...pactar('600'), ...media, ...clave }).avisos).toContain('Cobra 8.400,00 € al año y el salario mínimo, por su jornada, es de 8.547,00 €.')

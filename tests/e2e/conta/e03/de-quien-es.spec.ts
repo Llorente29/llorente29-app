@@ -117,17 +117,23 @@ test.describe('E03 · ¿de quién es esta factura?', () => {
       const pregunta = page.locator('[data-prueba="de-quien"]')
       await expect(pregunta).toContainText(`Esta factura va a nombre de Cliente Inventado, S.L. (F00000000), no de ${EMPRESA} Si no es vuestra, su IVA no se deduce.`)
       await expect(pregunta.getByRole('button', { name: 'Su IVA no se deduce' })).toBeVisible()
-      await expect(page.locator('[data-validar-y-siguiente]').first()).toBeDisabled()
+      if (lado(page) === 'movil') await expect(page.locator('[data-validar-y-siguiente]').first()).toBeDisabled()
+      else {
+        // La ficha del menú nuevo no apaga el botón: al pulsarlo, dice por qué no.
+        await page.getByRole('button', { name: /^Contabilizar y siguiente/ }).first().click()
+        await expect(page.getByText('Di antes de quién es esta factura').first()).toBeVisible()
+      }
       await capturar(page, 'fuera-pregunta')
       await pregunta.getByRole('button', { name: 'Sí es nuestra, se deduce' }).click()
       await expect(page.getByText(/Apuntado: su IVA se deduce\. Lo decidió .+ el \d{2}\/\d{2}\./).first()).toBeVisible({ timeout: 30_000 })
       await expect(page.locator('[data-prueba="de-quien"]')).toHaveCount(0)
-      const validar = page.locator('[data-validar-y-siguiente]').first()
+      const validar = lado(page) === 'movil' ? page.locator('[data-validar-y-siguiente]').first() : page.getByRole('button', { name: /^Contabilizar y siguiente/ }).first()
       await expect(validar).toBeEnabled({ timeout: 30_000 })
       await capturar(page, 'fuera-contestada')
       await validar.click()
-      // Validada: su asiento, con el IVA en la 472.
+      // Validada: su asiento, con el IVA en la 472. Si aún leía la propuesta, la ficha pide volver a pulsar: se le hace caso.
       await expect.poll(async () => {
+        if (await page.getByRole('alert').filter({ hasText: 'vuelve a pulsar en un momento' }).count()) await validar.click()
         const e = await rest<{ id: string }[]>(s, 'GET', `journal_entry?select=id&account_id=eq.${p.cuenta}&source_type=eq.supplier_invoice&source_id=eq.${p.fuera.id}&status=eq.validado`)
         return e.datos[0]?.id ?? null
       }, { timeout: 60_000, message: 'su asiento validado' }).not.toBeNull()
@@ -150,7 +156,7 @@ test.describe('E03 · ¿de quién es esta factura?', () => {
     try {
       await conEmpresa(page, p.cuenta, p.empresa)
       await page.goto(`/conta/documentos?ver=por-aclarar&q=${encodeURIComponent(p.fuera.numero)}`)
-      await expect(page.getByRole('heading', { name: 'Facturas recibidas', level: 1 })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Facturas recibidas' }).first()).toBeVisible()
       await expect(page.getByText('¿De quién es?').first()).toBeVisible({ timeout: 30_000 })
       await capturar(page, 'lista-de-quien-es')
     } catch (e) { await contarPantalla(page, 'lista'); throw e }

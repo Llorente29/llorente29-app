@@ -6,6 +6,7 @@
 
 import type { LoteDelMes } from './loteQbo.ts'
 import type { ItemListo, ResumenListo } from '../f3/listoFacturar.ts'
+import { lineasDeApartado, type Apartado } from './solo/espera.ts'
 
 export interface EntradaParte {
   empresa: string
@@ -15,6 +16,8 @@ export interface EntradaParte {
   enviar: boolean
   /** El lote armado con lo ya apuntado; null si no se pudo armar (con `fallo` el porqué). */
   lote: LoteDelMes | null
+  /** Lo que no entra en el lote de hoy porque espera a las devoluciones, o ya se ha devuelto. */
+  apartado?: Apartado | null
   /** El control de QF1 (conta-qbo-listo-facturar); null si no se pudo leer. */
   control: ResumenListo | null
   /** Los cobros del control de QF1 (con su motivo); vacío si no se leyó. */
@@ -53,6 +56,7 @@ export function parteDelLote(e: EntradaParte): Parte {
   } else {
     lineas.push('No he podido armar el lote de hoy.')
   }
+  lineas.push(...lineasDeApartado(e.apartado))
   if (e.control) lineas.push(`Control «listo para facturar» (QF1): ${e.control.total} cobros, ${e.control.entran} entrarían solos (${eur(e.control.totalCentEntran)}), ${e.control.bloqueados} no (${eur(e.control.totalCentBloqueados)}).`)
   if (fuera.length) {
     lineas.push('', `FUERA DEL LOTE (${fuera.length}):`, ...fuera.slice(0, 40).map((x) => `- ${x.nombre} · ${eur(x.total_cent)} · ${x.porque}`), ...(fuera.length > 40 ? [`… y ${fuera.length - 40} más`] : []))

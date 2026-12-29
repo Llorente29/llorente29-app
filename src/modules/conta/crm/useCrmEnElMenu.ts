@@ -1,8 +1,7 @@
 // src/modules/conta/crm/useCrmEnElMenu.ts
 //
 // CRM07 · Dónde vive el interruptor «el CRM en el menú» (menu.ts dice qué vale): en el perfil de la persona
-// (user_metadata, `sumied_crm`), copiado en este navegador para que el menú no parpadee al entrar. El mismo patrón que
-// el aspecto nuevo (piel/useAspecto.ts).
+// (user_metadata, `sumied_crm`), copiado en este navegador para que el menú no parpadee al entrar.
 //
 // Lo de este navegador solo vale mientras se lee el perfil: leído, manda el perfil (y si no dice nada, lo de fábrica: encendido en un despacho). Así
 // otra persona que entre después en el mismo ordenador no hereda el menú de la anterior.

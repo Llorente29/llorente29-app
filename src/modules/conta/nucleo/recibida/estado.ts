@@ -13,6 +13,7 @@ import { casaNif, nifValido, AVISO_NIF_LEIDO_MAL } from '@/modules/conta/documen
 import type { UnaComprobacion, TonoEstado } from '../ficha/piezas'
 import { cifra } from '../ficha/textos'
 import { altaEnFactura } from '@/modules/conta/lib/proveedorDesdeFactura'
+import { enSuMoneda } from '@/modules/conta/lib/esperaFactura'
 
 /** «3T de 2026» de una fecha AAAA-MM-DD; '' sin fecha. */
 export function trimestreDe(fecha: string): string {
@@ -60,6 +61,8 @@ export interface DatosComprobar {
   /** El total de lo escrito y el del documento (null si no hay documento leído). */
   total: number
   totalDocumento: number | null
+  /** MON1 · la factura en otra moneda: su total no se compara con los euros. */
+  moneda?: { codigo: string; total: number | null; euros_en: string | null; euros_por: string | null } | null
   /** Las comprobaciones de la lectura del PDF que fallan (id, texto, grave). */
   lectura: readonly { id: string; ok: boolean; grave: boolean; texto: string }[]
   /** Los avisos de la propuesta del asiento, con su frase. */
@@ -67,7 +70,7 @@ export interface DatosComprobar {
 }
 
 /** Lo que la lectura ya dice en las cuatro de siempre (no se repite como una más). */
-const YA_DICHAS = new Set(['nif', 'nif_forma', 'suma', 'total'])
+const YA_DICHAS = new Set(['nif', 'nif_forma', 'suma', 'total', 'moneda'])
 
 /** Las comprobaciones de la línea: las cuatro de la maqueta y, detrás, las demás que fallan. */
 export function comprobacionesDe(d: DatosComprobar): UnaComprobacion[] {
@@ -91,7 +94,10 @@ export function comprobacionesDe(d: DatosComprobar): UnaComprobacion[] {
   else if (!nifValido(d.nifFicha)) l.push({ id: 'nif', tono: 'rojo', texto: `El NIF de su ficha (${d.nifFicha}) no es válido` })
   else l.push({ id: 'nif', tono: 'bien', texto: 'NIF correcto' })
   // 4 · Bases y cuotas suman el total del documento.
-  if (d.totalDocumento !== null && Math.round(d.totalDocumento * 100) !== Math.round(d.total * 100)) {
+  if (d.moneda) {
+    const papel = d.moneda.total === null ? d.moneda.codigo : enSuMoneda(d.moneda.total, d.moneda.codigo)
+    l.push(d.moneda.euros_en ? { id: 'suma', tono: 'bien', texto: `${papel} en la factura, en euros lo que se cargó` } : { id: 'suma', tono: 'rojo', texto: `${papel}: faltan los euros` })
+  } else if (d.totalDocumento !== null && Math.round(d.totalDocumento * 100) !== Math.round(d.total * 100)) {
     l.push({ id: 'suma', tono: 'ambar', texto: `Base + IVA = ${cifra(d.total)}, y la factura dice ${cifra(d.totalDocumento)}` })
   } else if (d.total > 0) l.push({ id: 'suma', tono: 'bien', texto: 'Bases y cuotas suman el total' })
   // Las demás de la lectura que fallan, y los avisos de la propuesta (sin repetir la suma).
@@ -188,15 +194,6 @@ export function etiquetaDelAsiento(a: { debe: number; haber: number; cuadra: boo
   const d = Math.round((a.debe - a.haber) * 100) / 100
   return { texto: d > 0 ? `Sobran ${cifra(d)} en el debe` : `Faltan ${cifra(-d)} en el debe`, tono: 'ambar' }
 }
-
-/**
- * El nombre de la pestaña: «Factura recibida · <proveedor>»; la nueva, a mano y
- * sin proveedor, «Factura recibida · nueva». Una que ya existe nunca se llama
- * «nueva» (K04b): sin proveedor, el nombre leído del emisor; sin nada, «sin
- * proveedor».
- */
-export const nombreDePestana = (proveedor: string | null | undefined, existe = false): string =>
-  `Factura recibida · ${proveedor?.trim() || (existe ? 'sin proveedor' : 'nueva')}`
 
 /**
  * «Guardar y siguiente» se enciende siempre que quede algo por hacer: lo que no

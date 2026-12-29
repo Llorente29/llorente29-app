@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1890-1",
+  "pr": 1890,
+  "fecha": "2026-12-28T00:14:36Z",
+  "producto": "sumied",
+  "apartado": "Ficha del trabajador, Nóminas y ausencias",
+  "frase": "las nóminas de cada año en una tabla, con sus contratos y ausencias al lado.",
+  "ruta": null
+ },
+ {
+  "id": "1890-2",
+  "pr": 1890,
+  "fecha": "2026-12-28T00:14:36Z",
+  "producto": "folvy",
+  "apartado": "Ficha del trabajador",
+  "frase": "sin cambios visibles; la pantalla es de Sumied.",
+  "ruta": null
+ }
+]

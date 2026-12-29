@@ -71,9 +71,13 @@ describe('X10f · la lista de hoy y la barra', () => {
   it('una fila sin hora no tumba la pantalla: «—»', () => {
     expect(listaDeHoy([{ entryId: 'x', numero: '2/9', concepto: '', estado: 'en_erp10', documento: 9, motivo: null, intentos: 1, como: null, cuando: '' }]).map((x) => [x.hora, x.como])).toEqual([['—', '—']])
   })
-  it('la barra: el número en ámbar, y nada con cero', () => {
-    expect(fraseAtascados(0)).toBeNull()
-    expect(fraseAtascados(1)).toEqual({ fuerte: '1 asiento', resto: 'lleva más de una hora sin salir a ERP10' })
-    expect(fraseAtascados(4)).toEqual({ fuerte: '4 asientos', resto: 'llevan más de una hora sin salir a ERP10' })
+})
+
+describe('lo que lleva más de una hora sin salir', () => {
+  it('se dice cuántos, y nada si no hay o si aún no ha hecho su primera salida (K08)', () => {
+    expect(fraseAtascados({ sinSalir: 1, primeraHecha: true })).toBe('1 asiento lleva más de una hora sin salir a ERP10.')
+    expect(fraseAtascados({ sinSalir: 3, primeraHecha: true })).toBe('3 asientos llevan más de una hora sin salir a ERP10.')
+    expect(fraseAtascados({ sinSalir: 3, primeraHecha: false })).toBeNull()
+    expect(fraseAtascados({ sinSalir: 0, primeraHecha: true })).toBeNull()
   })
 })

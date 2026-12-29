@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  BASE_DIEZNOM, ClienteDiezNom, codigoDiezNom, FalloDiezNom, fraseProbadoLaboral, SIN_PERMISO,
+  BASE_DIEZNOM, ClienteDiezNom, codigoDiezNom, FalloDiezNom, fraseProbadoLaboral, inventarioLaboral, recuento, SIN_PERMISO,
 } from '../../../../../supabase/functions/_shared/erp10Laboral'
 
 const claves = { client_id: 'id-de-prueba', client_secret: 'secreto-de-prueba', username: 'usuario-de-prueba', password: 'clave-de-prueba' }
@@ -38,7 +38,9 @@ const PASAN = [
   'GET /api/Employees/getEmpleadosLITE', 'GET /api/Payroll/getListadoNominas/{codigoEmpresa}/{anio}/{mes}',
   'GET /api/Payroll/getNomina/{codigoEmpresa}/{anio}/{mes}/{codigoTrabajador}/{codigoContratacion}',
   'GET /api/Payroll/getPDFNomina/{anio}/{mes}/{codigoTrabajador}/{codigoEmpresa}/{codigoContratacion}',
+  'GET /api/Payroll/totalNominas/{codigoEmpresa}',
   'GET /api/Stats/GetResumenMovimientos/{anio}/{mes}', 'GET /api/WorkPlace/getListado/{codigoEmpresa}', 'POST /api/Auth/login',
+  'GET /api/TimeRegistration/getListadoRegistrosHorarios',
 ]
 
 describe('LCN1 · la lista blanca del laboral de Cegid', () => {
@@ -146,5 +148,66 @@ describe('LCN1 · el cliente', () => {
     expect(codigoDiezNom('0')).toBeNull()
     expect(fraseProbadoLaboral(1234, 'Empresa Ejemplo, S.L.', 6)).toBe('Conectada con el laboral de Cegid: 1234 · Empresa Ejemplo, S.L., 6 trabajadores.')
     expect(fraseProbadoLaboral(7, null, 1)).toBe('Conectada con el laboral de Cegid: 7, 1 trabajador.')
+  })
+})
+
+describe('LCN1 · «campos»: qué viene relleno, sin ningún valor', () => {
+  it('cuenta los rellenos: vacío y lista vacía no; 0 y false sí, que si no la cuenta diría el valor', () => {
+    expect(recuento([{ a: 'x', b: 0, c: [], d: false }, { a: ' ', b: 2, c: [1], d: null }, { '12345678 Z': 1 }])).toEqual({
+      filas: 3, campos: { a: 1, b: 2, c: 1, d: 1 },
+    })
+  })
+
+  const api = (rutas: Record<string, R>) => {
+    const pedidas: string[] = []
+    const fetch = async (url: string) => {
+      const ruta = url.replace(BASE_DIEZNOM, '')
+      pedidas.push(ruta)
+      const r = ruta === '/api/Auth/login' ? { status: 200, body: { auth_token: 'T' } } : rutas[ruta.split('?')[0]] ?? { status: 204 }
+      return { status: r.status, text: async () => (r.body === undefined ? '' : JSON.stringify(r.body)) }
+    }
+    return { pedidas, cliente: new ClienteDiezNom({ claves, codigoEmpresa: 7, fetch }) }
+  }
+
+  it('recorre ficha, contrato, la última nómina y el PDF, y no devuelve ningún dato', async () => {
+    const d = api({
+      '/api/Employees/getEmpleadosLITE': { status: 200, body: { datos: [[{ codigo: 3, nombre: 'PERSONA DE PRUEBA' }]] } },
+      '/api/Employees/getEmpleado': { status: 200, body: { codigo: 3, nombre: 'PERSONA DE PRUEBA', iban: '', detalleContrataciones: [{ porcentajeIRPF: 12.34, detalleConceptosSalariales: [{ imp: 987.65 }], detallePagasExtraordinarias: [] }] } },
+      '/api/Payroll/getListadoNominas/7/2026/11': { status: 200, body: { datos: [[{ codigoTrabajador: 3, codigoContratacionTrabajador: 1, importeLiquido: 876.54 }]] } },
+      '/api/Payroll/getNomina/7/2026/11/3/1': { status: 200, body: { totalDevengado: 999.99, detalleConceptosNominas: [{ total: 55.5 }] } },
+      '/api/Payroll/getPDFNomina/2026/11/3/7/1': { status: 200, body: 'JVBERi0xLjQK' },
+      '/api/TimeRegistration/getListadoRegistrosHorarios': { status: 500 },
+    })
+    const i = await inventarioLaboral(d.cliente, 7, new Date('2026-12-28T08:00:00Z'))
+    expect(i.trabajadores).toBe(1)
+    expect(i.ficha.campos).toMatchObject({ nombre: 1, iban: 0 })
+    expect(i.contratos.campos.porcentajeIRPF).toBe(1)
+    expect(i.conceptosDelContrato).toEqual({ filas: 1, campos: { imp: 1 } })
+    expect(i.pagasExtra.filas).toBe(0)
+    expect(i.nominas.mes).toBe('2026-11')
+    expect(i.nominas.conceptos.campos.total).toBe(1)
+    expect(i.pdf).toEqual({ estado: 200, bytes: 12, esPdf: true })
+    expect(i.fallos).toEqual(['registro horario: Cegid no ha dado la lectura (500).'])
+    expect(JSON.stringify(i)).not.toMatch(/PERSONA|12\.34|987|876|999|55\.5|JVBER/)
+  })
+
+  it('«datos: null» es una lista vacía y sigue al mes anterior; lo que no es lista, falla', async () => {
+    const d = api({
+      '/api/Employees/getEmpleadosLITE': { status: 200, body: { resultadosTotales: 80, datos: [[{ codigo: 3 }]] } },
+      '/api/Payroll/getListadoNominas/7/2026/12': { status: 200, body: { datos: null, resultadosTotales: 0 } },
+      '/api/Payroll/getListadoNominas/7/2026/11': { status: 200, body: { datos: [[{ totalDevengado: 1 }]] } },
+      '/api/TimeRegistration/getListadoRegistrosHorarios': { status: 200, body: { mensaje: 'x' } },
+    })
+    const i = await inventarioLaboral(d.cliente, 7, new Date('2026-12-28T08:00:00Z'))
+    expect(i.trabajadores).toBe(80)
+    expect(i.nominas.mes).toBe('2026-11')
+    expect(i.fallos).toEqual(['registro horario: Cegid ha contestado, pero no con una lista.'])
+    const e = api({ '/api/Employees/getEmpleadosLITE': { status: 200, body: { mensaje: 'x' } } })
+    await expect(inventarioLaboral(e.cliente, 7, new Date())).rejects.toThrow('no con una lista')
+  })
+
+  it('si la entrada falla, falla entera', async () => {
+    const d = doble({ login: [{ status: 500 }] })
+    await expect(inventarioLaboral(cliente(d), 1234, new Date())).rejects.toThrow('Cegid no ha dejado entrar (500)')
   })
 })

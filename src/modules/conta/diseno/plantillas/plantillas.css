@@ -502,7 +502,6 @@ th.s-lista-cifra { text-align: right; }
   border: var(--s-linea) solid var(--s-borde-decorativo);
 }
 .s-documento-nada { margin: 0; padding: var(--s-4); color: var(--s-apoyo); background: var(--s-superficie); }
-.s-pago { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin: 0; }
 
 /* ── La muestra del patrón (solo fuera de producción) ────────────────── */
 .s-muestra { padding: var(--s-4) var(--s-5); }

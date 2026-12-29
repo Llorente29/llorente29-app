@@ -1,0 +1,667 @@
+[
+[
+"Plantilla",
+"Personas",
+"Trabajadores"
+],
+[
+"Plantilla",
+"Personas",
+"Lista a medida"
+],
+[
+"Plantilla",
+"Personas",
+"Contratos que vencen"
+],
+[
+"Plantilla",
+"Empresas",
+"Ficha de empresa"
+],
+[
+"Plantilla",
+"Empresas",
+"Todas las empresas"
+],
+[
+"Plantilla",
+"Empresas",
+"Calendario de empresa"
+],
+[
+"Plantilla",
+"Convenios y categorías",
+"Convenios"
+],
+[
+"Plantilla",
+"Convenios y categorías",
+"Categorías"
+],
+[
+"Plantilla",
+"Convenios y categorías",
+"Lista de categorías"
+],
+[
+"Plantilla",
+"Profesionales",
+"Fichas de profesionales"
+],
+[
+"Plantilla",
+"Profesionales",
+"Lista de profesionales"
+],
+[
+"Plantilla",
+"Tablas de cálculo",
+"Conceptos de nómina"
+],
+[
+"Plantilla",
+"Tablas de cálculo",
+"Fórmulas"
+],
+[
+"Plantilla",
+"Tablas de cálculo",
+"Tipos de cotización"
+],
+[
+"Plantilla",
+"Tablas de cálculo",
+"Mejoras por baja"
+],
+[
+"Plantilla",
+"Tablas de cálculo",
+"Puestos"
+],
+[
+"Plantilla",
+"Tablas de cálculo",
+"Calendarios"
+],
+[
+"Plantilla",
+"Tablas de cálculo",
+"Cláusulas"
+],
+[
+"Plantilla",
+"Consulta",
+"Agenda"
+],
+[
+"Plantilla",
+"Consulta",
+"Normativa"
+],
+[
+"Nóminas",
+"Nómina del mes",
+"Abrir una nómina"
+],
+[
+"Nóminas",
+"Nómina del mes",
+"Calcular todas"
+],
+[
+"Nóminas",
+"Nómina del mes",
+"Sacar los recibos"
+],
+[
+"Nóminas",
+"Nómina del mes",
+"Cómo va el mes"
+],
+[
+"Nóminas",
+"Nómina del mes",
+"Resumen del mes"
+],
+[
+"Nóminas",
+"Nómina del mes",
+"De un trabajador"
+],
+[
+"Nóminas",
+"Pagas extra",
+"Abrir una paga"
+],
+[
+"Nóminas",
+"Pagas extra",
+"Calcular todas"
+],
+[
+"Nóminas",
+"Pagas extra",
+"Sacar los recibos"
+],
+[
+"Nóminas",
+"Pagas extra",
+"Cómo van las pagas"
+],
+[
+"Nóminas",
+"Pagas extra",
+"Resumen de pagas"
+],
+[
+"Nóminas",
+"Pagas extra",
+"De un trabajador"
+],
+[
+"Nóminas",
+"Atrasos",
+"Calcularlos solos"
+],
+[
+"Nóminas",
+"Atrasos",
+"Ponerlos a mano"
+],
+[
+"Nóminas",
+"Atrasos",
+"Sacar los recibos"
+],
+[
+"Nóminas",
+"Atrasos",
+"Lista de atrasos"
+],
+[
+"Nóminas",
+"Atrasos",
+"De un trabajador"
+],
+[
+"Nóminas",
+"Tras un despido",
+"Salarios de tramitación"
+],
+[
+"Nóminas",
+"Pagar",
+"Remesa del mes"
+],
+[
+"Nóminas",
+"Pagar",
+"Remesa a mano"
+],
+[
+"Nóminas",
+"Totales",
+"Del año"
+],
+[
+"Nóminas",
+"Totales",
+"Con detalle"
+],
+[
+"Nóminas",
+"Totales",
+"A medida"
+],
+[
+"Variables y ausencias",
+"Variables de nómina",
+"De un trabajador"
+],
+[
+"Variables y ausencias",
+"Variables de nómina",
+"De la empresa"
+],
+[
+"Variables y ausencias",
+"Variables de nómina",
+"Por concepto"
+],
+[
+"Variables y ausencias",
+"Variables de nómina",
+"Lista"
+],
+[
+"Variables y ausencias",
+"Ausencias",
+"Anotar"
+],
+[
+"Variables y ausencias",
+"Ausencias",
+"Resumen"
+],
+[
+"Variables y ausencias",
+"Bajas médicas",
+"Bajas y altas"
+],
+[
+"Variables y ausencias",
+"Bajas médicas",
+"Partes"
+],
+[
+"Variables y ausencias",
+"Bajas médicas",
+"Avisos (FIE)"
+],
+[
+"Variables y ausencias",
+"Bajas médicas",
+"Resumen"
+],
+[
+"Variables y ausencias",
+"ERTE y ERE",
+"Abrir expediente"
+],
+[
+"Variables y ausencias",
+"ERTE y ERE",
+"Modificarlo"
+],
+[
+"Variables y ausencias",
+"ERTE y ERE",
+"Exoneraciones"
+],
+[
+"Variables y ausencias",
+"ERTE y ERE",
+"Comunicar en XML"
+],
+[
+"Variables y ausencias",
+"ERTE y ERE",
+"Lista"
+],
+[
+"Variables y ausencias",
+"Embargos",
+"Abrir"
+],
+[
+"Variables y ausencias",
+"Embargos",
+"Organismos"
+],
+[
+"Variables y ausencias",
+"Embargos",
+"Pagos"
+],
+[
+"Variables y ausencias",
+"Embargos",
+"Estado"
+],
+[
+"Variables y ausencias",
+"Huelgas",
+"Convocatorias"
+],
+[
+"Variables y ausencias",
+"Huelgas",
+"Lista"
+],
+[
+"Variables y ausencias",
+"Anticipos",
+"Abrir"
+],
+[
+"Jornada",
+"Horas",
+"De un día"
+],
+[
+"Jornada",
+"Horas",
+"De un mes"
+],
+[
+"Jornada",
+"Hojas de firma",
+"Hojas del mes"
+],
+[
+"Jornada",
+"Hojas de firma",
+"Modelos de hoja"
+],
+[
+"Jornada",
+"Hojas de firma",
+"Lista de horas"
+],
+[
+"Jornada",
+"Reloj de fichar",
+"Traer los fichajes"
+],
+[
+"Jornada",
+"Reloj de fichar",
+"Quién ficha"
+],
+[
+"Jornada",
+"Reloj de fichar",
+"Formato del fichero"
+],
+[
+"Jornada",
+"Ajustes",
+"Reglas de jornada"
+],
+[
+"Seguros sociales",
+"Liquidación del mes",
+"Mandar las bases"
+],
+[
+"Seguros sociales",
+"Liquidación del mes",
+"Confirmar"
+],
+[
+"Seguros sociales",
+"Liquidación del mes",
+"Cuenta de cargo"
+],
+[
+"Seguros sociales",
+"Liquidación del mes",
+"Recibo (RLC)"
+],
+[
+"Seguros sociales",
+"Liquidación del mes",
+"Relación (RNT)"
+],
+[
+"Seguros sociales",
+"Fuera de plazo o aparte",
+"Atrasos"
+],
+[
+"Seguros sociales",
+"Fuera de plazo o aparte",
+"Salarios de tramitación"
+],
+[
+"Seguros sociales",
+"Fuera de plazo o aparte",
+"Otras liquidaciones"
+],
+[
+"Seguros sociales",
+"Personas",
+"Altas y bajas en bloque"
+],
+[
+"Seguros sociales",
+"Personas",
+"Días de prácticas"
+],
+[
+"Seguros sociales",
+"Personas",
+"Planes de pensiones"
+],
+[
+"Seguros sociales",
+"Ficheros",
+"Abrir SILTRA"
+],
+[
+"Seguros sociales",
+"Ficheros",
+"Control de envíos"
+],
+[
+"Seguros sociales",
+"Ficheros",
+"Corregir un fichero"
+],
+[
+"Seguros sociales",
+"Ficheros",
+"Corregir un CRA"
+],
+[
+"Trámites",
+"Contratos",
+"Comunicar al SEPE"
+],
+[
+"Trámites",
+"Contratos",
+"Formación bonificada"
+],
+[
+"Trámites",
+"Fijos discontinuos",
+"Llamamientos"
+],
+[
+"Trámites",
+"Fijos discontinuos",
+"Periodos trabajados"
+],
+[
+"Trámites",
+"Borradores del mes",
+"Liquidación (DCL)"
+],
+[
+"Trámites",
+"Borradores del mes",
+"Relación (RNT)"
+],
+[
+"Trámites",
+"Borradores de atrasos",
+"Liquidación (DCL)"
+],
+[
+"Trámites",
+"Borradores de atrasos",
+"Relación (RNT)"
+],
+[
+"Trámites",
+"Liquidación complementaria",
+"Anotar"
+],
+[
+"Trámites",
+"Liquidación complementaria",
+"Lista"
+],
+[
+"Trámites",
+"Prácticas",
+"Comunicar los días"
+],
+[
+"IRPF",
+"Retención",
+"Calcular el tipo"
+],
+[
+"IRPF",
+"Retención",
+"Modelo 145"
+],
+[
+"IRPF",
+"Retención",
+"Avisos del traspaso"
+],
+[
+"IRPF",
+"Certificados",
+"De trabajadores"
+],
+[
+"IRPF",
+"Certificados",
+"De profesionales"
+],
+[
+"IRPF",
+"Certificados",
+"Declaración jurada"
+],
+[
+"Informes",
+"Costes y pagos",
+"Coste previsto"
+],
+[
+"Informes",
+"Costes y pagos",
+"Resumen de pagos"
+],
+[
+"Informes",
+"Costes y pagos",
+"Cheques"
+],
+[
+"Informes",
+"Plantilla",
+"Vacaciones"
+],
+[
+"Informes",
+"Plantilla",
+"Edades"
+],
+[
+"Informes",
+"Plantilla",
+"Altas y bajas por empresa"
+],
+[
+"Informes",
+"Plantilla",
+"Altas y bajas por persona"
+],
+[
+"Informes",
+"Igualdad y estadística",
+"Registro retributivo"
+],
+[
+"Informes",
+"Igualdad y estadística",
+"Personal asalariado"
+],
+[
+"Informes",
+"Cartas y modelos",
+"Cartas de preaviso"
+],
+[
+"Informes",
+"Cartas y modelos",
+"Fundación Laboral (FLC)"
+],
+[
+"Informes",
+"Cartas y modelos",
+"GEROA"
+],
+[
+"Informes",
+"Cartas y modelos",
+"VidaCaixa"
+],
+[
+"Herramientas",
+"Subidas de sueldo",
+"Por convenio"
+],
+[
+"Herramientas",
+"Subidas de sueldo",
+"Por trabajador"
+],
+[
+"Herramientas",
+"Traer datos",
+"Trabajadores"
+],
+[
+"Herramientas",
+"Traer datos",
+"Nóminas, totales"
+],
+[
+"Herramientas",
+"Traer datos",
+"Nóminas, conceptos"
+],
+[
+"Herramientas",
+"Traer datos",
+"Leer ficheros"
+],
+[
+"Herramientas",
+"Enviar",
+"Certificados en bloque"
+],
+[
+"Herramientas",
+"Enviar",
+"Estado en Contrat@"
+],
+[
+"Herramientas",
+"Enviar",
+"Envío de datos"
+],
+[
+"Herramientas",
+"Revisar y corregir",
+"Comprobar los NIF"
+],
+[
+"Herramientas",
+"Revisar y corregir",
+"Cambiar códigos"
+],
+[
+"Herramientas",
+"Revisar y corregir",
+"Borrar datos"
+],
+[
+"Herramientas",
+"Revisar y corregir",
+"Permisos y seguridad"
+],
+[
+"Herramientas",
+"Ajustes",
+"Ajustes de Laboral"
+]
+]

@@ -18,7 +18,7 @@ import { validate, type ParsedDoc } from './ocrAlbaranNucleo.ts';
 export type Leida = { parsed: ParsedDoc | null; raw: unknown; esperadas?: number | null; paginas?: number | null } | { error: string; status: number };
 export type Buena = Exclude<Leida, { error: string }>;
 export type Que = 'entera' | 'cabecera';
-export type Campo = 'nif' | 'numero' | 'fecha' | 'total';
+export type Campo = 'nif' | 'numero' | 'fecha' | 'total' | 'moneda';
 export type Motivo = MotivoRepaso | 'fallo' | 'no_coincide';
 /** Cada llamada que se ha hecho: para contar lo que cuesta de verdad una factura. */
 export type Llamada = { modelo: string; que: Que; usage: Uso | null };
@@ -37,8 +37,8 @@ export type Resultado = {
 };
 
 type Claves = Record<Campo, string | number | null>;
-const CAMPOS: Campo[] = ['nif', 'numero', 'fecha', 'total'];
-const NOMBRE: Record<Campo, string> = { nif: 'el NIF del proveedor', numero: 'el número', fecha: 'la fecha', total: 'el total' };
+const CAMPOS: Campo[] = ['nif', 'numero', 'fecha', 'total', 'moneda'];
+const NOMBRE: Record<Campo, string> = { nif: 'el NIF del proveedor', numero: 'el número', fecha: 'la fecha', total: 'el total', moneda: 'la moneda' };
 
 const buena = (r: Leida | null): Buena | null => (r && !('error' in r) && !esCortada(r.raw) && r.parsed?.document ? r : null);
 const lecturaDe = (r: Buena, hoy: string): Lectura => leerFactura(r.parsed as unknown as LecturaModelo, { hoy });
@@ -46,7 +46,7 @@ const lecturaDe = (r: Buena, hoy: string): Lectura => leerFactura(r.parsed as un
 function clavesDe(r: Buena, hoy: string): Claves {
   const f = lecturaDe(r, hoy).factura;
   // El signo del abono lo pone la app: no es una diferencia de lectura.
-  return { nif: f.proveedor.nif, numero: f.numeroClave, fecha: f.fecha, total: f.total == null ? null : Math.abs(Math.round(f.total * 100)) };
+  return { nif: f.proveedor.nif, numero: f.numeroClave, fecha: f.fecha, total: f.total == null ? null : Math.abs(Math.round(f.total * 100)), moneda: f.moneda ?? 'EUR' };
 }
 /** NOC1 · Que algo NO es una factura lo tienen que decir dos lecturas: si no, no lo dice ninguna (y se trata como una factura). */
 function conClaseConfirmada(r: Leida, otras: (Leida | null)[]): Leida {

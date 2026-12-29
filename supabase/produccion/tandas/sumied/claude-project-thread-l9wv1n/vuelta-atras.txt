@@ -1,0 +1,3 @@
+# Vuelta atrás: repone las dos funciones y la vista y quita la tabla. Se para si alguien ya ha decidido alguna pareja.
+supabase/vuelta-atras/20261228T0800_l9wv1n_equivalencia_categorias.down.sql
+cuenta: scripts/conta/produccion/cuentas/equivalencias-categorias.sql

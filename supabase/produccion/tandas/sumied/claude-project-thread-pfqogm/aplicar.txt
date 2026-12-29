@@ -1,0 +1,4 @@
+# CHB2 · los mensajes directos de Bitrix24 de Julio en su chat de Sumied, en un solo sentido (Julio, 29/12). Rama claude/project-thread-pfqogm.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Nace apagado. (La CHG1 y la CHB1 de esta rama ya están aplicadas.)
+cuenta: scripts/conta/produccion/cuentas/chb2-directos.sql
+supabase/migrations/20261229T0740_pfqogm_chb2_directos_de_su_dueno.sql

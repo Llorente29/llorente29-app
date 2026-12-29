@@ -5,6 +5,8 @@
 import { norm } from './listadoCegid'
 import type { FilaEnsayada, ResumenEnsayo, Traidas } from './listadoService'
 
+export { filasSinContratoNiAfiliacion } from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
+
 export type EstadoFila = 'crear' | 'completar' | 'igual' | 'espera_empresa' | 'duda' | 'ignorar'
 
 export type EstadoGrupo = EstadoFila | 'por_decidir'
@@ -12,7 +14,7 @@ export type EstadoGrupo = EstadoFila | 'por_decidir'
 const GRUPOS: { estado: EstadoGrupo; texto: string }[] = [
   { estado: 'crear', texto: 'se crean' }, { estado: 'completar', texto: 'se completan' }, { estado: 'igual', texto: 'ya están igual' },
   { estado: 'espera_empresa', texto: 'esperan a que su empresa esté en Sumied' }, { estado: 'duda', texto: 'con dudas' },
-  { estado: 'por_decidir', texto: 'sin contrato ni afiliación: no se traen hasta que elijas' }, { estado: 'ignorar', texto: 'apartadas' },
+  { estado: 'por_decidir', texto: 'por decidir: no se traen hasta que elijas' }, { estado: 'ignorar', texto: 'apartadas' },
 ]
 
 /** El desglose del ensayo: una cifra principal (filas) y los grupos que la suman. */
@@ -36,12 +38,6 @@ export function faltaPorDecir(mapeo: Record<string, string>): { dato: string; te
 export const estaPorDecidir = (f: FilaEnsayada, sinContratoNiAfiliacion: ReadonlySet<number>): boolean =>
   f.accion === 'ignorar' && f.elegido?.accion === 'ignorar' && sinContratoNiAfiliacion.has(f.fila_n)
 
-/** Qué filas no traen contrato ni afiliación (solo si el listado dice cuál es cada una de las dos columnas). */
-export function filasSinContratoNiAfiliacion(filas: readonly { fila: number; datos: Record<string, string> }[], colContrato?: string, colNaf?: string): Set<number> {
-  if (!colContrato || !colNaf) return new Set()
-  return new Set(filas.filter((f) => !f.datos[colContrato] && !f.datos[colNaf]).map((f) => f.fila))
-}
-
 export function filtrarFilas(
   filas: readonly FilaEnsayada[], estado: 'todos' | EstadoGrupo | 'con_aviso', buscar: string, texto: (fila: number) => string,
   porDecidir: ReadonlySet<number> = new Set(),
@@ -63,6 +59,7 @@ export function textoDeTraidas(t: Traidas): string {
   const partes = [
     `${t.creadas === 1 ? 'Creada 1 ficha' : `Creadas ${num(t.creadas)} fichas`} en ${num(t.empresas)} ${t.empresas === 1 ? 'empresa' : 'empresas'}.`,
     t.completadas ? `${num(t.completadas)} ${t.completadas === 1 ? 'ficha completada' : 'fichas completadas'}.` : '',
+    t.contratos ? `${num(t.contratos)} ${t.contratos === 1 ? 'contrato' : 'contratos'}, contando los que ya acabaron.` : '',
     t.iguales ? `${num(t.iguales)} ya estaban igual.` : '',
     t.esperan ? `${num(t.esperan)} ${t.esperan === 1 ? 'espera' : 'esperan'} a que su empresa esté en Sumied.` : '',
     t.dudas ? `${num(t.dudas)} con dudas.` : '',

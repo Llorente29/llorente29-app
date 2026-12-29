@@ -1,0 +1,16 @@
+{
+ "_que": "Ficha del trabajador: la última nómina se busca por NIF. Cambia un bloque de lab_ficha sin cambiar su firma.",
+ "medido": "2026-12-28T00:25Z",
+ "tanda": {
+  "supabase/migrations/20261228T0100_khvate_ficha_irpf_por_nif.sql": "e2674133319670258ad1ecfbb985309f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": ["public.lab_ficha(uuid)"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

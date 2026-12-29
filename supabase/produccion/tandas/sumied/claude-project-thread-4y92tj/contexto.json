@@ -1,0 +1,21 @@
+{
+ "_que": "LAB3k · la tanda cambia una función del servidor sin tocar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 28/12.",
+ "medido": "2026-12-28T17:55Z",
+ "tanda": {
+  "supabase/migrations/20261228T2000_4y92tj_nominas_cegid_permiso.sql": "6bf468863877536267a7e9d09a8d5d11"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._lab_nominas_cegid_cuenta(uuid,uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

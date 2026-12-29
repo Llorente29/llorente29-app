@@ -75,9 +75,7 @@ import { apoyoApunte, columnasApuntes, lineasDeApuntes } from '@/modules/conta/l
 import { borrarVista, cumpleFiltros, guardarVista, leerVistas, miles, type CampoFiltro, type VistaGuardada } from '@/modules/conta/ui/tabla/tablaDensa'
 import { useAnalitica, useHosteleria } from '@/modules/conta/marco/nuevo/contexto'
 import type { EjeVista } from '@/modules/conta/esqueleto/productos'
-import { useSeVe } from '@/modules/conta/diseno/plantillas/pestana'
 import { Plus } from 'lucide-react'
-import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { BarraTeclas, Boton, CabeceraLista } from '@/modules/conta/piel/piezas'
 import { subtituloDelLibro } from '@/modules/conta/libro/libroDiarioPiel'
 import '@/modules/conta/libro/libroDiarioPiel.css'
@@ -203,9 +201,8 @@ export default function LibroDiarioPage() {
   const ejes = { local: !!analitica.local, marca: !!analitica.marca }
   const { activa } = useEmpresas()
   const movil = useIsMobile()
-  // D2c · La piel nueva (el interruptor de cada persona): la cabecera y la lista como las de la v0, las teclas abajo; la
-  // misma lógica y los mismos datos. Sin él, lo de hoy tal cual. En el móvil, siempre lo de hoy.
-  const pielNueva = useAspectoNuevo() && !movil
+  // En el ordenador, la cabecera, la lista y las teclas de abajo; en el móvil, las suyas. La misma lógica y los mismos datos.
+  const pielNueva = !movil
   // S01: sin hostelería, los textos no hablan de plataformas ni de liquidaciones.
   const hosteleria = useHosteleria()
   const navegar = useNavigate()
@@ -333,16 +330,15 @@ export default function LibroDiarioPage() {
   // Ins: un asiento a mano (la tecla que lleva el botón; no es del navegador).
   const puedeNuevo = !!datos?.ejercicio
   // K03 · En una pestaña escondida del núcleo, esta pantalla no escucha el teclado.
-  const seVe = useSeVe()
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (!seVe() || e.key !== 'Insert' || e.ctrlKey || e.metaKey || e.altKey || escribiendo(e.target) || !puedeNuevo) return
+      if (e.key !== 'Insert' || e.ctrlKey || e.metaKey || e.altKey || escribiendo(e.target) || !puedeNuevo) return
       e.preventDefault()
       navegar(rutaNuevoAsiento())
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [navegar, puedeNuevo, seVe])
+  }, [navegar, puedeNuevo])
 
   async function deshacer(id: string) {
     const a = datos?.asientos.find((x) => x.id === id)

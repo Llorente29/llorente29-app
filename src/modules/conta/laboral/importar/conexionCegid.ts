@@ -1,0 +1,41 @@
+// src/modules/conta/laboral/importar/conexionCegid.ts
+//
+// LAB3f · Lo puro de traer por la conexión: lo leído del laboral de Cegid, en la forma de un listado (listadoCegid.ts),
+// para que siga el mismo camino de ensayar, revisar, traer y deshacer. Sin red ni base.
+// Lo que también usa el servidor («Actualizar con Cegid») está en _shared/erp10LaboralLote.ts, una sola vez.
+
+import type { EmpresaAbierta, LecturaCegid } from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
+
+export {
+  codigoDelNombre, contarAcciones, contenidoDeLectura, filasDeContratos, filasPorAclarar, juntarContratos, listadoDeLectura, nombreDeLectura, personaDeContrato, resumenDeVacios,
+  type EmpresaAbierta,
+} from '../../../../../supabase/functions/_shared/erp10LaboralLote.ts'
+
+/** Lo que hay que decir de cada persona, por su fila: lo que no deja saber si está de alta, los avisos y lo vacío. */
+export const avisosDeLectura = (l: LecturaCegid): Map<number, string[]> => new Map(l.filas.map((f, i) => [i + 1, [
+  ...(f.aparta ? [f.aparta] : []), ...f.avisos, ...(f.vacio.length ? [`Vacío o a cero en Cegid: ${f.vacio.join(', ')}.`] : []),
+]]))
+
+const EUROS = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' })
+const pc = (n: number | string) => `${String(n).replace('.', ',')} %`
+const leer = <T,>(t: string | undefined): T | null => { try { return t ? JSON.parse(t) as T : null } catch { return null } }
+
+/**
+ * El sueldo del contrato y la última nómina, uno al lado de otra. Los importes, tal como los tiene Cegid: la modalidad de cobro
+ * (al mes, al día…) llega con una clave, y se enseña la clave.
+ */
+export function sueldoEnCegid(datos: Record<string, string>): { contrato: string; nomina: string } {
+  const conceptos = leer<{ nombre: string; importe: number; modalidad: number | null }[]>(datos['Sueldo del contrato']) ?? []
+  const irpf = datos['IRPF del contrato (%)']
+  const n = leer<{ anio: number; mes: number; devengado: number; irpf: number }>(datos['Última nómina'])
+  return {
+    contrato: [...conceptos.map((c) => `${c.nombre} ${EUROS.format(c.importe)}${c.modalidad === null ? '' : ` (cobro ${c.modalidad})`}`), irpf ? `IRPF ${pc(irpf)}` : ''].filter(Boolean).join(' · '),
+    nomina: n ? `${String(n.mes).padStart(2, '0')}/${n.anio}: devengado ${EUROS.format(n.devengado)} · IRPF ${pc(n.irpf)}` : '',
+  }
+}
+
+/** Los códigos salen en orden de número; lo que no es un número no vale para la conexión. */
+export const empresasDeLaConexion = (xs: readonly { id: string; codigo: string | null; nombre: string | null; company_id: string | null }[]): EmpresaAbierta[] =>
+  xs.filter((x) => x.company_id && /^\d+$/.test((x.codigo ?? '').trim()) && Number(x.codigo) > 0)
+    .map((x) => ({ id: x.id, codigo: String(Number(x.codigo)), nombre: x.nombre || `Empresa ${Number(x.codigo)}` }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') || Number(a.codigo) - Number(b.codigo))

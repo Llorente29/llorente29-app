@@ -1,36 +1,69 @@
 /* La ficha del trabajador con el aspecto aprobado el 27/12: las piezas comunes son de ../piezas; aquí solo lo suyo. */
-.cx .ficha-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px; }
-.cx .ficha-foto { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 5px solid #fff; }
-.cx .ficha-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 200px; }
-.cx .ficha-chips .lab-chip { background: rgba(0, 0, 0, .18); color: #fff; }
-.cx .ficha-cabecera .s-persona-botones { display: flex; flex-wrap: wrap; gap: 10px; }
-.cx .ficha-cabecera .s-persona-menu-lista { color: var(--lab-tinta); z-index: 5; }
-.cx .ficha-vecinos, .cx .ficha-empresa { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 0; }
-.cx .ficha-vecinos { padding: 10px 16px; border-radius: 14px; background: #fff; }
-.cx .ficha-vecinos:empty { display: none; }
-.cx .ficha-vecinos a:last-child { margin-left: auto; }
-.cx .ficha-pestanas { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: none; }
-.cx .ficha-pestanas button { border: 0; border-radius: 99px; min-height: 44px; padding: 0 20px; background: #E1EAE5; color: #33483F; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.cx .ficha-pestanas button[aria-selected='true'] { background: var(--lab-tinta); color: #fff; }
 .cx .ficha-columna { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
 .cx .ficha-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .cx .ficha-caja-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.cx .ficha-caja-cabeza h2 { margin: 0; font-size: 21px; font-weight: 700; color: var(--lab-tinta); }
+.cx .ficha-caja-cabeza h2 { margin: 0; font-size: 21px; font-weight: 700; color: var(--s-tinta); }
 .cx .ficha-datos { display: grid; margin: 0; }
-.cx .ficha-datos > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--lab-raya); }
-.cx .ficha-datos dt { color: var(--lab-gris); }
+.cx .ficha-datos > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--s-borde-decorativo); }
+.cx .ficha-datos dt { color: var(--s-apoyo); }
 .cx .ficha-datos dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-.cx .ficha-vacio { color: var(--lab-gris); font-weight: 400; margin: 0; }
+.cx .ficha-vacio { color: var(--s-apoyo); font-weight: 400; margin: 0; }
 .cx .ficha-form { display: flex; flex-direction: column; gap: 16px; }
 .cx .ficha-casillas { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; align-items: end; }
-.cx .ficha-fila { padding-bottom: 14px; border-bottom: 1px solid var(--lab-raya); }
+.cx .ficha-fila { padding-bottom: 14px; border-bottom: 1px solid var(--s-borde-decorativo); }
 .cx .ficha-botones { display: flex; flex-wrap: wrap; gap: 10px; }
 .cx .ficha-lista, .cx .ficha-historial { list-style: none; margin: 0; padding: 0; }
-.cx .ficha-lista li { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 10px 0; border-bottom: 1px solid var(--lab-raya); font-weight: 600; }
-.cx .ficha-lista small { display: block; font-weight: 400; color: var(--lab-gris); }
-.cx .ficha-historial li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--lab-raya); overflow-wrap: anywhere; }
-.cx .ficha-historial small { color: var(--lab-gris); }
-.cx .ficha-grande { margin: 0; font-size: 46px; font-weight: 750; line-height: 1; letter-spacing: -.02em; }
+.cx .ficha-lista li { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 10px 0; border-bottom: 1px solid var(--s-borde-decorativo); font-weight: 600; }
+.cx .ficha-lista small { display: block; font-weight: 400; color: var(--s-apoyo); }
+.cx .ficha-historial li { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--s-borde-decorativo); overflow-wrap: anywhere; }
+.cx .ficha-historial small { color: var(--s-apoyo); }
 .cx .ficha-horas { display: grid; grid-template-columns: 90px repeat(4, minmax(0, 1fr)); gap: 8px; align-items: center; }
 @container (max-width: 860px) { .cx .ficha-dos { grid-template-columns: minmax(0, 1fr); } }
 @container (max-width: 560px) { .cx .ficha-horas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cx .ficha-horas b { grid-column: 1 / -1; } }
+
+/* ASP3a · La ficha con el aspecto de Sumied: lo mismo que Trabajadores (s-pagina, tarjetas blancas, pestañas de estado). Solo dentro de .s-ficha. */
+.s-ficha { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.s-ficha .s-persona-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.s-ficha .ficha-columna { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.s-ficha .ficha-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
+.s-ficha .ficha-datos { display: grid; margin: 0; }
+.s-ficha .ficha-datos > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: var(--s-3); padding: var(--s-2) 0; border-bottom: 1px solid var(--s-borde-decorativo); }
+.s-ficha .ficha-datos > div:last-child { border-bottom: 0; }
+.s-ficha .ficha-datos dt { color: var(--s-apoyo); }
+.s-ficha .ficha-datos dd { margin: 0; font-weight: var(--s-peso-medio); color: var(--s-tinta); overflow-wrap: anywhere; }
+.s-ficha .ficha-vacio { color: var(--s-apoyo); margin: 0; }
+.s-ficha .ficha-form { display: flex; flex-direction: column; gap: var(--s-4); }
+.s-ficha .ficha-casillas { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--s-3); align-items: end; }
+.s-ficha .ficha-fila { padding-bottom: var(--s-3); border-bottom: 1px solid var(--s-borde-decorativo); }
+.s-ficha .ficha-botones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.s-ficha .ficha-lista, .s-ficha .ficha-historial { list-style: none; margin: 0; padding: 0; }
+.s-ficha .ficha-lista li { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); padding: var(--s-2) 0; border-bottom: 1px solid var(--s-borde-decorativo); }
+.s-ficha .ficha-lista small { display: block; color: var(--s-apoyo); }
+.s-ficha .ficha-historial li { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) 0; border-bottom: 1px solid var(--s-borde-decorativo); overflow-wrap: anywhere; }
+.s-ficha .ficha-historial small { color: var(--s-apoyo); }
+.s-ficha .ficha-horas { display: grid; grid-template-columns: 90px repeat(4, minmax(0, 1fr)); gap: var(--s-2); align-items: center; }
+.s-ficha .ficha-notas { padding: var(--s-2) var(--s-3); width: 100%; min-height: 12rem; resize: vertical; font: inherit; }
+.s-ficha .s-persona-sin-foto { color: var(--s-apoyo); }
+@media (max-width: 60rem) { .s-ficha .ficha-dos { grid-template-columns: minmax(0, 1fr); } .s-ficha .ficha-horas { grid-template-columns: repeat(2, minmax(0, 1fr)); } .s-ficha .ficha-horas b { grid-column: 1 / -1; } }
+
+/* ASP3b · Lo que se hace con el contrato: grupos en columnas, como los accesos de la maqueta. */
+.s-ficha .ficha-acciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--s-4); }
+.s-ficha .ficha-acciones b { display: block; margin-bottom: var(--s-1); color: var(--s-tinta); font-weight: var(--s-peso-fuerte); }
+.s-ficha .ficha-lista-simple { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); }
+.s-ficha .ficha-lista-simple .s-persona-enlace { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.s-ficha .ficha-nominas .s-persona-enlace { white-space: nowrap; }
+.s-ficha .ficha-subtitulo { margin: 0 0 var(--s-1); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); }
+
+/* ASP3c · Nóminas del año y, al lado, contratos y ausencias. */
+.s-ficha .ficha-historico { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--s-4); align-items: start; }
+.s-ficha .ficha-cifra { margin: 0 0 var(--s-3); color: var(--s-apoyo); }
+.s-ficha .ficha-cifra b { color: var(--s-tinta); font-size: var(--c360-t-l, 1.375rem); }
+.s-ficha .ficha-rueda { overflow-x: auto; max-width: 100%; }
+.s-ficha .ficha-nominas { width: 100%; white-space: nowrap; }
+.s-ficha .ficha-nominas th, .s-ficha .ficha-nominas td { padding-left: var(--s-2); padding-right: var(--s-2); }
+.s-ficha .ficha-ausencias { width: 100%; }
+.s-ficha .ficha-ausencias th, .s-ficha .ficha-ausencias td { padding-left: var(--s-1); padding-right: var(--s-1); }
+.s-ficha .ficha-ausencias small { display: block; color: var(--s-apoyo); }
+@media (max-width: 86rem) { .s-ficha .ficha-historico { grid-template-columns: minmax(0, 1fr); } }
+.s-ficha .s-tiempo-dos > * { min-width: 0; }
+@media (max-width: 40rem) { .s-ficha .s-tiempo-registros th, .s-ficha .s-tiempo-registros td { padding-left: var(--s-1); padding-right: var(--s-1); } }

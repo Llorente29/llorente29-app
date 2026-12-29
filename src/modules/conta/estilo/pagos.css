@@ -38,7 +38,7 @@
 
 /* La caja de la lista (pestañas, filtros y tabla en un mismo bloque) */
 .pg-caja { background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); overflow: hidden; }
-.pg-caja > .s-pestanas, .pg-caja > .s-filtros { padding-left: var(--s-4); padding-right: var(--s-4); }
+.pg-caja > .s-filtros { padding-left: var(--s-4); padding-right: var(--s-4); }
 .pg-pie { display: flex; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; padding: var(--s-3) var(--s-4); color: var(--s-apoyo); font-size: var(--s-t-s); }
 .pg-pie strong { color: var(--s-tinta); }
 .pg-vence-rojo { color: var(--s-falta); font-weight: var(--s-peso-fuerte); }
@@ -105,14 +105,12 @@ html:has(.pg-barra) { scroll-padding-bottom: 120px; }
 .pg-dialogo-titulo { margin: var(--s-2) 0 0; font-size: var(--s-t-sm, 0.875rem); font-weight: var(--s-peso-medio); color: var(--s-tinta); }
 .pg-dialogo-nota { margin: 0; color: var(--s-apoyo); }
 .pg-lista-simple { margin: 0; padding-left: var(--s-5); display: flex; flex-direction: column; gap: var(--s-2); color: var(--s-tinta); overflow-wrap: anywhere; }
-.pg-dias { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 /* PC01 E4 · Cómo te pagan: tarjeta y Bizum, con su logo y su estado */
 .pg-metodos-pago { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
 .pg-metodo-pago { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) 0; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
 .pg-metodo-pago:last-child { border-bottom: 0; }
 .pg-metodo-nombre { flex: 1; min-width: 0; font-weight: var(--s-peso-medio); color: var(--s-tinta); }
 .pg-logo-pago { flex: none; color: var(--s-tinta); }
-.pg-aviso-bizum { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
 .cxn-remesa { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
 /* Respuesta 7 · El paso «Pagada», cuando su asiento se validó solo */
 .pg-paso-texto { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -163,7 +161,6 @@ html:has(.pg-barra) { scroll-padding-bottom: 120px; }
 
 /* ── B01 · Cola 1e · El justificante del pago, en la ficha de la factura ── */
 .pg-justificante { display: grid; gap: var(--s-2); }
-.pg-justificante-que { margin: 0; }
 .pg-justificante-botones { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
 .pg-justificante-datos { display: grid; gap: var(--s-1); margin: 0; }
 .pg-justificante-datos > div { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-1) 0; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }

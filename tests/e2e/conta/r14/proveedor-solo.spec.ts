@@ -20,9 +20,6 @@ import { CARRIL, entrarComo, type Sesion } from '../sesion'
 import { cifInventado, rest } from '../api'
 import { NUCLEO, cargada } from '../k02/comun'
 
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 test.skip(CARRIL === null, 'Crea una empresa en la cuenta del núcleo: necesita su carril.')
@@ -78,7 +75,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     const errores: string[] = []
     page.on('pageerror', (e) => { errores.push(`${page.url()}: ${e.message}`); console.log(`[error de la página] ${e.message}`) })
     await page.setViewportSize({ width: ancho, height: alto })
-    const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
+    const s = await entrarComo(page, NUCLEO.email)
     const empresa = await crearEmpresa(s, String(ancho))
     await page.addInitScript(([clave, valor]) => { window.localStorage.setItem(clave, valor) }, [`folvy.conta.empresa.${NUCLEO.id}`, empresa] as const)
     const grande = ancho === 1456
@@ -96,7 +93,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       await expect(page.locator('#kf-nif')).toHaveValue(nif)
       await expect(ficha(page).locator('#kf-cuenta-0')).toHaveValue('60000000', { timeout: 30_000 })
       // K11b · Sin frases (la ficha como ERP10, punto 8): la cuenta propuesta, en ámbar, con su porqué al pasar el ratón.
-      const cuenta = ficha(page).locator('.kr-celda', { has: page.locator('#kf-cuenta-0') })
+      const cuenta = ficha(page).locator('.kr-c', { has: page.locator('#kf-cuenta-0') })
       await expect(cuenta).toHaveAttribute('data-ambar', 'si', { timeout: 30_000 })
       await expect(cuenta).toHaveAttribute('title', PROPUESTA)
       await expect(ficha(page).locator('.kf-estado')).toContainText('mira lo ámbar y pulsa Intro')
@@ -114,7 +111,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       await expect(ficha(page).locator('#kf-cuenta-0')).toHaveValue('60000000', { timeout: 30_000 })
       await expect(ficha(page).locator('.kf-duda', { hasText: 'Proveedor nuevo:' })).toHaveCount(0)
       // K11b · Sin ámbar: la casilla de la cuenta, sin el porqué de una propuesta (antes, la frase «Propuesta: …»).
-      await expect(ficha(page).locator('.kr-celda', { has: page.locator('#kf-cuenta-0') })).not.toHaveAttribute('data-ambar', 'si')
+      await expect(ficha(page).locator('.kr-c', { has: page.locator('#kf-cuenta-0') })).not.toHaveAttribute('data-ambar', 'si')
     } catch (e) { await contarPantalla(page, 'la siguiente'); throw e }
     if (grande) await page.screenshot({ path: `${DIR}/la-siguiente-sin-ambar-${ancho}.png` })
 
@@ -131,14 +128,14 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
     await expect(ficha(page).locator('.kf-estado')).toContainText('La escribes tú.')
     await page.locator('#kf-numero').fill(`R14-M-${ancho}`)
-    await ficha(page).getByRole('button', { name: '+ Nuevo proveedor' }).click()
+    await ficha(page).locator('[data-prueba="nuevo-proveedor"]').click()
     const aMano = `A Mano Inventado R14 ${ancho}, S.L.`
     await page.locator('#kf-nif').fill(cifInventado())
     await page.locator('#kf-nombre').fill(aMano)
     if (grande) await page.screenshot({ path: `${DIR}/nuevo-proveedor-a-mano-${ancho}.png` })
     await page.locator('#kf-nombre').press('Enter')
     await expect(aviso(page)).toContainText(`Dado de alta ${aMano}`, { timeout: 30_000 })
-    await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · ${aMano.replace(/\./g, '\\.')}`) })).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('#kf-nombre')).toHaveValue(aMano, { timeout: 30_000 })
     await expect(page.locator('#kf-numero')).toHaveValue(`R14-M-${ancho}`)
 
     expect(errores, 'sin errores de la página').toEqual([])

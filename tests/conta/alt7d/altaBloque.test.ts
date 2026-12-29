@@ -3,7 +3,7 @@
 // la frase que se confirma, causas en palabras, recuentos, pasos, cuadre y PDF. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import {
-  causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidadPorDefecto, paraElegir, pasoActual, porMirar, recuentos, resumenDeEleccion,
+  causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidades, modalidadPorDefecto, paraElegir, pasoActual, porMirar, recuentos, resumenDeEleccion,
   textoDelBoton, textoDelCuadre, textoDelFreno, textoDePdf, textoEnPrueba, TOPE_LOTE, type Item, type Lote,
 } from '../../../src/modules/conta/despacho/altaBloque'
 import type { FilaCalculada } from '../../../src/modules/conta/despacho/semaforo'
@@ -20,15 +20,15 @@ describe('ALT7d · candidatos y modalidad', () => {
     expect(l.every((e) => !e.porQueNo)).toBe(true)
     expect(TOPE_LOTE).toBe(2000)
   })
-  it('módulos y sin leer se ven, pero no se pueden marcar; la cifra y su desglose suman', () => {
+  it('sin leer y sin tipo se ven, pero no se pueden marcar; módulos y directa normal, sí; la cifra y su desglose suman', () => {
     const con = (codigo: string, o: Record<string, unknown>) => { const f = fila(codigo, 'ambar'); return { ...f, fila: { ...f.fila, ...o } } as FilaCalculada }
     const l = paraElegir([
       con('1', { tipo_contabilidad: 2 }), con('2', { leido_en: null }), con('3', { error: 'x' }), con('4', { tipo_contabilidad: null }),
-      con('5', { leido_en: new Date(Date.now() - 31 * 86_400_000).toISOString() }), con('6', {}), con('7', { aplazado_en: new Date().toISOString() }),
+      con('5', { leido_en: new Date(Date.now() - 31 * 86_400_000).toISOString() }), con('6', {}), con('7', { aplazado_en: new Date().toISOString() }), con('8', { tipo_contabilidad: 3 }),
     ], {})
-    expect(l.filter((e) => !e.porQueNo && !e.aplazado).map((e) => e.fila.fila.codigo)).toEqual(['6'])
-    expect(l[0].porQueNo).toBe('Módulos: todavía no se dan de alta en bloque')
-    expect(resumenDeEleccion(l)).toBe('7 fuera de Sumied: 1 se pueden marcar · 5 todavía no · 1 para mirar después')
+    expect(l.filter((e) => !e.porQueNo && !e.aplazado).map((e) => e.fila.fila.codigo)).toEqual(['1', '6', '8'])
+    expect(l[3].porQueNo).toBe('ERP10 no dice si va en directa o en módulos')
+    expect(resumenDeEleccion(l)).toBe('8 fuera de Sumied: 3 se pueden marcar · 4 todavía no · 1 para mirar después')
   })
   it('dice qué mirar del que no está en verde', () => {
     const x = { ...fila('9', 'rojo'), estados: [{ clave: 'caja', color: 'rojo' }, { clave: 'existencias', color: 'ambar' }, { clave: 'prorrata', color: 'verde' }] } as unknown as FilaCalculada
@@ -39,6 +39,12 @@ describe('ALT7d · candidatos y modalidad', () => {
     expect(modalidadPorDefecto(2)).toBe('simplificada')
     expect(modalidadPorDefecto(undefined)).toBe('simplificada')
     expect(modalidadPorDefecto(6)).toBe('')
+    expect(modalidadPorDefecto(6, 1)).toBe('')
+  })
+  it('módulos y directa normal los dice ERP10: una sola modalidad, ya elegida', () => {
+    expect(modalidades(1)).toEqual(['simplificada', 'normal'])
+    expect([modalidades(2), modalidadPorDefecto(6, 2)]).toEqual([['modulos'], 'modulos'])
+    expect([modalidades(3), modalidadPorDefecto(2, 3)]).toEqual([['normal'], 'normal'])
   })
   it('un lote abierto es esperando, en marcha o frenado', () => {
     expect(hayLoteAbierto([lote('acabado'), lote('anulado')])).toBe(false)

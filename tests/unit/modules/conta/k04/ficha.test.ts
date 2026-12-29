@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { codigoEscrito, cuentasQueEncajan, fechaEscrita, fechaVista, queHaceIntro } from '@/modules/conta/nucleo/ficha/teclas'
-import { comprobacionesDe, dondeVaElFoco, dudaDelGasto, estadoDeLaFicha, etiquetaDelAsiento, nombreDePestana, periodoAbierto, puedeGuardar, trimestreDe } from '@/modules/conta/nucleo/recibida/estado'
+import { comprobacionesDe, dondeVaElFoco, dudaDelGasto, estadoDeLaFicha, etiquetaDelAsiento, periodoAbierto, puedeGuardar, trimestreDe } from '@/modules/conta/nucleo/recibida/estado'
 import { origenes, type DatosOrigen } from '@/modules/conta/nucleo/recibida/origen'
 
 describe('K04 · Intro (decisiones 11 y 12)', () => {
@@ -143,10 +143,6 @@ describe('K04 · el asiento que sale', () => {
 })
 
 describe('K04 · la pestaña y «Guardar y siguiente»', () => {
-  it('«Factura recibida · <proveedor>»; sin proveedor, «nueva»', () => {
-    expect(nombreDePestana('Distribuciones Ejemplo, S.L.')).toBe('Factura recibida · Distribuciones Ejemplo, S.L.')
-    expect(nombreDePestana(null)).toBe('Factura recibida · nueva')
-  })
   it('se enciende siempre que quede algo por hacer; se apaga guardando, y en una validada o descartada', () => {
     expect(puedeGuardar({ guardando: false, validada: false, descartada: false })).toBe(true)
     expect(puedeGuardar({ guardando: true, validada: false, descartada: false })).toBe(false)

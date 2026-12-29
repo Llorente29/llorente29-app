@@ -1,0 +1,3 @@
+# VEX2 · la vuelta atrás: la cola, como la dejó CN6, y fuera lo nuevo.
+cuenta: scripts/conta/produccion/cuentas/vex2-cuadre-de-una-sociedad.sql
+supabase/vuelta-atras/20261229T0830_7methj_vex2_cuadre_de_una_sociedad.down.sql

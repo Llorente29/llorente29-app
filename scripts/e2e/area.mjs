@@ -38,7 +38,7 @@
 
 import { existsSync, readdirSync } from 'node:fs'
 
-export const COMUN = ['tests/e2e/conta/c00/marco.spec.ts', 'tests/e2e/conta/rls.spec.ts']
+export const COMUN = ['tests/e2e/conta/menu/menu.spec.ts', 'tests/e2e/conta/rls.spec.ts']
 
 /**
  * La e2e CORTA de pedidos, cocina y reparto (Julio, 19/10). Lo que cubre, hoy:
@@ -291,7 +291,7 @@ export function pruebasDelPush(rama, carpetas = carpetasConta()) {
 /** Solo las de la zona de la rama (sin la corta). */
 export function pruebasDeLaZona(rama, carpetas = carpetasConta()) {
   const r = String(rama ?? '')
-  // Sin repetir: conta/c00 ya lleva marco.spec.ts dentro.
+  // Sin repetir: conta/menu ya lleva menu.spec.ts dentro.
   const con = (c) => [`tests/e2e/conta/${c}`, ...COMUN.filter((f) => !f.startsWith(`tests/e2e/conta/${c}/`))]
   if (/^reparto-/.test(r)) return ['tests/e2e/reparto']
   // CI · reducir minutos (09/12): primero la carpeta PROPIA de la rama, si existe
@@ -310,7 +310,7 @@ export function pruebasDeLaZona(rama, carpetas = carpetasConta()) {
   if (/^conta\/b0\d/.test(r)) return con('b01')   // B01, B02…: las pantallas de Bancos viven en b01
   if (/^conta\/d0\d/.test(r)) return con('d01')
   if (/^conta\/(c06|f\d)/.test(r)) return con('c06')
-  if (/^conta\/m0\d/.test(r)) return con('m01')
+  if (/^conta\/m0\d/.test(r)) return con('menu')   // el marco es hoy el menú
   return [...COMUN]
 }
 

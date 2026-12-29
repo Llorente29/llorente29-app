@@ -8,8 +8,8 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, Tarjeta } from '@/modules/conta/diseno'
 
-/** Equipo lo cuenta a su manera; el resto de estas no dependen de que la empresa tenga gente. */
-const SIN_AVISO = new Set(['', 'empresas', 'vencimientos', 'centros', 'importar-historial', 'alta'])
+/** Equipo y Nóminas lo cuentan a su manera; el resto de estas no dependen de que la empresa tenga gente. */
+const SIN_AVISO = new Set(['', 'empresas', 'vencimientos', 'centros', 'empresa', 'importar-historial', 'alta', 'nominas', 'convenios'])
 
 export default function AvisoSinGente({ pagina }: { pagina: string }) {
   const { staff, lastSync } = useAppLaboral()

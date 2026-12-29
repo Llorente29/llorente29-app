@@ -38,8 +38,8 @@ import { comparar, fechaDelSumas } from '@/modules/conta/erp10/comparar'
 import { abrirExcel, leerSumasYSaldos, reconocer, texto as textoDe, type FilaSumas } from '@/modules/conta/lib/traer'
 import { ComprobarErp10, type Subido } from '@/modules/conta/libros/ComprobarErp10'
 import { casarFacturas, documentosACasar, type DocumentoErp10, type EnvioErp10 } from '@/modules/conta/erp10/casar'
-import { leerConexionErp10, leerDudasErp10, leerEmpresaErp10, leerEnviosErp10, leerEstadoEscribir, leerIntercalados, leerSaldosErp10, leerSalidoHoy, loQueFalta, sacarAErp10, type ClaseConexion } from '@/modules/conta/services/erp10ApiService'
-import { listaDeHoy } from '@/modules/conta/erp10/salidaSola'
+import { leerAtascadosErp10, leerConexionErp10, leerDudasErp10, leerEmpresaErp10, leerEnviosErp10, leerEstadoEscribir, leerIntercalados, leerSaldosErp10, leerSalidoHoy, loQueFalta, sacarAErp10, type ClaseConexion } from '@/modules/conta/services/erp10ApiService'
+import { fraseAtascados, listaDeHoy } from '@/modules/conta/erp10/salidaSola'
 import { empresaEnPalabras, loQueHaEntrado, queVaAEntrar } from '@/modules/conta/erp10/conexion'
 import { salePorLaConexion } from '@/modules/conta/erp10/ficheros'
 import { ConexionErp10Tarjeta } from '@/modules/conta/libros/ConexionErp10'
@@ -160,6 +160,8 @@ export function SalidaErp10() {
   const escribir = useLeer(() => leerEstadoEscribir(L.accountId, L.companyId), `${L.companyId}:${vueltaEsc}:${L.vuelta}`)
   // X10f · Lo de hoy por la conexión (lo que no ha salido, arriba), con «Cómo salió»: sola o a mano.
   const hoyErp10 = useLeer(() => leerSalidoHoy(L.accountId, L.companyId), `${L.companyId}:hoy:${vueltaEsc}:${L.vuelta}`)
+  const sinSalir = useLeer(() => leerAtascadosErp10(L.accountId, L.companyId), `${L.companyId}:atascados:${vueltaEsc}:${L.vuelta}`)
+  const atascados = sinSalir.datos ? fraseAtascados(sinSalir.datos) : null
   const filasHoy = listaDeHoy(hoyErp10.datos ?? [])
   // X31 · 2 · Lo que ya estaba en ERP10 y espera a una persona.
   const dudas = useLeer(() => leerDudasErp10(L.accountId, L.companyId), `${L.companyId}:dudas:${vueltaEsc}:${L.vuelta}`)
@@ -500,6 +502,7 @@ export function SalidaErp10() {
         </div>
       </div>
 
+      {atascados && <div className="cxe-aviso-linea" role="status" data-prueba="atascados-erp10">{atascados}</div>}
       {paso === 1 && lineaX36 && mes && (
         <div className={`cxe-aviso-linea${lineaX36.tono === 'bien' ? ' cxe-linea-bien' : ''}`} role="status" data-prueba="linea-del-mes">
           {lineaX36.texto}

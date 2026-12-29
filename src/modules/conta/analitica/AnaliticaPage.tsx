@@ -21,7 +21,6 @@ import { rutaParametros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { Chip, Tarjeta } from '@/modules/conta/diseno'
-import { useNombreDePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import { leerEjes, type FilaEje, type IdEje } from '@/modules/conta/services/esqueletoService'
 import { ErrorConReintento, TarjetaCargando, Vacio } from '@/modules/conta/ui/piezas'
 import { CabeceraEntradaMovil, MarcoAjustes } from '@/modules/conta/ajustes/MarcoAjustes'
@@ -44,7 +43,6 @@ export default function AnaliticaPage() {
 
 function Analitica() {
   // E5b · Su dirección es del botón «Parámetros» (mapa.ts): la ventana se llama como la página.
-  useNombreDePestana('Analítica')
   const { movil } = useAjustes()
   const { accountId, userName } = useCuentaConta()
   const { activa } = useEmpresas()

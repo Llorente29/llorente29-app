@@ -6,26 +6,13 @@
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { barraAbierta, columnasQueCaben, documentoEnPanel, textoColumnasOcultas, tramoDeAncho } from '../../../src/modules/conta/diseno/plantillas/anchos'
+import { columnasQueCaben, documentoEnPanel, textoColumnasOcultas, tramoDeAncho } from '../../../src/modules/conta/diseno/plantillas/anchos'
 
 describe('N5 · los tramos', () => {
   it.each([
     [1920, 'ancho'], [1600, 'ancho'], [1599, 'medio'], [1366, 'medio'], [1280, 'medio'], [1279, 'estrecho'], [1024, 'estrecho'],
     [1023, 'tableta'], [768, 'tableta'], [767, 'movil'], [390, 'movil'],
   ] as const)('%i px → %s', (px, t) => expect(tramoDeAncho(px)).toBe(t))
-})
-
-describe('N5 · la barra', () => {
-  it('con 1600 px o más, como la deje cada persona', () => {
-    expect(barraAbierta('ancho', true, null)).toBe(true)
-    expect(barraAbierta('ancho', false, null)).toBe(false)
-    expect(barraAbierta('ancho', false, true)).toBe(false)
-  })
-  it('de 1280 a 1599 (y por debajo), plegada sola aunque la preferencia sea abierta; abierta solo si se abre a mano', () => {
-    expect(barraAbierta('medio', true, null)).toBe(false)
-    expect(barraAbierta('medio', true, true)).toBe(true)
-    expect(barraAbierta('estrecho', true, null)).toBe(false)
-  })
 })
 
 describe('N5 · el PDF', () => {
@@ -60,11 +47,6 @@ describe('N5 · las columnas de Facturas recibidas se ocultan por prioridad, sin
 })
 
 describe('N5 · dónde se aplica (por ahora, Compras y gastos)', () => {
-  it('el marco pliega la barra solo en Compras y gastos; la preferencia guardada no se toca por debajo de 1600', () => {
-    const m = readFileSync('src/modules/conta/marco/Marco.tsx', 'utf8')
-    expect(m).toContain("const conRegla = producto?.id === 'compras'")
-    expect(m).toContain('<Barra d={datosBarra} desplegada={desplegada} alternar={alternarBarra}')
-  })
   it('las dos fichas de Compras llevan la regla; las listas, sus prioridades', () => {
     expect(readFileSync('src/modules/conta/documentos/RevisarFacturaPage.tsx', 'utf8')).toContain('usuario={userId} reglaAnchos />')
     expect(readFileSync('src/modules/conta/documentos/RecibidaAMano.tsx', 'utf8')).toContain('usuario={userId} reglaAnchos />')

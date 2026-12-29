@@ -51,7 +51,7 @@
 .cxb-ambar { color: var(--cx-ambar); }
 
 /* El importe de un movimiento: cifras tabulares (el patrón: .s-cifra), a la derecha. */
-.cxb-importe, .cxb-der { font-family: var(--s-letra-cifras); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; text-align: right; white-space: nowrap; }
+.cxb-importe { font-family: var(--s-letra-cifras); font-variant-numeric: tabular-nums; font-size: 14px; font-weight: 600; text-align: right; white-space: nowrap; }
 .cxb-entra { color: var(--cx-verde-oscuro); }
 .cxb-punto { width: 10px; height: 10px; border-radius: 50%; background: var(--cx-borde-campo); display: inline-block; }
 .cxb-punto-verde { background: var(--cx-ia); }
@@ -78,8 +78,6 @@
 .cxb-revisa, .cxb-conexion { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .cxb-tarjeta-nueva { display: grid; grid-template-columns: 140px minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; }
 .cxb-check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
-.cxb-cuentas { max-height: 260px; }
-.cxb-cuentas a.cxb-elegida { background: var(--cx-azul-suave); color: var(--cx-azul); font-weight: 600; }
 .cxb-igual { color: var(--cx-verde-oscuro); font-weight: 700; }
 .cxb-cierre { display: flex; flex-direction: column; gap: 10px; }
 .cxb-cierre .cx-cifra { white-space: nowrap; }

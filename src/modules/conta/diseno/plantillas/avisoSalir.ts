@@ -1,17 +1,19 @@
 // src/modules/conta/diseno/plantillas/avisoSalir.ts
 //
 // Salir con cambios sin guardar AVISA (encargo «Ficha de la recibida
-// completa», punto 2). Tres puertas, porque son tres salidas distintas:
+// completa», punto 2). Cuatro puertas, porque son cuatro salidas distintas:
 //
 //   1. Cerrar o recargar la pestaña: el aviso del navegador (beforeunload).
 //      El texto lo pone el navegador; no se puede cambiar.
-//   2. Un enlace de la app (el menú, las migas, la cinta…): se intercepta el
+//   2. «Atrás» y «Adelante» del navegador: se deshace el paso, se pregunta y, si
+//      se sale, se vuelve a dar.
+//   3. Un enlace de la app (el menú, las migas, la cinta…): se intercepta el
 //      clic en fase de CAPTURA, antes de que react-router lo procese, y sale
 //      «¿Salir sin guardar?». NO se usa useBlocker: la app monta
 //      <BrowserRouter> y no un data router, y ahí useBlocker LANZA (el mismo
 //      cuidado que kitchen/pages/PriceGridPage.tsx). Lo que navega con un
-//      botón y navigate() en vez de un enlace no pasa por aquí: para eso, la 3.
-//   3. Lo que la ficha hace por su cuenta (‹ › a otra factura, Esc, «Volver»):
+//      botón y navigate() en vez de un enlace no pasa por aquí: para eso, la 4.
+//   4. Lo que la ficha hace por su cuenta (‹ › a otra factura, Esc, «Volver»):
 //      la ficha llama a `pedirSalir(accion)`. Sin cambios, la acción va
 //      directa; con cambios, sale el aviso y la acción espera a que se elija.
 //
@@ -19,21 +21,15 @@
 // llegar a los manejadores de la ficha. Devuelve también `aviso`, el diálogo
 // ya montado, que la ficha pinta donde quiera. <AvisoSalir> (en
 // CambiosSinGuardar.tsx) es el mismo hook envuelto en un componente, para la
-// ficha que solo quiere las puertas 1 y 2 (o que prefiere un ref).
+// ficha que solo quiere las puertas 1, 2 y 3 (o que prefiere un ref).
 //
-// K03 · Dentro del marco del núcleo, ir a otra pestaña NO es salir: la
-// pantalla se queda viva con lo escrito. Así que ahí la puerta 2 solo
-// pregunta por un enlace de la pestaña que se ve y que se abriría en ESTA
-// misma pestaña (la pantalla se iría); y lo que hay sin guardar se apunta en
-// la pestaña (pestana.ts), para que su aspa pregunte antes de cerrar y la
-// pestaña lo enseñe sin abrirla. La 1 (recargar) protege a todas, se vean o
-// no. Fuera del núcleo, como siempre.
+// Y lo que el menú hace con un botón (irse.ts), con la misma pregunta.
 
 import { createElement, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { preguntarAlMoverse } from './atras'
 import { DialogoSalir } from './DialogoSalir'
 import { preguntarAlIrse } from './irse'
-import { usePestana } from './pestana'
 import type { CambioCampo, ResultadoGuardar } from './cambios'
 
 export interface OpcionesAvisoSalir {
@@ -74,23 +70,6 @@ export function useAvisoSalir({ hay, cambios, donde, onGuardar, onDescartar }: O
   const [fallo, setFallo] = useState<string | null>(null)
   const hayRef = useRef(hay)
   useEffect(() => { hayRef.current = hay }, [hay])
-  const pestana = usePestana()
-  const activa = pestana ? pestana.activa : true
-  const esDeEstaPestana = pestana?.esDeEstaPestana
-  // K03 · Lo que hay sin guardar, en la pestaña (las funciones del último render, nunca viejas).
-  const ultimo = useRef({ cambios, donde, onGuardar, onDescartar })
-  useEffect(() => { ultimo.current = { cambios, donde, onGuardar, onDescartar } })
-  const ponerCambios = pestana?.ponerCambios
-  const claveCambios = hay ? `${donde ?? ''}|${cambios.length}` : ''
-  useEffect(() => {
-    if (!ponerCambios) return
-    if (!claveCambios) { ponerCambios(null); return }
-    ponerCambios({
-      cambios: ultimo.current.cambios, donde: ultimo.current.donde,
-      onGuardar: () => ultimo.current.onGuardar(), onDescartar: () => ultimo.current.onDescartar?.(),
-    })
-    return () => ponerCambios(null)
-  }, [ponerCambios, claveCambios])
 
   useEffect(() => {
     if (!hay) return
@@ -98,8 +77,6 @@ export function useAvisoSalir({ hay, cambios, donde, onGuardar, onDescartar }: O
     const alClic = (ev: MouseEvent) => {
       const destino = destinoDelClic(ev)
       if (!destino) return
-      // K03 · En el núcleo: solo la pestaña que se ve, y solo si el destino la sustituye.
-      if (!activa || (esDeEstaPestana && !esDeEstaPestana(destino))) return
       ev.preventDefault(); ev.stopPropagation()
       setFallo(null)
       setPendiente({ accion: () => navigate(destino) })
@@ -110,14 +87,20 @@ export function useAvisoSalir({ hay, cambios, donde, onGuardar, onDescartar }: O
       window.removeEventListener('beforeunload', antesDeIrse)
       document.removeEventListener('click', alClic, true)
     }
-  }, [hay, navigate, activa, esDeEstaPestana])
+  }, [hay, navigate])
 
-  // Fuera del núcleo (el menú nuevo): lo que el marco hace con un botón pasa por la misma pregunta (irse.ts).
-  const enPestana = pestana !== null
+  // «Atrás» y «Adelante» del navegador (atras.ts). Se apunta otra vez si la ficha cambia de dirección.
+  const lugar = useLocation()
   useEffect(() => {
-    if (!hay || enPestana) return
+    if (!hay) return
+    return preguntarAlMoverse((accion) => { setFallo(null); setPendiente({ accion }) })
+  }, [hay, lugar])
+
+  // Lo que el menú hace con un botón pasa por la misma pregunta (irse.ts).
+  useEffect(() => {
+    if (!hay) return
     return preguntarAlIrse((accion) => { setFallo(null); setPendiente({ accion }) })
-  }, [hay, enPestana])
+  }, [hay])
 
   const pedirSalir = useCallback((accion: () => void) => {
     if (!hayRef.current) { accion(); return }

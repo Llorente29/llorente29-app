@@ -153,10 +153,6 @@
 .kp-otros-cuerpo > .kp-ancha { grid-column: 1 / -1; }
 
 /* ── 7 · La visualización del asiento ───────────────────────────────────────────────────────────── */
-.kp-visual { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
-.kp-visual > .kp-bloque-titulo { grid-column: 1 / -1; }
-.kp-visual-col { margin: 0; padding: 0; list-style: none; }
-.kp-visual-col li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kp-visual-cuenta { color: var(--kp-gris-tinta); }
 
 /* ── 8 · El documento a la derecha y 11 · el separador ──────────────────────────────────────────── */
@@ -172,16 +168,9 @@
   border: 1px solid var(--kp-titulo-borde); border-radius: 3px; background: var(--kp-blanco); color: var(--kp-rotulo);
   font-size: 13px; line-height: 1; cursor: pointer; z-index: 2;
 }
-.kp-documento { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--kp-blanco); }
-.kp-documento[data-encima='si'] { outline: 2px dashed var(--kp-rotulo); outline-offset: -4px; }
 .kp-documento-barra { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-height: 26px; padding: 2px 12px; border-bottom: 1px solid #dfe4ea; color: var(--kp-rotulo); font-size: 13px; white-space: nowrap; }
 .kp-documento-barra > button { border: 0; background: none; color: var(--kp-rotulo); cursor: pointer; padding: 0 3px; height: 22px; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 .kp-documento-barra > button:disabled { color: #9aa6b2; cursor: default; }
-.kp-documento-accion { margin-left: 8px; }
-.kp-documento-cuerpo { flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; }
-.kp-documento-vacio { color: var(--kp-tinta); }
-.kp-hoja { margin: 0 auto; }
-.kp-hoja img { width: 100%; display: block; }
 
 /* ── 12 · Las líneas que se repiten ─────────────────────────────────────────────────────────────── */
 .kp-lineas { flex: 1; min-height: 0; display: flex; flex-direction: column; }

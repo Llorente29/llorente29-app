@@ -23,6 +23,7 @@ import { corsHeaders } from '../_shared/cors.ts'
 import { MARCAS } from '../_shared/marcas.ts'
 import { cuentaPuedeSalir, EN_LA_DEMO } from '../_shared/puerta.ts'
 import { acceso as accesoGmail, abrirMensaje, FalloCorreo, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
+import { cabeEnLaPasada, fetchDeAdjunto } from '../_shared/drive/adjunto.ts'
 import { carpetaDelEnlace } from '../_shared/drive/lector.ts'
 import {
   acceso as accesoDrive, asegurarRuta, cambiarCodigo, crearCarpeta, FalloEscritura, nombreDe, paginaDeGoogle, quienEs, subcarpetas, subirFichero,
@@ -51,7 +52,6 @@ const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16)
 const sha256 = async (b: Uint8Array) => hex(await crypto.subtle.digest('SHA-256', b))
 const aleatorio = () => [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join('')
 const sha256Texto = async (s: string) => sha256(new TextEncoder().encode(s))
-const deBase64url = (b: string) => Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '')), (c) => c.charCodeAt(0))
 
 /** Solo una dirección de Sumied y una ruta de /conta/…: la vuelta nunca lleva a otro sitio. */
 function vueltaValida(origen: unknown, ruta: unknown): string | null {
@@ -244,6 +244,7 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
     const { data: pend } = await db.rpc('_conta_drive_correos_pendientes', { p_cuenta: cuenta, p_limite: CORREOS_POR_PASADA })
     const correos = (pend ?? []) as { mensaje_id: string; buzon_id: string; gmail_id: string; momento_at: string; party_id: string | null }[]
     const gmailPorBuzon = new Map<string, string>()
+    let bajados = 0 // bytes bajados de Gmail en esta pasada (GDR1e: la memoria de la función es poca)
     let seguidos = 0 // fallos seguidos que NO son del permiso: 3 seguidos = lo más probable es Google o Gmail caídos, no un correo
     for (const m of correos) {
       if (Date.now() > hastaMs - 25_000) break
@@ -281,15 +282,14 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
         for (const a of validos) {
           const n = yaHechos.get(a.nombre) ?? 0
           if (n > 0) { yaHechos.set(a.nombre, n - 1); continue }
-          if (Date.now() > hastaMs - 15_000) { aMedias = true; break }
-          const g = await gmail<{ data?: string; size?: number }>(fetch, tg, `/messages/${m.gmail_id}/attachments/${encodeURIComponent(a.id)}`)
-          if (!g.data) { r.saltados++; continue }
-          const bytes = deBase64url(g.data)
-          if (bytes.length < 1 || bytes.length > MAX_BYTES) { r.saltados++; continue }
+          if (Date.now() > hastaMs - 15_000 || !cabeEnLaPasada(bajados, a.tamano)) { aMedias = true; break }
+          const { bytes } = await gmail<{ bytes: Uint8Array | null }>(fetchDeAdjunto(fetch), tg, `/messages/${m.gmail_id}/attachments/${encodeURIComponent(a.id)}`)
+          if (!bytes || bytes.length > MAX_BYTES) { r.saltados++; continue }
+          bajados += bytes.length
           const res = await copiar(db, token, cuenta, carpeta, c, { nombre: a.nombre, tipo: a.tipo, bytes, momento: m.momento_at, canal: 'correo', mensaje: m.mensaje_id, colaId: null }, rutas)
           if (res === 'guardado') { r.copiados++; hechos++ } else r.repetidos++
         }
-        if (aMedias) { await db.rpc('_conta_drive_mensaje_devolver_intento', { p_mensaje: m.mensaje_id }); break } // sin tiempo: el correo se queda sin marcar y sigue en la pasada siguiente (lo ya copiado no se repite)
+        if (aMedias) { await db.rpc('_conta_drive_mensaje_devolver_intento', { p_mensaje: m.mensaje_id }); break } // sin tiempo o sin sitio: el correo se queda sin marcar y sigue en la pasada siguiente (lo ya copiado no se repite)
         await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'hecho', p_guardados: hechos })
         r.correos++
         seguidos = 0

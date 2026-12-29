@@ -1,8 +1,4 @@
-# SOC4 · Las facturas de la 717, la 1407 y la 1476 que el alta dejó fuera, y que en las siguientes entren solas. Rama claude/project-thread-d5szpu. Antes de fusionar.
-#   1530  AÑADE cinco emitidas de la 1476 (sin ninguna cifra en su número), atadas a su asiento.
-#   1540  CAMBIA _conta_traer_seguir y _conta_traer_lo_nuevo: durante el alta de una sociedad, la compra que ERP10 tiene dos veces entra las dos. No toca filas.
-#   1550  AÑADE siete compras de las tres, las que ERP10 tiene dos veces, atadas a su asiento. Ni un asiento, ni un saldo, ni una casilla. Nada en el camino del pedido.
+# ALT9 · Los autónomos en módulos y en directa normal, en el alta en bloque. Rama claude/project-thread-d5szpu. Antes de fusionar.
+#   2345  CAMBIA dos funciones (el alta en bloque y guardar la lectura del semáforo) y una regla de conta_alta_bloque_item. No escribe filas. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261226T1530_d5szpu_soc4_emitidas_sin_numero_1476.sql
-supabase/migrations/20261226T1540_d5szpu_soc4_dos_veces_en_erp10.sql
-supabase/migrations/20261226T1550_d5szpu_soc4_siete_compras_dos_veces.sql
+supabase/migrations/20261228T2345_d5szpu_alt9_modulos_en_bloque.sql

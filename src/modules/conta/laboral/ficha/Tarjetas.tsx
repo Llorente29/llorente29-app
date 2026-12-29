@@ -5,8 +5,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { Trash2 } from 'lucide-react'
-import { Boton, Campo as Casilla, Fecha, Selector, Texto } from '@/modules/conta/diseno'
-import { Caja } from '../piezas/Piezas'
+import { Boton, Campo as Casilla, Fecha, Selector, Tarjeta, Texto } from '@/modules/conta/diseno'
 import { horarioDe, type Dia } from '../alta/altaForm'
 import { DIAS, cambiosDe, casillaDe, filaDe, semanaDe, textoDe, valorDe, type Campo, type Datos, type Fila, type Horario, type Listas } from './campos'
 
@@ -28,45 +27,49 @@ function Editable({ titulo, prueba, guardar, puede, vista, edicion, cambios, alA
     else setFallo(porque)
   }
   return (
-    <Caja prueba={prueba} etiqueta={titulo} className="ficha-caja">
-      <div className="ficha-caja-cabeza">
-        <h2>{titulo}</h2>
-        {puede && !abierta && <Boton onClick={() => { alAbrir(); setFallo(''); setAbierta(true) }} data-prueba={`${prueba}-cambiar`}>Cambiar</Boton>}
-      </div>
-      {!abierta ? vista : (
-        <form className="ficha-form" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
-          {edicion}
-          {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
-          <div className="ficha-botones">
-            <Boton variante="principal" type="submit" disabled={ocupado} data-prueba={`${prueba}-guardar`}>{ocupado ? 'Guardando…' : 'Guardar'}</Boton>
-            <Boton variante="fantasma" onClick={() => setAbierta(false)}>Cancelar</Boton>
-          </div>
-        </form>
-      )}
-    </Caja>
+    <div data-prueba={prueba}>
+      <Tarjeta titulo={titulo} accion={puede && !abierta ? <Boton onClick={() => { alAbrir(); setFallo(''); setAbierta(true) }} data-prueba={`${prueba}-cambiar`}>Cambiar</Boton> : undefined}>
+        {!abierta ? vista : (
+          <form className="ficha-form" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
+            {edicion}
+            {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
+            <div className="ficha-botones">
+              <Boton variante="principal" type="submit" disabled={ocupado} data-prueba={`${prueba}-guardar`}>{ocupado ? 'Guardando…' : 'Guardar'}</Boton>
+              <Boton variante="fantasma" onClick={() => setAbierta(false)}>Cancelar</Boton>
+            </div>
+          </form>
+        )}
+      </Tarjeta>
+    </div>
   )
 }
 
-export function TarjetaDatos({ titulo, prueba, campos, datos, listas, puede, guardar, children }: {
+export function TarjetaDatos({ titulo, prueba, campos, fijos, datos, listas, puede, guardar, children }: {
   titulo: string; prueba: string; campos: Campo[]; datos: Datos; listas: Listas; puede: boolean; guardar: Guardar; children?: ReactNode
+  /** Los que se enseñan pero no se cambian, y por qué. */
+  fijos?: { es: (c: Campo) => boolean; porque: string }
 }) {
   const [casillas, setCasillas] = useState<Record<string, string>>({})
   const clave = (c: Campo) => `${c.sec}.${c.col}`
+  const seCambian = campos.filter((c) => !fijos?.es(c))
+  const ver = (cuales: Campo[]) => (
+    <dl className="ficha-datos">
+      {cuales.map((c) => {
+        const t = textoDe(c, filaDe(datos, c.sec)[c.col], listas)
+        return <div key={clave(c)} data-prueba={c.prueba}><dt>{c.etiqueta}</dt><dd>{t || <span className="ficha-vacio">{c.falta ?? 'Sin poner'}</span>}</dd></div>
+      })}
+    </dl>
+  )
   const poner = (c: Campo, v: string) => setCasillas((x) => ({ ...x, [clave(c)]: v }))
   return (
     <Editable titulo={titulo} prueba={prueba} guardar={guardar} puede={puede} alAbrir={() => setCasillas({})}
-      cambios={() => cambiosDe(campos, datos, casillas)}
+      cambios={() => cambiosDe(seCambian, datos, casillas)}
       vista={<>
-        <dl className="ficha-datos">
-          {campos.map((c) => {
-            const t = textoDe(c, filaDe(datos, c.sec)[c.col], listas)
-            return <div key={clave(c)} data-prueba={c.prueba}><dt>{c.etiqueta}</dt><dd>{t || <span className="ficha-vacio">{c.falta ?? 'Sin poner'}</span>}</dd></div>
-          })}
-        </dl>
+        {ver(campos)}
         {children}
       </>}
-      edicion={<div className="ficha-casillas">
-        {campos.map((c) => {
+      edicion={<><div className="ficha-casillas">
+        {seCambian.map((c) => {
           const v = casillas[clave(c)] ?? casillaDe(c, filaDe(datos, c.sec)[c.col])
           const opciones = c.clase === 'sino' ? [{ valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }] : c.opciones?.(listas)
           return (
@@ -80,7 +83,9 @@ export function TarjetaDatos({ titulo, prueba, campos, datos, listas, puede, gua
             </Casilla>
           )
         })}
-      </div>}
+      </div>
+      {fijos && <><p className="s-apoyo">{fijos.porque}</p>{ver(campos.filter(fijos.es))}</>}
+      </>}
     />
   )
 }

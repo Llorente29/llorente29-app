@@ -1,0 +1,16 @@
+{
+ "_que": "EMC12 · la pasada de EMC10, sin sesión · medido en SOLO LECTURA en producción el 28/12/2026 a las 23:23Z, ANTES de la tanda: conta_del_despacho_apuntar_todas es la de EMC10 (md5 7afc166d). La cambia con su respaldo; al aplicarse no escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
+ "medido": "2026-12-28T23:23Z",
+ "tanda": {
+  "supabase/migrations/20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql": "e01569dc2ca999678bdca1a2ba6a9e6b"
+ },
+ "contexto": {
+  "tablas": ["public.company", "public.conta_emitida_a_cliente", "public.conta_erp10_salida_empresa", "public.customer_invoice", "public.supplier_invoice", "public.supplier_invoice_auto"],
+  "funciones": ["public._conta_303_estimacion(uuid)", "public._conta_del_despacho_apuntar(uuid)", "public._respaldar_funcion(text,text)", "public.conta_del_despacho_apuntar_todas(integer)"],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": ["public.conta_del_despacho_apuntar_todas(integer)"] },
+  "usos": {},
+  "registro": []
+ }
+}

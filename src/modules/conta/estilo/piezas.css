@@ -172,14 +172,7 @@
 .cxm.cxm-es-movil .cxf-teclas { display: none; }
 
 /* ── La página de muestra (ajustes/muestra-piezas, solo fuera de producción) ── */
-.cxm .cxm-muestra { display: flex; flex-direction: column; gap: 18px; font-family: var(--cxm-letra); color: var(--cxm-texto); }
 .cxm .cxm-muestra-titulo { margin: 0; font-size: 18px; font-weight: 600; }
-.cxm .cxm-muestra-cabeza p { margin: 4px 0 0; font-size: 13px; }
-.cxm .cxm-muestra-bloque { display: flex; flex-direction: column; gap: 8px; }
-.cxm .cxm-muestra-sub { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--cxm-apoyo); }
-.cxm .cxm-muestra-detalle { margin: 0; padding: 8px 12px 8px 42px; font-size: 13px; color: var(--cxm-apoyo); }
-.cxm .cxm-muestra-tarjeta { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; font-size: 14px; }
-.cxm .cxm-muestra-tarjeta .cxm-apoyo { grid-column: 1 / -1; font-size: 12px; }
 .cxm .cxf-asiento { margin-top: 2px; }
 .cxm .cxf-asiento thead th { position: static; }
 
