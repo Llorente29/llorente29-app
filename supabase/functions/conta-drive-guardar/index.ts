@@ -22,14 +22,15 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 import { MARCAS } from '../_shared/marcas.ts'
 import { cuentaPuedeSalir, EN_LA_DEMO } from '../_shared/puerta.ts'
-import { acceso as accesoGmail, abrirMensaje, FalloCorreo, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
+import { acceso as accesoGmail, abrirMensaje, direcciones, FalloCorreo, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
+import { consultaGmail, empresaPorContenido, reglaDe } from '../_shared/drive/proveedores.ts'
 import { cabeEnLaPasada, fetchDeAdjunto } from '../_shared/drive/adjunto.ts'
 import { carpetaDelEnlace } from '../_shared/drive/lector.ts'
 import {
   acceso as accesoDrive, asegurarRuta, cambiarCodigo, crearCarpeta, FalloEscritura, nombreDe, paginaDeGoogle, quienEs, subcarpetas, subirFichero,
   hayNombre, yaHayContenido, type Credenciales,
 } from '../_shared/drive/escritor.ts'
-import { buscarCarpetaDelCliente, conSufijo, destino, MAX_BYTES, nombreCarpetaNueva, porQueNoSeGuarda } from '../_shared/drive/guardar.ts'
+import { buscarCarpetaDelCliente, conSufijo, destino, diaMadrid, MAX_BYTES, nombreCarpetaNueva, nombreFichero, porQueNoSeGuarda } from '../_shared/drive/guardar.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -155,7 +156,7 @@ async function tokenDrive(db: SupabaseClient, cuenta: string): Promise<string> {
 
 interface Cliente { party_id: string; nombre: string; nif: string | null; folder_id: string | null; activa: boolean }
 interface Fichero { nombre: string; tipo: string; bytes: Uint8Array; momento: string; canal: 'correo' | 'whatsapp'; mensaje: string | null; colaId: string | null }
-interface Resumen { copiados: number; repetidos: number; saltados: number; carpetasCreadas: number; correos: number; fallos: number }
+interface Resumen { copiados: number; repetidos: number; saltados: number; carpetasCreadas: number; correos: number; fallos: number; proveedores?: number }
 
 /** La carpeta del cliente: la apuntada; si no, una de CLIENTES por NIF o nombre; solo si no hay ninguna, se crea. */
 async function carpetaDe(db: SupabaseClient, token: string, cuenta: string, madre: string, c: Cliente, hijas: { cache?: { id: string; name: string }[] }, r: Resumen): Promise<string> {
@@ -202,6 +203,92 @@ async function copiar(db: SupabaseClient, token: string, cuenta: string, carpeta
   }
   await apuntar({ drive_id: sub.id, md5: sub.md5, ruta_drive: `${d.carpetas.join('/')}/${nombreFinal}` })
   return 'guardado'
+}
+
+const CORREOS_PROVEEDOR_POR_PASADA = 8
+
+/**
+ * GDP1 · Pasada 3: las facturas de proveedores. Por cada buzón compartido conectado, busca en Gmail los correos con adjunto de los
+ * remitentes que el despacho apuntó (conta_drive_remitente) y copia los PDF, fotos y XML a la carpeta de gastos de la empresa de la regla,
+ * sin pasar por el CRM (no crea conversaciones ni prospectos; los automáticos, como GoCardless, valen). La carpeta la lee conta-drive-gastos,
+ * que es quien comprueba que la factura no esté ya en Sumied ni en Cegid. Aquí, además: el mismo contenido no se sube dos veces a la carpeta.
+ */
+async function proveedores(db: SupabaseClient, token: string, cuenta: string, hastaMs: number, r: Resumen): Promise<void> {
+  const { data: rs } = await db.rpc('_conta_drive_remitentes_activos', { p_cuenta: cuenta })
+  const reglas = (rs ?? []) as { id: string; company_id: string; patron: string; desde: string; nif: string | null; nombres: (string | null)[]; folder_id: string | null }[]
+  if (!reglas.length) return
+  const { data: bz } = await db.rpc('_conta_drive_proveedor_buzones', { p_cuenta: cuenta })
+  const empresas = [...new Set(reglas.map((x) => x.company_id))]
+  const carpetaDe = (e: string) => reglas.find((x) => x.company_id === e && x.folder_id)?.folder_id ?? null
+  const desdeMin = reglas.map((x) => x.desde).sort()[0]
+  let bajados = 0
+  let hechos = 0
+  const apuntar = (buzon: string, id: string, resultado: string, extra: Record<string, unknown> = {}) =>
+    db.rpc('_conta_drive_proveedor_hecho', { p_cuenta: cuenta, p_buzon: buzon, p_gmail: id, p_resultado: resultado, ...extra })
+  for (const buzon of (bz ?? []) as string[]) {
+    if (Date.now() > hastaMs - 25_000) return
+    const { data: ren } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: buzon })
+    if (typeof ren !== 'string' || !ren || !CRED) continue // el buzón sin permiso ya lo avisa el CRM
+    const tg = await accesoGmail(fetch, CRED, ren)
+    const lista = await gmail<{ messages?: { id: string }[] }>(fetch, tg, `/messages?${new URLSearchParams({ q: consultaGmail(reglas.map((x) => x.patron), desdeMin), maxResults: '100' })}`)
+    const ids = (lista.messages ?? []).map((x) => x.id)
+    if (!ids.length) continue
+    const { data: vistos } = await db.rpc('_conta_drive_proveedor_vistos', { p_buzon: buzon, p_ids: ids })
+    const hechosYa = new Set((vistos ?? []) as string[])
+    const nuevos = ids.filter((id) => !hechosYa.has(id)).reverse() // los más antiguos primero
+    const { data: fz } = await db.rpc('_conta_drive_proveedor_forzadas', { p_buzon: buzon, p_ids: nuevos })
+    const forzadas = (fz ?? {}) as Record<string, string>
+    for (const id of nuevos) {
+      if (hechos >= CORREOS_PROVEEDOR_POR_PASADA || Date.now() > hastaMs - 25_000) return
+      try {
+        const completo = await gmail<MensajeGmail>(fetch, tg, `/messages/${id}?format=full`)
+        if ((completo.labelIds ?? []).some((l) => ['SENT', 'DRAFT', 'SPAM', 'TRASH'].includes(l))) { await apuntar(buzon, id, 'sin_adjuntos'); continue }
+        const cab = (n: string) => completo.payload?.headers?.find((x) => x.name.toLowerCase() === n)?.value ?? null
+        const de = direcciones(cab('from'))[0] ?? null
+        const ms = Number(completo.internalDate)
+        const momento = Number.isFinite(ms) && ms > 0 ? new Date(ms).toISOString() : new Date().toISOString()
+        // Las empresas cuya regla encaja con quien envía y con la fecha. Gmail busca por trozos: si ninguna, no es de aquí.
+        const candidatas = empresas.filter((e) => {
+          const rg = reglaDe(reglas.filter((x) => x.company_id === e), de)
+          return rg != null && diaMadrid(momento) >= rg.desde
+        })
+        if (!candidatas.length && !forzadas[id]) continue
+        const abierto = abrirMensaje(completo)
+        const validos = abierto.adjuntos.filter((a) => { const m = porQueNoSeGuarda(a); if (m) r.saltados++; return !m })
+        if (!validos.length) { await apuntar(buzon, id, 'sin_adjuntos'); r.proveedores = (r.proveedores ?? 0) + 1; continue }
+        // ¿De qué empresa es? Una sola candidata, la que una persona eligió, o lo que dice el correo (NIF o nombre). Si no está claro, NO se guarda.
+        const asunto = cab('subject') ?? ''
+        const texto = [asunto, abierto.texto ?? '', (abierto.html ?? '').replace(/<[^>]+>/g, ' '), validos.map((a) => a.nombre).join(' ')].join(' \n ')
+        const empresa = forzadas[id] ?? empresaPorContenido(reglas.filter((x, i, a) => candidatas.includes(x.company_id) && a.findIndex((y) => y.company_id === x.company_id) === i), texto)
+        if (!empresa) { await apuntar(buzon, id, 'a_revisar', { p_asunto: asunto, p_de: de, p_candidatas: candidatas }); continue }
+        const carpeta = carpetaDe(empresa)
+        if (!carpeta) continue // sin carpeta de gastos activa no hay dónde dejarlo; se vuelve a mirar cuando la haya
+        // El intento se apunta antes de bajar nada (como GDR1c): un correo que mata la pasada no la bloquea para siempre.
+        await apuntar(buzon, id, 'error', { p_asunto: asunto, p_de: de })
+        let guardados = 0, repetidos = 0, aMedias = false
+        for (const a of validos) {
+          if (!cabeEnLaPasada(bajados, a.tamano)) { aMedias = true; break }
+          const { bytes } = await gmail<{ bytes: Uint8Array | null }>(fetchDeAdjunto(fetch), tg, `/messages/${id}/attachments/${encodeURIComponent(a.id)}`)
+          if (!bytes || bytes.length > MAX_BYTES) { r.saltados++; continue }
+          bajados += bytes.length
+          const hash = await sha256(bytes)
+          if (await yaHayContenido(fetch, token, carpeta, hash)) { repetidos++; r.repetidos++; continue }
+          const dia = diaMadrid(momento)
+          let nombre = `${dia} proveedor - ${nombreFichero(a.nombre)}`
+          for (let n = 2; n < 30 && await hayNombre(fetch, token, carpeta, nombre); n++) nombre = conSufijo(`${dia} proveedor - ${nombreFichero(a.nombre)}`, n)
+          await subirFichero(fetch, token, carpeta, nombre, bytes, a.tipo, hash)
+          guardados++; r.copiados++
+        }
+        if (aMedias) continue // sin sitio en esta pasada: queda con su intento y se acaba en la siguiente (lo ya copiado no se repite por su contenido)
+        await apuntar(buzon, id, 'hecho', { p_guardados: guardados, p_repetidos: repetidos })
+        hechos++; r.proveedores = (r.proveedores ?? 0) + 1
+      } catch (e) {
+        if (e instanceof FalloEscritura && e.tipo !== 'otro') throw e
+        r.fallos++
+        console.error(`conta-drive-guardar · proveedor ${id} · ${(e as Error).message}`)
+      }
+    }
+  }
 }
 
 async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
@@ -321,13 +408,15 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
         console.error(`conta-drive-guardar · ${m.mensaje_id} · ${(e as Error).message}`) // el intento ya está apuntado (arriba)
       }
     }
+    // 3 · Facturas de proveedores apuntadas por el despacho (GDP1).
+    await proveedores(db, token, cuenta, hastaMs, r)
   } catch (e) {
     fallo = demo ? null : (e as Error).message
     if (e instanceof FalloEscritura && e.tipo === 'permiso') await db.rpc('_conta_drive_quitar', { p_cuenta: cuenta, p_estado: 'reconectar', p_motivo: fallo })
     if (!demo) console.error(`conta-drive-guardar · ${cuenta} · ${fallo}`)
   }
   const texto = demo ? EN_LA_DEMO : fallo ? `No se ha podido guardar: ${fallo}`
-    : `${r.correos} ${r.correos === 1 ? 'correo mirado' : 'correos mirados'}: ${r.copiados} ${r.copiados === 1 ? 'fichero copiado' : 'ficheros copiados'}, ${r.repetidos} repetidos, ${r.saltados} sin copiar (firmas, nóminas…)${r.carpetasCreadas ? `, ${r.carpetasCreadas} ${r.carpetasCreadas === 1 ? 'carpeta de cliente creada' : 'carpetas de cliente creadas'}` : ''}${r.fallos ? `, ${r.fallos} con fallo (se reintenta)` : ''}.`
+    : `${r.correos} ${r.correos === 1 ? 'correo mirado' : 'correos mirados'}: ${r.copiados} ${r.copiados === 1 ? 'fichero copiado' : 'ficheros copiados'}, ${r.repetidos} repetidos, ${r.saltados} sin copiar (firmas, nóminas…)${r.carpetasCreadas ? `, ${r.carpetasCreadas} ${r.carpetasCreadas === 1 ? 'carpeta de cliente creada' : 'carpetas de cliente creadas'}` : ''}${r.proveedores ? `, ${r.proveedores} ${r.proveedores === 1 ? 'correo de proveedor' : 'correos de proveedores'}` : ''}${r.fallos ? `, ${r.fallos} con fallo (se reintenta)` : ''}.`
   await db.rpc('_conta_drive_guardar_acabar', { p_cuenta: cuenta, p_texto: texto, p_fallo: fallo })
   return { ok: !fallo, texto, resumen: r }
 }
