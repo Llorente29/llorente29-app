@@ -1,20 +1,26 @@
 {
- "_que": "QBO · dos simplificadas del 25/11 y un abono en borrador · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T22:45Z",
+ "_que": "QBO · comisiones de GoCardless de septiembre a noviembre · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T22:52Z",
  "tanda": {
-  "supabase/migrations/20261230T0005_fhf4xd_qbo_simplificadas.sql": "0a3a487911e0c6734c69e826a51b9747"
+  "supabase/migrations/20261230T0010_fhf4xd_qbo_gocardless.sql": "800d9703504e5b0060998f8eb8981aa1"
  },
  "contexto": {
   "tablas": [
-   "public.conta_gc_cobro_factura",
-   "public.customer_invoice",
-   "public.customer_invoice_payment"
+   "public.conta_justificante_revision",
+   "public.document_activity",
+   "public.supplier_invoice",
+   "public.supplier_invoice_change",
+   "public.supplier_invoice_payment",
+   "public.supplier_invoice_tax"
   ],
   "funciones": [],
   "filas": {
-   "public.conta_gc_cobro_factura": 796,
-   "public.customer_invoice": 26751,
-   "public.customer_invoice_payment": 1932
+   "public.conta_justificante_revision": 1928,
+   "public.document_activity": 6413,
+   "public.supplier_invoice": 89956,
+   "public.supplier_invoice_change": 617,
+   "public.supplier_invoice_payment": 633,
+   "public.supplier_invoice_tax": 102840
   },
   "otras": {},
   "camino": {
