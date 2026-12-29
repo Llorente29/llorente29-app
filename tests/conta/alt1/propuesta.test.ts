@@ -118,6 +118,7 @@ describe('ALT1 · propuesta', () => {
     expect(iaeDe(1, '999.1', cat)).toMatchObject({ code: '1_999', porque: null, aviso: expect.stringMatching(/999\.1 .*no existe.*el 999/) })
     expect(iaeDe(1, '511.2', cat).code).toBe('2_511')
     expect(iaeDe(1, '722A', cat)).toEqual({ code: '1_722', porque: null })
+    expect(iaeDe(1, '9991', cat).code).toBeNull()
     expect(iaeDe(1, '888.1', cat)).toMatchObject({ code: null, porque: expect.stringMatching(/888\.1 no está/) })
     const r = proponerAlta(entrada({ actividades: [act(1, '999.1', 1, 20180101)], catalogoIae: cat }))
     expect(r).toMatchObject({ ok: true, actividades: [{ iae_code: '1_999', erp10_epigrafe: '999.1' }] })

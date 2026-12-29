@@ -123,7 +123,8 @@ export function iaeDe(tipo: number, epigrafe: string, catalogo: ReadonlySet<stri
   if (catalogo.has(directo)) return { code: directo, porque: null }
   const iguales = [...catalogo].filter((c) => c.replace(/^[123]_/, '') === cifras)
   if (iguales.length === 1) return { code: iguales[0], porque: null }
-  if (iguales.length === 0 && /^\d{4,}$/.test(cifras)) {
+  // Solo con el punto («999.1»): sin él, «2131» puede ser la sección 2 y el 131, y el grupo saldría equivocado.
+  if (iguales.length === 0 && /^\d{3}[.,]\d+$/.test(epigrafe.trim())) {
     const grupo = iaeDe(tipo, cifras.slice(0, 3), catalogo)
     if (grupo.code) return { ...grupo, aviso: `el epígrafe ${epigrafe} de ERP10 no existe en el I.A.E.: entra con el ${cifras.slice(0, 3)}, su grupo. Revísalo en la ficha` }
   }
