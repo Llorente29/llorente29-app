@@ -46,6 +46,8 @@ export interface Contexto {
 export const LIMITE_MS = 135_000
 /** Una página de facturas de una sociedad grande tarda 14 s de media, y se ha visto una de 59 (medido el 23/12). */
 const TOPE_PAGINA_MS = 55_000, MS_PAGINA = 78_000
+/** Pasado ese tope solo se pide otra página si cabe el triple de lo que ha tardado la más lenta de esta pasada, y nunca menos de esto. */
+const MARGEN_PAGINA_MS = 25_000
 /** Las llamadas a la base que pueden llegar a su tope de 55 s, y las cortas (seguir una carga o meter 40 asientos son unos 4 s). */
 const LARGA_MS = 58_000, CORTA_MS = 25_000
 const ESPERA_MS = 5_000, EN_COLA_MS = 45 * 60_000
@@ -146,9 +148,15 @@ export async function pasadaAlta(ctx: Contexto, it: TurnoSociedad): Promise<Resu
       await rpc('empezar', { p_resumen: resumen, p_ficha: fichaDeParametros(par.json) })
       it.resumen = resumen; it.cursor = null
     }
+    // El reloj despierta cada minuto: una pasada de 57 s pierde el siguiente y ERP10 se queda parado casi la mitad del tiempo (medido el 29/12).
+    let masLenta = 0, marca = ctx.llevo()
     return await leerSociedad({
-      erp, ejercicios: it.ejercicios, resumen: it.resumen, desde: it.cursor, msPagina: MS_PAGINA, hayTiempo: () => !parada && ctx.llevo() < TOPE_PAGINA_MS,
-      guardar: (p, sigue) => rpc('pagina_guardar', { p_pagina: { que: p.que, mes: p.mes, ejercicio: p.ejercicio, pagina: p.pagina, filas: p.filas }, p_sigue: sigue }),
+      erp, ejercicios: it.ejercicios, resumen: it.resumen, desde: it.cursor, msPagina: MS_PAGINA,
+      hayTiempo: () => !parada && (ctx.llevo() < TOPE_PAGINA_MS || (masLenta > 0 && cabe(Math.max(3 * masLenta, MARGEN_PAGINA_MS)))),
+      guardar: async (p, sigue) => {
+        await rpc('pagina_guardar', { p_pagina: { que: p.que, mes: p.mes, ejercicio: p.ejercicio, pagina: p.pagina, filas: p.filas }, p_sigue: sigue })
+        masLenta = Math.max(masLenta, ctx.llevo() - marca); marca = ctx.llevo()
+      },
     }) === null
   }
 
