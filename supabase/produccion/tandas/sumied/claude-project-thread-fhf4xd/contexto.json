@@ -2,7 +2,7 @@
  "_que": "QBO · cerrar noviembre, segunda parte · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T20:50Z",
  "tanda": {
-  "supabase/migrations/20261229T2300_fhf4xd_qbo_noviembre_no_deducibles.sql": "83f2dc20801e91e5125653e4f1efc3b1"
+  "supabase/migrations/20261229T2300_fhf4xd_qbo_noviembre_no_deducibles.sql": "dc30922c3cec3031fe4e9a8a5dc59b44"
  },
  "contexto": {
   "tablas": [

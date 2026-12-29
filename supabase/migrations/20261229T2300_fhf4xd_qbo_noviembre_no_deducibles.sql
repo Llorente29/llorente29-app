@@ -64,7 +64,8 @@ begin
   end loop;
 
   update public.conta_justificante_revision set estado = 'no_lleva', quien = v_quien, el = now(),
-         documento = case when movement_id = v_pen then 'Ninguno: no dieron factura con IVA; gasto no deducible' else 'Ninguno: es una inversión mensual, a la 25000000' end
+         documento = case when movement_id = v_pen then 'Ninguno: gasto sin factura, no deducible' else 'Ninguno: es una inversión mensual' end,
+         motivo = case when movement_id = v_pen then 'No dieron factura con IVA (equipo de QBO, Excel del banco de noviembre)' else 'Inversión de todos los meses, a la 25000000 (equipo de QBO, Excel del banco de noviembre)' end
    where movement_id in (v_pen, v_intesa);
 
   -- Lo que ha salido: 360,99 más en la 62980001; el banco, igual.
