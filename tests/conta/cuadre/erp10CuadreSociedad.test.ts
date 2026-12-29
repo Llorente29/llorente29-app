@@ -45,15 +45,19 @@ describe('CN5a · emitidas de una sociedad', () => {
     expect(c.diferencias[0].valor_erp10).toBe('total: 121,01 € · IVA al 21 %: 21,01 € · fecha de la factura: 02/12/2026')
     suma(c.recuentos)
   })
-  it('VEX1 · una venta sin IVA fuera del libro dice cómo la marca ERP10; con IVA, o de códigos vacíos, no dice nada; y nunca un NIF ni un nombre', () => {
+  it('VEX1 · una venta sin IVA fuera del libro dice cómo la marca ERP10; con IVA, o de códigos vacíos, no lleva marcas; y nunca un NIF ni un nombre', () => {
     const cruda = (n: number, p: Record<string, unknown>) => ({ Serie: '1', Documento: 1000 + n, Fecha: 20261014, NumeroFactura: `2026/1/${n}`, CuentaCliente: '43000001', CifCliente: 'US00000000',
       NombreCliente: 'INVENTADA', BaseImponible1: 100, PorcentajeIVA1: 0, CuotaIVA1: 0, TotalFactura: 100, ...p })
     const marcada = deFacturaT(facturaT(cruda(8, { TipoFactura: 4, ClaveRegimenIva1: '02', ClaveTipoFactura: 'F1', No303: false, Clave340: 0, TipoExencion: '', ClaveCifTercero: 'X0000000T', TipoOperacionTexto: 'una frase larga' })))
     expect(marcada.marcas).toBe('TipoFactura 4 · ClaveRegimenIva1 02 · ClaveTipoFactura F1')
     expect(deFacturaT(facturaT(cruda(7, { TipoFactura: 1, PorcentajeIVA1: 21, CuotaIVA1: 21, TotalFactura: 121 }))).marcas).toBeUndefined()
     const c = cuadrarEmitidas([s(0, { factura: '', documento: 1008, fueraDelLibro: true, total: 0, tramos: [], origen: 'erp10' })], trozo([marcada]))
-    expect(c.diferencias.map((d) => [d.campo, d.detalle])).toEqual([['sin_libro', 'En ERP10: TipoFactura 4 · ClaveRegimenIva1 02 · ClaveTipoFactura F1']])
+    expect(c.diferencias.map((d) => [d.campo, d.detalle])).toEqual([['sin_libro', 'En ERP10: 100,00 € al 0 % (0,00 €) · TipoFactura 4 · ClaveRegimenIva1 02 · ClaveTipoFactura F1']])
     suma(c.recuentos)
+    // ALT10 · La que lleva varios tipos dice la base y la cuota de cada uno; la que no tiene ni asiento, no.
+    const dos = cuadrarEmitidas([s(0, { factura: '', documento: 1008, fueraDelLibro: true, total: 0, tramos: [], origen: 'erp10' })],
+      trozo([f(8, { tramos: [{ base: 16738, tipo: 21, cuota: 3515 }, { base: 4171, tipo: 4, cuota: 167 }] }), f(9)]))
+    expect(dos.diferencias.map((d) => d.detalle ?? null)).toEqual(['En ERP10: 167,38 € al 21 % (35,15 €) · 41,71 € al 4 % (1,67 €)', null])
   })
   it('está en ERP10 y no en Sumied; y si su asiento sí está, lo dice', () => {
     const c = cuadrarEmitidas([s(1), s(0, { factura: '', documento: 1008, fueraDelLibro: true, total: 0, tramos: [], origen: 'erp10' })], trozo([f(1), f(8), f(9)]))

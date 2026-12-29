@@ -226,6 +226,10 @@ function LoteVista({ lote, cuenta, items, nombres, abiertoAlPrincipio, ocupado, 
                   <td>{pasoActual(i)}</td>
                   <td>{causaEnPalabras(i.causa, i.causa_texto) || '—'}</td>
                   <td>{documentosTraidos(i.pasos)}
+                    {!!i.pasos?.alta?.avisos?.length && (
+                      <details data-prueba="alta-a-revisar"><summary>Qué hay que revisar en su ficha</summary>
+                        <ul>{i.pasos.alta.avisos.map((a) => <li key={a}>{a}</li>)}</ul></details>
+                    )}
                     {!!i.pasos?.recibidas?.avisos?.length && (
                       <details data-prueba="alta-no-entran"><summary>Por qué no han entrado</summary>
                         <ul>{i.pasos.recibidas.avisos.map((a) => <li key={a}>{a}</li>)}</ul></details>
