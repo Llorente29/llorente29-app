@@ -154,7 +154,7 @@ function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedida
   const sinIva = f && libro === 'expedidas' ? ventaSinIva(a, f, deFuera) : new Map<number, number>()
   const deSuCuota = f && prefijo ? tramoDeCadaCuota(a.apuntes.map((x, i) => ({ i, x })).filter(({ x }) => x.subcuenta.startsWith(prefijo) && (x.debe !== 0 || x.haber !== 0))
     .map(({ i, x }) => ({ i, v: libro === 'recibidas' ? x.debe - x.haber : x.haber - x.debe })), f) : new Map<number, Factura['tramos'][number]>()
-  let sinCuota = deSuCuota.size && !sinIva.size ? f!.tramos.filter((t) => t.cuota === 0) : []
+  let sinCuota = deSuCuota.size && !sinIva.size ? f!.tramos.filter((t) => t.cuota === 0 && t.tipo === 0) : []
   for (const [i, x] of a.apuntes.entries()) {
     const base: ApunteParaLaBase = { cuenta: x.subcuenta, nombre: x.nombre, concepto: x.concepto, debe: x.debe, haber: x.haber }
     const esIva = /^47[27]/.test(x.subcuenta)
