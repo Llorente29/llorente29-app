@@ -54,6 +54,7 @@ declare
   v_hoy    constant date := (now() at time zone 'Europe/Madrid')::date;
   v_cuenta uuid; v_antes jsonb; r record; l record; v_n int; v_dev int := 0; v_s numeric; v_mal text; v_lin jsonb; v_iva jsonb; v_fil jsonb; v_sup jsonb; v_g jsonb; v_e jsonb; v_r jsonb;
   v_id uuid; v_num text; v_total numeric; v_iva21 uuid; v_ret15 uuid; v_cod int; v_con text; v_430 text; v_entry uuid; v_banco numeric; v_cta uuid; v_3125 uuid; v_2681 uuid;
+  v_paso int := 0; v_ctx text; v_msg text; v_lin_n int; v_b36 constant text := '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 begin
   if not exists (select 1 from public.company where id = v_q) or not exists (select 1 from public.company where id = v_a) then
     raise notice '%: aquí no están QBO y Anny: nada que hacer.', v_que; return;
@@ -385,6 +386,7 @@ begin
   if v_n <> 1 then raise exception '%: la corrección del cobro de 24,20 no está como se midió.', v_que; end if;
 
   for r in select * from _f order by n loop
+    v_paso := r.n;
     v_lin := '[]'; v_iva := '[]'; v_fil := '[]';
     for l in select x.*, case when x.gc is not null then (select initcap(regexp_replace(g.descripcion, '^GESTION LABORAL ', '', 'i')) from public.conta_gc_cobro g where g.company_id = r.company_id and g.gc_id = x.gc) end trabajador
                from _l x where x.n = r.n order by x.pos loop
@@ -457,6 +459,7 @@ begin
         from _c c where c.via in ('oct', 'tpv', 'banco_oct')
       union all select 19, v_hoy, date '2026-10-15', 100000, '52100080', 'Tarjeta', 'asiento 8/6883', null) x join _f f using (n) order by x.fecha, x.n
   loop
+    v_paso := r.n;
     v_con := format('Cobro de la factura %s (%s del %s)', r.numero, case r.forma when 'GoCardless' then 'recibo' when 'Tarjeta' then 'tarjeta' else 'transferencia' end, to_char(r.dia, 'DD/MM'));
     v_r := public._journal_entry_proponer(v_q,
       jsonb_build_object('fecha', r.fecha, 'series', 3, 'concepto', v_con, 'source_type', 'manual', 'confianza', 'seguro', 'razones', '[]'::jsonb, 'party_id', r.party_id,
@@ -491,6 +494,7 @@ begin
                             union all select v_3125, '2026/1/3125', 8470 where m.mov = '078b3632-c19c-4b5c-8f78-9a4e2717419f') y) x on true
      where not m.oct order by m.dia, m.mov
   loop
+    v_paso := 90;
     v_con := format('Cobro de %s%s', r.numeros, case when r.mov = '78f0223e-dc07-4e4f-a81f-96efd16440ad' then ' y de lo devuelto de la 2026/1/2681' else '' end);
     perform public._bank_casar_nucleo(r.mov, jsonb_build_object('tipo', 'factura_emitida', 'concepto', v_con, 'tercero_id', r.party_id,
       'lineas', jsonb_build_array(jsonb_build_object('cuenta', r.c430, 'importe', r.cent / 100.0)), 'facturas', r.facturas), 'seguro', v_con || '.', '[]'::jsonb, 'folvy', null);
@@ -526,6 +530,12 @@ begin
   perform public._conta_cobro_dejar(v_antes);
   raise notice '%: % facturas, de la % a la % en QBO y de la % a la % en Anny; 7.918,50 €.', v_que, 55,
     (select numero from _f where n = 1), (select numero from _f where e = 'Q' and serie = '1' order by n desc limit 1), (select numero from _f where n = 49), (select numero from _f where n = 56);
+exception when raise_exception then
+  -- El registro del ensayo solo enseña el código del error, nunca su texto (el repositorio es público). El código dice dónde: S si para una guarda de aquí o F si es de una
+  -- función; la factura (90, los ingresos del banco); y la línea, en base 36. Se sigue parando igual.
+  get stacked diagnostics v_ctx = pg_exception_context, v_msg = message_text;
+  v_lin_n := least(coalesce(substring(v_ctx from ' (\d+) at ')::int, 0), 1295);
+  raise exception '%', v_msg using errcode = case when starts_with(v_msg, v_que) then 'S' else 'F' end || lpad(v_paso::text, 2, '0') || substr(v_b36, v_lin_n / 36 + 1, 1) || substr(v_b36, v_lin_n % 36 + 1, 1);
 end $$;
 
 set constraints all immediate;
