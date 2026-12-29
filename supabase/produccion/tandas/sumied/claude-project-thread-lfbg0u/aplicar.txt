@@ -1,11 +1,9 @@
-# QBO y Anny · 55 facturas de lo cobrado sin factura en el 4T, sin enviarlas (Julio, 29/12 8:30: «Sí, emítelas sin enviarlas»). Rama claude-project-thread-lfbg0u. Se ensaya y se aplica desde main, antes de fusionar.
-#
-#   1300  DATOS: emite cada factura con las piezas de «Facturar el mes», la ata a su cobro y apunta el cobro en los libros de QBO. AUTORIZO con su nombre. Para si algo no está como se midió
-#         el 29/12, si uno de esos clientes tiene una factura nueva en Sumied o en Cegid, o si no suma al céntimo.
-# No envía correos. Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/cobrado-sin-factura-lfbg0u.sql
-supabase/migrations/20261229T1300_lfbg0u_cobrado_sin_factura.sql
-sin-vuelta-atras: supabase/migrations/20261229T1300_lfbg0u_cobrado_sin_factura.sql · motivo: una factura emitida no se borra; si una estuviera mal, se corrige con su rectificativa. La lista queda en conta_respaldo_lfbg0u_cobrado.
-esperado: cobrado-sin-factura-lfbg0u · cobros sin su factura, de 58 = 0
-esperado: cobrado-sin-factura-lfbg0u · ingresos sin conciliar, de 28 = 0
-esperado: cobrado-sin-factura-lfbg0u · facturas emitidas hasta el 24/12/2026 · cuántas · total = como antes
+# QBO y Anny · que cada factura llegue a su cliente. Rama claude-project-thread-lfbg0u (sus tandas anteriores están aplicadas y fusionadas: #1930, #1932, #1933, #1935 y #1951).
+#   1500  El PDF de lo emitido con «Facturar el mes» (o por una tanda) que a las dos horas sigue sin él lo hace el servidor. CAMBIA conta_facturas_sin_pdf, con su respaldo.
+#   1510  Tres facturas del despacho que no entraban solas (145,20 €): CAMBIA conta_emitidas_a_clientes_pendientes y _conta_del_despacho_segura, con su respaldo, y una fila de supplier_invoice (AUTORIZO).
+#   1520  Un ingreso ya facturado sigue pagando sus cuotas devueltas: CAMBIA conta_banco_cobros_datos, con su respaldo, y casa 7 ingresos (18 cuotas). Efecto lateral de la #1951 (AUTORIZO).
+# Nada se envía a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/facturas-del-despacho-que-faltan.sql
+supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql
+supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql
+supabase/migrations/20261229T1520_lfbg0u_el_ingreso_facturado_sigue_pagando.sql
