@@ -27,7 +27,7 @@ select clave, valor from (
   select 7, 'De las dos del despacho, con su IVA al gasto como en Cegid', (select count(*)::text from public.conta_estimacion_erp10 x join public.conta_estimacion_erp10_tipo t on t.company_id = x.company_id and t.ejercicio = x.ejercicio and t.actividad = x.actividad and t.numero = x.numero
     where x.tipo = 'recibida' and x.documento_id in ('a56041bc-c279-4184-b951-595c76702402', 'd1bedb95-6911-492b-9dc5-c5577b9880b8') and t.gasto = 72.60 and t.iva_gasto = 12.60)
   union all
-  -- viva: ocho envíos fijos; con la tanda pasa de 8 a 0, y la cola los coge a los minutos (en staging, 0)
+  -- quieta: ocho envíos por su id, y la cola no coge los de tres intentos: solo los suelta esta tanda (de 8 a 0; en staging, 0)
   select 8, 'De los ocho envíos de QBO, parados tras tres intentos', (select count(*)::text from public.conta_erp10_envio v where v.estado = 'no_pudo' and v.intentos >= 3
     and v.id in ('e8c7752b-42b7-4080-943b-8631e711b9c8', '971f5ada-fbef-46d2-b74b-9a808966957f', 'a7a7b2b3-e179-4602-86d3-f5e06bbc764e', 'f05c3445-c1cc-4463-af91-b4478664061f',
                  '7c471953-29f1-4949-9dca-e7315e115e31', '6251b626-7f57-44e1-82d9-cd9b8796aff7', '0e7d637f-b508-4717-9b08-574552cce6c4', '99658099-0229-443a-81c5-6f9f485ec753'))
