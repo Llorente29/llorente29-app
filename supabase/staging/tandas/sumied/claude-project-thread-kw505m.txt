@@ -10,3 +10,6 @@ supabase/staging/sql/20261228_kw505m_en_su_cuenta_prueba.sql
 # LAB3f · «Actualizar con Cegid» deja a los trabajadores igual que en Cegid
 supabase/migrations/20261229T0800_kw505m_igual_que_cegid.sql
 supabase/staging/sql/20261229_kw505m_igual_que_cegid_prueba.sql
+# LAB3f · con el mismo NIF y el mismo nacimiento es la misma persona
+supabase/migrations/20261229T0910_kw505m_misma_persona_por_nacimiento.sql
+supabase/staging/sql/20261229_kw505m_misma_persona_prueba.sql

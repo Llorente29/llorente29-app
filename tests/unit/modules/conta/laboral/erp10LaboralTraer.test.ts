@@ -347,7 +347,7 @@ describe('LAB3f · en la pantalla', () => {
 
   it('dos fichas de Cegid con el mismo NIF son una persona: la que sigue de alta, con los contratos de las dos', async () => {
     const baja = { fechaAlta: 20230101, fechaBaja: 20231231, detalleContrataciones: [contrato({ fechaAlta: 20230101, fechaBaja: 20231231 })] }
-    const t = await leer(doble([suya(1), suya(2, { ...baja, nif: '00000009T', numeroAfiliacion: '280000000003' }), suya(3, { nif: '00000009T' }), suya(4, { nif: '' }), suya(5, { nif: '' }), suya(6, { nif: '00000001T' })]), { conBajas: true })
+    const t = await leer(doble([suya(1), suya(2, { ...baja, nif: '00000009T', numeroAfiliacion: '280000000003' }), suya(3, { nif: '00000009T' }), suya(4, { nif: '' }), suya(5, { nif: '' }), suya(6, { nif: '00000001T', fechaNacimiento: 19910101 })]), { conBajas: true })
     const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
     const { lectura, repetidas } = unirRepetidas(l, HOY)
     expect(repetidas).toBe(1)
@@ -357,6 +357,8 @@ describe('LAB3f · en la pantalla', () => {
     expect(c.map((k) => [k['Código'], k['Inicio del contrato'], k['Final del contrato'], k['Número de contrato']])).toEqual([['3', '2024-03-01', undefined, '1'], ['3', '2023-01-01', '2023-12-31', undefined]])
     const r = await actualizarEmpresa(baseDoble().base, { id: 'e', codigo: '1140', nombre: 'x' }, l, { traer: new Set(), noTraer: new Set(), borrados: new Set() }, HOY)
     expect(r.cuenta).toMatchObject({ personas: 5, deAlta: 5, deBaja: 0, repetidas: 1 })
+    const otroNombre = { ...lectura, filas: l.filas.slice(1, 3).map((f, i) => ({ ...f, datos: { ...f.datos, Nombre: `OTRO ${i}`, 'Afiliación': '' } })) } as LecturaCegid
+    expect(unirRepetidas(otroNombre, HOY).repetidas, 'mismo NIF y mismo nacimiento, con el nombre escrito de otra manera').toBe(1)
     expect(unirRepetidas(lectura, HOY).lectura, 'sin repetidas, tal cual').toBe(lectura)
   })
 
