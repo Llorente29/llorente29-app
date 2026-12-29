@@ -1,2 +1,2 @@
-# QBO · compras de octubre repetidas: la 0300 no tiene vuelta atrás (se declara en aplicar.txt): sus 3 pagos suben a ERP10, que ya no tiene lo que se quita.
-cuenta: scripts/conta/produccion/cuentas/qbo-repetidas-o8phjc.sql
+# QBO · 12 movimientos con su documento: la 1400 no tiene vuelta atrás (se declara en aplicar.txt): uno mal puesto se deshace en Bancos.
+cuenta: scripts/conta/produccion/cuentas/qbo-enlazar-pdf-o8phjc.sql
