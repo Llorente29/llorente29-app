@@ -4,6 +4,7 @@
 --    1. un correo y un teléfono se escriben siempre igual (conta_clave_contacto);
 --    2. a quien está en la lista no se le crea ningún mensaje que salga, por correo ni por WhatsApp, aunque se intente a mano;
 --    3. lo ya enviado y lo que entra de él no se toca; un mensaje que ya existía y pasa a pendiente queda «fallido» con el porqué;
+--    (la lista es conta_crm_no_escribir y los mensajes, conta_crm_canal_mensaje)
 --    4. otro contacto sale; una lista «no todas» de otra cuenta no vale; solo un administrador cambia la lista.
 begin;
 do $$
