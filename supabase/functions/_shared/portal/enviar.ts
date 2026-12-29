@@ -19,7 +19,7 @@
 //     portal con verifyOtp (token_hash), como /acceso del portal del trabajador.
 //     Fuera de producción, el enlace va también en la respuesta, para probar.
 
-import { cuentaPuedeSalir } from '../puerta.ts'
+import { contactoPuedeRecibir, cuentaPuedeSalir, NO_ESCRIBIR } from '../puerta.ts'
 import { correoDeSalida } from '../puertaDePruebas.ts'
 import { MARCAS } from '../marcas.ts'
 import { frenoDelPortal } from './avisos.ts'
@@ -66,6 +66,7 @@ export async function mandar(srv: Srv, e: Envio): Promise<Resultado> {
     srv.from('conta_portal_aviso').insert({ account_id: e.cuenta, party_id: e.cliente, tipo: e.aviso.tipo, clave: e.aviso.clave, para, estado, detalle,
       enviado_at: estado === 'enviado' || estado === 'buzon_de_pruebas' ? new Date().toISOString() : null })
   let para = e.para
+  if (!(await contactoPuedeRecibir(srv, e.cuenta, e.para))) { const porque = `${e.para} ${NO_ESCRIBIR}`; await apuntar('no_enviado', porque, e.para); return { enviado: false, demo: false, porque } }
   const demo = !(await cuentaPuedeSalir(srv, e.cuenta))
   if (demo) {
     const s = correoDeSalida(true, para, Deno.env.get('CORREO_BUZON_PRUEBAS'))
