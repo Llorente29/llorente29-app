@@ -10,7 +10,8 @@
 --   3 · La provisión de la factura D/2026/114909 es el cargo del 02/10 (200,00, «entrada de QBO», en la 40000003), no el del 22/10, que es de otra minuta. El del
 --       02/10 se enlaza con su asiento y su factura; el del 22/10 dice lo que le falta; y un asiento del 01/11 devuelve los 200,00 a partidas pendientes.
 --   4 · 7 cargos sin cliente ya dicen de quién son. Siguen sin su factura y en partidas pendientes: no se mueve nada de cuenta.
---   5 · 14 compras pequeñas (329,16) a gasto sin factura, con el sí de Julio (el segundo bloque, abajo).
+--   5 · 14 compras pequeñas (329,16), en el segundo bloque: 12 (314,04) a gasto sin factura, con el sí de Julio, y 2 (15,12) contra la factura que ya estaba apuntada
+--       y sin pagar: el Uber del 04/11 (1441) y el aparcamiento del 24/11 (1781). Apuntarlas como gasto las habría contado dos veces.
 -- Cierra 19 y reabre 1 (el del 22/10, 200,00).
 --
 -- NO toca nada de antes del 01/10, ni ningún asiento traído de ERP10, ni las facturas a clientes, ni el IVA.
@@ -199,17 +200,19 @@ begin
 end $$;
 
 -- ==========================================================================================================================
--- LAS 14 COMPRAS PEQUEÑAS QUE SE LLEVAN A GASTO SIN FACTURA (329,16 €). Julio, 29/12, en la tarjeta: «Sí, a gasto sin factura».
--- Comida 229,68 (5), taxi 30,50, Uber 42,70 (3 viajes y un ajuste de 1,36 a favor), música 23,98 (2) y Waylet 2,30 (2).
+-- LAS 14 COMPRAS PEQUEÑAS (329,16 €). Julio, 29/12, en la tarjeta: «Sí, a gasto sin factura». 12 van así (314,04); 2 resulta que sí tienen factura (15,12).
+-- Comida 229,68 (5), taxi 30,50, Uber 42,70 (3 viajes y un ajuste de 1,36 a favor), música 23,98 (2) y Waylet 2,30 (2, aparcamiento).
 --   E · 7 de octubre que el libro ya tenía por el total (traídos de ERP10): se enlazan con su asiento.
 --   Y · 2 que ya estaban conciliados por el total: solo dicen que no llevan factura.
---   N · 5 que faltaba apuntar (46,36): los 3 viajes a la 62900015 y los 2 de Waylet a la 62800004, por el total, sin descontar el IVA.
+--   N · 3 que faltaba apuntar (31,24): 2 viajes a la 62900015 y 1 de Waylet a la 62900023, por el total, sin descontar el IVA.
+--   F · 2 con su factura ya apuntada (traída de ERP10) y sin pagar (15,12): se pagan. La 1441 es de 16,43 y Uber cobró 13,97: los 2,46 bajan el gasto, como en la 5157
+--       del 02/10 (3/191). De la 1781 el libro solo tiene los 0,15 del servicio: el 1,00 de la tasa municipal, que está en la misma factura, va a la 62900023.
 do $$
 declare
   v_e     constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
   v_banco constant uuid := '0094f430-89a8-45b4-b115-bbae8f4cbda1';
   v_quien constant text := 'Claude (encargo de Julio, 29/12)';
-  v_c public.company; r record; v_n int; v_suma numeric; v_mal text;
+  v_c public.company; r record; v_n int; v_suma numeric; v_mal text; v_res jsonb; v_asiento uuid; v_match uuid;
 begin
   select * into v_c from public.company where id = v_e;
   if v_c.id is null then raise notice 'QBO · sin factura 29/12: aquí no está la empresa de QBO: nada que hacer.'; return; end if;
@@ -226,12 +229,21 @@ begin
     ('4ee39fc6-79ae-4b2c-9954-611addaa5e8b', '2026-10-16', -30.50, 'E', '62900015', '1906fc70-ca2a-40ed-bd86-e322b095742b', null),
     ('b7a818a4-378e-4a49-9d3d-dd279a317e4b', '2026-10-28', -11.99, 'Y', '62900007', 'd5b9b100-4b63-4ae4-80e4-5ceebcc4f0ae', null),
     ('e161e1a0-9b2c-4b12-a5bc-39b6773fe906', '2026-11-28', -11.99, 'Y', '62900007', 'a4eb4e92-82e3-42fb-bd6d-cc0af18158a8', null),
-    ('601855e5-cb48-45a1-a768-f5fe2b36f89a', '2026-11-04', -13.97, 'N', '62900015', null, 'Viaje de Uber'),
+    ('601855e5-cb48-45a1-a768-f5fe2b36f89a', '2026-11-04', -13.97, 'F', '40000341', null, 'Pago de la factura 1441 de Uber'),
     ('a0cd2385-0f32-4644-812f-42973b439f22', '2026-11-21', -16.11, 'N', '62900015', null, 'Viaje de Uber'),
     ('b7fd8fcc-a0ff-4bff-a8d0-9a81ef3a19fc', '2026-12-15', -13.98, 'N', '62900015', null, 'Viaje de Uber'),
-    ('a8877b74-c92c-4efa-874f-f8fe2d23ae54', '2026-11-24',  -1.15, 'N', '62800004', null, 'Cargo de Waylet'),
-    ('29ff7cc5-26ff-43a8-a652-fa543b8c47b4', '2026-11-25',  -1.15, 'N', '62800004', null, 'Cargo de Waylet')
+    ('a8877b74-c92c-4efa-874f-f8fe2d23ae54', '2026-11-24',  -1.15, 'F', '40000344', null, 'Pago de la factura 1781 de aparcamiento'),
+    ('29ff7cc5-26ff-43a8-a652-fa543b8c47b4', '2026-11-25',  -1.15, 'N', '62900023', null, 'Aparcamiento, por Waylet')
   ) t(id, fecha, importe, grupo, cuenta, asiento, concepto);
+  -- Las 2 facturas: cuál paga cada cargo, por cuánto, y la otra pata.
+  create temp table _sf_fac on commit drop as
+  select f.*, i.raw_document_url documento, (select l.party_id from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id = i.journal_entry_id and a.code = f.cuenta) tercero
+    from (values
+      ('601855e5-cb48-45a1-a768-f5fe2b36f89a'::uuid, '9c1e3f32-8b86-4ae9-b242-1ec24b2ff381'::uuid, '1441', 16.43, '40000341', '62900015', -2.46, 'Factura 1441 (FFDFJFAE-03-2026-0301441), de Drive: Uber cobró 13,97 de los 16,43'),
+      ('a8877b74-c92c-4efa-874f-f8fe2d23ae54', '58d54cf6-b890-4f89-844c-7e96632a84ac', '1781', 0.15, '40000344', '62900023', 1.00, 'Factura 1781 (FER-A26-02291781), de Drive: 1,00 de tasa y 0,15 de servicio')
+    ) f(mov, factura, numero, total, cuenta, otra, resto, texto)
+    join public.supplier_invoice i on i.id = f.factura and i.company_id = v_e and i.invoice_number = f.numero and i.grand_total = f.total and i.status = 'aprobada'
+     and i.paid_at is null and i.discarded_at is null and i.payment_entry_id is null and i.raw_document_url is not null and public._bank_recibida_pagado(i.id) = 0;
 
   -- LA GUARDA: lo medido el 29/12. ---------------------------------------------------------------------------------------
   perform 1 from public.bank_movement b where b.id in (select id from _sf) order by b.id for update;
@@ -244,14 +256,21 @@ begin
   if exists (select 1 from public.conta_justificante_revision x where x.movement_id in (select id from _sf)) then
     raise exception 'QBO · sin factura 29/12: alguno ya dice qué documento tiene (¿ya aplicada?). No se toca nada.';
   end if;
+  -- Las 2 facturas, sin pagar tampoco en su cuenta.
+  perform 1 from public.supplier_invoice i where i.id in (select factura from _sf_fac) for update;
+  if (select count(*) from _sf_fac f where f.tercero is not null
+       and (select sum(l.debit - l.credit) from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
+             where a.company_id = v_e and a.code = f.cuenta and j.status in ('validado', 'anulado')) = -f.total) <> 2 then
+    raise exception 'QBO · sin factura 29/12: la 1441 o la 1781 no están apuntadas y sin pagar.';
+  end if;
   -- Los 9 que ya estaban en los libros: por el total contra su gasto, sin IVA; y los 7 de octubre, sin conciliar con otro.
   select count(*) into v_n from _sf k join public.journal_entry j on j.id = k.asiento and j.company_id = v_e and j.status = 'validado' and j.entry_date = k.fecha
    where (select count(*) = 2 and bool_and(case a.code when '57200000' then l.debit - l.credit = k.importe when k.cuenta then l.debit - l.credit = -k.importe else false end)
             from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id = j.id)
      and (k.grupo = 'Y' or not exists (select 1 from public.bank_match m where m.journal_entry_id = j.id and m.status = 'vivo'));
   if v_n <> 9 then raise exception 'QBO · sin factura 29/12: de los 9 asientos que ya estaban valen %.', v_n; end if;
-  -- La regla de oro, para los 5 que se apuntan: ni un asiento suelto por ese importe a diez días o menos, ni una factura sin pagar.
-  select string_agg(k.fecha || ' ' || k.importe, ', ') into v_mal from _sf k where k.grupo = 'N' and (
+  -- La regla de oro, para los 5 que se apuntan (3 de gasto y 2 pagos): ni un asiento suelto por ese importe a diez días o menos, ni una factura sin pagar.
+  select string_agg(k.fecha || ' ' || k.importe, ', ') into v_mal from _sf k where k.grupo in ('N', 'F') and (
        exists (select 1 from public.journal_entry j join public.journal_line l on l.entry_id = j.id join public.company_account a on a.id = l.company_account_id
                 where j.company_id = v_e and j.status in ('propuesto', 'borrador', 'validado') and a.code in ('57200000', '57200001') and l.debit - l.credit = k.importe
                   and j.entry_date between k.fecha - 10 and k.fecha + 10 and not exists (select 1 from public.bank_match m where m.journal_entry_id = j.id and m.status = 'vivo'))
@@ -261,11 +280,17 @@ begin
   create temp table _sf_saldo on commit drop as
   select z.code, z.cambia, a.id, (select coalesce(sum(l.debit - l.credit), 0) from public.journal_line l join public.journal_entry j on j.id = l.entry_id
                                    where l.company_account_id = a.id and j.status in ('validado', 'anulado')) antes
-    from (values ('57200000', -46.36), ('62900015', 44.06), ('62800004', 2.30), ('62900016', 0.00), ('62900007', 0.00)) z(code, cambia)
+    from (values ('57200000', -46.36), ('62900015', 27.63), ('62900023', 2.15), ('40000341', 16.43), ('40000344', 0.15), ('62900016', 0.00), ('62900007', 0.00)) z(code, cambia)
     join public.company_account a on a.company_id = v_e and a.code = z.code;
-  if (select count(*) from _sf_saldo) <> 5 or (select sum(cambia) from _sf_saldo) <> 0 then raise exception 'QBO · sin factura 29/12: falta alguna cuenta o no suma.'; end if;
+  if (select count(*) from _sf_saldo) <> 7 or (select sum(cambia) from _sf_saldo) <> 0 then raise exception 'QBO · sin factura 29/12: falta alguna cuenta o no suma.'; end if;
 
-  -- 1 · ENLAZAR LOS 7 DE OCTUBRE Y APUNTAR LOS 5 -----------------------------------------------------------------------------
+  -- Cómo estaban los 14 y las 2 facturas.
+  insert into public.conta_respaldo_pckqu4_bitrix (id, antes, factura, entry_id)
+  select b.id, to_jsonb(b), (select to_jsonb(i) from _sf_fac f join public.supplier_invoice i on i.id = f.factura where f.mov = b.id),
+         (select m.journal_entry_id from public.bank_match m where m.movement_id = b.id and m.status = 'vivo')
+    from _sf k join public.bank_movement b on b.id = k.id;
+
+  -- 1 · ENLAZAR LOS 7 DE OCTUBRE Y APUNTAR LOS 3 -----------------------------------------------------------------------------
   for r in select * from _sf where grupo in ('E', 'N') order by fecha, id loop
     perform public._bank_casar_nucleo(r.id,
       case when r.grupo = 'E' then jsonb_build_object('tipo', 'asiento', 'entry_id', r.asiento)
@@ -276,21 +301,42 @@ begin
       '[]'::jsonb, 'folvy', null);
   end loop;
 
-  -- 2 · POR QUÉ NO LLEVAN FACTURA ------------------------------------------------------------------------------------------
+  -- LOS 2 QUE PAGAN SU FACTURA.
+  for r in select f.*, k.fecha, k.importe, k.concepto from _sf_fac f join _sf k on k.id = f.mov order by k.fecha loop
+    v_res := public._journal_entry_proponer(v_e,
+      jsonb_build_object('series', 3, 'fecha', r.fecha, 'concepto', r.concepto, 'source_type', 'manual', 'confianza', 'seguro', 'porque', r.texto, 'razones', '[]'::jsonb,
+                         'party_id', r.tercero, 'documento', r.numero),
+      jsonb_build_array(jsonb_build_object('cuenta', r.cuenta, 'debe', r.total, 'haber', 0, 'comun', true, 'documento', r.numero, 'tercero_id', r.tercero),
+                        jsonb_build_object('cuenta', '57200000', 'debe', 0, 'haber', -r.importe, 'comun', true, 'documento', r.numero),
+                        jsonb_build_object('cuenta', r.otra, 'debe', greatest(r.resto, 0), 'haber', greatest(-r.resto, 0), 'comun', true, 'documento', r.numero)),
+      '{}'::jsonb, v_quien, null);
+    v_asiento := (v_res ->> 'id')::uuid;
+    perform public._journal_entry_validar(v_asiento, v_quien);
+    perform public._bank_casar_nucleo(r.mov, jsonb_build_object('tipo', 'asiento', 'entry_id', v_asiento), 'seguro', 'Paga la factura ' || r.numero || ', que ya estaba apuntada y sin pagar.', '[]'::jsonb, 'folvy', null);
+    select m.id into v_match from public.bank_match m where m.movement_id = r.mov and m.status = 'vivo';
+    insert into public.bank_match_item (account_id, match_id, supplier_invoice_id, amount, marked_by_bank) values (v_c.account_id, v_match, r.factura, r.total, true);
+    perform public._mark_supplier_invoice_paid_nucleo(r.factura, r.fecha, 'card', v_quien);
+    update public.supplier_invoice set payment_entry_id = v_asiento where id = r.factura;
+  end loop;
+
+  -- 2 · POR QUÉ NO LLEVAN FACTURA, O CUÁL ES ------------------------------------------------------------------------------------------
   insert into public.conta_justificante_revision (movement_id, account_id, company_id, estado, documento, motivo, asiento, quien, el)
-  select k.id, v_c.account_id, v_e, 'no_lleva', 'Ninguno: se lleva a gasto sin factura', 'Gasto pequeño sin factura, sin descontar el IVA (Julio, 29/12)', m.journal_entry_id, v_quien, now()
-    from _sf k join public.bank_match m on m.movement_id = k.id and m.status = 'vivo';
+  select k.id, v_c.account_id, v_e, case when f.mov is null then 'no_lleva' else 'con_documento' end, coalesce(f.texto, 'Ninguno: se lleva a gasto sin factura'),
+         case when f.mov is null then 'Gasto pequeño sin factura, sin descontar el IVA (Julio, 29/12)' end, m.journal_entry_id, v_quien, now()
+    from _sf k join public.bank_match m on m.movement_id = k.id and m.status = 'vivo' left join _sf_fac f on f.mov = k.id;
 
   -- Lo que ha salido. -----------------------------------------------------------------------------------------------------
   select count(*) into v_n from _sf k join public.bank_movement b on b.id = k.id and b.status = 'casado' join public.bank_match m on m.movement_id = k.id and m.status = 'vivo'
     join public.journal_entry j on j.id = m.journal_entry_id and j.status = 'validado' and j.entry_date = k.fecha and (k.asiento is null or j.id = k.asiento)
-    join public.conta_justificante_revision x on x.movement_id = k.id and x.estado = 'no_lleva' and x.asiento = j.id;
+    join public.conta_justificante_revision x on x.movement_id = k.id and x.estado = case k.grupo when 'F' then 'con_documento' else 'no_lleva' end and x.asiento = j.id;
   if v_n <> 14 then raise exception 'QBO · sin factura 29/12: quedan cerrados % de 14.', v_n; end if;
+  select count(*) into v_n from _sf_fac f join public.supplier_invoice i on i.id = f.factura and i.status = 'pagada' and public._bank_recibida_pagado(i.id) = f.total;
+  if v_n <> 2 then raise exception 'QBO · sin factura 29/12: quedan pagadas % de las 2 facturas.', v_n; end if;
   select string_agg(z.code || ' ' || (z.hay - z.antes), ', ') into v_mal from (
     select s.*, (select coalesce(sum(l.debit - l.credit), 0) from public.journal_line l join public.journal_entry j on j.id = l.entry_id
                   where l.company_account_id = s.id and j.status in ('validado', 'anulado')) hay from _sf_saldo s) z where z.hay - z.antes <> z.cambia;
   if v_mal is not null then raise exception 'QBO · sin factura 29/12: hay cuentas que cambian otra cosa: %.', v_mal; end if;
-  raise notice 'QBO · sin factura 29/12: 14 movimientos cerrados (329,16), 5 de ellos apuntados ahora (46,36).';
+  raise notice 'QBO · sin factura 29/12: 14 movimientos cerrados (329,16): 12 sin factura y 2 que pagan la suya.';
 end $$;
 
 -- Lo que esos cambios dejan para el final (disparadores aplazados), aquí: así el ensayo también lo ve.

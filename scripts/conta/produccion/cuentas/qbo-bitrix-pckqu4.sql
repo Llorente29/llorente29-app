@@ -22,7 +22,7 @@ select clave, valor from (
     'ad3dd67f-3121-4fb8-802d-46fcf65692f7', '7929c240-4e34-42b2-a044-846ae86a14a6', '4ee39fc6-79ae-4b2c-9954-611addaa5e8b', 'b7a818a4-378e-4a49-9d3d-dd279a317e4b',
     'e161e1a0-9b2c-4b12-a5bc-39b6773fe906', '601855e5-cb48-45a1-a768-f5fe2b36f89a', 'a0cd2385-0f32-4644-812f-42973b439f22', 'b7fd8fcc-a0ff-4bff-a8d0-9a81ef3a19fc',
     'a8877b74-c92c-4efa-874f-f8fe2d23ae54', '29ff7cc5-26ff-43a8-a652-fa543b8c47b4']::uuid[])
-    and not exists (select 1 from public.conta_justificante_revision x where x.movement_id = b.id and x.estado = 'no_lleva'))::text
+    and not exists (select 1 from public.conta_justificante_revision x where x.movement_id = b.id and x.estado in ('no_lleva', 'con_documento')))::text
   union all
   select 4, 'lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe', count(distinct j.id) || ' · ' || coalesce(sum(l.debit), 0)
     from public.journal_entry j join public.journal_line l on l.entry_id = j.id

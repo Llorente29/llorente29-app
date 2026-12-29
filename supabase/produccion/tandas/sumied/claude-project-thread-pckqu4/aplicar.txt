@@ -2,7 +2,7 @@
 #
 #   2000  DATOS de QBO: 5 movimientos quedan con su documento, una factura de proveedor contabilizada y pagada, un pase de 200,00 y 8 movimientos que dicen de quién son.
 #         AUTORIZO con su nombre. Para si algo no está como se midió el 29/12. Encargo de Julio, 29/12. Los dos asientos salen después solos a ERP10.
-#         Y 14 compras pequeñas (329,16) a gasto sin factura: 7 se enlazan con su asiento, 2 ya lo estaban y 5 se apuntan (46,36).
+#         Y 14 compras pequeñas (329,16): 12 a gasto sin factura (7 se enlazan con su asiento, 2 ya lo estaban y 3 se apuntan) y 2 pagan la factura que ya estaba apuntada.
 #         Julio, 29/12: «Sí, a gasto sin factura». Los 5 asientos salen después solos a ERP10.
 # Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
 cuenta: scripts/conta/produccion/cuentas/qbo-bitrix-pckqu4.sql

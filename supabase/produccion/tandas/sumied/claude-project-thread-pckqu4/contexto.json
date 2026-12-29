@@ -2,7 +2,7 @@
  "_que": "QBO · documentos de Bitrix y Drive · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T18:00Z",
  "tanda": {
-  "supabase/migrations/20261229T2000_pckqu4_qbo_documentos_bitrix.sql": "89b5375a7cedbb2929cb04d77034f691"
+  "supabase/migrations/20261229T2000_pckqu4_qbo_documentos_bitrix.sql": "736f4d40f4ae2139c05529cf9f784649"
  },
  "contexto": {
   "tablas": [
