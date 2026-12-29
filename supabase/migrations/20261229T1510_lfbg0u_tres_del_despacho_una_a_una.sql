@@ -63,6 +63,10 @@ begin
   -- 3 · La 2026/3/150 no es la de octubre.
   select * into v from public.supplier_invoice where id = '87f9d101-64a8-4d5c-bc31-b261382e647b' for update;
   if v.invoice_number is distinct from '2026/3/150' or v.grand_total <> 36.30 then raise exception 'La 2026/3/150 no está como se midió.' using errcode = 'P0001'; end if;
+  -- «No es repetida» vale para todas: solo si no hay otra de ese importe que las dos que se miraron (la de septiembre y la de octubre).
+  if exists (select 1 from public.supplier_invoice o where o.company_id = v.company_id and o.id <> v.id and round(o.grand_total, 2) = 36.30 and o.invoice_date >= '2026-10-01'
+               and o.status not in ('anulada', 'descartada') and o.discarded_at is null and o.invoice_number not in ('2026/3/130', '2026/1/140')) then
+    raise exception 'El 1197 tiene otra factura de 36,30 € que no se miró: puede ser la 2026/3/150.' using errcode = 'P0001'; end if;
   if v.status = 'en_revision' and v.not_duplicate_confirmed_at is null then
     update public.supplier_invoice set not_duplicate_confirmed_at = now(), not_duplicate_confirmed_by_name = 'Sumied (mirada el 29/12: la parecida es la 2026/3/140, de octubre)' where id = v.id;
   end if;

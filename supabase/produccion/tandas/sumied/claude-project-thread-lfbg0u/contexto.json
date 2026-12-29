@@ -3,7 +3,7 @@
  "medido": "2026-12-29T13:30Z",
  "tanda": {
   "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "eac535926e01acb080727218bf8cd8cc",
-  "supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql": "03567a28e8fbb32cf09feee8bf0f2d3d"
+  "supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql": "82f7592cd0e23f551e221fa7c933aa61"
  },
  "contexto": {
   "tablas": [
