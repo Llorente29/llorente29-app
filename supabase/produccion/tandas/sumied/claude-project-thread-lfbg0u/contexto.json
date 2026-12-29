@@ -1,38 +1,32 @@
 {
- "_que": "QBO y Anny · 55 facturas de lo cobrado sin factura en el 4T · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada se envía a clientes.",
- "medido": "2026-12-29T09:00Z",
+ "_que": "El PDF de lo emitido del mes · medido en PRODUCCIÓN en solo lectura el 29/12: cambia una función (misma firma), ningún dato. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T13:30Z",
  "tanda": {
-  "supabase/migrations/20261229T1300_lfbg0u_cobrado_sin_factura.sql": "feb78dfeac1591f949f9fc2f57f131ba"
+  "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "3f61136ff42bf0a703efcc5a5715b8b5"
  },
  "contexto": {
   "tablas": [
-   "public.bank_match",
-   "public.bank_movement",
-   "public.company",
-   "public.company_account",
-   "public.company_account_link",
-   "public.conta_banco_decision",
-   "public.conta_banco_decision_parte",
-   "public.conta_cegid_factura",
-   "public.conta_cegid_incidencia",
    "public.conta_cobro_cliente",
-   "public.conta_factura_correccion",
-   "public.conta_factura_pendiente",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_factura_envio",
    "public.conta_factura_sumied_emitida",
-   "public.conta_gc_cliente_datos",
-   "public.conta_gc_cobro",
-   "public.conta_gc_cobro_factura",
-   "public.customer_fiscal",
+   "public.conta_qbo_simplificada_emitida",
+   "public.conta_recibo",
+   "public.conta_respaldo_lfbg0u_cobrado",
    "public.customer_invoice",
+   "public.customer_invoice_line",
    "public.customer_invoice_payment",
    "public.customer_invoice_suplido",
-   "public.journal_entry",
-   "public.journal_line",
-   "public.party",
-   "public.tax_rate",
+   "public.payment_method",
+   "public.verifactu_operacion",
+   "public.verifactu_registro",
    "public.withholding_rate"
   ],
-  "funciones": [],
+  "funciones": [
+   "public._conta_venta_cifras(uuid)",
+   "public._conta_venta_diferencia(uuid)",
+   "public.conta_facturas_sin_pdf(integer)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

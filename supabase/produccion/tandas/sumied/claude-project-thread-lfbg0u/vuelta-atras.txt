@@ -1,2 +1,3 @@
-# Lo cobrado sin factura: la 1300 no tiene vuelta atrás (se declara en aplicar.txt): una factura emitida se corrige con su rectificativa.
-cuenta: scripts/conta/produccion/cuentas/cobrado-sin-factura-lfbg0u.sql
+# La vuelta atrás: conta_facturas_sin_pdf, como en la 20261223T1240.
+cuenta: scripts/conta/produccion/cuentas/pdf-de-lo-emitido-del-mes.sql
+supabase/vuelta-atras/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.down.sql

@@ -1,15 +1,16 @@
 // supabase/functions/conta-factura-pdf-falta/index.ts
 //
 // EL PDF QUE FALTA. La despierta la base cada diez minutos y solo si hay alguna (conta_facturas_sin_pdf_despertar): facturas emitidas en
-// Sumied que esperan a su PDF para pasar a ERP10 y a las que nadie se lo ha hecho en 10 minutos. Hace el PDF con el modelo de la empresa,
-// lo guarda con la factura, y la salida sola a ERP10 la coge en su pasada siguiente. NO envía nada a nadie.
+// Sumied que esperan a su PDF para pasar a ERP10 y a las que nadie se lo ha hecho en 10 minutos (en dos horas, las de
+// «Facturar el mes»). Hace el PDF con el modelo de la empresa, lo guarda con la factura, y la salida
+// sola a ERP10 la coge en su pasada siguiente. NO envía nada a nadie.
 // Sin sesión: verify_jwt = false (config.toml) y la cabecera x-cron-secret tiene que ser CRON_SECRET, como los demás vigías.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsPDF } from "npm:jspdf@4.2.1";
 import { emisorQbo } from "../_shared/factura/emisorQbo.ts";
 import { logoLigero } from "../_shared/factura/logoLigero.ts";
-import { hacerLosQueFaltan, type FacturaSinPdf } from "../_shared/factura/pdfQueFalta.ts";
+import { hacerLosQueFaltan, type EmitidaSinPdf, type FacturaSinPdf } from "../_shared/factura/pdfQueFalta.ts";
 import { facturaQboPdf, type DatosFacturaQbo } from "../_shared/facturaQboPdf.ts";
 
 /** Se leen de sobra: una que no se puede hacer no tapa a las demás. */
@@ -28,7 +29,7 @@ Deno.serve(async (req) => {
       pendientes: async () => {
         const { data, error } = await srv.rpc("conta_facturas_sin_pdf", { p_limite: SE_LEEN });
         if (error) throw new Error(`no se han podido leer las facturas sin PDF: ${error.message}`);
-        return (data ?? []) as { id: string; account_id: string; company_id: string; factura: FacturaSinPdf }[];
+        return (data ?? []) as { id: string; account_id: string; company_id: string; factura: FacturaSinPdf | EmitidaSinPdf }[];
       },
       emisor: async (companyId) => {
         const { data, error } = await srv.from("company").select("legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, email, phone, logo_path")

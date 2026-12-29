@@ -1,2 +1,2 @@
-# Lo cobrado sin factura de QBO y Anny. En ROLLBACK, con su prueba: son datos de producción y en staging no hace nada.
-supabase/staging/sql/20261229_lfbg0u_cobrado_sin_factura_prueba.sql
+# El PDF que falta de «Facturar el mes», hecho en el servidor a las dos horas. La función con su prueba, en ROLLBACK.
+supabase/staging/sql/20261229_lfbg0u_pdf_de_lo_emitido_del_mes_prueba.sql
