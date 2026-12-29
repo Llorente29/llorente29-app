@@ -1,26 +1,30 @@
 {
- "_que": "QBO · 12 movimientos con su documento · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T12:36Z",
+ "_que": "QBO · las 7 propuestas del 4T · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T14:46Z",
  "tanda": {
-  "supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql": "3ac2125605599d6f9c9d7b7763a2360a"
+  "supabase/migrations/20261229T1530_o8phjc_qbo_siete_propuestas.sql": "404747bf9b575e357d10e29b192ff80f"
  },
  "contexto": {
   "tablas": [
    "public.bank_match",
+   "public.bank_match_item",
    "public.bank_movement",
    "public.company",
    "public.conta_justificante_revision",
    "public.journal_entry",
-   "public.journal_line"
+   "public.journal_line",
+   "public.supplier_invoice"
   ],
   "funciones": [],
   "filas": {
    "public.bank_match": 2962,
+   "public.bank_match_item": 211,
    "public.bank_movement": 5687,
    "public.company": 498,
    "public.conta_justificante_revision": 1860,
    "public.journal_entry": 169415,
-   "public.journal_line": 429581
+   "public.journal_line": 429581,
+   "public.supplier_invoice": 59729
   },
   "otras": {},
   "camino": {

@@ -1,3 +1,2 @@
-# QBO · 12 movimientos con su documento · la vuelta atrás: los 7 de octubre sin enlazar y los 12 sin su documento.
-cuenta: scripts/conta/produccion/cuentas/qbo-enlazar-pdf-o8phjc.sql
-supabase/vuelta-atras/20261229T1400_o8phjc_qbo_enlazar_pdf.down.sql
+# QBO · las 7 propuestas del 4T: la 1530 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran y suben a ERP10.
+cuenta: scripts/conta/produccion/cuentas/qbo-siete-o8phjc.sql
