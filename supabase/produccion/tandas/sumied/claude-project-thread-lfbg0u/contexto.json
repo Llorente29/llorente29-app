@@ -1,15 +1,44 @@
 {
- "_que": "EMC13 · al Cegid de sus clientes sociedad, las facturas del despacho · medido en SOLO LECTURA en producción el 29/12/2026 a las 06:40Z, ANTES de la tanda: conta_erp10_por_salir (md5 del cuerpo fba2ab7a) lleva una vez cada una de las dos frases que cambian. Añade una tabla vacía, once funciones nuevas, un índice y un cron; al aplicarse no abre ninguna sociedad y a Cegid no va nada. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T06:40Z",
+ "_que": "QBO y Anny · 55 facturas de lo cobrado sin factura en el 4T · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada se envía a clientes.",
+ "medido": "2026-12-29T09:00Z",
  "tanda": {
-  "supabase/migrations/20261229T0800_lfbg0u_emc13_del_despacho_a_cegid.sql": "a2e869a38cc2bc05c043e156770d482c"
+  "supabase/migrations/20261229T1300_lfbg0u_cobrado_sin_factura.sql": "6e2b6332454d9f0ba99bd7fc9c56e1d6"
  },
  "contexto": {
-  "tablas": ["public.account_connector", "public.accounts", "public.company", "public.company_account", "public.connector", "public.conta_emitida_a_cliente", "public.conta_erp10_a_mano", "public.conta_erp10_envio", "public.conta_erp10_salida_empresa", "public.conta_erp10_salida_partida", "public.conta_erp10_traida_sola", "public.conta_erp10_traida_sola_doc", "public.conta_erp10_traida_sola_mes", "public.customer_invoice", "public.journal_entry", "public.journal_entry_document", "public.journal_line", "public.party", "public.supplier", "public.supplier_invoice", "public.supplier_invoice_auto", "public.vat_book_entry"],
-  "funciones": ["public._conta_asiento_de_otra_emitida(uuid,uuid)", "public._conta_dice_numero(text,text,bigint)", "public._conta_erp10_factura_frenada(uuid,uuid)", "public._conta_emitida_espera_a_cegid(uuid,uuid)", "public._conta_nif_clave(text)", "public._conta_numero_de_otra_emitida(uuid,text,date,numeric)", "public._project_url()", "public._respaldar_funcion(text,text)", "public.conta_clave_numero(text)", "public.conta_erp10_por_salir(uuid,date)"],
+  "tablas": [
+   "public.bank_match",
+   "public.bank_movement",
+   "public.company",
+   "public.company_account",
+   "public.company_account_link",
+   "public.conta_banco_decision",
+   "public.conta_banco_decision_parte",
+   "public.conta_cegid_factura",
+   "public.conta_cegid_incidencia",
+   "public.conta_cobro_cliente",
+   "public.conta_factura_correccion",
+   "public.conta_factura_pendiente",
+   "public.conta_factura_sumied_emitida",
+   "public.conta_gc_cliente_datos",
+   "public.conta_gc_cobro",
+   "public.conta_gc_cobro_factura",
+   "public.customer_fiscal",
+   "public.customer_invoice",
+   "public.customer_invoice_payment",
+   "public.customer_invoice_suplido",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.party",
+   "public.tax_rate",
+   "public.withholding_rate"
+  ],
+  "funciones": [],
   "filas": {},
   "otras": {},
-  "camino": { "tablas": [], "funciones": [] },
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
   "usos": {},
   "registro": []
  }
