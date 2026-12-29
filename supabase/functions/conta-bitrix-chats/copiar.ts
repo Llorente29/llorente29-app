@@ -3,7 +3,9 @@
 // CHB1 (28/12/2026) · Los chats de grupo de Bitrix24, copiados al chat de Sumied. Lo que no toca ni la base ni la red de verdad
 // (tests/unit/modules/conta/gestoria/chatsDeBitrix.test.ts).
 //   · DE BITRIX24 SOLO SE LEE. La lista de métodos está cerrada y ninguno escribe, avisa ni marca como leído.
-//   · Nunca un directo: se piden sin ellos (SKIP_DIALOG), se descartan si vinieran, y solo se abre un «chat<número>».
+//   · Los grupos se piden sin directos (SKIP_DIALOG), se descartan si vinieran, y solo se abre un «chat<número>».
+//   · CHB2 (29/12): los directos, solo los del dueño de la conexión y solo si está encendido para esa persona. Sin `directosDe`, el
+//     lector no abre ninguno.
 //   · Tampoco los de tareas (los trae la copia de tareas) ni los canales abiertos, que son clientes.
 
 import type { Pedir } from '../conta-bitrix-leer/lectura.ts'
@@ -18,11 +20,14 @@ export const LEEN = ['im.recent.list', 'im.dialog.get', 'im.dialog.users.list', 
 export type Metodo = typeof LEEN[number]
 export type Leer = (metodo: Metodo, cuerpo: Fila) => Promise<unknown>
 
-export function lector(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>): Leer {
+export function lector(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>, directosDe: string | null = null): Leer {
   let primera = true
   const una = async (metodo: Metodo, cuerpo: Fila, intento: number): Promise<unknown> => {
     if (!LEEN.includes(metodo)) throw new Error('Ese método no está en la lista: de Bitrix24 solo se lee.')
-    if (cuerpo.DIALOG_ID !== undefined && !/^chat[1-9]\d*$/.test(texto(cuerpo.DIALOG_ID))) throw new Error('Solo se abre un chat de grupo, nunca un directo.')
+    const d0 = cuerpo.DIALOG_ID === undefined ? null : texto(cuerpo.DIALOG_ID)
+    const suyo = directosDe !== null && d0 !== null && /^[1-9]\d*$/.test(d0) && d0 !== directosDe
+    if (d0 !== null && !suyo && !/^chat[1-9]\d*$/.test(d0)) throw new Error('Solo se abre un chat de grupo, nunca un directo.')
+    if (metodo === 'im.recent.list' && cuerpo.SKIP_DIALOG !== 'Y' && directosDe === null) throw new Error('Los directos no se piden.')
     if (!primera) await esperar(500)
     primera = false
     const r = await pedir(`${url.trim().replace(/\/?$/, '/')}${metodo}.json`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) })
@@ -35,7 +40,7 @@ export function lector(pedir: Pedir, url: string, esperar: (ms: number) => Promi
   return (metodo, cuerpo) => una(metodo, cuerpo, 0)
 }
 
-export interface ChatVisto { id: number; titulo: string; clase: string; ultimo: number; at: string | null }
+export interface ChatVisto { con?: string; id: number; titulo: string; clase: string; ultimo: number; at: string | null }
 
 /** Por qué no se copia un chat de la lista; null si se copia. */
 export function porQueNo(item: Fila): 'directo' | 'de_tarea' | 'canal_abierto' | 'otro' | null {
@@ -70,6 +75,44 @@ export async function listar(leer: Leer, entera: boolean, hayTiempo: () => boole
       const id = Number(texto(i.id).slice(4))
       const m = (i.message ?? {}) as Fila
       chats.set(id, { id, titulo: texto(c.name) || texto(i.title), clase: texto(c.message_type) || texto(c.type), ultimo: numero(m.id), at: texto(m.date) || texto(i.date_last_activity) || null })
+    }
+    if (r?.hasMore !== true || !nuevos) return { chats: [...chats.values()], fuera, entera: true }
+    if (!entera || !hayTiempo()) return { chats: [...chats.values()], fuera, entera: false }
+  }
+}
+
+/** El número con que se guarda un directo: el de la otra persona, lejos de los de los grupos. */
+export const DIRECTO = 1_000_000_000_000
+/** Con qué nombre se abre un chat guardado. */
+export const dialogoDe = (id: number) => id > DIRECTO ? String(id - DIRECTO) : `chat${id}`
+
+/** Por qué no se copia un directo; null si se copia. Ni los robots, ni los clientes de los canales, ni las notas a uno mismo. */
+export function porQueNoDirecto(item: Fila, dueno: string): 'grupo' | 'conmigo' | 'robot' | 'canal_abierto' | null {
+  const u = (item.user && typeof item.user === 'object' ? item.user : {}) as Fila
+  if (item.type !== 'user' || !/^[1-9]\d*$/.test(texto(item.id))) return 'grupo'
+  if (texto(item.id) === dueno) return 'conmigo'
+  if (u.bot === true || u.bot === 'Y') return 'robot'
+  return u.connector === true || u.connector === 'Y' ? 'canal_abierto' : null
+}
+
+/** Los directos del dueño de la conexión, de lo último a lo más viejo. */
+export async function listarDirectos(leer: Leer, dueno: string, entera: boolean, hayTiempo: () => boolean = () => true): Promise<Lista> {
+  const chats = new Map<number, ChatVisto>()
+  const fuera: Record<string, number> = {}
+  const vistos = new Set<string>()
+  for (let desde = 0; ; desde += 200) {
+    const r = await leer('im.recent.list', { SKIP_CHAT: 'Y', SKIP_OPENLINES: 'Y', LIMIT: 200, OFFSET: desde }) as { items?: unknown; hasMore?: unknown } | null
+    let nuevos = 0
+    for (const i of lista(r?.items)) {
+      const con = texto(i.id)
+      if (vistos.has(con)) continue
+      vistos.add(con); nuevos++
+      const no = porQueNoDirecto(i, dueno)
+      if (no) { fuera[no] = (fuera[no] ?? 0) + 1; continue }
+      const m = (i.message ?? {}) as Fila
+      // Sin ningún mensaje no hay conversación que traer.
+      if (!numero(m.id)) { fuera.sin_mensajes = (fuera.sin_mensajes ?? 0) + 1; continue }
+      chats.set(DIRECTO + Number(con), { con, id: DIRECTO + Number(con), titulo: texto((i.user as Fila | undefined)?.name) || texto(i.title), clase: 'directo', ultimo: numero(m.id), at: texto(m.date) || null })
     }
     if (r?.hasMore !== true || !nuevos) return { chats: [...chats.values()], fuera, entera: true }
     if (!entera || !hayTiempo()) return { chats: [...chats.values()], fuera, entera: false }
@@ -118,7 +161,7 @@ export async function copiarChat(leer: Leer, id: number, o: {
   let copiados = 0
   while (o.hayTiempo()) {
     // Con FIRST_ID, los que van detrás de ese. Sin él empezaría por el primer no leído.
-    const p = preparar((await leer('im.dialog.messages.get', { DIALOG_ID: `chat${id}`, FIRST_ID: desde, LIMIT: 50 }) ?? {}) as Fila, o.cobros)
+    const p = preparar((await leer('im.dialog.messages.get', { DIALOG_ID: dialogoDe(id), FIRST_ID: desde, LIMIT: 50 }) ?? {}) as Fila, o.cobros)
     if (p.hasta <= desde) return { copiados, alDia: true }
     copiados += await o.guardar(p.mensajes, p.hasta)
     desde = p.hasta

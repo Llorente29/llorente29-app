@@ -1,6 +1,6 @@
 // CHB1 · Los chats de grupo de Bitrix24: solo se lee, nunca un directo, y ni se pierde ni se repite un mensaje.
 import { describe, expect, it } from 'vitest'
-import { copiarChat, type Fila, genteDe, LEEN, type Leer, lector, listar, porQueNo, preparar } from '../../../../../supabase/functions/conta-bitrix-chats/copiar'
+import { copiarChat, DIRECTO, dialogoDe, type Fila, genteDe, LEEN, type Leer, lector, listar, listarDirectos, porQueNo, preparar } from '../../../../../supabase/functions/conta-bitrix-chats/copiar'
 import { textoDelChatComun, textoDeMarcar, textoDeQuitar } from '../../../../../supabase/functions/conta-bitrix-suspension/plan'
 
 const chat = (id: number, c: Fila = {}, extra: Fila = {}) => ({ id: `chat${id}`, type: 'chat', message: { id: id * 10, date: '2026-12-01T10:00:00+01:00' }, chat: { name: `Grupo ${id}`, message_type: 'C', type: 'chat', entity_type: '', ...c }, ...extra })
@@ -19,7 +19,7 @@ describe('CHB1 · qué se puede pedir', () => {
   })
   it('un error no enseña la dirección, que es la llave', async () => {
     const leer = lector(async (u) => ({ ok: false, status: 403, json: async () => ({ error: `ACCESS_ERROR ${u}` }) }), 'https://prueba.example/rest/1/clavesecreta', async () => {})
-    await expect(leer('im.recent.list', {})).rejects.toThrow(/^(?!.*:\/\/).*ACCESS_ERROR/)
+    await expect(leer('im.recent.list', { SKIP_DIALOG: 'Y' })).rejects.toThrow(/^(?!.*:\/\/).*ACCESS_ERROR/)
   })
 })
 
@@ -74,5 +74,35 @@ describe('CHB1 · los mensajes', () => {
   })
   it('un mensaje borrado allí no entra, pero no para la copia', () => {
     expect(preparar({ messages: [m(4, 'x', { params: { IS_DELETED: 'Y' } })] }, false)).toEqual({ hasta: 4, repetidos: 0, mensajes: [] })
+  })
+})
+
+describe('CHB2 · los directos, solo los del dueño de la conexión', () => {
+  const con = (id: number, u: Fila = {}) => ({ id, type: 'user', title: `Persona ${id}`, message: { id: id * 10, date: '2026-12-01T10:00:00+01:00' }, user: { id, name: `Persona ${id}`, bot: false, connector: false, ...u } })
+  const conRed = (dueno: string | null) => {
+    const pedidas: string[] = []
+    return { pedidas, leer: lector(async (u) => { pedidas.push(u); return { ok: true, status: 200, json: async () => ({ result: [] }) } }, 'https://prueba.example/rest/1/clave', async () => {}, dueno) }
+  }
+  it('sin dueño comprobado no sale ni la lista ni una conversación', async () => {
+    const { leer, pedidas } = conRed(null)
+    await expect(leer('im.recent.list', { SKIP_CHAT: 'Y' })).rejects.toThrow('no se piden')
+    await expect(leer('im.dialog.messages.get', { DIALOG_ID: '7' })).rejects.toThrow('nunca un directo')
+    expect(pedidas).toEqual([])
+  })
+  it('con él se abre la otra persona; ni uno mismo ni algo raro; y sigue sin escribir', async () => {
+    const { leer, pedidas } = conRed('1')
+    await leer('im.dialog.messages.get', { DIALOG_ID: '7' })
+    for (const DIALOG_ID of ['1', 'sg3', '', '7; 8']) await expect(leer('im.dialog.messages.get', { DIALOG_ID })).rejects.toThrow('nunca un directo')
+    await expect(leer('im.message.add' as never, { DIALOG_ID: '7' })).rejects.toThrow('solo se lee')
+    expect(pedidas.length).toBe(1)
+  })
+  it('entran las personas; robots, clientes de canales, uno mismo, grupos y conversaciones vacías, no', async () => {
+    const leer: Leer = async () => ({ items: [con(7), con(1), con(8, { bot: true }), con(9, { connector: true }), chat(5), { ...con(10), message: { id: 0 } }], hasMore: false })
+    const l = await listarDirectos(leer, '1', true)
+    expect(l.chats).toEqual([{ con: '7', id: DIRECTO + 7, titulo: 'Persona 7', clase: 'directo', ultimo: 70, at: '2026-12-01T10:00:00+01:00' }])
+    expect(l.fuera).toEqual({ conmigo: 1, robot: 1, canal_abierto: 1, grupo: 1, sin_mensajes: 1 })
+  })
+  it('cada uno se abre por su nombre', () => {
+    expect([dialogoDe(DIRECTO + 7), dialogoDe(7)]).toEqual(['7', 'chat7'])
   })
 })

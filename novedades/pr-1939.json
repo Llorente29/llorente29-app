@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1939-1",
+  "pr": 1939,
+  "fecha": "2026-12-29T08:55:41Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en iPhone, iPad y Safari, los avisos del móvil salen también con Sumied abierto, para que el teléfono no los apague solo.",
+  "ruta": "/conta/crm/chat"
+ },
+ {
+  "id": "1939-2",
+  "pr": 1939,
+  "fecha": "2026-12-29T08:55:41Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "en el móvil, el panel «Avisos» de Tareas se ve entero; antes se cortaba por la izquierda.",
+  "ruta": "/conta/crm/tareas"
+ }
+]
