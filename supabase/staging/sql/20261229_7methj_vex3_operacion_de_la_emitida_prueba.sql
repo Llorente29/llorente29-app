@@ -14,7 +14,13 @@
 
 \set ON_ERROR_STOP 1
 begin;
--- La SOC4 está en producción y staging no la tiene: sin ella, la venta sin I.V.A. no va al libro. Si ya está, no hace nada; se va con el ROLLBACK.
+-- Producción tiene la autoliquidada (1400) y la emitida sin I.V.A. (SOC4); staging, no: sin ellas la venta sin I.V.A. no va al libro. Donde ya están no hacen nada, y se van con el ROLLBACK.
+-- El taller de staging pasa antes la 1000: se quita, para ponerla encima de esas dos, como en producción.
+select to_regprocedure('public._conta_traer_operacion(uuid,text)') is not null as ya_esta \gset
+\if :ya_esta
+\i supabase/vuelta-atras/20261229T1000_7methj_vex3_operacion_de_la_emitida.down.sql
+\endif
+\i supabase/migrations/20261223T1400_xnb8jd_traer_autoliquidadas.sql
 \i supabase/migrations/20261226T1300_d5szpu_soc4_emitida_sin_iva_al_libro.sql
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
