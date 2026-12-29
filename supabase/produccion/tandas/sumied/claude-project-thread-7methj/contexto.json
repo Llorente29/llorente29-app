@@ -1,12 +1,13 @@
 {
- "_que": "VEX2 · el cuadre de una sociedad concreta y el turno de la cola · medido en SOLO LECTURA en producción el 29/12/2026 a las 07:15Z, ANTES de la tanda: conta_erp10_cuadre_traidas_pendientes es la de CN6. La cambia con su respaldo; al aplicarse no escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
- "medido": "2026-12-29T07:15Z",
+ "_que": "VEX3 · la operación de una emitida traída y las ventas del 4T de cuatro sociedades. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-29T09:00Z",
  "tanda": {
-  "supabase/migrations/20261229T0830_7methj_vex2_cuadre_de_una_sociedad.sql": "fa5bfc7d7e207a483eb517909bf0312e"
+  "supabase/migrations/20261229T1000_7methj_vex3_operacion_de_la_emitida.sql": "30e0a91c7ada5578d754ccac013dc353",
+  "supabase/migrations/20261229T1010_7methj_vex3_emitidas_de_fuera_4t.sql": "f32d545def71222bf3aef9684f748d7f"
  },
  "contexto": {
-  "tablas": ["public.accounts", "public.company", "public.conta_erp10_cuadre", "public.conta_erp10_cuadre_reserva", "public.conta_erp10_cuadre_sociedad_mes", "public.conta_erp10_salida_empresa"],
-  "funciones": ["public._respaldar_funcion(text,text)", "public.conta_erp10_cuadre_es_traida(uuid)", "public.conta_erp10_cuadre_traidas_pendientes(date)", "public.cuenta_puede_salir(uuid)"],
+  "tablas": ["public.company", "public.conta_alta_sociedad", "public.customer_invoice", "public.import_run", "public.journal_entry", "public.journal_line", "public.vat_book_entry", "public.verifactu_operacion", "public.tax_rate"],
+  "funciones": ["public._respaldar_funcion(text,text)", "public._conta_traer_seguir(uuid,timestamp with time zone)", "public.conta_traer_dar_por_bueno(uuid,text)", "public._conta_traer_lo_nuevo(uuid,date,date,jsonb,text,boolean)", "public.conta_vat_book_desde_asiento(uuid)", "public._conta_cadena_rota(uuid)"],
   "filas": {},
   "otras": {},
   "camino": { "tablas": [], "funciones": [] },

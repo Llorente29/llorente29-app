@@ -1,3 +1,5 @@
-# VEX2 · pedir el cuadre de una sociedad concreta, y el turno de la cola de las traídas (0830).
-supabase/migrations/20261229T0830_7methj_vex2_cuadre_de_una_sociedad.sql
-supabase/staging/sql/20261229_7methj_vex2_cuadre_de_una_sociedad_prueba.sql
+# VEX3 · la venta sin I.V.A. traída de ERP10, con su operación (1000), y las del 4T de cuatro sociedades (1010: en staging no hace nada).
+supabase/migrations/20261229T1000_7methj_vex3_operacion_de_la_emitida.sql
+supabase/staging/sql/20261229_7methj_vex3_operacion_de_la_emitida_prueba.sql
+supabase/migrations/20261229T1010_7methj_vex3_emitidas_de_fuera_4t.sql
+supabase/staging/sql/20261229_7methj_vex3_emitidas_de_fuera_4t_prueba.sql
