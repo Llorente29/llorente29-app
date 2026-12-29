@@ -1,0 +1,5 @@
+# NOE1 · la lista de a quién no se escribe vale para todo; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261229T1500_37rd5o_no_escribir_a_nadie.sql
+supabase/staging/sql/20261229_noe1_no_escribir_prueba.sql
+supabase/migrations/20261229T1640_37rd5o_no_escribir_cola_y_permisos.sql
+supabase/staging/sql/20261229_noe1b_cola_prueba.sql

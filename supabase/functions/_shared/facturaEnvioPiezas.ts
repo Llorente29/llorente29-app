@@ -10,6 +10,7 @@
 import { lineaAparte } from "./cobro/avisoDeCargo.ts";
 import type { Herramientas } from "./cobro/facturaRecibo.ts";
 import { cuentaPuedeSalir } from "./puerta.ts";
+import { contactoPuedeRecibir } from "./noEscribir.ts";
 import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
 import { PLANTILLA_FACTURA_VENTA } from "./facturaVentaCorreo.ts";
@@ -67,6 +68,7 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
       if (error) console.error(`envío de factura · apuntar ${envio} · ${error.code ?? ""} ${error.message}`);
     },
     esDeVerdad: (accountId) => cuentaPuedeSalir(srv, accountId),
+    puedeEscribir: (accountId, para) => contactoPuedeRecibir(srv, accountId, para),
     frenoAbierto: (para) => cerrojoMarca(MARCAS.sumied, PLANTILLA_FACTURA_VENTA, para, Deno.env.get("CORREO_MARCA_ABIERTOS")).abierto,
     bajarPdf: async (ruta) => {
       const { data, error } = await srv.storage.from(BUCKET).download(ruta);
