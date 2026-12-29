@@ -34,6 +34,7 @@ import { SOLO_JULIO, puedeAutorizar } from './autoriza.ts'
 import { avisoDelExtra } from './extra.ts'
 import { deudaDelAviso, suscripcionesQueSePausan } from './pausas.ts'
 import { notasRepetidas } from './repetidos.ts'
+import { conVariasCuotas, cuotasDelRecibo } from './variasCuotas.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -269,8 +270,13 @@ Deno.serve(async (req) => {
       if (mal) { falla(`no cuadra: ${mal}`); continue }
       if (!datos.pago.domiciliacion && !datos.pago.transferencia) { falla('no tiene mandato vivo ni otra forma de pago que decirle'); continue }
 
-      const corr = componerAvisoDeCargo(datos)
       const explicaPausa = conMandato ? sePausan.get(party) ?? [] : []
+      // PAU3 · A quien le van a llegar varios correos de GoCardless, su párrafo con sus cuotas una a una.
+      let corr = componerAvisoDeCargo(datos)
+      if (explicaPausa.length > 1) {
+        try { corr = conVariasCuotas(corr, { trato: datos.trato, mes, cuotas: cuotasDelRecibo(filas), totalCent, pausas: explicaPausa.length }) }
+        catch (e) { falla(`no sale: ${e instanceof Error ? e.message : String(e)}`); continue }
+      }
       const para = prueba || !deVerdad ? (prueba ? correoDeQuien! : buzon!) : correoCliente!
       const asunto = prueba ? `[PRUEBA] ${corr.asunto}` : corr.asunto
       const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}.</p>` : ''
