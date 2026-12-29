@@ -1,10 +1,10 @@
 {
- "_que": "El PDF de lo emitido del mes, tres facturas del despacho, una a una, y los ingresos facturados que siguen pagando sus cuotas devueltas · medido en PRODUCCIÓN en solo lectura el 29/12: cambia cuatro funciones (misma firma), añade una fila a conta_union_codigo_mano, marca una recibida y casa 9 ingresos con 20 cuotas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "_que": "El PDF de lo emitido del mes, tres facturas del despacho, una a una, y los ingresos facturados que siguen pagando sus cuotas devueltas · medido en PRODUCCIÓN en solo lectura el 29/12: cambia cuatro funciones (misma firma), añade una fila a conta_union_codigo_mano, marca una recibida y casa 7 ingresos con 18 cuotas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T14:08Z",
  "tanda": {
   "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "a489450367b83a9d1d11c564eab77f65",
   "supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql": "82f7592cd0e23f551e221fa7c933aa61",
-  "supabase/migrations/20261229T1520_lfbg0u_el_ingreso_facturado_sigue_pagando.sql": "843e0c4196322d7bc3fa152d8683506a"
+  "supabase/migrations/20261229T1520_lfbg0u_el_ingreso_facturado_sigue_pagando.sql": "6a81eff2c1f2f51b07307ec7a42fdc6c"
  },
  "contexto": {
   "tablas": [

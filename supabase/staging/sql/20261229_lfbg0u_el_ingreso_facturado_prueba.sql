@@ -32,6 +32,9 @@ begin
     insert into public.conta_banco_decision (company_id, account_id, clave, decision, factura, quien) values (em, a, 'mov:' || m, 'paga_factura', '1/' || (9000 + k), 'Prueba');
     if k <> 3 then insert into public.conta_gc_cobro_factura (company_id, account_id, gc_id, invoice_id) values (em, a, 'mov:' || m || case when k = 4 then ':l2' else '' end, v); end if;
   end loop;
+  -- 5: de este ingreso nació la 1/9004 (anulada, pongamos), pero se dijo que paga la 1/9003: vale lo que se dijo.
+  insert into public.conta_banco_decision (company_id, account_id, clave, decision, factura, quien) values (em, a, 'mov:aaaaaaaa-0000-4000-8000-000000000005', 'paga_factura', '1/9003', 'Prueba');
+  insert into public.conta_gc_cobro_factura (company_id, account_id, gc_id, invoice_id) values (em, a, 'mov:aaaaaaaa-0000-4000-8000-000000000005', f[4]);
   insert into public.treasury_account (id, account_id, company_id, kind, name) values (t, a, em, 'cash', 'Caja inventada');
   insert into public.bank_statement (id, account_id, company_id, treasury_account_id, source, format, period_from, period_to, movements_count, new_count, repeated_count, continuity, unchecked_reason)
     values (e, a, em, t, 'fichero', 'csv', '2026-12-01', '2026-12-31', 2, 2, 0, 'sin_saldo', 'Prueba');
@@ -51,7 +54,8 @@ declare em uuid := (select company_id from public.conta_banco_cobro where moveme
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   d := public.conta_banco_cobros_datos(em)->'pagan';
-  if d <> '[{"facturas": ["1/9003"], "movement_id": "aaaaaaaa-0000-4000-8000-000000000003"}]'::jsonb then raise exception 'FALLA (a): solo el que paga una que ya existía: %', d; end if;
+  if (select string_agg(x->>'movement_id' || (x->>'facturas'), ' ' order by x->>'movement_id') from jsonb_array_elements(d) x)
+     is distinct from 'aaaaaaaa-0000-4000-8000-000000000003["1/9003"] aaaaaaaa-0000-4000-8000-000000000005["1/9003"]' then raise exception 'FALLA (a): solo los que pagan una que ya existía: %', d; end if;
   select b.*, p.name into r from public.conta_banco_cobro b join public.party p on p.id = b.party_id where b.movement_id = '6c07f440-6147-4b6d-8049-83e0d9a1b950';
   if (r.name, r.estado, r.recargo, r.cobro) is distinct from ('Cliente Inventado Uno'::text, 'casado'::text, 6.00, 0.00) or r.paga_facturas is not null then raise exception 'FALLA (b1): %', to_jsonb(r); end if;
   select b.*, p.name into r from public.conta_banco_cobro b join public.party p on p.id = b.party_id where b.movement_id = 'adaab203-0c81-492c-aae4-bbcc54fad86a';
