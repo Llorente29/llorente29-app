@@ -1,31 +1,16 @@
 {
- "_que": "QBO · cerrar noviembre · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T20:30Z",
+ "_que": "QBO · cerrar noviembre, segunda parte · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T20:50Z",
  "tanda": {
-  "supabase/migrations/20261229T2230_fhf4xd_qbo_noviembre_conciliar.sql": "9f2f83dc6c623705b14ff063c0f47029"
+  "supabase/migrations/20261229T2300_fhf4xd_qbo_noviembre_no_deducibles.sql": "83f2dc20801e91e5125653e4f1efc3b1"
  },
  "contexto": {
   "tablas": [
-   "public.bank_match",
-   "public.bank_match_item",
-   "public.bank_movement",
-   "public.company",
-   "public.conta_justificante_revision",
-   "public.journal_entry",
-   "public.journal_line",
-   "public.supplier_invoice",
-   "public.supplier_invoice_payment"
+   "public.conta_justificante_revision"
   ],
   "funciones": [],
   "filas": {
-   "public.bank_match": 2962,
-   "public.bank_match_item": 211,
-   "public.bank_movement": 5687,
-   "public.company": 498,
-   "public.conta_justificante_revision": 1860,
-   "public.journal_entry": 169415,
-   "public.journal_line": 429581,
-   "public.supplier_invoice": 59729
+   "public.conta_justificante_revision": 1868
   },
   "otras": {},
   "camino": {

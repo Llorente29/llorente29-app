@@ -1,2 +1,2 @@
-# QBO · cerrar noviembre. En ROLLBACK, con su prueba: la 2230 no hace nada en staging, son datos de producción.
-supabase/staging/sql/20261229_fhf4xd_qbo_noviembre_conciliar_prueba.sql
+# QBO · cerrar noviembre, segunda parte. En ROLLBACK, con su prueba: la 2300 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261229_fhf4xd_qbo_noviembre_no_deducibles_prueba.sql
