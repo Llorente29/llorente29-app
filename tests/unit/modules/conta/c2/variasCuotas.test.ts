@@ -19,8 +19,10 @@ const base: DatosAviso = {
 describe('PAU3 · varias cuotas', () => {
   it('una a una, sumando el recibo, y cuántos correos de GoCardless le llegan', () => {
     const r = renglonesDeVariasCuotas(d)!
-    expect(r.slice(0, 4)).toEqual(['Desde enero juntamos todas tus cuotas en un solo recibo de 74,20 €. Es la suma de:', '· Gestoría mensual: 53,00 €', '· Gestión laboral de Ana Prueba: 21,20 €', 'Total: 74,20 €'])
-    expect(r.at(-1)).toContain('unos 3 correos automáticos: 2 diciendo')
+    expect(r.slice(0, 4)).toEqual(['Desde enero juntamos todas tus cuotas en un solo recibo de 74,20 €. Es la suma de estas, con el IVA incluido:', '· Gestoría mensual: 53,00 €', '· Gestión laboral de Ana Prueba: 21,20 €', 'Total: 74,20 €'])
+    expect(r.at(-1)).toContain('unos 3 correos automáticos: 2 diciendo que una suscripción se ha puesto en pausa (uno por cada suscripción que tenías allí)')
+    const conRet = cuotasDelRecibo([lineas[0], { ...lineas[1], fiscal: { retencionCent: 300 } }])
+    expect(renglonesDeVariasCuotas({ ...d, cuotas: conRet })![0]).toContain('con el IVA incluido y la retención ya descontada:')
     expect(renglonesDeVariasCuotas({ ...d, trato: 'vosotros' })!.join(' ')).toMatch(/vuestras cuotas.*No tenéis que hacer nada.*os va a mandar.*vuestros servicios/)
   })
   it('sustituye al párrafo corto, de tú y de vosotros, y deja lo demás igual', () => {
@@ -32,9 +34,17 @@ describe('PAU3 · varias cuotas', () => {
       expect(c.texto.split('SERVICIOS DE DICIEMBRE')[1]).toBe(antes.texto.split('SERVICIOS DE DICIEMBRE')[1])
     }
   })
-  it('con una cuota, una pausa o si no suma el recibo, el correo de siempre, byte a byte', () => {
+  it('con una sola suscripción, el correo de siempre, byte a byte', () => {
     const antes = componerAvisoDeCargo(base)
-    for (const x of [{ ...d, pausas: 1 }, { ...d, cuotas: d.cuotas.slice(0, 1) }, { ...d, totalCent: 7421 }]) expect(conVariasCuotas(antes, x)).toBe(antes)
+    expect(conVariasCuotas(antes, { ...d, pausas: 1 })).toBe(antes)
+  })
+  it('si no son varias cuotas o no suman el recibo, sin la lista, pero con los correos que le van a llegar', () => {
+    for (const x of [{ ...d, cuotas: d.cuotas.slice(0, 1) }, { ...d, totalCent: 7421 }]) {
+      const r = renglonesDeVariasCuotas(x)!
+      expect(r).toHaveLength(3)
+      expect(r[0]).toMatch(/en un solo recibo de 74,2[01] €\.$/)
+      expect(r[2]).toContain('unos 3 correos automáticos')
+    }
   })
   it('si no está el párrafo corto, falla: no sale un correo a medias', () => {
     expect(() => conVariasCuotas(componerAvisoDeCargo({ ...base, sePausa: false }), d)).toThrow(/no se ha encontrado/)

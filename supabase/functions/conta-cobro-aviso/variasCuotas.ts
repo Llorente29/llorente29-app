@@ -7,7 +7,7 @@
 
 import { euros, type CorreoAviso } from '../_shared/cobro/avisoDeCargo.ts'
 
-export interface CuotaDelRecibo { texto: string; trabajador: string | null; importeCent: number }
+export interface CuotaDelRecibo { texto: string; trabajador: string | null; importeCent: number; /** Su importe lleva la retención ya descontada. */ conRetencion?: boolean }
 export interface DatosVariasCuotas { trato: 'tu' | 'vosotros'; /** AAAA-MM del cobro. */ mes: string; cuotas: readonly CuotaDelRecibo[]; totalCent: number; /** Suscripciones que se pausan: un correo de GoCardless por cada una. */ pausas: number }
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -29,20 +29,25 @@ export function cuotasDelRecibo(lineas: readonly Record<string, unknown>[]): Cuo
   return lineas.map((l) => {
     const t = Array.isArray(l.trabajadores) ? (l.trabajadores as { nombre?: unknown }[]) : []
     const nombre = t.length === 1 && typeof t[0]?.nombre === 'string' && t[0].nombre.trim() ? t[0].nombre : null
-    return { texto: String(l.texto ?? 'Servicio'), trabajador: nombre, importeCent: Math.round(Number(l.importeCent ?? 0)) }
+    return { texto: String(l.texto ?? 'Servicio'), trabajador: nombre, importeCent: Math.round(Number(l.importeCent ?? 0)),
+      conRetencion: Number((l.fiscal as { retencionCent?: unknown } | null | undefined)?.retencionCent ?? 0) > 0 }
   })
 }
 
-/** Los renglones de su párrafo, o null si no tiene varias cuotas o no suman el recibo (entonces vale el párrafo de siempre). */
+/**
+ * Los renglones de su párrafo, o null si GoCardless solo le va a mandar el correo de una suscripción (vale el párrafo de siempre).
+ * Si las cuotas no son varias o no suman el recibo, sin la lista: los correos que le llegan se dicen siempre.
+ */
 export function renglonesDeVariasCuotas(d: DatosVariasCuotas): string[] | null {
-  if (d.pausas < 2 || d.cuotas.length < 2 || d.cuotas.reduce((s, c) => s + c.importeCent, 0) !== d.totalCent) return null
+  if (d.pausas < 2) return null
+  const lista = d.cuotas.length > 1 && d.cuotas.reduce((s, c) => s + c.importeCent, 0) === d.totalCent
   const tu = d.trato === 'tu'
   return [
-    `Desde ${MESES[Number(d.mes.slice(5, 7)) - 1]} juntamos todas ${tu ? 'tus' : 'vuestras'} cuotas en un solo recibo de ${euros(d.totalCent)}. Es la suma de:`,
-    ...d.cuotas.map((c) => `· ${nombreDe(c)}: ${euros(c.importeCent)}`),
-    `Total: ${euros(d.totalCent)}`,
+    `Desde ${MESES[Number(d.mes.slice(5, 7)) - 1]} juntamos todas ${tu ? 'tus' : 'vuestras'} cuotas en un solo recibo de ${euros(d.totalCent)}.${lista
+      ? ` Es la suma de estas, con el IVA incluido${d.cuotas.some((c) => c.conRetencion) ? ' y la retención ya descontada' : ''}:` : ''}`,
+    ...(lista ? [...d.cuotas.map((c) => `· ${nombreDe(c)}: ${euros(c.importeCent)}`), `Total: ${euros(d.totalCent)}`] : []),
     `Se cargan todas juntas ese día, también las que antes iban en otra fecha, y en la misma cuenta de siempre. No ${tu ? 'tienes' : 'tenéis'} que hacer nada.`,
-    `GoCardless, la empresa que pasa los recibos al banco, ${tu ? 'te' : 'os'} va a mandar unos ${d.pausas + 1} correos automáticos: ${d.pausas} diciendo que una suscripción se ha puesto en pausa (uno por cada cuota) y otro con ${tu ? 'tu' : 'vuestro'} próximo pago. Son por este cambio: ${tu ? 'tus' : 'vuestros'} servicios siguen igual y cada cuota se cobra una sola vez, dentro de este recibo.`,
+    `GoCardless, la empresa que pasa los recibos al banco, ${tu ? 'te' : 'os'} va a mandar unos ${d.pausas + 1} correos automáticos: ${d.pausas} diciendo que una suscripción se ha puesto en pausa (uno por cada suscripción que ${tu ? 'tenías' : 'teníais'} allí) y otro con ${tu ? 'tu' : 'vuestro'} próximo pago. Son por este cambio: ${tu ? 'tus' : 'vuestros'} servicios siguen igual y cada cuota se cobra una sola vez, dentro de este recibo.`,
   ]
 }
 
