@@ -4,7 +4,7 @@
 // para un administrador, lo que decide el despacho (encendido, hora, solo laborables, días de adelanto). Confirma con contenido (regla 8).
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Mail } from 'lucide-react'
+import { Mail, X } from 'lucide-react'
 import { rpc } from '@/modules/conta/services/bd'
 import { apagarAvisos, encenderAvisos, probarAvisos } from '@/modules/conta/crm/chat/fase3'
 
@@ -49,7 +49,8 @@ export default function AvisosCorreo({ cuenta, abiertoAlEmpezar = false }: { cue
     <div style={{ position: 'relative' }}>
       <button type="button" className="tar-boton" aria-expanded={abierto} onClick={alternar}><Mail size={14} />Avisos</button>
       {abierto && (
-        <div role="dialog" aria-label="Avisos" className="tar-grupo" style={{ position: 'absolute', right: 0, top: '110%', zIndex: 50, width: 340, display: 'grid', gap: 8 }}>
+        <div role="dialog" aria-label="Avisos" className="tar-grupo tar-avisos">
+          <button type="button" className="tar-avisos-cerrar" aria-label="Cerrar los avisos" onClick={alternar}><X size={16} aria-hidden /></button>
           {!a ? <p className="tar-gris">{q.isError ? 'No se han podido leer los avisos.' : 'Leyendo…'}</p> : (
             <>
               <strong>En el móvil o el ordenador</strong>

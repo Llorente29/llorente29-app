@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1938-1",
+  "pr": 1938,
+  "fecha": "2026-12-29T08:04:58Z",
+  "producto": "sumied",
+  "apartado": "Chat del equipo",
+  "frase": "preparado para traer los mensajes directos de Bitrix24 de quien tiene la conexión, visibles solo para las dos personas.",
+  "ruta": null
+ },
+ {
+  "id": "1938-2",
+  "pr": 1938,
+  "fecha": "2026-12-29T08:04:58Z",
+  "producto": "sumied",
+  "apartado": "Chat del equipo",
+  "frase": "entrar en un grupo copiado de Bitrix24 ya no manda un aviso.",
+  "ruta": null
+ }
+]

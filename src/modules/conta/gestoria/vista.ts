@@ -133,10 +133,13 @@ export function filtrarPorChip(filas: readonly ClienteGestoria[], chip: string |
 export const filtrarPorEmisor = (filas: readonly ClienteGestoria[], emisor: string | null) =>
   emisor ? filas.filter((f) => f.emisorId === emisor) : [...filas]
 
+/** Gestión laboral por trabajador: la de siempre y la que se factura sin retención (LSR1), que para quien mira es lo mismo. */
+const esLaboral = (servicio: string) => servicio === 'gestion_laboral' || servicio === 'gestion_laboral_sin_retencion'
+
 /** Las letras de lo que se le cobra: C (contabilidad y gestoría), L (laboral), S (otros servicios). */
 export function letrasDeServicios(lineas: readonly Linea[]): ('C' | 'L' | 'S')[] {
   const s = new Set<'C' | 'L' | 'S'>()
-  for (const l of lineas) s.add(l.servicio === 'gestoria_mensual' ? 'C' : l.servicio === 'gestion_laboral' ? 'L' : 'S')
+  for (const l of lineas) s.add(l.servicio === 'gestoria_mensual' ? 'C' : esLaboral(l.servicio) ? 'L' : 'S')
   return (['C', 'L', 'S'] as const).filter((x) => s.has(x))
 }
 export const NOMBRE_LETRA = { C: 'Contabilidad', L: 'Laboral', S: 'Otros servicios' } as const
@@ -153,7 +156,7 @@ export function figura(nif: string | null): 'Sociedad' | 'Autónomo' | null {
 }
 
 export const empleadosDe = (lineas: readonly Linea[], mes: Mes) =>
-  lineas.filter((l) => l.servicio === 'gestion_laboral' && l.empleado && vale(l.desde, l.hasta, mes)).length
+  lineas.filter((l) => esLaboral(l.servicio) && l.empleado && vale(l.desde, l.hasta, mes)).length
 
 export const FORMA_COBRO: Record<string, string> = {
   gocardless: 'Domiciliación', transferencia: 'Transferencia', tarjeta: 'Tarjeta', efectivo: 'Efectivo',
@@ -193,7 +196,7 @@ export interface Ficha {
 }
 
 export function fichaDe(clienteId: string, emisor: string, mes: Mes, lineas: Linea[], tarifas: Tarifa[], suscripciones: SuscripcionActiva[],
-  porEmpleado: (servicio: string) => boolean = (s) => s === 'gestion_laboral'): Ficha {
+  porEmpleado: (servicio: string) => boolean = esLaboral): Ficha {
   const comp = comparar(clienteId, mes, lineas.filter((l) => l.emisor === emisor), tarifas, suscripciones.filter((s) => s.emisor === emisor))
   const delMes = new Map(comp.lineas.map((x) => [x.lineaId, x]))
   const porServicio = new Map<string, Linea[]>()

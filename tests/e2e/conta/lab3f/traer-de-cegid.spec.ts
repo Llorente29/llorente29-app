@@ -83,9 +83,9 @@ test('LAB3f · una empresa por la conexión: se lee por tandas, se revisa lo vac
 })
 
 test('LAB3f · «Actualizar con Cegid»: un botón, el avance, una cifra que suma y un sí o un no por persona', async ({ page }) => {
-  const cuenta = { personas: 3, deAlta: 2, deBaja: 1, crear: 2, completar: 0, igual: 0, revisar: 1, noTraer: 0, contratos: 4, otroContrato: 0, situacion: 0, sinCentro: 0, vacios: { IBAN: 2 } }
+  const cuenta = { personas: 3, deAlta: 2, deBaja: 1, crear: 2, completar: 0, igual: 0, revisar: 1, noTraer: 0, contratos: 4, otroContrato: 0, situacion: 0, sinCentro: 0, repetidas: 1, vacios: { IBAN: 2 } }
   const empresa = (codigo: string, nombre: string, x: object) => ({ id: EMPRESA.replace(/11$/, codigo.padStart(2, '0').slice(-2)), codigo, nombre, estado: 'hecha', motivo: null, cuenta: null, hecha_en: '2026-12-28T10:05:00Z', traidos: [], ...x })
-  const persona = { empresa: EMPRESA.replace(/11$/, '40'), codigo: 7, que: 'sin_contrato', motivo: 'En Cegid no tiene contrato ni número de afiliación.', nombre: 'PERSONA INVENTADA SIETE', alta: '2024-03-01', baja: null, dicho: false }
+  const persona = { empresa: EMPRESA.replace(/11$/, '40'), codigo: 7, que: 'por_aclarar', motivo: 'Cegid le pone la baja antes del alta.', nombre: 'PERSONA INVENTADA SIETE', alta: '2024-03-01', baja: null, dicho: false }
   // 0, sin pedir; 1, en marcha; 2, acabada; 3, dicho que no y acabada.
   let paso = 0
   const dicho: unknown[] = []
@@ -115,6 +115,7 @@ test('LAB3f · «Actualizar con Cegid»: un botón, el avance, una cifra que sum
   await expect(page.locator('[data-prueba="cegid-avance"]')).toContainText('Miradas 2 de 3 empresas', { timeout: 20_000 })
   await expect(page.locator('[data-prueba="cegid-cuando"]')).toContainText('Actualizado el 28 de diciembre', { timeout: 20_000 })
   await expect(page.locator('[data-prueba="cegid-suma"]')).toHaveText('2 están en Sumied + 1 por revisar = 3')
+  await expect(page.locator('[data-prueba="cegid-repetidas"]')).toContainText('1 ficha repetida en Cegid')
   await expect(page.locator('[data-prueba="cegid-fallos"]')).toContainText('1 empresa no se ha podido leer')
   await expect(page.locator('[data-prueba="cegid-empresas"] summary')).toContainText('1 con trabajadores + 1 sin ninguno + 1 que no se han podido = 3 empresas')
   await page.locator('[data-prueba="cegid-no"]').click()

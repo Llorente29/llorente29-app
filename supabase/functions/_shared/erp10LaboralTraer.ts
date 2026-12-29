@@ -169,7 +169,7 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
     if (estado === 'acabado' && sit.deAlta) avisos.push('Sigue de alta, pero su último contrato en Cegid ya acabó.')
     if (estado === 'por empezar') avisos.push(`Su contrato empieza el ${dia(fechaErp10(k.fechaAlta) ?? '')}.`)
     if (estado === 'en vigor' && futuros.length) avisos.push(`Tiene otro contrato que empieza el ${dia(fechaErp10(futuros[futuros.length - 1].fechaAlta) ?? '')}: no se trae hasta entonces.`)
-    if (vivos > 1) avisos.push(`Tiene ${vivos} contratos en vigor a la vez: se trae el último.`)
+    if (vivos > 1) avisos.push(`Tiene ${vivos} contratos en vigor a la vez.`)
     const n = e.nominas?.get(`${codigo}|${ent(k.numeroContratacion) ?? ''}`)
     if (n) {
       d['Última nómina'] = JSON.stringify(n)
@@ -197,7 +197,7 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
 }
 
 /**
- * El contrato que se trae y los que ya acabaron. Dos con el mismo inicio serían el mismo para la base: entra uno (el que está en
+ * El contrato de ahora, los que ya acabaron y, si Cegid tiene otro sin cerrar, también. Dos con el mismo inicio serían el mismo para la base: entra uno (el que está en
  * vigor o el de número mayor). De un contrato anterior se dice solo lo suyo: ni el convenio ni el centro de ahora se le ponen.
  */
 function historialDe(k: Fila, contratos: Fila[], d: DatosConexion, e: ContextoEmpresa, hoy: string): { filas: DatosContrato[]; fuera: number } {
@@ -214,11 +214,13 @@ function historialDe(k: Fila, contratos: Fila[], d: DatosConexion, e: ContextoEm
   const inicios = new Set([inicio])
   const numeros = new Set([ent(k.numeroContratacion)])
   let fuera = 0
-  const acabados = contratos.filter((c) => c !== k && (txt(c.fechaBaja) ? (fechaErp10(c.fechaBaja) ?? '') < hoy : false))
+  // Los que ya acabaron y, si hay otro sin cerrar, también: sin su final, o con el de la baja de la persona.
+  const empezado = (c: Fila) => (fechaErp10(c.fechaAlta) ?? '9') <= hoy
+  const otros = contratos.filter((c) => c !== k && (txt(c.fechaBaja) ? (fechaErp10(c.fechaBaja) ?? '') < hoy || empezado(c) : empezado(c)))
     .sort((a, b) => (fechaErp10(b.fechaAlta) ?? '').localeCompare(fechaErp10(a.fechaAlta) ?? '') || (ent(b.numeroContratacion) ?? 0) - (ent(a.numeroContratacion) ?? 0))
-  for (const c of acabados) {
-    const alta = fechaErp10(c.fechaAlta), baja = fechaErp10(c.fechaBaja), numero = ent(c.numeroContratacion)
-    if (!alta || !baja || baja < alta || inicios.has(alta)) { fuera++; continue }
+  for (const c of otros) {
+    const alta = fechaErp10(c.fechaAlta), baja = txt(c.fechaBaja) ? fechaErp10(c.fechaBaja) : d.Baja ?? '', numero = ent(c.numeroContratacion)
+    if (!alta || baja === null || (baja && baja < alta) || inicios.has(alta)) { fuera++; continue }
     inicios.add(alta)
     const grupo = ent(c.grupoCotizacion), cno = ent(c.codigoOcupacion), clave = ent(c.codigoContrato)
     const numeroCentro = ent(c.centroTrabajo), centro = numeroCentro ? e.centros.get(numeroCentro) : undefined

@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1934-1",
+  "pr": 1934,
+  "fecha": "2026-12-29T12:41:50Z",
+  "producto": "sumied",
+  "apartado": "Alta desde ERP10",
+  "frase": "un autónomo con un epígrafe que no existe entra con el de su grupo y un aviso para revisarlo.",
+  "ruta": null
+ },
+ {
+  "id": "1934-2",
+  "pr": 1934,
+  "fecha": "2026-12-29T12:41:50Z",
+  "producto": "sumied",
+  "apartado": "Sociedades traídas de ERP10",
+  "frase": "las facturas con varios tipos de I.V.A., cada uno en su cuenta, van al libro del I.V.A.",
+  "ruta": null
+ }
+]

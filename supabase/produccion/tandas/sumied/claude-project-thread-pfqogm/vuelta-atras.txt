@@ -1,3 +1,4 @@
-# CHB1 · la vuelta atrás: se deja de copiar y fuera sus tablas y funciones. Lo ya copiado se queda.
-cuenta: scripts/conta/produccion/cuentas/chb1-chats-de-bitrix.sql
-supabase/vuelta-atras/20261228T2045_pfqogm_chb1_chats_de_bitrix.down.sql
+# CHB5 y CHB4 · la vuelta atrás: el usuario viejo, activo otra vez, y la comprobación de antes.
+cuenta: scripts/conta/produccion/cuentas/chb5-un-solo-julio.sql
+supabase/vuelta-atras/20261229T0940_pfqogm_chb5_un_solo_usuario_de_julio.down.sql
+supabase/vuelta-atras/20261229T0930_pfqogm_chb4_la_conexion_de_un_usuario_unido.down.sql
