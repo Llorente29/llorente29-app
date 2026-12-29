@@ -2,7 +2,7 @@
  "_que": "QBO · 12 movimientos con su documento · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T12:36Z",
  "tanda": {
-  "supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql": "895174d108c1e815f1f65f986fd0f259"
+  "supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql": "3ac2125605599d6f9c9d7b7763a2360a"
  },
  "contexto": {
   "tablas": [

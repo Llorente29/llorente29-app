@@ -4,6 +4,3 @@
 # Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/qbo-enlazar-pdf-o8phjc.sql
 supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql
-sin-vuelta-atras: supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql · motivo: son 12 enlaces a documentos y asientos que ya estaban; uno mal puesto se deshace en Bancos, y el libro no cambia.
-esperado: qbo-enlazar-pdf-o8phjc · movimientos sin conciliar, de 12 = 0
-esperado: qbo-enlazar-pdf-o8phjc · movimientos sin decir su documento, de 12 = 0

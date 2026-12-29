@@ -7,7 +7,7 @@
 --   1 · 7 de octubre, que el libro ya tenía (traídos de ERP10): se enlazan con su asiento, con _bank_casar_nucleo. Ningún asiento nuevo.
 --   2 · Esos 7 y otros 5 que ya estaban conciliados dicen qué documento tienen (conta_justificante_revision).
 --
--- NO crea ni cambia ningún asiento, ni ninguna factura, ni nada en ERP10. No cambia el saldo de ninguna cuenta.
+-- Con vuelta atrás. NO crea ni cambia ningún asiento, ni ninguna factura, ni nada en ERP10. No cambia el saldo de ninguna cuenta.
 -- Fuera, a propósito: el cargo de 355,82 del 03/11. Lo que hay es el recibo del banco, no la factura, y sin ella no se descuenta su IVA (61,75).
 --
 -- PARA, sin tocar nada, si algo no es lo medido el 29/12: un movimiento que cambia o ya dice su documento, un documento que no está, o un asiento con otro

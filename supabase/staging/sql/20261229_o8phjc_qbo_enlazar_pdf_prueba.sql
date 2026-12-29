@@ -1,7 +1,7 @@
 -- supabase/staging/sql/20261229_o8phjc_qbo_enlazar_pdf_prueba.sql
 --
 -- SOLO STAGING (y una base local). Prueba de la 20261229T1400 en ROLLBACK. Son datos de producción: aquí se comprueba que, sin la empresa de QBO,
--- no hace nada, dos veces (va sin vuelta atrás, y lo declara su tanda). Lo demás (los importes, los asientos y las guardas) lo mira el ensayo de producción.
+-- no hace nada, ida, vuelta e ida. Lo demás (los importes, los asientos y las guardas) lo mira el ensayo de producción.
 -- sin usuario: la 1400 son datos que se ponen como dueño de la base; no crea nada que use una persona.
 \set ON_ERROR_STOP 1
 begin;
@@ -10,6 +10,7 @@ do $$ begin
 end $$;
 create temp table oc_antes as select (select count(*) from public.bank_match) as m, (select count(*) from public.journal_entry) as j, (select count(*) from public.conta_justificante_revision) as s;
 \i supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql
+\i supabase/vuelta-atras/20261229T1400_o8phjc_qbo_enlazar_pdf.down.sql
 \i supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql
 do $$ begin
   if exists (select 1 from oc_antes where m <> (select count(*) from public.bank_match) or j <> (select count(*) from public.journal_entry) or s <> (select count(*) from public.conta_justificante_revision)) then
