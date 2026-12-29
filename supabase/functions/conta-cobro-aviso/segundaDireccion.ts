@@ -13,19 +13,25 @@ export function buzonDe(correo: string): string {
   return dominio === 'gmail.com' || dominio === 'googlemail.com' ? `${usuario.split('+')[0].replace(/\./g, '')}@gmail.com` : `${usuario}@${dominio}`
 }
 
-/** La dirección de GoCardless, si vale y es otro buzón que el de la ficha; si no, null. */
-export function otraDireccion(ficha: string, gocardless: string | null | undefined): string | null {
-  const gc = (gocardless ?? '').trim().toLowerCase()
-  return CORREO.test(gc) && buzonDe(gc) !== buzonDe(ficha) ? gc : null
+/** Las direcciones de GoCardless que valen y son otro buzón que el de la ficha, sin repetir. */
+export function otrasDirecciones(ficha: string, gocardless: readonly (string | null | undefined)[]): string[] {
+  const otras = new Map<string, string>()
+  for (const x of gocardless) {
+    const gc = (x ?? '').trim().toLowerCase()
+    if (CORREO.test(gc) && buzonDe(gc) !== buzonDe(ficha) && !otras.has(buzonDe(gc))) otras.set(buzonDe(gc), gc)
+  }
+  return [...otras.values()]
 }
 
+/** Las de los clientes de GoCardless de las suscripciones que se le van a pausar: es a quien GoCardless va a escribir. */
 // deno-lint-ignore no-explicit-any
-export async function segundaDireccion(admin: any, empresa: string, party: string, ficha: string): Promise<string | null> {
-  const { data: cc, error: eC } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
-  if (eC) throw new Error(`no se ha podido leer su ficha de cobro: ${eC.message}`)
-  const gc = (cc as Fila | null)?.gc_cliente_id
-  if (!gc) return null
-  const { data: g, error: eG } = await admin.from('conta_gc_cliente').select('correo').eq('company_id', empresa).eq('gc_id', String(gc)).maybeSingle()
+export async function segundasDirecciones(admin: any, empresa: string, suscripciones: readonly string[], ficha: string): Promise<string[]> {
+  if (!suscripciones.length) return []
+  const { data: subs, error: eS } = await admin.from('conta_gc_suscripcion').select('gc_cliente_id').eq('company_id', empresa).in('gc_id', [...suscripciones])
+  if (eS) throw new Error(`no se han podido leer sus suscripciones: ${eS.message}`)
+  const ids = [...new Set(((subs ?? []) as Fila[]).map((x) => String(x.gc_cliente_id ?? '')).filter(Boolean))]
+  if (!ids.length) return []
+  const { data: gc, error: eG } = await admin.from('conta_gc_cliente').select('gc_id, correo').eq('company_id', empresa).in('gc_id', ids)
   if (eG) throw new Error(`no se ha podido leer su dirección de GoCardless: ${eG.message}`)
-  return otraDireccion(ficha, (g as Fila | null)?.correo as string | null)
+  return otrasDirecciones(ficha, ((gc ?? []) as Fila[]).map((x) => x.correo as string | null))
 }
