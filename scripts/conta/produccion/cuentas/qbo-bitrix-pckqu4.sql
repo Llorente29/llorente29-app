@@ -1,6 +1,6 @@
 -- scripts/conta/produccion/cuentas/qbo-bitrix-pckqu4.sql
 --
--- QBO · documentos de Bitrix y Drive (20261229T2000 y T2010) · LO QUE CUENTA LA TANDA, antes, con la tanda (en el ensayo) y después.
+-- QBO · documentos de Bitrix y Drive (20261229T2000) · LO QUE CUENTA LA TANDA, antes, con la tanda (en el ensayo) y después.
 -- SOLO LEE. Solo números (T11). Dice lo que FALTA por hacer: después, 0 (y en staging, que no los tiene, 0 antes y después).
 --   1. Movimientos que se cierran con su documento y aún no lo tienen: de 5 a 0.
 --   2. La factura C26/1675 sin pagar: de 1 a 0.
