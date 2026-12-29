@@ -10,6 +10,8 @@
 //   · cómo pagar: domiciliación (fecha y cuenta), transferencia (IBAN y concepto = nº de nota), tarjeta o Bizum si hay;
 //   · firma, «Este documento no es una factura…» y el aviso de confidencialidad.
 //   · PAU1 (24/12, Julio: «un solo correo nuestro»): el mes en que Sumied pasa a cobrar, un párrafo explica el correo de pausa de GoCardless.
+//   · PAU2 (29/12, Julio: «este es un correo de avisar del cambio de gocardless, ¿qué tiene que ver los recobros?»): ese mes el aviso no
+//     lleva deuda, recargo ni «pendiente», ni en el asunto. Los avisos de recobro van aparte.
 // Cada nota se carga por separado y cada pago se aplica a la más antigua. Aplazamientos: no salen de serie.
 
 import { mesAnterior } from './recibo.ts'
@@ -84,7 +86,9 @@ const ddmmaaaa = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0,
 export const fechaLarga = (f: string) => `${Number(f.slice(8, 10))} de ${MESES[Number(f.slice(5, 7)) - 1]} de ${f.slice(0, 4)}`
 const ibanEnGrupos = (iban: string) => iban.replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ')
 
+/** Lo que debe de antes y se le dice en este aviso. PAU2 · En el aviso del cambio de GoCardless, nada: eso es del recobro. */
 export function pendienteTotal(d: DatosAviso): number {
+  if (d.sePausa) return 0
   return d.pendientes.reduce((s, p) => s + p.importeCent, 0) + (d.recargo?.importeCent ?? 0)
 }
 
