@@ -1,0 +1,28 @@
+-- supabase/vuelta-atras/20261229T2000_d5szpu_alt11_iva_varias_cuentas.down.sql
+-- ALT11 · Los apuntes de I.V.A. de esas facturas otra vez sin tipo, fuera del libro, y las cadenas vueltas a encadenar.
+-- Su prueba: supabase/staging/sql/20261229_d5szpu_alt11_iva_varias_cuentas_prueba.sql
+set local lock_timeout = '20s';
+set constraints public.trg_journal_entry_valida_con_pdf immediate;
+alter table public.journal_entry disable trigger trg_journal_entry_inalterable;
+alter table public.journal_line disable trigger trg_journal_line_inalterable;
+do $$
+declare v_prev text; r record; e record;
+begin
+  if to_regclass('public.conta_respaldo_d5szpu_iva_cuentas') is null or not exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas) then return; end if;
+  delete from public.vat_book_entry v using public.conta_respaldo_d5szpu_iva_cuentas b where b.tabla = 'añadido:vat_book_entry' and v.id = b.fila;
+  update public.journal_line l set tax_rate_id = null, tax_base = null, vat_book = null, vat_deductible = null from public.conta_respaldo_d5szpu_iva_cuentas b where b.tabla = 'journal_line' and l.id = b.fila;
+  -- La cadena se vuelve a encadenar entera desde el primero: después han podido entrar asientos nuevos.
+  for e in select j.company_id c, min(j.chain_seq) s from public.journal_entry j join public.conta_respaldo_d5szpu_iva_cuentas b on b.tabla = 'journal_entry' and j.id = b.fila group by 1 loop
+    select hash into v_prev from public.journal_entry where company_id = e.c and chain_seq < e.s order by chain_seq desc limit 1;
+    for r in select id from public.journal_entry where company_id = e.c and chain_seq >= e.s order by chain_seq loop
+      update public.journal_entry set prev_hash = v_prev, hash = public.journal_huella(v_prev, public.journal_entry_canonico(r.id)) where id = r.id returning hash into v_prev;
+    end loop;
+    if public._conta_cadena_rota(e.c) <> 0 then raise exception 'ALT11: una cadena no cuadra al volver.'; end if;
+  end loop;
+  if exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas b join public.journal_entry j on j.id = b.fila where b.tabla = 'journal_entry' and j.hash is distinct from b.antes->>'hash') then
+    raise exception 'ALT11: alguna huella no vuelve a ser la de antes.'; end if;
+end $$;
+alter table public.journal_line enable trigger trg_journal_line_inalterable;
+alter table public.journal_entry enable trigger trg_journal_entry_inalterable;
+set constraints public.trg_journal_entry_valida_con_pdf deferred;
+drop table if exists public.conta_respaldo_d5szpu_iva_cuentas;

@@ -1,0 +1,127 @@
+-- supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql
+-- cambia: public.journal_entry · prueba: supabase/staging/sql/20261229_d5szpu_alt11_iva_varias_cuentas_prueba.sql
+-- cambia: public.journal_line · prueba: supabase/staging/sql/20261229_d5szpu_alt11_iva_varias_cuentas_prueba.sql
+-- (Las dos: solo se apaga y se enciende su candado de «inalterable» en esta transacción, como la 20261226T1310.)
+--
+-- ALT11 · LAS FACTURAS CON CADA TIPO DE I.V.A. EN SU CUENTA QUE EL ALTA DE SOCIEDADES DEJÓ FUERA DEL LIBRO. El programa se arregló en el PR 1934.
+--   En ERP10 hay facturas con dos o tres cuotas, cada una en su cuenta (47200021, 47200010, 47700004…). El alta las metía con su asiento y su factura, pero sus
+--   apuntes de I.V.A. sin tipo, y no iban al libro: ni el 303 ni el 390 las contaban. Aquí, en las sociedades ya dentro y desde la fecha de abajo:
+--   1 · Cada apunte 472 o 477 lleva su tipo, su base y su libro. En las compras, los de su factura (supplier_invoice_tax); en las ventas, los que ERP10 da por tipo,
+--       apuntados por el cuadre (conta_erp10_cuadre_diferencia.detalle). Solo si casan todos, uno a uno y al céntimo.
+--   2 · Su línea del libro la hace la función de siempre.
+--   3 · La cadena de huellas, vuelta a encadenar desde el primer asiento que cambia de cada sociedad. Antes tiene que cuadrar entera, y después también.
+-- Ni un asiento, ni una fecha, ni un importe, ni el saldo de una cuenta cambia: se comprueba al final. PARA, sin tocar nada, si queda alguna que no case.
+-- Fuera de producción (sin sociedades dadas de alta) no hace nada. Se puede pasar dos veces. Ni nombres ni N.I.F. aquí (T11).
+--
+-- autorizo: 20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql (Julio, 24/12 0:30: «ok a lo de sociedades, adelante on ello»; 19/12 17:58: los hilos aplican solos).
+-- destruye: update en journal_line (tipo, base y libro) y en journal_entry (solo la huella), con su respaldo (conta_respaldo_d5szpu_iva_cuentas). Las líneas del
+-- libro solo se añaden. Nada en el camino del pedido.
+-- Vuelta atrás: supabase/vuelta-atras/20261229T2000_d5szpu_alt11_iva_varias_cuentas.down.sql
+
+create table if not exists public.conta_respaldo_d5szpu_iva_cuentas (
+  tabla text not null, fila uuid not null, antes jsonb, at timestamptz not null default now(), primary key (tabla, fila));
+comment on table public.conta_respaldo_d5szpu_iva_cuentas is
+  'ALT11 · Las facturas con cada tipo de I.V.A. en su cuenta: qué apuntes estaban sin tipo, las huellas de antes y las líneas del libro añadidas por la 20261229T2000. Solo para su vuelta atrás.';
+alter table public.conta_respaldo_d5szpu_iva_cuentas enable row level security;
+revoke all on public.conta_respaldo_d5szpu_iva_cuentas from public, anon, authenticated;
+
+set local lock_timeout = '20s';
+set constraints public.trg_journal_entry_valida_con_pdf immediate;
+alter table public.journal_entry disable trigger trg_journal_entry_inalterable;
+alter table public.journal_line disable trigger trg_journal_line_inalterable;
+
+do $$
+declare
+  v_desde constant date := date '2026-10-01';
+  v_n integer; v_mal text; v_antes text; v_despues text; v_prev text; r record; e record;
+begin
+  drop table if exists pg_temp._a11, pg_temp._t11, pg_temp._l11;
+  -- Los asientos traídos con dos o más cuotas del mismo libro y ninguna línea en él, con su factura.
+  create temp table _a11 on commit drop as
+  select s.codigo, j.company_id c, j.id asiento, j.chain_seq, x.libro, x.n
+    from public.conta_alta_sociedad s
+    join public.journal_entry j on j.company_id = s.company_id and j.source_type = 'migrated' and j.status = 'validado' and j.reverses_entry_id is null and j.entry_date >= v_desde
+    join lateral (select case when a.code like '472%' then 'received' else 'issued' end libro, count(*) n, count(l.vat_book) hay
+                    from public.journal_line l join public.company_account a on a.id = l.company_account_id
+                   where l.entry_id = j.id and a.code ~ '^47[27]' and (l.debit <> 0 or l.credit <> 0) group by 1) x on x.n > 1 and x.hay = 0
+   where s.estado = 'dentro'
+     and case when x.libro = 'received' then exists (select 1 from public.supplier_invoice i where i.journal_entry_id = j.id and i.company_id = j.company_id and i.discarded_at is null)
+              else exists (select 1 from public.customer_invoice i where i.entry_id = j.id and i.company_id = j.company_id) end;
+  if not exists (select 1 from _a11) then raise notice 'ALT11: no hay ninguna factura así. No se hace nada.'; return; end if;
+  -- Con 472 y 477 a la vez puede ser una autoliquidada: no es de estas.
+  select string_agg(distinct codigo, ', ') into v_mal from _a11 d where exists (select 1 from public.journal_line l join public.company_account a on a.id = l.company_account_id
+    where l.entry_id = d.asiento and (l.debit <> 0 or l.credit <> 0) and a.code like case when d.libro = 'received' then '477%' else '472%' end);
+  if v_mal is not null then raise exception 'ALT11: hay facturas con I.V.A. soportado y repercutido a la vez, en %.', v_mal; end if;
+
+  -- Los tramos con cuota de cada factura: tipo, base y cuota, con su signo.
+  create temp table _t11 on commit drop as
+  select d.asiento, t.vat_pct::numeric tipo, t.base::numeric base, t.vat_amount::numeric cuota
+    from _a11 d join public.supplier_invoice i on i.journal_entry_id = d.asiento and i.company_id = d.c and i.discarded_at is null
+    join public.supplier_invoice_tax t on t.supplier_invoice_id = i.id and t.vat_amount <> 0
+   where d.libro = 'received'
+  union all
+  select d.asiento, m[2]::numeric, replace(m[1], ',', '.')::numeric, replace(m[3], ',', '.')::numeric
+    from _a11 d join public.journal_entry j on j.id = d.asiento
+    join lateral (select q.detalle from public.conta_erp10_cuadre_diferencia q
+                   where q.company_id = d.c and q.libro = 'emitida' and q.campo = 'sin_libro' and q.resuelta_en is null and q.ejercicio = extract(year from j.entry_date)
+                     and q.numero::text = j.external_number and q.detalle like 'En ERP10: %€ al %'
+                     and (select count(*) from public.conta_erp10_cuadre_diferencia o where o.company_id = d.c and o.libro = 'emitida' and o.campo = 'sin_libro' and o.resuelta_en is null
+                            and o.ejercicio = q.ejercicio and o.numero = q.numero) = 1) q on true
+    cross join lateral regexp_matches(q.detalle, '(-?\d+,\d\d) € al (\d+(?:\.\d+)?) % \((-?\d+,\d\d) €\)', 'g') m
+   where d.libro = 'issued' and replace(m[3], ',', '.')::numeric <> 0;
+
+  -- Cada apunte con su tramo: la misma cuota, uno a uno. Dos cuotas iguales de tipos distintos, por cómo acaba la cuenta (…04, …10, …21); si no lo dice, para.
+  create temp table _l11 on commit drop as
+  with ap as (
+    select d.codigo, d.c, d.asiento, d.libro, d.n, l.id linea, right(a.code, 2) acaba, case when d.libro = 'received' then l.debit - l.credit else l.credit - l.debit end cuota,
+           case when l.debit + l.credit < 0 then -1 else 1 end lado, row_number() over (partition by d.asiento, l.debit - l.credit order by case when right(a.code, 2) in ('04', '10', '21') then right(a.code, 2)::integer end nulls last, l.position) k
+      from _a11 d join public.journal_line l on l.entry_id = d.asiento join public.company_account a on a.id = l.company_account_id
+     where (l.debit <> 0 or l.credit <> 0) and a.code like case when d.libro = 'received' then '472%' else '477%' end
+  ), tr as (
+    select t.*, row_number() over (partition by asiento, cuota order by tipo, base) k, count(*) over (partition by asiento) n,
+           min(tipo) over (partition by asiento, cuota) = max(tipo) over (partition by asiento, cuota) claro from _t11 t
+  )
+  select ap.*, tr.tipo, tr.base, tr.n tramos, tr.claro, (select z.id from public.tax_rate z where z.is_system and z.valid_to is null and z.treatment = 'taxed' and z.tax_system = 'iva' and z.territory = 'peninsula_baleares' and z.rate = tr.tipo) tipo_id
+    from ap left join tr on tr.asiento = ap.asiento and tr.cuota = ap.cuota and tr.k = ap.k;
+  select string_agg(codigo || ': ' || n, ', ' order by codigo) into v_mal from (
+    select codigo, count(distinct asiento) n from _l11 where tipo_id is null or tramos <> n or (not claro and acaba not in ('21', '10', '04')) or (acaba in ('21', '10', '04') and acaba::integer <> tipo) group by 1) q;
+  if v_mal is not null then raise exception 'ALT11: hay facturas que no casan con sus tramos (%). No se toca nada.', v_mal; end if;
+  if exists (select 1 from _a11 where chain_seq is null) or exists (select 1 from (select distinct c from _a11) x where public._conta_cadena_rota(x.c) <> 0) then raise exception 'ALT11: una cadena de huellas no cuadra antes de empezar.'; end if;
+
+  select md5(string_agg(concat_ws('|', x.company_id, x.company_account_id, x.d), ',' order by x.company_id, x.company_account_id)) into v_antes
+    from (select l.company_id, l.company_account_id, sum(l.debit) || ':' || sum(l.credit) || ':' || count(*) d from public.journal_line l where l.company_id in (select c from _a11) group by 1, 2) x;
+
+  insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila) select 'journal_line', linea from _l11;
+  insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila, antes)
+  select 'journal_entry', j.id, jsonb_build_object('prev_hash', j.prev_hash, 'hash', j.hash)
+    from public.journal_entry j join (select c, min(chain_seq) s from _a11 group by c) x on x.c = j.company_id and j.chain_seq >= x.s
+  on conflict do nothing;
+
+  update public.journal_line l set tax_rate_id = z.tipo_id, tax_base = z.lado * abs(z.base), vat_book = z.libro, vat_deductible = case when z.libro = 'received' then 'yes' end
+    from _l11 z where l.id = z.linea;
+  for r in select distinct asiento from _a11 loop perform public.conta_vat_book_desde_asiento(r.asiento); end loop;
+  insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila) select 'añadido:vat_book_entry', v.id from public.vat_book_entry v join _a11 d on d.asiento = v.entry_id;
+
+  -- La cadena de cada sociedad, desde el primero que cambia hasta el último.
+  for e in select c, codigo, min(chain_seq) s from _a11 group by 1, 2 loop
+    select hash into v_prev from public.journal_entry where company_id = e.c and chain_seq < e.s order by chain_seq desc limit 1;
+    for r in select id from public.journal_entry where company_id = e.c and chain_seq >= e.s order by chain_seq loop
+      update public.journal_entry set prev_hash = v_prev, hash = public.journal_huella(v_prev, public.journal_entry_canonico(r.id)) where id = r.id returning hash into v_prev;
+    end loop;
+    if public._conta_cadena_rota(e.c) <> 0 then raise exception 'ALT11: la cadena de la % no cuadra después.', e.codigo; end if;
+  end loop;
+
+  -- La comprobación: ningún saldo cambia, y en el libro hay una línea por apunte, con su cuota y su base.
+  select md5(string_agg(concat_ws('|', x.company_id, x.company_account_id, x.d), ',' order by x.company_id, x.company_account_id)) into v_despues
+    from (select l.company_id, l.company_account_id, sum(l.debit) || ':' || sum(l.credit) || ':' || count(*) d from public.journal_line l where l.company_id in (select c from _a11) group by 1, 2) x;
+  if v_despues is distinct from v_antes then raise exception 'ALT11: ha cambiado el saldo de alguna cuenta.'; end if;
+  select count(*) into v_n from _l11 z left join public.vat_book_entry v on v.line_id = z.linea and v.book = z.libro and v.tax_amount = z.cuota and v.tax_base = z.base and v.tax_rate = z.tipo and v.voided_at is null where v.id is null;
+  if v_n <> 0 or (select count(*) from public.vat_book_entry v join _a11 d on d.asiento = v.entry_id) <> (select count(*) from _l11) then raise exception 'ALT11: el libro no ha quedado como las facturas (% apuntes).', v_n; end if;
+  for r in select libro, count(distinct asiento) n, count(distinct c) soc, sum(base) base, sum(cuota) cuota from _l11 group by 1 order by 1 loop
+    raise notice 'ALT11: % facturas (%) de % sociedades, al libro: % € de base y % € de cuota. Ningún saldo cambia y las cadenas cuadran.', r.n, r.libro, r.soc, r.base, r.cuota;
+  end loop;
+end $$;
+
+alter table public.journal_line enable trigger trg_journal_line_inalterable;
+alter table public.journal_entry enable trigger trg_journal_entry_inalterable;
+set constraints public.trg_journal_entry_valida_con_pdf deferred;
