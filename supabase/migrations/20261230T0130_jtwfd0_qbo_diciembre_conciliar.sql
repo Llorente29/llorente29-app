@@ -201,8 +201,8 @@ begin
   end loop;
 
   -- 4 · QUÉ DOCUMENTO FALTA -----------------------------------------------------------------------------------------------------
-  insert into public.conta_justificante_revision (movement_id, account_id, company_id, estado, documento, asiento, quien, el)
-  select d.mov, v_c.account_id, v_e, d.estado, d.documento, m.journal_entry_id, v_quien, now() from _qd_doc d join public.bank_match m on m.movement_id = d.mov and m.status = 'vivo';
+  insert into public.conta_justificante_revision (movement_id, account_id, company_id, estado, documento, motivo, asiento, quien, el)
+  select d.mov, v_c.account_id, v_e, d.estado, d.documento, case when d.estado = 'no_lleva' then 'Movimiento del banco o inversión de todos los meses: no lleva factura' end, m.journal_entry_id, v_quien, now() from _qd_doc d join public.bank_match m on m.movement_id = d.mov and m.status = 'vivo';
 
   -- Lo que ha salido. ----------------------------------------------------------------------------------------------------------
   select count(*) into v_n from public.bank_movement b where b.company_id = v_e and b.treasury_account_id = v_banco and b.op_date between date '2026-12-01' and v_hasta and b.status not in ('casado', 'ignorado');

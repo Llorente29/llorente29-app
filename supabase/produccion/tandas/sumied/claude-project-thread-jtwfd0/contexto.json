@@ -2,7 +2,7 @@
  "_que": "QBO · cerrar diciembre hasta el 24/12 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T23:25Z",
  "tanda": {
-  "supabase/migrations/20261230T0130_jtwfd0_qbo_diciembre_conciliar.sql": "2c66941db58bcf389b861370687d5ba1"
+  "supabase/migrations/20261230T0130_jtwfd0_qbo_diciembre_conciliar.sql": "1ad825d3551ecd76497aac65cfe1932e"
  },
  "contexto": {
   "tablas": [
