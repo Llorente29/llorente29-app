@@ -1,7 +1,7 @@
 # SUS5 · El recobro entero, solo: los avisos repartidos hasta la suspensión y la suspensión (Julio, 29/12). APAGADO por empresa.
 # Rama claude/project-thread-t8fyjd. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1430  Añade cuatro columnas nulas en conta_recobro_ajuste y funciones nuevas, y cambia en caliente siete funciones del recobro (con
+#   1430  Añade cuatro columnas nulas en conta_recobro_ajuste y funciones nuevas, y cambia en caliente ocho funciones del recobro (con
 #         respaldo). Ninguna fila cambia, nada se enciende y nada se manda. Prueba: supabase/staging/sql/20261229_t8fyjd_suspension_sola_prueba.sql.
 #
 # Nada en el camino del pedido. No toca cargos, pausas de GoCardless ni su lectura.

@@ -6,6 +6,7 @@
 -- cambia: public.conta_recobro_modelo · prueba: supabase/staging/sql/20261229_t8fyjd_suspension_sola_prueba.sql
 -- cambia: public._conta_recobro_auto_empezar · prueba: supabase/staging/sql/20261229_t8fyjd_suspension_sola_prueba.sql
 -- cambia: public._conta_recobro_auto_pendientes · prueba: supabase/staging/sql/20261229_t8fyjd_suspension_sola_prueba.sql
+-- cambia: public.conta_recobro_avisos_solos · prueba: supabase/staging/sql/20261229_t8fyjd_suspension_sola_prueba.sql
 -- cambia: public.conta_recobro_envio_empezar · prueba: supabase/staging/sql/20261229_t8fyjd_suspension_sola_prueba.sql
 --
 -- SUS5 (Julio, 29/12: «el de recobros automático, los 3 más el de suspensión igual», «no quiero flecos sueltos») · EL RECOBRO
@@ -31,7 +32,7 @@
 --   5. EL PARTE: cada mañana, si ha salido algo o algo se ha frenado, campana a quien avisa la suspensión; y la víspera, a quién se
 --      suspende mañana, para poder pararlo.
 --
--- Cambia en caliente siete funciones (con respaldo) y AÑADE columnas nulas y funciones. No cambia ninguna fila. No manda nada.
+-- Cambia en caliente ocho funciones (con respaldo) y AÑADE columnas nulas y funciones. No cambia ninguna fila. No manda nada.
 -- Nada en el camino del pedido. Vuelta atrás: supabase/vuelta-atras/20261229T1430_t8fyjd_suspension_sola.down.sql
 
 -- 1 · El interruptor de la suspensión, por empresa ------------------------------------------------------------------------------
@@ -226,14 +227,14 @@ begin
      or exists (select 1 from public.conta_gc_cobro g where g.company_id = r.company_id and g.mandato_gc_id = any(v_mandatos)
                   and g.suscripcion_gc_id is null and (round(g.importe * 100))::bigint = any(v_cents)
                   -- SUS5 · La cuota de otro mes que cobra Sumied (su nota) va suelta en GoCardless y no paga esta deuda.
-                  and not exists (select 1 from public.conta_recibo n where n.company_id = g.company_id and n.gc_cobro_id = g.gc_id)
+                  and not exists (select 1 from public.conta_recibo n where n.company_id = g.company_id and n.gc_cobro_id = g.gc_id and n.mes is distinct from r.mes)
                   and g.estado in ('pending_submission', 'pending_customer_approval', 'submitted')) then
     v_txt := 'Hay un cargo de su deuda en camino en GoCardless';
   else
     select max(g.fecha) into v_fecha from public.conta_gc_cobro g
      where g.company_id = r.company_id and g.mandato_gc_id = any(v_mandatos) and g.suscripcion_gc_id is null and g.fecha >= v_desde
        and (round(g.importe * 100))::bigint = any(v_cents) and g.estado in ('confirmed', 'paid_out')
-       and not exists (select 1 from public.conta_recibo n where n.company_id = g.company_id and n.gc_cobro_id = g.gc_id);
+       and not exists (select 1 from public.conta_recibo n where n.company_id = g.company_id and n.gc_cobro_id = g.gc_id and n.mes is distinct from r.mes);
     if v_fecha is not null then v_txt := format('GoCardless le ha cobrado un cargo aparte por lo que debe el %s', to_char(v_fecha, 'DD/MM')); end if;
   end if;
   v_c := v_c || jsonb_build_object('clave', 'cargo', 'ok', v_txt is null, 'texto', coalesce(v_txt, 'Sin cargo de su deuda en camino'));
@@ -289,7 +290,30 @@ begin
 end $function$;
 
 -- 4 · Lo que frena un envío automático, además de su calendario. Null: nada lo frena. --------------------------------------------
-create or replace function public._conta_recobro_auto_freno(p_recibo uuid, p_suspension boolean)
+-- El semáforo se fía del último cruce del banco, que también se hace sin haber leído nada nuevo, y sin ninguna lectura da verde. Aquí
+-- detrás no hay una persona: hace falta haber leído GoCardless y TODAS las cuentas de banco activas, en 48 horas o, para suspender, hoy.
+create or replace function public._conta_recobro_lectura_freno(p_company uuid, p_de_hoy boolean)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare v_desde timestamptz := case when p_de_hoy then date_trunc('day', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid' else now() - interval '48 hours' end;
+  v_l timestamptz; b record; v_hay boolean := false;
+begin
+  select c.ultima_lectura_at into v_l from public.conta_cobro_gocardless c where c.company_id = p_company;
+  if v_l is null then return 'GoCardless no se ha leído nunca'; end if;
+  if v_l < v_desde then return format('GoCardless no se lee desde el %s: puede haber pagos que no se ven', to_char(v_l at time zone 'Europe/Madrid', 'DD/MM')); end if;
+  for b in select t.name, greatest((select max(l.last_sync_at) from public.bank_aggregator_link l where l.treasury_account_id = t.id),
+                                   (select max(x.leida_en) from public.conta_banco_lectura_completa x where x.treasury_account_id = t.id)) leido
+             from public.treasury_account t where t.company_id = p_company and t.kind = 'bank' and t.is_active order by t.name loop
+    v_hay := true;
+    if b.leido is null then return format('El banco (%s) no se ha leído nunca: puede haber pagos que no se ven', b.name); end if;
+    if b.leido < v_desde then return format('El banco (%s) no se lee desde el %s: puede haber pagos que no se ven', b.name, to_char(b.leido at time zone 'Europe/Madrid', 'DD/MM')); end if;
+  end loop;
+  if not v_hay then return 'La empresa no tiene ninguna cuenta de banco que se lea: puede haber pagos que no se ven'; end if;
+  return null;
+end $$;
+revoke all on function public._conta_recobro_lectura_freno(uuid, boolean) from public, anon, authenticated;
+grant execute on function public._conta_recobro_lectura_freno(uuid, boolean) to service_role;
+
+create or replace function public._conta_recobro_auto_freno(p_recibo uuid, p_suspension boolean, p_de_hoy boolean default false)
 returns text language plpgsql stable security definer set search_path = public as $$
 declare r public.conta_recibo_control; s jsonb; v text;
 begin
@@ -298,6 +322,8 @@ begin
   if r.party_id is null then return 'El recibo no tiene ficha de cliente: lo mira una persona.'; end if;
   if not exists (select 1 from public._conta_recobro_deuda_viva(r.company_id, r.party_id)) then return 'Ya no debe nada.'; end if;
   if not public._conta_recobro_parada_cuenta(p_recibo) then return 'Lo de este recibo ya está pagado.'; end if;
+  v := public._conta_recobro_lectura_freno(r.company_id, p_de_hoy);
+  if v is not null then return v || '. Lo mira una persona.'; end if;
   s := public._conta_recobro_semaforo(p_recibo);
   select string_agg(k->>'texto', '; ') into v from jsonb_array_elements(s->'revisado') k
    where not (k->>'ok')::boolean
@@ -305,8 +331,8 @@ begin
   if v is null then return null; end if;
   return v || '. Lo mira una persona.';
 end $$;
-revoke all on function public._conta_recobro_auto_freno(uuid, boolean) from public, anon, authenticated;
-grant execute on function public._conta_recobro_auto_freno(uuid, boolean) to service_role;
+revoke all on function public._conta_recobro_auto_freno(uuid, boolean, boolean) from public, anon, authenticated;
+grant execute on function public._conta_recobro_auto_freno(uuid, boolean, boolean) to service_role;
 
 -- 5 · Por qué no sale solo un aviso. La de siempre pasa a llamar a ésta, que además sabe ensayar (otro día, interruptores aparte).
 CREATE OR REPLACE FUNCTION public._conta_recobro_auto_motivo_de(p_recibo uuid, p_dia date, p_ensayo boolean)
@@ -323,7 +349,7 @@ begin
   select * into r from public.conta_recibo_control where id = p_recibo;
   if r.id is null then return 'El recibo no está.'; end if;
   select * into a from public.conta_recobro_ajuste where company_id = r.company_id;
-  if p_ensayo then a.primer_aviso_desde := coalesce(a.primer_aviso_desde, v_hoy); end if;
+  if p_ensayo then a.primer_aviso_desde := coalesce(a.primer_aviso_desde, (now() at time zone 'Europe/Madrid')::date); end if;
   if not p_ensayo and not coalesce(a.avisos_solos, false) then return 'Los avisos automáticos están apagados en esta empresa.'; end if;
   if not p_ensayo and not coalesce(a.reclamar_solo, false) then return '«Enviar los avisos a clientes» está apagado.'; end if;
   if r.estado in ('pagado', 'incobrable', 'anulado') then return format('El recibo ya no se reclama (%s).', r.estado); end if;
@@ -395,7 +421,7 @@ begin
   end if;
 
   -- SUS5 · Un envío del que no se sabe si salió: nunca se repite solo.
-  if exists (select 1 from public.conta_recobro_aviso v where v.recibo_id = p_recibo and v.creado_at > coalesce(v_ultimo, '-infinity'::timestamptz)
+  if exists (select 1 from public.conta_recobro_aviso v where v.recibo_id = any(v_recibos) and v.creado_at > coalesce(v_ultimo, now() - interval '45 days')
                and (v.estado = 'enviando' or (v.estado = 'fallo' and v.motivo like 'No se sabe si ha salido%'))) then
     return 'No se sabe si salió el último aviso: mira «Enviados» en el correo de la empresa y mándalo tú si falta.';
   end if;
@@ -467,12 +493,13 @@ grant execute on function public._conta_recobro_suspension_el(uuid) to service_r
 create or replace function public._conta_recobro_auto_suspension_motivo(p_recibo uuid, p_dia date, p_ensayo boolean)
 returns text language plpgsql stable security definer set search_path = public as $$
 declare r public.conta_recibo_control; a public.conta_recobro_ajuste; v_hoy date := coalesce(p_dia, (now() at time zone 'Europe/Madrid')::date);
-  v_el date; v_desde date; v text;
+  v_el date; v_desde date; v text; v_de_verdad date := (now() at time zone 'Europe/Madrid')::date; v_recibos uuid[];
 begin
   select * into r from public.conta_recibo_control where id = p_recibo;
   if r.id is null then return 'El recibo no está.'; end if;
   select * into a from public.conta_recobro_ajuste where company_id = r.company_id;
-  v_desde := case when p_ensayo then coalesce(a.suspension_sola_desde, v_hoy) else a.suspension_sola_desde end;
+  -- El ensayo cuenta «encendida desde hoy», lo mismo que guarda el botón: la lista que se enseña es la que sale.
+  v_desde := case when p_ensayo then coalesce(a.suspension_sola_desde, v_de_verdad) else a.suspension_sola_desde end;
   if v_desde is null or (not p_ensayo and not coalesce(a.avisos_solos, false)) then return 'La suspensión la confirma una persona.'; end if;
   if not p_ensayo and not coalesce(a.reclamar_solo, false) then return '«Enviar los avisos a clientes» está apagado.'; end if;
   if a.suspension_dia is null then return 'La empresa no tiene día de suspensión.'; end if;
@@ -481,17 +508,33 @@ begin
      or exists (select 1 from public.conta_cliente_suspension s where s.company_id = r.company_id and s.party_id = r.party_id and s.levantada_at is null) then
     return 'El cliente ya tiene el servicio suspendido.';
   end if;
-  -- Un envío a medias o del que no se sabe si salió: no se repite solo.
-  if exists (select 1 from public.conta_recobro_suspension s where s.recibo_id = p_recibo and (s.estado = 'enviando' or (s.estado = 'fallo' and s.motivo like 'No se sabe si ha salido%'))) then
+  -- Un envío a medias o del que no se sabe si salió, por cualquiera de sus recibos: no se repite solo.
+  select coalesce(array_agg(x.id), '{}') || r.id into v_recibos from public.conta_recibo_control x where x.company_id = r.company_id and x.party_id = r.party_id;
+  if exists (select 1 from public.conta_recobro_suspension s where s.recibo_id = any(v_recibos) and s.creado_at > now() - interval '45 days' and (s.estado = 'enviando' or (s.estado = 'fallo' and s.motivo like 'No se sabe si ha salido%'))) then
     return 'No se sabe si salió la suspensión: mira «Enviados» en el correo de la empresa y mándala tú si falta.';
   end if;
   v_el := public._conta_recobro_suspension_el(p_recibo);
   if v_el is null then return 'Aún no han salido todos los avisos: la suspensión va después.'; end if;
   if v_el > v_hoy then return format('Aún no toca: la suspensión sale el %s.', to_char(v_el, 'DD/MM')); end if;
   if v_el < v_desde then return format('La suspensión tocaba el %s, antes de encenderla sola (%s): la confirma una persona.', to_char(v_el, 'DD/MM'), to_char(v_desde, 'DD/MM')); end if;
+  -- Nunca otro día cualquiera: si estuvo frenada y ya han pasado más de tres días, no sale por sorpresa.
+  if v_hoy > v_el + 3 then return format('La suspensión tocaba el %s y estuvo frenada: la confirma una persona.', to_char(v_el, 'DD/MM')); end if;
+  -- Nunca sin habérselo dicho: el último correo que le salió es el último de su tanda y habla de la suspensión.
+  if not exists (select 1 from public.conta_recobro_aviso v where v.recibo_id = p_recibo and v.estado = 'enviado' and v.n = public._conta_recobro_hechos(p_recibo)
+                    and v.n >= v.de - 1 and coalesce(v.asunto, '') || ' ' || coalesce(v.cuerpo, '') ilike '%suspen%') then
+    return 'Su último aviso no le decía que se le iba a suspender el servicio: la confirma una persona.';
+  end if;
+  if exists (select 1 from public.conta_recobro_aviso v where v.recibo_id = any(v_recibos) and v.estado in ('enviado', 'enviando') and (v.creado_at at time zone 'Europe/Madrid')::date = v_hoy) then
+    return 'Hoy ya le ha salido un aviso: la suspensión, otro día.';
+  end if;
+  -- El tope de 10 vale para todo el lote, no solo para su día: las que se frenaron por él las sigue llevando una persona.
+  if exists (select 1 from public.conta_recobro_auto_pasada p cross join lateral jsonb_array_elements(p.detalle) d
+              where p.company_id = r.company_id and (p.at at time zone 'Europe/Madrid')::date >= v_el and d->>'recibo' = p_recibo::text and d->>'texto' like '%no sale ninguna sola%') then
+    return format('El %s tocaban más de 10 suspensiones y no sale ninguna sola: la confirma una persona.', to_char(v_el, 'DD/MM'));
+  end if;
   v := public._conta_recobro_plan_freno(r.company_id, r.party_id);
   if v is not null then return v; end if;
-  v := public._conta_recobro_auto_freno(p_recibo, true);
+  v := public._conta_recobro_auto_freno(p_recibo, true, not p_ensayo and v_hoy <= v_de_verdad);
   if v is not null then return v; end if;
   if public._conta_recobro_tope(r.id) <= 0 then return 'Ya no debe nada.'; end if;
   if public._conta_recobro_correo_de(r.party_id, r.company_id)->>'correo' is null then
@@ -541,6 +584,8 @@ declare
 begin
   select * into r from public.conta_recibo_control where id = p_recibo for update;
   if r.id is null then raise exception 'Ese recibo no está.' using errcode = 'P0002'; end if;
+  -- Una cosa a la vez por cliente, aunque vaya por dos recibos.
+  perform pg_advisory_xact_lock(hashtextextended('recobro:' || r.company_id || ':' || coalesce(r.party_id::text, r.id::text), 0));
   -- El motivo sale de la LISTA (no solo del recibo): así el tope de 10 también manda aquí.
   select x.motivo into v_motivo from public._conta_recobro_auto_suspensiones() x where x.recibo_id = p_recibo;
   if not found then v_motivo := coalesce(public._conta_recobro_auto_suspension_motivo(p_recibo, null, false), 'Hoy no le toca la suspensión.'); end if;
@@ -589,6 +634,8 @@ declare
 begin
   select * into r from public.conta_recibo_control where id = p_recibo for update;
   if r.id is null then raise exception 'Ese recibo no está.' using errcode = 'P0002'; end if;
+  -- Una cosa a la vez por cliente, aunque vaya por dos recibos.
+  perform pg_advisory_xact_lock(hashtextextended('recobro:' || r.company_id || ':' || coalesce(r.party_id::text, r.id::text), 0));
   v_motivo := public._conta_recobro_auto_motivo(p_recibo);
   if v_motivo is not null then raise exception '%', v_motivo using errcode = '23514'; end if;
 
@@ -758,6 +805,31 @@ begin
     'gmail_desde', g.desde, 'gmail_nombre', g.nombre_remitente, 'account_id', r.account_id, 'company_id', r.company_id);
 end $function$;
 
+-- El interruptor de antes (una pantalla sin recargar): al tocarlo, la suspensión vuelve a una persona.
+select public._respaldar_funcion('public.conta_recobro_avisos_solos(uuid,boolean,text)', '20261229T1430_t8fyjd_suspension_sola');
+CREATE OR REPLACE FUNCTION public.conta_recobro_avisos_solos(p_company uuid, p_encendido boolean, p_quien_nombre text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare v_cuenta uuid; v_quien text := coalesce(p_quien_nombre, public.conta_nombre_actor());
+begin
+  select account_id into v_cuenta from public.company where id = p_company;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_cuenta) then
+    raise exception 'Solo un administrador de la cuenta enciende o apaga los avisos automáticos.' using errcode = '42501';
+  end if;
+  insert into public.conta_recobro_ajuste (company_id, account_id, avisos_solos, avisos_solos_at, avisos_solos_por, cambiado_at, cambiado_por)
+  values (p_company, v_cuenta, coalesce(p_encendido, false), now(), v_quien, now(), v_quien)
+  on conflict (company_id) do update set avisos_solos = excluded.avisos_solos, avisos_solos_at = now(), avisos_solos_por = v_quien, suspension_sola_desde = null,
+                                         cambiado_at = now(), cambiado_por = v_quien;
+  return jsonb_build_object('avisos_solos', coalesce(p_encendido, false),
+    'frase', case when p_encendido
+      then 'Encendido: desde mañana a las 9:00, el 2.º y los siguientes avisos salen solos. El primero y la suspensión los sigue mandando una persona.'
+      else 'Apagado: ningún aviso sale solo. Siguen en «Hoy toca» para mandarlos a mano.' end);
+end $function$;
+
 -- 7 · El botón: el recobro entero (avisos y suspensión) o solo los avisos -------------------------------------------------------
 create or replace function public.conta_recobro_solo(p_company uuid, p_encendido boolean, p_con_suspension boolean default true, p_quien_nombre text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
@@ -782,7 +854,8 @@ begin
       then format('Encendido. Desde la próxima mañana a las 9:00 salen solos los avisos y, el día %s, la suspensión.', a.suspension_dia)
       else 'Encendido. Desde la próxima mañana a las 9:00 salen solos los avisos. La suspensión la confirma una persona.' end);
   end if;
-  update public.conta_recobro_ajuste set avisos_solos = false, avisos_solos_at = now(), avisos_solos_por = v_quien,
+  -- Al volver a encender se empieza de nuevo: lo devuelto mientras estuvo apagado lo lleva una persona.
+  update public.conta_recobro_ajuste set avisos_solos = false, avisos_solos_at = now(), avisos_solos_por = v_quien, primer_aviso_desde = null,
       suspension_sola_desde = null, suspension_sola_at = now(), suspension_sola_por = v_quien, cambiado_at = now(), cambiado_por = v_quien
    where company_id = p_company;
   return jsonb_build_object('frase', 'Apagado. No sale nada solo: los avisos y la suspensión siguen en «Hoy toca» para mandarlos a mano.');
@@ -813,11 +886,13 @@ begin
     select u.*, u.hechos >= v_de and a.suspension_dia is not null as susp from una u
   )
   select coalesce(jsonb_agg(jsonb_build_object('recibo', q.id, 'cliente', q.nombre, 'importe_cent', q.cent, 'mes', q.mes, 'hechos', q.hechos,
-      'tipo', case when q.susp then 'suspension' else 'aviso' end, 'n', case when q.susp then coalesce(a.avisos, 3) else public._conta_recobro_aviso_n(q.id, v_dia) end, 'motivo', q.motivo)
-      order by (q.motivo is not null), q.nombre), '[]'::jsonb) into v_l
-    from (select z.*, public._conta_recobro_tope(z.id) cent, coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), 'Cliente sin nombre') nombre,
+      'tipo', case when q.susp then 'suspension' else 'aviso' end, 'n', case when q.susp then coalesce(a.avisos, 3) else public._conta_recobro_aviso_n(q.id, v_dia) end, 'motivo', q.motivo2)
+      order by (q.motivo2 is not null), q.nombre), '[]'::jsonb) into v_l
+    from (select y.*, coalesce(y.motivo, case when y.susp and count(*) filter (where y.susp and y.motivo is null) over () > 10
+                   then format('Ese día tocan %s suspensiones, más de 10: no sale ninguna sola. Las confirma una persona.', count(*) filter (where y.susp and y.motivo is null) over ()) end) motivo2
+            from (select z.*, public._conta_recobro_tope(z.id) cent, coalesce(nullif(btrim(f.legal_name), ''), nullif(btrim(p.name), ''), 'Cliente sin nombre') nombre,
                  case when z.susp then public._conta_recobro_auto_suspension_motivo(z.id, v_dia, true) else public._conta_recobro_auto_motivo_de(z.id, v_dia, true) end motivo
-            from que z left join public.party p on p.id = z.party_id left join public.customer_fiscal f on f.party_id = z.party_id) q;
+            from que z left join public.party p on p.id = z.party_id left join public.customer_fiscal f on f.party_id = z.party_id) y) q;
   return jsonb_build_object('dia', v_dia, 'clientes', v_l);
 end $$;
 revoke all on function public.conta_recobro_auto_prevision(uuid, date) from public, anon;
@@ -871,7 +946,7 @@ begin
       select count(*), string_agg(s.cliente, ', ') into v_vn, v_vis from public._conta_recobro_auto_suspensiones(v_hoy + 1) s
        where s.company_id = a.company_id and s.motivo is null and public._conta_recobro_suspension_el(s.recibo_id) = v_hoy + 1;
       if v_vn > 0 then
-        v_txt := concat_ws(E'\n', v_txt, format('Mañana se %s solo por impago en %s: %s. Para pararlo, pon «Pausar» en su recibo (Recibos y cobros).', case when v_vn = 1 then 'suspende' else 'suspenden' end, v_emp, v_vis));
+        v_txt := concat_ws(E'\n', format('Mañana se %s solo por impago en %s: %s. Para pararlo, pon «Pausar» en su recibo (Recibos y cobros).', case when v_vn = 1 then 'suspende' else 'suspenden' end, v_emp, v_vis), v_txt);
       end if;
       if v_txt is null then continue; end if;
       select * into aj from public.conta_recobro_suspension_ajuste where company_id = a.company_id;

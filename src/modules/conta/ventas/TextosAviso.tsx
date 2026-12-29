@@ -123,7 +123,7 @@ export function TextosAviso() {
     try {
       const r = await guardarModeloAviso(activa.id, { ...calendario, textos: vigentes, plantilla }, userName ?? null)
       // SUS5 · El reparto va aparte: primero el calendario (que pone el día de suspensión) y luego cómo se reparten.
-      const reparto = r.ok && calendario.repartir !== !!calGuardado?.repartir ? await repartirAvisos(activa.id, calendario.repartir, userName ?? null) : null
+      const reparto = r.ok && calendario.repartir !== !!calGuardado?.repartir ? await repartirAvisos(activa.id, calendario.repartir, userName ?? null).catch((e: unknown) => { throw new Error(`lo demás está guardado, pero no cómo se reparten (${msg(e)}). Vuelve a guardar`) }) : null
       setAviso({ ok: r.ok, texto: reparto ? `${r.texto} ${reparto}` : r.texto })
       if (r.ok) { setBorrador(null); setCal(null); setPl(null); setVuelta((v) => v + 1) }
     } catch (e) { setAviso({ ok: false, texto: `No se han guardado los avisos: ${msg(e)}` }) }

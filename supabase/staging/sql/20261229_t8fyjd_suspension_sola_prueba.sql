@@ -37,8 +37,8 @@ begin
     jsonb_build_array(jsonb_build_object('via', 'gocardless', 'id', v_gc, 'clase', 'devuelto', 'cent', 5300, 'fecha', p_el - 12, 'causa', 'insufficient_funds')))
   returning id into v_c;
   for i in 1..p_avisos loop
-    insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, a_mano, quien_nombre, estado, creado_at)
-    values (v_acc, p_emp, v_c, i, 4, 'x@ejemplo.invalid', false, 'Sumied · aviso automático', 'enviado', ((p_el - 8 + 2 * (i - 1))::timestamp + interval '9 hours') at time zone 'Europe/Madrid');
+    insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, a_mano, quien_nombre, estado, cuerpo, creado_at)
+    values (v_acc, p_emp, v_c, i, 4, 'x@ejemplo.invalid', false, 'Sumied · aviso automático', 'enviado', case when i = 3 then 'Si no pagas, suspenderemos el servicio.' else 'Te recordamos el recibo.' end, ((p_el - 8 + 2 * (i - 1))::timestamp + interval '9 hours') at time zone 'Europe/Madrid');
   end loop;
   return v_c;
 end $$;
@@ -54,7 +54,13 @@ begin
   values (v_e, v_acc, 4, 2, extract(day from v_el)::int, false, true, true, v_hoy - 60)
   on conflict (company_id) do update set avisos = 4, cada_dias = 2, suspension_dia = extract(day from v_el)::int, semaforo_suspension = false, avisos_solos = true, reclamar_solo = true,
     primer_aviso_desde = v_hoy - 60, suspension_sola_desde = null;
+  -- GoCardless y sus bancos, leídos ahora mismo.
+  insert into public.conta_cobro_gocardless (company_id, account_id, entorno) values (v_e, v_acc, 'pruebas') on conflict (company_id) do nothing;
   update public.conta_cobro_gocardless set ultima_lectura_at = now(), banco_cruzado_at = now() where company_id = v_e;
+  if not exists (select 1 from public.treasury_account where company_id = v_e and kind = 'bank' and is_active) then raise exception 'SUS5 · 0: la empresa de prueba no tiene banco.'; end if;
+  delete from public.bank_aggregator_link where company_id = v_e;
+  insert into public.bank_aggregator_link (account_id, company_id, treasury_account_id, provider, external_account_id, consent_id, consent_valid_until, last_sync_at)
+  select v_acc, v_e, t.id, 'simulado', 'sus5-' || t.id, 'sus5', now() + interval '90 days', now() from public.treasury_account t where t.company_id = v_e and t.kind = 'bank' and t.is_active;
   insert into public.conta_envio_gmail (company_id, account_id, estado, desde, desde_comprobado_at) values (v_e, v_acc, 'conectada', 'empresa-inventada@ejemplo.invalid', now())
   on conflict (company_id) do update set estado = 'conectada', desde = 'empresa-inventada@ejemplo.invalid', desde_comprobado_at = now();
   v_c := pg_temp.devuelto(v_e, 1, v_el, 3);
@@ -93,13 +99,45 @@ begin
   m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
   if coalesce(m, '') not like '%enlace%' then raise exception 'SUS5 · 3 enlace: %', m; end if;
   delete from public.conta_enlace_pago where id = v_l;
-  -- Lectura vieja: no se sabe si ha pagado.
-  if exists (select 1 from public.conta_cobro_gocardless where company_id = v_e) then
-    update public.conta_cobro_gocardless set ultima_lectura_at = now() - interval '3 days' where company_id = v_e;
+  -- Lectura vieja o que no hay: no se sabe si ha pagado. El banco cuenta por su lectura, no por el cruce.
+  update public.conta_cobro_gocardless set ultima_lectura_at = now() - interval '3 days' where company_id = v_e;
+  m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
+  if coalesce(m, '') not like 'GoCardless no se lee desde%' then raise exception 'SUS5 · 3 lectura: %', m; end if;
+  update public.conta_cobro_gocardless set ultima_lectura_at = null where company_id = v_e;
+  m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
+  if coalesce(m, '') not like 'GoCardless no se ha leído nunca%' then raise exception 'SUS5 · 3 sin lectura: %', m; end if;
+  update public.conta_cobro_gocardless set ultima_lectura_at = now() where company_id = v_e;
+  update public.bank_aggregator_link set last_sync_at = now() - interval '10 days' where company_id = v_e;
+  m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
+  if coalesce(m, '') not like 'El banco (%no se lee desde%' then raise exception 'SUS5 · 3 banco: %', m; end if;
+  -- Leído ayer: vale para un aviso, no para suspender (quien pagó ayer está en plazo).
+  update public.bank_aggregator_link set last_sync_at = now() - interval '25 hours' where company_id = v_e;
+  if public._conta_recobro_lectura_freno(v_e, false) is not null or coalesce(public._conta_recobro_auto_suspension_motivo(v_c, null, false), '') not like 'El banco (%' then
+    raise exception 'SUS5 · 3 banco de ayer: % / %', public._conta_recobro_lectura_freno(v_e, false), public._conta_recobro_auto_suspension_motivo(v_c, null, false); end if;
+  update public.bank_aggregator_link set last_sync_at = now() where company_id = v_e;
+  -- Frenada y pasada de fecha: no sale por sorpresa.
+  m := public._conta_recobro_auto_suspension_motivo(v_c, v_el + 4, false);
+  if coalesce(m, '') not like '%estuvo frenada%' then raise exception 'SUS5 · 3 tarde: %', m; end if;
+  -- Bajan los avisos de 4 a 3 con el 2 enviado: nunca se le dijo que se suspendía.
+  update public.conta_recobro_aviso set estado = 'fallo' where recibo_id = v_c and n = 3;
+  update public.conta_recobro_ajuste set avisos = 3 where company_id = v_e;
+  if public._conta_recobro_suspension_el(v_c) is not null and public._conta_recobro_suspension_el(v_c) <= v_hoy then
     m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
-    if coalesce(m, '') not like '%no se leen%' then raise exception 'SUS5 · 3 lectura: %', m; end if;
-    update public.conta_cobro_gocardless set ultima_lectura_at = now() where company_id = v_e;
-  end if;
+    if coalesce(m, '') not like 'Su último aviso no le decía%' then raise exception 'SUS5 · 3 sin urgente: %', m; end if;
+  else raise exception 'SUS5 · 3 sin urgente: toca el %', public._conta_recobro_suspension_el(v_c); end if;
+  update public.conta_recobro_ajuste set avisos = 4 where company_id = v_e;
+  update public.conta_recobro_aviso set estado = 'enviado' where recibo_id = v_c and n = 3;
+  -- Por otro recibo suyo quedó una suspensión que no se sabe si salió, o hoy ya le salió un aviso: tampoco.
+  insert into public.conta_recibo_control (account_id, company_id, party_id, mes, estado) values (v_acc, v_e, v_p, '2026-09', 'devuelto') returning id into v_o;
+  insert into public.conta_recobro_suspension (account_id, company_id, recibo_id, para, estado, motivo) values (v_acc, v_e, v_o, 'x@ejemplo.invalid', 'fallo', 'No se sabe si ha salido el aviso de suspensión: corte.');
+  m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
+  if coalesce(m, '') not like 'No se sabe si salió la suspensión%' then raise exception 'SUS5 · 3 dudosa por otro recibo: %', m; end if;
+  delete from public.conta_recobro_suspension where recibo_id = v_o;
+  insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, estado, creado_at) values (v_acc, v_e, v_o, 1, 4, 'x@ejemplo.invalid', 'enviado', now());
+  m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
+  if coalesce(m, '') not like 'Hoy ya le ha salido un aviso%' then raise exception 'SUS5 · 3 aviso de hoy: %', m; end if;
+  delete from public.conta_recobro_aviso where recibo_id = v_o; delete from public.conta_recibo_control where id = v_o;
+  if public._conta_recobro_auto_suspension_motivo(v_c, null, false) is not null then raise exception 'SUS5 · 3: sin frenos no sale: %', public._conta_recobro_auto_suspension_motivo(v_c, null, false); end if;
   -- Pausa.
   insert into public.conta_recobro_parada (recibo_id, account_id, company_id, parada) values (v_c, v_acc, v_e, 'pausado');
   m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
@@ -163,8 +201,8 @@ begin
   if coalesce(m, '') not like 'No se sabe si salió%' then raise exception 'SUS5 · 5: un envío dudoso se repite: %', m; end if;
   delete from public.conta_recobro_aviso where recibo_id = v_c;
   for i in 1..3 loop
-    insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, a_mano, quien_nombre, estado, creado_at)
-    values (v_acc, v_e, v_c, i, 4, 'x@ejemplo.invalid', false, 'Sumied · aviso automático', 'enviado', ((v_el - 8 + 2 * (i - 1))::timestamp + interval '9 hours') at time zone 'Europe/Madrid');
+    insert into public.conta_recobro_aviso (account_id, company_id, recibo_id, n, de, para, a_mano, quien_nombre, estado, cuerpo, creado_at)
+    values (v_acc, v_e, v_c, i, 4, 'x@ejemplo.invalid', false, 'Sumied · aviso automático', 'enviado', case when i = 3 then 'Si no pagas, suspenderemos el servicio.' else 'Te recordamos el recibo.' end, ((v_el - 8 + 2 * (i - 1))::timestamp + interval '9 hours') at time zone 'Europe/Madrid');
   end loop;
   raise notice 'SUS5 · 3 y 4: frenos y fallos. OK';
 end $$;
@@ -180,6 +218,14 @@ begin
   exception when sqlstate '23514' then if sqlerrm not like 'Hoy tocan 11%' then raise exception 'SUS5 · 5: dice %', sqlerrm; end if; end;
   update public.conta_recibo_control set estado = 'pagado' where company_id = v_e and party_id in (select id from public.party where name in ('Cliente Inventado Suspensión 10', 'Cliente Inventado Suspensión 11'));
   if (select count(*) from public._conta_recobro_auto_suspensiones() x where x.motivo is null) <> 9 then raise exception 'SUS5 · 5: con 9 no salen las 9.'; end if;
+
+  -- Frenadas por el tope, siguen frenadas aunque al día siguiente queden menos.
+  insert into public.conta_recobro_auto_pasada (account_id, company_id, at, enviados, sin_enviar, detalle)
+  select r.account_id, v_e, now(), 0, 1, jsonb_build_array(jsonb_build_object('recibo', r.id, 'cliente', 'x', 'tipo', 'suspension', 'n', 4, 'enviado', false, 'texto', 'No ha salido: Hoy tocan 11 suspensiones, más de 10: no sale ninguna sola. Las confirma una persona.'))
+    from public.conta_recibo_control r where r.id = v_c;
+  m := public._conta_recobro_auto_suspension_motivo(v_c, null, false);
+  if coalesce(m, '') not like '%más de 10 suspensiones%' then raise exception 'SUS5 · 5: al día siguiente dice %', m; end if;
+  delete from public.conta_recobro_auto_pasada where company_id = v_e;
 
   -- 2 · Se apunta, sale y marca al cliente; una segunda vez, no.
   j := public._conta_recobro_auto_suspension_empezar(v_c);
@@ -201,11 +247,22 @@ do $$
 declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; v_e uuid := (select v::uuid from _g where clave = 'e'); v_el date := (select v::date from _g where clave = 'el'); v_hoy date := (now() at time zone 'Europe/Madrid')::date;
   j jsonb; n int; v_t text; v_av int;
 begin
-  update public.conta_recobro_ajuste set avisos_solos = false, suspension_sola_desde = null where company_id = v_e;
+  update public.conta_recobro_ajuste set avisos_solos = false, suspension_sola_desde = v_el where company_id = v_e;
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   j := public.conta_recobro_auto_prevision(v_e, v_el);
   if (select count(*) from jsonb_array_elements(j->'clientes') c where c->>'tipo' = 'suspension' and c->>'motivo' is null) <> 8 then raise exception 'SUS5 · 6: previsión %', j; end if;
   if exists (select 1 from public._conta_recobro_auto_suspensiones(v_el)) then raise exception 'SUS5 · 6: la previsión no enciende nada.'; end if;
+  update public.conta_recobro_ajuste set suspension_sola_desde = null where company_id = v_e;
+
+  -- La lista que se enseña antes de encender es la que sale: mismo motivo, cliente a cliente, encendiendo hoy como el botón.
+  j := public.conta_recobro_auto_prevision(v_e);
+  update public.conta_recobro_ajuste set avisos_solos = true, primer_aviso_desde = coalesce(primer_aviso_desde, v_hoy), suspension_sola_desde = v_hoy where company_id = v_e;
+  select string_agg(format('%s: enseña «%s», sale «%s»', c->>'cliente', c->>'motivo', x.m), '; ') into v_t from jsonb_array_elements(j->'clientes') c
+    cross join lateral (select case when c->>'tipo' = 'suspension' then public._conta_recobro_auto_suspension_motivo((c->>'recibo')::uuid, v_hoy + 1, false)
+                                    else public._conta_recobro_auto_motivo_de((c->>'recibo')::uuid, v_hoy + 1, false) end m) x
+   where c->>'motivo' is distinct from x.m;
+  if v_t is not null then raise exception 'SUS5 · 6: la lista y lo que sale no coinciden: %', v_t; end if;
+  update public.conta_recobro_ajuste set avisos_solos = false, suspension_sola_desde = null where company_id = v_e;
 
   if not exists (select 1 from public.user_profiles up where up.account_id = v_acc and up.active and up.role = 'admin') then raise exception 'SUS5 · 6: la cuenta A no tiene administrador.'; end if;
   update public.conta_recobro_ajuste set avisos_solos = false where company_id <> v_e;
@@ -279,6 +336,12 @@ do $$ declare v_e uuid := (select v::uuid from _g where clave = 'e'); j jsonb; b
   if not (j->>'avisos_solos')::boolean or (j->>'suspension_sola')::boolean then raise exception 'SUS5 · 6b: solo avisos %', j; end if;
   perform public.conta_recobro_solo(v_e, false);
   if (public.conta_recobro_auto_estado(v_e)->>'encendido')::boolean then raise exception 'SUS5 · 6b: no se apaga.'; end if;
+  if public.conta_recobro_auto_estado(v_e)->>'primer_aviso_desde' is not null then raise exception 'SUS5 · 6b: apagado y guarda desde cuándo.'; end if;
+  -- El interruptor de antes no vuelve a encender la suspensión.
+  perform public.conta_recobro_solo(v_e, true);
+  perform public.conta_recobro_avisos_solos(v_e, false); perform public.conta_recobro_avisos_solos(v_e, true);
+  if (public.conta_recobro_modelo(v_e)->>'suspension_sola')::boolean then raise exception 'SUS5 · 6b: el interruptor de antes enciende la suspensión.'; end if;
+  perform public.conta_recobro_solo(v_e, false);
 end $$;
 reset role;
 do $$ begin raise notice 'SUS5 · 6b: el botón, con cada sesión. OK'; end $$;
@@ -316,7 +379,7 @@ begin
   j := public._conta_recobro_auto_empezar(v_c);
   if (j->>'n')::int <> public._conta_recobro_aviso_que_toca(v_hoy, 0, 3, 19) or (j->>'importe_cent')::int <> 5300 then raise exception 'SUS5 · 7: empezar da %', j; end if;
   -- Saltado el 2: con el 3 enviado ya están todos, no sale otro aviso y la suspensión va el 19.
-  update public.conta_recobro_aviso set estado = 'enviado', n = 3, creado_at = now() where recibo_id = v_c;
+  update public.conta_recobro_aviso set estado = 'enviado', n = 3, cuerpo = 'Suspenderemos el servicio.', creado_at = now() where recibo_id = v_c;
   if public._conta_recobro_auto_motivo_de(v_c, v_hoy + 40, false) is distinct from 'Ya salieron todos los avisos.' or exists (select 1 from public._conta_recobro_auto_pendientes() x where x.recibo_id = v_c)
      or public._conta_recobro_suspension_el(v_c) is distinct from public._conta_recobro_dia_suspension(v_hoy, 19) then raise exception 'SUS5 · 7: saltado el 2, %', public._conta_recobro_suspension_el(v_c); end if;
   m := public._conta_recobro_auto_suspension_motivo(v_c, public._conta_recobro_dia_suspension(v_hoy, 19), false);

@@ -260,7 +260,7 @@ export interface Piezas {
   enlace: (recibo: string, importeCent: number) => Promise<string | null>
   /** Desde dónde se paga: https://app.sumied.com */
   web: string
-  gmail: (empresa: string, c: CorreoGmailAviso, clave: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string }>
+  gmail: (empresa: string, c: CorreoGmailAviso, clave: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string; dudoso?: boolean }>
   buzonDePruebas: string | null
   /** FP2g · La plantilla de la empresa, su color y su logo (null si no tiene). Si falla, el aviso no sale y se dice. */
   decorado?: (empresa: string) => Promise<DecoradoEmpresa>
@@ -343,6 +343,8 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
     // 3 · Por el Gmail de la empresa. Sin reintentos: un límite se dice y se sigue después.
     const r = await p.gmail(e.company_id, { desde, desdeNombre: (e.gmail_nombre ?? '').trim() || e.empresa, para, asunto, texto, html, logo: d?.logo ?? null }, `fp2e-${e.envio}`)
     if (!r.ok) {
+      // SUS5 · Un error de Gmail que no dice si ha salido: se apunta así, y el automático no lo repite.
+      if (r.dudoso) return fallo(`No se sabe si ha salido ${queEs(e)}: ${r.porque}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, desde, { asunto, texto, html: '' })
       return fallo(`No ha salido ${queEs(e)} a ${para}: ${r.porque}.`, desde, { asunto, texto, html: '' },
         r.tipo === 'limite' ? { limite: true } : r.tipo === 'permiso' ? { reconectar: true } : {})
     }

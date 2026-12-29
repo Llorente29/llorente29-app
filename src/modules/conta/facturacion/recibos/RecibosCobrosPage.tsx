@@ -315,7 +315,7 @@ export default function RecibosCobrosPage() {
   // FP2e · El correo que sale de verdad (el texto de la empresa o el de serie), para la vista previa.
   const correoVista = recl && datos && aviso ? vistaDelAviso(recl.f, {
     empresa: datos.impagados.empresa, iban: datos.impagados.iban, textos: datos.textos, tipo: 'aviso', n: Math.min(aviso.n, aviso.de), de: aviso.de,
-    suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, repartir: datos.impagados.ajustes.repartir, solos: datos.impagados.ajustes.solos, vias: viasDeFormas(formas), plantilla: datos.plantilla, colorEmpresa: datos.colorEmpresa,
+    suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, repartir: datos.impagados.ajustes.repartir, vias: viasDeFormas(formas), plantilla: datos.plantilla, colorEmpresa: datos.colorEmpresa,
     desglose: desgloseVista, situacion: !!recl.situacion && yaAvisado,
   }) : null
   const textoDesglose = desgloseVista && desgloseVista.lineas.length ? desgloseEnTexto(desgloseVista) : null
