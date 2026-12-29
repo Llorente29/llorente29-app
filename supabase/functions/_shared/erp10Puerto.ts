@@ -54,6 +54,13 @@ export async function numerosUsados(srv: Db, o: { accountId: string; companyId: 
     ...((x.partes ?? []) as ParteEnviada[]).filter((q) => q.documento).map((q) => numeroErp10(q.ejercicio, q.serie, q.documento))]))
 }
 
+/** EMC13 · Los números de ERP10 que Sumied ya conoce de esa empresa: los que mandó (numerosUsados) y los que trajo de allí. */
+export async function numerosConocidos(srv: Db, o: { accountId: string; companyId: string }, entryId: string): Promise<Set<string>> {
+  const filas = await todas((a, b) => srv.from('journal_entry').select('external_year, external_series, external_number').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .not('external_program', 'is', null).gte('entry_date', '2026-07-01').order('id').range(a, b), 'los asientos que Sumied trajo de ERP10')
+  return new Set([...await numerosUsados(srv, o, entryId), ...filas.map((x) => numeroErp10(x.external_year, String(x.external_series ?? '').trim(), x.external_number))])
+}
+
 /**
  * El puerto del servidor para una empresa: su cliente de ERP10 (null si ya no está conectada), el envío
  * en conta_erp10_envio (con «como») y el lote en la salida de Sumied (con `apuntaCon`: la sesión de quien
@@ -65,7 +72,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
   if (!c) return null
   return (mes) => ({
     hoy: hoyMadrid(),
-    ...(o.comprobarAsiento ? { comprobarAsiento: true } : {}),
+    ...(o.comprobarAsiento ? { comprobarAsiento: true, conocidos: (entryId: string) => numerosConocidos(srv, o, entryId) } : {}),
     empresa: c.cliente.codEmpresa,
     tomar: async (entryId, clase) => {
       const { data, error } = await srv.rpc('conta_erp10_envio_tomar', { p_company: o.companyId, p_entry: entryId, p_clase: clase, p_quien_nombre: o.quien })
@@ -83,6 +90,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
     },
     erp10: {
       tieneSubcuenta: (k) => c.cliente.tieneSubcuenta(k),
+      fichaSubcuenta: (k) => c.cliente.fichaSubcuenta(k),
       crearSubcuenta: (sc) => c.cliente.crearSubcuenta(sc),
       facturasDelMes: (m) => c.cliente.facturasDelMes(m),
       altaFactura: (fd) => c.cliente.altaFactura(fd),

@@ -49,6 +49,8 @@ begin
     '[{"cuenta":"62300000","debe":7,"haber":0,"comun":true},{"cuenta":"57200001","debe":0,"haber":7,"comun":true}]'::jsonb, null, 'Prueba', null);
   perform public._journal_entry_validar((r->>'id')::uuid, 'Prueba'); m := (r->>'id')::uuid;
   select array_agg(s.journal_entry_id order by array_position(c, s.company_id)) into j from public.supplier_invoice s where s.company_id = any (c);
+  r := public._journal_entry_proponer(c[2], jsonb_build_object('series', 1, 'fecha', '2026-12-09', 'concepto', 'OTRO GASTO', 'source_type', 'manual', 'confianza', 'seguro', 'porque', 'inventado'),
+    '[{"cuenta":"62300000","debe":7,"haber":0,"comun":true},{"cuenta":"57200001","debe":0,"haber":7,"comun":true}]'::jsonb, null, 'Prueba', null);
   update public.supplier_invoice_auto set at = now() - interval '10 minutes' where company_id = any (c);
 
   -- Desde aquí, como el cron: sin sesión.
@@ -90,6 +92,25 @@ begin
     select public._conta_del_despacho_ya_en_cegid(s.id) into x from public.supplier_invoice s where s.company_id = c[k];
     if x not like (case k when 4 then 'Puede estar ya en el Cegid%' when 5 then 'Espera a que se lea%' else 'Puede estar ya en sus libros%' end) then raise exception 'EMC13 · 3: la % dice «%»', k, x; end if;
   end loop;
+  if (select count(*) from public.conta_del_despacho_cegid_pendientes() q where q.codigo in ('9201', '9202', '9204', '9205', '9206', '9207', '9209') and q.porque is not null) <> 8
+     or not exists (select 1 from public.conta_del_despacho_cegid_pendientes() q where q.codigo = '9204' and q.porque like 'Puede estar ya en el Cegid%') then raise exception 'EMC13 · 3: lo pendiente, con su porqué'; end if;
+  -- La que Cegid no quiso y entretanto está allí con otro número, no se reintenta; si está con el suyo, es la que se cortó: se termina.
+  insert into public.conta_erp10_envio (account_id, company_id, entry_id, clase, estado, intentos, motivo, alta_pedida_en, cambiado_en) values (a, c[4], j[4], 'recibida', 'no_pudo', 1, 'inventado', now() - interval '9 minutes', now() - interval '6 minutes');
+  if exists (select 1 from public.conta_del_despacho_cegid_cola(50) q where q.company_id = c[4]) then raise exception 'EMC13 · 3: la tecleada con otro número'; end if;
+  update public.conta_erp10_traida_sola_doc set factura = '2026/1/9204' where company_id = c[4];
+  if not exists (select 1 from public.conta_del_despacho_cegid_cola(50) q where q.company_id = c[4]) then raise exception 'EMC13 · 3: la que se cortó'; end if;
+  -- Parada a los tres intentos; se suelta al arreglarla.
+  update public.conta_erp10_envio set intentos = 3 where entry_id = j[4];
+  if exists (select 1 from public.conta_del_despacho_cegid_cola(50) q where q.company_id = c[4]) or public.conta_del_despacho_cegid_reintentar('9204') <> 1 then raise exception 'EMC13 · 3: la parada'; end if;
+  if not exists (select 1 from public.conta_del_despacho_cegid_cola(50) q where q.company_id = c[4]) then raise exception 'EMC13 · 3: no se suelta'; end if;
+  -- La que una persona dijo que metió a mano, no sale.
+  insert into public.conta_erp10_a_mano (account_id, company_id, entry_id, metida_por_nombre) values (a, c[2], j[2], 'Prueba');
+  if exists (select 1 from public.conta_del_despacho_cegid_cola(50) q where q.company_id = c[2]) or jsonb_array_length(public.conta_erp10_por_salir(c[2], '2026-12-01')->'partidas') <> 0 then raise exception 'EMC13 · 3: metida a mano'; end if;
+  delete from public.conta_erp10_a_mano where entry_id = j[2];
+  -- Mientras otra de la misma sociedad está entrando, espera.
+  insert into public.conta_erp10_envio (account_id, company_id, entry_id, clase, estado) values (a, c[2], (select e2.id from public.journal_entry e2 where e2.company_id = c[2] and e2.id <> j[2] limit 1), 'recibida', 'enviando');
+  if exists (select 1 from public.conta_del_despacho_cegid_cola(50) q where q.company_id = c[2]) then raise exception 'EMC13 · 3: dos a la vez'; end if;
+  delete from public.conta_erp10_envio where company_id = c[2];
   -- Con la salida encendida contesta como siempre: todo lo suyo.
   if jsonb_array_length(public.conta_erp10_por_salir(c[8], '2026-12-01')->'partidas') <> 1 then raise exception 'EMC13 · 3: la de siempre'; end if;
   -- 4 · Entra y se apunta: no vuelve a salir. Sin su PDF, a la media hora se repone.
@@ -109,7 +130,7 @@ begin
   if public.conta_del_despacho_cegid_parar() < 1 then raise exception 'EMC13 · 5: no hay qué parar'; end if;
   if exists (select 1 from public.conta_del_despacho_cegid_cola(50) q where q.company_id = any (c)) then raise exception 'EMC13 · 5: no para'; end if;
   perform public.conta_del_despacho_cegid_despertar();
-  if exists (select 1 from unnest(array['public._conta_del_despacho_sube(uuid,uuid)', 'public._conta_del_despacho_ya_en_cegid(uuid)', 'public.conta_del_despacho_cegid_cola(integer)', 'public.conta_del_despacho_cegid_pdf(integer)',
+  if exists (select 1 from unnest(array['public._conta_del_despacho_sube(uuid,uuid)', 'public._conta_del_despacho_ya_en_cegid(uuid)', 'public._conta_del_despacho_cegid_faltan()', 'public.conta_del_despacho_cegid_pendientes()', 'public.conta_del_despacho_cegid_reintentar(text,boolean)', 'public.conta_del_despacho_cegid_cola(integer)', 'public.conta_del_despacho_cegid_pdf(integer)',
                                         'public.conta_del_despacho_cegid_abrir(text,text[],timestamptz)', 'public.conta_del_despacho_cegid_parar(text[])', 'public.conta_del_despacho_cegid_despertar()']) g
               where has_function_privilege('authenticated', g, 'execute') or has_function_privilege('anon', g, 'execute')) or has_table_privilege('authenticated', 'public.conta_del_despacho_cegid', 'select') then raise exception 'EMC13 · 6: la app llega'; end if;
   raise notice 'PRUEBA emc13: bien.';

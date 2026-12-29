@@ -305,8 +305,13 @@ const delEnvio = (v: Envio, p: PuertoEscribir): DelEnvio => ({ propia: !!v.alta_
 export const numeroErp10 = (ejercicio: unknown, serie: unknown, documento: unknown) => `${ejercicio ?? ''}|${serie ?? ''}/${documento ?? ''}`
 
 export interface PuertoEscribir {
-  /** EMC13 · De toda recibida que entra, leer el asiento que ha hecho ERP10 y compararlo (no solo de los abonos y las subclases); si no es el suyo, no sale ninguna más. */
+  /**
+   * EMC13 · Las facturas del despacho a su cliente, que nadie mira al salir. De toda recibida que entra se lee el asiento que ha hecho ERP10 (no solo de los
+   * abonos y las subclases): si no es el suyo o no se puede leer, queda por mirar y no sale ninguna más. Y su proveedor tiene que ser el de esa subcuenta allí.
+   */
   comprobarAsiento?: boolean
+  /** EMC13 · Los números de ERP10 que Sumied ya conoce de esa empresa (los que mandó y los que trajo), como los da numeroErp10. Uno del mismo proveedor que no esté aquí puede ser esta misma. */
+  conocidos?(entryId: string): Promise<Set<string>>
   /** conta_erp10_envio_tomar: coge el asiento (una sola sentencia). */
   tomar(entryId: string, clase: 'recibida' | 'emitida' | 'asiento'): Promise<{ tomado: boolean; envio: Envio }>
   /** Apunta lo que ha pasado en la fila del asiento. */
@@ -315,6 +320,8 @@ export interface PuertoEscribir {
   pdf(ruta: string): Promise<Uint8Array>
   erp10: {
     tieneSubcuenta(codigo: string): Promise<boolean>
+    /** EMC13 · De quién es una subcuenta de ERP10; null si no lo dice. */
+    fichaSubcuenta?(codigo: string): Promise<{ nif: string; nombre: string } | null>
     crearSubcuenta(sc: { Codigo: string; Descripcion: string; NIF?: string | null }): Promise<void>
     facturasDelMes(aaaa_mm: string): Promise<Record<string, unknown>[]>
     altaFactura(fd: Record<string, unknown>): Promise<Record<string, unknown>>
@@ -412,7 +419,7 @@ const rechazada = (x: unknown) => {
 export function sacarRecibida(x: RecibidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
   const subclase = subclaseDe({ clase: 'recibida', api: x })
   return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])],
-    subclase, ...(x.total < 0 || subclase || p.comprobarAsiento ? { asiento: asientoEsperado(x) } : {}) }, cuentasNuevas, pdf, p)
+    subclase, tercero: { cuenta: x.proveedor, nif: x.nif, nombre: x.nombre }, ...(x.total < 0 || subclase || p.comprobarAsiento ? { asiento: asientoEsperado(x) } : {}) }, cuentasNuevas, pdf, p)
 }
 /** X10c · Saca una emitida a ERP10, con las mismas protecciones. */
 export function sacarEmitida(x: EmitidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
@@ -427,6 +434,8 @@ type Pedida = {
   /** FRC1 · El asiento que tiene que hacer ERP10, si es de las que se comprueban al entrar (asientoEsperado). */
   asiento?: AsientoEsperado
   subclase?: Subclase | null
+  /** EMC13 · El proveedor, para ver que su subcuenta de ERP10 es la suya. */
+  tercero?: { cuenta: string; nif: string; nombre: string }
 }
 
 /**
@@ -503,7 +512,10 @@ async function mirarAsiento(x: AsientoEsperado, numero: string, d: { ejercicio: 
   const otra = `No sale ${x.corrige === 'abono' ? OTRO_ABONO : 'sola ninguna otra como ella'} hasta que lo corrijas en ERP10 y des el mes por igualado en el paso 3.`
   const leer = async () => (await p.erp10.asientoSuelto?.(d.ejercicio, d.serie, d.documento).catch(() => null)) ?? null
   const a = await leer()
-  if (!a?.Detalles?.length) return x.corrige ? { por_mirar: `No se ha podido leer en ERP10 el asiento de ${donde}, y ERP10 no los hace bien solo. ${otra}` } : {}
+  if (!a?.Detalles?.length) {
+    if (!x.corrige) return p.comprobarAsiento ? { por_mirar: `No se ha podido leer en ERP10 el asiento de ${donde}. ${otra}` } : {}
+    return { por_mirar: `No se ha podido leer en ERP10 el asiento de ${donde}, y ERP10 no los hace bien solo. ${otra}` }
+  }
   const fuera = asientoDistinto(x.netos, a.Detalles)
   if (!fuera.length) return visto()
   const mal = (porque = '') => ({ por_mirar: `ERP10 no ha hecho bien el asiento de ${donde}: ${fuera.join('; ')}.${porque} ${otra}` })
@@ -560,7 +572,7 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
         if (mal) { await p.poner(v.id, { por_mirar: mal }); return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: true, porque: mal, ...parar(x.clase) } }
       }
       // FRC1 · Y su asiento, si se cortó antes de mirarlo. FRC2: también el de la que pidió este envío y encontró al volver (solo se mira).
-      if (x.asiento && !v.lote_id && !v.por_mirar && !v.asiento_visto_en && v.como !== 'excel' && (!v.enlazada || (v.alta_pedida_en && x.asiento.corrige)) && v.erp10_ejercicio && v.erp10_serie && v.erp10_documento) {
+      if (x.asiento && !v.lote_id && !v.por_mirar && !v.asiento_visto_en && v.como !== 'excel' && (!v.enlazada || (v.alta_pedida_en && (x.asiento.corrige || p.comprobarAsiento))) && v.erp10_ejercicio && v.erp10_serie && v.erp10_documento) {
         const visto = await mirarAsiento(x.asiento, x.numero, { ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, hallada: v.enlazada }, p)
         if (Object.keys(visto).length) await p.poner(v.id, visto)
         if (visto.por_mirar) {
@@ -581,6 +593,7 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
     await serieEnErp10(String(hecha.factura.Serie), p)
     // 2 · Las cuentas que ERP10 no tiene, antes de la factura que las usa.
     await altasDeCuentas(x.usa, cuentasNuevas, p)
+    if (p.comprobarAsiento && x.tercero) await esSuSubcuenta(x.tercero, p)
     // 3 · ¿Ya está en ERP10? X31 · 2: no se enlaza sola; queda en duda para una persona. Si no, la escribe.
     const r = await facturaEnErp10(fd, x, p, e)
     if ('duda' in r) return await enDuda(v.id, base, r.duda, p)
@@ -596,12 +609,12 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
     ? `ERP10 ha guardado la ${x.numero} en la serie ${serie} (asiento ${documento}), y se pidió la ${pedida}: no se manda ninguna más. Corrígela a mano en ERP10 y dilo.`
     : null
   // En el acto: en ERP10, con su número.
-  await p.poner(v.id, { estado: 'en_erp10', erp10_ejercicio: ejercicio, erp10_serie: serie, erp10_documento: documento, enlazada, motivo: otraSerie })
+  await p.poner(v.id, { estado: 'en_erp10', erp10_ejercicio: ejercicio, erp10_serie: serie, erp10_documento: documento, enlazada, motivo: otraSerie, ...(otraSerie && p.comprobarAsiento ? { por_mirar: otraSerie } : {}) })
   // ESP5 · Una rectificativa (ESP7: o un abono de proveedor), leída de vuelta: si ERP10 no la ha guardado como se mandó, queda dicho en su envío y no sale otra.
   const mal = seLeeDeVuelta(x.clase, fd) && !otraSerie ? await rectificativaMal(fd, x.numero, { ejercicio, serie, documento }, p) : null
   if (mal) await p.poner(v.id, { por_mirar: mal })
   // FRC1 · Y de las que se prueban (con retención, con inversión del sujeto pasivo) y los abonos, el asiento que ha hecho ERP10 (FRC2: corregido).
-  const visto = x.asiento && !mal && !otraSerie && (!enlazada || x.asiento.corrige) ? await mirarAsiento(x.asiento, x.numero, { ejercicio, serie, documento, hallada: enlazada }, p) : {}
+  const visto = x.asiento && !mal && !otraSerie && (!enlazada || x.asiento.corrige || p.comprobarAsiento) ? await mirarAsiento(x.asiento, x.numero, { ejercicio, serie, documento, hallada: enlazada }, p) : {}
   if (Object.keys(visto).length) await p.poner(v.id, visto)
 
   // 4 · El PDF, a la que acaba de entrar o a la que escribió este mismo envío antes de cortarse (es la suya). A una que
@@ -663,6 +676,16 @@ async function altasDeCuentas(usa: Iterable<string>, cuentasNuevas: readonly Cue
   }
 }
 
+/** EMC13 · La subcuenta que ERP10 ya tenía, ¿es de este proveedor? Por su NIF; si allí no lo lleva, por su nombre. Si no, no se escribe en la cuenta de otro. */
+async function esSuSubcuenta(t: { cuenta: string; nif: string; nombre: string }, p: PuertoEscribir): Promise<void> {
+  const f = (await p.erp10.fichaSubcuenta?.(t.cuenta)) ?? null
+  if (!f) throw new Error(`ERP10 no dice de quién es la subcuenta ${t.cuenta}: no se manda.`)
+  const palabras = (x: string) => x.normalize('NFD').replace(/[^\p{L}\p{N} ]/gu, '').toUpperCase().split(/\s+/).filter((w) => w.length >= 3 && !['SLU', 'SLP', 'SOCIEDAD', 'LIMITADA'].includes(w))
+  const nif = nifComparable(f.nif)
+  if (nif ? nif === nifComparable(t.nif) : palabras(f.nombre).some((w) => palabras(t.nombre).includes(w))) return
+  throw new Error(`La subcuenta ${t.cuenta} es en ERP10 de otro («${f.nombre}»): no se manda. Cambia en Sumied la subcuenta del proveedor.`)
+}
+
 type EnErp10 = { ejercicio: string; serie: string; documento: number; enlazada: boolean }
 
 /** X31 · 2 · «Ya está en ERP10 (asiento N)»: lo que dice la fila en duda. */
@@ -690,6 +713,9 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
   // ESP7 · Un abono de proveedor metido a mano con otro número («AB12» por «AB-12»): el del mismo tercero e importe. FRC5 (26/12) · Y con
   // cualquier fecha, desde el mes anterior al del asiento hasta hoy: quien lo teclea puede poner otro número y otro día, y por la conexión no se borra.
   const gemelas: Record<string, unknown>[] = []
+  // EMC13 · Las del mismo proveedor que pueden ser esta con otro número: con su importe, o con las últimas cifras de su número.
+  const parecidas: Record<string, unknown>[] = []
+  const cifrasFinales = (v: unknown) => /(\d+)\D*$/.exec(String(v ?? ''))?.[1]?.replace(/^0+/, '') ?? ''
   const esAbono = x.clase === 'recibida' && cent(fd.TotalFactura) < 0
   const dia = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 8)
   const anterior = esAbono ? mesAnterior(x.fechaAsiento) : null
@@ -698,6 +724,7 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
       const mismoTercero = String(f.CuentaCliente ?? '') === String(fd.CuentaCliente)
         || (!!nifComparable(fd.CifCliente) && nifComparable(f.CifCliente) === nifComparable(fd.CifCliente))
       if (esAbono && mismoTercero && cent(f.TotalFactura) === cent(fd.TotalFactura)) gemelas.push(f)
+      if (p.conocidos && mismoTercero && (cent(f.TotalFactura) === cent(fd.TotalFactura) || cifrasFinales(f.NumeroFactura) === cifrasFinales(fd.NumeroFactura))) parecidas.push(f)
       // Del mes anterior, solo el abono igual: por su número se busca donde siempre.
       if (m === anterior) continue
       if (numeroComparable(f.NumeroFactura) !== numeroComparable(fd.NumeroFactura) || !mismoTercero || (f.Serie != null && String(f.Serie) !== String(fd.Serie))) continue
@@ -713,8 +740,12 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
     return { duda: { que: 'factura', ejercicio: String(ya[0].Ejercicio ?? fd.Ejercicio), serie: String(ya[0].Serie ?? fd.Serie), documento: Number(ya[0].Documento), cuantos: 1,
       numero: x.numero, fecha: ya[0].Fecha != null ? String(ya[0].Fecha) : null, totalErp10Cent: cent(ya[0].TotalFactura), totalSumiedCent: cent(fd.TotalFactura) } }
   }
+  const conocidos = p.conocidos && (parecidas.length || gemelas.length) ? await p.conocidos(e.entryId) : null
+  // EMC13 · Una que Sumied no ha traído todavía: puede ser esta, tecleada con otro número. Las que ya conoce, las miró la base antes de mandarla.
+  const nueva = conocidos && parecidas.find((f) => !conocidos.has(numeroErp10(f.Ejercicio ?? fd.Ejercicio, String(f.Serie ?? '').trim(), f.Documento)))
+  if (nueva) throw new Error(`En ERP10 hay otra de este proveedor que Sumied aún no ha traído («${String(nueva.NumeroFactura ?? '').trim()}», serie ${nueva.Serie}, asiento ${nueva.Documento}) y puede ser esta: no se manda.`)
   if (gemelas.length) {
-    const usados = p.usados ? await p.usados(e.entryId) : new Set<string>()
+    const usados = conocidos ?? (p.usados ? await p.usados(e.entryId) : new Set<string>())
     const g = gemelas.find((f) => !usados.has(numeroErp10(f.Ejercicio ?? fd.Ejercicio, f.Serie, f.Documento)))
     if (g) {
       const d = dia(g.FechaFactura ?? g.Fecha)

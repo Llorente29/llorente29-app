@@ -9,7 +9,8 @@
 --       Se abre con conta_del_despacho_cegid_abrir (primero una; comprobada en Cegid, el resto) y se para con conta_del_despacho_cegid_parar.
 --   2 · conta_erp10_por_salir: con la salida apagada, contesta si la sociedad está abierta aquí, y solo con esas facturas. Con la salida encendida, lo de siempre.
 --   3 · conta_del_despacho_cegid_cola: las que tocan ahora. Regla de oro: Cegid leído bien después de apuntarla y nada que se le parezca, ni allí ni en Sumied.
---       Y al ir a escribirla, la función de siempre la vuelve a buscar en Cegid por su número y su proveedor. Si algo de esa sociedad quedó por mirar, no sale otra.
+--       Y al ir a escribirla, la función de siempre la vuelve a buscar en Cegid por su número y su proveedor. Sale una por
+--       sociedad y pasada: si su asiento no queda bien en Cegid, no sale otra suya. Lo que falta y por qué, en conta_del_despacho_cegid_pendientes.
 --   4 · Un cron propio, cada dos minutos, que solo llama a la función si hay algo. La salida de QBO, Anny y Frango va por la suya y no cambia.
 --
 -- Nada en el camino del pedido. Vuelta atrás: el .down (lo que ya haya entrado en Cegid se queda allí).
@@ -25,6 +26,8 @@ create table if not exists public.conta_del_despacho_cegid (
   cambiado_en timestamptz not null default now()
 );
 create index if not exists conta_del_despacho_cegid_account_idx on public.conta_del_despacho_cegid (account_id);
+-- _conta_del_despacho_sube se pregunta asiento a asiento.
+create index if not exists supplier_invoice_auto_del_despacho_idx on public.supplier_invoice_auto (entry_id) where regla = 'del_despacho';
 comment on table public.conta_del_despacho_cegid is
   'EMC13 · Las sociedades a cuyo Cegid suben las facturas que les emitió el despacho y Sumied apuntó (EMC10), con la salida a ERP10 apagada. Suben las apuntadas hasta «hasta». Solo el servidor.';
 alter table public.conta_del_despacho_cegid enable row level security;
@@ -33,11 +36,13 @@ grant select on public.conta_del_despacho_cegid to service_role;
 
 -- ¿Es de las que suben? La factura del despacho que apuntó EMC10, sigue en pie y su sociedad está abierta.
 create or replace function public._conta_del_despacho_sube(p_company uuid, p_entry uuid)
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable security definer cost 1000 set search_path = public as $$
   select exists (select 1 from public.conta_del_despacho_cegid d
                    join public.supplier_invoice_auto a on a.company_id = d.company_id and a.regla = 'del_despacho' and a.estado = 'apuntada' and a.at <= d.hasta
                    join public.supplier_invoice v on v.id = a.invoice_id and v.journal_entry_id = a.entry_id and v.discarded_at is null and v.status in ('aprobada', 'pagada')
-                  where d.company_id = p_company and d.abierta and a.entry_id = p_entry)
+                  where d.company_id = p_company and d.abierta and a.entry_id = p_entry
+                    -- Lo que una persona dijo que metió a mano en Cegid.
+                    and not exists (select 1 from public.conta_erp10_a_mano m where m.entry_id = p_entry and m.company_id = p_company))
 $$;
 
 -- ¿Puede estar ya? Lo mismo que mira EMC10 antes de apuntarla, ahora sin contar su propio asiento. Nulo si no.
@@ -65,7 +70,7 @@ begin
        select 1 from public.conta_erp10_traida_sola_doc d
         cross join lateral (select least(abs(abs(d.importe) - abs(i.total)), abs(abs(d.importe) - abs(v_bruto))) <= 0.02 as igual, abs(coalesce(d.fecha, i.issue_date) - i.issue_date) as dias,
                                    nullif(btrim(d.tercero), '') is null or upper(d.tercero) like '%' || v_emisor || '%' as suyo) x
-        where d.company_id = v.company_id and d.estado in ('espera', 'retenido', 'descartado') and coalesce(d.que, '') <> 'emitida' and x.dias <= 90
+        where d.company_id = v.company_id and d.estado in ('espera', 'retenido', 'descartado', 'a_mano') and coalesce(d.que, '') <> 'emitida' and x.dias <= 90
           and ((x.suyo or x.igual) and public._conta_dice_numero(d.factura, i.number_text, i.number)
                or x.igual and (x.suyo or x.dias <= 7) and not public._conta_numero_de_otra_emitida(i.id, d.factura, d.fecha, d.importe))) then
     return 'Puede estar ya en el Cegid del cliente, sin entrar en Sumied.';
@@ -107,41 +112,90 @@ begin
   return null;
 end $$;
 
--- Las que suben ahora: lo mismo que conta_erp10_cola, de las sociedades abiertas aquí y solo con sus facturas del despacho.
+-- Las que faltan por subir de las sociedades abiertas, sin mirar aún si pueden estar ya: lo mismo que conta_erp10_cola, solo con sus facturas del despacho.
+create or replace function public._conta_del_despacho_cegid_faltan()
+returns table (entry_id uuid, account_id uuid, company_id uuid, entry_date date, validado_en timestamptz, invoice_id uuid, cortada boolean)
+language sql stable security definer set search_path = public as $$
+  select e.id, e.account_id, e.company_id, e.entry_date, e.validated_at, a.invoice_id,
+         -- La que entró y se cortó antes de apuntarse, o se cortó al pedirla: la escribió Sumied. Ha de terminarse, no compararse con ella misma.
+         exists (select 1 from public.conta_erp10_envio v where v.entry_id = e.id and (v.estado = 'en_erp10' or (v.estado = 'enviando' and v.alta_pedida_en is not null)
+                   or (v.alta_pedida_en is not null and exists (select 1 from public.conta_erp10_traida_sola_doc x join public.supplier_invoice si on si.id = a.invoice_id
+                                                                 where x.company_id = e.company_id and public.conta_clave_numero(x.factura) = public.conta_clave_numero(si.invoice_number)))))
+    from public.conta_del_despacho_cegid d
+    join public.company co on co.id = d.company_id and co.is_active
+    join public.conta_erp10_salida_empresa z on z.company_id = d.company_id and z.account_id = d.account_id and not z.encendida and not coalesce(z.es_pruebas, false)
+    join public.supplier_invoice_auto a on a.company_id = d.company_id and a.regla = 'del_despacho' and a.estado = 'apuntada'
+    join public.journal_entry e on e.id = a.entry_id and e.company_id = d.company_id and e.account_id = d.account_id
+   where d.abierta and public._conta_del_despacho_sube(d.company_id, e.id)
+     and e.status = 'validado' and e.voided_at is null and e.entry_date >= greatest(z.desde, date '2026-10-01')
+     and e.external_program is null and e.import_run_id is null
+     and not public._conta_erp10_factura_frenada(e.company_id, e.id)
+     and not exists (select 1 from public.vat_book_entry b where b.entry_id = e.id and b.account_id = e.account_id and b.import_run_id is not null)
+     and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = e.id and p.estado = 'salida')
+$$;
+
+-- Las que suben ahora: UNA por sociedad y pasada. La siguiente sale en otra pasada, cuando la anterior está apuntada y su asiento de Cegid visto.
 create or replace function public.conta_del_despacho_cegid_cola(p_limite integer default 10)
 returns table (entry_id uuid, account_id uuid, company_id uuid, entry_date date, validado_en timestamptz)
-language sql stable security definer set search_path = public as $$
+language sql volatile security definer set search_path = public as $$
   with c as materialized (
-    select e.id, e.account_id, e.company_id, e.entry_date, e.validated_at, a.invoice_id
-      from public.conta_del_despacho_cegid d
-      join public.company co on co.id = d.company_id and co.is_active
-      join public.conta_erp10_salida_empresa z on z.company_id = d.company_id and z.account_id = d.account_id and not z.encendida and not coalesce(z.es_pruebas, false)
-      join public.supplier_invoice_auto a on a.company_id = d.company_id and a.regla = 'del_despacho' and a.estado = 'apuntada'
-      join public.journal_entry e on e.id = a.entry_id and e.company_id = d.company_id and e.account_id = d.account_id
-     where d.abierta and public._conta_del_despacho_sube(d.company_id, e.id)
-       and e.status = 'validado' and e.voided_at is null and e.entry_date >= greatest(z.desde, date '2026-10-01')
-       and e.external_program is null and e.import_run_id is null
-       and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = e.id and p.estado = 'salida')
-       and exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
-                    where k.code = 'erp10' and ac.account_id = e.account_id and ac.scope = 'company' and ac.company_id = e.company_id
+    select distinct on (f.company_id) f.*
+      from public._conta_del_despacho_cegid_faltan() f
+      join public.supplier_invoice_auto a on a.invoice_id = f.invoice_id
+     where exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
+                    where k.code = 'erp10' and ac.account_id = f.account_id and ac.scope = 'company' and ac.company_id = f.company_id
                       and ac.status = 'connected' and coalesce(btrim(ac.external_account_id), '') <> '')
        -- Con su PDF, que llega unos minutos después de apuntarla (y a las dos horas, sin él: se repone después).
-       and (exists (select 1 from public.journal_entry_document y where y.entry_id = e.id and y.account_id = e.account_id) or a.at < now() - interval '2 hours')
-       -- Algo de esta sociedad quedó por mirar en Cegid: no sale nada más suyo.
-       and not exists (select 1 from public.conta_erp10_envio v where v.company_id = e.company_id and v.por_mirar is not null)
+       and (exists (select 1 from public.journal_entry_document y where y.entry_id = f.entry_id and y.account_id = f.account_id) or a.at < now() - interval '2 hours')
+       -- Otra de la sociedad por mirar, entrando o sin apuntar: no sale nada más suyo.
+       and not exists (select 1 from public.conta_erp10_envio v where v.company_id = f.company_id
+                         and (v.por_mirar is not null or (v.entry_id <> f.entry_id and (v.estado = 'enviando' or (v.estado = 'en_erp10' and v.lote_id is null)))))
        -- Nada dos veces, y lo parado se queda parado (como en conta_erp10_cola).
-       and not exists (select 1 from public.conta_erp10_envio v where v.entry_id = e.id and (
+       and not exists (select 1 from public.conta_erp10_envio v where v.entry_id = f.entry_id and (
               (v.estado = 'en_erp10' and (v.lote_id is not null or v.cambiado_en > now() - interval '2 minutes' or (v.como = 'excel' and v.intentos >= 3)))
            or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes')
            or (v.estado = 'no_pudo' and (v.intentos >= 3 or v.como = 'excel' or v.cambiado_en > now() - interval '5 minutes'))
            or v.estado = 'duda'))
+     -- Al azar entre las suyas: una que espera no tapa a las demás.
+     order by f.company_id, f.cortada desc, random()
+  ), u as materialized (
+    select * from c order by c.cortada desc, random() limit greatest(1, least(coalesce(p_limite, 10), 20))
   )
-  select c.id, c.account_id, c.company_id, c.entry_date, c.validated_at from c
-   -- La que ya entró y se cortó antes de apuntarse solo falta apuntarla. Las demás, si no pueden estar ya.
-   where exists (select 1 from public.conta_erp10_envio v where v.entry_id = c.id and (v.estado = 'en_erp10' or v.alta_pedida_en is not null))
-      or public._conta_del_despacho_ya_en_cegid(c.invoice_id) is null
-   order by c.company_id, c.entry_date, c.id
-   limit greatest(1, least(coalesce(p_limite, 10), 50))
+  select u.entry_id, u.account_id, u.company_id, u.entry_date, u.validado_en from u where u.cortada or public._conta_del_despacho_ya_en_cegid(u.invoice_id) is null
+$$;
+
+-- Lo que falta por subir, con su porqué: aquí no hay pantalla que lo diga (la de «Salida a ERP10» está apagada en estas sociedades).
+create or replace function public.conta_del_despacho_cegid_pendientes()
+returns table (codigo text, factura text, estado text, porque text)
+language sql stable security definer set search_path = public as $$
+  select z.codigo_erp10, si.invoice_number, coalesce(v.estado, 'sin mandar'),
+         case when v.estado in ('no_pudo', 'duda') then v.motivo when f.cortada then 'Se cortó a medias: la termina la pasada siguiente.'
+              else coalesce(public._conta_del_despacho_ya_en_cegid(f.invoice_id), (select 'Otra de la sociedad por mirar: ' || o.por_mirar from public.conta_erp10_envio o where o.company_id = f.company_id and o.por_mirar is not null limit 1), 'Le toca en una pasada.') end
+    from public._conta_del_despacho_cegid_faltan() f
+    join public.supplier_invoice si on si.id = f.invoice_id
+    join public.conta_erp10_salida_empresa z on z.company_id = f.company_id
+    left join public.conta_erp10_envio v on v.entry_id = f.entry_id
+   union all
+  select z.codigo_erp10, si.invoice_number, 'por mirar', v.por_mirar
+    from public.conta_erp10_envio v
+    join public.supplier_invoice_auto a on a.entry_id = v.entry_id and a.regla = 'del_despacho'
+    join public.supplier_invoice si on si.id = a.invoice_id
+    join public.conta_erp10_salida_empresa z on z.company_id = v.company_id
+   where v.estado = 'en_erp10' and v.por_mirar is not null
+   order by 1, 2
+$$;
+
+-- Volver a intentar lo que se paró, cuando ya está arreglado. `p_mirado`: además, lo que quedó por mirar en Cegid ya se ha mirado y está bien.
+create or replace function public.conta_del_despacho_cegid_reintentar(p_codigo text, p_mirado boolean default false)
+returns integer language sql security definer set search_path = public as $$
+  with x as (
+    update public.conta_erp10_envio v
+       set intentos = case when v.estado = 'no_pudo' then 1 else v.intentos end, como = case when v.estado = 'no_pudo' then 'sola' else v.como end,
+           por_mirar = case when p_mirado then null else v.por_mirar end, cambiado_en = case when v.estado = 'no_pudo' then now() - interval '6 minutes' else v.cambiado_en end
+      from public.conta_erp10_salida_empresa z, public.supplier_invoice_auto a
+     where z.company_id = v.company_id and z.codigo_erp10 = p_codigo and not z.encendida and a.entry_id = v.entry_id and a.regla = 'del_despacho'
+       and (v.estado = 'no_pudo' or (p_mirado and v.por_mirar is not null)) returning 1)
+  select count(*)::int from x
 $$;
 
 -- Las que están en Cegid sin su PDF (la misma forma que conta_erp10_pdf_pendientes, que solo mira emitidas).
@@ -218,7 +272,7 @@ returns void language plpgsql security definer set search_path = public as $$
 declare v_secreto text;
 begin
   if not exists (select 1 from public.conta_del_despacho_cegid d where d.abierta) then return; end if;
-  if not exists (select 1 from public.conta_del_despacho_cegid_cola(1)) and not exists (select 1 from public.conta_del_despacho_cegid_pdf(1)) then return; end if;
+  if not exists (select 1 from public.conta_del_despacho_cegid_cola(20)) and not exists (select 1 from public.conta_del_despacho_cegid_pdf(1)) then return; end if;
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
   if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-erp10-cola.' using errcode = '55000'; end if;
   perform net.http_post(
@@ -230,7 +284,8 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['_conta_del_despacho_sube(uuid,uuid)', '_conta_del_despacho_ya_en_cegid(uuid)', 'conta_del_despacho_cegid_cola(integer)', 'conta_del_despacho_cegid_pdf(integer)',
+  foreach f in array array['_conta_del_despacho_sube(uuid,uuid)', '_conta_del_despacho_ya_en_cegid(uuid)', '_conta_del_despacho_cegid_faltan()', 'conta_del_despacho_cegid_cola(integer)', 'conta_del_despacho_cegid_pdf(integer)', 'conta_del_despacho_cegid_pendientes()',
+                           'conta_del_despacho_cegid_reintentar(text,boolean)',
                            'conta_del_despacho_cegid_abrir(text,text[],timestamptz)', 'conta_del_despacho_cegid_parar(text[])', 'conta_del_despacho_cegid_despertar()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);

@@ -57,9 +57,10 @@ function base(fuera: ReadonlySet<string>, conRetencion = false, yOtra = false): 
  * La base de mentira: lo validado (en el orden en que se validó), el interruptor, la prueba, los envíos
  * (con las reglas de conta_erp10_envio_tomar) y lo apuntado; y la cola, con las reglas de conta_erp10_cola.
  */
-function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada | ((m: { envios: Map<string, Envio> }) => Probada); pdfs?: number; abono?: boolean; abonosSolos?: number[]; /** EMC13 · leer el asiento de todas; «mal»: ERP10 lo hace mal */ comprobar?: 'bien' | 'mal' } = {}) {
+function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada | ((m: { envios: Map<string, Envio> }) => Probada); pdfs?: number; abono?: boolean; abonosSolos?: number[]; /** EMC13 · leer el asiento de todas; «mal»: ERP10 lo hace mal */ comprobar?: 'bien' | 'mal'; /** EMC13 · los números de ERP10 que Sumied ya trajo */ conocidos?: string[] } = {}) {
   const sinPdf: PdfPendiente[] = []
   const empresa: EmpresaSimulada = { cif: 'B00000000', apuntes: [], subcuentas: ['40000001', '62900001', '47200000', '47510001'], fallaFactura: 'X10F-5' }
+  if (o.comprobar) empresa.fichas = ['40000001', '40000005', '62900001', '47200000'].map((Codigo) => ({ Codigo, Descripcion: 'Inventada', ...(Codigo.startsWith('4000') ? { NIF: 'B00000000' } : {}) }))
   const sim = erp10Simulado({ empresas: { 101: empresa } })
   const sinToken: AlmacenToken = { leer: async () => null, guardar: async () => {}, caida: async () => {} }
   const cliente = new ClienteErp10({
@@ -74,7 +75,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada |
   const apuntadas = new Set<string>()
   const lotes: Partida[][] = []
   const puerto = (como: 'sola' | 'a_mano'): PuertoEscribir & PuertoApuntar => ({
-    hoy: '2026-11-20', ...(o.comprobar ? { comprobarAsiento: true } : {}),
+    hoy: '2026-11-20', ...(o.comprobar ? { comprobarAsiento: true, conocidos: async () => new Set([...(o.conocidos ?? []), ...[...envios.values()].filter((x) => x.estado === 'en_erp10').map((x) => `${x.erp10_ejercicio}|${x.erp10_serie}/${x.erp10_documento}`)]) } : {}),
     tomar: async (entryId, clase) => {
       const f = envios.get(entryId)
       if (!f || f.estado === 'no_pudo' || (f.estado === 'enviando' && reloj - f.cambiado > 3)) {
@@ -344,5 +345,29 @@ describe('EMC13 · las facturas del despacho en el Cegid de sus clientes: se lee
     expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['X10F-3'])
     expect(m.envios.get(id(3))).toMatchObject({ estado: 'en_erp10', lote_id: expect.any(String), por_mirar: expect.stringContaining('la 472 lleva nada y tiene que llevar 21 al debe') })
     expect([m.envios.has(id(1)), m.envios.has(id(2))]).toEqual([false, false])
+  })
+  it('si ERP10 no lo da, tampoco sale ninguna más', async () => {
+    const m = mundo({ comprobar: 'bien' })
+    m.empresa.sinAsientoPorNumero = true
+    expect(await m.pasada()).toMatchObject({ en_erp10: 1 })
+    expect(m.envios.get(id(3))?.por_mirar).toMatch(/^No se ha podido leer en ERP10 el asiento de la X10F-3/)
+  })
+  it('otra del mismo proveedor en ERP10, con otro número: si Sumied aún no la ha traído, puede ser la misma y no se manda; si ya la conoce, sí', async () => {
+    const otra = { Ejercicio: '2026', Serie: '2', Documento: 900, NumeroFactura: '3', CuentaCliente: '40000001', TotalFactura: 121, Fecha: 20261003, FechaFactura: 20261003 }
+    const m = mundo({ comprobar: 'bien' })
+    m.empresa.facturas = [otra]
+    await m.pasada()
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['3'])
+    expect(m.envios.get(id(3))).toMatchObject({ estado: 'no_pudo', motivo: expect.stringMatching(/^En ERP10 hay otra de este proveedor que Sumied aún no ha traído \(«3», serie 2, asiento 900\)/) })
+    const y = mundo({ comprobar: 'bien', conocidos: ['2026|2/900'] })
+    y.empresa.facturas = [{ ...otra }]
+    expect(await y.pasada()).toMatchObject({ en_erp10: 3 })
+  })
+  it('si en ERP10 esa subcuenta es de otro proveedor, no se manda', async () => {
+    const m = mundo({ comprobar: 'bien' })
+    Object.assign(m.empresa.fichas!.find((f) => f.Codigo === '40000001')!, { NIF: 'B00000109', Descripcion: 'Otro, S.L.' })
+    await m.pasada()
+    expect(m.empresa.facturas ?? []).toEqual([])
+    expect(m.envios.get(id(3))?.motivo).toBe('La subcuenta 40000001 es en ERP10 de otro («Otro, S.L.»): no se manda. Cambia en Sumied la subcuenta del proveedor.')
   })
 })
