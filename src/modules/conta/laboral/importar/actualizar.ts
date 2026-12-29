@@ -56,7 +56,7 @@ export interface ResumenVuelta {
   deAlta: number; deBaja: number
   /** Lo que ha entrado en esta vuelta. */
   nuevas: number; completadas: number; contratos: number
-  otroContrato: number; situacion: number; sinCentro: number; conAviso: number
+  otroContrato: number; situacion: number; sinCentro: number; conAviso: number; repetidas: number
   /** empresas = conGente + sinNadie + fallos + pendientes + deshechas. */
   empresas: number; conGente: number; sinNadie: number; fallos: number; pendientes: number; deshechas: number
   /** Qué trae Cegid vacío o a cero, y a cuántas personas. */
@@ -66,7 +66,7 @@ export interface ResumenVuelta {
 
 export function resumenDeVuelta(e: EstadoCegid): ResumenVuelta {
   const r: ResumenVuelta = {
-    personas: 0, enSumied: 0, revisar: 0, noTraer: 0, deAlta: 0, deBaja: 0, nuevas: 0, completadas: 0, contratos: 0, otroContrato: 0, situacion: 0, sinCentro: 0, conAviso: 0,
+    personas: 0, enSumied: 0, revisar: 0, noTraer: 0, deAlta: 0, deBaja: 0, nuevas: 0, completadas: 0, contratos: 0, otroContrato: 0, situacion: 0, sinCentro: 0, conAviso: 0, repetidas: 0,
     empresas: e.empresas.length, conGente: 0, sinNadie: 0, fallos: 0, pendientes: 0, deshechas: 0, vacios: {}, enMarcha: !!e.vuelta && !e.vuelta.acabada_en,
   }
   const desde = e.vuelta ? Date.parse(e.vuelta.pedida_en) : 0
@@ -80,7 +80,7 @@ export function resumenDeVuelta(e: EstadoCegid): ResumenVuelta {
     // Una que falla o espera su turno conserva lo de la última vez; de una deshecha ya no hay nadie.
     if (!c || x.estado === 'deshecha') continue
     r.personas += c.personas; r.enSumied += c.crear + c.completar + c.igual; r.revisar += c.revisar; r.noTraer += c.noTraer
-    r.deAlta += c.deAlta; r.deBaja += c.deBaja; r.otroContrato += c.otroContrato; r.situacion += c.situacion; r.sinCentro += c.sinCentro; r.conAviso += c.conAviso ?? 0
+    r.deAlta += c.deAlta; r.deBaja += c.deBaja; r.otroContrato += c.otroContrato; r.situacion += c.situacion; r.sinCentro += c.sinCentro; r.conAviso += c.conAviso ?? 0; r.repetidas += c.repetidas ?? 0
     for (const [que, n] of Object.entries(c.vacios)) r.vacios[que] = (r.vacios[que] ?? 0) + n
     if (x.hecha_en && Date.parse(x.hecha_en) >= desde) {
       const n = c.entran ?? c

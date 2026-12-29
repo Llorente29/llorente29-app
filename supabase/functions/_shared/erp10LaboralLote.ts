@@ -48,6 +48,8 @@ export interface FilaEnsayada {
   diferencias: number
   /** Ya hay otro contrato abierto en Sumied con otra fecha: no se crea ninguno sin que alguien lo diga. */
   otroContrato: boolean
+  /** Desde cuándo es ese otro contrato, si se sabe. */
+  abiertoDesde?: string | null
   /** En Sumied está de alta y en Cegid de baja, o al revés: no se cambia sin que alguien lo diga. */
   situacion: boolean
   /** Lo que se haría con el contrato de esa fila. */
@@ -57,11 +59,14 @@ export interface FilaEnsayada {
 /** Lo que se pide de lab_import_fila para una FilaEnsayada. */
 export const COLUMNAS_ENSAYADAS = 'id, fila_n, accion, mensajes, elegido, plan'
 export function filaEnsayada(x: unknown): FilaEnsayada {
-  const f = x as { id: string; fila_n: number; accion: FilaEnsayada['accion']; mensajes: string[] | null; elegido: FilaEnsayada['elegido']; plan: { diferencias?: { campo?: string }[]; contrato?: { id?: string } | null } | null }
+  const f = x as { id: string; fila_n: number; accion: FilaEnsayada['accion']; mensajes: string[] | null; elegido: FilaEnsayada['elegido']; plan: { diferencias?: { campo?: string; hay?: string; elegida?: boolean }[]; contrato?: { id?: string } | null } | null }
   const dif = f.plan?.diferencias ?? []
+  // Una diferencia elegida (en «Actualizar con Cegid», casi todas) se escribe: ya no hay nada que decidir.
+  const nuevo = dif.find((d) => d.campo === 'lab_contrato.nuevo' && !d.elegida)
+  const [, dd, mm, aaaa] = /(\d\d)\/(\d\d)\/(\d{4})/.exec(nuevo?.hay ?? '') ?? []
   return {
     id: f.id, fila_n: f.fila_n, accion: f.accion, mensajes: f.mensajes ?? [], diferencias: dif.length, elegido: f.elegido,
-    otroContrato: dif.some((d) => d.campo === 'lab_contrato.nuevo'), situacion: dif.some((d) => d.campo === 'employees.situacion'),
+    otroContrato: !!nuevo, abiertoDesde: aaaa ? `${aaaa}-${mm}-${dd}` : null, situacion: dif.some((d) => d.campo === 'employees.situacion' && !d.elegida),
     contrato: f.plan?.contrato ? (f.plan.contrato.id ? 'completar' : 'crear') : null,
   }
 }
@@ -217,14 +222,20 @@ export interface EnsayoConexion {
 /**
  * Ensaya, aparta a quien no se sabe si es trabajador o si sigue de alta, y añade los contratos de quien se trae. A quien ya tiene en Sumied otro contrato
  * abierto no se le añade ninguno: lo mira una persona. No trae a nadie.
+ * espejo («Actualizar con Cegid»): Sumied queda como Cegid. Entra también quien no tiene contrato ni afiliación: es un socio o un administrador que está allí.
  * yaDecididas: las filas que una persona (o un ensayo anterior) ya ha decidido en la pantalla; no se vuelven a apartar solas.
  */
-export async function ensayarLote(base: BaseLote, lote: string, l: LecturaCegid, yaDecididas: Set<string>, dicho: Decisiones = NADA_DICHO): Promise<EnsayoConexion> {
-  const leer = () => Promise.all([base.filas(lote, 'trabajadores'), base.filas(lote, 'contratos')])
+export async function ensayarLote(base: BaseLote, lote: string, l: LecturaCegid, yaDecididas: Set<string>, dicho: Decisiones = NADA_DICHO, espejo = false): Promise<EnsayoConexion> {
+  const leer = async (): Promise<[FilaEnsayada[], FilaEnsayada[]]> => {
+    const [p, c] = await Promise.all([base.filas(lote, 'trabajadores'), base.filas(lote, 'contratos')])
+    // El contrato abierto en Sumied es uno de los que da Cegid: no es otro, es que ha empezado uno nuevo. Entran todos, y el de antes se cierra si allí ha acabado.
+    const esSuyo = (f: FilaEnsayada) => !!f.abiertoDesde && !!l.filas[f.fila_n - 1]?.contratos.some((k) => k['Inicio del contrato'] === f.abiertoDesde)
+    return [espejo ? p.map((f) => (f.otroContrato && esSuyo(f) ? { ...f, otroContrato: false } : f)) : p, c]
+  }
   let resumen = await base.ensayar(lote, l.filas.length + (await base.filas(lote, 'contratos')).length)
   let [personas, contratos] = await leer()
 
-  const sinContrato = sinContratoNiAfiliacion(l), porAclarar = filasPorAclarar(l)
+  const sinContrato = espejo ? new Set<number>() : sinContratoNiAfiliacion(l), porAclarar = filasPorAclarar(l)
   const decidir = (f: FilaEnsayada): 'ignorar' | 'crear' | null => {
     const codigo = l.filas[f.fila_n - 1]?.codigo
     if (dicho.noTraer.has(codigo)) return f.elegido?.accion === 'ignorar' ? null : 'ignorar'
@@ -251,9 +262,10 @@ export async function ensayarLote(base: BaseLote, lote: string, l: LecturaCegid,
     elegidas.length = 0
   }
   const fuera = new Set(elegidas.map(([f]) => f.fila_n))
+  // «situacion»: en espejo, lo decidido en Sumied lo guarda la base, contrato a contrato.
   const conContratos = new Map(personas
     .filter((p) => !fuera.has(p.fila_n) && !p.otroContrato && (p.accion === 'crear' || p.accion === 'completar' || p.accion === 'igual'))
-    .map((p) => [p.fila_n, { nueva: p.accion === 'crear', situacion: p.situacion }]))
+    .map((p) => [p.fila_n, { nueva: p.accion === 'crear', situacion: p.situacion && !espejo }]))
   const yaEstan = new Set(contratos.map((c) => c.fila_n))
   const nuevos = filasDeContratos(l, conContratos).filter((f) => !yaEstan.has(f.fila))
   const quitar = contratos.filter((c) => !conContratos.has(personaDeContrato(c.fila_n)) && c.elegido?.accion !== 'ignorar')
@@ -281,33 +293,81 @@ export interface CuentaEmpresa {
   contratos: number
   /** Personas con otro contrato abierto en Sumied, con otra fecha: los suyos de Cegid no se traen. */
   otroContrato: number
-  /** De alta en un lado y de baja en el otro: en Sumied no se cambia. */
+  /** Con una baja, una prórroga o un indefinido decididos en Sumied que Cegid aún no tiene: se respetan. */
   situacion: number
   sinCentro: number
   /** Personas que están en Sumied con algo de Cegid que no vale: un NIF, una afiliación o un IBAN incorrectos, o un contrato que no entra. */
   conAviso: number
   /** Lo que ha entrado desde que se pidió: lo suma la base. */
   entran?: { crear: number; completar: number; contratos: number }
+  /** Fichas de más en Cegid: la misma persona, con dos códigos en la empresa. Aquí tiene una sola, y no están en «personas». */
+  repetidas?: number
   /** Qué trae Cegid vacío o a cero, y a cuántas personas. */
   vacios: Record<string, number>
 }
 /** que: 'duda' (el motivo lo dice la base), por qué no entra sola, o 'no' (se ha dicho que no; no cuenta como pendiente). Sin nombres: solo la fila y el código. */
-export interface PorRevisar { fila: number; codigo: number; que: 'no' | 'duda' | 'mismo_nombre' | 'sin_contrato' | 'por_aclarar' | 'borrada' | 'apartada'; motivo?: string }
+export interface PorRevisar { fila: number; codigo: number; que: 'no' | 'duda' | 'mismo_nombre' | 'por_aclarar' | 'borrada' | 'apartada'; motivo?: string }
 
 /** Lo que dice la base de un dato que no vale o de un contrato que no entra. */
-const MAL = /no es correct|[Nn]o se entiende|contrato suyo no entra|no está en el catálogo/
+const MAL = /no es correct|[Nn]o se entiende|contrato suyo no entra|no está en el catálogo|ya no está en Cegid/
 
 export interface Actualizada { estado: 'hecha' | 'sin_nadie'; lote: string | null; cuenta: CuentaEmpresa | null; revisar: PorRevisar[] }
 
-/** Guarda, ensaya y trae lo que esté claro. Lo que no, queda en «revisar» y no frena al resto. */
-export async function actualizarEmpresa(base: BaseQueTrae, empresa: EmpresaAbierta, l: LecturaCegid, dicho: Decisiones): Promise<Actualizada> {
+type Leida = LecturaCegid['filas'][number]
+const deLetras = (x: string | undefined) => (x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const comoSeLlama = (f: Leida) => deLetras([f.datos.Nombre, f.datos['Primer apellido'], f.datos['Segundo apellido']].join(''))
+const afiliacion = (f: Leida) => (f.datos['Afiliación'] ?? '').replace(/\D/g, '').replace(/^0+/, '')
+/** Un NIF mal puesto no junta a dos personas: tienen que coincidir también la afiliación o el nombre (y con otro NIF, los dos). Es el mismo criterio que _lab_misma_persona en la base. */
+function mismaPersona(a: Leida, b: Leida): boolean {
+  const iguales = (x: string, y: string) => x !== '' && x === y
+  const mismoNif = iguales(deLetras(a.datos.NIF), deLetras(b.datos.NIF)), mismaAfiliacion = iguales(afiliacion(a), afiliacion(b)), seLlamaIgual = iguales(comoSeLlama(a), comoSeLlama(b))
+  return mismoNif ? mismaAfiliacion || seLlamaIgual : mismaAfiliacion && seLlamaIgual
+}
+
+/**
+ * Cegid da un código nuevo a quien vuelve a entrar en la empresa, y guarda el de antes: son dos fichas de la misma persona. En Sumied es una,
+ * la que sigue de alta (o la última), con los contratos de todas.
+ */
+export function unirRepetidas(l: LecturaCegid, hoy: string): { lectura: LecturaCegid; repetidas: number } {
+  const deBaja = (f: Leida) => !!f.datos.Baja && f.datos.Baja < hoy
+  const grupos: Leida[][] = []
+  const por = new Map<string, Leida[][]>()  // los grupos con ese NIF o esa afiliación
+  for (const f of l.filas) {
+    const claves = [`N${deLetras(f.datos.NIF)}`, `A${afiliacion(f)}`].filter((k) => k.length > 1)
+    let g = claves.flatMap((k) => por.get(k) ?? []).find((x) => x.some((o) => mismaPersona(o, f)))
+    if (g) g.push(f); else grupos.push(g = [f])
+    for (const k of claves) { const suyos = por.get(k) ?? []; if (!suyos.includes(g)) por.set(k, [...suyos, g]) }
+  }
+  if (grupos.length === l.filas.length) return { lectura: l, repetidas: 0 }
+  let bajas = 0
+  const filas = grupos.map((g) => {
+    const [f, ...otras] = [...g].sort((a, b) => Number(deBaja(a)) - Number(deBaja(b)) || (b.datos.Alta ?? '').localeCompare(a.datos.Alta ?? '') || b.codigo - a.codigo)
+    if (!otras.length) return f
+    bajas += otras.filter(deBaja).length
+    const contratos = [...f.contratos]
+    for (const k of otras.flatMap((o) => o.contratos)) {
+      if (contratos.some((c) => c['Inicio del contrato'] === k['Inicio del contrato'])) continue
+      const suyo: Record<string, string> = { ...k, 'Código': String(f.codigo) }
+      if (f.datos.NIF) suyo.NIF = f.datos.NIF
+      // El número es el de su otra ficha: aquí chocaría con el de esta.
+      delete suyo['Número de contrato']
+      contratos.push(suyo)
+    }
+    return { ...f, contratos }
+  })
+  const repetidas = l.filas.length - filas.length
+  return { lectura: { ...l, filas, total: l.total - repetidas, deBaja: l.deBaja - bajas, deAlta: l.deAlta - (repetidas - bajas) }, repetidas }
+}
+
+/** Guarda, ensaya y trae: Sumied queda como Cegid. Lo que no está claro queda en «revisar» y no frena al resto. */
+export async function actualizarEmpresa(base: BaseQueTrae, empresa: EmpresaAbierta, leida: LecturaCegid, dicho: Decisiones, hoy = new Date().toISOString().slice(0, 10)): Promise<Actualizada> {
+  const { lectura: l, repetidas } = unirRepetidas(leida, hoy)
   if (!l.filas.length) return { estado: 'sin_nadie', lote: null, cuenta: null, revisar: [] }
   if (!l.empresaLeida) throw new FalloDeLote('Cegid no ha dado la ficha de la empresa, y sin ella los trabajadores irían sin su centro ni su cuenta de cotización.')
   // Cada lectura, en su lote: volver a pasar uno ya traído reharía contratos que alguien haya corregido después.
   const lote = await guardarLote(base, empresa, l, `servidor·${crypto.randomUUID()}·`)
-  const x = await ensayarLote(base, lote.id, l, new Set(), dicho)
+  const x = await ensayarLote(base, lote.id, l, new Set(), dicho, true)
 
-  const sinContrato = sinContratoNiAfiliacion(l)
   const revisar: PorRevisar[] = []
   let noTraer = 0
   for (const p of x.personas) {
@@ -318,7 +378,6 @@ export async function actualizarEmpresa(base: BaseQueTrae, empresa: EmpresaAbier
     else if (mismoNombre(p)) revisar.push({ ...suya, que: 'mismo_nombre', motivo: 'En Sumied hay una ficha con su mismo nombre y sin código de Cegid. Si es la misma persona, ponle el NIF en su ficha y vuelve a actualizar; si es otra, pulsa «Traer».' })
     else if (p.accion !== 'ignorar') revisar.push({ ...suya, que: 'duda' })
     else if (f.aparta) revisar.push({ ...suya, que: 'por_aclarar', motivo: f.aparta })
-    else if (sinContrato.has(p.fila_n)) revisar.push({ ...suya, que: 'sin_contrato', motivo: 'En Cegid no tiene contrato ni número de afiliación: puede ser un socio o un autónomo.' })
     else if (dicho.borrados.has(f.codigo)) revisar.push({ ...suya, que: 'borrada', motivo: 'Ya se trajo, y alguien la quitó en Sumied o la pasó a otra empresa.' })
     else revisar.push({ ...suya, que: 'apartada', motivo: 'Está apartada.' })
   }
@@ -332,6 +391,7 @@ export async function actualizarEmpresa(base: BaseQueTrae, empresa: EmpresaAbier
     otroContrato: x.personas.filter((p) => p.otroContrato).length, situacion: x.personas.filter((p) => p.situacion).length,
     sinCentro: x.personas.filter((p) => entra(p) && cCentro !== undefined && sinCasar.has(l.filas[p.fila_n - 1]?.datos[cCentro])).length,
     conAviso: x.personas.filter((p) => entra(p) && p.mensajes.some((m) => MAL.test(m))).length,
+    ...(repetidas ? { repetidas } : {}),
     vacios: Object.fromEntries(resumenDeVacios(l).map((v) => [v.que, v.n])),
   }
   if (cuenta.crear + cuenta.completar + cuenta.igual + pendientes + noTraer !== cuenta.personas) throw new FalloDeLote('Las cuentas de la empresa no suman sus trabajadores.')

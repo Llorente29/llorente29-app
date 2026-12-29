@@ -138,11 +138,12 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
               {r.otroContrato + r.situacion + r.sinCentro + r.conAviso > 0 && (
                 <p className="lab-traer-gris">Para mirar en su ficha: {[
                   r.otroContrato ? `${num(r.otroContrato)} con otro contrato abierto en Sumied, que no se cambia` : '',
-                  r.situacion ? `${num(r.situacion)} de alta en un lado y de baja en el otro, que en Sumied no se cambian` : '',
+                  r.situacion ? `${num(r.situacion)} con una baja o una prórroga decidida en Sumied, que Cegid aún no tiene` : '',
                   r.sinCentro ? `${num(r.sinCentro)} sin centro de trabajo` : '',
                   r.conAviso ? `${num(r.conAviso)} con el NIF, la afiliación, el IBAN o un contrato mal en Cegid` : '',
                 ].filter(Boolean).join(' · ')}.</p>
               )}
+              {r.repetidas > 0 && <p className="lab-traer-gris" data-prueba="cegid-repetidas">Además, {cuantas(r.repetidas, 'ficha repetida', 'fichas repetidas')} en Cegid: la misma persona, con dos códigos en su empresa. Aquí tiene una sola ficha.</p>}
               {vacios.length > 0 && (
                 <details className="lab-traer-paquete" data-prueba="cegid-vacios">
                   <summary>Lo que Cegid tiene vacío o a cero, y no se ha guardado</summary>
@@ -223,7 +224,7 @@ export default function ActualizarCegid({ otrasFormas }: { otrasFormas: ReactNod
         )}
 
         <p className="lab-traer-escudo"><ShieldCheck size={18} aria-hidden="true" />
-          <span><b>En Cegid no cambia nada: solo se lee.</b> Lo que ya has completado en Sumied no se pisa. Nadie recibe usuario, acceso ni correo, y no cambia ninguna cuota. No pasan a la ficha el sueldo, el IRPF, el sexo, la nacionalidad ni la parcialidad.</span></p>
+          <span><b>En Cegid no cambia nada: solo se lee.</b> Cada mañana Sumied queda como Cegid: si allí cambia un dato o hay una baja, aquí también. Lo que Cegid tiene vacío no borra lo tuyo, y lo que decides en Vencimientos se respeta. Nadie recibe usuario, acceso ni correo, y no cambia ninguna cuota. No pasan a la ficha el sueldo, el IRPF, el sexo, la nacionalidad ni la parcialidad.</span></p>
         {otrasFormas}
 
         {deshacer && (
