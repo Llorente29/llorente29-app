@@ -6,13 +6,14 @@
 // Nada se manda a ningún cliente desde aquí. Es por empresa: QBO, Anny o cualquier otra (la empresa activa).
 // FP2d (Julio, 14/12) · «Si es de impagos han de ser configurables»: arriba, el calendario (cuántos avisos, cada cuántos
 // días y el día del mes en que se prepara la suspensión del servicio, o sin ella), y una pestaña más, «Suspensión», con el
-// cuarto modelo. Se guarda todo de una vez. La suspensión nunca sale sola: la prepara el calendario y la confirma una persona.
+// cuarto modelo. Se guarda todo de una vez. La suspensión la confirma una persona o sale sola (SUS5).
 // FP2e (Julio, 14/12) · Y arriba, el interruptor «Enviar los avisos a clientes» («Reclamar solo»; solo un administrador):
 // apagado (de serie) no sale ningún aviso a ningún cliente, tampoco confirmándolo; las pruebas a uno mismo sí.
 // FP2g (Julio, 14/12: «no se parece en nada al previsto en los pdf») · «La plantilla»: cómo se llama la empresa en el aviso,
 // quién firma, teléfonos, correo, color y días para pagar ({fecha_limite}). La vista previa es el correo de verdad, con el
 // logo de la empresa (el de Ajustes), las negritas y la firma: lo mismo que compone el servidor (componerAviso).
-// FP2h (Julio, 14/12) · Debajo del envío, «Mandar solos los siguientes avisos» (AvisosSolos): el 2.º y siguientes, a las 9:00.
+// FP2h y SUS5 (Julio, 29/12) · Debajo del envío, «Recobro automático» (AvisosSolos): los avisos y la suspensión, solos a las 9:00.
+// SUS5 · En el calendario, «A partes iguales hasta la suspensión»: el plazo de cada correo es el día del siguiente.
 
 import { useId, useMemo, useState } from 'react'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -20,7 +21,7 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Boton, Chip } from '@/modules/conta/diseno'
 import { finalIban } from '@/modules/conta/lib/formasPago'
-import { cambiarEnvioAvisos, guardarModeloAviso, leerModeloAviso, leerFormasPago } from '@/modules/conta/services/cobrosService'
+import { cambiarEnvioAvisos, guardarModeloAviso, leerModeloAviso, leerFormasPago, repartirAvisos } from '@/modules/conta/services/cobrosService'
 import { urlDelLogo } from '@/modules/conta/services/esqueletoService'
 import { componerAviso, ENLACE_EN_PRUEBA } from '../../../../supabase/functions/_shared/cobros/avisoCorreo.ts'
 import { colorDe, errorDePlantilla, MAX_CAMPO, type Plantilla } from '../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
@@ -43,7 +44,7 @@ const ibanDeEjemplo = (final: string | null) => `ES00 9999 0000 0000 0000 ${(fin
 
 const NOMBRE_TONO = { amable: 'Amable', recordando: 'Recordando', firme: 'Firme', suspension: 'El día que toca' } as const
 type Pestana = number | typeof CLAVE_SUSPENSION
-interface Calendario { avisos: number; cadaDias: number; suspensionDia: number | null }
+interface Calendario { avisos: number; cadaDias: number; suspensionDia: number | null; repartir: boolean }
 
 export function TextosAviso() {
   const { activa } = useEmpresas()
@@ -66,8 +67,8 @@ export function TextosAviso() {
   const idPl = useId()
 
   const guardados = datos.datos?.textos
-  const calGuardado: Calendario | null = datos.datos ? { avisos: datos.datos.avisos, cadaDias: datos.datos.cadaDias, suspensionDia: datos.datos.suspensionDia } : null
-  const calendario: Calendario = cal ?? calGuardado ?? { avisos: 3, cadaDias: 3, suspensionDia: null }
+  const calGuardado: Calendario | null = datos.datos ? { avisos: datos.datos.avisos, cadaDias: datos.datos.cadaDias, suspensionDia: datos.datos.suspensionDia, repartir: datos.datos.repartir } : null
+  const calendario: Calendario = cal ?? calGuardado ?? { avisos: 3, cadaDias: 3, suspensionDia: null, repartir: false }
 
   const de = calendario.avisos
   const conSusp = calendario.suspensionDia != null
@@ -85,8 +86,8 @@ export function TextosAviso() {
     tipo: n === CLAVE_SUSPENSION ? 'suspension' : 'aviso', n: n === CLAVE_SUSPENSION ? de : n, de, cliente: 'Cliente de Ejemplo, S.L.', empresa: activa?.nombre ?? 'Tu empresa',
     mes: '2026-11', importe_cent: 24600, referencia: 'REC 2026-11/0001', suspension_dia: calendario.suspensionDia,
     textos: { [String(n)]: texto }, iban: ibanDeEjemplo(formas.datos ? finalIban(formas.datos) : null),
-  }, viasDeFormas(formas.datos ?? null), ENLACE_EN_PRUEBA, { plantilla, colorEmpresa: datos.datos?.color ?? null, logo: logo.datos ?? null }),
-  [n, de, activa?.nombre, calendario.suspensionDia, texto, formas.datos, plantilla, datos.datos?.color, logo.datos])
+  }, viasDeFormas(formas.datos ?? null), ENLACE_EN_PRUEBA, { plantilla, colorEmpresa: datos.datos?.color ?? null, logo: logo.datos ?? null, repartir: calendario.repartir }),
+  [n, de, activa?.nombre, calendario.suspensionDia, calendario.repartir, texto, formas.datos, plantilla, datos.datos?.color, logo.datos])
 
   if (!activa) return null
   if (datos.error) return <p className="s-aviso-lista" data-tono="falta" role="alert">No se han podido leer los textos del aviso: {datos.error}</p>
@@ -121,7 +122,9 @@ export function TextosAviso() {
     setOcupado(true); setAviso(null)
     try {
       const r = await guardarModeloAviso(activa.id, { ...calendario, textos: vigentes, plantilla }, userName ?? null)
-      setAviso({ ok: r.ok, texto: r.texto })
+      // SUS5 · El reparto va aparte: primero el calendario (que pone el día de suspensión) y luego cómo se reparten.
+      const reparto = r.ok && calendario.repartir !== !!calGuardado?.repartir ? await repartirAvisos(activa.id, calendario.repartir, userName ?? null).catch((e: unknown) => { throw new Error(`lo demás está guardado, pero no cómo se reparten (${msg(e)}). Vuelve a guardar`) }) : null
+      setAviso({ ok: r.ok, texto: reparto ? `${r.texto} ${reparto}` : r.texto })
       if (r.ok) { setBorrador(null); setCal(null); setPl(null); setVuelta((v) => v + 1) }
     } catch (e) { setAviso({ ok: false, texto: `No se han guardado los avisos: ${msg(e)}` }) }
     finally { setOcupado(false) }
@@ -132,7 +135,7 @@ export function TextosAviso() {
       <div className="fp-bloque-cabeza">
         <div>
           <h2 id="ta-titulo" className="fp-titulo">Los avisos de impagado de {activa.nombre}</h2>
-          <p className="fp-apoyo">Cuándo sale cada aviso y lo que le llega a tu cliente. Si no escribes nada, sale el de serie. El primer aviso y la suspensión los confirma siempre una persona.</p>
+          <p className="fp-apoyo">Cuándo sale cada aviso y lo que le llega a tu cliente. Si no escribes nada, sale el de serie. Quién los manda, tú o Sumied, se elige en «Recobro automático».</p>
         </div>
         <Chip tono="neutro">{Object.keys(guardados).length === 0 ? 'Todos de serie' : `${Object.keys(guardados).length} con texto propio`}</Chip>
       </div>
@@ -141,7 +144,7 @@ export function TextosAviso() {
         <div>
           <b>Enviar los avisos a clientes</b>
           <p className="fp-apoyo">{encendido
-            ? 'Encendido: los avisos salen por el correo de la empresa cuando una persona los confirma en Recibos y cobros.'
+            ? 'Encendido: los avisos salen por el correo de la empresa, cuando una persona los confirma en Recibos y cobros o solos, si enciendes el recobro automático.'
             : 'Apagado: no sale ningún aviso a ningún cliente, tampoco confirmándolo. Puedes mandarte una prueba desde Recibos y cobros.'}</p>
         </div>
         <Boton variante={encendido ? 'secundario' : 'principal'} onClick={() => void cambiarEnvio()} disabled={ocupado}>{encendido ? 'Apagar' : 'Encender'}</Boton>
@@ -163,20 +166,20 @@ export function TextosAviso() {
         </div>
         <div className="s-campo">
           <label className="s-campo-etiqueta" htmlFor={idCada}>Entre aviso y aviso</label>
-          <select id={idCada} className="s-control" value={calendario.cadaDias} onChange={(e) => ponerCal({ cadaDias: Number(e.target.value) })}>
+          <select id={idCada} className="s-control" value={calendario.repartir ? 'repartir' : calendario.cadaDias} onChange={(e) => ponerCal(e.target.value === 'repartir' ? { repartir: true } : { repartir: false, cadaDias: Number(e.target.value) })}>
+            {conSusp && <option value="repartir">A partes iguales hasta la suspensión</option>}
             {Array.from({ length: 15 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{k === 1 ? '1 día' : `${k} días`}</option>)}
           </select>
         </div>
         <div className="s-campo">
           <label className="s-campo-etiqueta" htmlFor={idSusp}>Suspensión del servicio</label>
-          <select id={idSusp} className="s-control" value={calendario.suspensionDia ?? ''} onChange={(e) => ponerCal({ suspensionDia: e.target.value ? Number(e.target.value) : null })}>
+          <select id={idSusp} className="s-control" value={calendario.suspensionDia ?? ''} onChange={(e) => ponerCal(e.target.value ? { suspensionDia: Number(e.target.value) } : { suspensionDia: null, repartir: false })}>
             <option value="">Sin suspensión</option>
             {Array.from({ length: 28 }, (_, i) => i + 1).map((k) => <option key={k} value={k}>{`El día ${k} del mes`}</option>)}
           </select>
         </div>
         <p className="ta-calendario-frase" data-prueba="frase-calendario">
           {errorCal ?? textoAjustes(calendario).replace('lo decide QBO', `lo decidís en ${activa.nombre}`)}
-          {conSusp && !errorCal ? ' La suspensión sale solo cuando una persona la confirma.' : ''}
         </p>
       </div>
 
@@ -210,7 +213,7 @@ export function TextosAviso() {
             </select>
           </div>
           <p className="ta-calendario-frase">
-            {errorPl ?? `{fecha_limite} es el día del aviso más ${plantilla.dias_limite === 1 ? '1 día' : `${plantilla.dias_limite} días`}. El logo es el de la empresa en Ajustes${datos.datos?.logoPath ? '' : ' (no tiene: sale su nombre)'}.`}
+            {errorPl ?? (calendario.repartir ? '{fecha_limite} es el día del siguiente aviso o, en el último, el de la suspensión.' : null) ?? `{fecha_limite} es el día del aviso más ${plantilla.dias_limite === 1 ? '1 día' : `${plantilla.dias_limite} días`}. El logo es el de la empresa en Ajustes${datos.datos?.logoPath ? '' : ' (no tiene: sale su nombre)'}.`}
           </p>
         </div>
       </fieldset>

@@ -10,8 +10,8 @@
 //     empresa en el secreto RECOBRO_ENVIO_REAL (solo Julio toca los secretos) y la confirmación de quien pulsa.
 //   · Las pruebas van SOLO al correo de quien pulsa (lo pone la base, no la pantalla), nunca al cliente, y no cuentan en
 //     el calendario. Sirven con todo cerrado: así Julio ve el correo exacto antes de abrir nada.
-//   · La suspensión del servicio nunca sale sola: sale cuando una persona la confirma, y solo entonces el recibo queda
-//     «Servicio suspendido».
+//   · La suspensión del servicio sale cuando una persona la confirma o, si un administrador lo ha encendido, sola el día que
+//     toca (SUS5, Julio 29/12); solo si el correo sale, el recibo queda «Servicio suspendido».
 //   · Cada envío queda registrado (a quién, desde dónde, qué asunto y qué texto, quién lo confirmó y el resultado). Si
 //     algo falla, se dice en palabras y queda en fallo (regla 8): nunca un «enviado» que no ha pasado.
 //   · Sale desde la dirección comprobada del Gmail de la empresa, con su nombre visible (Anny: contacto@asesoriaqbo.es,
@@ -20,6 +20,7 @@
 import { cuotaPorServicios } from '../cobro/periodoServicios.ts'
 import { rellenar, textoDelAviso, CLAVE_SUSPENSION, type TextosAviso } from './textosAviso.ts'
 import { colorDe, fechaLimite, hoyEnMadrid, PLANTILLA_VACIA, type Plantilla } from './plantillaAviso.ts'
+import { repartoDe } from './recobro.ts'
 import { desgloseEnHtml, desgloseEnTexto, referenciaDeNotas, type Desglose } from './desgloseCarta.ts'
 /** Qué ha pasado con Gmail (el mismo que gmail.ts; aquí sin importarlo, para que la pantalla pueda usar este fichero). */
 export type TipoFallo = 'permiso' | 'limite' | 'otro'
@@ -134,6 +135,8 @@ export interface DecoradoAviso {
   logo?: string | null
   /** AAAA-MM-DD (de serie, hoy en Madrid): de aquí sale {fecha_limite}. */
   hoy?: string
+  /** SUS5 · Los avisos se reparten hasta la suspensión: {fecha_limite} es el día del siguiente comunicado, no los días de la plantilla. */
+  repartir?: boolean
   /** CS1 · La situación de la cuenta del cliente, recibo a recibo (desgloseCarta.ts). Null o sin líneas: no sale tabla. */
   desglose?: Desglose | null
   /** CS1 · Carta de situación: corrige lo que dijo el aviso anterior (asunto y un párrafo al empezar). Solo en avisos. */
@@ -165,6 +168,13 @@ function esDeCuota(d: DecoradoAviso['desglose'], mes: string): boolean {
   return delMes.length > 0 && delMes.every((l) => l.mesCuota === mes)
 }
 
+/** SUS5 · {fecha_limite}: repartidos hasta la suspensión, el día del siguiente comunicado; si no, los días de la plantilla. */
+function fechaDelAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'suspension_dia'>, dias: number, deco: DecoradoAviso): string {
+  const hoy = (deco.hoy ?? hoyEnMadrid()).slice(0, 10)
+  if (e.tipo !== 'aviso' || !e.suspension_dia || !deco.repartir) return fechaLimite(hoy, dias, e.suspension_dia)
+  return repartoDe(hoy, e.n, e.de - 1, e.suspension_dia).split('-').reverse().join('/')
+}
+
 /** El correo del aviso, como le llega: el texto de la empresa (o el de serie) con los huecos rellenos, con la cara de los
  *  modelos (FP2g): el logo arriba, las negritas, lo destacado en el color de la empresa y la firma. */
 export function componerAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'cliente' | 'empresa' | 'mes' | 'importe_cent' | 'referencia' | 'suspension_dia' | 'textos' | 'iban'>,
@@ -179,7 +189,7 @@ export function componerAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'cl
     // Julio, 22/12 · «el recibo de {mes}»: en una cuota, por los servicios de qué mes; en lo demás, el mes del cargo como siempre.
     mes: esDeCuota(deco.desglose, e.mes) ? cuotaPorServicios(e.mes) : nombreMes(e.mes), importe: euros(e.importe_cent), saldo_total: euros(e.importe_cent),
     referencia: e.referencia ?? `recibo de ${nombreMes(e.mes)}`,
-    fecha_limite: fechaLimite(deco.hoy ?? hoyEnMadrid(), p.dias_limite, e.suspension_dia),
+    fecha_limite: fechaDelAviso(e, p.dias_limite, deco),
     firma: firmaEnTexto(p, empresa),
     formas: formasEnTexto(vias, dFormas),
     desglose: '',
@@ -231,6 +241,9 @@ export function logoDeLaFirma(fila: { activa?: unknown; logo_tipo?: unknown; log
   } catch { return null }
 }
 
+/** Lo de la empresa que lee el servidor antes de componer (SUS5: con `repartir`, para el plazo del correo). */
+export interface DecoradoEmpresa { plantilla: Plantilla; colorEmpresa: string | null; logo: LogoAviso | null; repartir?: boolean }
+
 export interface CorreoGmailAviso { desde: string; desdeNombre: string; para: string; asunto: string; texto: string; html: string; logo: LogoAviso | null }
 
 export interface Piezas {
@@ -247,10 +260,10 @@ export interface Piezas {
   enlace: (recibo: string, importeCent: number) => Promise<string | null>
   /** Desde dónde se paga: https://app.sumied.com */
   web: string
-  gmail: (empresa: string, c: CorreoGmailAviso, clave: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string }>
+  gmail: (empresa: string, c: CorreoGmailAviso, clave: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string; dudoso?: boolean }>
   buzonDePruebas: string | null
   /** FP2g · La plantilla de la empresa, su color y su logo (null si no tiene). Si falla, el aviso no sale y se dice. */
-  decorado?: (empresa: string) => Promise<{ plantilla: Plantilla; colorEmpresa: string | null; logo: LogoAviso | null }>
+  decorado?: (empresa: string) => Promise<DecoradoEmpresa>
   /** CS1 · La situación de la cuenta del cliente del recibo (conta_impagados con la sesión de quien pulsa). Si falla, no sale. */
   desglose?: (e: EmpezadoRecobro) => Promise<Desglose | null>
   /** CS1 · Carta de situación: corrige lo que dijo el aviso anterior. La marca quien pulsa; solo en avisos. */
@@ -318,7 +331,7 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
     if (p.situacion && e.tipo !== 'aviso') return fallo('No ha salido: la carta de situación va con un aviso, no con la suspensión del servicio.')
     // C6 · Si lo que se debe son notas de cargo, la referencia de la transferencia son sus números (la más antigua primero).
     const refNotas = referenciaDeNotas(desglose)
-    const c = componerAviso(refNotas ? { ...e, referencia: refNotas } : e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null, desglose, situacion: !!p.situacion, camino })
+    const c = componerAviso(refNotas ? { ...e, referencia: refNotas } : e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null, repartir: d?.repartir, desglose, situacion: !!p.situacion, camino })
     const asunto = e.prueba ? `[PRUEBA] ${c.asunto}` : c.asunto
     const texto = e.prueba
       ? `PRUEBA: este correo solo te llega a ti. De verdad iría a ${e.para_cliente ?? 'el correo de su ficha'}.\n\n${c.texto}`
@@ -330,6 +343,8 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
     // 3 · Por el Gmail de la empresa. Sin reintentos: un límite se dice y se sigue después.
     const r = await p.gmail(e.company_id, { desde, desdeNombre: (e.gmail_nombre ?? '').trim() || e.empresa, para, asunto, texto, html, logo: d?.logo ?? null }, `fp2e-${e.envio}`)
     if (!r.ok) {
+      // SUS5 · Un error de Gmail que no dice si ha salido: se apunta así, y el automático no lo repite.
+      if (r.dudoso) return fallo(`No se sabe si ha salido ${queEs(e)}: ${r.porque}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, desde, { asunto, texto, html: '' })
       return fallo(`No ha salido ${queEs(e)} a ${para}: ${r.porque}.`, desde, { asunto, texto, html: '' },
         r.tipo === 'limite' ? { limite: true } : r.tipo === 'permiso' ? { reconectar: true } : {})
     }

@@ -347,15 +347,15 @@ export const guardarAvisosImpagado = (companyId: string, a: Omit<AvisosImpagado,
   })
 
 /** FP2g · Los avisos de la empresa con su plantilla (firma, días para pagar…), su color y la ruta de su logo. */
-export interface ModeloAviso extends AvisosImpagado { plantilla: Plantilla; color: string | null; logoPath: string | null }
+export interface ModeloAviso extends AvisosImpagado { /** SUS5 · Los avisos se reparten hasta la suspensión. */ repartir: boolean; plantilla: Plantilla; color: string | null; logoPath: string | null }
 
 export async function leerModeloAviso(companyId: string): Promise<ModeloAviso> {
-  const d = await rpc<{ avisos: number; cada_dias: number; suspension_dia: number | null; reclamar_solo: boolean; textos: unknown; plantilla: unknown; color: string | null; logo_path: string | null }>('conta_recobro_modelo', { p_company: companyId })
+  const d = await rpc<{ avisos: number; cada_dias: number; suspension_dia: number | null; repartir?: boolean; reclamar_solo: boolean; textos: unknown; plantilla: unknown; color: string | null; logo_path: string | null }>('conta_recobro_modelo', { p_company: companyId })
   const t = d?.textos
   return {
     avisos: d?.avisos ?? AJUSTES_DE_SERIE.avisos, cadaDias: d?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, suspensionDia: d?.suspension_dia ?? null,
     reclamarSolo: !!d?.reclamar_solo, textos: t && typeof t === 'object' && !Array.isArray(t) ? (t as TextosAviso) : {},
-    plantilla: plantillaDe(d?.plantilla), color: d?.color ?? null, logoPath: d?.logo_path ?? null,
+    repartir: d?.repartir === true, plantilla: plantillaDe(d?.plantilla), color: d?.color ?? null, logoPath: d?.logo_path ?? null,
   }
 }
 
@@ -365,32 +365,43 @@ export const guardarModeloAviso = (companyId: string, a: Omit<AvisosImpagado, 'r
     p_company: companyId, p_avisos: a.avisos, p_cada_dias: a.cadaDias, p_suspension_dia: a.suspensionDia, p_textos: a.textos, p_plantilla: a.plantilla, p_quien_nombre: quien,
   })
 
+/** SUS5 · Los avisos, repartidos por igual hasta la suspensión (o cada N días). Devuelve la frase de la base. */
+export const repartirAvisos = async (companyId: string, repartir: boolean, quien: string | null): Promise<string> =>
+  (await rpc<{ texto: string }>('conta_recobro_repartir', { p_company: companyId, p_repartir: repartir, p_quien_nombre: quien })).texto
+
 /** Guardar los textos propios (un objeto vacío: todos de serie). Devuelve la frase de la base (regla 8). */
 export const guardarTextosAviso = (companyId: string, textos: TextosAviso, quien: string | null) =>
   rpc<{ ok: boolean; texto: string }>('conta_recobro_textos_guardar', { p_company: companyId, p_textos: textos, p_quien_nombre: quien })
 
 /** FP2h · Los avisos automáticos de la empresa: si están encendidos y lo que hizo la última pasada de las 9:00. */
-export interface LineaPasadaAuto { recibo: string; cliente: string; n: number; enviado: boolean; texto: string }
+export interface LineaPasadaAuto { recibo: string; cliente: string; tipo?: 'aviso' | 'suspension'; n: number; enviado: boolean; texto: string }
 export interface EstadoAvisosSolos {
   encendido: boolean; cambiadoAt: string | null; cambiadoPor: string | null
   /** C7b2 · Desde qué día sale solo el aviso 1 de un recibo devuelto (null: lo manda una persona). */
   primerAvisoDesde: string | null
+  /** SUS5 · Desde qué día sale sola la suspensión (null: la confirma una persona) y el calendario de la empresa. */
+  suspensionDesde: string | null
+  suspensionDia: number | null
   ultima: { at: string; enviados: number; sinEnviar: number; detalle: LineaPasadaAuto[] } | null
 }
 export async function leerAvisosSolos(companyId: string): Promise<EstadoAvisosSolos> {
-  const d = await rpc<{ encendido?: boolean; cambiado_at?: string | null; cambiado_por?: string | null; primer_aviso_desde?: string | null
+  const d = await rpc<{ encendido?: boolean; cambiado_at?: string | null; cambiado_por?: string | null; primer_aviso_desde?: string | null; suspension_sola_desde?: string | null; suspension_dia?: number | null
     ultima?: { at: string; enviados: number; sin_enviar: number; detalle: LineaPasadaAuto[] | null } | null }>('conta_recobro_auto_estado', { p_company: companyId })
   const u = d?.ultima
   return {
     encendido: !!d?.encendido, cambiadoAt: d?.cambiado_at ?? null, cambiadoPor: d?.cambiado_por ?? null, primerAvisoDesde: d?.primer_aviso_desde ?? null,
+    suspensionDesde: d?.suspension_sola_desde ?? null, suspensionDia: d?.suspension_dia ?? null,
     ultima: u ? { at: u.at, enviados: Number(u.enviados ?? 0), sinEnviar: Number(u.sin_enviar ?? 0), detalle: Array.isArray(u.detalle) ? u.detalle : [] } : null,
   }
 }
-/** FP2h · Encender o apagar los avisos automáticos (solo un administrador). Devuelve la frase de la base. */
-export async function cambiarAvisosSolos(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
-  const d = await rpc<{ frase?: string }>('conta_recobro_avisos_solos', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
-  return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
+/** SUS5 · Encender o apagar el recobro automático, con la suspensión o solo los avisos (solo un administrador). Devuelve la frase de la base. */
+export async function cambiarRecobroSolo(companyId: string, encendido: boolean, conSuspension: boolean, quien: string | null): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_recobro_solo', { p_company: companyId, p_encendido: encendido, p_con_suspension: conSuspension, p_quien_nombre: quien })).frase
 }
+/** SUS5 · Mañana, a quién le saldría algo solo y a quién no y por qué: cada cliente que debe, una vez. Es un ensayo: vale apagado. */
+export interface PrevistoSolo { recibo: string; cliente: string; importe_cent: number; mes: string; tipo: 'aviso' | 'suspension'; n: number; motivo: string | null }
+export const leerPrevisionSolo = (companyId: string) =>
+  rpc<{ dia: string; clientes: PrevistoSolo[] }>('conta_recobro_auto_prevision', { p_company: companyId, p_dia: null })
 
 /** RS1 · ¿Tiene la empresa encendido el camino del recobro según el motivo de la devolución? Apagado de serie. */
 export async function leerCaminoMotivo(companyId: string): Promise<boolean> {
@@ -458,12 +469,6 @@ export async function quitarPagoPlan(pagoId: string): Promise<string> {
 }
 export async function cerrarPlan(planId: string, motivo: string, noEsDelPlan = false): Promise<string> {
   return (await rpc<{ frase: string }>('conta_recobro_plan_cerrar', { p_plan: planId, p_motivo: motivo, p_no_es_del_plan: noEsDelPlan })).frase
-}
-
-/** C7b2 · Encender o apagar el aviso 1 automático de los recibos devueltos (solo un administrador). Devuelve la frase de la base. */
-export async function cambiarPrimerAvisoSolo(companyId: string, encendido: boolean): Promise<string> {
-  const d = await rpc<{ frase?: string }>('conta_recobro_primer_aviso_solo', { p_company: companyId, p_encendido: encendido })
-  return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
 }
 
 /** FP2e · «Enviar los avisos a clientes» («Reclamar solo») de la empresa: solo un administrador. Devuelve la frase de la base. */

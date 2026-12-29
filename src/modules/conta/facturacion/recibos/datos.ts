@@ -131,7 +131,7 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
     leerDespacho(empresa),
     // FP2d · El día de suspensión del servicio (null: sin ella). Si no se puede leer, el calendario sigue sin suspensión.
     // FP2g · Con la plantilla y el color de la empresa (conta_recobro_modelo).
-    rpc<{ suspension_dia?: number | null; textos?: unknown; plantilla?: unknown; color?: string | null }>('conta_recobro_modelo', { p_company: empresa }).then((d) => d, () => null),
+    rpc<{ suspension_dia?: number | null; repartir?: boolean; avisos_solos?: boolean; suspension_sola?: boolean; textos?: unknown; plantilla?: unknown; color?: string | null }>('conta_recobro_modelo', { p_company: empresa }).then((d) => d, () => null),
     // FP2e · Los recibos con el servicio suspendido. Si la función aún no está en este entorno, ninguno.
     rpc<{ recibo_id: string }[]>('conta_recobro_suspensiones', { p_company: empresa }).then((d) => (Array.isArray(d) ? d.map((x) => x.recibo_id) : []), () => []),
     // FP2e · Los correos de GoCardless o Bitrix24 de los clientes sin correo en su ficha. Si no se puede leer, ninguno.
@@ -150,7 +150,7 @@ export async function leerRecibos(empresa: string, mes: string): Promise<DatosRe
       banco_cruzado_at: recibos?.banco_cruzado_at ?? null, cobros_banco: banco },
     impagados: {
       hoy, empresa: impagados?.empresa ?? 'la empresa', cuotas: impagados?.cuotas ?? [],
-      cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: { ...(impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false }), suspension_dia: suspension },
+      cobros_sin_cuota: impagados?.cobros_sin_cuota ?? [], ajustes: { ...(impagados?.ajustes ?? { cada_dias: 3, avisos: 3, reclamar_solo: false }), suspension_dia: suspension, repartir: avisosAj?.repartir === true, solos: { avisos: avisosAj?.avisos_solos === true, suspension: avisosAj?.suspension_sola === true } },
       tpv: !!impagados?.tpv, iban: impagados?.iban ?? null, avisos: impagados?.avisos ?? [], paradas: impagados?.paradas ?? [],
       recibos_cerrados: impagados?.recibos_cerrados ?? [], paradas_detalle: paradas, sin_ficha: impagados?.sin_ficha ?? null, promesas_crm: promesasCrm,
     },
