@@ -1,0 +1,35 @@
+{
+ "_que": "QBO · cerrar diciembre hasta el 24/12 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T23:25Z",
+ "tanda": {
+  "supabase/migrations/20261230T0130_jtwfd0_qbo_diciembre_conciliar.sql": "2c66941db58bcf389b861370687d5ba1"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
+   "public.company",
+   "public.conta_justificante_revision",
+   "public.journal_entry",
+   "public.journal_line"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.bank_match": 2891,
+   "public.bank_match_item": 253,
+   "public.bank_movement": 5677,
+   "public.company": 464,
+   "public.conta_justificante_revision": 1752,
+   "public.journal_entry": 202622,
+   "public.journal_line": 494017
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
