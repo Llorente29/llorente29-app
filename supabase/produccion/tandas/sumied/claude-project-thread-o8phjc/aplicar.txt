@@ -1,6 +1,11 @@
-# QBO · 12 movimientos del banco con su documento, que ya estaba en Sumied. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · las 7 propuestas de la conciliación del 4T, y 2 cobros. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
 #
-#   1400  DATOS de QBO: enlaza 7 movimientos de octubre con el asiento que ya tenían y dice el documento de 12. Ningún asiento ni factura nuevos: el libro no cambia.
-# Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/qbo-enlazar-pdf-o8phjc.sql
-supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql
+#   1530  DATOS de QBO: concilia 34 movimientos del banco y de la tarjeta (24 quedan cerrados y 10 dicen lo que les falta) y paga una factura que ya estaba en los libros.
+#         AUTORIZO con su nombre. Para si algo no está como se midió el 29/12. Julio, 29/12: «Sí a las siete». Salen después solos a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-siete-o8phjc.sql
+supabase/migrations/20261229T1530_o8phjc_qbo_siete_propuestas.sql
+sin-vuelta-atras: supabase/migrations/20261229T1530_o8phjc_qbo_siete_propuestas.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace en Bancos. El respaldo guarda cómo estaban.
+esperado: qbo-siete-o8phjc · movimientos sin conciliar, de 34 = 0
+esperado: qbo-siete-o8phjc · factura de 94,60 sin pagar = 0
+esperado: qbo-siete-o8phjc · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes
