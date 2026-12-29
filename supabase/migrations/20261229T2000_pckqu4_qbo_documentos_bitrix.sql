@@ -11,7 +11,8 @@
 --       02/10 se enlaza con su asiento y su factura; el del 22/10 dice lo que le falta; y un asiento del 01/11 devuelve los 200,00 a partidas pendientes.
 --   4 · 8 cargos sin cliente ya dicen de quién son. 4 siguen sin su factura y en partidas pendientes. Los otros 4 (821,03) son de una constitución y sus facturas las dio
 --       Julio el 29/12, en un PDF de Drive: 3 quedan con su documento. El cuarto, 484,25, paga una factura de 407,94: la notaría cobró 76,31 de más, y sigue abierto.
---       Un asiento del 13/11 pasa a la cuenta de suplidos de su cliente lo que tiene factura (744,72); los 76,31 se quedan en partidas pendientes. No se factura nada.
+--       Dos asientos pasan a la cuenta de suplidos de su cliente lo que tiene factura (744,72): lo pagado en octubre, al 31/10 (684,51), para que octubre cierre bien,
+--       y lo del 13/11, a su día (60,21). Los 76,31 se quedan en partidas pendientes. No se factura nada.
 --   5 · 14 compras pequeñas (329,16), en el segundo bloque: 12 (314,04) a gasto sin factura, con el sí de Julio, y 2 (15,12) contra la factura que ya estaba apuntada
 --       y sin pagar: el Uber del 04/11 (1441) y el aparcamiento del 24/11 (1781). Apuntarlas como gasto las habría contado dos veces.
 -- Cierra 21 y no reabre ninguno: el del 22/10 (200,00) cambia su documento por el bueno.
@@ -49,7 +50,7 @@ declare
   v_pago  constant uuid := '6f57a1cb-056e-49b8-a7dd-ff1a5d09e83d';   -- 3/173
   v_reg   constant uuid := '05ccc06d-5055-4bf2-a356-3131851189cd';   -- el Registro del 02/10
   v_quien constant text := 'Claude (encargo de Julio, 29/12)';
-  v_c public.company; v public.supplier_invoice; v_n int; v_suma numeric; v_mal text; v_r jsonb; v_gasto uuid; v_pase uuid; v_suplido uuid; v_match uuid; v_agencia uuid; v_registro uuid;
+  v_c public.company; v public.supplier_invoice; v_n int; v_suma numeric; v_mal text; v_r jsonb; v_gasto uuid; v_pase uuid; v_suplido uuid; v_resto uuid; v_match uuid; v_agencia uuid; v_registro uuid;
 begin
   select * into v_c from public.company where id = v_e;
   if v_c.id is null then raise notice 'QBO · Bitrix 29/12: aquí no está la empresa de QBO: nada que hacer.'; return; end if;
@@ -178,17 +179,29 @@ begin
   perform public._journal_entry_validar(v_pase, v_quien);
   update public.conta_respaldo_pckqu4_bitrix set entry_id = v_pase where id = v_reg;
 
-  -- LOS 4 PAGOS DE LA CONSTITUCIÓN, a la cuenta de su cliente: lo que tiene factura (407,94 + 76,57 + 201,10 + 59,11 = 744,72).
+  -- LOS 4 PAGOS DE LA CONSTITUCIÓN, a la cuenta de su cliente: lo que tiene factura (407,94 + 76,57 + 201,10 + 59,11 = 744,72), cada parte en el mes en que se pagó.
+  -- Lo de octubre va al 31/10: es un traspaso sin IVA ni retención, que entra con el mes cerrado, y la salida a ERP10 empieza el 26/10.
   v_r := public._journal_entry_proponer(v_e,
-    jsonb_build_object('series', 3, 'fecha', date '2026-11-13', 'concepto', 'Suplidos de una constitución: a la cuenta de su cliente', 'source_type', 'manual', 'confianza', 'seguro',
-                       'porque', 'Notaría y Registro pagados el 22/10 y el 13/11, con sus facturas a nombre del cliente. Los 76,31 que la notaría cobró de más se quedan en partidas pendientes.', 'razones', '[]'::jsonb, 'documento', 'D/2026/122012'),
+    jsonb_build_object('series', 3, 'fecha', date '2026-10-31', 'concepto', 'Suplidos de una constitución: a la cuenta de su cliente', 'source_type', 'manual', 'confianza', 'seguro',
+                       'porque', 'Notaría y Registro pagados el 22/10, con sus facturas a nombre del cliente. Los 76,31 que la notaría cobró de más se quedan en partidas pendientes.', 'razones', '[]'::jsonb),
     jsonb_build_array(jsonb_build_object('cuenta', '55500021', 'debe', 407.94, 'haber', 0, 'comun', true, 'documento', 'A-0002117', 'concepto', 'Notaría, factura A-0002117'),
                       jsonb_build_object('cuenta', '55500021', 'debe', 76.57, 'haber', 0, 'comun', true, 'documento', 'A-0002118', 'concepto', 'Notaría, factura A-0002118'),
-                      jsonb_build_object('cuenta', '55500021', 'debe', 260.21, 'haber', 0, 'comun', true, 'documento', 'D/2026/122012', 'concepto', 'Registro Mercantil, D/2026/122012 y BORME/2026/113123'),
-                      jsonb_build_object('cuenta', '55500000', 'debe', 0, 'haber', 744.72, 'comun', true, 'concepto', 'Notaría y Registro del 22/10 y del 13/11: ya tienen cliente')),
+                      jsonb_build_object('cuenta', '55500021', 'debe', 200.00, 'haber', 0, 'comun', true, 'documento', 'D/2026/122012', 'concepto', 'Registro Mercantil, provisión de la D/2026/122012'),
+                      jsonb_build_object('cuenta', '55500000', 'debe', 0, 'haber', 684.51, 'comun', true, 'concepto', 'Notaría y Registro del 22/10: ya tienen cliente')),
     '{}'::jsonb, v_quien, null);
   v_suplido := (v_r ->> 'id')::uuid;
   perform public._journal_entry_validar(v_suplido, v_quien);
+  v_r := public._journal_entry_proponer(v_e,
+    jsonb_build_object('series', 3, 'fecha', date '2026-11-13', 'concepto', 'Registro Mercantil, resto de una constitución: a la cuenta de su cliente', 'source_type', 'manual', 'confianza', 'seguro',
+                       'porque', 'El resto de la D/2026/122012 (1,10) y su anuncio, BORME/2026/113123 (59,11), pagados el 13/11.', 'razones', '[]'::jsonb, 'documento', 'D/2026/122012'),
+    jsonb_build_array(jsonb_build_object('cuenta', '55500021', 'debe', 60.21, 'haber', 0, 'comun', true, 'documento', 'D/2026/122012', 'concepto', 'Registro Mercantil, resto de la D/2026/122012 y BORME/2026/113123'),
+                      jsonb_build_object('cuenta', '55500000', 'debe', 0, 'haber', 60.21, 'comun', true, 'concepto', 'Registro Mercantil del 13/11: ya tiene cliente')),
+    '{}'::jsonb, v_quien, null);
+  v_resto := (v_r ->> 'id')::uuid;
+  perform public._journal_entry_validar(v_resto, v_quien);
+  if (select count(*) from public.journal_entry j where j.status = 'validado' and (j.id, j.entry_date) in ((v_suplido, date '2026-10-31'), (v_resto, date '2026-11-13'))) <> 2 then
+    raise exception 'QBO · Bitrix 29/12: los suplidos no quedan cada uno en su mes.';
+  end if;
 
   -- 3 · QUÉ DOCUMENTO TIENE CADA UNO, O CUÁL LE FALTA ------------------------------------------------------------------------
   insert into public.conta_justificante_revision (movement_id, account_id, company_id, estado, documento, asiento, quien, el)
@@ -208,8 +221,8 @@ begin
                   where l.company_account_id = s.id and j.status in ('validado', 'anulado')) hay from _pb_saldo s) z where z.hay - z.antes <> z.cambia;
   if v_mal is not null then raise exception 'QBO · Bitrix 29/12: hay cuentas que cambian otra cosa: %.', v_mal; end if;
   select count(*) into v_n from jsonb_array_elements(public.conta_erp10_por_salir(v_e, date '2026-11-01') -> 'partidas') p
-   where (p ->> 'entry_id')::uuid in (v_gasto, v_pase, v_suplido) and (p ->> 'sale')::boolean and p ->> 'clase' = 'asiento';
-  if v_n <> 3 then raise exception 'QBO · Bitrix 29/12: a ERP10 saldrían % de los 3 asientos.', v_n; end if;
+   where (p ->> 'entry_id')::uuid in (v_gasto, v_pase, v_suplido, v_resto) and (p ->> 'sale')::boolean and p ->> 'clase' = 'asiento';
+  if v_n <> 4 then raise exception 'QBO · Bitrix 29/12: a ERP10 saldrían % de los 4 asientos.', v_n; end if;
   raise notice 'QBO · Bitrix 29/12: 8 con su documento y 5 que ya dicen de quién son y qué les falta.';
 end $$;
 
