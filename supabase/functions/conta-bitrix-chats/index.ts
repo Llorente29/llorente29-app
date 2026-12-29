@@ -3,15 +3,16 @@
 // CHB1 (28/12/2026) · Los chats de grupo de Bitrix24, en el chat de Sumied. EN UN SOLO SENTIDO: de Bitrix24 solo se lee (Julio, 28/12:
 // «no lleves lo que hay en sumied a bitrix»). Qué se lee y qué no, en copiar.ts; cómo se guarda, en la migración 20261228T2045.
 //   · Con x-cron-secret (cada minuto, conta_bitrix_chats_despertar, y solo si está encendido): copia lo que falta.
-//   · Con la clave de servicio en x-internal-key, desde su workflow en main: inventario, encender, apagar y estado.
+//   · Con la clave de servicio en x-internal-key, desde su workflow en main: inventario, encender, apagar y estado, y los tres de los directos.
+//   · CHB2 (29/12) · Los directos, solo los de la persona de conta_bitrix_chats_ajuste.directos_de, y solo si la conexión es suya.
 // verify_jwt = false: lo comprueba aquí. De aquí solo salen números: ni títulos, ni nombres, ni mensajes.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 import { revisarClave } from '../conta-bitrix-leer/clave.ts'
 import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
-import { BYTES_MAX, dondeSeBaja, tipoDe } from '../conta-bitrix-leer/traerTarea.ts'
-import { copiarChat, type Fila, genteDe, type Leer, lector, listar, type Lista, rutaDelChat } from './copiar.ts'
+import { BYTES_MAX, dondeSeBaja, duenoDeLaClave, tipoDe } from '../conta-bitrix-leer/traerTarea.ts'
+import { copiarChat, type Fila, genteDe, type Leer, lector, listar, listarDirectos, type Lista, rutaDelChat } from './copiar.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -29,7 +30,7 @@ const sinDireccion = async (u: string, init?: RequestInit): Promise<Response> =>
 }
 
 type Db = SupabaseClient
-interface Chat { bitrix_id: number; chat_id: string | null; gente_at: string | null; ultimo_id: number; leido_hasta: number; completo_at: string | null; mensajes: number | null }
+interface Chat { bitrix_id: number; directo_con: string | null; chat_id: string | null; gente_at: string | null; ultimo_id: number; leido_hasta: number; completo_at: string | null; mensajes: number | null }
 
 async function claveDe(db: Db, cuenta: string): Promise<string> {
   const { data: con, error: e0 } = await db.from('conta_crm').select('portal').eq('account_id', cuenta).eq('crm', 'bitrix24').maybeSingle()
@@ -52,14 +53,14 @@ async function claveDe(db: Db, cuenta: string): Promise<string> {
 async function apuntar(db: Db, cuenta: string, l: Lista) {
   for (let i = 0; i < l.chats.length; i += 200) {
     const { error } = await db.from('conta_bitrix_chat').upsert(l.chats.slice(i, i + 200).map((c) => ({
-      account_id: cuenta, bitrix_id: c.id, titulo: c.titulo.slice(0, 300), clase: c.clase, ultimo_id: c.ultimo, ultimo_at: c.at, visto_at: new Date().toISOString(),
+      account_id: cuenta, bitrix_id: c.id, titulo: c.titulo.slice(0, 300), clase: c.clase, directo_con: c.con ?? null, ultimo_id: c.ultimo, ultimo_at: c.at, visto_at: new Date().toISOString(),
     })), { onConflict: 'account_id,bitrix_id' })
     mal('No se ha podido apuntar la lista de chats', error)
   }
 }
 
 async function chatsDe(db: Db, cuenta: string): Promise<Chat[]> {
-  const { data, error } = await db.from('conta_bitrix_chat').select('bitrix_id, chat_id, gente_at, ultimo_id, leido_hasta, completo_at, mensajes')
+  const { data, error } = await db.from('conta_bitrix_chat').select('bitrix_id, directo_con, chat_id, gente_at, ultimo_id, leido_hasta, completo_at, mensajes')
     .eq('account_id', cuenta).eq('excluido', false).order('ultimo_at', { ascending: false, nullsFirst: false }).limit(1000)
   mal('No se han podido leer los chats', error)
   return (data ?? []) as Chat[]
@@ -81,7 +82,7 @@ async function inventario(db: Db, cuenta: string, leer: Leer, hasta: number, seg
     mal('No se ha podido empezar la cuenta', (await db.from('conta_bitrix_chat').update({ mensajes: null }).eq('account_id', cuenta)).error)
     fuera = Object.fromEntries(Object.entries(l.fuera).map(([k, n]) => [`fuera_${k}`, n]))
   }
-  const faltan = (await chatsDe(db, cuenta)).filter((c) => c.mensajes === null)
+  const faltan = (await chatsDe(db, cuenta)).filter((c) => c.mensajes === null && !c.directo_con)
   let hechos = 0
   for (const c of faltan) {
     if (Date.now() > hasta) break
@@ -92,27 +93,52 @@ async function inventario(db: Db, cuenta: string, leer: Leer, hasta: number, seg
   return { ...fuera, faltan: faltan.length - hechos }
 }
 
+/** El número en Bitrix24 de quien es la conexión, si es la persona cuyos directos se han encendido; si no, null y no se pide ninguno. */
+async function duenoDeLosDirectos(db: Db, cuenta: string, url: string): Promise<string | null> {
+  const { data, error } = await db.from('conta_bitrix_chats_ajuste').select('directos_de').eq('account_id', cuenta).maybeSingle()
+  mal('No se ha podido leer de quién son los directos', error)
+  if (!(data as { directos_de: string | null } | null)?.directos_de) return null
+  const dueno = await duenoDeLaClave((u, init) => sinDireccion(u, init), url, esperar)
+  const { data: de, error: e } = await db.rpc('conta_bitrix_directos_de', { p_cuenta: cuenta, p_dueno: dueno, p_encender: false })
+  mal('No se ha podido comprobar de quién es la conexión', e)
+  if ((de as Record<string, number>).la_conexion_es_de_julio !== 1) throw new Error('La conexión no es de la persona de los directos.')
+  return dueno
+}
+
 async function copiar(db: Db, cuenta: string, repasar: boolean, hasta: number) {
   const url = await claveDe(db, cuenta)
-  const leer = lector((u, init) => sinDireccion(u, init), url, esperar)
+  const n = { copiados: 0, fallos: 0, archivos: 0 }
+  // Un fallo con los directos no para los grupos.
+  const dueno = await duenoDeLosDirectos(db, cuenta, url).catch((e) => { n.fallos++; console.error('[conta-bitrix-chats] directos:', e instanceof Error ? e.message : String(e)); return null })
+  const leer = lector((u, init) => sinDireccion(u, init), url, esperar, dueno)
   const hayTiempo = () => Date.now() < hasta
   const l = await listar(leer, repasar, hayTiempo)
   await apuntar(db, cuenta, l)
-  if (repasar && l.entera) mal('No se ha podido apuntar el repaso', (await db.from('conta_bitrix_chats_ajuste').update({ repasado_at: new Date().toISOString() }).eq('account_id', cuenta)).error)
+  // La primera vez, la lista entera de directos; luego, como la de los grupos.
+  let directosEnteros = true
+  if (dueno) {
+    const { count, error } = await db.from('conta_bitrix_chat').select('bitrix_id', { count: 'exact', head: true }).eq('account_id', cuenta).not('directo_con', 'is', null)
+    mal('No se han podido contar los directos', error)
+    const d = await listarDirectos(leer, dueno, repasar || !count, hayTiempo)
+    directosEnteros = d.entera
+    if (count || d.entera) await apuntar(db, cuenta, d)
+  }
+  if (repasar && l.entera && directosEnteros) mal('No se ha podido apuntar el repaso', (await db.from('conta_bitrix_chats_ajuste').update({ repasado_at: new Date().toISOString() }).eq('account_id', cuenta)).error)
   const { data: sus, error: eSus } = await db.from('conta_bitrix_suspension_ajuste').select('chat_comun').eq('account_id', cuenta).maybeSingle()
   // Sin saber cuál es «Cobros», sus avisos entrarían dos veces.
   mal('No se ha podido leer cuál es el chat de cobros', eSus)
   const comun = Number((sus as { chat_comun: string | null } | null)?.chat_comun ?? 0)
 
-  const n = { copiados: 0, fallos: 0, archivos: 0 }
-  const chats = await chatsDe(db, cuenta)
+  const chats = (await chatsDe(db, cuenta)).filter((c) => !c.directo_con || dueno)
   const conNovedad = (c: Chat) => !c.completo_at || c.ultimo_id > c.leido_hasta
   for (const c of [...chats.filter(conNovedad), ...chats.filter((x) => !conNovedad(x))]) {
     if (!hayTiempo()) break
     const donde = () => db.from('conta_bitrix_chat')
     try {
       // La gente, siempre antes que los mensajes: así nadie ve lo que no era suyo.
-      if (!c.gente_at || Date.now() - Date.parse(c.gente_at) > GENTE_CADA_MS) {
+      if (c.directo_con) {
+        if (!c.gente_at) mal('No se ha podido poner la gente', (await db.rpc('conta_bitrix_directo_gente', { p_cuenta: cuenta, p_bitrix: c.bitrix_id })).error)
+      } else if (!c.gente_at || Date.now() - Date.parse(c.gente_at) > GENTE_CADA_MS) {
         const gente = await genteDe(leer, c.bitrix_id)
         mal('No se ha podido poner la gente', (await db.rpc('conta_bitrix_chat_gente', { p_cuenta: cuenta, p_bitrix: c.bitrix_id, p_gente: gente })).error)
       }
@@ -192,7 +218,22 @@ async function desdeElWorkflow(db: Db, cuerpo: Fila): Promise<Response> {
       mal('No se ha podido cambiar', error)
       return json(200, { ok: true, numeros: await estado(db, cuenta) })
     }
-    return json(400, { error: '«accion» es inventario, encender, apagar o estado.' })
+    if (accion === 'directos_mirar' || accion === 'directos_encender') {
+      // De quién es la conexión se mira antes que nada: si no es de Julio, no se pide ni la lista.
+      const url = await claveDe(db, cuenta)
+      const dueno = await duenoDeLaClave((u, init) => sinDireccion(u, init), url, esperar)
+      const { data, error } = await db.rpc('conta_bitrix_directos_de', { p_cuenta: cuenta, p_dueno: dueno, p_encender: accion === 'directos_encender' })
+      mal('No se ha podido comprobar de quién es la conexión', error)
+      const de = data as Record<string, number>
+      if (de.la_conexion_es_de_julio !== 1) return json(200, { ok: true, numeros: de })
+      const l = await listarDirectos(lector((u, init) => sinDireccion(u, init), url, esperar, dueno), dueno, true)
+      return json(200, { ok: true, numeros: { ...de, directos_en_bitrix: l.chats.length, ...Object.fromEntries(Object.entries(l.fuera).map(([k, n]) => [`fuera_${k}`, n])), ...await estado(db, cuenta) } })
+    }
+    if (accion === 'directos_apagar') {
+      mal('No se ha podido cambiar', (await db.from('conta_bitrix_chats_ajuste').update({ directos_de: null, cambiado_at: new Date().toISOString() }).eq('account_id', cuenta)).error)
+      return json(200, { ok: true, numeros: await estado(db, cuenta) })
+    }
+    return json(400, { error: '«accion» es inventario, encender, apagar, estado, directos_mirar, directos_encender o directos_apagar.' })
   } catch (e) {
     const porque = e instanceof Error ? e.message : String(e)
     console.error('[conta-bitrix-chats]', porque)

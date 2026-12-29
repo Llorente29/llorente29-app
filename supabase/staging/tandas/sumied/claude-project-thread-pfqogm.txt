@@ -1,3 +1,3 @@
-# CHB1 · los chats de grupo de Bitrix24, con su prueba detrás. En ROLLBACK.
-supabase/migrations/20261228T2045_pfqogm_chb1_chats_de_bitrix.sql
-supabase/staging/sql/20261228_chb1_chats_de_bitrix_prueba.sql
+# CHB2 · los mensajes directos de Bitrix24 de su dueño, con su prueba detrás. En ROLLBACK.
+supabase/migrations/20261229T0740_pfqogm_chb2_directos_de_su_dueno.sql
+supabase/staging/sql/20261229_chb2_directos_prueba.sql

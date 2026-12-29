@@ -1,6 +1,6 @@
 {
- "_que": "CHB1 · añade cuatro tablas y seis funciones del servidor, y un reloj que no hace nada hasta encenderlo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-28T20:45Z",
- "tanda": { "supabase/migrations/20261228T2045_pfqogm_chb1_chats_de_bitrix.sql": "2f60ae76b221aa33376607c0e704a874" },
+ "_que": "CHB2 · añade dos columnas y dos funciones del servidor, y cambia otras dos de la copia de los chats. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-29T07:40Z",
+ "tanda": { "supabase/migrations/20261229T0740_pfqogm_chb2_directos_de_su_dueno.sql": "0734e6ca56ef916dd4127999d14769ec" },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
