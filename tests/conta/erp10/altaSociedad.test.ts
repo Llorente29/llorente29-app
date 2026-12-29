@@ -96,6 +96,18 @@ describe('una sociedad, de punta a punta', () => {
 })
 
 describe('el tiempo', () => {
+  // Las nueve páginas de mentira, a `ms` cada una: cuántas entran en una pasada.
+  const entran = async (ms: number) => {
+    let reloj = 0
+    const m = montar({ llevo: () => reloj, rpc: (que) => { if (que === 'pagina_guardar') reloj += ms; return undefined } })
+    const r = await m.pasa()
+    return { paginas: m.que().filter((q) => q === 'pagina_guardar').length, reloj, estado: r.estado }
+  }
+  it('con ERP10 rápido sigue leyendo pasados los 55 s; con ERP10 lento se para como antes, y nunca se pasa del límite', async () => {
+    expect(await entran(9_000)).toEqual({ paginas: 9, reloj: 81_000, estado: 'sigue' })
+    expect(await entran(15_000)).toEqual({ paginas: 7, reloj: 105_000, estado: 'sigue' })
+    expect(await entran(30_000)).toEqual({ paginas: 2, reloj: 60_000, estado: 'sigue' })
+  })
   it('sin sitio para otra página, suelta el turno sin fallo', async () => {
     const m = montar({ llevo: () => 60_000 })
     expect(await m.pasa()).toEqual({ estado: 'sigue', paso: 'leer', causa: null })
