@@ -1,5 +1,11 @@
-# EMC13 · Subir al Cegid de sus clientes sociedad las facturas que les emitió el despacho y Sumied apuntó (Julio, 29/12 7:31: «Sí, primero en una y luego en todas»).
-# Rama claude-project-thread-lfbg0u (las tres tandas anteriores de esta rama, 0230, 0330 y 0430, están aplicadas y fusionadas: #1930, #1932 y #1933). AÑADE 1 tabla (vacía), 10 funciones, 1 índice y 1 cron; CAMBIA 1 función, conta_erp10_por_salir, con su respaldo.
-# Al aplicarse no abre ninguna sociedad: a Cegid no va nada. Se abre después, primero una. La salida de QBO, Anny y Frango no cambia. Nada va a clientes y nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/emc13-del-despacho-a-cegid.sql
-supabase/migrations/20261229T0800_lfbg0u_emc13_del_despacho_a_cegid.sql
+# QBO y Anny · 55 facturas de lo cobrado sin factura en el 4T, sin enviarlas (Julio, 29/12 8:30: «Sí, emítelas sin enviarlas»). Rama claude-project-thread-lfbg0u. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1300  DATOS: emite cada factura con las piezas de «Facturar el mes», la ata a su cobro y apunta el cobro en los libros de QBO. AUTORIZO con su nombre. Para si algo no está como se midió
+#         el 29/12, si uno de esos clientes tiene una factura nueva en Sumied o en Cegid, o si no suma al céntimo.
+# No envía correos. Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/cobrado-sin-factura-lfbg0u.sql
+supabase/migrations/20261229T1300_lfbg0u_cobrado_sin_factura.sql
+sin-vuelta-atras: supabase/migrations/20261229T1300_lfbg0u_cobrado_sin_factura.sql · motivo: una factura emitida no se borra; si una estuviera mal, se corrige con su rectificativa. La lista queda en conta_respaldo_lfbg0u_cobrado.
+esperado: cobrado-sin-factura-lfbg0u · cobros sin su factura, de 58 = 0
+esperado: cobrado-sin-factura-lfbg0u · ingresos sin conciliar, de 28 = 0
+esperado: cobrado-sin-factura-lfbg0u · facturas emitidas hasta el 24/12/2026 · cuántas · total = como antes
