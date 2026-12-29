@@ -14,6 +14,8 @@
 
 \set ON_ERROR_STOP 1
 begin;
+-- La SOC4 está en producción y staging no la tiene: sin ella, la venta sin I.V.A. no va al libro. Si ya está, no hace nada; se va con el ROLLBACK.
+\i supabase/migrations/20261226T1300_d5szpu_soc4_emitida_sin_iva_al_libro.sql
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
     raise exception 'PRUEBA VEX3: esta base tiene cuentas de producción. No se toca nada.';
