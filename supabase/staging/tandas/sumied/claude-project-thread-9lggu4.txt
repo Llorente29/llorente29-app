@@ -1,0 +1,2 @@
+# QBO · cerrar octubre, primera parte. En ROLLBACK, con su prueba: la 2030 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261229_9lggu4_qbo_octubre_conciliar_prueba.sql

@@ -1,0 +1,10 @@
+# QBO · cerrar octubre, primera parte. Rama claude/project-thread-9lggu4. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   2030  DATOS de QBO: dos asientos de octubre sin IVA (96,80 y 75,70) y 85 movimientos del banco conciliados con su asiento. AUTORIZO con su nombre.
+#         Para si algo no está como se midió el 29/12. Los dos asientos salen después solos a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-octubre-9lggu4.sql
+supabase/migrations/20261229T2030_9lggu4_qbo_octubre_conciliar.sql
+sin-vuelta-atras: supabase/migrations/20261229T2030_9lggu4_qbo_octubre_conciliar.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; un enlace se deshace en Bancos. El respaldo guarda cómo estaban.
+esperado: qbo-octubre-9lggu4 · movimientos de octubre sin conciliar, de 85 = 0
+esperado: qbo-octubre-9lggu4 · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes
