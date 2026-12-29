@@ -1,3 +1,3 @@
-# CHB1 · la vuelta atrás: se deja de copiar y fuera sus tablas y funciones. Lo ya copiado se queda.
-cuenta: scripts/conta/produccion/cuentas/chb1-chats-de-bitrix.sql
-supabase/vuelta-atras/20261228T2045_pfqogm_chb1_chats_de_bitrix.down.sql
+# CHB2 · la vuelta atrás: se dejan de copiar los directos. Lo ya copiado se queda, con la misma gente.
+cuenta: scripts/conta/produccion/cuentas/chb2-directos.sql
+supabase/vuelta-atras/20261229T0740_pfqogm_chb2_directos_de_su_dueno.down.sql

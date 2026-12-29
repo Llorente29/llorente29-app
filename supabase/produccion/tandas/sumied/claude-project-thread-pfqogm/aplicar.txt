@@ -1,4 +1,4 @@
-# CHB1 · los chats de grupo de Bitrix24 en el chat de Sumied, en un solo sentido (Julio, 28/12). Rama claude/project-thread-pfqogm.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Solo añade y nace apagado. (La CHG1 de esta rama ya está aplicada.)
-cuenta: scripts/conta/produccion/cuentas/chb1-chats-de-bitrix.sql
-supabase/migrations/20261228T2045_pfqogm_chb1_chats_de_bitrix.sql
+# CHB2 · los mensajes directos de Bitrix24 de Julio en su chat de Sumied, en un solo sentido (Julio, 29/12). Rama claude/project-thread-pfqogm.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Nace apagado. (La CHG1 y la CHB1 de esta rama ya están aplicadas.)
+cuenta: scripts/conta/produccion/cuentas/chb2-directos.sql
+supabase/migrations/20261229T0740_pfqogm_chb2_directos_de_su_dueno.sql
