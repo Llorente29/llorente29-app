@@ -1,2 +1,4 @@
-# QBO · Legálitas: la 2330 no tiene vuelta atrás (se declara en aplicar.txt).
-cuenta: scripts/conta/produccion/cuentas/qbo-legalitas-fhf4xd.sql
+# QBO · los dos asientos de noviembre: primero el envío y después la función.
+cuenta: scripts/conta/produccion/cuentas/qbo-noviembre-a-cegid-fhf4xd.sql
+supabase/vuelta-atras/20261229T2355_fhf4xd_qbo_soltar_solred.down.sql
+supabase/vuelta-atras/20261229T2350_fhf4xd_suplido_recibido_al_dia.down.sql
