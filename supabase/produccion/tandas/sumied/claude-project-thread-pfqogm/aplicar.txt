@@ -1,4 +1,4 @@
-# CHB3 · los dos usuarios de Julio, para saber en cuál van sus directos (Julio, 29/12). Rama claude/project-thread-pfqogm.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (La CHG1, la CHB1 y la CHB2 de esta rama ya están aplicadas.)
-cuenta: scripts/conta/produccion/cuentas/chb3-dos-usuarios.sql
-supabase/migrations/20261229T0905_pfqogm_chb3_los_dos_usuarios_de_julio.sql
+# CHB4 · la conexión con Bitrix24 puede ser de un usuario que Julio ya unió al suyo (Julio, 29/12). Rama claude/project-thread-pfqogm.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (CHG1 y CHB1 a CHB3 de esta rama ya están aplicadas.)
+cuenta: scripts/conta/produccion/cuentas/chb4-conexion-unida.sql
+supabase/migrations/20261229T0930_pfqogm_chb4_la_conexion_de_un_usuario_unido.sql
