@@ -338,7 +338,9 @@ export function cuadrarFacturas(libro: LibroSociedad, deSumied: readonly Emitida
     // Fuera del libro, pero con su asiento: el asiento sí se compara (en erp10CuadreAsientos.ts).
     if (asentada) sinLibro++
     else decir(null, r)
-    poner(asentada ? 'sin_libro' : 'solo_erp10', r, { valor_erp10: String(r.total), diferencia: -r.total, ...(libro === 'emitida' && r.marcas ? { detalle: `En ERP10: ${r.marcas}` } : {}) })
+    // ALT10 · Con lo que lleva allí por tipo de I.V.A.: es lo que hay que poner en el libro, y Sumied no lo guarda en ningún otro sitio.
+    const dice = libro === 'emitida' ? [...(asentada ? r.tramos.map((t) => `${euros(t.base)} al ${t.tipo} % (${euros(t.cuota)})`) : []), ...(r.marcas ? [r.marcas] : [])] : []
+    poner(asentada ? 'sin_libro' : 'solo_erp10', r, { valor_erp10: String(r.total), diferencia: -r.total, ...(dice.length ? { detalle: `En ERP10: ${dice.join(' · ')}` } : {}) })
   }
   const dudosas = sinSaber.filter((r) => !usadas.has(r))
   for (const r of dudosas) poner('sin_saber', r, { valor_erp10: String(r.total) })

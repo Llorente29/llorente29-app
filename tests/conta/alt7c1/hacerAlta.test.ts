@@ -7,9 +7,9 @@ import { hacerAlta, type ContextoAlta } from '../../../supabase/functions/_share
 type Fila = Record<string, unknown>
 const llamadasGet: string[] = []
 
-function cliente(opts: { tipo?: number } = {}) {
+function cliente(opts: { tipo?: number; epigrafe?: string } = {}) {
   const lista = (ruta: string): Fila[] => {
-    if (ruta.includes('/actividades')) return [{ Codigo: 1, Epigrafe: '844', TipoActividad: 1, NombreFiscal: '', FechaInicio: 20180101, FechaFin: 0, GrupoIngresos: 0, GrupoGastos: 0, RecargoEquivalencia: 0 }]
+    if (ruta.includes('/actividades')) return [{ Codigo: 1, Epigrafe: opts.epigrafe ?? '844', TipoActividad: 1, NombreFiscal: '', FechaInicio: 20180101, FechaFin: 0, GrupoIngresos: 0, GrupoGastos: 0, RecargoEquivalencia: 0 }]
     return []
   }
   return {
@@ -133,6 +133,14 @@ describe('ALT7c1 · hacerAlta', () => {
     expect(rpcs).toEqual([])
     expect(traer.map((t) => t.fn)).toEqual(['traer_erp10_ingresos', 'importar_empresa_erp10_bienes'])
     expect(s.resultado.pasos.recibidas).toEqual({ ok: true, n: 5 })
+  })
+
+  it('un epígrafe que no existe entra con su grupo, y el aviso queda guardado en el paso, también al retomar', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const s = await hacerAlta(contexto(rpcs, traer, { cliente: cliente({ epigrafe: '844.9' }) }), pedido)
+    expect(s.resultado.pasos.alta).toMatchObject({ ok: true, avisos: [expect.stringMatching(/844\.9 .*no existe/)] })
+    const otra = await hacerAlta(contexto(rpcs, traer, { companyId: '00000000-0000-0000-0000-0000000000aa', pasos: { alta: s.resultado.pasos.alta } }), pedido)
+    expect(otra.resultado.pasos.alta).toEqual(s.resultado.pasos.alta)
   })
 
   it('módulos (el 51), con directa elegida de antes (el lote de la noche): no escribe y dice por qué', async () => {

@@ -93,6 +93,39 @@ describe('las emitidas sin I.V.A. van al libro en su línea de venta', () => {
     expect(lineas([['43000001', 0, 10000], ['70000000', 10000, 0]], [sin(-10000)])).toEqual([['70000000', 10000, 0, '0% de -10000 exento']])
     expect(lineas([['43000001', -10000, 0], ['70000000', 0, -10000]], [sin(-10000)])).toEqual([['70000000', 0, -10000, '0% de -10000 exento']])
   })
+  it('cada tipo de I.V.A. en su cuenta (ALT10): cada cuota al libro con su base, y si no casan uno a uno no se adivina', () => {
+    const t21 = { base: 2000, tipo: 21, cuota: 420 }, t4 = { base: 1000, tipo: 4, cuota: 40 }
+    const venta: L[] = [['43000001', 3460, 0], ['70000000', 0, 3000], ['47700004', 0, 40], ['47700021', 0, 420]]
+    expect(lineas(venta, [t21, t4])).toEqual([['70000000', 0, 3000, '-'], ['47700004', 0, 40, '4% de 1000'], ['47700021', 0, 420, '21% de 2000']])
+    // Con una parte sin I.V.A., esa va en la línea de venta y no sale otra a cero.
+    expect(lineas([['43000001', 3960, 0], ['70000000', 0, 3000], ['75000000', 0, 500], ['47700004', 0, 40], ['47700021', 0, 420]], [t21, t4, sin(500)])).toEqual([
+      ['70000000', 0, 3000, '-'], ['75000000', 0, 500, '0% de 500 exento'], ['47700004', 0, 40, '4% de 1000'], ['47700021', 0, 420, '21% de 2000']])
+    // El abono, en el debe.
+    expect(lineas([['43000001', 0, 3460], ['70000000', 3000, 0], ['47700004', 40, 0], ['47700021', 420, 0]], [{ base: -2000, tipo: 21, cuota: -420 }, { base: -1000, tipo: 4, cuota: -40 }])
+      .map((y) => String(y[3]).split(' ')[0])).toEqual(['-', '4%', '21%'])
+    const enElLibro = (tramos: T[]) => lineas(venta, tramos).filter((y) => y[3] !== '-')
+    expect(enElLibro([t21, { base: 1000, tipo: 4, cuota: 41 }])).toEqual([])          // una no casa
+    expect(enElLibro([t21, t4, { base: 100, tipo: 10, cuota: 10 }])).toEqual([])      // sobra un tramo
+    expect(enElLibro([t21, { base: 1000, tipo: null, cuota: 40 }])).toEqual([])       // sin saber el tipo
+    expect(enElLibro([t21, { base: 533, tipo: 7.5, cuota: 40 }])).toEqual([])         // un tipo que ya no está vigente: entera o nada
+    // La misma cuota en dos tipos: lo dice la cuenta (…10, …04); si no lo dice, no se adivina.
+    const misma = (a: string, b: string) => lineas([['43000001', 3080, 0], ['70000000', 0, 3000], [a, 0, 40], [b, 0, 40]], [t4, { base: 400, tipo: 10, cuota: 40 }]).filter((y) => y[3] !== '-').map((y) => [y[0], y[3]])
+    expect(misma('47700010', '47700004')).toEqual([['47700010', '10% de 400'], ['47700004', '4% de 1000']])
+    expect(misma('47700001', '47700002')).toEqual([])
+    expect(misma('47700010', '47700002')).toEqual([])
+  })
+  it('la recibida con cada tipo en su cuenta (ALT10): al libro de recibidas, también su abono y con una parte sin I.V.A.', () => {
+    const recibida = (ls: L[], tramos: T[], total: number) => sociedad([asiento('2', 1, 20261005, ls)], [factura('2', 1, 20261005, 10000, { tramos, total })])
+      .desdeElInicio(new Set())[0].asientos[0].apuntes.map((y) => [y.cuenta, y.debe, y.haber, y.iva ? `${y.iva.tipo}% de ${y.iva.base} ${y.iva.libro}` : '-']).filter((y) => y[3] !== '-')
+    const t = [{ base: 2000, tipo: 21, cuota: 420 }, { base: 1000, tipo: 10, cuota: 100 }]
+    expect(recibida([['62900000', 3000, 0], ['47200010', 100, 0], ['47200021', 420, 0], ['40000001', 0, 3520]], t, 3520)).toEqual([
+      ['47200010', 100, 0, '10% de 1000 received'], ['47200021', 420, 0, '21% de 2000 received']])
+    expect(recibida([['62900000', 0, 3000], ['47200010', 0, 100], ['47200021', 0, 420], ['40000001', 3520, 0]], t.map((x) => ({ ...x, base: -x.base, cuota: -x.cuota })), -3520).map((y) => [y[0], y[1], y[2], String(y[3]).split('%')[0]])).toEqual([
+      ['47200010', 0, 100, '10'], ['47200021', 0, 420, '21']])
+    // La parte sin I.V.A. va en una línea a cero con su base; un tramo con tipo y sin cuota, no.
+    expect(recibida([['62900000', 3500, 0], ['47200010', 100, 0], ['47200021', 420, 0], ['40000001', 0, 4020]], [...t, sin(500), { base: 900, tipo: 21, cuota: 0 }], 4020)).toEqual([
+      ['47200010', 100, 0, '10% de 1000 received'], ['47200010', 0, 0, '0% de 500 received'], ['47200021', 420, 0, '21% de 2000 received']])
+  })
   it('no se adivina: solo suplidos, dos líneas que no lo aclaran o un cliente de fuera de España', () => {
     expect(lineas([['43000001', 1000, 0], ['55500000', 0, 1000]], [sin(0)])).toEqual([['55500000', 0, 1000, '-']])
     expect(lineas([['43000001', 12420, 0], ['70000000', 0, 6000], ['75000000', 0, 6000], ['47700000', 0, 420]], [{ base: 2000, tipo: 21, cuota: 420 }, sin(10000)]).map((y) => y[3]).filter((y) => y.toString().includes('exento'))).toEqual([])
