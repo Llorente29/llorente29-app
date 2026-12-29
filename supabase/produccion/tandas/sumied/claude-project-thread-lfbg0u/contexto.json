@@ -1,8 +1,8 @@
 {
- "_que": "EMC13 · al Cegid de sus clientes sociedad, las facturas del despacho · medido en SOLO LECTURA en producción el 29/12/2026 a las 06:40Z, ANTES de la tanda: conta_erp10_por_salir (md5 del cuerpo fba2ab7a) lleva una vez cada una de las dos frases que cambian. Añade una tabla vacía, diez funciones nuevas, un índice y un cron; al aplicarse no abre ninguna sociedad y a Cegid no va nada. Nada en el camino del pedido; nada va a clientes.",
+ "_que": "EMC13 · al Cegid de sus clientes sociedad, las facturas del despacho · medido en SOLO LECTURA en producción el 29/12/2026 a las 06:40Z, ANTES de la tanda: conta_erp10_por_salir (md5 del cuerpo fba2ab7a) lleva una vez cada una de las dos frases que cambian. Añade una tabla vacía, once funciones nuevas, un índice y un cron; al aplicarse no abre ninguna sociedad y a Cegid no va nada. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T06:40Z",
  "tanda": {
-  "supabase/migrations/20261229T0800_lfbg0u_emc13_del_despacho_a_cegid.sql": "7a2ea55bbb7ddb411e38721747727ecd"
+  "supabase/migrations/20261229T0800_lfbg0u_emc13_del_despacho_a_cegid.sql": "a2e869a38cc2bc05c043e156770d482c"
  },
  "contexto": {
   "tablas": ["public.account_connector", "public.accounts", "public.company", "public.company_account", "public.connector", "public.conta_emitida_a_cliente", "public.conta_erp10_a_mano", "public.conta_erp10_envio", "public.conta_erp10_salida_empresa", "public.conta_erp10_salida_partida", "public.conta_erp10_traida_sola", "public.conta_erp10_traida_sola_doc", "public.conta_erp10_traida_sola_mes", "public.customer_invoice", "public.journal_entry", "public.journal_entry_document", "public.journal_line", "public.party", "public.supplier", "public.supplier_invoice", "public.supplier_invoice_auto", "public.vat_book_entry"],

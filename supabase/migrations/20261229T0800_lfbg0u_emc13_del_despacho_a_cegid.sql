@@ -60,8 +60,8 @@ begin
      or public.conta_clave_numero(v.invoice_number) is distinct from public.conta_clave_numero(i.number_text) then return 'Ya no es igual que la que emitió el despacho.'; end if;
   select public._conta_nif_clave(em.tax_id), upper(split_part(regexp_replace(em.legal_name, '[^[:alnum:]]+', ' ', 'g'), ' ', 1)) into v_nif, v_emisor from public.company em where em.id = i.company_id;
   v_bruto := i.base + i.tax;
-  -- Cegid, leído bien después de apuntarla y hace menos de 3 horas; y el mes de la factura, hace menos de día y medio.
-  if not exists (select 1 from public.conta_erp10_traida_sola t where t.company_id = v.company_id and t.encendida and t.error is null and t.ultima_bien_en > greatest(v_at, now() - interval '3 hours'))
+  -- Cegid, leído bien después de apuntarla y hace menos de una hora; y el mes de la factura, hace menos de día y medio.
+  if not exists (select 1 from public.conta_erp10_traida_sola t where t.company_id = v.company_id and t.encendida and t.error is null and t.ultima_bien_en > greatest(v_at, now() - interval '1 hour'))
      or exists (select 1 from public.conta_erp10_traida_sola_mes m where m.company_id = v.company_id and m.mes = date_trunc('month', i.issue_date)::date and m.leido_en < now() - interval '36 hours') then
     return 'Espera a que se lea el Cegid del cliente.';
   end if;
@@ -117,10 +117,8 @@ create or replace function public._conta_del_despacho_cegid_faltan()
 returns table (entry_id uuid, account_id uuid, company_id uuid, entry_date date, validado_en timestamptz, invoice_id uuid, cortada boolean)
 language sql stable security definer set search_path = public as $$
   select e.id, e.account_id, e.company_id, e.entry_date, e.validated_at, a.invoice_id,
-         -- La que entró y se cortó antes de apuntarse, o se cortó al pedirla: la escribió Sumied. Ha de terminarse, no compararse con ella misma.
-         exists (select 1 from public.conta_erp10_envio v where v.entry_id = e.id and (v.estado = 'en_erp10' or (v.estado = 'enviando' and v.alta_pedida_en is not null)
-                   or (v.alta_pedida_en is not null and exists (select 1 from public.conta_erp10_traida_sola_doc x join public.supplier_invoice si on si.id = a.invoice_id
-                                                                 where x.company_id = e.company_id and public.conta_clave_numero(x.factura) = public.conta_clave_numero(si.invoice_number)))))
+         -- La que entró y se cortó antes de apuntarse, o se cortó al pedirla. No se compara con ella misma: solo se busca y se termina; la función no la pide otra vez.
+         exists (select 1 from public.conta_erp10_envio v where v.entry_id = e.id and (v.estado = 'en_erp10' or v.alta_pedida_en is not null))
     from public.conta_del_despacho_cegid d
     join public.company co on co.id = d.company_id and co.is_active
     join public.conta_erp10_salida_empresa z on z.company_id = d.company_id and z.account_id = d.account_id and not z.encendida and not coalesce(z.es_pruebas, false)
@@ -132,6 +130,15 @@ language sql stable security definer set search_path = public as $$
      and not public._conta_erp10_factura_frenada(e.company_id, e.id)
      and not exists (select 1 from public.vat_book_entry b where b.entry_id = e.id and b.account_id = e.account_id and b.import_run_id is not null)
      and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = e.id and p.estado = 'salida')
+$$;
+
+-- Lo que frena a las demás de una sociedad: lo que quedó por mirar, está entrando, se cortó al pedirlo o entró y no consta apuntado.
+create or replace function public._conta_del_despacho_cegid_frenan(p_company uuid)
+returns setof public.conta_erp10_envio language sql stable security definer set search_path = public as $$
+  select v.* from public.conta_erp10_envio v
+   where v.company_id = p_company
+     and (v.por_mirar is not null or v.estado = 'enviando' or (v.estado = 'no_pudo' and v.alta_pedida_en is not null)
+          or (v.estado = 'en_erp10' and v.lote_id is null and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = v.entry_id and p.estado = 'salida')))
 $$;
 
 -- Las que suben ahora: UNA por sociedad y pasada. La siguiente sale en otra pasada, cuando la anterior está apuntada y su asiento de Cegid visto.
@@ -147,9 +154,8 @@ language sql volatile security definer set search_path = public as $$
                       and ac.status = 'connected' and coalesce(btrim(ac.external_account_id), '') <> '')
        -- Con su PDF, que llega unos minutos después de apuntarla (y a las dos horas, sin él: se repone después).
        and (exists (select 1 from public.journal_entry_document y where y.entry_id = f.entry_id and y.account_id = f.account_id) or a.at < now() - interval '2 hours')
-       -- Otra de la sociedad por mirar, entrando o sin apuntar: no sale nada más suyo.
-       and not exists (select 1 from public.conta_erp10_envio v where v.company_id = f.company_id
-                         and (v.por_mirar is not null or (v.entry_id <> f.entry_id and (v.estado = 'enviando' or (v.estado = 'en_erp10' and v.lote_id is null)))))
+       -- Otra de la sociedad por mirar, entrando, cortada o sin apuntar: no sale nada más suyo.
+       and not exists (select 1 from public._conta_del_despacho_cegid_frenan(f.company_id) v where v.entry_id <> f.entry_id or v.por_mirar is not null)
        -- Nada dos veces, y lo parado se queda parado (como en conta_erp10_cola).
        and not exists (select 1 from public.conta_erp10_envio v where v.entry_id = f.entry_id and (
               (v.estado = 'en_erp10' and (v.lote_id is not null or v.cambiado_en > now() - interval '2 minutes' or (v.como = 'excel' and v.intentos >= 3)))
@@ -170,31 +176,36 @@ returns table (codigo text, factura text, estado text, porque text)
 language sql stable security definer set search_path = public as $$
   select z.codigo_erp10, si.invoice_number, coalesce(v.estado, 'sin mandar'),
          case when v.estado in ('no_pudo', 'duda') then v.motivo when f.cortada then 'Se cortó a medias: la termina la pasada siguiente.'
-              else coalesce(public._conta_del_despacho_ya_en_cegid(f.invoice_id), (select 'Otra de la sociedad por mirar: ' || o.por_mirar from public.conta_erp10_envio o where o.company_id = f.company_id and o.por_mirar is not null limit 1), 'Le toca en una pasada.') end
+              else coalesce(public._conta_del_despacho_ya_en_cegid(f.invoice_id),
+                            (select format('Espera a otra de la sociedad (%s desde el %s)%s', o.estado, to_char(o.cambiado_en at time zone 'Europe/Madrid', 'DD/MM HH24:MI'), coalesce(': ' || coalesce(o.por_mirar, o.motivo), '.'))
+                               from public._conta_del_despacho_cegid_frenan(f.company_id) o where o.entry_id <> f.entry_id order by o.cambiado_en limit 1), 'Le toca en una pasada.') end
     from public._conta_del_despacho_cegid_faltan() f
     join public.supplier_invoice si on si.id = f.invoice_id
     join public.conta_erp10_salida_empresa z on z.company_id = f.company_id
     left join public.conta_erp10_envio v on v.entry_id = f.entry_id
+   where v.por_mirar is null
    union all
   select z.codigo_erp10, si.invoice_number, 'por mirar', v.por_mirar
     from public.conta_erp10_envio v
     join public.supplier_invoice_auto a on a.entry_id = v.entry_id and a.regla = 'del_despacho'
     join public.supplier_invoice si on si.id = a.invoice_id
     join public.conta_erp10_salida_empresa z on z.company_id = v.company_id
-   where v.estado = 'en_erp10' and v.por_mirar is not null
+   where v.por_mirar is not null
    order by 1, 2
 $$;
 
--- Volver a intentar lo que se paró, cuando ya está arreglado. `p_mirado`: además, lo que quedó por mirar en Cegid ya se ha mirado y está bien.
+-- Volver a intentar lo que se paró, cuando ya está arreglado. `p_mirado`: además, una persona ha mirado en Cegid lo que quedó por mirar (y está bien) y lo que se
+-- cortó al pedirlo o entrando (y no está allí): se suelta, y se vuelve a comprobar entero antes de mandarlo.
 create or replace function public.conta_del_despacho_cegid_reintentar(p_codigo text, p_mirado boolean default false)
 returns integer language sql security definer set search_path = public as $$
   with x as (
     update public.conta_erp10_envio v
-       set intentos = case when v.estado = 'no_pudo' then 1 else v.intentos end, como = case when v.estado = 'no_pudo' then 'sola' else v.como end,
-           por_mirar = case when p_mirado then null else v.por_mirar end, cambiado_en = case when v.estado = 'no_pudo' then now() - interval '6 minutes' else v.cambiado_en end
+       set estado = case when v.estado = 'en_erp10' then v.estado else 'no_pudo' end, intentos = case when v.estado = 'en_erp10' then v.intentos else 1 end, como = case when v.estado = 'en_erp10' then v.como else 'sola' end,
+           por_mirar = case when p_mirado then null else v.por_mirar end, alta_pedida_en = case when p_mirado and v.estado <> 'en_erp10' then null else v.alta_pedida_en end,
+           cambiado_en = case when v.estado = 'en_erp10' then v.cambiado_en else now() - interval '6 minutes' end
       from public.conta_erp10_salida_empresa z, public.supplier_invoice_auto a
      where z.company_id = v.company_id and z.codigo_erp10 = p_codigo and not z.encendida and a.entry_id = v.entry_id and a.regla = 'del_despacho'
-       and (v.estado = 'no_pudo' or (p_mirado and v.por_mirar is not null)) returning 1)
+       and (v.estado = 'no_pudo' or (p_mirado and (v.por_mirar is not null or (v.estado = 'enviando' and v.cambiado_en < now() - interval '10 minutes')))) returning 1)
   select count(*)::int from x
 $$;
 
@@ -284,7 +295,7 @@ end $$;
 do $$
 declare f text;
 begin
-  foreach f in array array['_conta_del_despacho_sube(uuid,uuid)', '_conta_del_despacho_ya_en_cegid(uuid)', '_conta_del_despacho_cegid_faltan()', 'conta_del_despacho_cegid_cola(integer)', 'conta_del_despacho_cegid_pdf(integer)', 'conta_del_despacho_cegid_pendientes()',
+  foreach f in array array['_conta_del_despacho_sube(uuid,uuid)', '_conta_del_despacho_ya_en_cegid(uuid)', '_conta_del_despacho_cegid_faltan()', '_conta_del_despacho_cegid_frenan(uuid)', 'conta_del_despacho_cegid_cola(integer)', 'conta_del_despacho_cegid_pdf(integer)', 'conta_del_despacho_cegid_pendientes()',
                            'conta_del_despacho_cegid_reintentar(text,boolean)',
                            'conta_del_despacho_cegid_abrir(text,text[],timestamptz)', 'conta_del_despacho_cegid_parar(text[])', 'conta_del_despacho_cegid_despertar()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);

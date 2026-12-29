@@ -80,7 +80,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada |
       const f = envios.get(entryId)
       if (!f || f.estado === 'no_pudo' || (f.estado === 'enviando' && reloj - f.cambiado > 3)) {
         const n = { id: `e-${entryId}`, entry_id: entryId, estado: 'enviando' as const, erp10_ejercicio: null, erp10_serie: null, erp10_documento: null, enlazada: false, pdf: null, motivo: null,
-          intentos: (f?.intentos ?? 0) + 1, lote_id: null, clase, como: f?.como ?? null, cambiado: reloj }
+          intentos: (f?.intentos ?? 0) + 1, lote_id: null, clase, como: f?.como ?? null, alta_pedida_en: f?.alta_pedida_en ?? null, cambiado: reloj }
         envios.set(entryId, n)
         return { tomado: true, envio: { ...n } }
       }
@@ -362,6 +362,20 @@ describe('EMC13 · las facturas del despacho en el Cegid de sus clientes: se lee
     const y = mundo({ comprobar: 'bien', conocidos: ['2026|2/900'] })
     y.empresa.facturas = [{ ...otra }]
     expect(await y.pasada()).toMatchObject({ en_erp10: 3 })
+  })
+  it('la que se pidió y se cortó: si no aparece en ERP10, no se pide otra vez; si está, se enlaza y se mira su asiento', async () => {
+    const cortada = { id: 'e-3', entry_id: id(3), estado: 'no_pudo' as const, erp10_ejercicio: null, erp10_serie: null, erp10_documento: null, enlazada: false, pdf: null, motivo: null, intentos: 1, lote_id: null, alta_pedida_en: '2026-11-20T10:00:00Z', cambiado: -99 }
+    const m = mundo({ comprobar: 'bien' })
+    m.envios.set(id(3), { ...cortada })
+    await m.pasada()
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['X10F-1', 'X10F-2'])
+    expect(m.envios.get(id(3))).toMatchObject({ estado: 'no_pudo', motivo: expect.stringMatching(/^Se pidió a ERP10 y se cortó/) })
+    const y = mundo({ comprobar: 'bien' })
+    y.envios.set(id(3), { ...cortada })
+    y.empresa.facturas = [{ Ejercicio: '2026', Serie: '2', Documento: 77, NumeroFactura: 'X10F-3', CuentaCliente: '40000001', TotalFactura: 121, Fecha: 20261003, FechaFactura: 20261003 }]
+    await y.pasada()
+    expect(y.empresa.facturas!.filter((f) => f.NumeroFactura === 'X10F-3')).toHaveLength(1)
+    expect(y.envios.get(id(3))).toMatchObject({ estado: 'en_erp10', erp10_documento: 77, enlazada: true, por_mirar: expect.stringMatching(/^No se ha podido leer/) })
   })
   it('si en ERP10 esa subcuenta es de otro proveedor, no se manda', async () => {
     const m = mundo({ comprobar: 'bien' })

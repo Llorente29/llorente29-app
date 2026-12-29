@@ -14,6 +14,7 @@ drop function if exists public.conta_del_despacho_cegid_pdf(integer);
 drop function if exists public.conta_del_despacho_cegid_reintentar(text, boolean);
 drop function if exists public.conta_del_despacho_cegid_pendientes();
 drop function if exists public.conta_del_despacho_cegid_cola(integer);
+drop function if exists public._conta_del_despacho_cegid_frenan(uuid);
 drop function if exists public._conta_del_despacho_cegid_faltan();
 drop index if exists public.supplier_invoice_auto_del_despacho_idx;
 drop function if exists public._conta_del_despacho_ya_en_cegid(uuid);

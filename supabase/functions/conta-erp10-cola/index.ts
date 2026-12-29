@@ -81,6 +81,11 @@ Deno.serve(async (req) => {
       // ESP5 · Una sola pasada a la vez por empresa: si otra sigue (el cron es cada minuto y una pasada dura casi dos), se deja.
       turno: async (companyId) => {
         const t = await tomarTurno(srv, companyId, "cola");
+        // EMC13 · Una por sociedad y pasada: si otra pasada ha tocado algo suyo desde que empezó esta, se deja para la siguiente, que la vuelve a mirar entera.
+        if (t && delDespacho) {
+          const { data, error } = await srv.from("conta_erp10_envio").select("id").eq("company_id", companyId).gte("cambiado_en", new Date(t0).toISOString()).limit(1);
+          if (error || data?.length) { await soltarTurno(srv, companyId, t); return null; }
+        }
         return t ? { soltar: () => soltarTurno(srv, companyId, t) } : null;
       },
       empresa: async (companyId, accountId) => {

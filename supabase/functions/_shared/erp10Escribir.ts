@@ -600,7 +600,8 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
     ;({ ejercicio, serie, documento, enlazada } = r)
   } catch (err) {
     const porque = mensaje(err)
-    await p.poner(v.id, { estado: 'no_pudo', motivo: porque })
+    // EMC13 · Un «no» de ERP10 a la que se acaba de pedir: no está dentro, y la próxima vez se vuelve a comprobar entera.
+    await p.poner(v.id, { estado: 'no_pudo', motivo: porque, ...(p.comprobarAsiento && !v.alta_pedida_en && rechazada(err) ? { alta_pedida_en: null } : {}) })
     return { ...base, estado: 'no_pudo', porque }
   }
   // X38 · ¿En su serie? Si ERP10 la ha guardado en otra, la API no deja elegirla: queda apuntada donde está, y no sale ninguna más.
@@ -676,13 +677,13 @@ async function altasDeCuentas(usa: Iterable<string>, cuentasNuevas: readonly Cue
   }
 }
 
-/** EMC13 · La subcuenta que ERP10 ya tenía, ¿es de este proveedor? Por su NIF; si allí no lo lleva, por su nombre. Si no, no se escribe en la cuenta de otro. */
+/** EMC13 · La subcuenta que ERP10 ya tenía, ¿es de este proveedor? Por su NIF; si allí no lo lleva, por su nombre entero (sin las palabras que lleva cualquiera). Si no, no se escribe en la cuenta de otro. */
 async function esSuSubcuenta(t: { cuenta: string; nif: string; nombre: string }, p: PuertoEscribir): Promise<void> {
   const f = (await p.erp10.fichaSubcuenta?.(t.cuenta)) ?? null
   if (!f) throw new Error(`ERP10 no dice de quién es la subcuenta ${t.cuenta}: no se manda.`)
-  const palabras = (x: string) => x.normalize('NFD').replace(/[^\p{L}\p{N} ]/gu, '').toUpperCase().split(/\s+/).filter((w) => w.length >= 3 && !['SLU', 'SLP', 'SOCIEDAD', 'LIMITADA'].includes(w))
+  const palabras = (x: string) => x.normalize('NFD').replace(/[^\p{L}\p{N} ]/gu, '').toUpperCase().split(/\s+/).filter((w) => w.length >= 3 && !/^(SLU|SLP|SOCIEDAD|LIMITADA|GESTORIA|ASESORIA|ASESORES|CONSULTING|SERVICIOS|DEL|LOS|LAS)$/.test(w))
   const nif = nifComparable(f.nif)
-  if (nif ? nif === nifComparable(t.nif) : palabras(f.nombre).some((w) => palabras(t.nombre).includes(w))) return
+  if (nif ? nif === nifComparable(t.nif) : palabras(t.nombre).length > 0 && palabras(t.nombre).every((w) => palabras(f.nombre).includes(w))) return
   throw new Error(`La subcuenta ${t.cuenta} es en ERP10 de otro («${f.nombre}»): no se manda. Cambia en Sumied la subcuenta del proveedor.`)
 }
 
@@ -752,6 +753,8 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
       throw new Error(`En ERP10 ya hay un abono de este proveedor por el mismo importe («${String(g.NumeroFactura ?? '').trim()}»${d.length === 8 ? `, del ${d.slice(6)}/${d.slice(4, 6)}/${d.slice(0, 4)}` : ''}, serie ${g.Serie}, asiento ${g.Documento}). Si es el mismo, márcalo como metido a mano; si es otro, mételo tú en ERP10. Así no se repite.`)
     }
   }
+  // EMC13 · Ya se pidió una vez y se cortó: si está, se ha enlazado arriba. Si no aparece, no se pide otra vez sola.
+  if (p.comprobarAsiento && e.propia) throw new Error('Se pidió a ERP10 y se cortó antes de saber si entró. No aparece allí: no se manda otra vez hasta que se mire.')
   await e.antes()
   const creada = await p.erp10.altaFactura(fd)
   return { ejercicio: String(creada.Ejercicio ?? fd.Ejercicio), serie: String(creada.Serie ?? fd.Serie), documento: Number(creada.Documento), enlazada: false }
