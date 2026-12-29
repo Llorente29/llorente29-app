@@ -86,6 +86,10 @@ begin
      where id = v_id returning * into v;
     insert into public.supplier_invoice_change (account_id, supplier_invoice_id, by_name, what, cambios)
     values (v.account_id, v_id, v_quien, 'guardar', jsonb_build_array(jsonb_build_object('campo', 'total', 'antes', (f ->> 'bruto')::numeric, 'ahora', (f ->> 'neto')::numeric)));
+    -- La de septiembre lleva fecha de antes de que QBO empezara en Sumied (01/11): se dice que es nueva, porque la guarda ha visto que no está en ERP10.
+    if v.invoice_date < date '2026-11-01' then
+      update public.supplier_invoice set before_start_answer = 'es_nueva', before_start_answered_at = now(), before_start_answered_by_name = v_quien where id = v_id;
+    end if;
     v_mal := public.conta_recibida_repetida(v_id) ->> 'texto';
     if v_mal is not null then raise exception 'QBO · GoCardless: %', v_mal using errcode = 'GC007'; end if;
 
