@@ -1,8 +1,8 @@
 {
- "_que": "BNE1, dar de baja una cuota antes de que empiece · contexto medido en SOLO LECTURA en producción el 27/12/2026, ANTES de la tanda. Solo cambia una función que ya existe, con la misma firma. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-27T17:19Z",
+ "_que": "Anny · LSR1, gestión laboral sin retención en 15 cuotas · contexto medido en SOLO LECTURA en producción el 29/12/2026, ANTES de la tanda. Crea solo conta_lsr1_respaldo (respaldo, sin acceso desde fuera) y un servicio nuevo apagado para elegir. Cambia datos de Anny: el servicio y la base de 15 cuotas de 6 clientes; lo que se cobra no cambia. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T09:25Z",
  "tanda": {
-  "supabase/migrations/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.sql": "4df4d8b02601510cc160a8cf8ac02b36"
+  "supabase/migrations/20261229T1045_x0jylo_lsr1_laboral_sin_retencion.sql": "66837cc1303042c4688a9b00259582c9"
  },
- "contexto": { "tablas": [], "funciones": ["public.conta_gestoria_baja_linea(uuid,date)"], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }

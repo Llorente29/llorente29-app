@@ -73,12 +73,18 @@ self.addEventListener('fetch', (event) => {
 // CRM22 · Los avisos del CRM en el móvil (push web). Llega {titulo, cuerpo, url, etiqueta} de conta-crm-push. Si
 // Sumied está abierto y a la vista, no se enseña (ya lo ve en pantalla); si no, sale la notificación, y al pulsarla
 // se abre (o se trae al frente) la pantalla del aviso.
+// Menos en Safari y en todo el iPhone y el iPad (WebKit): allí se enseña siempre. Cada push que no enseña nada cuenta
+// como silencioso y al tercero WebKit quita la suscripción: los avisos se apagarían solos.
+const ES_WEBKIT = /AppleWebKit/.test(self.navigator.userAgent) && !/Chrome|Chromium/.test(self.navigator.userAgent);
+
 self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch { d = { cuerpo: event.data ? event.data.text() : '' }; }
   event.waitUntil((async () => {
-    const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    if (abiertas.some((c) => c.visibilityState === 'visible' && c.focused)) return;
+    if (!ES_WEBKIT) {
+      const abiertas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (abiertas.some((c) => c.visibilityState === 'visible' && c.focused)) return;
+    }
     await self.registration.showNotification(d.titulo || 'Sumied', {
       body: d.cuerpo || '',
       tag: d.etiqueta || undefined,
