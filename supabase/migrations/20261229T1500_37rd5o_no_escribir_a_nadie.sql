@@ -10,7 +10,7 @@
 --     _shared/puerta.ts (contactoPuedeRecibir);
 --   · poner y quitar a alguien lo hace un administrador del CRM con conta_no_escribir_poner / _quitar. No borra nada de la persona.
 -- No cambia ninguna fila existente. Añade columnas con valor por defecto, funciones nuevas y un disparador en los mensajes que salen.
--- cambia: public.conta_crm_no_escribir · prueba: supabase/staging/sql/20261229_noe1_no_escribir_prueba.sql
+-- cambia: public.conta_crm_no_escribir, public.conta_crm_canal_mensaje · prueba: supabase/staging/sql/20261229_noe1_no_escribir_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261229T1500_37rd5o_no_escribir_a_nadie.down.sql
 
 alter table public.conta_crm_no_escribir add column if not exists motivo text;
@@ -94,15 +94,13 @@ begin
   return new;
 end $$;
 revoke all on function public._noe1_t_mensaje() from public, anon, authenticated;
-drop trigger if exists conta_crm_canal_mensaje_noe1 on public.conta_crm_canal_mensaje;
-create trigger conta_crm_canal_mensaje_noe1 before insert or update of estado on public.conta_crm_canal_mensaje
+create or replace trigger conta_crm_canal_mensaje_noe1 before insert or update of estado on public.conta_crm_canal_mensaje
   for each row execute function public._noe1_t_mensaje();
 
 -- La baja desde el enlace de un envío (EMB10) ahora vale para todo Sumied en esa cuenta, y se escribe igual que los demás contactos.
 create or replace function public._emb10_t_clave() returns trigger language plpgsql set search_path = public as $$
 begin new.contacto := coalesce(public.conta_clave_contacto(new.contacto), new.contacto); return new; end $$;
-drop trigger if exists conta_crm_no_escribir_clave on public.conta_crm_no_escribir;
-create trigger conta_crm_no_escribir_clave before insert or update of contacto on public.conta_crm_no_escribir
+create or replace trigger conta_crm_no_escribir_clave before insert or update of contacto on public.conta_crm_no_escribir
   for each row execute function public._emb10_t_clave();
 
 do $$ begin
