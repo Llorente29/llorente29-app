@@ -9,6 +9,10 @@
 --   · Lo de noviembre, con fecha 30/11 (3): 200,00, 686,40 y 557,96. Lo de diciembre, con fecha 29/12 (3): 250,53, 1.000,00 y 111,70.
 -- Lo demás de la 438 se queda: son anticipos de honorarios o cobros sin identificar. Pasan solos a ERP10, con sus subcuentas nuevas.
 --
+-- Y OCTUBRE A SU FECHA (segundo bloque): ERP10 no deja cambiar la fecha de un asiento (contesta que sí y lo deja igual: probado hoy con el de 0,55, FEC1). Los 25 de octubre
+-- que están con fecha 01/11 (los 23 de la 2140 y los dos del Registro Mercantil) se quedan como están, y se apunta su suma, cuenta a cuenta, el 31/10, con su inverso el 01/11.
+-- Así el banco a 31/10 da lo que dice el banco, 62.156,96, y desde el 01/11 no cambia nada. Sin IVA. Se retiran las 23 peticiones de fecha.
+--
 -- PARA, sin tocar nada, si un saldo no es el medido el 29/12. La segunda vez no hace nada. Va detrás de la 2150 (usa sus funciones).
 -- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra, y a los minutos está en ERP10. Se deshace con su contraasiento.
 
@@ -109,6 +113,54 @@ begin
     from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id where j.company_id = v_e and j.status in ('validado', 'anulado');
   if v_438b - v_438 <> 1300.00 or v_bancob <> v_banco then raise exception 'QBO · suplidos: la 438 cambia % y el banco %.', v_438b - v_438, v_bancob - v_banco using errcode = 'OS009'; end if;
   raise notice 'QBO · suplidos: 13 traspasos.';
+end $$;
+
+do $$
+declare
+  v_e constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4'; v_quien constant text := 'Claude (octubre a su fecha, Julio 29/12)';
+  v_porque text := 'Son 25 apuntes de octubre que se registraron con fecha 01/11 porque octubre estaba cerrado. Para que el banco y la contabilidad den lo mismo a 31/10 (Julio, 29/12). No lleva IVA.';
+  v_n int; v_lineas jsonb; v_vuelta jsonb; v_r jsonb; v_id uuid; v_31 numeric; v_01 numeric; v_01b numeric; v_mal text; r record;
+begin
+  if not exists (select 1 from public.company where id = v_e) then raise notice 'QBO · octubre: sin la empresa de QBO (staging): no hace nada.'; return; end if;
+  if exists (select 1 from public.journal_entry where company_id = v_e and validated_by_name = v_quien) then raise notice 'QBO · octubre: ya estaba hecho.'; return; end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+  create temp table _oct on commit drop as
+  select e.id from public.journal_entry e where e.company_id = v_e and e.status = 'validado' and e.entry_date = date '2026-11-01'
+     and (e.id in (select f.entry_id from public.conta_erp10_fecha f where f.company_id = v_e and f.estado <> 'hecha')
+       or e.id in ('938d2a38-d3d0-47e4-8a0f-f5e3a9219023', 'fba697e5-0b38-4f89-81ba-57a38bfd4571'));
+  select count(*) into v_n from _oct;
+  if v_n <> 25 then raise exception 'QBO · octubre: son % asientos con fecha 01/11 y no 25.', v_n using errcode = 'OO001'; end if;
+  if exists (select 1 from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id in (select id from _oct) and a.code like '47%') then
+    raise exception 'QBO · octubre: alguno lleva IVA o retención.' using errcode = 'OO002'; end if;
+
+  select jsonb_agg(jsonb_build_object('cuenta', x.code, 'debe', greatest(x.s, 0), 'haber', greatest(-x.s, 0), 'concepto', 'Apuntes de octubre registrados el 01/11', 'comun', true, 'tercero_id', x.party_id) order by x.code),
+         jsonb_agg(jsonb_build_object('cuenta', x.code, 'debe', greatest(-x.s, 0), 'haber', greatest(x.s, 0), 'concepto', 'Inverso: apuntes de octubre registrados el 01/11', 'comun', true, 'tercero_id', x.party_id) order by x.code)
+    into v_lineas, v_vuelta
+    from (select a.code, l.party_id, sum(l.debit - l.credit) s from public.journal_line l join public.company_account a on a.id = l.company_account_id
+           where l.entry_id in (select id from _oct) group by a.code, l.party_id having sum(l.debit - l.credit) <> 0) x;
+  select coalesce(sum(l.debit - l.credit), 0) into v_01 from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
+   where j.company_id = v_e and j.status in ('validado', 'anulado') and a.code = '57200000' and j.entry_date <= date '2026-11-01';
+
+  for r in select * from (values (1, date '2026-10-31', 'Apuntes de octubre registrados el 01/11: su suma, a 31/10', v_lineas), (2, date '2026-11-01', 'Inverso del 31/10: apuntes de octubre registrados el 01/11', v_vuelta)) z(n, d, c, ls) order by n loop
+    v_r := public._journal_entry_proponer(v_e, jsonb_build_object('fecha', r.d, 'series', 3, 'concepto', r.c, 'source_type', 'manual', 'confianza', 'seguro', 'razones', '[]'::jsonb, 'porque', v_porque),
+                                          r.ls, '{}'::jsonb, v_quien, null);
+    v_id := (v_r ->> 'id')::uuid;
+    perform public._journal_entry_validar(v_id, v_quien);
+    if not exists (select 1 from public.journal_entry j where j.id = v_id and j.status = 'validado' and j.entry_date = r.d) then raise exception 'QBO · octubre: el del % no queda validado en su fecha.', r.d using errcode = 'OO003'; end if;
+  end loop;
+
+  -- Lo que ha salido: el banco a 31/10, el del banco; a 01/11, el de antes; y ninguna cuenta cambia desde el 01/11.
+  select coalesce(sum(l.debit - l.credit) filter (where j.entry_date <= date '2026-10-31'), 0), coalesce(sum(l.debit - l.credit), 0) into v_31, v_01b
+    from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
+   where j.company_id = v_e and j.status in ('validado', 'anulado') and a.code = '57200000' and j.entry_date <= date '2026-11-01';
+  if v_31 <> 62156.96 or v_01b <> v_01 then raise exception 'QBO · octubre: el banco a 31/10 da % y no 62.156,96; a 01/11, % y no %.', v_31, v_01b, v_01 using errcode = 'OO004'; end if;
+  select string_agg(q.code || ' ' || q.s, ' · ') into v_mal from (select a.code, sum(l.debit - l.credit) s from public.journal_line l join public.journal_entry j on j.id = l.entry_id
+    join public.company_account a on a.id = l.company_account_id where j.company_id = v_e and j.validated_by_name = v_quien group by a.code having sum(l.debit - l.credit) <> 0) q;
+  if v_mal is not null then raise exception 'QBO · octubre: los dos asientos no se compensan: %.', v_mal using errcode = 'OO005'; end if;
+
+  delete from public.conta_erp10_fecha where company_id = v_e and estado <> 'hecha';
+  raise notice 'QBO · octubre: banco a 31/10, 62.156,96.';
 end $$;
 
 -- Lo que esos cambios dejan para el final (disparadores aplazados), aquí: así el ensayo también lo ve.
