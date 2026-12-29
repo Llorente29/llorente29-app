@@ -1,6 +1,6 @@
 -- scripts/conta/produccion/cuentas/facturas-del-despacho-que-faltan.sql
 --
--- El PDF de lo emitido del mes (20261229T1500) y tres del despacho, una a una (20261229T1510) y las cuotas que pagan los ingresos ya facturados (20261229T1520) y el IVA al gasto de este año (20261229T1830) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. Solo números (T11).
+-- El PDF de lo emitido del mes (20261229T1500) y tres del despacho, una a una (20261229T1510) y las cuotas que pagan los ingresos ya facturados (20261229T1520), el IVA al gasto de este año (20261229T1830) y las dos del despacho con el suyo (20261229T1930) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. Solo números (T11).
 select clave, valor from (
   -- quieta: el catálogo; con la tanda pasa de 0 a 1
   select 1 o, 'conta_facturas_sin_pdf lleva las de «Facturar el mes»' clave, (position('guardada' in prosrc) > 0)::int::text valor from pg_proc where oid = 'public.conta_facturas_sin_pdf(integer)'::regprocedure
@@ -22,4 +22,8 @@ select clave, valor from (
   union all
   -- quieta: el catálogo; con la 20261229T1830 pasa de 0 a 1
   select 6, 'Quién se deduce el IVA, por su año', (select (position('El que este año se lo deduce todo' in prosrc) > 0)::int::text from pg_proc where oid = 'public._conta_estimacion_recibida_segura(uuid)'::regprocedure)
+  union all
+  -- quieta: dos filas fijas; de 0 a 2 (en staging, 0)
+  select 7, 'De las dos del despacho, con su IVA al gasto como en Cegid', (select count(*)::text from public.conta_estimacion_erp10 x join public.conta_estimacion_erp10_tipo t on t.company_id = x.company_id and t.ejercicio = x.ejercicio and t.actividad = x.actividad and t.numero = x.numero
+    where x.tipo = 'recibida' and x.documento_id in ('a56041bc-c279-4184-b951-595c76702402', 'd1bedb95-6911-492b-9dc5-c5577b9880b8') and t.gasto = 72.60 and t.iva_gasto = 12.60)
 ) x order by o;

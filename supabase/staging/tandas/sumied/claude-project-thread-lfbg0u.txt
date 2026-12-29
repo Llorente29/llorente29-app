@@ -1,3 +1,2 @@
-# Quién se deduce el IVA, por lo que hace este año (1830), con su prueba, en ROLLBACK. Y la del PDF (1500), que se quedó en rojo en staging: le faltaba la función que cambia.
-supabase/staging/sql/20261229_lfbg0u_pdf_de_lo_emitido_del_mes_prueba.sql
-supabase/staging/sql/20261229_lfbg0u_iva_al_gasto_de_este_anio_prueba.sql
+# Las dos del despacho con su IVA al gasto (1930), con su prueba, en ROLLBACK.
+supabase/staging/sql/20261229_lfbg0u_dos_del_despacho_iva_al_gasto_prueba.sql
