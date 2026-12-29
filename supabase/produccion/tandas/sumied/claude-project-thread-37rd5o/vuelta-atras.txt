@@ -1,3 +1,4 @@
 # NOE1: la vuelta atrás quita el disparador y las funciones; para sin tocar nada si hay contactos protegidos para todo Sumied.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-37rd5o.sql
 supabase/vuelta-atras/20261229T1500_37rd5o_no_escribir_a_nadie.down.sql
+supabase/vuelta-atras/20261229T1640_37rd5o_no_escribir_cola_y_permisos.down.sql

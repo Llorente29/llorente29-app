@@ -136,6 +136,9 @@ Deno.serve(async (req) => {
     if (error) return json({ error: error.message }, 500);
     const cuenta = { mandados: 0, sin_correo: 0, cerrados: 0, fallidos: 0, ya: 0 };
     for (const d of (filas ?? []) as Datos[]) {
+      // NOE1: si no se puede preguntar a la base, esta fila se queda para la pasada siguiente (no corta las demás).
+      const puede = d.para ? await contactoPuedeRecibir(srv, d.cuenta, d.para).catch((e) => { console.error(`conta-recordatorios · NOE1 · ${e instanceof Error ? e.message : e}`); return null; }) : true;
+      if (puede === null) { cuenta.fallidos++; continue; }
       let enviado = false, motivo: string | null = null, texto: string, correoId: string | null = null;
       if (d.sin === "sin_correo" || !d.para) {
         motivo = "sin_correo";
@@ -143,7 +146,7 @@ Deno.serve(async (req) => {
       } else if (!cerrojoMarca(MARCAS.sumied, PLANTILLA_RECORDATORIO, d.para, abiertos).abierto) {
         motivo = "cerrado";
         texto = `No se ha mandado el recordatorio de la ${d.numero} a ${d.para}: los recordatorios aún están cerrados (los abre Julio).`;
-      } else if (!(await contactoPuedeRecibir(srv, d.cuenta, d.para))) {
+      } else if (!puede) {
         motivo = "cerrado";
         texto = `No se ha mandado el recordatorio de la ${d.numero}: ${d.para} ${NO_ESCRIBIR}`;
       } else if (await enLaDemo(d.empresa_id)) {

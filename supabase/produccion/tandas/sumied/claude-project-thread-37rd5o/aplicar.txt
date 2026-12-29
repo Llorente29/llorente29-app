@@ -7,3 +7,4 @@
 # Después de aplicar: se pone a la persona en la lista con conta_no_escribir_poner (sus datos no van al repositorio, T11).
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-37rd5o.sql
 supabase/migrations/20261229T1500_37rd5o_no_escribir_a_nadie.sql
+supabase/migrations/20261229T1640_37rd5o_no_escribir_cola_y_permisos.sql

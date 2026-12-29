@@ -2,7 +2,8 @@
  "_que": "NOE1 · la 1500 añade tres columnas con valor por defecto a conta_crm_no_escribir (vacía), funciones nuevas y un disparador en conta_crm_canal_mensaje que frena lo que sale a quien está en la lista. No toca filas. Nada en el camino del pedido.",
  "medido": "2026-12-29T00:00Z",
  "tanda": {
-  "supabase/migrations/20261229T1500_37rd5o_no_escribir_a_nadie.sql": "112ec0f51047ebd81579588b94fb485a"
+  "supabase/migrations/20261229T1500_37rd5o_no_escribir_a_nadie.sql": "112ec0f51047ebd81579588b94fb485a",
+  "supabase/migrations/20261229T1640_37rd5o_no_escribir_cola_y_permisos.sql": "22576eb3ee1a3c52cb5e6e13524e45ab"
  },
  "contexto": {
   "tablas": [],
