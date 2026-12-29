@@ -1,3 +1,4 @@
-# FEC1 y suplidos a la 555. En ROLLBACK, cada una con su prueba: la 2140 no hace nada en staging, son datos de producción.
-supabase/staging/sql/20261229_9lggu4_fec1_fecha_prueba.sql
+# QBO · suplidos de la 521 y la 438 a la 555. En ROLLBACK, cada una con su prueba: la 2200 no hace nada en staging, son datos de producción.
+# La primera es la de la 2150, que ya la nombraba y sin este fichero no podía acabar.
 supabase/staging/sql/20261229_9lggu4_suplidos_a_la_555_prueba.sql
+supabase/staging/sql/20261229_9lggu4_qbo_traspaso_suplidos_prueba.sql

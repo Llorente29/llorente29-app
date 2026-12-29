@@ -1,11 +1,13 @@
-# FEC1 · cambiar la fecha de un asiento en ERP10 y en Sumied, y los suplidos de QBO a la 555. Rama claude/project-thread-9lggu4. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · lo que hay de suplidos en la 521 y en la 438, a la 555 de cada cliente. Rama claude/project-thread-9lggu4. Se ensaya y se aplica desde main, antes de fusionar. Va sola y detrás de la 2150.
 #
-#   2130  Solo añade: la tabla conta_erp10_fecha, sus funciones y un cron cada 2 min que no llama a nadie si no hay nada pedido.
-#   2140  DATOS de QBO: pide el cambio de fecha de 23 asientos de octubre que están el 01/11. No cambia ninguno: lo hace la cola cuando su función esté desplegada
-#         (con la fusión); hasta entonces esa llamada es una pasada más de la cola de siempre. Para si algo no está como se midió el 29/12.
-#   2150  Cambia en caliente dos funciones: el suplido de una factura de QBO va a la 555 de su cliente en vez de a la 521. Ni totales ni IVA ni PDF.
-# Nada en el camino del pedido. Vuelta atrás entera en vuelta-atras.txt.
-cuenta: scripts/conta/produccion/cuentas/fec1-fechas-555-9lggu4.sql
-supabase/migrations/20261229T2130_9lggu4_fec1_fecha_en_los_dos.sql
-supabase/migrations/20261229T2140_9lggu4_qbo_octubre_fechas.sql
-supabase/migrations/20261229T2150_9lggu4_suplidos_a_la_555.sql
+#   2200  DATOS de QBO: trece asientos de traspaso, sin IVA y sin tocar el banco. AUTORIZO con su nombre si el análisis lo pide.
+#         Y dos asientos que se compensan, 31/10 y 01/11, para que el banco a 31/10 dé 62.156,96 (ERP10 no deja cambiar fechas).
+#         Para si un saldo no es el medido el 29/12. Los asientos salen después solos a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-octubre2-9lggu4.sql
+supabase/migrations/20261229T2200_9lggu4_qbo_traspaso_suplidos.sql
+sin-vuelta-atras: supabase/migrations/20261229T2200_9lggu4_qbo_traspaso_suplidos.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; se deshace con su contraasiento.
+esperado: qbo-octubre2-9lggu4 · cuentas 521 de suplidos con saldo = 0
+esperado: qbo-octubre2-9lggu4 · saldo de la 438 y de la 555 de la socia, en céntimos = -304896
+esperado: qbo-octubre2-9lggu4 · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes
+esperado: qbo-octubre2-9lggu4 · banco de QBO a 31/10, en céntimos = 6215696
