@@ -1,0 +1,3 @@
+# VEX2 · pedir el cuadre de una sociedad concreta, y el turno de la cola de las traídas (0830).
+supabase/migrations/20261229T0830_7methj_vex2_cuadre_de_una_sociedad.sql
+supabase/staging/sql/20261229_7methj_vex2_cuadre_de_una_sociedad_prueba.sql
