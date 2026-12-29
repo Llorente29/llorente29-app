@@ -34,6 +34,7 @@ import { SOLO_JULIO, puedeAutorizar } from './autoriza.ts'
 import { avisoDelExtra } from './extra.ts'
 import { deudaDelAviso, suscripcionesQueSePausan } from './pausas.ts'
 import { notasRepetidas } from './repetidos.ts'
+import { segundaDireccion } from './segundaDireccion.ts'
 import { conVariasCuotas, cuotasDelRecibo } from './variasCuotas.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
@@ -180,7 +181,8 @@ Deno.serve(async (req) => {
     // PAU1 · A quién se le van a pausar ahora sus suscripciones de GoCardless: su aviso lo explica, y en el evento
     // queda de qué suscripciones (la pantalla de pausar lo mira antes de pausar).
     const sePausan = await suscripcionesQueSePausan(admin, empresa, mes, lista.map((r) => String(r.party_id)))
-    let explican = 0
+    let explican = 0, copias = 0
+    const sinCopia: string[] = []
 
     for (const r of lista) {
       const recibo = String(r.id), numero = String(r.numero), party = String(r.party_id)
@@ -277,27 +279,46 @@ Deno.serve(async (req) => {
         try { corr = conVariasCuotas(corr, { trato: datos.trato, mes, cuotas: cuotasDelRecibo(filas), totalCent, pausas: explicaPausa.length }) }
         catch (e) { falla(`no sale: ${e instanceof Error ? e.message : String(e)}`); continue }
       }
+      // PAU4 · El mes del cambio, el mismo aviso también a la dirección que tiene GoCardless, si es otra. En pruebas solo se dice.
+      let segunda: string | null = null
+      if (explicaPausa.length && correoCliente) {
+        try { segunda = await segundaDireccion(admin, empresa, party, correoCliente) }
+        catch (e) { falla(`no sale: ${e instanceof Error ? e.message : String(e)}`); continue }
+      }
       const para = prueba || !deVerdad ? (prueba ? correoDeQuien! : buzon!) : correoCliente!
       const asunto = prueba ? `[PRUEBA] ${corr.asunto}` : corr.asunto
-      const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}.</p>` : ''
+      const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}${segunda ? ` y, en otro correo igual, a ${segunda}` : ''}.</p>` : ''
       // El candado del cargo compara el día avisado con el de la nota: si este cliente tiene día propio, se apunta en la nota
       // ANTES de mandar; si no se puede, no se le promete un cargo que después se pararía.
       if (!prueba && porCargar && cargoEl !== fechaComun) {
         const { error: eF2 } = await admin.from('conta_recibo').update({ cargo_el: cargoEl }).eq('id', recibo).eq('estado', 'preparado')
         if (eF2) { falla(`no se ha podido apuntar su día de cargo: ${eF2.message}`); continue }
       }
-      const r2 = await enviarPorGmail(fetch, acceso.acceso, {
+      const correo = {
         desde, desdeNombre: nombreVisible(txt(g.nombre_remitente) ?? nombreEmpresa) ?? nombreEmpresa, para, responderA: desde, asunto,
         texto: prueba ? `PRUEBA: este correo solo te llega a ti.\n\n${corr.texto}` : corr.texto, html: aviso + corr.html, adjunto: null,
         clave: `c2-${recibo}-${prueba ? `p${Date.now()}` : 'a'}`,
         imagenes: logo ? [{ cid: CID_LOGO, tipo: logo.tipo, bytes: logo.bytes }] : undefined,
-      })
+      }
+      const r2 = await enviarPorGmail(fetch, acceso.acceso, correo)
       if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
       if (!prueba) {
         const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl, ...(explicaPausa.length ? { explica_pausa: explicaPausa } : {}) }, p_quien: quien })
         if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
       }
       if (explicaPausa.length) explican++
+      // PAU4 · Primero queda apuntado el aviso, que es el que cuenta para cargar; la copia va después y con su propio apunte. Si no sale, el
+      // aviso no se repite: se dice a quién le falta.
+      if (segunda && !prueba && deVerdad) {
+        // Un corte de red aquí no puede parar los avisos de los demás ni hacer creer que este no ha salido.
+        const r3 = await enviarPorGmail(fetch, acceso.acceso, { ...correo, para: segunda, clave: `c2-${recibo}-g` })
+          .catch((e: unknown) => ({ ok: false as const, porque: `no se sabe si ha salido (${e instanceof Error ? e.message : String(e)}); míralo en «Enviados»` }))
+        if (r3.ok) {
+          copias++
+          const { error: eC3 } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo_copia', p_texto: `Copia del aviso de cargo ${numero} enviada a ${segunda}, su dirección en GoCardless`, p_detalle: { para: segunda, desde, asunto, gmail: r3.id }, p_quien: quien })
+          if (eC3) console.error(`conta-cobro-aviso · apuntar la copia de ${numero} · ${eC3.message}`)
+        } else sinCopia.push(`${cliente}, a ${segunda}: ${r3.porque}`)
+      }
       resultado.push({ numero, cliente, ok: true, texto: `enviado a ${para}` })
     }
 
@@ -306,7 +327,7 @@ Deno.serve(async (req) => {
     const mal = resultado.filter((x) => !x.ok)
     const texto = prueba
       ? (bien ? `Prueba enviada a ${correoDeQuien} (${resultado[0].numero}, desde ${desde}).${explican ? ' Explica la pausa de GoCardless.' : ''} No le ha llegado nada al cliente.` : `No ha salido la prueba: ${mal[0]?.texto ?? 'sin motivo'}.`)
-      : `Avisos de cargo de ${mes}: ${bien} enviados${explican ? ` (${explican} explican la pausa de GoCardless)` : ''}${yaTenian ? `, ${yaTenian} ya tenían el suyo` : ''}${mal.length ? `, ${mal.length} sin enviar (${mal.slice(0, 5).map((x) => `${x.numero}: ${x.texto}`).join('; ')}${mal.length > 5 ? '…' : ''})` : ''}.`
+      : `Avisos de cargo de ${mes}: ${bien} enviados${explican ? ` (${explican} explican la pausa de GoCardless)` : ''}${yaTenian ? `, ${yaTenian} ya tenían el suyo` : ''}${mal.length ? `, ${mal.length} sin enviar (${mal.slice(0, 5).map((x) => `${x.numero}: ${x.texto}`).join('; ')}${mal.length > 5 ? '…' : ''})` : ''}.${copias ? ` Además, ${copias === 1 ? '1 copia' : `${copias} copias`} a la dirección de GoCardless.` : ''}${sinCopia.length ? ` El aviso salió, pero no su copia a la dirección de GoCardless; no lo repitas, reenvíalo a mano: ${sinCopia.join('; ')}.` : ''}`
     return json({ ok: mal.length === 0 && bien + yaTenian > 0, texto, enviados: bien, ya_tenian: yaTenian, fallos: mal, prueba })
   } catch (e) {
     return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, enviados: 0 })
