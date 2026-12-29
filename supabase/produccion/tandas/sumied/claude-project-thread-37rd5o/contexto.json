@@ -3,7 +3,7 @@
  "medido": "2026-12-29T00:00Z",
  "tanda": {
   "supabase/migrations/20261229T1500_37rd5o_no_escribir_a_nadie.sql": "112ec0f51047ebd81579588b94fb485a",
-  "supabase/migrations/20261229T1640_37rd5o_no_escribir_cola_y_permisos.sql": "22576eb3ee1a3c52cb5e6e13524e45ab"
+  "supabase/migrations/20261229T1640_37rd5o_no_escribir_cola_y_permisos.sql": "da961f87900bfaef489721221f07b17d"
  },
  "contexto": {
   "tablas": [],

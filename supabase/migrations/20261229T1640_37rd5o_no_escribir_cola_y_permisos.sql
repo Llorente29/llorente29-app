@@ -10,15 +10,16 @@
 -- cambia: public.conta_crm_canal_correo_por_enviar · prueba: supabase/staging/sql/20261229_noe1b_cola_prueba.sql
 -- cambia: public.conta_crm_canal_wa_por_enviar · prueba: supabase/staging/sql/20261229_noe1b_cola_prueba.sql
 -- cambia: public.conta_no_escribir_poner · prueba: supabase/staging/sql/20261229_noe1b_cola_prueba.sql
+-- cambia: public.conta_crm_no_escribir · prueba: supabase/staging/sql/20261229_noe1b_cola_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261229T1640_37rd5o_no_escribir_cola_y_permisos.down.sql
 
 select public._respaldar_funcion('public.conta_crm_canal_correo_por_enviar(integer)', '20261229T1640_37rd5o_no_escribir_cola_y_permisos');
 select public._respaldar_funcion('public.conta_crm_canal_wa_por_enviar(integer)', '20261229T1640_37rd5o_no_escribir_cola_y_permisos');
 select public._respaldar_funcion('public.conta_no_escribir_poner(uuid,text[],text,boolean)', '20261229T1640_37rd5o_no_escribir_cola_y_permisos');
 
-create or replace function public.conta_crm_canal_correo_por_enviar(p_limite int default 20)
+create or replace function public.conta_crm_canal_correo_por_enviar(p_limite integer default 20)
 returns table (mensaje_id uuid, cuenta uuid, buzon_id uuid, desde text, para text, asunto text, texto text, hilo text,
-               en_respuesta_a text, referencias text, intentos int)
+               en_respuesta_a text, referencias text, intentos integer)
 language plpgsql security definer set search_path = public as $$
 begin
   return query
@@ -42,8 +43,8 @@ begin
     left join public.conta_crm_canal_buzon bz on bz.id = mk.buzon_id and bz.estado = 'conectada';
 end $$;
 
-create or replace function public.conta_crm_canal_wa_por_enviar(p_limite int default 20)
-returns table (mensaje_id uuid, cuenta uuid, canal_id uuid, phone_number_id text, para text, texto text, plantilla jsonb, ultima_entrada_at timestamptz, intentos int)
+create or replace function public.conta_crm_canal_wa_por_enviar(p_limite integer default 20)
+returns table (mensaje_id uuid, cuenta uuid, canal_id uuid, phone_number_id text, para text, texto text, plantilla jsonb, ultima_entrada_at timestamptz, intentos integer)
 language plpgsql security definer set search_path = public as $$
 begin
   return query
