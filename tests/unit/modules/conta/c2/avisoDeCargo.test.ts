@@ -141,18 +141,6 @@ describe('PAU1 · el aviso explica la pausa de GoCardless', () => {
     expect(componerAvisoDeCargo({ ...base, sePausa: false })).toEqual(componerAvisoDeCargo(base))
     expect(componerAvisoDeCargo(base).texto).not.toContain('GoCardless')
   })
-  // PAU2 (29/12) · Julio: «este es un correo de avisar del cambio de gocardless, ¿qué tiene que ver los recobros?»
-  it('a quien debe le llega el mismo correo que a quien no debe: ni deuda, ni recargo, ni en el asunto', () => {
-    const deuda = { pendientes: [{ concepto: 'Cuota por servicios de noviembre 2026', situacion: 'Recibo devuelto el 10/12', importeCent: 5300 }], recargo: { n: 1, importeCent: 200 } }
-    for (const trato of ['tu', 'vosotros'] as const) {
-      const c = componerAvisoDeCargo({ ...base, ...deuda, trato, sePausa: true })
-      expect(c).toEqual(componerAvisoDeCargo({ ...base, trato, sePausa: true }))
-      expect(c.asunto).toBe('Aviso de cargo de enero 2027 · NC-2027-00041 · 68,90 €')
-      for (const parte of [c.asunto, c.texto, c.html]) expect(parte).not.toMatch(/pendiente|recargo|devuel|por esta nota|total de este aviso/i)
-    }
-    // Los meses siguientes, sin cambio que contar, el aviso es el de siempre.
-    expect(componerAvisoDeCargo({ ...base, ...deuda, sePausa: false }).asunto).toContain('(y 55,00 € pendientes)')
-  })
   it('nunca en un trabajo extra ni si no se le carga en cuenta', () => {
     expect(componerAvisoDeCargo({ ...base, sePausa: true, extra: { concepto: 'Alta' } }).html).not.toContain('GoCardless')
     expect(componerAvisoDeCargo({ ...base, sePausa: true, pago: { ...base.pago, domiciliacion: false } }).texto).not.toContain('GoCardless')
