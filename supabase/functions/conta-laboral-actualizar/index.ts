@@ -71,6 +71,7 @@ function baseDe(turno: string): BaseQueTrae {
     ensayar: (lote, filas) => llamar("ensayar", { lote, filas }),
     elegir: (lote, fila, accion) => llamar("elegir", { lote, fila, accion }),
     aplicar: (lote, resumen) => llamar("aplicar", { lote, resumen }),
+    ficha: (lote) => llamar("ficha", { lote }),
     deshacer: (lote) => llamar("deshacer", { lote }),
     filas: async (lote, hoja) => {
       const out: FilaEnsayada[] = [];

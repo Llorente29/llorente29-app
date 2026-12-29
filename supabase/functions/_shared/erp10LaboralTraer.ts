@@ -22,14 +22,14 @@ type Fila = Record<string, unknown>
 export const COLUMNAS_CONEXION = [
   ['Empresa', 'empresa_codigo'], ['Empresa · Nombre', ''], ['NIF de la empresa', 'empresa_nif'],
   ['Código', 'trabajador_codigo'], ['NIF', 'nif'], ['Nombre', 'nombre'], ['Primer apellido', 'apellido1'], ['Segundo apellido', 'apellido2'],
-  ['Nacimiento', 'nacimiento'], ['Nacionalidad (clave de Cegid)', ''], ['Nivel formativo', 'nivel_formativo'],
+  ['Nacimiento', 'nacimiento'], ['Nacionalidad', 'nacionalidad'], ['Nivel formativo', 'nivel_formativo'],
   ['Afiliación', 'naf'], ['IBAN', 'iban'], ['Móvil', 'movil'], ['Teléfono', 'telefono'], ['Correo', 'email'],
   ['Domicilio', 'domicilio'], ['Código postal', 'cp'], ['Población', 'poblacion'], ['Provincia', 'provincia'],
   ['Alta', 'alta'], ['Baja', 'baja'], ['Antigüedad', 'antiguedad'],
   ['Número de contrato en Cegid', ''], ['Contrato', 'contrato_codigo'], ['Inicio del contrato', 'contrato_alta'], ['Final del contrato', 'contrato_baja'],
-  ['Parcialidad (como la da Cegid)', ''], ['Grupo de cotización', 'grupo_cotizacion'], ['Ocupación', 'ocupacion'], ['Categoría', 'categoria'],
+  ['Parcialidad', 'coef_parcial'], ['Grupo de cotización', 'grupo_cotizacion'], ['Ocupación', 'ocupacion'], ['Categoría', 'categoria'],
   ['Convenio', 'convenio'], ['Puesto', 'puesto'], ['Centro', 'centro'], ['Cuenta de cotización', 'cuenta_cotizacion'],
-  ['Sexo (clave de Cegid)', ''], ['IRPF del contrato (%)', ''], ['Sueldo del contrato', ''], ['Última nómina', ''], ['Vacío o a cero en Cegid', ''], ['Avisos', ''],
+  ['Sexo', 'sexo'], ['IRPF del contrato (%)', ''], ['Sueldo del contrato', ''], ['Última nómina', ''], ['Vacío o a cero en Cegid', ''], ['Avisos', ''],
 ] as const
 /** Las columnas de la hoja «contratos» del mismo lote: el contrato en vigor y los anteriores. */
 export const COLUMNAS_CONTRATOS = [
@@ -123,11 +123,14 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
   poner('Código', codigo ? String(codigo) : '')
   poner('NIF', txt(f.nif), 'NIF'); poner('Nombre', txt(f.nombre), 'nombre'); poner('Primer apellido', txt(f.apellido1)); poner('Segundo apellido', txt(f.apellido2))
   fecha('Nacimiento', f.fechaNacimiento, 'fecha de nacimiento', true)
-  poner('Nacionalidad (clave de Cegid)', ent(f.nacionalidad) ? String(ent(f.nacionalidad)) : '', 'nacionalidad')
+  poner('Nacionalidad', ent(f.nacionalidad) ? String(ent(f.nacionalidad)) : '', 'nacionalidad')
   const nivel = ent(f.nivelFormativo)
   if (nivel && !NIVELES.has(String(nivel))) avisos.push(`Su nivel formativo en Cegid (clave ${nivel}) no está en la lista de Sumied.`)
   else poner('Nivel formativo', nivel ? String(nivel) : '', 'nivel formativo')
-  poner('Sexo (clave de Cegid)', ent(f.sexo) ? String(ent(f.sexo)) : '', 'sexo')
+  // Cegid da el sexo con una clave: 1 hombre, 2 mujer (comprobado con las 20 personas que Sumied ya tenía con su sexo: 20 de 20). Otra clave no se inventa.
+  const sexo = ent(f.sexo)
+  if (sexo && sexo !== 1 && sexo !== 2) avisos.push(`Su sexo en Cegid (clave ${sexo}) no se entiende y no se trae.`)
+  else poner('Sexo', sexo === 1 ? 'Hombre' : sexo === 2 ? 'Mujer' : '', 'sexo')
   poner('Afiliación', txt(f.numeroAfiliacion), 'número de afiliación'); poner('IBAN', txt(f.iban), 'IBAN')
   poner('Móvil', txt(f.telefonoMovil)); poner('Teléfono', txt(f.telefonos)); if (!d['Móvil'] && !d['Teléfono']) vacio.push('teléfono')
   poner('Correo', txt(f.email), 'correo')
@@ -150,7 +153,7 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
     fecha('Inicio del contrato', k.fechaAlta, 'inicio del contrato', true); fecha('Final del contrato', k.fechaBaja, 'final del contrato', false)
     const coef = dec(k.coeficienteProporcionTiempoParcial)
     // Los contratos 1xx y 4xx son a jornada completa: ahí un 0 no esconde nada. En los demás, sí.
-    poner('Parcialidad (como la da Cegid)', coef ? String(coef) : '', clave && /^[14]\d\d$/.test(String(clave)) ? undefined : 'parcialidad')
+    poner('Parcialidad', coef ? String(coef) : '', clave && /^[14]\d\d$/.test(String(clave)) ? undefined : 'parcialidad')
     const grupo = ent(k.grupoCotizacion)
     poner('Grupo de cotización', grupo && grupo <= 11 ? String(grupo) : '', 'grupo de cotización')
     const cno = ent(k.codigoOcupacion)

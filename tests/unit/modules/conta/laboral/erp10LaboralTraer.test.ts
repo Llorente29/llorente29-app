@@ -75,7 +75,7 @@ function baseDoble(como: 'crear' | 'igual' = 'crear') {
     ensayar: async (_l, n) => { expect(n).toBe(filas.size); return suma() },
     elegir: async (_l, id, accion) => { filas.get(id)!.elegido = accion ? { accion } : null },
     filas: async (_l, hoja) => [...filas.values()].filter((f) => f.hoja === hoja).map((f) => ({ ...f })),
-    aplicar: async () => { hecho.push('aplicar') }, deshacer: async () => { hecho.push('deshacer') },
+    aplicar: async () => { hecho.push('aplicar') }, ficha: async () => { hecho.push('ficha') }, deshacer: async () => { hecho.push('deshacer') },
   }
   return { base, hecho }
 }
@@ -87,8 +87,8 @@ describe('LAB3f · una ficha de Cegid en las columnas del listado', () => {
     const { datos } = filaDeFicha(ficha(7), ctx, HOY)
     expect(datos).toMatchObject({
       Empresa: '1140', 'NIF de la empresa': 'B00000000', Código: '7', Nombre: 'PERSONA', Nacimiento: '1990-02-15', 'Código postal': '08001', Domicilio: 'CL INVENTADA 3 2 B',
-      Alta: '2024-03-01', 'Número de contrato en Cegid': '1', Contrato: '200', 'Parcialidad (como la da Cegid)': '500', 'Grupo de cotización': '5', Ocupación: '5120', Categoría: '208', Convenio: '12',
-      Centro: 'OBRADOR', 'Cuenta de cotización': '28000000001', 'IRPF del contrato (%)': '12.5', 'Nivel formativo': '23', 'Nacionalidad (clave de Cegid)': '724',
+      Alta: '2024-03-01', 'Número de contrato en Cegid': '1', Contrato: '200', 'Parcialidad': '500', 'Grupo de cotización': '5', Ocupación: '5120', Categoría: '208', Convenio: '12',
+      Centro: 'OBRADOR', 'Cuenta de cotización': '28000000001', 'IRPF del contrato (%)': '12.5', 'Nivel formativo': '23', 'Nacionalidad': '724',
     })
     expect(datos.Baja).toBeUndefined()
     expect(JSON.parse(datos['Sueldo del contrato']!)).toEqual([{ codigo: 1, nombre: 'SALARIO BASE', importe: 1200.5, modalidad: 1 }])
@@ -99,19 +99,25 @@ describe('LAB3f · una ficha de Cegid en las columnas del listado', () => {
       iban: '  ', numeroAfiliacion: '000000000000', nif: '', nacionalidad: 0, fechaNacimiento: 0, codigoPostal: 0, convenio: 0, email: null, telefonoMovil: '0', nombreVia: '', tipoVia: 'CL',
       detalleContrataciones: [contrato({ porcentajeIRPF: 0, coeficienteProporcionTiempoParcial: 0, grupoCotizacion: 0, codigoOcupacion: 0, detalleConceptosSalariales: [] })],
     }), ctx, HOY)
-    for (const c of ['IBAN', 'Afiliación', 'NIF', 'Nacionalidad (clave de Cegid)', 'Nacimiento', 'Código postal', 'Convenio', 'Correo', 'Móvil', 'Domicilio', 'Parcialidad (como la da Cegid)', 'Grupo de cotización', 'Ocupación', 'IRPF del contrato (%)', 'Sueldo del contrato'] as const) {
+    for (const c of ['IBAN', 'Afiliación', 'NIF', 'Nacionalidad', 'Nacimiento', 'Código postal', 'Convenio', 'Correo', 'Móvil', 'Domicilio', 'Parcialidad', 'Grupo de cotización', 'Ocupación', 'IRPF del contrato (%)', 'Sueldo del contrato'] as const) {
       expect(datos[c], c).toBeUndefined()
     }
     expect(vacio).toEqual(expect.arrayContaining(['IBAN', 'número de afiliación', 'NIF', 'nacionalidad', 'fecha de nacimiento', 'código postal', 'convenio', 'correo', 'teléfono', 'domicilio', 'parcialidad', 'grupo de cotización', 'ocupación (CNO)', '% de IRPF', 'conceptos del sueldo']))
     expect(Object.values(datos)).not.toContain('0')
   })
 
-  it('el importe a 0 de un concepto se dice; las claves sin confirmar no son de ninguna casilla de la ficha', () => {
+  it('el importe a 0 de un concepto se dice; sexo, nacionalidad y parcialidad ya van a su casilla; el sueldo y el IRPF, aparte', () => {
     const { datos, vacio } = filaDeFicha(ficha(7), ctx, HOY)
     expect(vacio).toEqual(['importe de «PLUS INVENTADO»'])
-    expect(datos['Sexo (clave de Cegid)']).toBe('2')
+    expect(datos['Sexo']).toBe('Mujer')
     const dato = Object.fromEntries(COLUMNAS_CONEXION)
-    for (const c of ['Sexo (clave de Cegid)', 'Nacionalidad (clave de Cegid)', 'Parcialidad (como la da Cegid)', 'Número de contrato en Cegid', 'Sueldo del contrato', 'IRPF del contrato (%)']) expect(dato[c], c).toBe('')
+    expect([dato['Sexo'], dato['Nacionalidad'], dato['Parcialidad']]).toEqual(['sexo', 'nacionalidad', 'coef_parcial'])
+    for (const c of ['Número de contrato en Cegid', 'Sueldo del contrato', 'IRPF del contrato (%)']) expect(dato[c], c).toBe('')
+    // Cegid: 1 hombre, 2 mujer. Otra clave no se inventa.
+    expect(filaDeFicha(ficha(7, { sexo: 1 }), ctx, HOY).datos['Sexo']).toBe('Hombre')
+    const rara = filaDeFicha(ficha(7, { sexo: 3 }), ctx, HOY)
+    expect(rara.datos['Sexo']).toBeUndefined()
+    expect(rara.avisos.join(' ')).toContain('clave 3')
   })
 
   it('a jornada completa, un 0 de parcialidad no es un hueco', () => {
@@ -295,15 +301,15 @@ describe('LAB3f · en la pantalla', () => {
     expect(r).toMatchObject({ estado: 'hecha', lote: 'L', cuenta: { personas: 6, crear: 3, completar: 0, igual: 0, revisar: 2, noTraer: 1, contratos: 1 } })
     expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[3, 'por_aclarar'], [4, 'no'], [6, 'borrada']])
     expect(JSON.stringify(r), 'lo que se guarda no nombra a nadie').not.toMatch(/PERSONA|INVENTADA|\d{8}T/)
-    expect(b.hecho).toEqual(['aplicar'])
+    expect(b.hecho).toEqual(['aplicar', 'ficha'])
     // La vez siguiente, todos los que entraron están igual: no se trae nada y lo leído se queda solo porque hay a quien mirar.
     const otra = baseDoble('igual')
     const r2 = await actualizarEmpresa(otra.base, { id: 'e', codigo: '1140', nombre: 'Empresa Inventada' }, l, { ...dicho, borrados: new Set() })
     expect(r2.cuenta).toMatchObject({ personas: 6, igual: 4, revisar: 1, noTraer: 1, crear: 0 })
-    expect(otra.hecho).toEqual([])
+    expect(otra.hecho).toEqual(['ficha'])
     const nadie = baseDoble('igual')
     expect(await actualizarEmpresa(nadie.base, { id: 'e', codigo: '1140', nombre: 'x' }, { ...l, filas: l.filas.slice(0, 1) }, { traer: new Set(), noTraer: new Set(), borrados: new Set() })).toMatchObject({ lote: null, revisar: [] })
-    expect(nadie.hecho, 'sin nada que traer ni que mirar, lo leído se borra').toEqual(['deshacer'])
+    expect(nadie.hecho, 'sin nada que traer ni que mirar, lo leído se borra').toEqual(['ficha', 'deshacer'])
   })
 
   it('quien se llama igual que alguien de Sumied se pregunta por eso, aunque no tenga contrato; y un sí viejo no revive a quien se borró', async () => {

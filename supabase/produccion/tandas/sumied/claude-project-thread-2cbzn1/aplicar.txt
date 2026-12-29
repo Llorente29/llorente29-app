@@ -1,0 +1,6 @@
+# LAB3g · Laboral · la ficha del trabajador, igual que en Cegid: IRPF del contrato y sueldo por conceptos. Rama claude/project-thread-2cbzn1 (29/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. NO SE LANZA hasta que Julio lo diga (espera al cobro de enero de Anny).
+#
+#   1000  Crea una función de servidor (_lab_cegid_ficha) y añade una línea a _lab_cegid_listado, sin tocar su firma. No toca ninguna fila.
+supabase/migrations/20261229T1000_x4pw9k_ficha_igual_cegid.sql
+cuenta: scripts/conta/produccion/cuentas/lab3f-igual-que-cegid.sql
