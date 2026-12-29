@@ -14,6 +14,7 @@ import * as api from '@/modules/conta/crm/copia/api'
 import { avisosDe, borradoYComentarios, semaforo } from '@/modules/conta/crm/copia/modelo'
 import { Database, Hourglass, Kanban, Users } from 'lucide-react'
 import ClaveTareas from '@/modules/conta/crm/copia/ClaveTareas'
+import MisDirectos from '@/modules/conta/crm/copia/MisDirectos'
 import QuienLleva from '@/modules/conta/crm/copia/QuienLleva'
 import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
 
@@ -89,6 +90,7 @@ export default function CopiaPage() {
       )}
 
       {e.conectada && <ClaveTareas cuenta={cuenta!} />}
+      {e.conectada && <MisDirectos cuenta={cuenta!} />}
       {e.conectada && <QuienLleva cuenta={cuenta!} />}
 
       <section style={caja}>
