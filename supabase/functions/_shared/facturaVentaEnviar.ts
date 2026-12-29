@@ -25,6 +25,7 @@
 // deno-lint-ignore no-explicit-any
 type SupabaseClient = any;
 import { cuentaPuedeSalir } from "./puerta.ts";
+import { contactoPuedeRecibir, NO_ESCRIBIR } from "./noEscribir.ts";
 import { correoDeSalida } from "./puertaDePruebas.ts";
 import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
@@ -61,6 +62,13 @@ export async function enviarFacturaVenta(srv: SupabaseClient, f: FacturaParaEnvi
   if (!f.pdf_path) {
     const texto = `No se ha mandado la ${f.number_text}: aún no tiene su PDF.`;
     await apuntar(false, texto, { para, motivo: "sin_pdf" });
+    return { enviado: false, texto };
+  }
+
+  // NOE1: quien ha pedido no recibir nada, no recibe ni una factura. Se apunta y se dice.
+  if (!(await contactoPuedeRecibir(srv, f.account_id, paraPedido))) {
+    const texto = `No se ha mandado la ${f.number_text}: ${paraPedido} ${NO_ESCRIBIR}`;
+    await apuntar(false, texto, { para, motivo: "no_escribir" });
     return { enviado: false, texto };
   }
 

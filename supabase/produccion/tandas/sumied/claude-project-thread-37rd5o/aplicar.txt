@@ -1,0 +1,10 @@
+# NOE1 · «Prohibido enviar nada desde Sumied» a quien lo pide (Julio, 29/12): la lista conta_crm_no_escribir vale para todo mensaje del CRM. Rama claude/project-thread-37rd5o.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1500  CAMBIA en caliente (cabecera «-- cambia:»): AÑADE tres columnas con valor por defecto a conta_crm_no_escribir (vacía) y un disparador que frena los
+#         mensajes del CRM que salen a quien está en ella; funciones nuevas. No toca ninguna fila. Nada en el camino del pedido.
+#
+# Después de aplicar: se pone a la persona en la lista con conta_no_escribir_poner (sus datos no van al repositorio, T11).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-37rd5o.sql
+supabase/migrations/20261229T1500_37rd5o_no_escribir_a_nadie.sql
+supabase/migrations/20261229T1640_37rd5o_no_escribir_cola_y_permisos.sql

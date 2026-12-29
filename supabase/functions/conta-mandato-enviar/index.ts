@@ -24,6 +24,7 @@
 // verify_jwt = true (config.toml): sin sesión no hay nada que hacer.
 
 import { cuentaPuedeSalir, EN_LA_DEMO } from "../_shared/puerta.ts";
+import { contactoPuedeRecibir, NO_ESCRIBIR } from "../_shared/noEscribir.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { MARCAS } from "../_shared/marcas.ts";
@@ -78,6 +79,7 @@ Deno.serve(async (req) => {
   if (!cerrojo.abierto) {
     return json({ enviado: false, texto: `No se ha mandado el mandato ${m.ref} a ${para}: los correos de mandatos aún están cerrados (los abre Julio). Copia el enlace y mándaselo tú.` });
   }
+  if (!(await contactoPuedeRecibir(srv, m.account_id, para))) return json({ enviado: false, texto: `No se ha mandado el mandato ${m.ref}: ${para} ${NO_ESCRIBIR}` });
   const resendKey = Deno.env.get("RESEND_API_KEY");
   if (!resendKey) return json({ enviado: false, texto: "No se ha mandado: el servicio de correo no está configurado. Copia el enlace y mándaselo tú." });
 
