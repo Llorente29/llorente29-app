@@ -110,10 +110,10 @@ update _a11f set despues = pg_temp.foto();
 \i supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql
 do $$ declare v text; begin
   if (select despues = antes or despues <> pg_temp.foto() from _a11f) then raise exception 'PRUEBA alt11 · 3: no cambia nada, o la segunda vez vuelve a cambiar.'; end if;
-  select string_agg(x.t, ' ' order by x.t) into v from (select j.external_series || '/' || j.external_number || ':' || string_agg(b.book || ' ' || coalesce(trim_scale(b.tax_rate)::text, 'exenta') || '=' || b.tax_base || '/' || b.tax_amount, ',' order by b.tax_rate desc nulls last) t
+  select string_agg(x.t, ' ' order by x.t) into v from (select j.external_series || '/' || j.external_number || ':' || string_agg(b.book || ' ' || trim_scale(b.tax_rate) || '=' || b.tax_base || '/' || b.tax_amount, ',' order by b.tax_rate desc nulls last) t
     from public.journal_entry j join public.vat_book_entry b on b.entry_id = j.id where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5' group by j.external_series, j.external_number) x;
   raise notice 'PRUEBA alt11 · 3: %', v;
-  if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 1/8:issued 21=20.00/4.20,issued 4=10.00/0.40,issued exenta=5.00/0.00 2/1:received 7.5=20.00/1.50,received 2=10.00/0.20 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
+  if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 1/8:issued 21=20.00/4.20,issued 4=10.00/0.40,issued 0=5.00/0.00 2/1:received 7.5=20.00/1.50,received 2=10.00/0.20 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
     raise exception 'PRUEBA alt11 · 3: el libro no queda bien.'; end if;
   if exists (select 1 from public.vat_book_entry where company_id = 'c0e20000-0000-4000-8000-0000000000e5' and book = 'received' and deductible_amount is distinct from tax_amount) then raise exception 'PRUEBA alt11 · 3: una compra no deduce su cuota.'; end if;
   if exists (select 1 from pg_trigger where tgname in ('trg_journal_line_inalterable', 'trg_journal_entry_inalterable') and tgenabled <> 'O') then raise exception 'PRUEBA alt11 · 3: un candado se ha quedado abierto.'; end if;
