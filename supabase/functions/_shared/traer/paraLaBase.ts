@@ -128,12 +128,33 @@ function ventaDeFuera(a: Asiento, f: Factura, paisDe: ReadonlyMap<string, string
   return a.apuntes.some((x) => { const p = paisDe.get(x.subcuenta); return !!p && p !== 'ES' })
 }
 
+/**
+ * ALT10 · Cada tipo de IVA en su cuenta (47200021, 47200010, 47200004…): qué tramo de la factura es cada apunte, por su cuota. Vacío si no casan todos, uno a
+ * uno y al céntimo, o si dos tipos llevan la misma cuota: no se adivina. Sin esto, la factura entraba con su asiento y fuera del libro, y el 303 no la contaba.
+ */
+function tramoDeCadaCuota(cuotas: { i: number; v: number }[], f: Factura): Map<number, Factura['tramos'][number]> {
+  const nada = new Map<number, Factura['tramos'][number]>()
+  const con = f.tramos.filter((t) => t.cuota !== 0)
+  if (cuotas.length < 2 || con.length !== cuotas.length || f.tramos.some((t) => t.tipo === null)) return nada
+  const r = new Map<number, Factura['tramos'][number]>()
+  const usados = new Set<Factura['tramos'][number]>()
+  for (const { i, v } of cuotas) {
+    const caben = con.filter((t) => !usados.has(t) && t.cuota === v)
+    if (!caben.length || caben.some((t) => t.tipo !== caben[0].tipo)) return nada
+    r.set(i, caben[0]); usados.add(caben[0])
+  }
+  return r
+}
+
 /** Parte el apunte de IVA de un asiento casado en uno por tipo, y pone la retención. */
 function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedidas' | null, deFuera = false): ApunteParaLaBase[] {
   const out: ApunteParaLaBase[] = []
   const prefijo = libro === 'recibidas' ? '472' : libro === 'expedidas' ? '477' : null
   const deIva = a.apuntes.filter((x) => /^47[27]/.test(x.subcuenta))
   const sinIva = f && libro === 'expedidas' ? ventaSinIva(a, f, deFuera) : new Map<number, number>()
+  const deSuCuota = f && prefijo ? tramoDeCadaCuota(a.apuntes.map((x, i) => ({ i, x })).filter(({ x }) => x.subcuenta.startsWith(prefijo) && (x.debe !== 0 || x.haber !== 0))
+    .map(({ i, x }) => ({ i, v: libro === 'recibidas' ? x.debe - x.haber : x.haber - x.debe })), f) : new Map<number, Factura['tramos'][number]>()
+  let sinCuota = deSuCuota.size && !sinIva.size ? f!.tramos.filter((t) => t.cuota === 0) : []
   for (const [i, x] of a.apuntes.entries()) {
     const base: ApunteParaLaBase = { cuenta: x.subcuenta, nombre: x.nombre, concepto: x.concepto, debe: x.debe, haber: x.haber }
     const esIva = /^47[27]/.test(x.subcuenta)
@@ -152,6 +173,15 @@ function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedida
         out.push({ ...base, debe: x.debe ? cuota : 0, haber: x.haber ? cuota : 0,
           iva: { tipo: t.tipo as number, base: signo * Math.abs(t.base), libro: libro === 'recibidas' ? 'received' : 'issued' } })
       }
+      continue
+    }
+    const tramo = deSuCuota.get(i)
+    if (tramo) {
+      const enSuLibro = libro === 'recibidas' ? 'received' as const : 'issued' as const
+      out.push({ ...base, iva: { tipo: tramo.tipo as number, base: signo * Math.abs(tramo.base), libro: enSuLibro } })
+      // Lo que va sin cuota, como con una sola cuenta: una línea a cero con su base, junto a la primera.
+      for (const t of sinCuota) out.push({ ...base, debe: 0, haber: 0, iva: { tipo: t.tipo as number, base: signo * Math.abs(t.base), libro: enSuLibro } })
+      sinCuota = []
       continue
     }
     const suya = sinIva.get(i)
