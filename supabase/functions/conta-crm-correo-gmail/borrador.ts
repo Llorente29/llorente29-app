@@ -20,6 +20,8 @@ export interface PeticionBorrador {
   para: string; cc: string; asunto: string; texto: string; html: string
   /** La empresa cuyo logo va en «cid:logo», o null. */
   empresa: string | null
+  /** El html lo ha mandado quien pide (no es el de htmlDeTexto). */
+  htmlPropio: boolean
 }
 
 const lista = (x: unknown): string[] => (Array.isArray(x) ? x : typeof x === 'string' ? x.split(/[,;]/) : []).map(String)
@@ -45,8 +47,8 @@ export function leerPeticion(b: Record<string, unknown>): PeticionBorrador | str
   if (!asunto) return 'Falta el asunto.'
   if (!texto) return 'Falta el texto.'
   const empresa = typeof b.empresa === 'string' && b.empresa ? b.empresa : null
-  const html = String(b.html ?? '').trim() || htmlDeTexto(texto, !!empresa)
-  return { para, cc: listaDirecciones(lista(b.cc)), asunto, texto, html, empresa }
+  const propio = String(b.html ?? '').trim()
+  return { para, cc: listaDirecciones(lista(b.cc)), asunto, texto, html: propio || htmlDeTexto(texto, !!empresa), empresa, htmlPropio: !!propio }
 }
 
 export function correoDelBorrador(

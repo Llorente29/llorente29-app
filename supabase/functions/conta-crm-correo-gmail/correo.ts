@@ -74,7 +74,14 @@ async function aToken(f: Fetch, cuerpo: Record<string, string>): Promise<{ estad
   return { estado: res.status, r: (await res.json().catch(() => ({}))) as RespuestaToken }
 }
 
-export async function cambiarCodigo(f: Fetch, c: Credenciales, code: string, vuelta: string): Promise<{ renovacion: string; acceso: string }> {
+/** BOR1 · Un buzón compartido que ya es de una dirección solo se vuelve a autorizar con esa misma cuenta de Google:
+ *  con otra, se cambiaría (o se borraría) el buzón que funcionaba. La frase para la persona, o null si vale. */
+export function otraCuenta(compartido: boolean | null, correo: string | null, entrado: string): string | null {
+  if (!compartido || !correo || entrado.trim().toLowerCase() === correo.trim().toLowerCase()) return null
+  return `Has entrado en Google con ${entrado} y este buzón es ${correo}. No se ha cambiado nada: vuelve a intentarlo con ${correo}.`
+}
+
+export async function cambiarCodigo(f: Fetch, c: Credenciales, code: string, vuelta: string): Promise<{ renovacion: string; acceso: string; borradores: boolean }> {
   const { estado, r } = await aToken(f, { code, client_id: c.clientId, client_secret: c.clave, redirect_uri: vuelta, grant_type: 'authorization_code' })
   if (estado >= 400 || !r.access_token) {
     if (r.error === 'invalid_grant') throw new FalloCorreo('permiso', 'El permiso de Google ya se usó o ha caducado. Vuelve a conectar.')
@@ -84,7 +91,7 @@ export async function cambiarCodigo(f: Fetch, c: Credenciales, code: string, vue
   const mal = permisosBastan(r.scope)
   if (mal) throw new FalloCorreo('permiso', mal)
   if (!r.refresh_token) throw new FalloCorreo('permiso', 'Google no ha dado el permiso que dura. Vuelve a conectar.')
-  return { renovacion: r.refresh_token, acceso: r.access_token }
+  return { renovacion: r.refresh_token, acceso: r.access_token, borradores: String(r.scope ?? '').split(/\s+/).includes(PERMISO_REDACTAR) }
 }
 
 export async function acceso(f: Fetch, c: Credenciales, renovacion: string): Promise<string> {
