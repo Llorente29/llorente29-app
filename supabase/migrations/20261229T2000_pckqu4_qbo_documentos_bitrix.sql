@@ -9,10 +9,12 @@
 --       del 11/11, que ya estaba en la 40000335. El asiento es «manual», no «de factura»: ERP10 no admite por la conexión una recibida sin IVA y así entra solo.
 --   3 · La provisión de la factura D/2026/114909 es el cargo del 02/10 (200,00, «entrada de QBO», en la 40000003), no el del 22/10, que es de otra minuta. El del
 --       02/10 se enlaza con su asiento y su factura; el del 22/10 dice lo que le falta; y un asiento del 01/11 devuelve los 200,00 a partidas pendientes.
---   4 · 7 cargos sin cliente ya dicen de quién son. Siguen sin su factura y en partidas pendientes: no se mueve nada de cuenta.
+--   4 · 8 cargos sin cliente ya dicen de quién son. 4 siguen sin su factura y en partidas pendientes. Los otros 4 (821,03) son de una constitución y sus facturas las dio
+--       Julio el 29/12, en un PDF de Drive: 3 quedan con su documento. El cuarto, 484,25, paga una factura de 407,94: la notaría cobró 76,31 de más, y sigue abierto.
+--       Un asiento del 13/11 pasa a la cuenta de suplidos de su cliente lo que tiene factura (744,72); los 76,31 se quedan en partidas pendientes. No se factura nada.
 --   5 · 14 compras pequeñas (329,16), en el segundo bloque: 12 (314,04) a gasto sin factura, con el sí de Julio, y 2 (15,12) contra la factura que ya estaba apuntada
 --       y sin pagar: el Uber del 04/11 (1441) y el aparcamiento del 24/11 (1781). Apuntarlas como gasto las habría contado dos veces.
--- Cierra 19 y reabre 1 (el del 22/10, 200,00).
+-- Cierra 21 y no reabre ninguno: el del 22/10 (200,00) cambia su documento por el bueno.
 --
 -- NO toca nada de antes del 01/10, ni ningún asiento traído de ERP10, ni las facturas a clientes, ni el IVA.
 --
@@ -47,7 +49,7 @@ declare
   v_pago  constant uuid := '6f57a1cb-056e-49b8-a7dd-ff1a5d09e83d';   -- 3/173
   v_reg   constant uuid := '05ccc06d-5055-4bf2-a356-3131851189cd';   -- el Registro del 02/10
   v_quien constant text := 'Claude (encargo de Julio, 29/12)';
-  v_c public.company; v public.supplier_invoice; v_n int; v_suma numeric; v_mal text; v_r jsonb; v_gasto uuid; v_pase uuid; v_match uuid; v_agencia uuid; v_registro uuid;
+  v_c public.company; v public.supplier_invoice; v_n int; v_suma numeric; v_mal text; v_r jsonb; v_gasto uuid; v_pase uuid; v_suplido uuid; v_match uuid; v_agencia uuid; v_registro uuid;
 begin
   select * into v_c from public.company where id = v_e;
   if v_c.id is null then raise notice 'QBO · Bitrix 29/12: aquí no está la empresa de QBO: nada que hacer.'; return; end if;
@@ -65,10 +67,10 @@ begin
        'Registro Mercantil Central, factura B-26216145 (en la tarea de Bitrix de su cliente)'),
     ('d8b453fe-6886-43bc-b9c7-fa380f683d69', '2026-11-11', -450.00, '40000335', 'falta', 'con_documento', null, null, 'Factura C26/1675 de la agencia'),
     ('05ccc06d-5055-4bf2-a356-3131851189cd', '2026-10-02', -200.00, null, null, 'con_documento', null, null, 'Registro Mercantil, provisión de la factura D/2026/114909 (entrada 161.617)'),
-    ('26b4f1a8-3839-4765-b66f-d6f7d9cadd3d', '2026-10-22', -200.00, '55500000', 'con_documento', 'falta', '55500021', null, 'Registro Mercantil, provisión de la D/2026/122012, de %s: falta su factura'),
-    ('a66e34a9-bec6-4c02-9000-a925b5d2ccbc', '2026-11-13', -60.21, '55500000', 'falta', 'falta', '55500021', null, 'Registro Mercantil, resto de la D/2026/122012, de %s: falta su factura'),
-    ('17540af6-45da-48fa-9a70-5ff025c9a269', '2026-10-22', -484.25, '55500000', 'falta', 'falta', '55500021', null, 'Notaría: casi seguro de %s; falta su factura'),
-    ('f0b1388e-cb8a-479e-bf8c-345eba7e790f', '2026-10-22', -76.57, '55500000', 'falta', 'falta', '55500021', null, 'Notaría: casi seguro de %s (acta de titular real); falta su factura'),
+    ('26b4f1a8-3839-4765-b66f-d6f7d9cadd3d', '2026-10-22', -200.00, '55500000', 'con_documento', 'con_documento', '55500021', null, 'Registro Mercantil, provisión de la factura D/2026/122012, de %s (en Drive)'),
+    ('a66e34a9-bec6-4c02-9000-a925b5d2ccbc', '2026-11-13', -60.21, '55500000', 'falta', 'con_documento', '55500021', null, 'Registro Mercantil, resto de la factura D/2026/122012 y su BORME/2026/113123, de %s (en Drive)'),
+    ('17540af6-45da-48fa-9a70-5ff025c9a269', '2026-10-22', -484.25, '55500000', 'falta', 'falta', '55500021', null, 'Notaría, factura A-0002117 (407,94 €) de %s, en Drive: cobró 76,31 € de más; falta que los devuelva o diga de qué son'),
+    ('f0b1388e-cb8a-479e-bf8c-345eba7e790f', '2026-10-22', -76.57, '55500000', 'falta', 'con_documento', '55500021', null, 'Notaría, factura A-0002118 de %s (en Drive)'),
     ('6f9f5065-0122-4b82-94a0-6916b0eb085e', '2026-11-20', -14.51, '55500000', 'falta', 'falta', '43001274', null, 'Registro Mercantil, cuentas anuales de %s, gasto de QBO: falta su factura'),
     ('7e84ca01-1415-400e-9888-2c556e8dcad7', '2026-11-20', -137.62, '55500000', 'falta', 'falta', '43001274', null, 'Registro Mercantil, cuentas anuales de %s, gasto de QBO: falta su factura'),
     ('e62572c6-4579-4d31-ad80-a2c098974efa', '2026-12-23', -29.04, '55500000', 'falta', 'falta', '43000894', null, 'FNMT, certificado de %s: está el justificante del pago; falta su factura'),
@@ -134,9 +136,9 @@ begin
   create temp table _pb_saldo on commit drop as
   select z.code, z.cambia, a.id, (select coalesce(sum(l.debit - l.credit), 0) from public.journal_line l join public.journal_entry j on j.id = l.entry_id
                                    where l.company_account_id = a.id and j.status in ('validado', 'anulado')) antes
-    from (values ('62800005', 450.00), ('40000335', -450.00), ('55500000', 200.00), ('40000003', -200.00), ('57200000', 0.00), ('57200001', 0.00)) z(code, cambia)
+    from (values ('62800005', 450.00), ('40000335', -450.00), ('55500000', -544.72), ('55500021', 744.72), ('40000003', -200.00), ('57200000', 0.00), ('57200001', 0.00)) z(code, cambia)
     join public.company_account a on a.company_id = v_e and a.code = z.code;
-  if (select count(*) from _pb_saldo) <> 6 or (select sum(cambia) from _pb_saldo) <> 0 then raise exception 'QBO · Bitrix 29/12: falta alguna cuenta o no suma.'; end if;
+  if (select count(*) from _pb_saldo) <> 7 or (select sum(cambia) from _pb_saldo) <> 0 then raise exception 'QBO · Bitrix 29/12: falta alguna cuenta o no suma.'; end if;
 
   insert into public.conta_respaldo_pckqu4_bitrix (id, antes, revision, factura, entry_id)
   select b.id, to_jsonb(b), (select to_jsonb(x) from public.conta_justificante_revision x where x.movement_id = b.id), case when b.id = v_viaje then to_jsonb(v) end,
@@ -176,6 +178,18 @@ begin
   perform public._journal_entry_validar(v_pase, v_quien);
   update public.conta_respaldo_pckqu4_bitrix set entry_id = v_pase where id = v_reg;
 
+  -- LOS 4 PAGOS DE LA CONSTITUCIÓN, a la cuenta de su cliente: lo que tiene factura (407,94 + 76,57 + 201,10 + 59,11 = 744,72).
+  v_r := public._journal_entry_proponer(v_e,
+    jsonb_build_object('series', 3, 'fecha', date '2026-11-13', 'concepto', 'Suplidos de una constitución: a la cuenta de su cliente', 'source_type', 'manual', 'confianza', 'seguro',
+                       'porque', 'Notaría y Registro pagados el 22/10 y el 13/11, con sus facturas a nombre del cliente. Los 76,31 que la notaría cobró de más se quedan en partidas pendientes.', 'razones', '[]'::jsonb, 'documento', 'D/2026/122012'),
+    jsonb_build_array(jsonb_build_object('cuenta', '55500021', 'debe', 407.94, 'haber', 0, 'comun', true, 'documento', 'A-0002117', 'concepto', 'Notaría, factura A-0002117'),
+                      jsonb_build_object('cuenta', '55500021', 'debe', 76.57, 'haber', 0, 'comun', true, 'documento', 'A-0002118', 'concepto', 'Notaría, factura A-0002118'),
+                      jsonb_build_object('cuenta', '55500021', 'debe', 260.21, 'haber', 0, 'comun', true, 'documento', 'D/2026/122012', 'concepto', 'Registro Mercantil, D/2026/122012 y BORME/2026/113123'),
+                      jsonb_build_object('cuenta', '55500000', 'debe', 0, 'haber', 744.72, 'comun', true, 'concepto', 'Notaría y Registro del 22/10 y del 13/11: ya tienen cliente')),
+    '{}'::jsonb, v_quien, null);
+  v_suplido := (v_r ->> 'id')::uuid;
+  perform public._journal_entry_validar(v_suplido, v_quien);
+
   -- 3 · QUÉ DOCUMENTO TIENE CADA UNO, O CUÁL LE FALTA ------------------------------------------------------------------------
   insert into public.conta_justificante_revision (movement_id, account_id, company_id, estado, documento, asiento, quien, el)
   select k.id, v_c.account_id, v_e, k.ahora, case when k.cliente is null then k.documento else format(k.documento, k.nombre) end, m.journal_entry_id, v_quien, now()
@@ -185,7 +199,7 @@ begin
   -- Lo que ha salido. -----------------------------------------------------------------------------------------------------
   select count(*) filter (where x.estado = 'con_documento'), count(*) filter (where x.estado = 'falta') into v_n, v_suma
     from _pb k join public.bank_movement b on b.id = k.id and b.status = 'casado' join public.conta_justificante_revision x on x.movement_id = k.id and x.estado = k.ahora and x.quien = v_quien;
-  if v_n <> 5 or v_suma <> 8 then raise exception 'QBO · Bitrix 29/12: cerrados % de 5 y con algo por traer % de 8.', v_n, v_suma; end if;
+  if v_n <> 8 or v_suma <> 5 then raise exception 'QBO · Bitrix 29/12: con su documento % de 8 y con algo por traer % de 5.', v_n, v_suma; end if;
   if not exists (select 1 from public.supplier_invoice i where i.id = v_f and i.status = 'pagada' and i.journal_entry_id = v_gasto and i.payment_entry_id = v_pago and public._bank_recibida_pagado(i.id) = 450) then
     raise exception 'QBO · Bitrix 29/12: la C26/1675 no queda contabilizada y pagada.';
   end if;
@@ -194,9 +208,9 @@ begin
                   where l.company_account_id = s.id and j.status in ('validado', 'anulado')) hay from _pb_saldo s) z where z.hay - z.antes <> z.cambia;
   if v_mal is not null then raise exception 'QBO · Bitrix 29/12: hay cuentas que cambian otra cosa: %.', v_mal; end if;
   select count(*) into v_n from jsonb_array_elements(public.conta_erp10_por_salir(v_e, date '2026-11-01') -> 'partidas') p
-   where (p ->> 'entry_id')::uuid in (v_gasto, v_pase) and (p ->> 'sale')::boolean and p ->> 'clase' = 'asiento';
-  if v_n <> 2 then raise exception 'QBO · Bitrix 29/12: a ERP10 saldrían % de los 2 asientos.', v_n; end if;
-  raise notice 'QBO · Bitrix 29/12: 5 cerrados, 1 reabierto (200,00 del 22/10) y 7 que ya dicen de quién son.';
+   where (p ->> 'entry_id')::uuid in (v_gasto, v_pase, v_suplido) and (p ->> 'sale')::boolean and p ->> 'clase' = 'asiento';
+  if v_n <> 3 then raise exception 'QBO · Bitrix 29/12: a ERP10 saldrían % de los 3 asientos.', v_n; end if;
+  raise notice 'QBO · Bitrix 29/12: 8 con su documento y 5 que ya dicen de quién son y qué les falta.';
 end $$;
 
 -- ==========================================================================================================================

@@ -2,15 +2,15 @@
 --
 -- QBO · documentos de Bitrix y Drive (20261229T2000) · LO QUE CUENTA LA TANDA, antes, con la tanda (en el ensayo) y después.
 -- SOLO LEE. Solo números (T11). Dice lo que FALTA por hacer: después, 0 (y en staging, que no los tiene, 0 antes y después).
---   1. Movimientos que se cierran con su documento y aún no lo tienen: de 5 a 0.
+--   1. Movimientos que se cierran con su documento y aún no lo tienen: de 7 a 0 (el octavo cambia el suyo por el bueno).
 --   2. La factura C26/1675 sin pagar: de 1 a 0.
 --   3. Compras pequeñas sin cerrar: de 14 a 0.
 --   4. Lo traído de ERP10 hasta el 31/10/2026: no se mueve.
 select clave, valor from (
-  -- quieta: 5 movimientos fijos, que solo cambian con esta tanda o si una persona los toca en Bancos
-  select 1 o, 'movimientos sin su documento, de 5' clave, (select count(*) from public.bank_movement b where b.id = any(array[
+  -- quieta: 8 movimientos fijos, que solo cambian con esta tanda o si una persona los toca en Bancos
+  select 1 o, 'movimientos sin su documento, de 8' clave, (select count(*) from public.bank_movement b where b.id = any(array[
     'c4123fc1-dea6-40c3-9db2-38bd4463e31d', '2ed3cb9f-511c-4183-acc3-8c800dfd6126', 'dea90d61-9908-41ff-9d2b-d3c6ce90bb18', 'd8b453fe-6886-43bc-b9c7-fa380f683d69',
-    '05ccc06d-5055-4bf2-a356-3131851189cd']::uuid[])
+    '05ccc06d-5055-4bf2-a356-3131851189cd', '26b4f1a8-3839-4765-b66f-d6f7d9cadd3d', 'a66e34a9-bec6-4c02-9000-a925b5d2ccbc', 'f0b1388e-cb8a-479e-bf8c-345eba7e790f']::uuid[])
     and not exists (select 1 from public.conta_justificante_revision x where x.movement_id = b.id and x.estado = 'con_documento'))::text valor
   union all
   -- quieta: una factura fija, que solo cambia con esta tanda o si una persona la toca
