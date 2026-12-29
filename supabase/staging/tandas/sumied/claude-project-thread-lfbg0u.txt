@@ -1,4 +1,3 @@
-# El PDF que falta de «Facturar el mes» (1500) y tres del despacho, una a una (1510), y los ingresos facturados siguen pagando sus cuotas (1520). Con su prueba, en ROLLBACK.
+# Quién se deduce el IVA, por lo que hace este año (1830), con su prueba, en ROLLBACK. Y la del PDF (1500), que se quedó en rojo en staging: le faltaba la función que cambia.
 supabase/staging/sql/20261229_lfbg0u_pdf_de_lo_emitido_del_mes_prueba.sql
-supabase/staging/sql/20261229_lfbg0u_tres_del_despacho_prueba.sql
-supabase/staging/sql/20261229_lfbg0u_el_ingreso_facturado_prueba.sql
+supabase/staging/sql/20261229_lfbg0u_iva_al_gasto_de_este_anio_prueba.sql
