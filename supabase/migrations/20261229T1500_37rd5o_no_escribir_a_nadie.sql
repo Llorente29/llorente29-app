@@ -10,7 +10,8 @@
 --     _shared/puerta.ts (contactoPuedeRecibir);
 --   · poner y quitar a alguien lo hace un administrador del CRM con conta_no_escribir_poner / _quitar. No borra nada de la persona.
 -- No cambia ninguna fila existente. Añade columnas con valor por defecto, funciones nuevas y un disparador en los mensajes que salen.
--- cambia: public.conta_crm_no_escribir, public.conta_crm_canal_mensaje · prueba: supabase/staging/sql/20261229_noe1_no_escribir_prueba.sql
+-- cambia: public.conta_crm_no_escribir · prueba: supabase/staging/sql/20261229_noe1_no_escribir_prueba.sql
+-- cambia: public.conta_crm_canal_mensaje · prueba: supabase/staging/sql/20261229_noe1_no_escribir_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261229T1500_37rd5o_no_escribir_a_nadie.down.sql
 
 alter table public.conta_crm_no_escribir add column if not exists motivo text;
