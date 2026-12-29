@@ -81,6 +81,9 @@ begin
   select pr.party_id into v_party from public.party_role pr where pr.account_id = v.account_id and pr.role = 'supplier' and pr.supplier_id = v_s limit 1;
   if v_party is null then raise exception 'QBO · Legálitas: a su ficha le falta el tercero.' using errcode = 'LG009'; end if;
 
+  -- El recibo está a nombre de QBO, con su NIF; la lectura cogió el nombre y no el NIF, y sin contestar esto no se valida.
+  perform public.conta_recibida_de_quien(v_f, 'es_de_esta', v_quien);
+
   -- 2 · LA FACTURA -------------------------------------------------------------------------------------------------------
   update public.supplier_invoice set status = 'aprobada', approved_at = now(), approved_by = null, approved_by_name = v_quien, updated_at = now() where id = v_f;
   v_r := public._journal_entry_proponer(v_e,
