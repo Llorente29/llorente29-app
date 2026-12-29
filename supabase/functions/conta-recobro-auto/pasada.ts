@@ -12,13 +12,14 @@ export function horaDeMadrid(d: Date): number {
 export const esLaHora = (d: Date) => horaDeMadrid(d) === 9
 
 /** Una fila de _conta_recobro_auto_pendientes. */
-export interface Pendiente { recibo_id: string; company_id: string; account_id: string; cliente: string; n: number; motivo: string | null }
+export interface Pendiente { recibo_id: string; company_id: string; account_id: string; cliente: string; n: number; motivo: string | null; /** SUS5 · Sin él, un aviso. */ tipo?: 'aviso' | 'suspension' }
 
-export interface LineaPasada { recibo: string; cliente: string; n: number; enviado: boolean; texto: string }
+export interface LineaPasada { recibo: string; cliente: string; tipo: 'aviso' | 'suspension'; n: number; enviado: boolean; texto: string }
 export interface PasadaEmpresa { empresa: string; enviados: number; sinEnviar: number; detalle: LineaPasada[] }
 
-/** «Aún no toca» no es un aviso sin enviar: no toca hoy, y no se apunta. */
-const noTocaHoy = (m: string | null) => !!m && m.startsWith('Aún no toca')
+/** Lo que no es un aviso sin enviar, y no se apunta: no toca hoy, o no hay nada que hacer (SUS5: ya pagado, ya suspendido, ya va por otro recibo). */
+const NADA_QUE_HACER = ['Aún no toca', 'Ya no debe nada', 'Lo de este recibo ya está pagado', 'Ya tiene el servicio suspendido', 'El cliente ya tiene el servicio suspendido', 'Ya se le está reclamando por otro recibo']
+const noTocaHoy = (m: string | null) => !!m && NADA_QUE_HACER.some((x) => m.startsWith(x))
 
 /**
  * Recorre la lista: manda (uno a uno, en orden) los que no tienen motivo para no salir y apunta los que sí lo tienen,
@@ -31,7 +32,7 @@ export async function recorrer(lista: readonly Pendiente[], enviar: (p: Pendient
     const e = por.get(p.company_id) ?? { empresa: p.company_id, enviados: 0, sinEnviar: 0, detalle: [] }
     por.set(p.company_id, e)
     const r = p.motivo ? { enviado: false, texto: `No ha salido: ${p.motivo}` } : await enviar(p)
-    e.detalle.push({ recibo: p.recibo_id, cliente: p.cliente, n: p.n, enviado: r.enviado, texto: r.texto })
+    e.detalle.push({ recibo: p.recibo_id, cliente: p.cliente, tipo: p.tipo ?? 'aviso', n: p.n, enviado: r.enviado, texto: r.texto })
     if (r.enviado) e.enviados++
     else e.sinEnviar++
   }
