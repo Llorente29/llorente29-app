@@ -19,7 +19,7 @@ import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
-import { avisosNormales, calendario, proximoDiaDelMes, recargoDevuelto, repartoDe, seReparten, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { avisosNormales, calendario, proximoDiaDelMes, recargoDevuelto, repartoDe, seReparten, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso, avisoQueToca, ultimoAviso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
 
@@ -439,7 +439,7 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
   if (sinAviso) return { fase: 'decide', dondeVa: loDecide(r.despacho), quePasa: NO_SE_AVISA_SOLO[sinAviso], futuros: [] }
   if (!principal) return { fase: 'sin_avisos', dondeVa: 'Sin avisos', quePasa: null, futuros: [] }
   const enviados = principal.reciboId ? r.avisos.get(principal.reciboId) ?? [] : []
-  const c = calendario({ devueltoEl: principal.desde, hoy: r.hoy, ajustes: r.ajustes, parada: (parada as Parada) ?? null, avisosEnviados: enviados.map((a) => a.el) })
+  const c = calendario({ devueltoEl: principal.desde, hoy: r.hoy, ajustes: r.ajustes, parada: (parada as Parada) ?? null, avisosEnviados: enviados.map((a) => a.el), hechos: ultimoAviso(enviados) })
   const total = r.ajustes.avisos
   const futuros: PasoSeguimiento[] = []
   // Lo que falta del calendario, en el orden en que tocaría.
@@ -448,9 +448,11 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
     if (c.siguiente.paso.tipo === 'aviso') {
       // CAL3 · Con día de suspensión, el último de los avisos es la suspensión (se añade debajo).
       const normales = avisosNormales(r.ajustes)
-      for (let n = c.siguiente.paso.n; n <= normales; n++) {
+      const reparte = seReparten(r.ajustes)
+      const diaS = r.ajustes.suspensionDia as number
+      for (let n = c.siguiente.paso.n; n <= normales; n = reparte && n < normales ? avisoQueToca(el, n, normales, diaS) : n + 1) {
         futuros.push({ el, tipo: 'fut', que: n === normales ? `Aviso ${n}, el último` : `Aviso ${n}`, detalle: r.reclamarSolo ? (r.ajustes.solos?.avisos ? 'Sale solo si sigue sin pagar' : 'Sale si sigue sin pagar y lo confirmáis') : '«Reclamar solo» está apagado: no sale' })
-        el = seReparten(r.ajustes) ? repartoDe(el, normales - n + 1, r.ajustes.suspensionDia as number).siguiente : sumarDias(el, r.ajustes.cadaDias)
+        el = reparte ? repartoDe(el, n, normales, diaS) : sumarDias(el, r.ajustes.cadaDias)
       }
     }
     const dia = r.ajustes.suspensionDia
@@ -459,7 +461,7 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
       ? { el, tipo: 'fut', que: 'Suspensión del servicio', detalle: r.reclamarSolo ? (r.ajustes.solos?.suspension ? 'Sale sola si sigue sin pagar' : 'Se prepara si sigue sin pagar y sale cuando lo confirméis') : '«Reclamar solo» está apagado: no sale' }
       : { el, tipo: 'fut', que: loDecide(r.despacho), detalle: 'Ya no salen más avisos' })
   }
-  const hechos = enviados.length
+  const hechos = ultimoAviso(enviados)
   if (c.siguiente?.paso.tipo === 'decide_qbo' && c.tocaHoy) return { fase: 'decide', dondeVa: loDecide(r.despacho), quePasa: `Enviados los ${total} avisos: lo decide ${r.despacho}`, futuros: [] }
   const dondeVa = hechos > 0 ? `Aviso ${Math.min(hechos, total)} de ${total}` : 'Sin avisos'
   let quePasa: string | null = null

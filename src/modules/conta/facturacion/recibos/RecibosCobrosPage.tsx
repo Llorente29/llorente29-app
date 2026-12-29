@@ -300,8 +300,8 @@ export default function RecibosCobrosPage() {
   const enviar = () => { if (recl && recl.canales.size) void mandar(false) }
   const aviso = recl && datos ? cualAviso({
     devueltoEl: recl.f.devueltoEl ?? datos.impagados.hoy, hoy: datos.impagados.hoy,
-    ajustes: { cadaDias: datos.impagados.ajustes.cada_dias ?? 3, avisos: datos.impagados.ajustes.avisos ?? 3, suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, repartir: datos.impagados.ajustes.repartir, recargoCent: datos.impagados.ajustes.recargo_cent ?? undefined }, parada: recl.f.parada,
-    enviados: datos.impagados.avisos.filter((a) => a.recibo_id === recl.f.reciboRecobro).sort((a, b) => a.n - b.n).map((a) => a.el),
+    ajustes: { cadaDias: datos.impagados.ajustes.cada_dias ?? 3, avisos: datos.impagados.ajustes.avisos ?? 3, suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, repartir: datos.impagados.ajustes.repartir, solos: datos.impagados.ajustes.solos, recargoCent: datos.impagados.ajustes.recargo_cent ?? undefined }, parada: recl.f.parada,
+    enviados: datos.impagados.avisos.filter((a) => a.recibo_id === recl.f.reciboRecobro).sort((a, b) => a.n - b.n),
     despacho: datos.despacho,
   }) : null
   const msj = recl && datos ? mensajeReclamar(recl.f, datos.impagados.empresa, datos.impagados.iban, vias) : null
@@ -315,7 +315,7 @@ export default function RecibosCobrosPage() {
   // FP2e · El correo que sale de verdad (el texto de la empresa o el de serie), para la vista previa.
   const correoVista = recl && datos && aviso ? vistaDelAviso(recl.f, {
     empresa: datos.impagados.empresa, iban: datos.impagados.iban, textos: datos.textos, tipo: 'aviso', n: Math.min(aviso.n, aviso.de), de: aviso.de,
-    suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, repartir: datos.impagados.ajustes.repartir, vias: viasDeFormas(formas), plantilla: datos.plantilla, colorEmpresa: datos.colorEmpresa,
+    suspensionDia: datos.impagados.ajustes.suspension_dia ?? null, repartir: datos.impagados.ajustes.repartir, solos: datos.impagados.ajustes.solos, vias: viasDeFormas(formas), plantilla: datos.plantilla, colorEmpresa: datos.colorEmpresa,
     desglose: desgloseVista, situacion: !!recl.situacion && yaAvisado,
   }) : null
   const textoDesglose = desgloseVista && desgloseVista.lineas.length ? desgloseEnTexto(desgloseVista) : null

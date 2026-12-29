@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/sus5-suspension-sola.sql
 --
 -- SUS5 · El recobro entero, solo (20261229T1430) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 1430 añade columnas nulas y funciones y cambia cuatro funciones: no escribe ninguna fila, no enciende nada y no manda nada.
+-- La 1430 añade columnas nulas y funciones y cambia siete funciones: no escribe ninguna fila, no enciende nada y no manda nada.
 -- Por cuenta (regla 9; también las que tienen cero).
 -- quieta: el recobro automático solo lo enciende un administrador.
 select 'cuenta ' || c.id || ' · empresas con el recobro solo encendido' as clave, count(a.company_id) filter (where a.avisos_solos)::text as valor

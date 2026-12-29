@@ -14,7 +14,7 @@
 //   · Por dónde: el correo o el móvil (WhatsApp) de su ficha. Sin ellos, esa vía no se puede elegir.
 //   · Cuenta como el aviso siguiente del calendario del R24r (calendario, recobro.ts).
 
-import { avisosNormales, calendario, puedeSalir, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { avisosNormales, calendario, puedeSalir, type AjustesRecobro, type Parada, avisoQueToca, seReparten, ultimoAviso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 import { cuandoEs, ddmm, euros, nombreDelMes, type FilaRecibo } from './modelo'
 import { DESPACHO_SIN_NOMBRE, loDecide } from '@/modules/conta/lib/nombreDespacho'
 import { componerAviso, ENLACE_EN_PRUEBA, type CorreoAviso, type Vias } from '../../../../../supabase/functions/_shared/cobros/avisoCorreo.ts'
@@ -61,16 +61,18 @@ export function chipReclamar(f: Pick<FilaRecibo, 'debeCent' | 'recargoCent' | 'm
 }
 
 /** Qué aviso es, de cuántos, y qué pasa después si no paga (la nota de debajo de «Por dónde»). */
-export function cualAviso(e: { devueltoEl: string; hoy: string; ajustes: AjustesRecobro; parada: Parada; enviados: readonly string[]; despacho?: string }): { n: number; de: number; nota: string } {
+export function cualAviso(e: { devueltoEl: string; hoy: string; ajustes: AjustesRecobro; parada: Parada; enviados: readonly { n: number; el: string }[]; despacho?: string }): { n: number; de: number; nota: string } {
   const decide = loDecide(e.despacho ?? DESPACHO_SIN_NOMBRE)
   const de = e.ajustes.avisos
-  const hechos = e.enviados.length
-  if (hechos >= avisosNormales(e.ajustes)) return { n: hechos + 1, de, nota: `Ya salieron los ${avisosNormales(e.ajustes)} avisos: este va aparte y no cambia el calendario. ${decide}.` }
-  const n = hechos + 1
-  const c = calendario({ devueltoEl: e.devueltoEl, hoy: e.hoy, ajustes: e.ajustes, parada: e.parada, avisosEnviados: [...e.enviados, e.hoy] })
+  const hechos = ultimoAviso(e.enviados)
+  const normales = avisosNormales(e.ajustes)
+  if (hechos >= normales) return { n: hechos + 1, de, nota: `Ya salieron los ${seReparten(e.ajustes) ? '' : `${normales} `}avisos: este va aparte y no cambia el calendario. ${decide}.` }
+  // SUS5 · Repartidos hasta la suspensión, si ya no caben más sale el último (el mismo número que pone la base).
+  const n = seReparten(e.ajustes) ? avisoQueToca(e.hoy, hechos, normales, e.ajustes.suspensionDia as number) : hechos + 1
+  const c = calendario({ devueltoEl: e.devueltoEl, hoy: e.hoy, ajustes: e.ajustes, parada: e.parada, avisosEnviados: [...e.enviados.map((a) => a.el), e.hoy], hechos: n })
   const luego = !c.siguiente ? ''
     : c.siguiente.paso.tipo === 'decide_qbo' ? ` Después, si no paga, pasa a «${decide}».`
-    : c.siguiente.paso.tipo === 'suspension' ? ` Si sigue sin pagar, ${cuandoEs(e.hoy, c.siguiente.el).toLowerCase()} toca la suspensión del servicio (sale cuando la confirméis).`
+    : c.siguiente.paso.tipo === 'suspension' ? ` Si sigue sin pagar, ${cuandoEs(e.hoy, c.siguiente.el).toLowerCase()} toca la suspensión del servicio (${e.ajustes.solos?.suspension ? 'sale sola' : 'sale cuando la confirméis'}).`
     : ` Si sigue sin pagar, ${cuandoEs(e.hoy, c.siguiente.el).toLowerCase()} toca el aviso ${c.siguiente.paso.n}.`
   return { n, de, nota: `Cuenta como el aviso ${n} de ${de}.${luego}` }
 }

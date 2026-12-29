@@ -254,7 +254,7 @@ set local role authenticated;
 do $$ declare v_e uuid := (select v::uuid from _g where clave = 'e'); j jsonb; begin
   begin perform public.conta_recobro_solo(v_e, true); raise exception 'SUS5 · 6b: enciende un encargado.'; exception when sqlstate '42501' then null; end;
   j := public.conta_recobro_repartir(v_e, true);
-  if j->>'texto' <> 'Los 3 avisos se reparten por igual entre la devolución y la suspensión del día 19.' then raise exception 'SUS5 · 6b: repartir dice %', j; end if;
+  if j->>'texto' <> 'Los 3 avisos se reparten por igual entre la devolución y la suspensión del día 19; si no caben, salen menos.' then raise exception 'SUS5 · 6b: repartir dice %', j; end if;
 end $$;
 reset role;
 select set_config('request.jwt.claims', '{"sub":"c01a0000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
@@ -283,27 +283,64 @@ end $$;
 reset role;
 do $$ begin raise notice 'SUS5 · 6b: el botón, con cada sesión. OK'; end $$;
 
--- 7 · El reparto: el primer aviso el día que se ve la devolución, y los demás a partes iguales hasta el 19 (dos días como mínimo).
+-- 7 · El reparto: el primer aviso el día que se ve la devolución y la suspensión el 19 de ese mes. La misma tabla que
+--     tests/unit/modules/conta/sus5/recobroSolo.test.ts: «día:aviso», y S la suspensión.
 do $$
-declare v_e uuid := (select v::uuid from _g where clave = 'e'); f record; x record; v_l date; v text; v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_c uuid; v_t date; m text;
+declare v_e uuid := (select v::uuid from _g where clave = 'e'); f record; v_l date; v_n int; v text; v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_c uuid; v_t date; m text; j jsonb;
 begin
-  for f in select * from (values ('2027-01-07', '07/01 11/01 15/01 19/01'), ('2027-01-08', '08/01 11/01 15/01 19/01'), ('2027-01-12', '12/01 14/01 16/01 19/01'),
-      ('2027-01-13', '13/01 15/01 17/01 19/01'), ('2027-01-14', '14/01 26/01 07/02 19/02'), ('2027-01-19', '19/01 29/01 08/02 19/02'), ('2026-12-14', '14/12 26/12 07/01 19/01')) t(d, quiere) loop
-    v_l := f.d::date; v := to_char(v_l, 'DD/MM');
-    for i in reverse 3..1 loop select * into x from public._conta_recobro_reparto(v_l, i, 19); v_l := x.siguiente; v := v || ' ' || to_char(v_l, 'DD/MM'); end loop;
-    if v <> f.quiere or v_l <> x.suspension then raise exception 'SUS5 · 7: devuelto el %: % (tenía que ser %)', f.d, v, f.quiere; end if;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  for f in select * from (values ('2027-01-05', '05/01:1 09/01:2 14/01:3 19/01:S'), ('2027-01-07', '07/01:1 11/01:2 15/01:3 19/01:S'), ('2027-01-08', '08/01:1 11/01:2 15/01:3 19/01:S'),
+      ('2027-01-11', '11/01:1 13/01:2 16/01:3 19/01:S'), ('2027-01-12', '12/01:1 14/01:2 16/01:3 19/01:S'), ('2027-01-13', '13/01:1 15/01:2 17/01:3 19/01:S'),
+      ('2027-01-14', '14/01:1 16/01:3 19/01:S'), ('2027-01-15', '15/01:1 17/01:3 19/01:S'), ('2027-01-16', '16/01:3 19/01:S'), ('2027-01-17', '17/01:3 19/01:S'), ('2027-01-18', '18/01:3 19/01:S'),
+      ('2027-01-19', '19/01:1 29/01:2 08/02:3 19/02:S'), ('2027-01-25', '25/01:1 02/02:2 10/02:3 19/02:S')) t(d, quiere) loop
+    v_l := f.d::date; v_n := 0; v := '';
+    while v_n < 3 loop
+      v_n := public._conta_recobro_aviso_que_toca(v_l, v_n, 3, 19); v := v || to_char(v_l, 'DD/MM:') || v_n || ' ';
+      v_l := public._conta_recobro_reparto(v_l, v_n, 3, 19);
+    end loop;
+    v := v || to_char(v_l, 'DD/MM') || ':S';
+    if v <> f.quiere then raise exception 'SUS5 · 7: devuelto el %: % (tenía que ser %)', f.d, v, f.quiere; end if;
   end loop;
-  -- De punta a punta, con el motivo de verdad: el aviso 2 toca el día del reparto, ni antes ni cada_dias después.
+  -- De punta a punta, con el motivo de verdad: lo siguiente toca el día del reparto, ni antes ni cada_dias después.
   update public.conta_recibo_control set estado = 'pagado' where company_id = v_e;
-  update public.conta_recobro_ajuste set avisos = 4, cada_dias = 2, suspension_dia = 19, repartir = true, avisos_solos = true, primer_aviso_desde = v_hoy - 60 where company_id = v_e;
+  update public.conta_recobro_ajuste set avisos = 4, cada_dias = 2, suspension_dia = 19, repartir = true, avisos_solos = true, primer_aviso_desde = v_hoy - 60, suspension_sola_desde = v_hoy where company_id = v_e;
   v_c := pg_temp.devuelto(v_e, 60, v_hoy + 8, 1);  -- el aviso 1 salió hoy
-  v_t := (public._conta_recobro_reparto(v_hoy, 3, 19)).siguiente;
+  v_t := public._conta_recobro_reparto(v_hoy, 1, 3, 19);
   m := public._conta_recobro_auto_motivo_de(v_c, v_t - 1, false);
-  if m is distinct from format('Aún no toca: el aviso 2 sale el %s.', to_char(v_t, 'DD/MM')) then raise exception 'SUS5 · 7: la víspera dice % (toca el %)', m, v_t; end if;
+  if v_t - 1 > v_hoy and m is distinct from format('Aún no toca: el aviso %s sale el %s.', public._conta_recobro_aviso_n(v_c, v_t), to_char(v_t, 'DD/MM')) then raise exception 'SUS5 · 7: la víspera dice % (toca el %)', m, v_t; end if;
   m := public._conta_recobro_auto_motivo_de(v_c, v_t, false);
   if m is not null then raise exception 'SUS5 · 7: su día no sale: %', m; end if;
+  -- Sin ningún aviso, sale el que toca hoy (en los tres días de antes de la suspensión, el último) y queda con su número.
+  delete from public.conta_recobro_aviso where recibo_id = v_c;
+  if (select x.n from public._conta_recobro_auto_pendientes() x where x.recibo_id = v_c) is distinct from public._conta_recobro_aviso_que_toca(v_hoy, 0, 3, 19) then raise exception 'SUS5 · 7: la lista no dice el aviso que toca.'; end if;
+  j := public._conta_recobro_auto_empezar(v_c);
+  if (j->>'n')::int <> public._conta_recobro_aviso_que_toca(v_hoy, 0, 3, 19) or (j->>'importe_cent')::int <> 5300 then raise exception 'SUS5 · 7: empezar da %', j; end if;
+  -- Saltado el 2: con el 3 enviado ya están todos, no sale otro aviso y la suspensión va el 19.
+  update public.conta_recobro_aviso set estado = 'enviado', n = 3, creado_at = now() where recibo_id = v_c;
+  if public._conta_recobro_auto_motivo_de(v_c, v_hoy + 40, false) is distinct from 'Ya salieron todos los avisos.' or exists (select 1 from public._conta_recobro_auto_pendientes() x where x.recibo_id = v_c)
+     or public._conta_recobro_suspension_el(v_c) is distinct from public._conta_recobro_dia_suspension(v_hoy, 19) then raise exception 'SUS5 · 7: saltado el 2, %', public._conta_recobro_suspension_el(v_c); end if;
+  m := public._conta_recobro_auto_suspension_motivo(v_c, public._conta_recobro_dia_suspension(v_hoy, 19), false);
+  if m is not null then raise exception 'SUS5 · 7: saltado el 2, la suspensión no sale: %', m; end if;
   raise notice 'SUS5 · 7: el reparto. OK';
 end $$;
+
+-- 7b · A mano, con la sesión de un encargado: el mismo número de aviso; y con todos fuera, no deja otro.
+select set_config('request.jwt.claims', '{"sub":"c01a0000-0000-4000-8000-0000000000a6","role":"authenticated"}', true);
+select set_config('sus5.recibo', (select r.id::text from public.conta_recibo_control r join public.party p on p.id = r.party_id where p.name = 'Cliente Inventado Suspensión 60'), true);
+set local role authenticated;
+do $$ declare v_c uuid := current_setting('sus5.recibo')::uuid; begin
+  begin perform public.conta_recobro_envio_empezar(v_c, 'aviso', false, false, 5300, null, null); raise exception 'SUS5 · 7b: deja otro aviso.';
+  exception when sqlstate '23514' then if sqlerrm not like 'Ya salieron los 3 avisos%' then raise exception 'SUS5 · 7b: dice %', sqlerrm; end if; end;
+end $$;
+reset role;
+delete from public.conta_recobro_aviso where recibo_id = current_setting('sus5.recibo')::uuid;
+set local role authenticated;
+do $$ declare v_c uuid := current_setting('sus5.recibo')::uuid; j jsonb; begin
+  j := public.conta_recobro_envio_empezar(v_c, 'aviso', false, false, 5300, null, null);
+  if (j->>'n')::int not in (1, 3) or (j->>'de')::int <> 4 then raise exception 'SUS5 · 7b: a mano da %', j; end if;
+end $$;
+reset role;
+do $$ begin raise notice 'SUS5 · 7b: a mano. OK'; end $$;
 
 -- 8 · La vuelta atrás y otra vez.
 \i supabase/vuelta-atras/20261229T1430_t8fyjd_suspension_sola.down.sql

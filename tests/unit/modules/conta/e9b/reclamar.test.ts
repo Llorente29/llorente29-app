@@ -46,7 +46,7 @@ describe('E9b · paso 4 · los datos del pago', () => {
 })
 
 describe('E9b · paso 4 · qué aviso es (el calendario del R24r)', () => {
-  const e = (enviados: string[]) => ({ devueltoEl: '2026-12-04', hoy: '2026-12-10', ajustes: AJ, parada: null, enviados })
+  const e = (enviados: string[]) => ({ devueltoEl: '2026-12-04', hoy: '2026-12-10', ajustes: AJ, parada: null, enviados: enviados.map((el, i) => ({ n: i + 1, el })) })
   it('con dos enviados, el 3 de 3, y después lo decide el despacho (la maqueta)', () => {
     expect(cualAviso(e(['2026-12-04', '2026-12-07']))).toEqual({ n: 3, de: 3, nota: 'Cuenta como el aviso 3 de 3. Después, si no paga, pasa a «Lo decide el despacho».' })
   })

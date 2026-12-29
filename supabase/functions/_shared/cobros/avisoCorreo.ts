@@ -172,7 +172,7 @@ function esDeCuota(d: DecoradoAviso['desglose'], mes: string): boolean {
 function fechaDelAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'suspension_dia'>, dias: number, deco: DecoradoAviso): string {
   const hoy = (deco.hoy ?? hoyEnMadrid()).slice(0, 10)
   if (e.tipo !== 'aviso' || !e.suspension_dia || !deco.repartir) return fechaLimite(hoy, dias, e.suspension_dia)
-  return repartoDe(hoy, e.de - e.n, e.suspension_dia).siguiente.split('-').reverse().join('/')
+  return repartoDe(hoy, e.n, e.de - 1, e.suspension_dia).split('-').reverse().join('/')
 }
 
 /** El correo del aviso, como le llega: el texto de la empresa (o el de serie) con los huecos rellenos, con la cara de los

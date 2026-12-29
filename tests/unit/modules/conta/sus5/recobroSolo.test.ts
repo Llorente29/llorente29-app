@@ -4,55 +4,64 @@
 // con el plazo de cada correo igual a la fecha del siguiente, y la suspensión en la pasada de las 9:00. Todo inventado (T11).
 
 import { describe, expect, it } from 'vitest'
-import { calendario, repartoDe, textoAjustes, type AjustesRecobro } from '../../../../../supabase/functions/_shared/cobros/recobro'
+import { calendario, textoAjustes, type AjustesRecobro } from '../../../../../supabase/functions/_shared/cobros/recobro'
 import { componerAviso } from '../../../../../supabase/functions/_shared/cobros/avisoCorreo'
 import { situacionDelRecibo, decoradoDeLaEmpresa, type BdAviso } from '../../../../../supabase/functions/_shared/cobros/situacionRecibo'
+import { cualAviso } from '../../../../../src/modules/conta/facturacion/recibos/reclamar'
 import { recorrer, type Pendiente } from '../../../../../supabase/functions/conta-recobro-auto/pasada'
 
 const ANNY: AjustesRecobro = { avisos: 4, cadaDias: 3, suspensionDia: 19, repartir: true }
 
-/** Las fechas de todo el recobro, mandando cada cosa el día que toca. */
+/** Las fechas de todo el recobro con el número de cada aviso, mandando cada cosa el día que toca. */
 function fechas(devueltoEl: string, ajustes = ANNY): string[] {
   const enviados: string[] = []
-  for (let i = 0; i < 4; i++) {
-    const c = calendario({ devueltoEl, hoy: devueltoEl, ajustes, parada: null, avisosEnviados: enviados })
-    enviados.push(c.siguiente!.el)
-    expect(c.siguiente!.paso.tipo).toBe(i < 3 ? 'aviso' : 'suspension')
+  const out: string[] = []
+  for (let hechos = 0; ;) {
+    const c = calendario({ devueltoEl, hoy: enviados[enviados.length - 1] ?? devueltoEl, ajustes, parada: null, avisosEnviados: enviados, hechos })
+    const { paso, el } = c.siguiente!
+    out.push(`${el.slice(8, 10)}/${el.slice(5, 7)}:${paso.tipo === 'aviso' ? paso.n : 'S'}`)
+    if (paso.tipo !== 'aviso') return out
+    enviados.push(el); hechos = paso.n
   }
-  return enviados.map((f) => `${f.slice(8, 10)}/${f.slice(5, 7)}`)
 }
 
 describe('el reparto hasta la suspensión', () => {
   // Las mismas fechas que comprueba la base en 20261229_t8fyjd_suspension_sola_prueba.sql (bloque 7).
   it.each([
-    ['2027-01-07', '07/01 11/01 15/01 19/01'], ['2027-01-08', '08/01 11/01 15/01 19/01'], ['2027-01-12', '12/01 14/01 16/01 19/01'],
-    ['2027-01-13', '13/01 15/01 17/01 19/01'], ['2027-01-14', '14/01 26/01 07/02 19/02'], ['2027-01-19', '19/01 29/01 08/02 19/02'],
-    ['2026-12-14', '14/12 26/12 07/01 19/01'],
+    ['2027-01-05', '05/01:1 09/01:2 14/01:3 19/01:S'], ['2027-01-07', '07/01:1 11/01:2 15/01:3 19/01:S'], ['2027-01-08', '08/01:1 11/01:2 15/01:3 19/01:S'],
+    ['2027-01-11', '11/01:1 13/01:2 16/01:3 19/01:S'], ['2027-01-12', '12/01:1 14/01:2 16/01:3 19/01:S'], ['2027-01-13', '13/01:1 15/01:2 17/01:3 19/01:S'],
+    ['2027-01-14', '14/01:1 16/01:3 19/01:S'], ['2027-01-15', '15/01:1 17/01:3 19/01:S'], ['2027-01-16', '16/01:3 19/01:S'], ['2027-01-17', '17/01:3 19/01:S'], ['2027-01-18', '18/01:3 19/01:S'],
+    ['2027-01-19', '19/01:1 29/01:2 08/02:3 19/02:S'], ['2027-01-25', '25/01:1 02/02:2 10/02:3 19/02:S'],
   ])('devuelto el %s: %s', (el, quiere) => { expect(fechas(el).join(' ')).toBe(quiere) })
 
-  it('lo devuelto del 4 al 13 se suspende siempre el 19 del mismo mes, con dos días como mínimo entre correos', () => {
-    for (let d = 4; d <= 13; d++) {
-      let ultimo = `2027-01-${String(d).padStart(2, '0')}`
-      for (const quedan of [3, 2, 1]) {
-        const r = repartoDe(ultimo, quedan, 19)
-        expect(r.suspension).toBe('2027-01-19')
-        expect((Date.parse(r.siguiente) - Date.parse(ultimo)) / 86_400_000).toBeGreaterThanOrEqual(2)
-        ultimo = r.siguiente
-      }
-      expect(ultimo).toBe('2027-01-19')
+  it('todos se suspenden el 19 de ese mes («si todos en enero»), y nunca sin el aviso que lo dice', () => {
+    for (let d = 1; d <= 18; d++) {
+      const f = fechas(`2027-01-${String(d).padStart(2, '0')}`)
+      expect(f[f.length - 1]).toBe('19/01:S')
+      expect(f[f.length - 2]).toMatch(/:3$/)
     }
+  })
+  it('a mano, el mismo número: el 16 ya solo cabe el último', () => {
+    const e = { devueltoEl: '2027-01-12', ajustes: ANNY, parada: null }
+    expect(cualAviso({ ...e, hoy: '2027-01-12', enviados: [] })).toMatchObject({ n: 1, de: 4 })
+    expect(cualAviso({ ...e, hoy: '2027-01-16', enviados: [{ n: 1, el: '2027-01-12' }] })).toMatchObject({ n: 3, de: 4, nota: 'Cuenta como el aviso 3 de 4. Si sigue sin pagar, el martes 19/01 toca la suspensión del servicio (sale cuando la confirméis).' })
+    expect(cualAviso({ ...e, hoy: '2027-01-17', enviados: [{ n: 3, el: '2027-01-16' }] }).nota).toMatch(/^Ya salieron los avisos: este va aparte/)
+  })
+  it('saltado el 2, no dice que han salido 3', () => {
+    const c = calendario({ devueltoEl: '2027-01-14', hoy: '2027-01-17', ajustes: ANNY, parada: null, avisosEnviados: ['2027-01-14', '2027-01-16'], hechos: 3 })
+    expect(c.frase).toBe('Enviado el aviso 3 de 4, el 16/01. El 19/01 toca la suspensión del servicio.')
   })
   it('un aviso que sale tarde corre los siguientes, sin mover la suspensión si caben', () => {
     const c = calendario({ devueltoEl: '2027-01-07', hoy: '2027-01-13', ajustes: ANNY, parada: null, avisosEnviados: ['2027-01-07', '2027-01-13'] })
     expect(c.siguiente).toEqual({ paso: { tipo: 'aviso', n: 3 }, el: '2027-01-16' })
   })
   it('sin repartir, o sin día de suspensión, como siempre: cada cadaDias', () => {
-    expect(fechas('2027-01-07', { ...ANNY, repartir: false })).toEqual(['07/01', '10/01', '13/01', '19/01'])
+    expect(fechas('2027-01-07', { ...ANNY, repartir: false })).toEqual(['07/01:1', '10/01:2', '13/01:3', '19/01:S'])
     const c = calendario({ devueltoEl: '2027-01-07', hoy: '2027-01-07', ajustes: { avisos: 3, cadaDias: 3, suspensionDia: null, repartir: true }, parada: null, avisosEnviados: ['2027-01-07'] })
     expect(c.siguiente?.el).toBe('2027-01-10')
   })
   it('se dice en palabras', () => {
-    expect(textoAjustes(ANNY)).toBe('3 avisos repartidos por igual entre la devolución y la suspensión. Si sigue sin pagar, la suspensión del servicio sale el día 19 del mes.')
+    expect(textoAjustes(ANNY)).toBe('3 avisos repartidos por igual entre la devolución y la suspensión; si no caben, salen menos. Si sigue sin pagar, la suspensión del servicio sale el día 19 del mes.')
   })
 })
 
