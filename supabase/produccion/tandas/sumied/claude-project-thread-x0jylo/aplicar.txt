@@ -1,5 +1,6 @@
-# BNE1: «Dar de baja» quita una cuota que aún no ha empezado y que GoCardless ya no cobra. Solo cambia la función conta_gestoria_baja_linea.
-# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No mueve ninguna cuota ni importe.
+# Anny · LSR1: 15 cuotas de gestión laboral de 6 clientes, sin retención como en sus facturas. Nadie paga distinto: solo cambia el reparto.
+# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si no son 15 de 6, hay notas
+# de 2027 numeradas o cambiara algún cobro en algún mes, para sin cambiar nada. Crea solo su respaldo (conta_lsr1_respaldo).
 # Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/bne1-baja-antes-de-empezar.sql
-supabase/migrations/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.sql
+cuenta: scripts/conta/produccion/cuentas/lsr1-laboral-sin-retencion.sql
+supabase/migrations/20261229T1045_x0jylo_lsr1_laboral_sin_retencion.sql

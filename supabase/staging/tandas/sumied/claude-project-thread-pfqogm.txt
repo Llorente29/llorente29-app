@@ -1,3 +1,5 @@
-# CHB1 · los chats de grupo de Bitrix24, con su prueba detrás. En ROLLBACK.
-supabase/migrations/20261228T2045_pfqogm_chb1_chats_de_bitrix.sql
-supabase/staging/sql/20261228_chb1_chats_de_bitrix_prueba.sql
+# CHB4 · la conexión de un usuario unido, con su prueba detrás. En ROLLBACK.
+supabase/migrations/20261229T0930_pfqogm_chb4_la_conexion_de_un_usuario_unido.sql
+supabase/staging/sql/20261229_chb4_conexion_unida_prueba.sql
+# CHB5 · los dos usuarios de Julio, en uno. En staging no está ese despacho: no hace nada.
+supabase/migrations/20261229T0940_pfqogm_chb5_un_solo_usuario_de_julio.sql

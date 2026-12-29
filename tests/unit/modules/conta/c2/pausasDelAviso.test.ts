@@ -1,7 +1,8 @@
 // PAU1 (24/12) · A quién se le explica la pausa (conta-cobro-aviso/pausas.ts) y quién autoriza el envío (autoriza.ts), con una base de
 // mentira que filtra de verdad por lo que se le pide. Datos inventados.
 import { describe, expect, it } from 'vitest'
-import { sePausaAhora, suscripcionesQueSePausan } from '../../../../../supabase/functions/conta-cobro-aviso/pausas'
+import { deudaDelAviso, sePausaAhora, suscripcionesQueSePausan } from '../../../../../supabase/functions/conta-cobro-aviso/pausas'
+import { componerAvisoDeCargo, type DatosAviso } from '../../../../../supabase/functions/_shared/cobro/avisoDeCargo'
 import { puedeAutorizar } from '../../../../../supabase/functions/conta-cobro-aviso/autoriza'
 
 type Fila = Record<string, unknown>
@@ -75,6 +76,30 @@ describe('PAU1 · qué suscripción se pausa ahora', () => {
     expect(sePausaAhora({ ...s, intervalo: 'yearly', proximo: '2027-01-04' }, '2027-01')).toBe(true)
     expect(sePausaAhora({ ...s, cada: 3, proximo: '2027-04-04' }, '2027-01')).toBe(true) // ya creó el de enero
     expect(sePausaAhora({ ...s, cada: 3, proximo: '2027-03-04' }, '2027-01')).toBe(false)
+  })
+})
+
+// PAU2 (29/12) · Julio: «este es un correo de avisar del cambio de gocardless, ¿qué tiene que ver los recobros?»
+describe('PAU2 · el aviso del cambio no habla de recobros', () => {
+  const base: DatosAviso = {
+    empresa: 'Despacho Demo', firma: 'Ana Demo', actividad: null, telefonos: null, correoContacto: null, direccion: null, color: '#17324A', logo: null,
+    lugar: 'Madrid', hoy: '2026-12-29', numero: 'NC-2027-00041', mes: '2027-01', cliente: { nombre: 'Ana Prueba Ruiz', nif: null, atencion: null, primerNombre: null },
+    trato: 'tu', lineas: [{ texto: 'Gestoría mensual', cantidad: 1, precioCent: 5300, importeCent: 5300 }], fiscal: null, totalCent: 5300, cargoEl: '2027-01-04',
+    cuentaFinal: '00', pendientes: [], recargo: null,
+    pago: { domiciliacion: true, transferencia: false, iban: null, titular: 'Despacho Demo', tarjeta: false, bizum: false, enlace: null },
+  }
+  const debe = [{ concepto: 'Cuota por servicios de noviembre 2026', situacion: 'Recibo devuelto el 10/12', importeCent: 5300 }]
+  const recargo = { n: 1, importeCent: 200 }
+  it('a quien debe le llega el mismo correo que a quien no debe', () => {
+    for (const trato of ['tu', 'vosotros'] as const) {
+      const c = componerAvisoDeCargo({ ...base, trato, sePausa: true, ...deudaDelAviso(true, debe, recargo) })
+      expect(c).toEqual(componerAvisoDeCargo({ ...base, trato, sePausa: true, ...deudaDelAviso(true, [], null) }))
+      expect(c.asunto).toBe('Aviso de cargo de enero 2027 · NC-2027-00041 · 53,00 €')
+      for (const parte of [c.asunto, c.texto, c.html]) expect(parte).not.toMatch(/pendiente|recargo|devuel|por esta nota|total de este aviso/i)
+    }
+  })
+  it('los meses siguientes, sin cambio que contar, la deuda sale como siempre', () => {
+    expect(componerAvisoDeCargo({ ...base, ...deudaDelAviso(false, debe, recargo) }).asunto).toContain('(y 55,00 € pendientes)')
   })
 })
 

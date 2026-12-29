@@ -97,7 +97,7 @@ async function hacer(e: Empresa, claves: Awaited<ReturnType<typeof clavesDe>>, q
   const t = await leerTrabajadores(api, { empresa: codigo, nombre: e.nombre, conBajas: true, desde: 0, hoy, queda });
   if (t.sigue !== null) throw new FaltaTiempo(`No ha dado tiempo a leer a sus ${t.pedidos} trabajadores.`);
   const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid;
-  return await actualizarEmpresa(base, { id: e.empresa_id, codigo: e.codigo, nombre: e.nombre }, l, { traer: new Set(e.traer), noTraer: new Set(e.no_traer), borrados: new Set(e.borrados) });
+  return await actualizarEmpresa(base, { id: e.empresa_id, codigo: e.codigo, nombre: e.nombre }, l, { traer: new Set(e.traer), noTraer: new Set(e.no_traer), borrados: new Set(e.borrados) }, hoy);
 }
 
 async function vuelta(): Promise<{ hechas: number; fallos: number }> {
