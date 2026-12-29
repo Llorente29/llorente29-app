@@ -10,6 +10,7 @@ declare v_prev text; r record; e record;
 begin
   if to_regclass('public.conta_respaldo_d5szpu_iva_cuentas') is null or not exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas) then return; end if;
   delete from public.vat_book_entry v using public.conta_respaldo_d5szpu_iva_cuentas b where b.tabla = 'añadido:vat_book_entry' and v.id = b.fila;
+  insert into public.vat_book_entry select (jsonb_populate_record(null::public.vat_book_entry, b.antes)).* from public.conta_respaldo_d5szpu_iva_cuentas b where b.tabla = 'quitado:vat_book_entry';
   update public.journal_line l set tax_rate_id = null, tax_base = null, vat_book = null, vat_deductible = null from public.conta_respaldo_d5szpu_iva_cuentas b where b.tabla = 'journal_line' and l.id = b.fila;
   -- La cadena se vuelve a encadenar entera desde el primero: después han podido entrar asientos nuevos.
   for e in select j.company_id c, min(j.chain_seq) s from public.journal_entry j join public.conta_respaldo_d5szpu_iva_cuentas b on b.tabla = 'journal_entry' and j.id = b.fila group by 1 loop

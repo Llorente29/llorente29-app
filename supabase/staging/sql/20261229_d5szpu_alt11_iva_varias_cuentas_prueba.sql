@@ -6,7 +6,7 @@
 -- Los caminos:
 --   1. Sin sociedades así no hace nada.
 --   2. Con una venta que ERP10 no ha dicho por tipos, para sin tocar nada.
---   3. Con ella: compras y ventas al libro (también un abono, dos cuotas iguales de tipos distintos y los tipos que ya no están vigentes, 2 y 7,5 %), los saldos
+--   3. Con ella: compras y ventas al libro (también un abono, una con su parte exenta ya en el libro, dos cuotas iguales de tipos distintos y los tipos que ya no están vigentes, 2 y 7,5 %), los saldos
 --      iguales y la cadena entera; lo que ya estaba, igual. Pasarla dos veces no cambia nada.
 --   4. La vuelta atrás lo deja todo como estaba.
 --
@@ -70,10 +70,13 @@ begin
     pg_temp.asiento('2', '4', '2026-10-06', jsonb_build_array(pg_temp.ap('60000000', 0, 3000), pg_temp.ap('47200021', 0, 420), pg_temp.ap('47200010', 0, 100), pg_temp.ap('40000001', 3520, 0))),
     -- La misma cuota al 4 y al 10: lo dice la cuenta.
     pg_temp.asiento('2', '5', '2026-10-07', jsonb_build_array(pg_temp.ap('60000000', 175, 0), pg_temp.ap('47200010', 5, 0), pg_temp.ap('47200004', 5, 0), pg_temp.ap('40000001', 0, 185))),
-    pg_temp.asiento('1', '7', '2026-10-31', jsonb_build_array(pg_temp.ap('70000000', 0, 20909), pg_temp.ap('47700021', 0, 3515), pg_temp.ap('47700004', 0, 167), pg_temp.ap('43000001', 24591, 0)))),
+    pg_temp.asiento('1', '7', '2026-10-31', jsonb_build_array(pg_temp.ap('70000000', 0, 20909), pg_temp.ap('47700021', 0, 3515), pg_temp.ap('47700004', 0, 167), pg_temp.ap('43000001', 24591, 0))),
+    -- Una venta que ya tiene en el libro su parte sin I.V.A., pero no sus dos cuotas.
+    pg_temp.asiento('1', '8', '2026-11-02', jsonb_build_array(pg_temp.ap('70000000', 0, 3000), pg_temp.ap('70000000', 0, 500, 'x', '{"tipo":0,"base":500,"libro":"issued","exento":true}'), pg_temp.ap('47700021', 0, 420), pg_temp.ap('47700004', 0, 40), pg_temp.ap('43000001', 3960, 0)))),
     jsonb_build_array(pg_temp.factura('recibidas', '1', '2026-09-15', 'B00000000', '[{"tipo":7.5,"base":2000,"cuota":150},{"tipo":2,"base":1000,"cuota":20}]'::jsonb, 3000, 170, 3170), pg_temp.factura('recibidas', '2', '2026-10-02', 'B00000000', pg_temp.t(21, 1000, 210), 1000, 210, 1210),
       pg_temp.factura('recibidas', '3', '2026-10-05', 'B00000000', pg_temp.t(21, 2000, 420, 10, 1000, 100), 3000, 520, 3520), pg_temp.factura('recibidas', '4', '2026-10-06', 'B00000000', pg_temp.t(21, -2000, -420, 10, -1000, -100), -3000, -520, -3520),
-      pg_temp.factura('recibidas', '5', '2026-10-07', 'B00000000', pg_temp.t(4, 125, 5, 10, 50, 5), 175, 10, 185), pg_temp.factura('expedidas', '7', '2026-10-31', 'A00000000', pg_temp.t(21, 16738, 3515, 4, 4171, 167), 20909, 3682, 24591)));
+      pg_temp.factura('recibidas', '5', '2026-10-07', 'B00000000', pg_temp.t(4, 125, 5, 10, 50, 5), 175, 10, 185), pg_temp.factura('expedidas', '7', '2026-10-31', 'A00000000', pg_temp.t(21, 16738, 3515, 4, 4171, 167), 20909, 3682, 24591),
+      pg_temp.factura('expedidas', '8', '2026-11-02', 'A00000000', pg_temp.t(21, 2000, 420, 4, 1000, 40, 0, 500, 0), 3500, 460, 3960)));
   insert into public.conta_alta_sociedad (account_id, codigo, orden, estado, inicio, ejercicios, company_id, ok_por, ok_por_nombre, ok_texto)
   values (a, '9911', 1, 'dentro', '2026-10-01', array['2026'], c, u, 'Prueba', 'Prueba');
 end $$;
@@ -97,7 +100,9 @@ do $$ begin
 end $$;
 insert into public.conta_erp10_cuadre_diferencia (account_id, company_id, clave, nivel, libro, ejercicio, trimestre, numero, campo, valor_erp10, diferencia, gravedad, vista_desde, vista_ultima, detalle)
 values ('c0e20000-0000-4000-8000-0000000000e0', 'c0e20000-0000-4000-8000-0000000000e5', 'emitida|sociedad|2026|D57|sin_libro', 1, 'emitida', 2026, 4, 7, 'sin_libro', '24591', -24591, 2, now(), now(),
-        'En ERP10: 167,38 € al 21 % (35,15 €) · 41,71 € al 4 % (1,67 €)');
+        'En ERP10: 167,38 € al 21 % (35,15 €) · 41,71 € al 4 % (1,67 €)'),
+       ('c0e20000-0000-4000-8000-0000000000e0', 'c0e20000-0000-4000-8000-0000000000e5', 'emitida|sociedad|2026|D58|sin_libro', 1, 'emitida', 2026, 4, 8, 'sin_libro', '3960', -3960, 2, now(), now(),
+        'En ERP10: 20,00 € al 21 % (4,20 €) · 10,00 € al 4 % (0,40 €) · 5,00 € al 0 % (0,00 €)');
 
 -- 3 · Dos veces. ------------------------------------------------------------------------------------------------------------------
 \i supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql
@@ -105,10 +110,10 @@ update _a11f set despues = pg_temp.foto();
 \i supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql
 do $$ declare v text; begin
   if (select despues = antes or despues <> pg_temp.foto() from _a11f) then raise exception 'PRUEBA alt11 · 3: no cambia nada, o la segunda vez vuelve a cambiar.'; end if;
-  select string_agg(x.t, ' ' order by x.t) into v from (select j.external_series || '/' || j.external_number || ':' || string_agg(b.book || ' ' || trim_scale(b.tax_rate) || '=' || b.tax_base || '/' || b.tax_amount, ',' order by b.tax_rate desc) t
+  select string_agg(x.t, ' ' order by x.t) into v from (select j.external_series || '/' || j.external_number || ':' || string_agg(b.book || ' ' || coalesce(trim_scale(b.tax_rate)::text, 'exenta') || '=' || b.tax_base || '/' || b.tax_amount, ',' order by b.tax_rate desc nulls last) t
     from public.journal_entry j join public.vat_book_entry b on b.entry_id = j.id where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5' group by j.external_series, j.external_number) x;
   raise notice 'PRUEBA alt11 · 3: %', v;
-  if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 2/1:received 7.5=20.00/1.50,received 2=10.00/0.20 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
+  if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 1/8:issued 21=20.00/4.20,issued 4=10.00/0.40,issued exenta=5.00/0.00 2/1:received 7.5=20.00/1.50,received 2=10.00/0.20 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
     raise exception 'PRUEBA alt11 · 3: el libro no queda bien.'; end if;
   if exists (select 1 from public.vat_book_entry where company_id = 'c0e20000-0000-4000-8000-0000000000e5' and book = 'received' and deductible_amount is distinct from tax_amount) then raise exception 'PRUEBA alt11 · 3: una compra no deduce su cuota.'; end if;
   if exists (select 1 from pg_trigger where tgname in ('trg_journal_line_inalterable', 'trg_journal_entry_inalterable') and tgenabled <> 'O') then raise exception 'PRUEBA alt11 · 3: un candado se ha quedado abierto.'; end if;

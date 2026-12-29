@@ -16,7 +16,7 @@
 -- autorizo: 20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql (Julio, 24/12 0:30: «ok a lo de sociedades, adelante on ello»; 19/12 17:58: los hilos aplican solos;
 -- 29/12 8:04, a hacerlo también en 2025: «si hay que corregirlo, la norma es igual sumied a cegid»). Ningún periodo presentado en Sumied: el candado del libro sigue puesto y pararía.
 -- destruye: update en journal_line (tipo, base y libro) y en journal_entry (solo la huella), con su respaldo (conta_respaldo_d5szpu_iva_cuentas). Las líneas del
--- libro solo se añaden. Nada en el camino del pedido.
+-- libro se añaden; las que ya tenga una de esas facturas se rehacen iguales. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T2000_d5szpu_alt11_iva_varias_cuentas.down.sql
 
 create table if not exists public.conta_respaldo_d5szpu_iva_cuentas (
@@ -89,7 +89,7 @@ begin
   select string_agg(codigo || ': ' || n, ', ' order by codigo) into v_mal from (
     select codigo, count(distinct asiento) n from _l11 where tipo_id is null or tramos <> n or (not claro and acaba not in ('21', '10', '04')) or (acaba in ('21', '10', '04') and acaba::integer <> tipo) group by 1) q;
   if v_mal is not null then raise exception 'ALT11: hay facturas que no casan con sus tramos (%). No se toca nada.', v_mal; end if;
-  if exists (select 1 from _a11 where chain_seq is null) or exists (select 1 from (select distinct c from _a11) x where public._conta_cadena_rota(x.c) <> 0) then raise exception 'ALT11: una cadena de huellas no cuadra antes de empezar.'; end if;
+  if exists (select 1 from _a11 where chain_seq is null) or exists (select 1 from (select distinct c from _a11 offset 0) x where public._conta_cadena_rota(x.c) <> 0) then raise exception 'ALT11: una cadena de huellas no cuadra antes de empezar.'; end if;
 
   select md5(string_agg(concat_ws('|', x.company_id, x.company_account_id, x.d), ',' order by x.company_id, x.company_account_id)) into v_antes
     from (select l.company_id, l.company_account_id, sum(l.debit) || ':' || sum(l.credit) || ':' || count(*) d from public.journal_line l where l.company_id in (select c from _a11) group by 1, 2) x;
@@ -102,6 +102,9 @@ begin
 
   update public.journal_line l set tax_rate_id = z.tipo_id, tax_base = z.lado * abs(z.base), vat_book = z.libro, vat_deductible = case when z.libro = 'received' then 'yes' end
     from _l11 z where l.id = z.linea;
+  -- Una venta con su parte sin I.V.A. ya en el libro: esa línea se quita y la vuelve a hacer la función con las demás (la función no toca un asiento que ya tiene alguna).
+  insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila, antes) select 'quitado:vat_book_entry', v.id, to_jsonb(v) from public.vat_book_entry v where v.entry_id in (select asiento from _a11);
+  delete from public.vat_book_entry v where v.entry_id in (select asiento from _a11);
   for r in select distinct asiento from _a11 loop perform public.conta_vat_book_desde_asiento(r.asiento); end loop;
   insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila) select 'añadido:vat_book_entry', v.id from public.vat_book_entry v join _a11 d on d.asiento = v.entry_id;
 
@@ -119,7 +122,10 @@ begin
     from (select l.company_id, l.company_account_id, sum(l.debit) || ':' || sum(l.credit) || ':' || count(*) d from public.journal_line l where l.company_id in (select c from _a11) group by 1, 2) x;
   if v_despues is distinct from v_antes then raise exception 'ALT11: ha cambiado el saldo de alguna cuenta.'; end if;
   select count(*) into v_n from _l11 z left join public.vat_book_entry v on v.line_id = z.linea and v.book = z.libro and v.tax_amount = z.cuota and v.tax_base = z.base and v.tax_rate = z.tipo and v.voided_at is null where v.id is null;
-  if v_n <> 0 or (select count(*) from public.vat_book_entry v join _a11 d on d.asiento = v.entry_id) <> (select count(*) from _l11) then raise exception 'ALT11: el libro no ha quedado como las facturas (% apuntes).', v_n; end if;
+  if v_n <> 0 or (select count(*) from public.vat_book_entry v join _a11 d on d.asiento = v.entry_id)
+      <> (select count(*) from _l11) + (select count(*) from public.conta_respaldo_d5szpu_iva_cuentas b join _a11 d on d.asiento = (b.antes->>'entry_id')::uuid where b.tabla = 'quitado:vat_book_entry')
+     or exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas b left join public.vat_book_entry v on v.line_id = (b.antes->>'line_id')::uuid
+                 where b.tabla = 'quitado:vat_book_entry' and (to_jsonb(v) - 'id' - 'created_at' - 'updated_at') is distinct from (b.antes - 'id' - 'created_at' - 'updated_at')) then raise exception 'ALT11: el libro no ha quedado como las facturas (% apuntes).', v_n; end if;
   for r in select libro, count(distinct asiento) n, count(distinct c) soc, sum(base) base, sum(cuota) cuota from _l11 group by 1 order by 1 loop
     raise notice 'ALT11: % facturas (%) de % sociedades, al libro: % € de base y % € de cuota. Ningún saldo cambia y las cadenas cuadran.', r.n, r.libro, r.soc, r.base, r.cuota;
   end loop;
