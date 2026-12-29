@@ -29,10 +29,14 @@ end $$;
 \set ON_ERROR_STOP off
 savepoint cambiada;
 \i supabase/migrations/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.sql
+\set ha_parado :ERROR
 rollback to savepoint cambiada;
 \set ON_ERROR_STOP on
+\if :ha_parado
+\else
+  do $$ begin raise exception 'Ocho · 1: con una factura cambiada no ha parado'; end $$;
+\endif
 do $$ begin
-  if exists (select 1 from public.conta_erp10_envio where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and intentos < 3) then raise exception 'Ocho · 1: con una factura cambiada ha soltado algo'; end if;
   perform set_config('session_replication_role', 'replica', true);
   update public.customer_invoice set total = 24.20 where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and number_text = '2026/3/157';
   perform set_config('session_replication_role', 'origin', true);
@@ -46,7 +50,11 @@ do $$ begin
     raise exception 'Ocho · 3: ha tocado el que ya entró o uno que no es de los ocho'; end if;
 end $$;
 drop table _ocho;
+create temp table una on commit drop as select id, to_jsonb(v) f from public.conta_erp10_envio v where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4';
 \i supabase/migrations/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.sql
+do $$ begin
+  if exists (select 1 from public.conta_erp10_envio v join una b using (id) where to_jsonb(v) <> b.f) then raise exception 'Ocho · 3b: la segunda pasada cambia algo'; end if;
+end $$;
 \i supabase/vuelta-atras/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.down.sql
 do $$ begin
   if exists (select 1 from public.conta_erp10_envio where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and estado = 'no_pudo' and intentos < 3) then raise exception 'Ocho · 4: la vuelta atrás deja alguno suelto'; end if;
