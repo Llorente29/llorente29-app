@@ -1,4 +1,4 @@
-# ALT9 · Los autónomos en módulos y en directa normal, en el alta en bloque. Rama claude/project-thread-d5szpu. Antes de fusionar.
-#   2345  CAMBIA dos funciones (el alta en bloque y guardar la lectura del semáforo) y una regla de conta_alta_bloque_item. No escribe filas. Nada en el camino del pedido.
+# ALT11 · Al libro del I.V.A., las facturas con cada tipo en su cuenta de las sociedades ya dentro. Rama claude/project-thread-d5szpu. De noche: bloquea escribir asientos unos minutos.
+#   2000  ESCRIBE el tipo, la base y el libro en apuntes de I.V.A., añade sus líneas del libro y vuelve a encadenar las huellas. Ningún importe, fecha ni saldo cambia.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261228T2345_d5szpu_alt9_modulos_en_bloque.sql
+supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql

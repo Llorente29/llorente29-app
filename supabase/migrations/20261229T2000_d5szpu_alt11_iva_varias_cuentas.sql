@@ -13,7 +13,8 @@
 -- Ni un asiento, ni una fecha, ni un importe, ni el saldo de una cuenta cambia: se comprueba al final. PARA, sin tocar nada, si queda alguna que no case.
 -- Fuera de producción (sin sociedades dadas de alta) no hace nada. Se puede pasar dos veces. Ni nombres ni N.I.F. aquí (T11).
 --
--- autorizo: 20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql (Julio, 24/12 0:30: «ok a lo de sociedades, adelante on ello»; 19/12 17:58: los hilos aplican solos).
+-- autorizo: 20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql (Julio, 24/12 0:30: «ok a lo de sociedades, adelante on ello»; 19/12 17:58: los hilos aplican solos;
+-- 29/12 8:04, a hacerlo también en 2025: «si hay que corregirlo, la norma es igual sumied a cegid»). Ningún periodo presentado en Sumied: el candado del libro sigue puesto y pararía.
 -- destruye: update en journal_line (tipo, base y libro) y en journal_entry (solo la huella), con su respaldo (conta_respaldo_d5szpu_iva_cuentas). Las líneas del
 -- libro solo se añaden. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T2000_d5szpu_alt11_iva_varias_cuentas.down.sql
@@ -32,7 +33,7 @@ alter table public.journal_line disable trigger trg_journal_line_inalterable;
 
 do $$
 declare
-  v_desde constant date := date '2026-10-01';
+  v_desde constant date := date '2025-01-01';
   v_n integer; v_mal text; v_antes text; v_despues text; v_prev text; r record; e record;
 begin
   drop table if exists pg_temp._a11, pg_temp._t11, pg_temp._l11;
@@ -70,7 +71,8 @@ begin
     cross join lateral regexp_matches(q.detalle, '(-?\d+,\d\d) € al (\d+(?:\.\d+)?) % \((-?\d+,\d\d) €\)', 'g') m
    where d.libro = 'issued' and replace(m[3], ',', '.')::numeric <> 0;
 
-  -- Cada apunte con su tramo: la misma cuota, uno a uno. Dos cuotas iguales de tipos distintos, por cómo acaba la cuenta (…04, …10, …21); si no lo dice, para.
+  -- Cada apunte con su tramo: la misma cuota, uno a uno. El tipo, el vigente o el que lo fue (el 2 y el 7,5 % de 2024, en facturas llegadas en enero de 2025).
+  -- Dos cuotas iguales de tipos distintos, por cómo acaba la cuenta (…04, …10, …21); si no lo dice, para.
   create temp table _l11 on commit drop as
   with ap as (
     select d.codigo, d.c, d.asiento, d.libro, d.n, l.id linea, right(a.code, 2) acaba, case when d.libro = 'received' then l.debit - l.credit else l.credit - l.debit end cuota,
@@ -81,7 +83,8 @@ begin
     select t.*, row_number() over (partition by asiento, cuota order by tipo, base) k, count(*) over (partition by asiento) n,
            min(tipo) over (partition by asiento, cuota) = max(tipo) over (partition by asiento, cuota) claro from _t11 t
   )
-  select ap.*, tr.tipo, tr.base, tr.n tramos, tr.claro, (select z.id from public.tax_rate z where z.is_system and z.valid_to is null and z.treatment = 'taxed' and z.tax_system = 'iva' and z.territory = 'peninsula_baleares' and z.rate = tr.tipo) tipo_id
+  select ap.*, tr.tipo, tr.base, tr.n tramos, tr.claro, (select z.id from public.tax_rate z where z.is_system and z.treatment = 'taxed' and z.tax_system = 'iva' and z.territory = 'peninsula_baleares' and z.rate = tr.tipo
+           order by z.valid_to desc nulls first limit 1) tipo_id
     from ap left join tr on tr.asiento = ap.asiento and tr.cuota = ap.cuota and tr.k = ap.k;
   select string_agg(codigo || ': ' || n, ', ' order by codigo) into v_mal from (
     select codigo, count(distinct asiento) n from _l11 where tipo_id is null or tramos <> n or (not claro and acaba not in ('21', '10', '04')) or (acaba in ('21', '10', '04') and acaba::integer <> tipo) group by 1) q;

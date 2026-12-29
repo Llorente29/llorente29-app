@@ -6,8 +6,8 @@
 -- Los caminos:
 --   1. Sin sociedades así no hace nada.
 --   2. Con una venta que ERP10 no ha dicho por tipos, para sin tocar nada.
---   3. Con ella: compras y ventas al libro (también un abono, y dos cuotas iguales de tipos distintos), los saldos iguales y la cadena entera; lo de antes de la fecha y
---      lo que ya estaba, igual. Pasarla dos veces no cambia nada.
+--   3. Con ella: compras y ventas al libro (también un abono, dos cuotas iguales de tipos distintos y los tipos que ya no están vigentes, 2 y 7,5 %), los saldos
+--      iguales y la cadena entera; lo que ya estaba, igual. Pasarla dos veces no cambia nada.
 --   4. La vuelta atrás lo deja todo como estaba.
 --
 -- sin usuario: es una corrección de datos; no cambia ninguna función ni permiso.
@@ -61,8 +61,8 @@ do $$
 declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; u constant uuid := 'c0e20000-0000-4000-8000-0000000000e1'; c constant uuid := 'c0e20000-0000-4000-8000-0000000000e5';
 begin
   perform pg_temp.sociedad(c, 'B00000000', jsonb_build_array(
-    -- De antes de la fecha: no se toca.
-    pg_temp.asiento('2', '1', '2026-09-15', jsonb_build_array(pg_temp.ap('60000000', 3000, 0), pg_temp.ap('47200021', 420, 0), pg_temp.ap('47200010', 100, 0), pg_temp.ap('40000001', 0, 3520))),
+    -- De enero a septiembre, también.
+    pg_temp.asiento('2', '1', '2026-09-15', jsonb_build_array(pg_temp.ap('60000000', 3000, 0), pg_temp.ap('47200075', 150, 0), pg_temp.ap('47200002', 20, 0), pg_temp.ap('40000001', 0, 3170))),
     -- Una compra de un solo tipo, que ya está en el libro.
     pg_temp.asiento('2', '2', '2026-10-02', jsonb_build_array(pg_temp.ap('60000000', 1000, 0), pg_temp.ap('47200021', 210, 0, 'x', '{"tipo":21,"base":1000,"libro":"received"}'), pg_temp.ap('40000001', 0, 1210))),
     pg_temp.asiento('2', '3', '2026-10-05', jsonb_build_array(pg_temp.ap('60000000', 3000, 0), pg_temp.ap('47200021', 420, 0), pg_temp.ap('47200010', 100, 0), pg_temp.ap('40000001', 0, 3520))),
@@ -71,7 +71,7 @@ begin
     -- La misma cuota al 4 y al 10: lo dice la cuenta.
     pg_temp.asiento('2', '5', '2026-10-07', jsonb_build_array(pg_temp.ap('60000000', 175, 0), pg_temp.ap('47200010', 5, 0), pg_temp.ap('47200004', 5, 0), pg_temp.ap('40000001', 0, 185))),
     pg_temp.asiento('1', '7', '2026-10-31', jsonb_build_array(pg_temp.ap('70000000', 0, 20909), pg_temp.ap('47700021', 0, 3515), pg_temp.ap('47700004', 0, 167), pg_temp.ap('43000001', 24591, 0)))),
-    jsonb_build_array(pg_temp.factura('recibidas', '1', '2026-09-15', 'B00000000', pg_temp.t(21, 2000, 420, 10, 1000, 100), 3000, 520, 3520), pg_temp.factura('recibidas', '2', '2026-10-02', 'B00000000', pg_temp.t(21, 1000, 210), 1000, 210, 1210),
+    jsonb_build_array(pg_temp.factura('recibidas', '1', '2026-09-15', 'B00000000', '[{"tipo":7.5,"base":2000,"cuota":150},{"tipo":2,"base":1000,"cuota":20}]'::jsonb, 3000, 170, 3170), pg_temp.factura('recibidas', '2', '2026-10-02', 'B00000000', pg_temp.t(21, 1000, 210), 1000, 210, 1210),
       pg_temp.factura('recibidas', '3', '2026-10-05', 'B00000000', pg_temp.t(21, 2000, 420, 10, 1000, 100), 3000, 520, 3520), pg_temp.factura('recibidas', '4', '2026-10-06', 'B00000000', pg_temp.t(21, -2000, -420, 10, -1000, -100), -3000, -520, -3520),
       pg_temp.factura('recibidas', '5', '2026-10-07', 'B00000000', pg_temp.t(4, 125, 5, 10, 50, 5), 175, 10, 185), pg_temp.factura('expedidas', '7', '2026-10-31', 'A00000000', pg_temp.t(21, 16738, 3515, 4, 4171, 167), 20909, 3682, 24591)));
   insert into public.conta_alta_sociedad (account_id, codigo, orden, estado, inicio, ejercicios, company_id, ok_por, ok_por_nombre, ok_texto)
@@ -105,14 +105,14 @@ update _a11f set despues = pg_temp.foto();
 \i supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql
 do $$ declare v text; begin
   if (select despues = antes or despues <> pg_temp.foto() from _a11f) then raise exception 'PRUEBA alt11 · 3: no cambia nada, o la segunda vez vuelve a cambiar.'; end if;
-  select string_agg(x.t, ' ' order by x.t) into v from (select j.external_series || '/' || j.external_number || ':' || string_agg(b.book || ' ' || round(b.tax_rate) || '=' || b.tax_base || '/' || b.tax_amount, ',' order by b.tax_rate desc) t
+  select string_agg(x.t, ' ' order by x.t) into v from (select j.external_series || '/' || j.external_number || ':' || string_agg(b.book || ' ' || trim_scale(b.tax_rate) || '=' || b.tax_base || '/' || b.tax_amount, ',' order by b.tax_rate desc) t
     from public.journal_entry j join public.vat_book_entry b on b.entry_id = j.id where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5' group by j.external_series, j.external_number) x;
   raise notice 'PRUEBA alt11 · 3: %', v;
-  if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
+  if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 2/1:received 7.5=20.00/1.50,received 2=10.00/0.20 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
     raise exception 'PRUEBA alt11 · 3: el libro no queda bien.'; end if;
   if exists (select 1 from public.vat_book_entry where company_id = 'c0e20000-0000-4000-8000-0000000000e5' and book = 'received' and deductible_amount is distinct from tax_amount) then raise exception 'PRUEBA alt11 · 3: una compra no deduce su cuota.'; end if;
   if exists (select 1 from pg_trigger where tgname in ('trg_journal_line_inalterable', 'trg_journal_entry_inalterable') and tgenabled <> 'O') then raise exception 'PRUEBA alt11 · 3: un candado se ha quedado abierto.'; end if;
-  raise notice 'PRUEBA alt11 · 3: compras y ventas, en el libro; la de septiembre, sin tocar. OK';
+  raise notice 'PRUEBA alt11 · 3: compras y ventas, en el libro. OK';
 end $$;
 
 -- 4 · La vuelta atrás, con los candados puestos otra vez al final. -----------------------------------------------------------------------
