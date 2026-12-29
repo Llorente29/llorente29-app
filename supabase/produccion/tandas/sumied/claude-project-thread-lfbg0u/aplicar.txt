@@ -1,5 +1,5 @@
-# QBO y Anny · que cada factura llegue a su cliente. Rama claude-project-thread-lfbg0u (sus tandas anteriores están aplicadas y fusionadas: #1930, #1932, #1933, #1935, #1951, #1954 y #1960).
-#   1930  Las dos del despacho del 1522, con su IVA al gasto como en Cegid: DATOS, cuatro filas nuevas. No cambia ninguna factura.
+# QBO y Anny · que cada factura llegue a su cliente. Rama claude-project-thread-lfbg0u (sus tandas anteriores están aplicadas y fusionadas; la última, #1962).
+#   0045  Suelta los ocho envíos a ERP10 de las facturas del 29/12 que se cortaron: DATOS, el estado de ocho filas de la cola. AUTORIZO con su nombre.
 # Nada se envía a clientes. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/facturas-del-despacho-que-faltan.sql
-supabase/migrations/20261229T1930_lfbg0u_dos_del_despacho_iva_al_gasto.sql
+supabase/migrations/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.sql
