@@ -7,3 +7,6 @@ supabase/staging/sql/20261229_lfbg0u_emc11_pago_del_despacho_prueba.sql
 # EMC12 · la pasada de la 0230, corrida sin sesión como el cron (0430).
 supabase/migrations/20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql
 supabase/staging/sql/20261229_lfbg0u_emc12_del_despacho_sin_sesion_prueba.sql
+# EMC13 · subir al Cegid de sus clientes sociedad las facturas del despacho (0800; en staging no hay ninguna y la tabla queda vacía).
+supabase/migrations/20261229T0800_lfbg0u_emc13_del_despacho_a_cegid.sql
+supabase/staging/sql/20261229_lfbg0u_emc13_del_despacho_a_cegid_prueba.sql

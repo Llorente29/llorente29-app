@@ -580,6 +580,14 @@ export class ClienteErp10 {
     return this.todas<Record<string, unknown>>(`/api/facturas?${q({ $filter: `Fecha ge ${a} and Fecha le ${b}`, $orderby: 'Serie,Documento' })}`)
   }
   // ── X10b · Escribir (solo con `escribir`) ─────────────────────────────────────
+  /** EMC13 · De quién es una subcuenta (su ficha del listado filtrado por su código); null si ERP10 no la da. */
+  async fichaSubcuenta(codigo: string): Promise<{ nif: string; nombre: string } | null> {
+    const k = codigo.trim()
+    const l = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(`/api/subcuentas?${q({ $filter: `Codigo eq '${k}'`, $top: 5, $skip: 0 })}`)
+    const filas = l.status === 200 ? (Array.isArray(l.json) ? l.json : l.json?.Datos) : null
+    const f = Array.isArray(filas) ? filas.find((x) => String(x.Codigo ?? '').trim() === k) : null
+    return f ? { nif: String(f.NIF ?? '').trim(), nombre: String(f.Descripcion ?? '').trim() } : null
+  }
   /** ¿Tiene ERP10 la subcuenta? */
   // A20u (04/12) · Una subcuenta, una o dos preguntas. «GET /api/subcuentas/{código}» no existe en ERP10 (405) y leer el
   // listado entero de QBO pasa de los 150 s de la función (A20t). Primero el listado filtrado por ese código (una página):
