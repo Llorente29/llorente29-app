@@ -1,0 +1,2 @@
+# QBO · diciembre: la 0130 no tiene vuelta atrás (se declara en aplicar.txt).
+cuenta: scripts/conta/produccion/cuentas/qbo-diciembre-jtwfd0.sql
