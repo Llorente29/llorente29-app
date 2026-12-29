@@ -1,8 +1,8 @@
 {
- "_que": "Quién se deduce el IVA de sus compras, por lo que hace este año · medido en PRODUCCIÓN en solo lectura el 29/12: cambia una función (misma firma) y deja dos recibidas con su IVA al gasto. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "_que": "Quién se deduce el IVA de sus compras, por lo que hace este año · medido en PRODUCCIÓN en solo lectura el 29/12: cambia una función (misma firma), sin tocar filas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T17:25Z",
  "tanda": {
-  "supabase/migrations/20261229T1830_lfbg0u_iva_al_gasto_de_este_anio.sql": "be59968e236e519282aa88afddf834bb"
+  "supabase/migrations/20261229T1830_lfbg0u_iva_al_gasto_de_este_anio.sql": "41095e4011bc01ff6010bed05d4faa5e"
  },
  "contexto": {
   "tablas": [

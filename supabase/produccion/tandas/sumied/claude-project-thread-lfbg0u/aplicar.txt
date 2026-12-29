@@ -1,5 +1,5 @@
 # QBO y Anny · que cada factura llegue a su cliente. Rama claude-project-thread-lfbg0u (sus tandas anteriores están aplicadas y fusionadas: #1930, #1932, #1933, #1935, #1951 y #1954).
-#   1830  Quién se deduce el IVA, por lo que hace este año: CAMBIA _conta_estimacion_recibida_segura, con su respaldo, y deja con el IVA al gasto dos facturas del 1522 (25,20 €; AUTORIZO).
+#   1830  Quién se deduce el IVA, por lo que hace este año: CAMBIA _conta_estimacion_recibida_segura, con su respaldo. No toca filas.
 # Nada se envía a clientes. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/facturas-del-despacho-que-faltan.sql
 supabase/migrations/20261229T1830_lfbg0u_iva_al_gasto_de_este_anio.sql
