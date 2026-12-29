@@ -10,7 +10,7 @@
 --   3 · La provisión de la factura D/2026/114909 es el cargo del 02/10 (200,00, «entrada de QBO», en la 40000003), no el del 22/10, que es de otra minuta. El del
 --       02/10 se enlaza con su asiento y su factura; el del 22/10 dice lo que le falta; y un asiento del 01/11 devuelve los 200,00 a partidas pendientes.
 --   4 · 8 cargos sin cliente ya dicen de quién son. 4 siguen sin su factura y en partidas pendientes. Los otros 4 (821,03) son de una constitución y sus facturas las dio
---       Julio el 29/12, en un PDF de Drive: 3 quedan con su documento. El cuarto, 484,25, paga una factura de 407,94: la notaría cobró 76,31 de más, y sigue abierto.
+--       Julio el 29/12, en un PDF de Drive: 3 quedan con su documento. El cuarto, 484,25, lleva una factura de 407,94: los otros 76,31 no tienen la suya, y sigue abierto.
 --       Dos asientos pasan a la cuenta de suplidos de su cliente lo que tiene factura (744,72): lo pagado en octubre, al 31/10 (684,51), para que octubre cierre bien,
 --       y lo del 13/11, a su día (60,21). Los 76,31 se quedan en partidas pendientes. No se factura nada.
 --   5 · 14 compras pequeñas (329,16), en el segundo bloque: 12 (314,04) a gasto sin factura, con el sí de Julio, y 2 (15,12) contra la factura que ya estaba apuntada
@@ -70,7 +70,7 @@ begin
     ('05ccc06d-5055-4bf2-a356-3131851189cd', '2026-10-02', -200.00, null, null, 'con_documento', null, null, 'Registro Mercantil, provisión de la factura D/2026/114909 (entrada 161.617)'),
     ('26b4f1a8-3839-4765-b66f-d6f7d9cadd3d', '2026-10-22', -200.00, '55500000', 'con_documento', 'con_documento', '55500021', null, 'Registro Mercantil, provisión de la factura D/2026/122012, de %s (en Drive)'),
     ('a66e34a9-bec6-4c02-9000-a925b5d2ccbc', '2026-11-13', -60.21, '55500000', 'falta', 'con_documento', '55500021', null, 'Registro Mercantil, resto de la factura D/2026/122012 y su BORME/2026/113123, de %s (en Drive)'),
-    ('17540af6-45da-48fa-9a70-5ff025c9a269', '2026-10-22', -484.25, '55500000', 'falta', 'falta', '55500021', null, 'Notaría, factura A-0002117 (407,94 €) de %s, en Drive: cobró 76,31 € de más; falta que los devuelva o diga de qué son'),
+    ('17540af6-45da-48fa-9a70-5ff025c9a269', '2026-10-22', -484.25, '55500000', 'falta', 'falta', '55500021', null, 'Notaría, factura A-0002117 (407,94 €) de %s, en Drive: los otros 76,31 € cobrados no tienen su factura: por aclarar'),
     ('f0b1388e-cb8a-479e-bf8c-345eba7e790f', '2026-10-22', -76.57, '55500000', 'falta', 'con_documento', '55500021', null, 'Notaría, factura A-0002118 de %s (en Drive)'),
     ('6f9f5065-0122-4b82-94a0-6916b0eb085e', '2026-11-20', -14.51, '55500000', 'falta', 'falta', '43001274', null, 'Registro Mercantil, cuentas anuales de %s, gasto de QBO: falta su factura'),
     ('7e84ca01-1415-400e-9888-2c556e8dcad7', '2026-11-20', -137.62, '55500000', 'falta', 'falta', '43001274', null, 'Registro Mercantil, cuentas anuales de %s, gasto de QBO: falta su factura'),
@@ -183,7 +183,7 @@ begin
   -- Lo de octubre va al 31/10: es un traspaso sin IVA ni retención, que entra con el mes cerrado, y la salida a ERP10 empieza el 26/10.
   v_r := public._journal_entry_proponer(v_e,
     jsonb_build_object('series', 3, 'fecha', date '2026-10-31', 'concepto', 'Suplidos de una constitución: a la cuenta de su cliente', 'source_type', 'manual', 'confianza', 'seguro',
-                       'porque', 'Notaría y Registro pagados el 22/10, con sus facturas a nombre del cliente. Los 76,31 que la notaría cobró de más se quedan en partidas pendientes.', 'razones', '[]'::jsonb),
+                       'porque', 'Notaría y Registro pagados el 22/10, con sus facturas a nombre del cliente. Los 76,31 que la notaría cobró sin su factura se quedan en partidas pendientes, por aclarar.', 'razones', '[]'::jsonb),
     jsonb_build_array(jsonb_build_object('cuenta', '55500021', 'debe', 407.94, 'haber', 0, 'comun', true, 'documento', 'A-0002117', 'concepto', 'Notaría, factura A-0002117'),
                       jsonb_build_object('cuenta', '55500021', 'debe', 76.57, 'haber', 0, 'comun', true, 'documento', 'A-0002118', 'concepto', 'Notaría, factura A-0002118'),
                       jsonb_build_object('cuenta', '55500021', 'debe', 200.00, 'haber', 0, 'comun', true, 'documento', 'D/2026/122012', 'concepto', 'Registro Mercantil, provisión de la D/2026/122012'),
