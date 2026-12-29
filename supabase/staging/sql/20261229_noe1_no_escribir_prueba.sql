@@ -34,7 +34,7 @@ begin
   if n <> 1 then raise exception 'NOE1 4: otro contacto debía poder salir.'; end if;
   perform public.conta_no_escribir_poner(c, array['solo.noe1@example.org'], null, false);
   if not public.conta_puede_escribir('00000000-0000-4000-8000-00000000f00d', 'solo.noe1@example.org') then raise exception 'NOE1 4: una lista de una cuenta, sin «todas», no vale para otra.'; end if;
-  perform set_config('request.jwt.claims', '{"role": "authenticated"}', true);
+  perform set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', 'c01a0000-0000-4000-8000-0000000000ff')::text, true);
   begin perform public.conta_no_escribir_poner(c, array['x.noe1@example.org']); raise exception 'NOE1 4: alguien sin permiso ha cambiado la lista.';
   exception when sqlstate '42501' then null; end;
   raise notice 'PRUEBA NOE1: bien.';
