@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   acceso, asuntoRespuesta, cambiarCodigo, correoEntero, direcciones, listaDirecciones, leerMensaje, nombreDe, paginaDeGoogle, PERMISO_ENVIAR, PERMISO_LEER,
-  permisosBastan, proximoIntento, sePuedeRepetir, type MensajeGmail,
+  otraCuenta, permisosBastan, proximoIntento, sePuedeRepetir, type MensajeGmail,
 } from '../../../../../supabase/functions/conta-crm-correo-gmail/correo'
 
 const CRED = { clientId: 'id-inventado.apps.googleusercontent.com', clave: 'clave-inventada' }
@@ -42,13 +42,22 @@ describe('los permisos de Google', () => {
     await expect(cambiarCodigo(f({ access_token: 'a', scope: `${PERMISO_LEER} ${PERMISO_ENVIAR}` }), CRED, 'c', 'v')).rejects.toMatchObject({ tipo: 'permiso' })
     await expect(cambiarCodigo(f({ error: 'invalid_client' }, 401), CRED, 'c', 'v')).rejects.toMatchObject({ tipo: 'otro' })
     expect(await cambiarCodigo(f({ access_token: 'a', refresh_token: 'r', scope: `${PERMISO_ENVIAR} ${PERMISO_LEER}` }), CRED, 'c', 'v'))
-      .toEqual({ renovacion: 'r', acceso: 'a' })
+      .toEqual({ renovacion: 'r', acceso: 'a', borradores: false })
   })
   it('un permiso retirado es «permiso» (hay que reconectar); otro fallo, no', async () => {
     const f = (r: unknown, status: number) => async () => new Response(JSON.stringify(r), { status })
     await expect(acceso(f({ error: 'invalid_grant' }, 400), CRED, 'r')).rejects.toMatchObject({ tipo: 'permiso' })
     await expect(acceso(f({ error: 'internal_failure' }, 500), CRED, 'r')).rejects.toMatchObject({ tipo: 'otro' })
     expect(await acceso(f({ access_token: 'nuevo' }, 200), CRED, 'r')).toBe('nuevo')
+  })
+})
+
+describe('volver a autorizar un buzón compartido', () => {
+  it('solo con su misma cuenta', () => {
+    expect(otraCuenta(true, 'comun@example.org', 'Comun@example.org')).toBeNull()
+    expect(otraCuenta(true, null, 'x@example.org')).toBeNull()
+    expect(otraCuenta(false, 'yo@example.org', 'x@example.org')).toBeNull()
+    expect(otraCuenta(true, 'comun@example.org', 'x@example.org')).toMatch(/No se ha cambiado nada/)
   })
 })
 
