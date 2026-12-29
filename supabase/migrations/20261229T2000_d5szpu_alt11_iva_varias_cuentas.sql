@@ -10,12 +10,13 @@
 --       apuntados por el cuadre (conta_erp10_cuadre_diferencia.detalle). Solo si casan todos, uno a uno y al céntimo.
 --   2 · Su línea del libro la hace la función de siempre.
 --   3 · La cadena de huellas, vuelta a encadenar desde el primer asiento que cambia de cada sociedad. Antes tiene que cuadrar entera, y después también.
+--   4 · Las compras cuyo asiento lleva la retención (4751) y su factura no: la misma retención que las demás de esa cuenta, si su base da el importe al céntimo.
 -- Ni un asiento, ni una fecha, ni un importe, ni el saldo de una cuenta cambia: se comprueba al final. PARA, sin tocar nada, si queda alguna que no case.
 -- Fuera de producción (sin sociedades dadas de alta) no hace nada. Se puede pasar dos veces. Ni nombres ni N.I.F. aquí (T11).
 --
 -- autorizo: 20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql (Julio, 24/12 0:30: «ok a lo de sociedades, adelante on ello»; 19/12 17:58: los hilos aplican solos;
 -- 29/12 8:04, a hacerlo también en 2025: «si hay que corregirlo, la norma es igual sumied a cegid»). Ningún periodo presentado en Sumied: el candado del libro sigue puesto y pararía.
--- destruye: update en journal_line (tipo, base y libro) y en journal_entry (solo la huella), con su respaldo (conta_respaldo_d5szpu_iva_cuentas). Las líneas del
+-- destruye: update en journal_line (tipo, base y libro; la retención), en supplier_invoice (la retención que ya está en su asiento) y en journal_entry (solo la huella), con su respaldo (conta_respaldo_d5szpu_iva_cuentas). Las líneas del
 -- libro se añaden; las que ya tenga una de esas facturas se rehacen iguales. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T2000_d5szpu_alt11_iva_varias_cuentas.down.sql
 
@@ -36,7 +37,7 @@ declare
   v_desde constant date := date '2025-01-01';
   v_n integer; v_mal text; v_antes text; v_despues text; v_prev text; r record; e record;
 begin
-  drop table if exists pg_temp._a11, pg_temp._t11, pg_temp._l11;
+  drop table if exists pg_temp._a11, pg_temp._t11, pg_temp._l11, pg_temp._w11, pg_temp._c11;
   -- Los asientos traídos con dos o más cuotas del mismo libro y ninguna línea en él, con su factura.
   create temp table _a11 on commit drop as
   select s.codigo, j.company_id c, j.id asiento, j.chain_seq, x.libro, x.n
@@ -48,7 +49,21 @@ begin
    where s.estado = 'dentro'
      and case when x.libro = 'received' then exists (select 1 from public.supplier_invoice i where i.journal_entry_id = j.id and i.company_id = j.company_id and i.discarded_at is null)
               else exists (select 1 from public.customer_invoice i where i.entry_id = j.id and i.company_id = j.company_id) end;
-  if not exists (select 1 from _a11) then raise notice 'ALT11: no hay ninguna factura así. No se hace nada.'; return; end if;
+  -- Las compras con la retención en su asiento y sin ella en la factura: solo si la que llevan las demás de esa misma cuenta da ese importe con la base de la factura.
+  create temp table _w11 on commit drop as
+  select s.codigo, j.company_id c, j.id asiento, j.chain_seq, l.id linea, i.id factura, i.tax_base_total::numeric(14,2) base, l.credit - l.debit importe, w.id tipo_id, w.filed_in modelo
+    from public.conta_alta_sociedad s
+    join public.journal_entry j on j.company_id = s.company_id and j.source_type = 'migrated' and j.status = 'validado' and j.reverses_entry_id is null and j.entry_date >= v_desde
+    join public.supplier_invoice i on i.journal_entry_id = j.id and i.company_id = j.company_id and i.discarded_at is null and i.withholding_rate_id is null and i.withholding_amount is null
+    join public.journal_line l on l.entry_id = j.id and l.withholding_rate_id is null and l.credit > l.debit
+    join public.company_account a on a.id = l.company_account_id and a.code like '4751%'
+    join lateral (select x.withholding_rate_id r from public.journal_line x where x.company_account_id = l.company_account_id and x.withholding_rate_id is not null group by 1 order by count(*) desc, 1 limit 1) u on true
+    join public.withholding_rate w on w.id = u.r and round(i.tax_base_total * w.rate / 100, 2) = l.credit - l.debit
+   where s.estado = 'dentro'
+     and (select count(*) from public.journal_line x join public.company_account y on y.id = x.company_account_id where x.entry_id = j.id and y.code like '4751%') = 1
+     and (select count(*) from public.supplier_invoice x where x.journal_entry_id = j.id) = 1;
+  create temp table _c11 on commit drop as select c, codigo, min(chain_seq) s, count(*) = count(chain_seq) en_cadena from (select c, codigo, chain_seq from _a11 union all select c, codigo, chain_seq from _w11) x group by 1, 2;
+  if not exists (select 1 from _c11) then raise notice 'ALT11: no hay ninguna factura así. No se hace nada.'; return; end if;
   -- Con 472 y 477 a la vez puede ser una autoliquidada: no es de estas.
   select string_agg(distinct codigo, ', ') into v_mal from _a11 d where exists (select 1 from public.journal_line l join public.company_account a on a.id = l.company_account_id
     where l.entry_id = d.asiento and (l.debit <> 0 or l.credit <> 0) and a.code like case when d.libro = 'received' then '477%' else '472%' end);
@@ -89,15 +104,15 @@ begin
   select string_agg(codigo || ': ' || n, ', ' order by codigo) into v_mal from (
     select codigo, count(distinct asiento) n from _l11 where tipo_id is null or tramos <> n or (not claro and acaba not in ('21', '10', '04')) or (acaba in ('21', '10', '04') and acaba::integer <> tipo) group by 1) q;
   if v_mal is not null then raise exception 'ALT11: hay facturas que no casan con sus tramos (%). No se toca nada.', v_mal; end if;
-  if exists (select 1 from _a11 where chain_seq is null) or exists (select 1 from (select distinct c from _a11 offset 0) x where public._conta_cadena_rota(x.c) <> 0) then raise exception 'ALT11: una cadena de huellas no cuadra antes de empezar.'; end if;
+  if exists (select 1 from _c11 where not en_cadena) or exists (select 1 from (select c from _c11 offset 0) x where public._conta_cadena_rota(x.c) <> 0) then raise exception 'ALT11: una cadena de huellas no cuadra antes de empezar.'; end if;
 
   select md5(string_agg(concat_ws('|', x.company_id, x.company_account_id, x.d), ',' order by x.company_id, x.company_account_id)) into v_antes
-    from (select l.company_id, l.company_account_id, sum(l.debit) || ':' || sum(l.credit) || ':' || count(*) d from public.journal_line l where l.company_id in (select c from _a11) group by 1, 2) x;
+    from (select l.company_id, l.company_account_id, sum(l.debit) || ':' || sum(l.credit) || ':' || count(*) d from public.journal_line l where l.company_id in (select c from _c11) group by 1, 2) x;
 
   insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila) select 'journal_line', linea from _l11;
   insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila, antes)
   select 'journal_entry', j.id, jsonb_build_object('prev_hash', j.prev_hash, 'hash', j.hash)
-    from public.journal_entry j join (select c, min(chain_seq) s from _a11 group by c) x on x.c = j.company_id and j.chain_seq >= x.s
+    from public.journal_entry j join _c11 x on x.c = j.company_id and j.chain_seq >= x.s
   on conflict do nothing;
 
   update public.journal_line l set tax_rate_id = z.tipo_id, tax_base = z.lado * abs(z.base), vat_book = z.libro, vat_deductible = case when z.libro = 'received' then 'yes' end
@@ -108,8 +123,12 @@ begin
   for r in select distinct asiento from _a11 loop perform public.conta_vat_book_desde_asiento(r.asiento); end loop;
   insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila) select 'añadido:vat_book_entry', v.id from public.vat_book_entry v join _a11 d on d.asiento = v.entry_id;
 
+  insert into public.conta_respaldo_d5szpu_iva_cuentas (tabla, fila) select 'retencion:journal_line', linea from _w11 union all select 'retencion:supplier_invoice', factura from _w11;
+  update public.journal_line l set withholding_rate_id = w.tipo_id, withholding_base = w.base, withholding_model = w.modelo from _w11 w where l.id = w.linea;
+  update public.supplier_invoice i set withholding_rate_id = w.tipo_id, withholding_amount = w.importe, withholding_base = w.base from _w11 w where i.id = w.factura;
+
   -- La cadena de cada sociedad, desde el primero que cambia hasta el último.
-  for e in select c, codigo, min(chain_seq) s from _a11 group by 1, 2 loop
+  for e in select c, codigo, s from _c11 loop
     select hash into v_prev from public.journal_entry where company_id = e.c and chain_seq < e.s order by chain_seq desc limit 1;
     for r in select id from public.journal_entry where company_id = e.c and chain_seq >= e.s order by chain_seq loop
       update public.journal_entry set prev_hash = v_prev, hash = public.journal_huella(v_prev, public.journal_entry_canonico(r.id)) where id = r.id returning hash into v_prev;
@@ -119,7 +138,7 @@ begin
 
   -- La comprobación: ningún saldo cambia, y en el libro hay una línea por apunte, con su cuota y su base.
   select md5(string_agg(concat_ws('|', x.company_id, x.company_account_id, x.d), ',' order by x.company_id, x.company_account_id)) into v_despues
-    from (select l.company_id, l.company_account_id, sum(l.debit) || ':' || sum(l.credit) || ':' || count(*) d from public.journal_line l where l.company_id in (select c from _a11) group by 1, 2) x;
+    from (select l.company_id, l.company_account_id, sum(l.debit) || ':' || sum(l.credit) || ':' || count(*) d from public.journal_line l where l.company_id in (select c from _c11) group by 1, 2) x;
   if v_despues is distinct from v_antes then raise exception 'ALT11: ha cambiado el saldo de alguna cuenta.'; end if;
   select count(*) into v_n from _l11 z left join public.vat_book_entry v on v.line_id = z.linea and v.book = z.libro and v.tax_amount = z.cuota and v.tax_base = z.base and v.tax_rate = z.tipo and v.voided_at is null where v.id is null;
   if v_n <> 0 or (select count(*) from public.vat_book_entry v join _a11 d on d.asiento = v.entry_id)
@@ -129,6 +148,8 @@ begin
   for r in select libro, count(distinct asiento) n, count(distinct c) soc, sum(base) base, sum(cuota) cuota from _l11 group by 1 order by 1 loop
     raise notice 'ALT11: % facturas (%) de % sociedades, al libro: % € de base y % € de cuota. Ningún saldo cambia y las cadenas cuadran.', r.n, r.libro, r.soc, r.base, r.cuota;
   end loop;
+  select count(*) || ' facturas, ' || coalesce(sum(importe), 0) || ' €' into v_mal from _w11;
+  raise notice 'ALT11: retención puesta en su factura: %.', v_mal;
 end $$;
 
 alter table public.journal_line enable trigger trg_journal_line_inalterable;

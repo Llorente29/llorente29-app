@@ -72,11 +72,17 @@ begin
     pg_temp.asiento('2', '5', '2026-10-07', jsonb_build_array(pg_temp.ap('60000000', 175, 0), pg_temp.ap('47200010', 5, 0), pg_temp.ap('47200004', 5, 0), pg_temp.ap('40000001', 0, 185))),
     pg_temp.asiento('1', '7', '2026-10-31', jsonb_build_array(pg_temp.ap('70000000', 0, 20909), pg_temp.ap('47700021', 0, 3515), pg_temp.ap('47700004', 0, 167), pg_temp.ap('43000001', 24591, 0))),
     -- Una venta que ya tiene en el libro su parte sin I.V.A., pero no sus dos cuotas.
-    pg_temp.asiento('1', '8', '2026-11-02', jsonb_build_array(pg_temp.ap('70000000', 0, 3000), pg_temp.ap('70000000', 0, 500, 'x', '{"tipo":0,"base":500,"libro":"issued","exento":true}'), pg_temp.ap('47700021', 0, 420), pg_temp.ap('47700004', 0, 40), pg_temp.ap('43000001', 3960, 0)))),
+    pg_temp.asiento('1', '8', '2026-11-02', jsonb_build_array(pg_temp.ap('70000000', 0, 3000), pg_temp.ap('70000000', 0, 500, 'x', '{"tipo":0,"base":500,"libro":"issued","exento":true}'), pg_temp.ap('47700021', 0, 420), pg_temp.ap('47700004', 0, 40), pg_temp.ap('43000001', 3960, 0))),
+    -- Tres alquileres: con su retención en la factura, sin ella (es la que se pone) y con un importe que no es el 19 % (no se toca).
+    pg_temp.asiento('2', '9', '2026-10-08', jsonb_build_array(pg_temp.ap('62100000', 165000, 0), pg_temp.ap('47200021', 34650, 0, 'x', '{"tipo":21,"base":165000,"libro":"received"}'), pg_temp.ap('47510019', 0, 31350) || '{"retencion":{"tipo":19,"base":165000}}'::jsonb, pg_temp.ap('40000001', 0, 168300))),
+    pg_temp.asiento('2', '10', '2026-11-08', jsonb_build_array(pg_temp.ap('62100000', 165000, 0), pg_temp.ap('47200021', 34650, 0, 'x', '{"tipo":21,"base":165000,"libro":"received"}'), pg_temp.ap('47510019', 0, 31350), pg_temp.ap('40000001', 0, 168300))),
+    pg_temp.asiento('2', '11', '2026-12-08', jsonb_build_array(pg_temp.ap('62100000', 165000, 0), pg_temp.ap('47200021', 34650, 0, 'x', '{"tipo":21,"base":165000,"libro":"received"}'), pg_temp.ap('47510019', 0, 31300), pg_temp.ap('40000001', 0, 168350)))),
     jsonb_build_array(pg_temp.factura('recibidas', '1', '2026-09-15', 'B00000000', '[{"tipo":7.5,"base":2000,"cuota":150},{"tipo":2,"base":1000,"cuota":20}]'::jsonb, 3000, 170, 3170), pg_temp.factura('recibidas', '2', '2026-10-02', 'B00000000', pg_temp.t(21, 1000, 210), 1000, 210, 1210),
       pg_temp.factura('recibidas', '3', '2026-10-05', 'B00000000', pg_temp.t(21, 2000, 420, 10, 1000, 100), 3000, 520, 3520), pg_temp.factura('recibidas', '4', '2026-10-06', 'B00000000', pg_temp.t(21, -2000, -420, 10, -1000, -100), -3000, -520, -3520),
       pg_temp.factura('recibidas', '5', '2026-10-07', 'B00000000', pg_temp.t(4, 125, 5, 10, 50, 5), 175, 10, 185), pg_temp.factura('expedidas', '7', '2026-10-31', 'A00000000', pg_temp.t(21, 16738, 3515, 4, 4171, 167), 20909, 3682, 24591),
-      pg_temp.factura('expedidas', '8', '2026-11-02', 'A00000000', pg_temp.t(21, 2000, 420, 4, 1000, 40, 0, 500, 0), 3500, 460, 3960)));
+      pg_temp.factura('expedidas', '8', '2026-11-02', 'A00000000', pg_temp.t(21, 2000, 420, 4, 1000, 40, 0, 500, 0), 3500, 460, 3960),
+      pg_temp.factura('recibidas', '9', '2026-10-08', 'B00000000', pg_temp.t(21, 165000, 34650), 165000, 34650, 168300) || '{"retencion":{"tipo":19,"importe":31350}}'::jsonb,
+      pg_temp.factura('recibidas', '10', '2026-11-08', 'B00000000', pg_temp.t(21, 165000, 34650), 165000, 34650, 168300), pg_temp.factura('recibidas', '11', '2026-12-08', 'B00000000', pg_temp.t(21, 165000, 34650), 165000, 34650, 168350)));
   insert into public.conta_alta_sociedad (account_id, codigo, orden, estado, inicio, ejercicios, company_id, ok_por, ok_por_nombre, ok_texto)
   values (a, '9911', 1, 'dentro', '2026-10-01', array['2026'], c, u, 'Prueba', 'Prueba');
 end $$;
@@ -85,7 +91,8 @@ create function pg_temp.foto() returns text language sql as $f$
   select md5(concat_ws('#',
     (select string_agg(md5((to_jsonb(l))::text), '' order by l.id) from public.journal_line l where l.company_id = 'c0e20000-0000-4000-8000-0000000000e5'),
     (select string_agg(md5((to_jsonb(j) - 'updated_at')::text), '' order by j.id) from public.journal_entry j where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5'),
-    (select string_agg(md5((to_jsonb(v))::text), '' order by v.id) from public.vat_book_entry v where v.company_id = 'c0e20000-0000-4000-8000-0000000000e5'))) $f$;
+    (select string_agg(md5((to_jsonb(v))::text), '' order by v.id) from public.vat_book_entry v where v.company_id = 'c0e20000-0000-4000-8000-0000000000e5'),
+    (select string_agg(md5((to_jsonb(i) - 'updated_at')::text), '' order by i.id) from public.supplier_invoice i where i.company_id = 'c0e20000-0000-4000-8000-0000000000e5'))) $f$;
 create temp table _a11f on commit drop as select pg_temp.foto() antes, null::text despues;
 
 -- 2 · La venta, sin que ERP10 haya dicho sus tipos: para. -----------------------------------------------------------------------------
@@ -111,10 +118,15 @@ update _a11f set despues = pg_temp.foto();
 do $$ declare v text; begin
   if (select despues = antes or despues <> pg_temp.foto() from _a11f) then raise exception 'PRUEBA alt11 · 3: no cambia nada, o la segunda vez vuelve a cambiar.'; end if;
   select string_agg(x.t, ' ' order by x.t) into v from (select j.external_series || '/' || j.external_number || ':' || string_agg(b.book || ' ' || trim_scale(b.tax_rate) || '=' || b.tax_base || '/' || b.tax_amount, ',' order by b.tax_rate desc nulls last) t
-    from public.journal_entry j join public.vat_book_entry b on b.entry_id = j.id where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5' group by j.external_series, j.external_number) x;
+    from public.journal_entry j join public.vat_book_entry b on b.entry_id = j.id where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5' and j.external_number::integer < 9 group by j.external_series, j.external_number) x;
   raise notice 'PRUEBA alt11 · 3: %', v;
   if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 1/8:issued 21=20.00/4.20,issued 4=10.00/0.40,issued 0=5.00/0.00 2/1:received 7.5=20.00/1.50,received 2=10.00/0.20 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
     raise exception 'PRUEBA alt11 · 3: el libro no queda bien.'; end if;
+  select string_agg(concat_ws('/', j.external_number, i.withholding_amount, i.withholding_base, l.withholding_base, w.rate, l.withholding_model = w.filed_in, i.withholding_rate_id = l.withholding_rate_id), ' ' order by j.external_number::integer) into v
+    from public.journal_entry j join public.supplier_invoice i on i.journal_entry_id = j.id join public.journal_line l on l.entry_id = j.id join public.company_account y on y.id = l.company_account_id and y.code = '47510019' left join public.withholding_rate w on w.id = l.withholding_rate_id
+   where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5';
+  raise notice 'PRUEBA alt11 · 3: retenciones %', v;
+  if v is distinct from '9/313.50/1650.00/1650.00/19.00/t/t 10/313.50/1650.00/1650.00/19.00/t/t 11' then raise exception 'PRUEBA alt11 · 3: la retención no queda bien.'; end if;
   if exists (select 1 from public.vat_book_entry where company_id = 'c0e20000-0000-4000-8000-0000000000e5' and book = 'received' and deductible_amount is distinct from tax_amount) then raise exception 'PRUEBA alt11 · 3: una compra no deduce su cuota.'; end if;
   if exists (select 1 from pg_trigger where tgname in ('trg_journal_line_inalterable', 'trg_journal_entry_inalterable') and tgenabled <> 'O') then raise exception 'PRUEBA alt11 · 3: un candado se ha quedado abierto.'; end if;
   raise notice 'PRUEBA alt11 · 3: compras y ventas, en el libro. OK';
