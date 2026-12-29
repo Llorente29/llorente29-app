@@ -19,7 +19,8 @@ type Db = any
 const hoyMadrid = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
 
 /** Lo que sale ese mes, DESDE LA BASE: las cinco funciones de la pantalla y la carpeta de los PDF. */
-export async function leerLaBase(db: Db, companyId: string, mes: string): Promise<BaseCruda> {
+// EMC13 · `delDespacho`: las facturas del despacho a su cliente, con la salida de la sociedad apagada. Sus abonos también van por la conexión.
+export async function leerLaBase(db: Db, companyId: string, mes: string, o: { delDespacho?: boolean } = {}): Promise<BaseCruda> {
   const leer = async (fn: string) => {
     const { data, error } = await db.rpc(fn, { p_company: companyId, p_mes: mes })
     if (error) throw new Error(`no se ha podido leer lo que sale (${fn}): ${error.message}`)
@@ -36,7 +37,7 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
     leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'), leer('conta_erp10_dias_tpv_ventas'),
   ])
   // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
-  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, ventasDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, ventasDias, abonosSolos: o.delDespacho === true || ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
 }
 
 /**
@@ -58,12 +59,13 @@ export async function numerosUsados(srv: Db, o: { accountId: string; companyId: 
  * en conta_erp10_envio (con «como») y el lote en la salida de Sumied (con `apuntaCon`: la sesión de quien
  * pulsa, o el servidor en la cola).
  */
-export async function puertosDelServidor(srv: Db, o: { accountId: string; companyId: string; quien: string | null; como: 'sola' | 'a_mano'; apuntaCon: Db }):
+export async function puertosDelServidor(srv: Db, o: { accountId: string; companyId: string; quien: string | null; como: 'sola' | 'a_mano'; apuntaCon: Db; /** EMC13 · Leer el asiento de cada recibida que entra. */ comprobarAsiento?: boolean }):
   Promise<((mes: string) => PuertoEscribir & PuertoApuntar) | null> {
   const c = await clienteErp10(srv, o.accountId, o.companyId, { escribir: true })
   if (!c) return null
   return (mes) => ({
     hoy: hoyMadrid(),
+    ...(o.comprobarAsiento ? { comprobarAsiento: true } : {}),
     empresa: c.cliente.codEmpresa,
     tomar: async (entryId, clase) => {
       const { data, error } = await srv.rpc('conta_erp10_envio_tomar', { p_company: o.companyId, p_entry: entryId, p_clase: clase, p_quien_nombre: o.quien })

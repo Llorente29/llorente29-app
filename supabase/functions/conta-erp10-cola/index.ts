@@ -15,6 +15,10 @@
 // SOC6 (26/12) · Con {"solo_un_pdf": true}, una prueba con la salida parada: sube UN PDF de una factura que ya está en ERP10 y lee
 // otro que ya se subió. No sale ninguna factura ni ningún asiento. Es como se sabe si ERP10 vuelve a guardar documentos.
 //
+// EMC13 (29/12) · Con {"del_despacho": true} (cron conta-del-despacho-cegid), lo mismo con otra cola: las facturas que el despacho emitió
+// a sus clientes sociedad y Sumied apuntó en sus libros, de sociedades con la salida apagada (conta_del_despacho_cegid_cola). De cada una
+// se lee el asiento que ha hecho ERP10. No coge nada de la cola de siempre, ni la de siempre nada de esta.
+//
 // Sin sesión: verify_jwt = false (config.toml) y la cabecera x-cron-secret tiene que ser CRON_SECRET,
 // como los demás vigías. En el registro, solo recuentos (sin textos de ERP10: esos van a la base).
 
@@ -33,6 +37,7 @@ const PDF_POR_PASADA = 5;
 /** Si se acerca el tope de la función, lo que quede lo coge la pasada siguiente (al minuto). */
 const TOPE_MS = 110_000;
 const QUIEN = "Salida sola a ERP10";
+const QUIEN_DESPACHO = "Factura del despacho, sola a ERP10";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -56,19 +61,20 @@ Deno.serve(async (req) => {
   const dado = req.headers.get("x-cron-secret") ?? "";
   if (!esperado || dado !== esperado) return json({ error: "no autorizado" }, 401);
 
-  const soloUnPdf = ((await req.json().catch(() => null)) as { solo_un_pdf?: unknown } | null)?.solo_un_pdf === true;
+  const pide = (await req.json().catch(() => null)) as { solo_un_pdf?: unknown; del_despacho?: unknown } | null;
+  const soloUnPdf = pide?.solo_un_pdf === true, delDespacho = pide?.del_despacho === true && !soloUnPdf;
   const t0 = Date.now();
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   try {
     const r = await pasadaDeLaCola({
       pendientes: async (limite) => {
-        const { data, error } = await srv.rpc("conta_erp10_cola", { p_limite: limite });
+        const { data, error } = await srv.rpc(delDespacho ? "conta_del_despacho_cegid_cola" : "conta_erp10_cola", { p_limite: limite });
         if (error) throw new Error(`no se ha podido leer la cola: ${error.message}`);
         return (data ?? []) as EnCola[];
       },
       // ESP4 · Las que están en ERP10 sin su PDF. Si no se pueden leer, la pasada ya ha hecho lo suyo: solo se dice.
       sinPdf: async (limite) => {
-        const { data, error } = await srv.rpc("conta_erp10_pdf_pendientes", { p_limite: limite });
+        const { data, error } = await srv.rpc(delDespacho ? "conta_del_despacho_cegid_pdf" : "conta_erp10_pdf_pendientes", { p_limite: limite });
         if (error) { console.error(`conta-erp10-cola · no se han podido leer las que están sin su PDF: ${error.message}`); return []; }
         return (data ?? []) as PdfPendiente[];
       },
@@ -80,10 +86,10 @@ Deno.serve(async (req) => {
       empresa: async (companyId, accountId) => {
         // En la demo no se escribe en ERP10 (la misma puerta que el botón).
         if (!(await cuentaPuedeSalir(srv, accountId))) return null;
-        const puertos = await puertosDelServidor(srv, { accountId, companyId, quien: QUIEN, como: "sola", apuntaCon: srv });
+        const puertos = await puertosDelServidor(srv, { accountId, companyId, quien: delDespacho ? QUIEN_DESPACHO : QUIEN, como: "sola", apuntaCon: srv, comprobarAsiento: delDespacho });
         if (!puertos) return null;
         // A28 · Una recibida con retención sale sola solo si ya se probó una (con el botón) y se igualó en el paso 3.
-        return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub),
+        return { base: (mes) => leerLaBase(srv, companyId, mes, { delDespacho }), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub),
           diaProbado: () => diaProbado(srv, { accountId, companyId }),
           rectificativaSinMirar: (clase) => rectificativaSinMirar(srv, { accountId, companyId, clase }) };
       },
@@ -93,7 +99,7 @@ Deno.serve(async (req) => {
       console.log(`conta-erp10-cola · prueba de un PDF ${JSON.stringify(prueba)}`);
       return json(prueba);
     }
-    console.log(`conta-erp10-cola · ${JSON.stringify(r)}`);
+    console.log(`conta-erp10-cola · ${delDespacho ? "del despacho · " : ""}${JSON.stringify(r)}`);
     return json(r);
   } catch (e) {
     console.error(`conta-erp10-cola · ${e instanceof Error ? e.message : String(e)}`);

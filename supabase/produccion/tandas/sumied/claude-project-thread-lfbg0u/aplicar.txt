@@ -1,6 +1,5 @@
-# EMC12 · La pasada que apunta las facturas del despacho en las sociedades, sin sesión (Julio, 28/12: «cada factura/cobro contabilizado en la contabilidad de cada cliente»).
-# Rama claude-project-thread-lfbg0u (las dos tandas anteriores de esta rama, 0230 y 0330, están aplicadas y fusionadas: #1930 y #1932). CAMBIA 1 función, conta_del_despacho_apuntar_todas, con su respaldo.
-# Al aplicarse no escribe en ninguna fila. Después, el cron de los 19 apunta lo que ya decía EMC10. Nada va a Cegid ni a clientes y nada en el camino del pedido.
-# La llama un cron (el suyo): AUTORIZO con su nombre, 20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql.
-cuenta: scripts/conta/produccion/cuentas/emc12-del-despacho-sin-sesion.sql
-supabase/migrations/20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql
+# EMC13 · Subir al Cegid de sus clientes sociedad las facturas que les emitió el despacho y Sumied apuntó (Julio, 29/12 7:31: «Sí, primero en una y luego en todas»).
+# Rama claude-project-thread-lfbg0u (las tres tandas anteriores de esta rama, 0230, 0330 y 0430, están aplicadas y fusionadas: #1930, #1932 y #1933). AÑADE 1 tabla (vacía), 7 funciones y 1 cron; CAMBIA 1 función, conta_erp10_por_salir, con su respaldo.
+# Al aplicarse no abre ninguna sociedad: a Cegid no va nada. Se abre después, primero una. La salida de QBO, Anny y Frango no cambia. Nada va a clientes y nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/emc13-del-despacho-a-cegid.sql
+supabase/migrations/20261229T0800_lfbg0u_emc13_del_despacho_a_cegid.sql

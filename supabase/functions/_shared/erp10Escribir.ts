@@ -305,6 +305,8 @@ const delEnvio = (v: Envio, p: PuertoEscribir): DelEnvio => ({ propia: !!v.alta_
 export const numeroErp10 = (ejercicio: unknown, serie: unknown, documento: unknown) => `${ejercicio ?? ''}|${serie ?? ''}/${documento ?? ''}`
 
 export interface PuertoEscribir {
+  /** EMC13 · De toda recibida que entra, leer el asiento que ha hecho ERP10 y compararlo (no solo de los abonos y las subclases); si no es el suyo, no sale ninguna más. */
+  comprobarAsiento?: boolean
   /** conta_erp10_envio_tomar: coge el asiento (una sola sentencia). */
   tomar(entryId: string, clase: 'recibida' | 'emitida' | 'asiento'): Promise<{ tomado: boolean; envio: Envio }>
   /** Apunta lo que ha pasado en la fila del asiento. */
@@ -410,7 +412,7 @@ const rechazada = (x: unknown) => {
 export function sacarRecibida(x: RecibidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
   const subclase = subclaseDe({ clase: 'recibida', api: x })
   return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])],
-    subclase, ...(x.total < 0 || subclase ? { asiento: asientoEsperado(x) } : {}) }, cuentasNuevas, pdf, p)
+    subclase, ...(x.total < 0 || subclase || p.comprobarAsiento ? { asiento: asientoEsperado(x) } : {}) }, cuentasNuevas, pdf, p)
 }
 /** X10c · Saca una emitida a ERP10, con las mismas protecciones. */
 export function sacarEmitida(x: EmitidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
@@ -562,7 +564,7 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
         const visto = await mirarAsiento(x.asiento, x.numero, { ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, hallada: v.enlazada }, p)
         if (Object.keys(visto).length) await p.poner(v.id, visto)
         if (visto.por_mirar) {
-          return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: true, porque: visto.por_mirar, ...pararPorAsiento(x) }
+          return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: true, porque: visto.por_mirar, ...pararPorAsiento(x, p) }
         }
       }
       return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio ?? undefined, serie: v.erp10_serie ?? undefined, documento: v.erp10_documento ?? undefined, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: !v.lote_id, ...(porquePdf ? { porque: porquePdf } : {}) }
@@ -613,13 +615,13 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
   }
   if (otraSerie) return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, porque: otraSerie, parar: true }
   if (mal) return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, porque: mal, ...parar(x.clase) }
-  return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, ...(visto.por_mirar || motivoPdf ? { porque: visto.por_mirar ?? motivoPdf ?? undefined } : {}), ...(visto.por_mirar ? pararPorAsiento(x) : {}) }
+  return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, ...(visto.por_mirar || motivoPdf ? { porque: visto.por_mirar ?? motivoPdf ?? undefined } : {}), ...(visto.por_mirar ? pararPorAsiento(x, p) : {}) }
 }
 
 /** ESP5 y ESP7 · Lo que se lee de vuelta al entrar: una rectificativa de venta o un abono de proveedor (una recibida en negativo). */
 const seLeeDeVuelta = (clase: Pedida['clase'], fd: Record<string, unknown>) => fd.TipoRectificativa != null || (clase === 'recibida' && Number(fd.TotalFactura) < 0)
 /** FRC2 · Y con el asiento mal: los demás abonos, o las demás de su subclase. */
-const pararPorAsiento = (x: Pedida): Partial<Resultado> => (x.asiento?.corrige === 'abono' ? parar(x.clase) : x.subclase ? { pararSubclase: x.subclase } : {})
+const pararPorAsiento = (x: Pedida, p: PuertoEscribir): Partial<Resultado> => (p.comprobarAsiento ? { parar: true } : x.asiento?.corrige === 'abono' ? parar(x.clase) : x.subclase ? { pararSubclase: x.subclase } : {})
 const parar = (clase: Pedida['clase']): Partial<Resultado> => (clase === 'recibida' ? { pararAbonos: true } : { pararRectificativas: true })
 
 /** ESP5 · Lee de vuelta la rectificativa que acaba de entrar y la compara con lo que se mandó. Nulo si está igual. */
