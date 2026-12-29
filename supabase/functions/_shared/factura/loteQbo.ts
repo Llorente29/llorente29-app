@@ -130,10 +130,10 @@ export interface LoteDelMes extends Armado {
   paraPedir: FacturaParaPedir[]
 }
 
-/** El lote que emitiría la pantalla con esta lectura (null si aún falta algo). `cuentas521`: la elegida para los suplidos (sin ella, la decide la base). */
-export function loteDelMes(l: LeidoDelLote, o: { empresa: string; mes: string }, cuentas521: ReadonlyMap<number, string> = new Map()): LoteDelMes | null {
+/** El lote que emitiría la pantalla con esta lectura (null si aún falta algo). `cuentas555`: la elegida para los suplidos (sin ella, la decide la base). */
+export function loteDelMes(l: LeidoDelLote, o: { empresa: string; mes: string }, cuentas555: ReadonlyMap<number, string> = new Map()): LoteDelMes | null {
   const x = armarElLote(l, o)
   if (!x) return null
   const lote = loteAEmitir(x.revision.facturas, x.revision.noCuadran)
-  return { ...x, lote, paraPedir: paraPedir(lote.facturas, x.revision.facturas, cuentas521) }
+  return { ...x, lote, paraPedir: paraPedir(lote.facturas, x.revision.facturas, cuentas555) }
 }

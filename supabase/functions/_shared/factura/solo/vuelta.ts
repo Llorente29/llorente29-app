@@ -7,7 +7,7 @@
 //   2. apunta el mes (conta-f3-apuntar «al_dia», lo que hace la pantalla al abrir el paso 3);
 //   3. arma el lote con el MISMO armado (loteDelMes, que no arma con el banco caído), sin los cargos que aún puede devolver el banco (espera.ts);
 //   4. deja FUERA, con su porqué, lo que la pantalla no dejaría emitir sin una persona: lo bloqueado por el control de QF1, las facturas
-//      con suplidos (la 521 se elige en pantalla) y lo que falla en la comprobación en seco de la base (cliente a cliente);
+//      con suplidos (la 555 se elige en pantalla) y lo que falla en la comprobación en seco de la base (cliente a cliente);
 //   5. F27 · lee ERP10 ahora (la última factura de la serie; la base no numera sin una lectura de menos de 30 minutos) y, si ERP10 tiene
 //      una factura que Sumied no tiene, NO pide nada (se trae en pantalla con «Traer lo nuevo de ERP10»);
 //   6. pide la emisión (conta_qbo_solo_como «pedir»), que además quita lo ya facturado y los cargos devueltos o sin cobrar (F15).
@@ -62,7 +62,7 @@ export function separar(facturas: readonly FacturaParaPedir[], items: readonly I
   for (const f of facturas) {
     const bloq = f.cobros.find((c) => bloqueados.has(c))
     if (bloq) fuera.push({ cliente: f.cliente, nombre: f.nombre, total_cent: f.total_cent, porque: `Control «listo para facturar»: ${bloqueados.get(bloq)}` })
-    else if (f.suplidos.length) fuera.push({ cliente: f.cliente, nombre: f.nombre, total_cent: f.total_cent, porque: 'Lleva suplidos: su cuenta 521 se elige en pantalla («Facturar el mes»).' })
+    else if (f.suplidos.length) fuera.push({ cliente: f.cliente, nombre: f.nombre, total_cent: f.total_cent, porque: 'Lleva suplidos: su cuenta 555 se elige en pantalla («Facturar el mes»).' })
     else salen.push(f)
   }
   return { salen, fuera }

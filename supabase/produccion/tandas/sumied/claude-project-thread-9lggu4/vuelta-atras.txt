@@ -1,2 +1,5 @@
-# QBO · cerrar octubre, primera parte: la 2030 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran y suben a ERP10.
-cuenta: scripts/conta/produccion/cuentas/qbo-octubre-9lggu4.sql
+# FEC1 y suplidos a la 555 · la vuelta atrás, al revés. Una fecha ya cambiada en ERP10 y en Sumied se queda: es igual en los dos.
+cuenta: scripts/conta/produccion/cuentas/fec1-fechas-555-9lggu4.sql
+supabase/vuelta-atras/20261229T2150_9lggu4_suplidos_a_la_555.down.sql
+supabase/vuelta-atras/20261229T2140_9lggu4_qbo_octubre_fechas.down.sql
+supabase/vuelta-atras/20261229T2130_9lggu4_fec1_fecha_en_los_dos.down.sql

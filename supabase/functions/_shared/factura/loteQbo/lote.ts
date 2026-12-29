@@ -45,12 +45,12 @@ export const pdfDeBorrador = (f: Borrador): PdfGuardado => ({
 })
 
 /** Las facturas del lote de la serie 1, como las pide la base, con lo que pinta su PDF. */
-export function paraPedir(facturas: readonly FacturaAEmitir[], borradores: readonly Borrador[], cuentas521: ReadonlyMap<number, string> = new Map()): FacturaParaPedir[] {
+export function paraPedir(facturas: readonly FacturaAEmitir[], borradores: readonly Borrador[], cuentas555: ReadonlyMap<number, string> = new Map()): FacturaParaPedir[] {
   return facturas.map((f) => {
     const b = borradores.find((x) => x.cliente.codigo === f.cliente)
     if (!b) throw new Error(`No encuentro en la revisión la factura de ${f.nombre}.`)
     return { cliente: f.cliente, nombre: f.nombre, total_cent: f.total_cent, cobros: f.cobros, lineas: f.lineas,
-      suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas521.get(f.cliente) ?? null })), pdf: pdfDeBorrador(b) }
+      suplidos: f.suplidos.map((x) => ({ frase: x.frase, cent: x.cent, cuenta_id: cuentas555.get(f.cliente) ?? null })), pdf: pdfDeBorrador(b) }
   })
 }
 export const fueraParaPedir = (fuera: readonly FacturaFuera[]) => fuera.map((f) => ({ cliente: f.cliente, nombre: f.nombre, total_cent: f.total_cent, porque: f.porque }))
