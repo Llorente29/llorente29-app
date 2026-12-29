@@ -32,7 +32,7 @@ begin
   -- La persona de Bitrix24 dueña de la clave tiene que ser quien la pega: con la de otro saldrían las conversaciones de otro.
   v_dueno := public._conta_crm_unido_final(p_cuenta, public._conta_crm_usuario_de_bitrix(p_cuenta, p_bitrix));
   if v_dueno is null then
-    raise exception 'No se ha guardado. Esa clave es de un usuario de Bitrix24 que en Sumied no está unido a nadie: únelo al tuyo en «Responsables de Bitrix24».' using errcode = '22023';
+    raise exception 'No se ha guardado. Esa clave es de un usuario de Bitrix24 que en Sumied no está unido a nadie: únelo al tuyo en «Reparto y usuarios».' using errcode = '22023';
   end if;
   if v_dueno <> p_user then
     raise exception 'No se ha guardado. Esa clave es de otra persona: créala en Bitrix24 con tu propio usuario.' using errcode = '22023';

@@ -1,6 +1,6 @@
 {
  "_que": "CHB6 · añade tres columnas y cuatro funciones para la clave de los mensajes directos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-29T10:00Z",
- "tanda": { "supabase/migrations/20261229T1000_pfqogm_chb6_clave_de_los_directos.sql": "949a922e4be7311d9f5c5bf4edbfa43c" },
+ "tanda": { "supabase/migrations/20261229T1000_pfqogm_chb6_clave_de_los_directos.sql": "b15a389db306b606a761f6e0959767bd" },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
