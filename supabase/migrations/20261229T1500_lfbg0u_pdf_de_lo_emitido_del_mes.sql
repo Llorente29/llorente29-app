@@ -4,6 +4,7 @@
 -- una tanda (las 55 de lo cobrado sin factura, 29/12), se queda sin él, y sin PDF no pasa a Cegid ni a los libros de su cliente.
 -- Desde ahora, a las DOS HORAS lo hace el servidor (conta-factura-pdf-falta, el cron de siempre), con lo guardado al emitirla y el mismo
 -- modelo. Dos horas, y no diez minutos, para no cruzarse con quien esté emitiendo el mes: si se cruzan, vale el primero (conta_venta_pdf_guardar).
+-- Una modificada después de emitirla no: su PDF lo hace su ficha.
 -- Medido el 29/12: las únicas emitidas del mes sin PDF son esas 55 (47 de QBO y 8 de Anny).
 -- NADA se envía a ningún cliente: solo se guarda el PDF.
 --
@@ -61,9 +62,11 @@ as $function$
               select w.rate from public.customer_invoice_line l join public.withholding_rate w on w.id = l.withholding_rate_id where l.invoice_id = i.id) t) r
    where i.status = 'emitida' and i.pdf_path is null and not m.prueba and m.pdf_datos is not null and i.entry_id is not null
      and i.issued_at between now() - interval '3 days' and now() - interval '2 hours'
-     and i.updated_at < now() - interval '10 minutes'
+     -- Modificada después de emitirla: lo guardado puede ser ya lo de antes. Su PDF lo hace la ficha, que lo compara (guardadoEsLaFactura).
+     and not exists (select 1 from public.customer_invoice_event v where v.invoice_id = i.id and v.kind in ('modificada', 'cliente_cambiado', 'fecha_cambiada', 'corregida', 'pdf_por_rehacer'))
   ) x
-   order by x.issued_at
+   -- Las que esperan solo diez minutos, primero: un lote atrasado de «Facturar el mes» no las retrasa.
+   order by (x.factura ? 'guardada'), x.issued_at
    limit greatest(1, least(coalesce(p_limite, 3), 20))
 $function$;
 comment on function public.conta_facturas_sin_pdf(integer) is

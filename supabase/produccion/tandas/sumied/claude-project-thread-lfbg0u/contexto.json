@@ -2,7 +2,7 @@
  "_que": "El PDF de lo emitido del mes · medido en PRODUCCIÓN en solo lectura el 29/12: cambia una función (misma firma), ningún dato. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-29T13:30Z",
  "tanda": {
-  "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "3f61136ff42bf0a703efcc5a5715b8b5"
+  "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "eac535926e01acb080727218bf8cd8cc"
  },
  "contexto": {
   "tablas": [
@@ -14,6 +14,7 @@
    "public.conta_recibo",
    "public.conta_respaldo_lfbg0u_cobrado",
    "public.customer_invoice",
+   "public.customer_invoice_event",
    "public.customer_invoice_line",
    "public.customer_invoice_payment",
    "public.customer_invoice_suplido",

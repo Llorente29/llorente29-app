@@ -9,7 +9,7 @@ do $$
 declare
   a uuid := gen_random_uuid(); em uuid := gen_random_uuid(); u uuid := gen_random_uuid(); p uuid := gen_random_uuid(); f uuid[] := '{}'; k int; v uuid; r jsonb; q jsonb; n int;
   v_iva uuid := (select id from public.tax_rate where code = 'iva_general' and is_system);
-  -- 1, la suya · 2, emitida hace una hora · 3, ya con PDF · 4, de prueba · 5, sin lo que pinta su PDF · 6, de hace cuatro días · 7, recién tocada · 8, un borrador · 9, sin asiento
+  -- 1, la suya · 2, emitida hace una hora · 3, ya con PDF · 4, de prueba · 5, sin lo que pinta su PDF · 6, de hace cuatro días · 7, modificada después · 8, un borrador · 9, sin asiento
   c constant int := 9;
 begin
   insert into public.accounts (id, name, slug) values (a, 'Despacho inventado', 'pdfm-' || left(a::text, 8));
@@ -21,7 +21,8 @@ begin
                                          base, tax, total, entry_id, pdf_path, issued_at, updated_at)
     values (v, a, em, case when k = 8 then 'borrador' else 'emitida' end, 'factura', 'a_mano', '1', 2026, 9000 + k, '2026/1/' || (9000 + k), current_date, current_date, p,
             jsonb_build_object('nombre', 'Cliente Inventado', 'nif', 'B00000000'), 100, 21, 131, case when k <> 9 then gen_random_uuid() end, case when k = 3 then 'a.pdf' end,
-            now() - case k when 2 then interval '1 hour' when 6 then interval '4 days' else interval '3 hours' end, now() - case when k = 7 then interval '1 minute' else interval '1 hour' end);
+            now() - case k when 2 then interval '1 hour' when 6 then interval '4 days' else interval '3 hours' end, now() - interval '1 hour');
+    if k = 7 then insert into public.customer_invoice_event (account_id, company_id, invoice_id, kind, text) values (a, em, v, 'modificada', 'Inventado'); end if;
     insert into public.customer_invoice_line (account_id, company_id, invoice_id, position, concept, quantity, unit_price, tax_rate_id, tax_pct, revenue_account_id, amount, tax_amount)
     values (a, em, v, 1, 'Servicio inventado', 1, 100, v_iva, 21, gen_random_uuid(), 100, 21);
     insert into public.customer_invoice_suplido (account_id, company_id, invoice_id, position, concept, amount, company_account_id) values (a, em, v, 1, 'Tasa inventada', 10, gen_random_uuid());
