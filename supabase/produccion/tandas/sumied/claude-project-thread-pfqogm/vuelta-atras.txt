@@ -1,3 +1,3 @@
-# CHB2 · la vuelta atrás: se dejan de copiar los directos. Lo ya copiado se queda, con la misma gente.
-cuenta: scripts/conta/produccion/cuentas/chb2-directos.sql
-supabase/vuelta-atras/20261229T0740_pfqogm_chb2_directos_de_su_dueno.down.sql
+# CHB3 · la vuelta atrás: la comprobación de antes, y fuera la medida.
+cuenta: scripts/conta/produccion/cuentas/chb3-dos-usuarios.sql
+supabase/vuelta-atras/20261229T0905_pfqogm_chb3_los_dos_usuarios_de_julio.down.sql

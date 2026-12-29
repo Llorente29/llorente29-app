@@ -1,6 +1,6 @@
 {
- "_que": "CHB2 · añade dos columnas y dos funciones del servidor, y cambia otras dos de la copia de los chats. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-29T07:40Z",
- "tanda": { "supabase/migrations/20261229T0740_pfqogm_chb2_directos_de_su_dueno.sql": "0734e6ca56ef916dd4127999d14769ec" },
+ "_que": "CHB3 · cambia una función de la copia de los chats y añade otra que solo lee. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-29T09:05Z",
+ "tanda": { "supabase/migrations/20261229T0905_pfqogm_chb3_los_dos_usuarios_de_julio.sql": "d5bf0d4844897417d9f46948ffd5374d" },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
