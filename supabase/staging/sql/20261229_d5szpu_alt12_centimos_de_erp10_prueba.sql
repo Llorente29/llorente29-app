@@ -4,8 +4,8 @@
 --   1 · se aplica dos veces: respaldos y permisos
 --   2 · una sociedad con un asiento descuadrado en 0,01 € y otro en 0,10 € entra entera: importes tal cual, con su marca, y su mes no sale en rojo
 --   3 · la misma con 0,11 € para en la comprobación, y la carga tampoco la deja
---   4 · lo nuevo de cada día: 0,01 € entra marcado; 0,11 €, no
---   5 · un asiento hecho en Sumied sigue exigiendo el céntimo, también con la marca puesta a mano
+--   4 · lo nuevo de cada día: 0,01 € entra marcado; 0,11 €, no; y al cambiar en ERP10, la marca cambia con él
+--   5 · un asiento hecho en Sumied sigue exigiendo el céntimo, también con la marca puesta a mano; y desde la API no se convierte en traído
 --   6 · la vuelta atrás
 --
 -- sin usuario: lo del servidor se llama como service_role, dentro del bloque.
@@ -26,13 +26,14 @@ set local statement_timeout = '180s';
 create temp table _f on commit drop as select f, coalesce((select r.huella from public.funcion_respaldo r where r.migracion = '20261229T1630' and r.firma::regprocedure = f::regprocedure),
                                                           md5(pg_get_functiondef(f::regprocedure))) antes
   from unnest(array['public.conta_alta_sociedad_comprobar(uuid,uuid)', 'public.conta_traer_cargar(uuid,text,jsonb,text)', 'public._conta_traer_seguir(uuid,timestamp with time zone)',
-                    'public._conta_traer_lo_nuevo(uuid,date,date,jsonb,text,boolean)', 'public.conta_motivos_para_validar(uuid)']) f;
+                    'public._conta_traer_lo_nuevo(uuid,date,date,jsonb,text,boolean)', 'public.conta_motivos_para_validar(uuid)', 'public.conta_erp10_cambio_igualar(uuid,text,jsonb,text)',
+                    'public.journal_entry_inalterable()']) f;
 \i supabase/migrations/20261229T1630_d5szpu_alt12_centimos_de_erp10.sql
 create temp table _g on commit drop as select f, md5(pg_get_functiondef(f::regprocedure)) nueva from _f;
 \i supabase/migrations/20261229T1630_d5szpu_alt12_centimos_de_erp10.sql
 do $$ begin
   if exists (select 1 from _g where nueva <> md5(pg_get_functiondef(f::regprocedure))) then raise exception 'PRUEBA ALT12 · 1: la segunda vez cambia algo.'; end if;
-  if (select count(*) from public.funcion_respaldo r join _f on r.firma::regprocedure = _f.f::regprocedure and r.huella = _f.antes where r.migracion = '20261229T1630') <> 5 then
+  if (select count(*) from public.funcion_respaldo r join _f on r.firma::regprocedure = _f.f::regprocedure and r.huella = _f.antes where r.migracion = '20261229T1630') <> 7 then
     raise exception 'PRUEBA ALT12 · 1: los respaldos no son las funciones de antes.'; end if;
   if has_function_privilege('anon', 'public._conta_traer_marcar_descuadre(uuid)', 'execute') or has_function_privilege('authenticated', 'public._conta_traer_marcar_descuadre(uuid)', 'execute') then
     raise exception 'PRUEBA ALT12 · 1: la marca la puede poner quien no debe.'; end if;
@@ -136,6 +137,26 @@ do $$ declare e uuid := (select empresa from _e); r jsonb; v text; begin
   raise notice 'PRUEBA ALT12 · 4: lo nuevo de cada día, con su marca hasta 0,10 €. OK';
 end $$;
 
+-- El mismo asiento cambia en ERP10: la marca es siempre la de lo que hay allí.
+do $$ declare e uuid := (select empresa from _e); a uuid; r jsonb; v text; x record; begin
+  select account_id into a from public.company where id = e;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  insert into public.conta_erp10_traida_sola (company_id, account_id, encendida, igualar_cambios) values (e, a, true, true)
+    on conflict (company_id) do update set encendida = true, igualar_cambios = true;
+  for x in select * from (values (1, 0, ''), (2, 3, '-0.03')) t(vuelta, de_mas, marca) order by vuelta loop
+    insert into public.conta_erp10_cambio (company_id, account_id, clave, tipo, fecha, numero, huella, se_puede, primero_en, entry_id)
+    select e, a, '2026|2|12', 'cambiado', '2026-11-10', '2/12', 'x' || x.vuelta, true, now() - interval '9 minutes', j.id from public.journal_entry j where j.company_id = e and j.external_number = '12'
+      on conflict (company_id, clave) do update set estado = 'visto', se_puede = true, primero_en = excluded.primero_en, huella = excluded.huella;
+    r := public.conta_erp10_cambio_igualar(e, '2026|2|12', pg_temp.datos('2026-11-10', array[x.de_mas], 11) || '{"facturas":[]}', null);
+    if r->>'estado' <> 'igualado' then raise exception 'PRUEBA ALT12 · 4: no se iguala: %', r; end if;
+    select concat_ws(':', (select sum(l.debit) - sum(l.credit) from public.journal_line l where l.entry_id = j.id),
+             (select string_agg(m->>'diferencia', '+') from jsonb_array_elements(j.reasons) m where m->>'decision' = 'descuadre-de-diez')) into v
+      from public.journal_entry j where j.company_id = e and j.external_number = '12';
+    if v is distinct from concat_ws(':', (x.de_mas / -100.0)::numeric(12,2), nullif(x.marca, '')) then raise exception 'PRUEBA ALT12 · 4: al igualar, la marca no es la de ERP10 (vuelta %): %', x.vuelta, v; end if;
+  end loop;
+  raise notice 'PRUEBA ALT12 · 4: al igualar un cambio, la marca se quita o se pone. OK';
+end $$;
+
 -- 5 ─────────────────────────────────────────────────────────────────
 do $$ declare e uuid := (select empresa from _e); x uuid; v text; begin
   -- Hecho en Sumied, con la marca puesta a mano.
@@ -145,6 +166,14 @@ do $$ declare e uuid := (select empresa from _e); x uuid; v text; begin
   update public.journal_entry set reasons = '[]' where id = x;
   perform public._conta_traer_marcar_descuadre(x);
   if (select reasons::text from public.journal_entry where id = x) <> '[]' then raise exception 'PRUEBA ALT12 · 5: marca un asiento hecho en Sumied.'; end if;
+  -- Y desde la API no se convierte en traído para saltarse el céntimo.
+  update public.journal_entry set reasons = '[{"decision":"descuadre-de-diez"}]' where id = x;
+  perform set_config('request.jwt.claims', '{"sub":"d5ac0000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+  perform set_config('role', 'authenticated', true);
+  perform pg_temp.falla(format('update public.journal_entry set source_type = ''migrated'', external_program = ''ERP10'' where id = %L', x), 'Un asiento es traído%');
+  update public.journal_entry set concept = 'Inventado ALT12, cambiado' where id = x;
+  perform set_config('role', 'none', true);
+  if (select source_type || concept from public.journal_entry where id = x) <> 'manualInventado ALT12, cambiado' then raise exception 'PRUEBA ALT12 · 5: un asiento por validar ya no se puede cambiar.'; end if;
   -- Los traídos, con su marca o cuadrados: valen.
   select string_agg(external_number || ':' || (select count(*) from public.conta_motivos_para_validar(j.id) m where m.codigo = 'no_cuadra'), ' ' order by external_number) into v
     from public.journal_entry j where j.company_id = e and j.source_type = 'migrated' and j.entry_date = '2026-01-10';

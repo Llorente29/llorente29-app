@@ -94,7 +94,8 @@ export function porQueNoSeTrae(a: ApunteT): string | null {
   const lineas = a.lineas.filter((l) => !lineaSinCuentaACero(l))
   if (lineas.some((l) => !l.cuenta.trim())) return `${quien} lleva una línea con importe y sin cuenta: corrígelo en ERP10.`
   const debe = lineas.reduce((s, l) => s + l.debe, 0), haber = lineas.reduce((s, l) => s + l.haber, 0)
-  if (debe !== haber) return `${quien} no cuadra en ERP10 (${euros(debe)} al debe y ${euros(haber)} al haber): corrígelo allí.`
+  // Por céntimos de redondeo (hasta 0,10 €) entra tal cual y marcado, como en la base (_conta_traer_marcar_descuadre).
+  if (Math.abs(debe - haber) > 10) return `${quien} no cuadra en ERP10 (${euros(debe)} al debe y ${euros(haber)} al haber): corrígelo allí.`
   if (lineas.length < 2) return `${quien} tiene menos de dos líneas: corrígelo en ERP10.`
   return null
 }

@@ -1,5 +1,5 @@
 -- supabase/migrations/20261229T1630_d5szpu_alt12_centimos_de_erp10.sql
--- cambia: conta_alta_sociedad_comprobar, conta_traer_cargar, _conta_traer_seguir, _conta_traer_lo_nuevo, conta_motivos_para_validar · prueba: supabase/staging/sql/20261229_d5szpu_alt12_centimos_de_erp10_prueba.sql
+-- cambia: conta_alta_sociedad_comprobar, conta_traer_cargar, _conta_traer_seguir, _conta_traer_lo_nuevo, conta_erp10_cambio_igualar, conta_motivos_para_validar, journal_entry_inalterable · prueba: supabase/staging/sql/20261229_d5szpu_alt12_centimos_de_erp10_prueba.sql
 --
 -- ALT12 · UN ASIENTO QUE EN ERP10 NO CUADRA POR CÉNTIMOS ENTRA TAL CUAL, CON SU MARCA, TAMBIÉN EN EL ALTA DE UNA SOCIEDAD Y EN LO NUEVO DE CADA DÍA.
 --   · Es la misma regla de la 20261222T0700 («Importar empresa», Julio 22/12): lo que ERP10 tiene descuadrado por redondeo no se corrige allí; Sumied es su espejo.
@@ -7,7 +7,9 @@
 --   · Cuatro sociedades con actividad en 2026 no entran por esto: 1 asiento, 1 asiento, 83 y 140, casi todos de 0,01 €.
 --   · Solo lo traído de ERP10 (source_type «migrated») y solo con la marca, que la pone _conta_traer_marcar_descuadre mientras el asiento es un borrador recién traído. Un asiento hecho en
 --     Sumied sigue exigiendo el céntimo. El cierre del mes ya respeta esa marca (conta_cierre_bloque_asientos, 20261222T0700).
---   · Las cinco funciones llevan su respaldo y solo cambian en su trozo. Esta migración no toca ninguna fila.
+--   · Un asiento no pasa a «traído» ni deja de serlo desde la API: hasta ahora podía, y con la marca puesta a mano se saltaría el céntimo (journal_entry_inalterable).
+--   · Al igualar un asiento cambiado en ERP10, el de siempre se queda con la marca del recién traído, o sin ella si allí ya cuadra.
+--   · Las siete funciones llevan su respaldo y solo cambian en su trozo. Esta migración no toca ninguna fila.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T1630_d5szpu_alt12_centimos_de_erp10.down.sql
 set local lock_timeout = '10s';
 
@@ -48,6 +50,23 @@ begin
      $a$    v_ids := v_ids || jsonb_build_object((a->>'clave') || '|' || (a->>'fecha'), v_r->>'id');$a$,
      $b$    perform public._conta_traer_marcar_descuadre((v_r->>'id')::uuid);   -- ALT12
     v_ids := v_ids || jsonb_build_object((a->>'clave') || '|' || (a->>'fecha'), v_r->>'id');$b$),
+    -- El asiento cambiado en ERP10: la marca, la del recién traído.
+    ('public.conta_erp10_cambio_igualar(uuid,text,jsonb,text)',
+     $a$concept = v_n.concept, party_id = v_n.party_id, document_ref = v_n.document_ref, document_date = v_n.document_date where id = v_e.id;$a$,
+     $b$concept = v_n.concept, party_id = v_n.party_id, document_ref = v_n.document_ref, document_date = v_n.document_date,
+               reasons = (select coalesce(jsonb_agg(x), '[]'::jsonb) from (   -- ALT12
+                            select x from jsonb_array_elements(coalesce(v_e.reasons, '[]'::jsonb)) x where x->>'decision' is distinct from 'descuadre-de-diez'
+                            union all select x from jsonb_array_elements(coalesce(v_n.reasons, '[]'::jsonb)) x where x->>'decision' = 'descuadre-de-diez') q)
+         where id = v_e.id;$b$),
+    -- Traído o hecho aquí, lo es para siempre: desde la API no se cambia (este disparador corre como quien escribe).
+    ('public.journal_entry_inalterable()',
+     $a$  new.updated_at := now();
+$a$,
+     $b$  new.updated_at := now();
+  if new.source_type is distinct from old.source_type and 'migrated' in (old.source_type, new.source_type) and current_user in ('authenticated', 'anon') then   -- ALT12
+    raise exception 'Un asiento es traído de otro programa o hecho en Sumied desde que entra: eso no se cambia.' using errcode = '42501';
+  end if;
+$b$),
     -- La regla de validar: al céntimo, salvo lo traído con su marca.
     ('public.conta_motivos_para_validar(uuid)',
      $a$  if v_debe <> v_haber then$a$,

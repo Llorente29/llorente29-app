@@ -1,8 +1,8 @@
 {
- "_que": "ALT12 · cinco funciones de traer de ERP10 y de validar. El contexto de verdad lo mide el workflow en el ensayo.",
+ "_que": "ALT12 · siete funciones de traer de ERP10 y de validar. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-29T15:30Z",
  "tanda": {
-  "supabase/migrations/20261229T1630_d5szpu_alt12_centimos_de_erp10.sql": "2867b290d6b5de7b0642bcfad80741a0"
+  "supabase/migrations/20261229T1630_d5szpu_alt12_centimos_de_erp10.sql": "12860417cfe668264f81bb59b58197f3"
  },
  "contexto": {
   "tablas": [],
