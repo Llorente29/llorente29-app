@@ -11,8 +11,8 @@
 --       02/10 se enlaza con su asiento y su factura; el del 22/10 dice lo que le falta; y un asiento del 01/11 devuelve los 200,00 a partidas pendientes.
 --   4 · 8 cargos sin cliente ya dicen de quién son. 4 siguen sin su factura y en partidas pendientes. Los otros 4 (821,03) son de una constitución y sus facturas las dio
 --       Julio el 29/12, en un PDF de Drive: 3 quedan con su documento. El cuarto, 484,25, lleva una factura de 407,94: los otros 76,31 no tienen la suya, y sigue abierto.
---       Dos asientos pasan a la cuenta de suplidos de su cliente lo que tiene factura (744,72): lo pagado en octubre, al 31/10 (684,51), para que octubre cierre bien,
---       y lo del 13/11, a su día (60,21). Los 76,31 se quedan en partidas pendientes. No se factura nada.
+--       Dos asientos pasan los cuatro a la cuenta de suplidos de su cliente: lo pagado en octubre, al 31/10 (760,82), para que octubre cierre bien, y lo del 13/11,
+--       a su día (60,21). Los 76,31 van también («ponlo como los otros», Julio, 29/12). No se factura nada.
 --   5 · 14 compras pequeñas (329,16), en el segundo bloque: 12 (314,04) a gasto sin factura, con el sí de Julio, y 2 (15,12) contra la factura que ya estaba apuntada
 --       y sin pagar: el Uber del 04/11 (1441) y el aparcamiento del 24/11 (1781). Apuntarlas como gasto las habría contado dos veces.
 -- Cierra 21 y no reabre ninguno: el del 22/10 (200,00) cambia su documento por el bueno.
@@ -70,7 +70,7 @@ begin
     ('05ccc06d-5055-4bf2-a356-3131851189cd', '2026-10-02', -200.00, null, null, 'con_documento', null, null, 'Registro Mercantil, provisión de la factura D/2026/114909 (entrada 161.617)'),
     ('26b4f1a8-3839-4765-b66f-d6f7d9cadd3d', '2026-10-22', -200.00, '55500000', 'con_documento', 'con_documento', '55500021', null, 'Registro Mercantil, provisión de la factura D/2026/122012, de %s (en Drive)'),
     ('a66e34a9-bec6-4c02-9000-a925b5d2ccbc', '2026-11-13', -60.21, '55500000', 'falta', 'con_documento', '55500021', null, 'Registro Mercantil, resto de la factura D/2026/122012 y su BORME/2026/113123, de %s (en Drive)'),
-    ('17540af6-45da-48fa-9a70-5ff025c9a269', '2026-10-22', -484.25, '55500000', 'falta', 'falta', '55500021', null, 'Notaría, factura A-0002117 (407,94 €) de %s, en Drive: los otros 76,31 € cobrados no tienen su factura: por aclarar'),
+    ('17540af6-45da-48fa-9a70-5ff025c9a269', '2026-10-22', -484.25, '55500000', 'falta', 'falta', '55500021', null, 'Notaría, factura A-0002117 (407,94 €) de %s, en Drive: falta la de los otros 76,31 €'),
     ('f0b1388e-cb8a-479e-bf8c-345eba7e790f', '2026-10-22', -76.57, '55500000', 'falta', 'con_documento', '55500021', null, 'Notaría, factura A-0002118 de %s (en Drive)'),
     ('6f9f5065-0122-4b82-94a0-6916b0eb085e', '2026-11-20', -14.51, '55500000', 'falta', 'falta', '43001274', null, 'Registro Mercantil, cuentas anuales de %s, gasto de QBO: falta su factura'),
     ('7e84ca01-1415-400e-9888-2c556e8dcad7', '2026-11-20', -137.62, '55500000', 'falta', 'falta', '43001274', null, 'Registro Mercantil, cuentas anuales de %s, gasto de QBO: falta su factura'),
@@ -137,7 +137,7 @@ begin
   create temp table _pb_saldo on commit drop as
   select z.code, z.cambia, a.id, (select coalesce(sum(l.debit - l.credit), 0) from public.journal_line l join public.journal_entry j on j.id = l.entry_id
                                    where l.company_account_id = a.id and j.status in ('validado', 'anulado')) antes
-    from (values ('62800005', 450.00), ('40000335', -450.00), ('55500000', -544.72), ('55500021', 744.72), ('40000003', -200.00), ('57200000', 0.00), ('57200001', 0.00)) z(code, cambia)
+    from (values ('62800005', 450.00), ('40000335', -450.00), ('55500000', -621.03), ('55500021', 821.03), ('40000003', -200.00), ('57200000', 0.00), ('57200001', 0.00)) z(code, cambia)
     join public.company_account a on a.company_id = v_e and a.code = z.code;
   if (select count(*) from _pb_saldo) <> 7 or (select sum(cambia) from _pb_saldo) <> 0 then raise exception 'QBO · Bitrix 29/12: falta alguna cuenta o no suma.'; end if;
 
@@ -179,15 +179,16 @@ begin
   perform public._journal_entry_validar(v_pase, v_quien);
   update public.conta_respaldo_pckqu4_bitrix set entry_id = v_pase where id = v_reg;
 
-  -- LOS 4 PAGOS DE LA CONSTITUCIÓN, a la cuenta de su cliente: lo que tiene factura (407,94 + 76,57 + 201,10 + 59,11 = 744,72), cada parte en el mes en que se pagó.
+  -- LOS 4 PAGOS DE LA CONSTITUCIÓN, a la cuenta de su cliente (484,25 + 76,57 + 200,00 + 60,21 = 821,03), cada parte en el mes en que se pagó.
   -- Lo de octubre va al 31/10: es un traspaso sin IVA ni retención, que entra con el mes cerrado, y la salida a ERP10 empieza el 26/10.
   v_r := public._journal_entry_proponer(v_e,
     jsonb_build_object('series', 3, 'fecha', date '2026-10-31', 'concepto', 'Suplidos de una constitución: a la cuenta de su cliente', 'source_type', 'manual', 'confianza', 'seguro',
-                       'porque', 'Notaría y Registro pagados el 22/10, con sus facturas a nombre del cliente. Los 76,31 que la notaría cobró sin su factura se quedan en partidas pendientes, por aclarar.', 'razones', '[]'::jsonb),
+                       'porque', 'Notaría y Registro pagados el 22/10, con sus facturas a nombre del cliente. De los 484,25 de la notaría, 76,31 no tienen aún su factura.', 'razones', '[]'::jsonb),
     jsonb_build_array(jsonb_build_object('cuenta', '55500021', 'debe', 407.94, 'haber', 0, 'comun', true, 'documento', 'A-0002117', 'concepto', 'Notaría, factura A-0002117'),
+                      jsonb_build_object('cuenta', '55500021', 'debe', 76.31, 'haber', 0, 'comun', true, 'concepto', 'Notaría, resto del cobro del 22/10: falta su factura'),
                       jsonb_build_object('cuenta', '55500021', 'debe', 76.57, 'haber', 0, 'comun', true, 'documento', 'A-0002118', 'concepto', 'Notaría, factura A-0002118'),
                       jsonb_build_object('cuenta', '55500021', 'debe', 200.00, 'haber', 0, 'comun', true, 'documento', 'D/2026/122012', 'concepto', 'Registro Mercantil, provisión de la D/2026/122012'),
-                      jsonb_build_object('cuenta', '55500000', 'debe', 0, 'haber', 684.51, 'comun', true, 'concepto', 'Notaría y Registro del 22/10: ya tienen cliente')),
+                      jsonb_build_object('cuenta', '55500000', 'debe', 0, 'haber', 760.82, 'comun', true, 'concepto', 'Notaría y Registro del 22/10: ya tienen cliente')),
     '{}'::jsonb, v_quien, null);
   v_suplido := (v_r ->> 'id')::uuid;
   perform public._journal_entry_validar(v_suplido, v_quien);
