@@ -7,3 +7,6 @@ supabase/staging/sql/20261228_kw505m_cuenta_propia_prueba.sql
 # LAB3f · los trabajadores de una empresa con su propia cuenta se guardan en ella
 supabase/migrations/20261228T1900_kw505m_cegid_en_su_cuenta.sql
 supabase/staging/sql/20261228_kw505m_en_su_cuenta_prueba.sql
+# LAB3f · «Actualizar con Cegid» deja a los trabajadores igual que en Cegid
+supabase/migrations/20261229T0800_kw505m_igual_que_cegid.sql
+supabase/staging/sql/20261229_kw505m_igual_que_cegid_prueba.sql

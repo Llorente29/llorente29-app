@@ -1,6 +1,6 @@
-# LAB3f · Laboral · «Actualizar con Cegid» guarda a los trabajadores de una empresa con su propia cuenta en esa cuenta. Rama claude/project-thread-kw505m (28/12/2026).
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La 1530 y la 1700 de esta rama ya están en producción.
+# LAB3f · Laboral · «Actualizar con Cegid» deja a los trabajadores igual que en Cegid. Rama claude/project-thread-kw505m (29/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La 1530, la 1700 y la 1900 de esta rama ya están en producción.
 #
-#   1900  Cambia ocho funciones de la lectura sin tocar su firma, añade tres y una columna. Filas: la marca de una cuenta y la empresa de sus cuatro locales.
-supabase/migrations/20261228T1900_kw505m_cegid_en_su_cuenta.sql
-cuenta: scripts/conta/produccion/cuentas/lab3f-en-su-cuenta.sql
+#   0800  Cambia trozos de una función (la que compara lo leído con lo que hay) sin tocar su firma, y añade dos de consulta. No toca ninguna fila.
+supabase/migrations/20261229T0800_kw505m_igual_que_cegid.sql
+cuenta: scripts/conta/produccion/cuentas/lab3f-igual-que-cegid.sql

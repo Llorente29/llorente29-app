@@ -9,7 +9,7 @@ import { BASE_DIEZNOM, ClienteDiezNom } from '../../../../../supabase/functions/
 import { COLUMNAS_CONEXION, COLUMNAS_CONTRATOS, contratoDe, filaDeFicha, leerTrabajadores, situacion, type ContextoEmpresa } from '../../../../../supabase/functions/_shared/erp10LaboralTraer'
 import { avisosDeLectura, codigoDelNombre, contarAcciones, contenidoDeLectura, empresasDeLaConexion, filasDeContratos, filasPorAclarar, juntarContratos, listadoDeLectura, nombreDeLectura, personaDeContrato, resumenDeVacios, sueldoEnCegid } from '@/modules/conta/laboral/importar/conexionCegid'
 import { resumenDeVuelta, type EmpresaVuelta } from '@/modules/conta/laboral/importar/actualizar'
-import { actualizarEmpresa, type BaseQueTrae, type FilaEnsayada, type LecturaCegid } from '../../../../../supabase/functions/_shared/erp10LaboralLote'
+import { actualizarEmpresa, unirRepetidas, type BaseQueTrae, type FilaEnsayada, type LecturaCegid } from '../../../../../supabase/functions/_shared/erp10LaboralLote'
 
 const HOY = '2026-12-28'
 type Fila = Record<string, unknown>
@@ -24,6 +24,8 @@ const ficha = (codigo: number, x: Fila = {}): Fila => ({
   fechaAlta: 20240301, fechaBaja: 0, categoria: 208, convenio: 12, codigoContrato: 200, fechaAntiguedad: 20240301, fechaNacimiento: 19900215, sexo: 2, centroTrabajo: 1, iban: 'ES0000000000000000000000',
   nacionalidad: 724, nivelFormativo: 23, detalleContrataciones: [contrato()], ...x,
 })
+/** Cada una con su NIF, inventado. */
+const suya = (codigo: number, x: Fila = {}): Fila => ficha(codigo, { nif: `0000000${codigo}T`, ...x })
 const EMPRESA: Fila = { codigo: 1140, nombre: 'EMPRESA INVENTADA SL', cif: 'B00000000', cuentaCotizacion: '28000000001', cuentasCotizacionPorCentro: false, centrosDeTrabajo: [{ numeroCentro: 1, nombreCentro: 'OBRADOR', cuentaCotizacion: '28000000002' }] }
 const ctx: ContextoEmpresa = { codigo: 1140, nombre: 'Empresa Inventada', nif: 'B00000000', nominas: null, cuenta: '28000000001', cuentaPorCentro: false, centros: new Map([[1, { numeroCentro: 1, nombreCentro: 'OBRADOR', cuentaCotizacion: '28000000002' }]]) }
 
@@ -278,16 +280,16 @@ describe('LAB3f · en la pantalla', () => {
   })
 
   it('«Actualizar con Cegid»: trae lo claro, deja fuera lo dudoso con su motivo, y todo suma', async () => {
-    // 1 entra; 2, sin contrato ni afiliación; 3, con la baja antes del alta; 4, se ha dicho que no; 5, sin contrato y se ha dicho que sí; 6, borrada en Sumied.
+    // 1 entra; 2 y 5, sin contrato ni afiliación (un socio, un administrador), también; 3, con la baja antes del alta; 4, se ha dicho que no; 6, borrada en Sumied.
     const sin = { detalleContrataciones: [], codigoContrato: 0, numeroAfiliacion: '' }
-    const t = await leer(doble([ficha(1), ficha(2, sin), ficha(3, { fechaBaja: 20200101 }), ficha(4), ficha(5, sin), ficha(6)]), { conBajas: true })
+    const t = await leer(doble([suya(1), suya(2, sin), suya(3, { fechaBaja: 20200101 }), suya(4), suya(5, sin), suya(6)]), { conBajas: true })
     const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
     const b = baseDoble()
     const dicho = { traer: new Set([5]), noTraer: new Set([4]), borrados: new Set([6]) }
     const r = await actualizarEmpresa(b.base, { id: 'e', codigo: '1140', nombre: 'Empresa Inventada' }, l, dicho)
-    expect(r).toMatchObject({ estado: 'hecha', lote: 'L', cuenta: { personas: 6, crear: 2, completar: 0, igual: 0, revisar: 3, noTraer: 1, contratos: 1 } })
-    expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[2, 'sin_contrato'], [3, 'por_aclarar'], [4, 'no'], [6, 'borrada']])
-    expect(JSON.stringify(r), 'lo que se guarda no nombra a nadie').not.toMatch(/PERSONA|INVENTADA|00000000T/)
+    expect(r).toMatchObject({ estado: 'hecha', lote: 'L', cuenta: { personas: 6, crear: 3, completar: 0, igual: 0, revisar: 2, noTraer: 1, contratos: 1 } })
+    expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[3, 'por_aclarar'], [4, 'no'], [6, 'borrada']])
+    expect(JSON.stringify(r), 'lo que se guarda no nombra a nadie').not.toMatch(/PERSONA|INVENTADA|\d{8}T/)
     expect(b.hecho).toEqual(['aplicar'])
     // La vez siguiente, todos los que entraron están igual: no se trae nada y lo leído se queda solo porque hay a quien mirar.
     const otra = baseDoble('igual')
@@ -301,7 +303,7 @@ describe('LAB3f · en la pantalla', () => {
 
   it('quien se llama igual que alguien de Sumied se pregunta por eso, aunque no tenga contrato; y un sí viejo no revive a quien se borró', async () => {
     const sin = { detalleContrataciones: [], codigoContrato: 0, numeroAfiliacion: '' }
-    const t = await leer(doble([ficha(1, sin), ficha(2)]), { conBajas: true })
+    const t = await leer(doble([suya(1, sin), suya(2)]), { conBajas: true })
     const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
     const b = baseDoble()
     const huellas: string[] = []
@@ -317,6 +319,42 @@ describe('LAB3f · en la pantalla', () => {
     expect(huellas[0], 'cada lectura va en su lote').not.toBe(huellas[1])
   })
 
+  it('Sumied queda como Cegid: solo se frena lo decidido en Sumied, y un contrato nuevo no es una duda si el de antes también viene', async () => {
+    const t = await leer(doble([suya(1, { detalleContrataciones: [contrato({ numeroContratacion: 2, fechaAlta: 20260101 }), contrato({ fechaBaja: 20251231 })] }), suya(2)]), { conBajas: true })
+    const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
+    const nada = { traer: new Set<number>(), noTraer: new Set<number>(), borrados: new Set<number>() }
+    const con = (abiertoDesde: string) => {
+      const b = baseDoble('igual')
+      const cargadas: number[] = []
+      const base: BaseQueTrae = {
+        ...b.base, cargar: async (lote, xs, nuevo, hoja) => { if (hoja === 'contratos') cargadas.push(...xs.map((x) => x.fila)); return b.base.cargar(lote, xs, nuevo, hoja) },
+        filas: async (lote, hoja) => (await b.base.filas(lote, hoja)).map((f) => (f.id === 'trabajadores1' ? { ...f, otroContrato: true, abiertoDesde } : f)),
+      }
+      return { base, cargadas }
+    }
+    const suyo = con('2024-03-01')
+    expect((await actualizarEmpresa(suyo.base, { id: 'e', codigo: '1140', nombre: 'x' }, l, nada)).cuenta).toMatchObject({ otroContrato: 0 })
+    expect(suyo.cargadas.filter((n) => personaDeContrato(n) === 1)).toHaveLength(2)
+    const ajeno = con('2019-01-01')
+    expect((await actualizarEmpresa(ajeno.base, { id: 'e', codigo: '1140', nombre: 'x' }, l, nada)).cuenta, 'si Cegid no lo tiene, se pregunta').toMatchObject({ otroContrato: 1 })
+    expect(ajeno.cargadas.filter((n) => personaDeContrato(n) === 1)).toEqual([])
+  })
+
+  it('dos fichas de Cegid con el mismo NIF son una persona: la que sigue de alta, con los contratos de las dos', async () => {
+    const baja = { fechaAlta: 20230101, fechaBaja: 20231231, detalleContrataciones: [contrato({ fechaAlta: 20230101, fechaBaja: 20231231 })] }
+    const t = await leer(doble([suya(1), suya(2, { ...baja, nif: '00000009T' }), suya(3, { nif: '00000009T' }), suya(4, { nif: '' }), suya(5, { nif: '' })]), { conBajas: true })
+    const l = { ...t, columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
+    const { lectura, repetidas } = unirRepetidas(l, HOY)
+    expect(repetidas).toBe(1)
+    expect(lectura.filas.map((f) => f.codigo), 'sin NIF no se junta a nadie').toEqual([1, 3, 4, 5])
+    expect([lectura.total, lectura.deAlta, lectura.deBaja]).toEqual([4, 4, 0])
+    const c = lectura.filas[1].contratos
+    expect(c.map((k) => [k['Código'], k['Inicio del contrato'], k['Final del contrato'], k['Número de contrato']])).toEqual([['3', '2024-03-01', undefined, '1'], ['3', '2023-01-01', '2023-12-31', undefined]])
+    const r = await actualizarEmpresa(baseDoble().base, { id: 'e', codigo: '1140', nombre: 'x' }, l, { traer: new Set(), noTraer: new Set(), borrados: new Set() }, HOY)
+    expect(r.cuenta).toMatchObject({ personas: 4, deAlta: 4, deBaja: 0, repetidas: 1 })
+    expect(unirRepetidas(lectura, HOY).lectura, 'sin repetidas, tal cual').toBe(lectura)
+  })
+
   it('una empresa sin nadie no guarda nada, y sin la ficha de la empresa no se trae a nadie', async () => {
     const l = { ...(await leer(doble([]))), columnas: COLUMNAS_CONEXION, columnasContratos: COLUMNAS_CONTRATOS } as unknown as LecturaCegid
     const b = baseDoble()
@@ -328,7 +366,7 @@ describe('LAB3f · en la pantalla', () => {
   })
 
   it('la cifra de la pantalla suma su desglose, y lo deshecho no cuenta', () => {
-    const cuenta = { personas: 5, deAlta: 4, deBaja: 1, crear: 2, completar: 1, igual: 0, revisar: 1, noTraer: 1, contratos: 6, otroContrato: 0, situacion: 0, sinCentro: 0, vacios: { IBAN: 3 } }
+    const cuenta = { personas: 5, deAlta: 4, deBaja: 1, crear: 2, completar: 1, igual: 0, revisar: 1, noTraer: 1, contratos: 6, otroContrato: 0, situacion: 0, sinCentro: 0, repetidas: 1, vacios: { IBAN: 3 } }
     const e = (id: string, estado: EmpresaVuelta['estado'], c: typeof cuenta | null, hecha_en = '2026-12-28T10:05:00Z'): EmpresaVuelta => ({ id, codigo: id, nombre: id, estado, motivo: null, cuenta: c, hecha_en, traidos: [] })
     const r = resumenDeVuelta({
       conexion: true, abre: true, revisar: [], vuelta: { pedida_en: '2026-12-28T10:00:00Z', acabada_en: null, automatica: false, cada_dia: true, espera_hasta: null },
@@ -338,6 +376,7 @@ describe('LAB3f · en la pantalla', () => {
     expect(r.enSumied + r.revisar + r.noTraer).toBe(r.personas)
     expect(r.deAlta + r.deBaja).toBe(r.personas)
     expect(r.conGente + r.sinNadie + r.fallos + r.pendientes + r.deshechas).toBe(r.empresas)
+    expect(r.repetidas).toBe(2)
     expect([r.nuevas, r.contratos, r.enMarcha, r.vacios.IBAN], 'de la vuelta de ayer no cuenta lo nuevo').toEqual([2, 6, true, 6])
   })
 

@@ -1,3 +1,3 @@
-# LAB3f · vuelta atrás: repone las ocho funciones, la marca y los locales.
-supabase/vuelta-atras/20261228T1900_kw505m_cegid_en_su_cuenta.down.sql
-cuenta: scripts/conta/produccion/cuentas/lab3f-en-su-cuenta.sql
+# LAB3f · vuelta atrás: repone la función y quita las dos nuevas.
+supabase/vuelta-atras/20261229T0800_kw505m_igual_que_cegid.down.sql
+cuenta: scripts/conta/produccion/cuentas/lab3f-igual-que-cegid.sql
