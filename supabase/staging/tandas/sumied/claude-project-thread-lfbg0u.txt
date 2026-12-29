@@ -1,2 +1,2 @@
-# Las dos del despacho con su IVA al gasto (1930), con su prueba, en ROLLBACK.
-supabase/staging/sql/20261229_lfbg0u_dos_del_despacho_iva_al_gasto_prueba.sql
+# Soltar los ocho envíos de QBO (0045), con su prueba, en ROLLBACK.
+supabase/staging/sql/20261230_lfbg0u_qbo_soltar_ocho_emitidas_prueba.sql
