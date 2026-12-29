@@ -37,7 +37,7 @@ const lista = (xs: readonly (readonly [string, string])[]) => () => xs.map(([val
 const cat = (k: Exclude<keyof Catalogos, 'convenios'>, conCodigo = true) => (l: Listas) =>
   (l.catalogos?.[k] ?? []).map((x) => ({ valor: x.codigo, texto: conCodigo ? `${x.codigo} · ${x.texto}` : x.texto }))
 
-const SEXOS = lista([['M', 'Mujer'], ['H', 'Hombre']])
+const SEXOS = lista([['Mujer', 'Mujer'], ['Hombre', 'Hombre']])
 const NIVELES = lista(([['11', 'Primaria sin terminar'], ['12', 'Primaria'], ['22', 'Primera etapa de secundaria'], ['23', 'ESO'], ['32', 'Bachillerato'], ['33', 'Grado medio de FP'],
   ['51', 'Grado superior de FP'], ['55', 'Grado universitario'], ['60', 'Máster'], ['61', 'Doctorado'], ['80', 'Sin estudios']] as const).map(([v, t]) => [v, `${v} · ${t}`] as const))
 const VIAS = lista(['Calle', 'Avenida', 'Plaza', 'Paseo', 'Camino', 'Carretera', 'Otra'].map((v) => [v, v] as const))

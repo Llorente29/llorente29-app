@@ -39,7 +39,16 @@ export interface EmitidaSociedad {
   total: number
   /** VEX1 · De ERP10, en una sin I.V.A.: cómo la marca (erp10Traer.ts). No se compara: se enseña si falta en el libro. */
   marcas?: string
+  /** VEX3 · De una emitida con una parte sin I.V.A., qué operación es: decide su casilla del 303. Sin ella (la de ERP10 no se conoce, o un trozo leído antes), no se compara. */
+  operacion?: OperacionSinIva | null
 }
+/** E1, corriente (sin casilla); S2, inversión del sujeto pasivo ([122]); E5, a otro país de la U.E. ([59]). Sumied puede llevar otra (E2, N2…) puesta a mano. */
+export type OperacionSinIva = 'E1' | 'S2' | 'E5' | (string & {})
+/** El TipoFactura de ERP10 en una sociedad (paraLaBase.ts, operacionDeErp10). */
+const OPERACION_DE: Readonly<Record<number, OperacionSinIva>> = { 1: 'E1', 6: 'S2', 7: 'E5' }
+const CASILLA: Readonly<Record<string, string>> = { E1: 'exenta, sin casilla', S2: 'inversión del sujeto pasivo, a la 122', E5: 'a otro país de la U.E., a la 59' }
+/** VEX3 · La casilla se compara desde aquí: lo de antes está presentado y no se toca (Julio, 23/12). */
+const CASILLA_DESDE = '2026-10-01'
 export interface EmitidaSumied extends EmitidaSociedad {
   facturaId: string | null
   origen: 'sumied' | 'erp10'
@@ -85,11 +94,13 @@ export const claveErp10 = (f: Pick<EmitidaSociedad, 'ejercicio' | 'serie' | 'doc
 /** Una factura de ERP10 (ya en su forma corta) → la forma común. */
 export function deFacturaT(f: FacturaT): EmitidaSociedad {
   const fecha = deNumero(f.fecha)
+  const operacion = f.tramos.some((t) => !t.tipo && t.cuota === 0 && t.base !== 0) ? OPERACION_DE[f.tipoErp ?? 0] : undefined
   return {
     factura: f.numero, ejercicio: fecha ? Number(fecha.slice(0, 4)) : null, serie: f.serie, documento: f.documento,
     fecha, fechaFactura: deNumero(f.fechaFactura) ?? fecha, nif: f.nif,
     tramos: f.tramos.map((t) => ({ base: t.base, tipo: t.tipo ?? 0, cuota: t.cuota })), retencion: f.retencion?.importe ?? 0, total: f.total,
     ...(f.marcas ? { marcas: f.marcas } : {}),
+    ...(operacion ? { operacion } : {}),
   }
 }
 
@@ -196,7 +207,7 @@ function porTipo(ts: readonly TramoSociedad[]): TramoSociedad[] {
 }
 
 /** En qué no es igual la misma factura a los dos lados: cada cosa, en palabras. Vacío: es igual al céntimo. */
-export function enQueDifieren(s: EmitidaSociedad & Pick<EmitidaSumied, 'nifHeredado'>, r: EmitidaSociedad): { que: string; sumied: string; erp10: string }[] {
+export function enQueDifieren(s: EmitidaSociedad & Pick<EmitidaSumied, 'nifHeredado'> & Partial<Pick<EmitidaSumied, 'origen'>>, r: EmitidaSociedad): { que: string; sumied: string; erp10: string }[] {
   const out: { que: string; sumied: string; erp10: string }[] = []
   const mira = (que: string, a: string | number, b: string | number, va: string, vb: string) => { if (a !== b) out.push({ que, sumied: va, erp10: vb }) }
   mira('total', s.total, r.total, euros(s.total), euros(r.total))
@@ -206,6 +217,8 @@ export function enQueDifieren(s: EmitidaSociedad & Pick<EmitidaSumied, 'nifHered
     mira(`base al ${tipo} %`, a?.base ?? 0, b?.base ?? 0, euros(a?.base ?? 0), euros(b?.base ?? 0))
     mira(`IVA al ${tipo} %`, a?.cuota ?? 0, b?.cuota ?? 0, euros(a?.cuota ?? 0), euros(b?.cuota ?? 0))
   }
+  // VEX3 · La casilla de lo que va sin I.V.A., de una traída: los importes pueden ser iguales y el 303 no. La que nace en Sumied sale a ERP10 siempre como corriente.
+  if (s.origen === 'erp10' && s.operacion && r.operacion && (r.fecha ?? '') >= CASILLA_DESDE) mira('sin I.V.A.', s.operacion, r.operacion, CASILLA[s.operacion] ?? s.operacion, CASILLA[r.operacion] ?? r.operacion)
   mira('retención', s.retencion, r.retencion, euros(s.retencion), euros(r.retencion))
   // Sin número en ERP10, Sumied le pone el de su asiento: no es una diferencia.
   if (r.factura.trim() || s.factura.trim() !== String(r.documento)) mira('n.º de factura', facturaComparable(s.factura), facturaComparable(r.factura), s.factura || 'sin número', r.factura || 'sin número')

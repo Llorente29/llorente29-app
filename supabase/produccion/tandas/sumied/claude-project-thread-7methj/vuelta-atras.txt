@@ -1,3 +1,5 @@
-# VEX2 · la vuelta atrás: la cola, como la dejó CN6, y fuera lo nuevo.
-cuenta: scripts/conta/produccion/cuentas/vex2-cuadre-de-una-sociedad.sql
-supabase/vuelta-atras/20261229T0830_7methj_vex2_cuadre_de_una_sociedad.down.sql
+# VEX3 · la vuelta atrás: primero los datos y después las funciones.
+# Con el PR 1952 ya fusionado, antes hay que quitar el programa (paraLaBase.ts): sin estas funciones, los tipos 6 y 7 de ERP10 entrarían como exentas corrientes y nadie avisaría.
+cuenta: scripts/conta/produccion/cuentas/vex3-ventas-de-fuera-4t.sql
+supabase/vuelta-atras/20261229T1010_7methj_vex3_emitidas_de_fuera_4t.down.sql
+supabase/vuelta-atras/20261229T1000_7methj_vex3_operacion_de_la_emitida.down.sql

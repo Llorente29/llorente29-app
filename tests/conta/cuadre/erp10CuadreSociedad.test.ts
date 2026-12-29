@@ -45,6 +45,24 @@ describe('CN5a · emitidas de una sociedad', () => {
     expect(c.diferencias[0].valor_erp10).toBe('total: 121,01 € · IVA al 21 %: 21,01 € · fecha de la factura: 02/12/2026')
     suma(c.recuentos)
   })
+  it('VEX3 · la casilla de una venta sin IVA traída se compara, desde el 4T de 2026 y solo si se sabe en los dos lados', () => {
+    const cruda = (TipoFactura: number, p: Record<string, unknown> = {}) => deFacturaT(facturaT({ Serie: '1', Documento: 1001, Fecha: 20261201, NumeroFactura: '2026/1/1', CuentaCliente: '43000001', CifCliente: 'B00000000',
+      NombreCliente: 'INVENTADA', BaseImponible1: 100, PorcentajeIVA1: 0, CuotaIVA1: 0, TotalFactura: 100, TipoFactura, ...p }))
+    expect([1, 6, 7, 4].map((t) => cruda(t).operacion)).toEqual(['E1', 'S2', 'E5', undefined])
+    expect(cruda(6, { PorcentajeIVA1: 21, CuotaIVA1: 21, TotalFactura: 121 }).operacion).toBeUndefined()
+    const mia = (p: Partial<EmitidaSumied>) => s(1, { origen: 'erp10', tramos: [{ base: 10000, tipo: 0, cuota: 0 }], total: 10000, ...p })
+    const c = cuadrarEmitidas([mia({ operacion: 'E1' })], trozo([cruda(6)]))
+    expect(c.diferencias).toHaveLength(1)
+    expect(c.diferencias[0]).toMatchObject({ campo: 'distinta', valor_sumied: 'sin I.V.A.: exenta, sin casilla', valor_erp10: 'sin I.V.A.: inversión del sujeto pasivo, a la 122', diferencia: 0 })
+    suma(c.recuentos)
+    // Igual en los dos, sin saberlo en uno, nacida en Sumied o de lo ya presentado: no es una diferencia.
+    const antes = { fecha: '2026-09-30', fechaFactura: '2026-09-30' }
+    expect(enQueDifieren(mia({ operacion: 'S2' }), cruda(6))).toEqual([])
+    expect(enQueDifieren(mia({ operacion: null }), cruda(6))).toEqual([])
+    expect(enQueDifieren(mia({ operacion: 'E1' }), cruda(4))).toEqual([])
+    expect(enQueDifieren(mia({ operacion: 'E2', origen: 'sumied' }), cruda(1))).toEqual([])
+    expect(enQueDifieren(mia({ operacion: 'E1', ...antes }), { ...cruda(6), ...antes })).toEqual([])
+  })
   it('VEX1 · una venta sin IVA fuera del libro dice cómo la marca ERP10; con IVA, o de códigos vacíos, no lleva marcas; y nunca un NIF ni un nombre', () => {
     const cruda = (n: number, p: Record<string, unknown>) => ({ Serie: '1', Documento: 1000 + n, Fecha: 20261014, NumeroFactura: `2026/1/${n}`, CuentaCliente: '43000001', CifCliente: 'US00000000',
       NombreCliente: 'INVENTADA', BaseImponible1: 100, PorcentajeIVA1: 0, CuotaIVA1: 0, TotalFactura: 100, ...p })

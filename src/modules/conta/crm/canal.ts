@@ -99,6 +99,11 @@ export async function conectarCompartido(cuenta: string, buzon?: string): Promis
   return await correo({ accion: 'conectar', cuenta, origen: window.location.origin, compartido: true, ...(buzon ? { buzon } : {}) })
 }
 
+/** BOR1 · Vuelve a pasar por Google pidiendo además el permiso de crear borradores (solo buzones compartidos). */
+export async function permitirBorradores(cuenta: string, buzon: string): Promise<{ ok: boolean; texto: string; url?: string }> {
+  return await correo({ accion: 'conectar', cuenta, origen: window.location.origin, compartido: true, buzon, borradores: true })
+}
+
 export async function desconectarCompartido(cuenta: string, buzon: string): Promise<{ ok: boolean; texto: string }> {
   return await correo({ accion: 'desconectar', cuenta, buzon })
 }

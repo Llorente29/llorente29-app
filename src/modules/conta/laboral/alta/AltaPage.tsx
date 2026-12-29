@@ -29,7 +29,7 @@ import { buscarPorNif, crearCentro, direccionDeEmpresa, guardarAlta, leerCatalog
 
 const VIAS = [{ valor: '', texto: '—' }, ...['Calle', 'Avenida', 'Plaza', 'Paseo', 'Camino', 'Carretera', 'Otra'].map((v) => ({ valor: v, texto: v }))]
 const SI_NO = [{ valor: '', texto: '—' }, { valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }]
-const SEXOS = [{ valor: '', texto: '—' }, { valor: 'M', texto: 'Mujer' }, { valor: 'H', texto: 'Hombre' }]
+const SEXOS = [{ valor: '', texto: '—' }, { valor: 'Mujer', texto: 'Mujer' }, { valor: 'Hombre', texto: 'Hombre' }]
 const NIVELES = [{ valor: '', texto: '—' }, ...([
   ['11', 'Primaria sin terminar'], ['12', 'Primaria'], ['22', 'Primera etapa de secundaria'], ['23', 'ESO'], ['32', 'Bachillerato'], ['33', 'Grado medio de FP'],
   ['51', 'Grado superior de FP'], ['55', 'Grado universitario'], ['60', 'Máster'], ['61', 'Doctorado'], ['80', 'Sin estudios'],

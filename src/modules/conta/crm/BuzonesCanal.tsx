@@ -65,7 +65,10 @@ function Compartido({ cuenta, buzon: b, reglas, hacer, ocupado, irAGoogle }: {
         </span>
         <span style={fila}>
           {conectado
-            ? <button disabled={ocupado} onClick={() => hacer(async () => (await canal.desconectarCompartido(cuenta, b.id)).texto)}>Desconectar</button>
+            ? <>
+              <button disabled={ocupado} title="Para dejar correos preparados en este buzón, sin enviarlos" onClick={() => hacer(async () => irAGoogle(await canal.permitirBorradores(cuenta, b.id)))}>Permitir borradores</button>
+              <button disabled={ocupado} onClick={() => hacer(async () => (await canal.desconectarCompartido(cuenta, b.id)).texto)}>Desconectar</button>
+            </>
             : <button disabled={ocupado} onClick={() => hacer(async () => irAGoogle(await canal.conectarCompartido(cuenta, b.id)))}>Volver a conectar</button>}
         </span>
       </div>
