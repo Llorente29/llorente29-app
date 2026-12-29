@@ -1,12 +1,6 @@
-# QBO · las 5 compras de octubre repetidas, fuera de Sumied, y sus 3 pagos bien puestos. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · 12 movimientos del banco con su documento, que ya estaba en Sumied. Rama claude/project-thread-o8phjc. Se ensaya y se aplica desde main, antes de fusionar.
 #
-#   0300  DATOS de QBO: quita los 8 asientos que Julio ya borró en ERP10 (5 compras y 3 pagos), con conta_erp10_cambio_igualar y su copia; apunta otra vez los 3 pagos, con
-#         fecha 01/11, a la factura que se queda, y las 3 quedan pagadas. AUTORIZO con su nombre. Para si algo no está como se midió el 28/12 o si cambia cualquier otra cuenta.
-# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/qbo-repetidas-o8phjc.sql
-supabase/migrations/20261229T0300_o8phjc_qbo_repetidas_octubre.sql
-sin-vuelta-atras: supabase/migrations/20261229T0300_o8phjc_qbo_repetidas_octubre.sql · motivo: los 3 pagos nuevos están en ERP10 a los minutos y las compras ya no existen allí. Las copias guardan cómo estaban.
-esperado: qbo-repetidas-o8phjc · asientos que ERP10 ya no tiene, de 8 = 0
-esperado: qbo-repetidas-o8phjc · facturas que se quedan, sin pagar, de 3 = 0
-esperado: qbo-repetidas-o8phjc · movimientos cuyo documento dice que está dos veces, de 3 = 0
-esperado: qbo-repetidas-o8phjc · lo traído de ERP10 hasta el 30/09/2026 · cuántos · debe = como antes
+#   1400  DATOS de QBO: enlaza 7 movimientos de octubre con el asiento que ya tenían y dice el documento de 12. Ningún asiento ni factura nuevos: el libro no cambia.
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/qbo-enlazar-pdf-o8phjc.sql
+supabase/migrations/20261229T1400_o8phjc_qbo_enlazar_pdf.sql

@@ -14,7 +14,7 @@ import { actualizarEmpresa, unirRepetidas, type BaseQueTrae, type FilaEnsayada, 
 const HOY = '2026-12-28'
 type Fila = Record<string, unknown>
 const contrato = (x: Fila = {}): Fila => ({
-  numeroContratacion: 1, fechaAlta: 20240301, fechaBaja: 0, codigoContrato: 200, codigoCategoria: 208, porcentajeIRPF: 12.5, coeficienteProporcionTiempoParcial: 500,
+  numeroContratacion: 1, fechaAlta: 20240301, fechaBaja: 0, codigoContrato: 200, codigoCategoria: 208, porcentajeIRPF: 12.5, coeficienteProporcionTiempoParcial: 0.5,
   grupoCotizacion: 5, centroTrabajo: 1, puestoTrabajo: 'CAMARERA', codigoOcupacion: 5120,
   detalleConceptosSalariales: [{ codigoConcepto: 1, descripcionConcepto: 'SALARIO BASE', imp: 1200.5, modalidadCobro: 1 }, { codigoConcepto: 9, descripcionConcepto: 'PLUS INVENTADO', imp: 0, modalidadCobro: 1 }], ...x,
 })
@@ -87,8 +87,8 @@ describe('LAB3f · una ficha de Cegid en las columnas del listado', () => {
     const { datos } = filaDeFicha(ficha(7), ctx, HOY)
     expect(datos).toMatchObject({
       Empresa: '1140', 'NIF de la empresa': 'B00000000', Código: '7', Nombre: 'PERSONA', Nacimiento: '1990-02-15', 'Código postal': '08001', Domicilio: 'CL INVENTADA 3 2 B',
-      Alta: '2024-03-01', 'Número de contrato en Cegid': '1', Contrato: '200', 'Parcialidad (como la da Cegid)': '500', 'Grupo de cotización': '5', Ocupación: '5120', Categoría: '208', Convenio: '12',
-      Centro: 'OBRADOR', 'Cuenta de cotización': '28000000001', 'IRPF del contrato (%)': '12.5', 'Nivel formativo': '23', 'Nacionalidad (clave de Cegid)': '724',
+      Alta: '2024-03-01', 'Número de contrato en Cegid': '1', Contrato: '200', 'Parcialidad': '0.5', 'Grupo de cotización': '5', Ocupación: '5120', Categoría: '208', Convenio: '12',
+      Centro: 'OBRADOR', 'Cuenta de cotización': '28000000001', 'IRPF del contrato (%)': '12.5', 'Nivel formativo': '23', 'Nacionalidad': '724',
     })
     expect(datos.Baja).toBeUndefined()
     expect(JSON.parse(datos['Sueldo del contrato']!)).toEqual([{ codigo: 1, nombre: 'SALARIO BASE', importe: 1200.5, modalidad: 1 }])
@@ -99,19 +99,29 @@ describe('LAB3f · una ficha de Cegid en las columnas del listado', () => {
       iban: '  ', numeroAfiliacion: '000000000000', nif: '', nacionalidad: 0, fechaNacimiento: 0, codigoPostal: 0, convenio: 0, email: null, telefonoMovil: '0', nombreVia: '', tipoVia: 'CL',
       detalleContrataciones: [contrato({ porcentajeIRPF: 0, coeficienteProporcionTiempoParcial: 0, grupoCotizacion: 0, codigoOcupacion: 0, detalleConceptosSalariales: [] })],
     }), ctx, HOY)
-    for (const c of ['IBAN', 'Afiliación', 'NIF', 'Nacionalidad (clave de Cegid)', 'Nacimiento', 'Código postal', 'Convenio', 'Correo', 'Móvil', 'Domicilio', 'Parcialidad (como la da Cegid)', 'Grupo de cotización', 'Ocupación', 'IRPF del contrato (%)', 'Sueldo del contrato'] as const) {
+    for (const c of ['IBAN', 'Afiliación', 'NIF', 'Nacionalidad', 'Nacimiento', 'Código postal', 'Convenio', 'Correo', 'Móvil', 'Domicilio', 'Parcialidad', 'Grupo de cotización', 'Ocupación', 'IRPF del contrato (%)', 'Sueldo del contrato'] as const) {
       expect(datos[c], c).toBeUndefined()
     }
     expect(vacio).toEqual(expect.arrayContaining(['IBAN', 'número de afiliación', 'NIF', 'nacionalidad', 'fecha de nacimiento', 'código postal', 'convenio', 'correo', 'teléfono', 'domicilio', 'parcialidad', 'grupo de cotización', 'ocupación (CNO)', '% de IRPF', 'conceptos del sueldo']))
     expect(Object.values(datos)).not.toContain('0')
   })
 
-  it('el importe a 0 de un concepto se dice; las claves sin confirmar no son de ninguna casilla de la ficha', () => {
+  it('el importe a 0 de un concepto se dice; sexo, nacionalidad y parcialidad ya van a su casilla; el sueldo y el IRPF, aparte', () => {
     const { datos, vacio } = filaDeFicha(ficha(7), ctx, HOY)
     expect(vacio).toEqual(['importe de «PLUS INVENTADO»'])
-    expect(datos['Sexo (clave de Cegid)']).toBe('2')
+    expect(datos['Sexo']).toBe('Mujer')
     const dato = Object.fromEntries(COLUMNAS_CONEXION)
-    for (const c of ['Sexo (clave de Cegid)', 'Nacionalidad (clave de Cegid)', 'Parcialidad (como la da Cegid)', 'Número de contrato en Cegid', 'Sueldo del contrato', 'IRPF del contrato (%)']) expect(dato[c], c).toBe('')
+    expect([dato['Sexo'], dato['Nacionalidad'], dato['Parcialidad']]).toEqual(['sexo', 'nacionalidad', 'coef_parcial'])
+    for (const c of ['Número de contrato en Cegid', 'Sueldo del contrato', 'IRPF del contrato (%)']) expect(dato[c], c).toBe('')
+    // Cegid: 1 hombre, 2 mujer. Otra clave no se inventa.
+    expect(filaDeFicha(ficha(7, { sexo: 1 }), ctx, HOY).datos['Sexo']).toBe('Hombre')
+    const rara = filaDeFicha(ficha(7, { sexo: 3 }), ctx, HOY)
+    expect(rara.datos['Sexo']).toBeUndefined()
+    expect(rara.avisos.join(' ')).toContain('clave 3')
+    // Una parcialidad fuera de 0 a 1 no se trae ni se adivina.
+    const fuera = filaDeFicha(ficha(7, { detalleContrataciones: [{ ...ficha(7).detalleContrataciones[0], coeficienteProporcionTiempoParcial: 500 }] }), ctx, HOY)
+    expect(fuera.datos['Parcialidad']).toBeUndefined()
+    expect(fuera.avisos.join(' ')).toContain('no está entre 0 y 1')
   })
 
   it('a jornada completa, un 0 de parcialidad no es un hueco', () => {
