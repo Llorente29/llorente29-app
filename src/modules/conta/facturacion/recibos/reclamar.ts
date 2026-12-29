@@ -142,7 +142,7 @@ export function viasDeFormas(formas: readonly FormaPago[] | null | undefined): V
  * hueco del enlace de pago (el de verdad se crea al enviar). Lo mismo que compone el servidor (componerAviso).
  */
 export function vistaDelAviso(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' | 'debeCent' | 'recargoCent'>, e: {
-  empresa: string; iban: string | null; textos: TextosAviso | null | undefined; tipo: 'aviso' | 'suspension'; n: number; de: number; suspensionDia: number | null; vias: Vias
+  empresa: string; iban: string | null; textos: TextosAviso | null | undefined; tipo: 'aviso' | 'suspension'; n: number; de: number; suspensionDia: number | null; /** SUS5 · Repartidos: el plazo es el día del siguiente comunicado. */ repartir?: boolean; vias: Vias
   /** FP2g · La plantilla de la empresa y su color (sin ellos, de serie). */
   plantilla?: Plantilla | null; colorEmpresa?: string | null
   /** CS1 · La situación de la cuenta (la misma que pone el servidor) y si es la carta de situación. */
@@ -151,7 +151,7 @@ export function vistaDelAviso(f: Pick<FilaRecibo, 'nombre' | 'mes' | 'numero' | 
   return componerAviso({
     tipo: e.tipo, n: e.n, de: e.de, cliente: f.nombre, empresa: e.empresa, mes: f.mes, importe_cent: totalAPagar(f),
     referencia: /^\d{4}-\d{2}\/\d{4}$/.test(f.numero) ? conceptoPago(f) : null, suspension_dia: e.suspensionDia, textos: e.textos ?? null, iban: e.iban,
-  }, e.vias, ENLACE_EN_PRUEBA, { plantilla: e.plantilla ?? null, colorEmpresa: e.colorEmpresa ?? null, desglose: e.desglose ?? null, situacion: e.situacion })
+  }, e.vias, ENLACE_EN_PRUEBA, { plantilla: e.plantilla ?? null, colorEmpresa: e.colorEmpresa ?? null, repartir: e.repartir, desglose: e.desglose ?? null, situacion: e.situacion })
 }
 
 /**
