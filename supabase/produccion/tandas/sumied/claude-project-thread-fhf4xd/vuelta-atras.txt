@@ -1,2 +1,2 @@
-# QBO · cerrar noviembre, segunda parte: la 2300 no tiene vuelta atrás (se declara en aplicar.txt).
-cuenta: scripts/conta/produccion/cuentas/qbo-noviembre2-fhf4xd.sql
+# QBO · Legálitas: la 2330 no tiene vuelta atrás (se declara en aplicar.txt).
+cuenta: scripts/conta/produccion/cuentas/qbo-legalitas-fhf4xd.sql

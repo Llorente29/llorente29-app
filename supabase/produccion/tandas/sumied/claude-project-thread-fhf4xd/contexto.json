@@ -1,16 +1,24 @@
 {
- "_que": "QBO · cerrar noviembre, segunda parte · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T20:50Z",
+ "_que": "QBO · Legálitas de noviembre · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T21:10Z",
  "tanda": {
-  "supabase/migrations/20261229T2300_fhf4xd_qbo_noviembre_no_deducibles.sql": "dc30922c3cec3031fe4e9a8a5dc59b44"
+  "supabase/migrations/20261229T2330_fhf4xd_qbo_legalitas.sql": "8aec54f91b2bf2a46ca8250920ca8703"
  },
  "contexto": {
   "tablas": [
-   "public.conta_justificante_revision"
+   "public.company_account_link",
+   "public.conta_justificante_revision",
+   "public.document_activity",
+   "public.supplier_invoice",
+   "public.supplier_invoice_payment"
   ],
   "funciones": [],
   "filas": {
-   "public.conta_justificante_revision": 1868
+   "public.company_account_link": 16857,
+   "public.conta_justificante_revision": 1928,
+   "public.document_activity": 6397,
+   "public.supplier_invoice": 84689,
+   "public.supplier_invoice_payment": 632
   },
   "otras": {},
   "camino": {
