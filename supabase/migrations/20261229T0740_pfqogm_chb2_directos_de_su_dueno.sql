@@ -1,4 +1,5 @@
--- cambia: public.conta_bitrix_chat_gente, public.conta_bitrix_chats_estado · prueba: supabase/staging/sql/20261229_chb2_directos_prueba.sql
+-- cambia: public.conta_bitrix_chat_gente · prueba: supabase/staging/sql/20261229_chb2_directos_prueba.sql
+-- cambia: public.conta_bitrix_chats_estado · prueba: supabase/staging/sql/20261229_chb2_directos_prueba.sql
 --
 -- CHB2 · Los mensajes directos de Bitrix24 de UNA persona, la dueña de la conexión, en su chat de Sumied. Rama claude/project-thread-pfqogm.
 -- Julio, 29/12: que se traigan los suyos, sin que nadie reciba avisos. Sigue en un solo sentido: en Bitrix24 no se escribe nada.
