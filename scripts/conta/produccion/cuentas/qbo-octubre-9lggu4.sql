@@ -3,8 +3,7 @@
 -- QBO · cerrar octubre, primera parte (20261229T2030) · LO QUE CUENTA LA TANDA, antes, con la tanda (en el ensayo) y después.
 -- SOLO LEE. Solo números (T11). Dice lo que FALTA por hacer: después, 0 (y en staging, que no los tiene, 0 antes y después).
 --   1. Movimientos de octubre sin conciliar con un asiento validado: de 85 a 0.
---   2. El certificado de 27,27 en la cuenta de la socia: de 27,27 a 0.
---   3. Lo traído de ERP10 hasta el 31/10/2026: no se mueve.
+--   2. Lo traído de ERP10 hasta el 31/10/2026: no se mueve.
 select clave, valor from (
   -- quieta: 85 movimientos fijos, que solo cambian con esta tanda o si una persona los toca en Bancos
   select 1 o, 'movimientos de octubre sin conciliar, de 85' clave, (select count(*) from public.bank_movement b where b.id = any(array[
@@ -32,11 +31,7 @@ select clave, valor from (
     '616d1474-ecc3-4439-b1ba-7026b50954fb']::uuid[])
     and not exists (select 1 from public.bank_match x join public.journal_entry j on j.id = x.journal_entry_id and j.status = 'validado' where x.movement_id = b.id and x.status = 'vivo'))::text valor
   union all
-  -- quieta: el saldo de una cuenta de suplidos ya cerrada, que solo cambia con esta tanda
-  select 2, 'certificado de 27,27 en la cuenta de la socia, en céntimos', (select coalesce(round(sum(l.debit - l.credit) * 100), 0)::bigint from public.journal_line l join public.journal_entry j on j.id = l.entry_id
-    join public.company_account a on a.id = l.company_account_id where j.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and j.status in ('validado', 'anulado') and a.code = '55500023')::text
-  union all
-  select 3, 'lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe', count(distinct j.id) || ' · ' || coalesce(sum(l.debit), 0)
+  select 2, 'lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe', count(distinct j.id) || ' · ' || coalesce(sum(l.debit), 0)
     from public.journal_entry j join public.journal_line l on l.entry_id = j.id
    where j.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and j.status = 'validado' and j.source_type = 'migrated' and j.entry_date <= date '2026-10-31' and j.created_at < timestamptz '2026-12-23 13:00+00'
 ) z order by o, clave;

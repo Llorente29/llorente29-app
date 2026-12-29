@@ -4,11 +4,10 @@
 -- octubre: el banco conciliado, todo lo que se haya movido, contabilizado, y el último día los saldos exactos»). Ni nombres ni NIF aquí (T11).
 --
 -- Qué hace:
---   1 · Tres asientos de octubre, sin IVA y fuera de lo presentado. Pasan solos a ERP10, porque su salida empieza el 26/10:
+--   1 · Dos asientos de octubre, sin IVA y fuera de lo presentado. Pasan solos a ERP10, porque su salida empieza el 26/10:
 --       · 26/10, 96,80: un cobro que entró en el banco y no estaba apuntado, a anticipos de clientes (43800000). No se emite ninguna factura: falta saber qué pagó.
 --       · 31/10, 75,70: dos taxis de mayo (43,45) y julio (32,25) que están dos veces en gasto y en banco y se pagaron una. Se corrigen aquí, sin tocar sus trimestres,
 --         que están presentados. Julio, 29/12: «Sí, con un asiento el 31/10».
---       · 31/10, 27,27: el certificado de nombre del 15/10, de la cuenta de la socia (55500023) a la de su sociedad (52100080), donde está el dinero que dio para eso.
 --   2 · 84 movimientos del banco de octubre que ya estaban en los libros, traídos de ERP10, y nadie había enlazado: se enlaza cada uno con su asiento. No se apunta nada
 --       otra vez. 4 asientos llevan dos movimientos (un cargo y su devolución, o dos abonos juntos) y un cobro de 338,80 son dos asientos.
 -- Los otros 8 de octubre los lleva la 20261229T2000 (rama pckqu4): aquí no se tocan.
@@ -157,7 +156,7 @@ begin
   if exists (select 1 from public.journal_entry j join public.journal_line l on l.entry_id = j.id join public.company_account a on a.id = l.company_account_id
               where j.company_id = v_e and j.status in ('propuesto', 'borrador', 'validado') and a.code = '57200000' and l.debit = 96.80 and j.entry_date between date '2026-10-16' and date '2026-11-10'
                 and not exists (select 1 from public.bank_match m where m.journal_entry_id = j.id and m.status = 'vivo'))
-     or exists (select 1 from public.conta_erp10_cambio c where c.company_id = v_e and c.tipo = 'nuevo' and c.estado in ('visto', 'consultar') and abs(c.importe_erp10) in (96.80, 75.70, 27.27) and c.fecha >= date '2026-10-01') then
+     or exists (select 1 from public.conta_erp10_cambio c where c.company_id = v_e and c.tipo = 'nuevo' and c.estado in ('visto', 'consultar') and abs(c.importe_erp10) in (96.80, 75.70) and c.fecha >= date '2026-10-01') then
     raise exception 'QBO · octubre: el cobro de 96,80 puede que ya esté apuntado.' using errcode = 'OC005';
   end if;
   -- Los dos taxis repetidos siguen los dos: 43,45 el 14/05 y 32,25 el 02/07, cada uno dos veces en gasto y en banco.
@@ -166,21 +165,16 @@ begin
      and (select string_agg(a.code || ' ' || (l.debit - l.credit), ' · ' order by a.code) from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id = j.id)
          = case when j.entry_date = date '2026-05-14' then '57200000 -43.45 · 62900015 43.45' else '57200000 -32.25 · 62900015 32.25' end;
   if v_n <> 4 then raise exception 'QBO · octubre: los dos taxis repetidos no están como se midieron (% de 4).', v_n using errcode = 'OC006'; end if;
-  -- Los 27,27 en la cuenta de la socia, y nada más en ella.
-  select coalesce(sum(l.debit - l.credit), 0) into v_suma from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
-   where j.company_id = v_e and j.status in ('validado', 'anulado') and a.code = '55500023';
-  if v_suma <> 27.27 then raise exception 'QBO · octubre: la 55500023 tiene % y tenía que tener 27,27.', v_suma using errcode = 'OC007'; end if;
   select coalesce(sum(l.debit - l.credit), 0) into v_libro from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
    where j.company_id = v_e and j.status in ('validado', 'anulado') and a.code = '57200000' and j.entry_date <= date '2026-10-31';
 
   insert into public.conta_respaldo_9lggu4_octubre (id, antes)
   select b.id, to_jsonb(b) from public.bank_movement b where b.id in (select id from _oc) or b.id = v_cobro;
 
-  -- 1 · LOS TRES ASIENTOS ------------------------------------------------------------------------------------------------------
+  -- 1 · LOS DOS ASIENTOS ------------------------------------------------------------------------------------------------------
   for r in select * from (values
       (1, date '2026-10-26', 96.80, '57200000', '43800000', 'Cobro de un cliente, a cuenta (26/10)', 'Entró en el banco y no estaba apuntado. A anticipos de clientes, sin factura, hasta saber qué pagó.', '59ce9d72-384c-4d4d-b68c-3dc9dc68232c'::uuid),
-      (2, date '2026-10-31', 75.70, '57200000', '62900015', 'Dos taxis de mayo y julio apuntados dos veces', 'El 3/2289 (43,45) y el 3/2597 (32,25) repiten el 3/2358 y el 3/2957: se pagaron una vez. Se corrige en octubre, sin tocar lo presentado. Lo decidió Julio el 29/12.', null),
-      (3, date '2026-10-31', 27.27, '52100080', '55500023', 'Suplido: certificado de nombre del 15/10, a la cuenta de su sociedad', 'Lo pagó QBO por la sociedad que se constituía: a la cuenta donde está el dinero que dio para eso.', null)
+      (2, date '2026-10-31', 75.70, '57200000', '62900015', 'Dos taxis de mayo y julio apuntados dos veces', 'El 3/2289 (43,45) y el 3/2597 (32,25) repiten el 3/2358 y el 3/2957: se pagaron una vez. Se corrige en octubre, sin tocar lo presentado. Lo decidió Julio el 29/12.', null)
     ) t(n, fecha, importe, debe, haber, concepto, porque, tercero) order by n loop
     v_r := public._journal_entry_proponer(v_e,
       jsonb_build_object('fecha', r.fecha, 'series', 3, 'concepto', r.concepto, 'source_type', 'manual', 'confianza', 'seguro', 'porque', r.porque, 'razones', '[]'::jsonb),
@@ -225,10 +219,7 @@ begin
   select coalesce(sum(l.debit - l.credit), 0) into v_suma from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
    where j.company_id = v_e and j.status in ('validado', 'anulado') and a.code = '57200000' and j.entry_date <= date '2026-10-31';
   if v_suma - v_libro <> 172.50 then raise exception 'QBO · octubre: el banco a 31/10 cambia % y tenía que cambiar 172,50.', v_suma - v_libro using errcode = 'OC011'; end if;
-  select coalesce(sum(l.debit - l.credit), 0) into v_suma from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account a on a.id = l.company_account_id
-   where j.company_id = v_e and j.status in ('validado', 'anulado') and a.code = '55500023';
-  if v_suma <> 0 then raise exception 'QBO · octubre: la 55500023 no queda a cero (%).', v_suma using errcode = 'OC012'; end if;
-  raise notice 'QBO · octubre: 3 asientos y 85 movimientos conciliados.';
+  raise notice 'QBO · octubre: 2 asientos y 85 movimientos conciliados.';
 end $$;
 
 -- Lo que esos cambios dejan para el final (disparadores aplazados), aquí: así el ensayo también lo ve.
