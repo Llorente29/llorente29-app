@@ -32,7 +32,7 @@ import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
 import { SOLO_JULIO, puedeAutorizar } from './autoriza.ts'
 import { avisoDelExtra } from './extra.ts'
-import { suscripcionesQueSePausan } from './pausas.ts'
+import { deudaDelAviso, suscripcionesQueSePausan } from './pausas.ts'
 import { notasRepetidas } from './repetidos.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
@@ -260,8 +260,8 @@ Deno.serve(async (req) => {
         cliente: { nombre: cliente, nif: txt(p?.tax_id), atencion: null, primerNombre },
         trato: esPersona ? 'tu' : 'vosotros', lineas,
         fiscal: conFiscal > 0 ? { baseCent: base, ivaCent: iva, retencionCent: ret, retencionPct: retPct, ivaPct } : null,
-        totalCent, cargoEl, cuentaFinal, pendientes: conPlan ? [] : pendientes,
-        recargo: !conPlan && des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
+        totalCent, cargoEl, cuentaFinal,
+        ...deudaDelAviso(conPlan || sePausan.has(party), pendientes, des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null),
         pago: { domiciliacion: conMandato, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
         sePausa: sePausan.has(party),
       }

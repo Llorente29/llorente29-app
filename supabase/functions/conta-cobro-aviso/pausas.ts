@@ -7,6 +7,14 @@
 
 import { gocardlessEnElMes } from '../_shared/cobro/gocardless.ts'
 
+/**
+ * PAU2 (29/12) · Lo que debe de antes, para este aviso. En el del cambio de GoCardless, nada: ni deuda, ni recargo, ni en el asunto (Julio:
+ * «este es un correo de avisar del cambio de gocardless, ¿qué tiene que ver los recobros?»). Tampoco con un pago a plazos (RS4).
+ */
+export function deudaDelAviso<P, R>(callar: boolean, pendientes: P[], recargo: R | null): { pendientes: P[]; recargo: R | null } {
+  return callar ? { pendientes: [], recargo: null } : { pendientes, recargo }
+}
+
 type Fila = Record<string, unknown>
 const POR_PAGINA = 1000
 const POR_TROZO = 100
