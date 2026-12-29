@@ -93,6 +93,9 @@ Deno.serve(async (req) => {
 
   // PAU4 · Las copias a la dirección de GoCardless que no consta que hayan salido: se dicen aunque después falle otra cosa.
   const sinCopia: string[] = []
+  // Los que SÍ salieron y no quedaron apuntados: repetirlos los mandaría dos veces, así que se dicen todos y siempre.
+  const sinApunte: string[] = []
+  const fraseSinApunte = () => (sinApunte.length ? ` OJO, no repitas estos: SÍ salieron, pero no han quedado apuntados: ${sinApunte.join('; ')}. Avisa a quien lleve el sistema.` : '')
   const fraseSinCopia = () => (sinCopia.length ? ` El aviso salió, pero no consta su copia a la dirección de GoCardless de: ${sinCopia.join('; ')}. Míralo en «Enviados» y, si no está, reenvíaselo a mano.` : '')
   try {
     // Cerrojos de un envío de verdad.
@@ -307,7 +310,7 @@ Deno.serve(async (req) => {
       if (!prueba) {
         const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl, ...(explicaPausa.length ? { explica_pausa: explicaPausa } : {}) }, p_quien: quien })
         // Sin su apunte, al repetir saldría otra vez: se dice, y no se le manda nada más.
-        if (eE) { console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`); falla(`SÍ salió a ${para}, pero no ha quedado apuntado: no lo repitas y avisa a quien lleve el sistema`); continue }
+        if (eE) { console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`); sinApunte.push(`${numero} ${cliente}, a ${para}${segundas.length ? ` (sin copia a ${segundas.join(' y a ')})` : ''}`); resultado.push({ numero, cliente, ok: true, texto: `enviado a ${para}` }); continue }
       }
       if (explicaPausa.length) explican++
       // PAU4 · Primero queda apuntado el aviso, que es el que cuenta para cargar; la copia va después y con su propio apunte. Si no sale, el
@@ -329,9 +332,9 @@ Deno.serve(async (req) => {
     const mal = resultado.filter((x) => !x.ok)
     const texto = prueba
       ? (bien ? `Prueba enviada a ${correoDeQuien} (${resultado[0].numero}, desde ${desde}).${explican ? ' Explica la pausa de GoCardless.' : ''} No le ha llegado nada al cliente.` : `No ha salido la prueba: ${mal[0]?.texto ?? 'sin motivo'}.`)
-      : `Avisos de cargo de ${mes}: ${bien} enviados${explican ? ` (${explican} explican la pausa de GoCardless)` : ''}${yaTenian ? `, ${yaTenian} ya tenían el suyo` : ''}${mal.length ? `, ${mal.length} sin enviar (${mal.slice(0, 5).map((x) => `${x.numero}: ${x.texto}`).join('; ')}${mal.length > 5 ? '…' : ''})` : ''}.${copias ? ` Además, ${copias === 1 ? '1 copia' : `${copias} copias`} a la dirección de GoCardless.` : ''}${fraseSinCopia()}`
-    return json({ ok: mal.length === 0 && bien + yaTenian > 0, texto, enviados: bien, ya_tenian: yaTenian, fallos: mal, prueba })
+      : `Avisos de cargo de ${mes}: ${bien} enviados${explican ? ` (${explican} explican la pausa de GoCardless)` : ''}${yaTenian ? `, ${yaTenian} ya tenían el suyo` : ''}${mal.length ? `, ${mal.length} sin enviar (${mal.slice(0, 5).map((x) => `${x.numero}: ${x.texto}`).join('; ')}${mal.length > 5 ? '…' : ''})` : ''}.${copias ? ` Además, ${copias === 1 ? '1 copia' : `${copias} copias`} a la dirección de GoCardless.` : ''}${fraseSinApunte()}${fraseSinCopia()}`
+    return json({ ok: mal.length === 0 && sinApunte.length === 0 && bien + yaTenian > 0, texto, enviados: bien, ya_tenian: yaTenian, fallos: mal, prueba })
   } catch (e) {
-    return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.${fraseSinCopia()}`, enviados: 0 })
+    return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.${fraseSinApunte()}${fraseSinCopia()}`, enviados: 0 })
   }
 })

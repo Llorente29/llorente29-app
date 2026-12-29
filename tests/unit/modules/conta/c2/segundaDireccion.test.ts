@@ -50,4 +50,9 @@ describe('PAU4 · la segunda dirección del aviso', () => {
     expect(f).toContain('{ ...correo, para: segunda, clave: `c2-${recibo}-g${i}` }')
     expect(f).not.toMatch(/\b(Bcc|Cc):/)
   })
+  it('el que salió y no quedó apuntado se dice entero, también si después falla otra cosa, y no cuenta como «sin enviar»', () => {
+    const f = readFileSync('supabase/functions/conta-cobro-aviso/index.ts', 'utf8')
+    expect(f.split('${fraseSinApunte()}${fraseSinCopia()}')).toHaveLength(3)
+    expect(f).toContain('ok: mal.length === 0 && sinApunte.length === 0')
+  })
 })
