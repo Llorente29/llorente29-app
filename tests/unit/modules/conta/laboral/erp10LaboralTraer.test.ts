@@ -357,8 +357,9 @@ describe('LAB3f · en la pantalla', () => {
     expect(c.map((k) => [k['Código'], k['Inicio del contrato'], k['Final del contrato'], k['Número de contrato']])).toEqual([['3', '2024-03-01', undefined, '1'], ['3', '2023-01-01', '2023-12-31', undefined]])
     const r = await actualizarEmpresa(baseDoble().base, { id: 'e', codigo: '1140', nombre: 'x' }, l, { traer: new Set(), noTraer: new Set(), borrados: new Set() }, HOY)
     expect(r.cuenta).toMatchObject({ personas: 5, deAlta: 5, deBaja: 0, repetidas: 1 })
-    const otroNombre = { ...lectura, filas: l.filas.slice(1, 3).map((f, i) => ({ ...f, datos: { ...f.datos, Nombre: `OTRO ${i}`, 'Afiliación': '' } })) } as LecturaCegid
-    expect(unirRepetidas(otroNombre, HOY).repetidas, 'mismo NIF y mismo nacimiento, con el nombre escrito de otra manera').toBe(1)
+    const otroNombre = (sufijo: string[]) => ({ ...lectura, filas: l.filas.slice(1, 3).map((f, i) => ({ ...f, datos: { ...f.datos, Nombre: `OTRO ${i}`, 'Afiliación': sufijo[i] } })) }) as LecturaCegid
+    expect(unirRepetidas(otroNombre(['', '280000000003']), HOY).repetidas, 'mismo NIF y mismo nacimiento, con el nombre escrito de otra manera').toBe(1)
+    expect(unirRepetidas(otroNombre(['280000000004', '280000000003']), HOY).repetidas, 'pero con dos afiliaciones distintas, no').toBe(0)
     expect(unirRepetidas(lectura, HOY).lectura, 'sin repetidas, tal cual').toBe(lectura)
   })
 

@@ -39,6 +39,9 @@ select pg_temp.igual('mismo NIF y nombre, sin nacimiento', pg_temp.es('{"nacimie
 select pg_temp.igual('el NIF de otro, mal puesto', pg_temp.es('{"nombre":"DOS","nacimiento":"1991-01-01"}'), 'false');
 select pg_temp.igual('y sin nacimiento, tampoco', pg_temp.es('{"nombre":"DOS","nacimiento":null}'), 'false');
 select pg_temp.igual('otro NIF y otro nombre, con el mismo nacimiento', pg_temp.es('{"nif":"00000002W","nombre":"DOS"}'), 'false');
+insert into public.lab_persona (employee_id, account_id, naf) values ('3f3f0000-0000-4000-8000-0000000000e1', '3f3f0000-0000-4000-8000-0000000000a0', '280000000192');
+select pg_temp.igual('mismo NIF y nacimiento, con otro nombre y otra afiliación', pg_temp.es('{"nombre":"DOS","naf":"280000000293"}'), 'false');
+select pg_temp.igual('y si en Cegid falta la afiliación, basta el nacimiento', pg_temp.es('{"nombre":"UNAI"}'), 'true');
 select pg_temp.igual('sigue siendo solo del servidor', has_function_privilege('authenticated', 'public._lab_misma_persona(uuid,jsonb)', 'execute')::text || has_function_privilege('anon', 'public._lab_misma_persona(uuid,jsonb)', 'execute')::text, 'falsefalse');
 
 rollback;
