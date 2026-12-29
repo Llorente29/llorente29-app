@@ -1,18 +1,19 @@
 {
- "_que": "FEC1 y suplidos de QBO a la 555 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T19:15Z",
+ "_que": "QBO · suplidos de la 521 y de la 438 a la 555 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T19:57Z",
  "tanda": {
-  "supabase/migrations/20261229T2130_9lggu4_fec1_fecha_en_los_dos.sql": "24403b9c48c2b5c04207b7a419ea1d7c",
-  "supabase/migrations/20261229T2140_9lggu4_qbo_octubre_fechas.sql": "5eb3bf82989704297d1c54f2e8f89d5c",
-  "supabase/migrations/20261229T2150_9lggu4_suplidos_a_la_555.sql": "f690734e0bd7517dd1c9f926d53a9f08"
+  "supabase/migrations/20261229T2200_9lggu4_qbo_traspaso_suplidos.sql": "f2fff3f154eb6a8941fb3b784918b552"
  },
  "contexto": {
-  "tablas": [],
-  "funciones": [
-   "public._conta_qbo_cuenta_suplido(uuid,uuid,bigint,uuid,boolean,text)",
-   "public.conta_qbo_cuentas_suplido(uuid,integer[])"
+  "tablas": [
+   "public.company_account",
+   "public.company_account_log"
   ],
-  "filas": {},
+  "funciones": [],
+  "filas": {
+   "public.company_account": 52147,
+   "public.company_account_log": 3961
+  },
   "otras": {},
   "camino": {
    "tablas": [],
