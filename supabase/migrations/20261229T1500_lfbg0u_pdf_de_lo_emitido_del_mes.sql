@@ -12,6 +12,8 @@
 -- Mismos parámetros, misma vuelta y mismos permisos. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.down.sql
 
+select public._respaldar_funcion('public.conta_facturas_sin_pdf(integer)', '20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes');
+
 create or replace function public.conta_facturas_sin_pdf(p_limite integer default 3)
 returns table (id uuid, account_id uuid, company_id uuid, factura jsonb)
 language sql

@@ -1,18 +1,29 @@
 {
- "_que": "El PDF de lo emitido del mes y tres facturas del despacho, una a una · medido en PRODUCCIÓN en solo lectura el 29/12: cambia tres funciones (misma firma), añade una fila a conta_union_codigo_mano y marca una recibida. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T13:30Z",
+ "_que": "El PDF de lo emitido del mes, tres facturas del despacho, una a una, y los ingresos facturados que siguen pagando sus cuotas devueltas · medido en PRODUCCIÓN en solo lectura el 29/12: cambia cuatro funciones (misma firma), añade una fila a conta_union_codigo_mano, marca una recibida y casa 9 ingresos con 20 cuotas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-29T14:08Z",
  "tanda": {
-  "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "eac535926e01acb080727218bf8cd8cc",
-  "supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql": "82f7592cd0e23f551e221fa7c933aa61"
+  "supabase/migrations/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.sql": "a489450367b83a9d1d11c564eab77f65",
+  "supabase/migrations/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.sql": "82f7592cd0e23f551e221fa7c933aa61",
+  "supabase/migrations/20261229T1520_lfbg0u_el_ingreso_facturado_sigue_pagando.sql": "843e0c4196322d7bc3fa152d8683506a"
  },
  "contexto": {
   "tablas": [
+   "public.company",
    "public.company_account",
+   "public.conta_banco_cobro",
+   "public.conta_banco_cobro_recibo",
+   "public.conta_banco_decision",
    "public.conta_cobro_cliente",
    "public.conta_despacho_empresa",
    "public.conta_erp10_salida_empresa",
    "public.conta_factura_envio",
    "public.conta_factura_sumied_emitida",
+   "public.conta_gc_cliente",
+   "public.conta_gc_cobro",
+   "public.conta_gc_cobro_factura",
+   "public.conta_gc_cobro_no_debido",
+   "public.conta_gc_cobro_otra_via",
+   "public.conta_gc_mandato",
    "public.conta_qbo_simplificada_emitida",
    "public.conta_recibo",
    "public.conta_respaldo_lfbg0u_cobrado",
@@ -34,6 +45,8 @@
    "public._conta_venta_cifras(uuid)",
    "public._conta_venta_diferencia(uuid)",
    "public._respaldar_funcion(text,text)",
+   "public._restaurar_funcion(text,text)",
+   "public.conta_banco_cobros_datos(uuid)",
    "public.conta_emitidas_a_clientes_pendientes(integer)",
    "public.conta_facturas_sin_pdf(integer)"
   ],

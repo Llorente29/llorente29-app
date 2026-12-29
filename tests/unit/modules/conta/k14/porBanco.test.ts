@@ -258,6 +258,15 @@ describe('REP1 · el reparto no se rehace', () => {
     expect(de(casarExtracto([paga('v', '2026-12-26', 62.5)], CLIENTES, RECIBOS), 'v').recibos.map((x) => x.gcId)).toEqual(['PM-AGO'])
   })
 
+  it('lo ya repartido se queda aunque el banco no diga quién paga; con «paga la factura» y sin encontrarla, se soltaba (20261229T1520)', () => {
+    const e = [ent('m', '2026-12-16', 62.5, 'TRASPASO, , PAGO')]
+    const rep = new Map([['m', { partyId: 'p-persona', gcIds: ['PM-DIC'] }]])
+    const con = (pagan: Map<string, string[]>) => casarExtracto(e, CLIENTES, RECIBOS, new Map(), [], pagan, undefined, rep)[0]
+    expect(con(new Map())).toMatchObject({ estado: 'casado', partyId: 'p-persona', recibos: [{ gcId: 'PM-DIC', importeCent: 6050 }], recargoCent: 200, cobroCent: 0 })
+    // Por eso conta_banco_cobros_datos no manda en «pagan» la factura que nació de ese mismo ingreso.
+    expect(con(new Map([['m', ['1/9001']]])).recibos).toEqual([])
+  })
+
   it('lo ya repartido se queda, aunque aparezca otro recibo más antiguo, y otra entrada no se lo lleva', () => {
     const rep = new Map([['b', { partyId: 'p-persona', gcIds: ['PM-DIC'] }]])
     const r = casarExtracto([paga('a', '2026-12-10', 60.5), paga('b', '2026-12-17', 62.5)], CLIENTES, RECIBOS, new Map(), [], new Map(), 200, rep)
