@@ -10,7 +10,8 @@ set local lock_timeout = '10s';
 select public._respaldar_funcion('public._lab_misma_persona(uuid,jsonb)', '20261229T0910');
 do $$
 declare v_def text := pg_get_functiondef('public._lab_misma_persona(uuid,jsonb)'::regprocedure);
-  v_antes constant text := 'when x.nif_hay = x.nif_viene then x.mismo_nombre'; v_ahora constant text := 'when x.nif_hay = x.nif_viene then x.mismo_nombre or (coalesce(x.nac_hay = x.nac_viene, false) and (x.naf_hay = '' or x.naf_viene = ''))';
+  v_antes constant text := $x$when x.nif_hay = x.nif_viene then x.mismo_nombre$x$;
+  v_ahora constant text := $x$when x.nif_hay = x.nif_viene then x.mismo_nombre or (coalesce(x.nac_hay = x.nac_viene, false) and (x.naf_hay = '' or x.naf_viene = ''))$x$;
 begin
   if position(v_ahora in v_def) > 0 then return; end if;  -- ya puesta
   if (length(v_def) - length(replace(v_def, v_antes, ''))) / length(v_antes) <> 1 then raise exception '_lab_misma_persona ha cambiado: no se toca.'; end if;
