@@ -14,7 +14,7 @@ import { actualizarEmpresa, unirRepetidas, type BaseQueTrae, type FilaEnsayada, 
 const HOY = '2026-12-28'
 type Fila = Record<string, unknown>
 const contrato = (x: Fila = {}): Fila => ({
-  numeroContratacion: 1, fechaAlta: 20240301, fechaBaja: 0, codigoContrato: 200, codigoCategoria: 208, porcentajeIRPF: 12.5, coeficienteProporcionTiempoParcial: 500,
+  numeroContratacion: 1, fechaAlta: 20240301, fechaBaja: 0, codigoContrato: 200, codigoCategoria: 208, porcentajeIRPF: 12.5, coeficienteProporcionTiempoParcial: 0.5,
   grupoCotizacion: 5, centroTrabajo: 1, puestoTrabajo: 'CAMARERA', codigoOcupacion: 5120,
   detalleConceptosSalariales: [{ codigoConcepto: 1, descripcionConcepto: 'SALARIO BASE', imp: 1200.5, modalidadCobro: 1 }, { codigoConcepto: 9, descripcionConcepto: 'PLUS INVENTADO', imp: 0, modalidadCobro: 1 }], ...x,
 })
@@ -75,7 +75,7 @@ function baseDoble(como: 'crear' | 'igual' = 'crear') {
     ensayar: async (_l, n) => { expect(n).toBe(filas.size); return suma() },
     elegir: async (_l, id, accion) => { filas.get(id)!.elegido = accion ? { accion } : null },
     filas: async (_l, hoja) => [...filas.values()].filter((f) => f.hoja === hoja).map((f) => ({ ...f })),
-    aplicar: async () => { hecho.push('aplicar') }, ficha: async () => { hecho.push('ficha') }, deshacer: async () => { hecho.push('deshacer') },
+    aplicar: async () => { hecho.push('aplicar') }, deshacer: async () => { hecho.push('deshacer') },
   }
   return { base, hecho }
 }
@@ -87,7 +87,7 @@ describe('LAB3f · una ficha de Cegid en las columnas del listado', () => {
     const { datos } = filaDeFicha(ficha(7), ctx, HOY)
     expect(datos).toMatchObject({
       Empresa: '1140', 'NIF de la empresa': 'B00000000', Código: '7', Nombre: 'PERSONA', Nacimiento: '1990-02-15', 'Código postal': '08001', Domicilio: 'CL INVENTADA 3 2 B',
-      Alta: '2024-03-01', 'Número de contrato en Cegid': '1', Contrato: '200', 'Parcialidad': '500', 'Grupo de cotización': '5', Ocupación: '5120', Categoría: '208', Convenio: '12',
+      Alta: '2024-03-01', 'Número de contrato en Cegid': '1', Contrato: '200', 'Parcialidad': '0.5', 'Grupo de cotización': '5', Ocupación: '5120', Categoría: '208', Convenio: '12',
       Centro: 'OBRADOR', 'Cuenta de cotización': '28000000001', 'IRPF del contrato (%)': '12.5', 'Nivel formativo': '23', 'Nacionalidad': '724',
     })
     expect(datos.Baja).toBeUndefined()
@@ -118,6 +118,10 @@ describe('LAB3f · una ficha de Cegid en las columnas del listado', () => {
     const rara = filaDeFicha(ficha(7, { sexo: 3 }), ctx, HOY)
     expect(rara.datos['Sexo']).toBeUndefined()
     expect(rara.avisos.join(' ')).toContain('clave 3')
+    // Una parcialidad fuera de 0 a 1 no se trae ni se adivina.
+    const fuera = filaDeFicha(ficha(7, { detalleContrataciones: [{ ...ficha(7).detalleContrataciones[0], coeficienteProporcionTiempoParcial: 500 }] }), ctx, HOY)
+    expect(fuera.datos['Parcialidad']).toBeUndefined()
+    expect(fuera.avisos.join(' ')).toContain('no está entre 0 y 1')
   })
 
   it('a jornada completa, un 0 de parcialidad no es un hueco', () => {
@@ -301,15 +305,15 @@ describe('LAB3f · en la pantalla', () => {
     expect(r).toMatchObject({ estado: 'hecha', lote: 'L', cuenta: { personas: 6, crear: 3, completar: 0, igual: 0, revisar: 2, noTraer: 1, contratos: 1 } })
     expect(r.revisar.map((p) => [p.codigo, p.que])).toEqual([[3, 'por_aclarar'], [4, 'no'], [6, 'borrada']])
     expect(JSON.stringify(r), 'lo que se guarda no nombra a nadie').not.toMatch(/PERSONA|INVENTADA|\d{8}T/)
-    expect(b.hecho).toEqual(['aplicar', 'ficha'])
+    expect(b.hecho).toEqual(['aplicar'])
     // La vez siguiente, todos los que entraron están igual: no se trae nada y lo leído se queda solo porque hay a quien mirar.
     const otra = baseDoble('igual')
     const r2 = await actualizarEmpresa(otra.base, { id: 'e', codigo: '1140', nombre: 'Empresa Inventada' }, l, { ...dicho, borrados: new Set() })
     expect(r2.cuenta).toMatchObject({ personas: 6, igual: 4, revisar: 1, noTraer: 1, crear: 0 })
-    expect(otra.hecho).toEqual(['ficha'])
+    expect(otra.hecho).toEqual([])
     const nadie = baseDoble('igual')
     expect(await actualizarEmpresa(nadie.base, { id: 'e', codigo: '1140', nombre: 'x' }, { ...l, filas: l.filas.slice(0, 1) }, { traer: new Set(), noTraer: new Set(), borrados: new Set() })).toMatchObject({ lote: null, revisar: [] })
-    expect(nadie.hecho, 'sin nada que traer ni que mirar, lo leído se borra').toEqual(['ficha', 'deshacer'])
+    expect(nadie.hecho, 'sin nada que traer ni que mirar, lo leído se borra').toEqual(['deshacer'])
   })
 
   it('quien se llama igual que alguien de Sumied se pregunta por eso, aunque no tenga contrato; y un sí viejo no revive a quien se borró', async () => {

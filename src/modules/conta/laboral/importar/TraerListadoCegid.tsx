@@ -460,8 +460,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                 )}
                 {lectura && (
                   <p className="lab-traer-gris" data-prueba="conexion-aparte">
-                    <b>Aquí no se traen a la ficha:</b> el sueldo y el IRPF del contrato, que salen en cada fila junto a su última nómina para compararlos. «Actualizar con Cegid» sí los pasa a la ficha de quien está de alta, junto con el sexo, la nacionalidad y la parcialidad.
-                  </p>
+                    <b>Se leen y no pasan a la ficha:</b> el sueldo y el IRPF del contrato, que salen en cada fila junto a su última nómina para compararlos. El sexo, la nacionalidad y la parcialidad sí pasan.</p>
                 )}
                 {(sinContrato !== null || sinAfiliacion !== null) && (
                   <p className="lab-traer-gris" data-prueba="listado-notas">

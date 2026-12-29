@@ -83,8 +83,6 @@ export interface BaseLote {
 /** Y las del servidor, que además trae. */
 export interface BaseQueTrae extends BaseLote {
   aplicar(lote: string, resumen: ResumenEnsayo): Promise<unknown>
-  /** Lo que el listado no recoge: el IRPF del contrato y el sueldo por conceptos (_lab_cegid_ficha). Solo de quien está de alta. */
-  ficha(lote: string): Promise<unknown>
   deshacer(lote: string): Promise<unknown>
 }
 
@@ -400,8 +398,6 @@ export async function actualizarEmpresa(base: BaseQueTrae, empresa: EmpresaAbier
 
   let queda: string | null = lote.id
   if (n.crear + n.completar > 0) await base.aplicar(lote.id, x.resumen)
-  // El IRPF y el sueldo por conceptos, también de quien ya estaba igual: antes de que se descarte lo leído.
-  await base.ficha(lote.id)
   // Sin nada que traer, lo leído no hace falta: lleva datos personales. Se guarda solo si alguien tiene que mirar a una persona.
   if (n.crear + n.completar === 0 && lote.estado !== 'aplicado' && !revisar.length) { await base.deshacer(lote.id); queda = null }
   return { estado: 'hecha', lote: queda, cuenta, revisar }

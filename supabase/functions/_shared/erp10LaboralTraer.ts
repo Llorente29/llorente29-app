@@ -153,7 +153,9 @@ export function filaDeFicha(f: Fila, e: ContextoEmpresa, hoy: string): FilaConex
     fecha('Inicio del contrato', k.fechaAlta, 'inicio del contrato', true); fecha('Final del contrato', k.fechaBaja, 'final del contrato', false)
     const coef = dec(k.coeficienteProporcionTiempoParcial)
     // Los contratos 1xx y 4xx son a jornada completa: ahí un 0 no esconde nada. En los demás, sí.
-    poner('Parcialidad', coef ? String(coef) : '', clave && /^[14]\d\d$/.test(String(clave)) ? undefined : 'parcialidad')
+    // Cegid la da entre 0 y 1 (0,5 = media jornada; comprobado con las 600 fichas leídas). Más de 1 no se entiende y no se trae.
+    if (coef !== null && coef > 1) avisos.push(`Su parcialidad en Cegid (${coef}) no está entre 0 y 1 y no se trae.`)
+    poner('Parcialidad', coef && coef <= 1 ? String(coef) : '', clave && /^[14]\d\d$/.test(String(clave)) ? undefined : 'parcialidad')
     const grupo = ent(k.grupoCotizacion)
     poner('Grupo de cotización', grupo && grupo <= 11 ? String(grupo) : '', 'grupo de cotización')
     const cno = ent(k.codigoOcupacion)

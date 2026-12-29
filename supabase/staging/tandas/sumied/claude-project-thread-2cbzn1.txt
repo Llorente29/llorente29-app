@@ -1,3 +1,0 @@
-# LAB3g · la ficha del trabajador, igual que en Cegid (IRPF y sueldo por conceptos)
-supabase/migrations/20261229T1000_x4pw9k_ficha_igual_cegid.sql
-supabase/staging/sql/20261229_x4pw9k_ficha_igual_cegid_prueba.sql

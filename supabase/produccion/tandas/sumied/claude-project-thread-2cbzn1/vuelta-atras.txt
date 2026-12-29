@@ -1,3 +1,0 @@
-# LAB3g · vuelta atrás: repone _lab_cegid_listado y quita _lab_cegid_ficha.
-supabase/vuelta-atras/20261229T1000_x4pw9k_ficha_igual_cegid.down.sql
-cuenta: scripts/conta/produccion/cuentas/lab3f-igual-que-cegid.sql
