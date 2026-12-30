@@ -1,12 +1,17 @@
 {
- "_que": "VEN2 · Las ventas de los clientes que llegan en papel, a sus libros · solo añade: una tabla, ocho funciones, dos crones y 40 propuestas.",
- "medido": "2026-12-30T12:45Z",
+ "_que": "VEN3 · La primera venta en papel y los 22 papeles que ya estaban en los libros.",
+ "medido": "2026-12-30T13:35Z",
  "tanda": {
-  "supabase/migrations/20261230T1800_vvtwk1_ven2_ventas_en_papel.sql": "d3d00d53f6996b6a70181f1f918f95f2",
-  "supabase/migrations/20261230T1810_vvtwk1_ven2_las_cuarenta.sql": "f7cf6cede9b36a00cae2449660dc29bc"
+  "supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql": "f67536a750690527133b81ced773b42d",
+  "supabase/migrations/20261230T2005_vvtwk1_ven3_las_que_ya_estaban.sql": "6f979cdee8f62fbc65aa3877a8577bae"
  },
  "contexto": {
-  "tablas": [],
+  "tablas": [
+   "public.conta_drive_fichero",
+   "public.conta_venta_papel",
+   "public.customer_invoice",
+   "public.conta_estimacion_emitida"
+  ],
   "funciones": [],
   "filas": {},
   "otras": {},
