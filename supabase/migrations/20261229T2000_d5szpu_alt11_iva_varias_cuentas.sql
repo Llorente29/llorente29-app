@@ -7,7 +7,7 @@
 --   En ERP10 hay facturas con dos o tres cuotas, cada una en su cuenta (47200021, 47200010, 47700004…). El alta las metía con su asiento y su factura, pero sus
 --   apuntes de I.V.A. sin tipo, y no iban al libro: ni el 303 ni el 390 las contaban. Aquí, en las sociedades ya dentro y desde la fecha de abajo:
 --   1 · Cada apunte 472 o 477 lleva su tipo, su base y su libro. En las compras, los de su factura (supplier_invoice_tax); en las ventas, los que ERP10 da por tipo,
---       apuntados por el cuadre (conta_erp10_cuadre_diferencia.detalle). Solo si casan todos, uno a uno y al céntimo.
+--       apuntados por el cuadre (conta_erp10_cuadre_diferencia, detalle o valor_erp10). Solo si casan todos, uno a uno y al céntimo.
 --   2 · Su línea del libro la hace la función de siempre.
 --   3 · La cadena de huellas, vuelta a encadenar desde el primer asiento que cambia de cada sociedad. Antes tiene que cuadrar entera, y después también.
 --   4 · Las compras cuyo asiento lleva la retención (4751) y su factura no. Con el importe solo no se sabe de qué es (alquiler y capital son los dos del 19 %): se pone
@@ -102,7 +102,25 @@ begin
                      and (select count(*) from public.conta_erp10_cuadre_diferencia o where o.company_id = d.c and o.libro = 'emitida' and o.campo = 'sin_libro' and o.resuelta_en is null
                             and o.ejercicio = q.ejercicio and o.numero = q.numero) = 1) q on true
     cross join lateral regexp_matches(q.detalle, '(-?\d+,\d\d) € al (\d+(?:\.\d+)?) % \((-?\d+,\d\d) €\)', 'g') m
-   where d.libro = 'issued' and replace(m[3], ',', '.')::numeric <> 0;
+   where d.libro = 'issued' and replace(m[3], ',', '.')::numeric <> 0
+  union all
+  -- La venta que el cuadre sí empareja con el libro (ya tiene alguna línea en él, sin cuotas): ERP10 la da sumada por tipo. Si un tipo va en varios apuntes, su base se
+  -- reparte según la cuota de cada uno y lo que sobra del redondeo va al mayor. El tipo del apunte es el de su cuenta; si sus cuotas no suman la de ERP10, no hay tramo y para.
+  select x.asiento, x.tipo, x.b + case when x.k = 1 then x.base - sum(x.b) over (partition by x.asiento, x.tipo) else 0 end, x.cuota
+    from (select y.*, round(y.base * y.cuota / y.total, 2) b
+            from (select d.asiento, z.tipo, z.base, z.total, l.credit - l.debit cuota, sum(l.credit - l.debit) over (partition by d.asiento, z.tipo) suma,
+                         row_number() over (partition by d.asiento, z.tipo order by abs(l.credit - l.debit) desc, l.position) k
+                    from _a11 d join public.journal_entry j on j.id = d.asiento
+                    join lateral (select max(q.valor_erp10) dice from public.conta_erp10_cuadre_diferencia q
+                                   where q.company_id = d.c and q.libro = 'emitida' and q.campo in ('distinta', 'sin_libro') and q.resuelta_en is null
+                                     and q.ejercicio = extract(year from j.entry_date) and q.numero::text = j.external_number
+                                  having count(*) = 1 and min(q.campo) = 'distinta') q on true
+                    cross join lateral (select m[1]::numeric tipo, replace(m[2], ',', '.')::numeric base, replace(m[3], ',', '.')::numeric total
+                                          from regexp_matches(q.dice, 'base al (\d+(?:\.\d+)?) %: (-?\d+,\d\d) € · IVA al \1 %: (-?\d+,\d\d) €', 'g') m) z
+                    join public.journal_line l on l.entry_id = d.asiento and l.debit <> l.credit
+                    join public.company_account a on a.id = l.company_account_id and a.code ~ '^477.*(04|10|21)$' and right(a.code, 2)::numeric = z.tipo
+                   where d.libro = 'issued' and z.total <> 0) y
+           where y.suma = y.total) x;
 
   -- Cada apunte con su tramo: la misma cuota, uno a uno. El tipo, el vigente o el que lo fue (el 2 y el 7,5 % de 2024, en facturas llegadas en enero de 2025).
   -- Dos cuotas iguales de tipos distintos, por cómo acaba la cuenta (…04, …10, …21); si no lo dice, para.

@@ -75,6 +75,8 @@ begin
     pg_temp.asiento('1', '7', '2026-10-31', jsonb_build_array(pg_temp.ap('70000000', 0, 20909), pg_temp.ap('47700021', 0, 3515), pg_temp.ap('47700004', 0, 167), pg_temp.ap('43000001', 24591, 0))),
     -- Una venta que ya tiene en el libro su parte sin I.V.A., pero no sus dos cuotas.
     pg_temp.asiento('1', '8', '2026-11-02', jsonb_build_array(pg_temp.ap('70000000', 0, 3000), pg_temp.ap('70000000', 0, 500, 'x', '{"tipo":0,"base":500,"libro":"issued","exento":true}'), pg_temp.ap('47700021', 0, 420), pg_temp.ap('47700004', 0, 40), pg_temp.ap('43000001', 3960, 0))),
+    -- Una venta que el cuadre da como «distinta», con el 10 % en dos apuntes y ERP10 sumándolo.
+    pg_temp.asiento('1', '14', '2026-11-03', jsonb_build_array(pg_temp.ap('70000000', 0, 55505), pg_temp.ap('47700010', 0, 368), pg_temp.ap('47700010', 0, 2249), pg_temp.ap('47700021', 0, 6161), pg_temp.ap('43000001', 64283, 0))),
     -- Alquileres: con su retención en la factura, sin ella (es la que se pone) y con un importe que no es el 19 % (no se toca). Unos intereses y otra compra al 19 % sin ninguna igual: no se tocan.
     pg_temp.asiento('2', '9', '2026-10-08', jsonb_build_array(pg_temp.ap('62100000', 165000, 0), pg_temp.ap('47200021', 34650, 0, 'x', '{"tipo":21,"base":165000,"libro":"received"}'), pg_temp.ap('47510019', 0, 31350) || '{"retencion":{"tipo":19,"base":165000}}'::jsonb, pg_temp.ap('40000001', 0, 168300))),
     pg_temp.asiento('2', '10', '2026-11-08', jsonb_build_array(pg_temp.ap('62100000', 165000, 0), pg_temp.ap('47200021', 34650, 0, 'x', '{"tipo":21,"base":165000,"libro":"received"}'), pg_temp.ap('47510019', 0, 31350), pg_temp.ap('40000001', 0, 168300))),
@@ -85,6 +87,7 @@ begin
       pg_temp.factura('recibidas', '3', '2026-10-05', 'B00000000', pg_temp.t(21, 2000, 420, 10, 1000, 100), 3000, 520, 3520), pg_temp.factura('recibidas', '4', '2026-10-06', 'B00000000', pg_temp.t(21, -2000, -420, 10, -1000, -100), -3000, -520, -3520),
       pg_temp.factura('recibidas', '5', '2026-10-07', 'B00000000', pg_temp.t(4, 125, 5, 10, 50, 5), 175, 10, 185), pg_temp.factura('expedidas', '7', '2026-10-31', 'A00000000', pg_temp.t(21, 16738, 3515, 4, 4171, 167), 20909, 3682, 24591),
       pg_temp.factura('expedidas', '8', '2026-11-02', 'A00000000', pg_temp.t(21, 2000, 420, 4, 1000, 40, 0, 500, 0), 3500, 460, 3960),
+      pg_temp.factura('expedidas', '14', '2026-11-03', 'A00000000', pg_temp.t(21, 29339, 6161, 10, 26166, 2617), 55505, 8778, 64283),
       pg_temp.factura('recibidas', '9', '2026-10-08', 'B00000000', pg_temp.t(21, 165000, 34650), 165000, 34650, 168300) || '{"retencion":{"tipo":19,"importe":31350}}'::jsonb,
       pg_temp.factura('recibidas', '10', '2026-11-08', 'B00000000', pg_temp.t(21, 165000, 34650), 165000, 34650, 168300), pg_temp.factura('recibidas', '11', '2026-12-08', 'B00000000', pg_temp.t(21, 165000, 34650), 165000, 34650, 168350),
       pg_temp.factura('recibidas', '12', '2026-12-09', 'B00000000', pg_temp.t(21, 165000, 34650), 165000, 34650, 168300), pg_temp.factura('recibidas', '13', '2026-12-10', 'B00000000', pg_temp.t(21, 100000, 21000), 100000, 21000, 102000)));
@@ -121,7 +124,9 @@ insert into public.conta_erp10_cuadre_diferencia (account_id, company_id, clave,
 values ('c0e20000-0000-4000-8000-0000000000e0', 'c0e20000-0000-4000-8000-0000000000e5', 'emitida|sociedad|2026|D57|sin_libro', 1, 'emitida', 2026, 4, 7, 'sin_libro', '24591', -24591, 2, now(), now(),
         'En ERP10: 167,38 € al 21 % (35,15 €) · 41,71 € al 4 % (1,67 €)'),
        ('c0e20000-0000-4000-8000-0000000000e0', 'c0e20000-0000-4000-8000-0000000000e5', 'emitida|sociedad|2026|D58|sin_libro', 1, 'emitida', 2026, 4, 8, 'sin_libro', '3960', -3960, 2, now(), now(),
-        'En ERP10: 20,00 € al 21 % (4,20 €) · 10,00 € al 4 % (0,40 €) · 5,00 € al 0 % (0,00 €)');
+        'En ERP10: 20,00 € al 21 % (4,20 €) · 10,00 € al 4 % (0,40 €) · 5,00 € al 0 % (0,00 €)'),
+       ('c0e20000-0000-4000-8000-0000000000e0', 'c0e20000-0000-4000-8000-0000000000e5', 'emitida|sociedad|2026|D514|distinta', 1, 'emitida', 2026, 4, 14, 'distinta',
+        'base al 21 %: 293,39 € · IVA al 21 %: 61,61 € · base al 10 %: 261,66 € · IVA al 10 %: 26,17 €', -8778, 2, now(), now(), null);
 
 -- 2b · Con el 303 o el 115 de ese trimestre ya presentado: para. ----------------------------------------------------------------------
 create function pg_temp.presentar(p_c uuid, p_modelo text) returns void language sql as $f$
@@ -179,6 +184,11 @@ do $$ declare v text; begin
   raise notice 'PRUEBA alt11 · 3: %', v;
   if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 1/8:issued 21=20.00/4.20,issued 4=10.00/0.40,issued 0=5.00/0.00 2/1:received 7.5=20.00/1.50,received 2=10.00/0.20 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
     raise exception 'PRUEBA alt11 · 3: el libro no queda bien.'; end if;
+  -- La «distinta»: el 10 % que ERP10 suma, repartido entre sus dos apuntes, y la base entera.
+  select string_agg(trim_scale(v2.tax_rate) || '=' || v2.tax_base || '/' || v2.tax_amount, ' ' order by v2.tax_amount desc) into v
+    from public.vat_book_entry v2 join public.journal_entry j on j.id = v2.entry_id where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5' and j.external_number = '14' and v2.book = 'issued';
+  raise notice 'PRUEBA alt11 · 3: distinta %', v;
+  if v is distinct from '21=293.39/61.61 10=224.87/22.49 10=36.79/3.68' then raise exception 'PRUEBA alt11 · 3: la venta que ERP10 da sumada por tipo no queda bien.'; end if;
   select string_agg(concat_ws('/', j.external_number, i.withholding_amount, i.withholding_base, l.withholding_base, w.rate, l.withholding_model = w.filed_in, i.withholding_rate_id = l.withholding_rate_id), ' ' order by j.external_number::integer) into v
     from public.journal_entry j join public.supplier_invoice i on i.journal_entry_id = j.id join public.journal_line l on l.entry_id = j.id join public.company_account y on y.id = l.company_account_id and y.code = '47510019' left join public.withholding_rate w on w.id = l.withholding_rate_id
    where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5';
