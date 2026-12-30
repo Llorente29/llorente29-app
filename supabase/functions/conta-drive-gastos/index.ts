@@ -142,7 +142,7 @@ async function partirPdf(sb: Sb, c: { id: string; accountId: string }, bytes: Ui
     if (!partes) return null;
     const out: Pieza[] = [];
     for (const x of partes) {
-      const nuevo = await PDFDocument.create();
+      const nuevo = await PDFDocument.create({ updateMetadata: false }); // sin fecha dentro: el mismo corte da siempre el mismo fichero (y el mismo sha)
       for (const h of await nuevo.copyPages(doc, x.paginas.map((k) => k - 1))) nuevo.addPage(h);
       out.push({ bytes: await nuevo.save(), numero: x.numero, paginas: x.paginas });
     }
@@ -294,6 +294,15 @@ function puerto(sb: Sb, acceso: string, marca: string | null, repasada: boolean,
       });
     },
     partir: async (c, bytes, nombre) => await partirPdf(sb, c, bytes, nombre),
+    anterior: async (c, driveId, md5) => {
+      const { data: fila } = await sb.from("conta_drive_fichero").select("inbox_id").eq("carpeta_id", c.id).eq("drive_id", driveId).eq("md5", md5 ?? "").maybeSingle();
+      if (!fila?.inbox_id) return null;
+      const { data: l } = await sb.from("document_inbox").select("supplier_invoice_id, duplicate_of_invoice_id").eq("id", fila.inbox_id).maybeSingle();
+      const id = l?.supplier_invoice_id ?? l?.duplicate_of_invoice_id;
+      if (!id) return null;
+      const { data: fa } = await sb.from("supplier_invoice").select("invoice_number").eq("id", id).maybeSingle();
+      return fa ? { numero: fa.invoice_number ?? null } : null;
+    },
     ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, marca, id, nombre) } : {}),
     marcas: (id: string, presentes: ReadonlySet<string>) => marcasContables(sb, id, presentes, repasada),
     ahora: () => Date.now(),
@@ -436,7 +445,7 @@ async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona" | "repaso"
     const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}), ...(repaso ? { repaso } : {}) };
     const porLotes = POR_LOTES && c.automatica && por === "reloj"; // quien pulsa «pasar ahora» está esperando
     const marca = await permisoParaMarcar(c.automatica, acceso, () => permiso(c.account_id), () => esDelDespacho(fetch, acceso, c.folder_id));
-    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, marca, !c.automatica, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
+    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, marca, !c.automatica, porLotes), { limite: repaso ? repaso.size : porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
     await sb.rpc("_conta_drive_acabar", { p_pasada: pasada, p: {
       en_drive: r.enDrive, nuevos: r.nuevos, facturas: r.facturas, repetidas: r.repetidas, fuera: r.fuera, otros: r.otros,
       fallos: r.fallos, quedan: r.quedan, texto: r.texto, fallo: null } });

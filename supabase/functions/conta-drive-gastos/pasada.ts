@@ -40,6 +40,8 @@ export interface PuertoDrive {
   marcas?(carpetaId: string, presentes: ReadonlySet<string>): Promise<ReadonlyMap<string, Marca>>
   /** VAR1 · Si ese PDF trae varias facturas, una pieza por factura; null si es una sola (o no se sabe: entonces se lee entero, como siempre). */
   partir?(c: Carpeta, bytes: Uint8Array, nombre: string): Promise<Pieza[] | null>
+  /** VAR1 · Solo en repaso: la factura que ya salió de leer ese PDF entero (su número), o null si no salió ninguna. */
+  anterior?(c: Carpeta, driveId: string, md5: string | null): Promise<{ numero: string | null } | null>
   ahora(): number
 }
 
@@ -123,18 +125,28 @@ export const paginasEnTexto = (p: readonly number[]) => (p.length === 1 ? `pági
  * Sumied o en Cegid (las mismas de siempre: no hay otro camino). El fichero queda apuntado con la lista de lo que trae.
  * Las piezas se apuntan con el id del fichero y «#n»: nunca se confunden con un fichero de la carpeta.
  */
-export async function leerPiezas(c: Carpeta, f: FicheroDrive & { tipoLeido: string }, piezas: readonly Pieza[], p: PuertoDrive): Promise<{ estado: EstadoFichero; texto: string; inboxId: string | null; caidas: boolean }> {
+export async function leerPiezas(c: Carpeta, f: FicheroDrive & { tipoLeido: string }, piezas: readonly Pieza[], p: PuertoDrive, o: { hastaMs?: number; anterior?: { numero: string | null } | null } = {}): Promise<{ estado: EstadoFichero; texto: string; inboxId: string | null; caidas: boolean }> {
   const dichas: string[] = []
-  let primera: string | null = null, algunaFactura = false, alguna = false, caidas = false, enviadas = 0
+  let primera: string | null = null, alguna = false, caidas = false, fallo = false, sinHacer = 0
+  // Si el PDF ya se leyó entero, su primera factura ya está: se salta la pieza que lleva ese número. Si no se sabe cuál es, no se hace nada (se revisa a mano).
+  const norm = (x: string | null) => (x ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  let saltar = -1
+  if (o.anterior) {
+    const n = norm(o.anterior.numero)
+    saltar = n ? piezas.findIndex((z) => norm(z.numero) === n) : -1
+    if (saltar < 0) return { estado: 'factura', texto: `Trae ${piezas.length} facturas y la lectura de siempre sacó una; no sé cuál es: revísalo a mano, no se ha leído nada más.`, inboxId: null, caidas: false }
+  }
   for (let k = 0; k < piezas.length; k++) {
     const z = piezas[k]
+    if (k === saltar) { dichas.push(`${paginasEnTexto(z.paginas)}: ya estaba leída`); continue }
+    if (o.hastaMs != null && p.ahora() >= o.hastaMs) { sinHacer++; continue }
     const id = `${f.id}#${k + 1}`
     const nombre = `${f.nombre.replace(/\.pdf$/iu, '')} (factura ${k + 1} de ${piezas.length}).pdf`
     const apuntar = (inboxId: string | null, estado: EstadoFichero, texto: string) =>
       p.apuntar(c.id, { driveId: id, md5: null, nombre, ruta: f.ruta, creado: f.creado, inboxId, estado, texto })
     try {
       const sha = await p.sha256(z.bytes)
-      const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${k + 1}-${nombreSeguro(f.nombre, f.tipoLeido)}`
+      const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${k + 1}-${sha.slice(0, 12)}-${nombreSeguro(f.nombre, f.tipoLeido)}`
       await p.subir(ruta, z.bytes, 'application/pdf')
       const l = await p.llegada(c.id, { ruta, nombre, tipo: 'application/pdf', bytes: z.bytes.length, sha256: sha, driveId: id, rutaDrive: f.ruta, creado: f.creado })
       primera ??= l.id
@@ -146,20 +158,23 @@ export async function leerPiezas(c: Carpeta, f: FicheroDrive & { tipoLeido: stri
       }
       const x = await p.leer(c.id, l.id, { driveId: id, md5: null, nombre, ruta: f.ruta, creado: f.creado })
       if (x.caida) caidas = true
-      if (x.estado === 'enviado') { enviadas++; alguna = true; dichas.push(`${paginasEnTexto(z.paginas)}: mandada a leer`); continue }
+      if (x.estado === 'enviado') { alguna = true; dichas.push(`${paginasEnTexto(z.paginas)}: mandada a leer`); continue }
       const estado = estadoDeLaLectura(x.estado)
       await apuntar(l.id, estado, x.texto)
       alguna = true
-      if (estado === 'factura') algunaFactura = true
+      if (estado === 'error') fallo = true
       dichas.push(`${paginasEnTexto(z.paginas)}: ${x.texto}`.slice(0, 160))
     } catch (e) {
       alguna = true
+      fallo = true
       await apuntar(null, 'error', (e as Error).message.slice(0, 300))
       dichas.push(`${paginasEnTexto(z.paginas)}: ${(e as Error).message.slice(0, 80)}`)
     }
   }
-  const cabeza = `Trae ${piezas.length} facturas, cada una entra como un papel: ${dichas.join(' · ')}`.slice(0, 950)
-  return { estado: algunaFactura || enviadas || alguna ? 'factura' : 'error', texto: cabeza, inboxId: primera, caidas }
+  // Si alguna falló o no hubo tiempo, el fichero queda en «error»: se vuelve a pasar y las piezas ya leídas se reconocen por su contenido (mismo corte, mismo sha).
+  const resto = sinHacer ? ` · ${sinHacer} sin leer aún` : ''
+  const cabeza = `Trae ${piezas.length} facturas, cada una entra como un papel: ${dichas.join(' · ')}${resto}`.slice(0, 950)
+  return { estado: fallo || sinHacer || !alguna ? 'error' : 'factura', texto: cabeza, inboxId: primera, caidas }
 }
 
 export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: number; hastaMs: number }): Promise<Resumen> {
@@ -183,7 +198,7 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
     try {
       const bytes = await p.bajar(f.id)
       if (bytes.length > MAX_BYTES) {
-        await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: null, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' })
+        if (!c.repaso) await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: null, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' })
         r.otros++
         continue
       }
@@ -191,6 +206,7 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       const dudoso = !(TIPOS_ADMITIDOS as readonly string[]).includes(f.tipo.toLowerCase()) && f.tipo.toLowerCase() !== 'image/jpg'
       const real = dudoso ? ficheroReal(bytes) : null
       if (dudoso && !real) {
+        if (c.repaso) continue
         await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: null, estado: 'no_se_lee', texto: NO_ES_POR_DENTRO })
         ahora.set(clave(f), 'no_se_lee')
         r.otros++
@@ -202,11 +218,12 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
         const piezas = await p.partir(c, real?.bytes ?? bytes, f.nombre)
         if (!piezas && c.repaso) continue // una sola factura: ya estaba leída, no se toca
         if (piezas && piezas.length > 1) {
-          const v = await leerPiezas(c, f as FicheroDrive & { tipoLeido: string }, piezas, p)
+          const anterior = c.repaso ? await p.anterior?.(c, f.id, f.md5) ?? null : null
+          const v = await leerPiezas(c, f as FicheroDrive & { tipoLeido: string }, piezas, p, { hastaMs: o.hastaMs, anterior })
           if (v.caidas) caidas++; else caidas = 0
           await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: v.inboxId, estado: v.estado, texto: v.texto })
           ahora.set(clave(f), v.estado)
-          r.facturas += piezas.length
+          if (v.estado === 'factura') r.facturas += piezas.length; else r.fallos++
           continue
         }
       }
@@ -234,6 +251,7 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       else r.otros++
     } catch (e) {
       r.fallos++
+      if (c.repaso) continue // un repaso no cambia el estado de lo ya leído
       await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'error', texto: (e as Error).message.slice(0, 300) })
     }
   }

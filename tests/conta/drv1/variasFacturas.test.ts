@@ -10,7 +10,8 @@ const F = { id: 'pdf1', nombre: 'noviembre.pdf', tipo: 'application/pdf', md5: '
 const CARPETA = { id: 'c1', accountId: 'a1', folderId: 'dr', desde: '2026-11-01' }
 const piezas = (n: number): Pieza[] => Array.from({ length: n }, (_, i) => ({ bytes: new Uint8Array([i + 1]), numero: `F${i + 1}`, paginas: [i + 1] }))
 
-function doble(o: { partes: Pieza[] | null; lectura?: Record<string, string> }) {
+function doble(o: { partes: Pieza[] | null; lectura?: Record<string, string>; anterior?: { numero: string | null } | null; reloj?: number[] }) {
+  let n = 0
   const apuntes: { driveId: string; estado: string; inboxId: string | null; texto: string }[] = []
   const leidos: string[] = []
   const p: PuertoDrive = {
@@ -22,7 +23,8 @@ function doble(o: { partes: Pieza[] | null; lectura?: Record<string, string> }) 
     leer: async (_c, inbox) => { leidos.push(inbox); return { estado: o.lectura?.[inbox] ?? 'factura', texto: 'leída' } },
     apuntar: async (_c, x) => { apuntes.push({ driveId: x.driveId, estado: x.estado, inboxId: x.inboxId, texto: x.texto }) },
     partir: async () => o.partes,
-    ahora: () => 0,
+    anterior: async () => o.anterior ?? null,
+    ahora: () => (o.reloj ? o.reloj[Math.min(n++, o.reloj.length - 1)] : 0),
   }
   return { p, apuntes, leidos }
 }
@@ -75,6 +77,33 @@ describe('VAR1 · la pasada con un PDF de varias facturas', () => {
     const d = doble({ partes: piezas(2) })
     await pasarCarpeta({ ...CARPETA, repaso: new Set(['pdf1']) }, d.p, { limite: 5, hastaMs: 1e9 })
     expect(d.leidos).toHaveLength(2)
+  })
+})
+
+describe('VAR1 · fallos, tiempo y repaso', () => {
+  it('si una pieza falla al leer, el fichero queda en error para repetirlo', async () => {
+    const d = doble({ partes: piezas(2), lectura: { 'in-pdf1#2': 'error' } })
+    const r = await pasarCarpeta(CARPETA, d.p, { limite: 5, hastaMs: 1e9 })
+    expect(d.apuntes.find((a) => a.driveId === 'pdf1')?.estado).toBe('error')
+    expect(r.fallos).toBe(1)
+  })
+  it('si se acaba el tiempo a mitad, lo que falta queda dicho y el fichero en error', async () => {
+    const d = doble({ partes: piezas(3), reloj: [0, 0, 0, 0, 500, 500, 500] })
+    await pasarCarpeta(CARPETA, d.p, { limite: 5, hastaMs: 100 })
+    const o = d.apuntes.find((a) => a.driveId === 'pdf1')!
+    expect(o.estado).toBe('error')
+    expect(o.texto).toContain('sin leer aún')
+  })
+  it('en repaso, no se vuelve a leer la factura que ya salió del PDF entero', async () => {
+    const d = doble({ partes: piezas(3), anterior: { numero: 'f-1' } })
+    await pasarCarpeta({ ...CARPETA, repaso: new Set(['pdf1']) }, d.p, { limite: 5, hastaMs: 1e9 })
+    expect(d.leidos).toEqual(['in-pdf1#2', 'in-pdf1#3'])
+  })
+  it('en repaso, si no se sabe cuál era la ya leída, no se lee nada', async () => {
+    const d = doble({ partes: piezas(3), anterior: { numero: 'otra' } })
+    await pasarCarpeta({ ...CARPETA, repaso: new Set(['pdf1']) }, d.p, { limite: 5, hastaMs: 1e9 })
+    expect(d.leidos).toEqual([])
+    expect(d.apuntes.find((a) => a.driveId === 'pdf1')?.texto).toContain('revísalo a mano')
   })
 })
 
