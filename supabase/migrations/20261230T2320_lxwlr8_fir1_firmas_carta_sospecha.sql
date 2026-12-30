@@ -68,22 +68,38 @@ create table if not exists public.conta_cyn_sospecha (
 create index if not exists conta_cyn_sospecha_cuenta_idx on public.conta_cyn_sospecha (account_id, creado_at desc);
 comment on table public.conta_cyn_sospecha is 'VER1 · Un correo o SMS que dice venir de un organismo y del que se duda: lo que Sumied ha visto (propuesta) y lo que decide una persona (decision).';
 
-do $$ declare t text; begin
-  foreach t in array array['conta_cyn_dehu_receptor', 'conta_cyn_dehu_peticion', 'conta_cyn_carta', 'conta_cyn_sospecha'] loop
-    execute format('alter table public.%I enable row level security', t);
-    execute format('drop policy if exists %I on public.%I', t || '_ver', t);
-    execute format('create policy %I on public.%I for select to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]))', t || '_ver', t);
-    execute format('revoke all on public.%I from anon, authenticated', t);
-    execute format('grant select on public.%I to authenticated', t);
-    execute format('grant all on public.%I to service_role', t);
-  end loop;
-  -- Una petición se descarta para volver a escribirla, y una duda se borra: lleva lo que ha reenviado un cliente.
-  foreach t in array array['conta_cyn_dehu_peticion', 'conta_cyn_sospecha'] loop
-    execute format('drop policy if exists %I on public.%I', t || '_borrar', t);
-    execute format('create policy %I on public.%I for delete to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]))', t || '_borrar', t);
-    execute format('grant delete on public.%I to authenticated', t);
-  end loop;
-end $$;
+-- Escrito uno a uno, sin «execute»: así el análisis de la tanda ve que solo añade.
+alter table public.conta_cyn_dehu_receptor enable row level security;
+drop policy if exists conta_cyn_dehu_receptor_ver on public.conta_cyn_dehu_receptor;
+create policy conta_cyn_dehu_receptor_ver on public.conta_cyn_dehu_receptor for select to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]));
+revoke all on public.conta_cyn_dehu_receptor from anon, authenticated;
+grant select on public.conta_cyn_dehu_receptor to authenticated;
+grant all on public.conta_cyn_dehu_receptor to service_role;
+alter table public.conta_cyn_dehu_peticion enable row level security;
+drop policy if exists conta_cyn_dehu_peticion_ver on public.conta_cyn_dehu_peticion;
+create policy conta_cyn_dehu_peticion_ver on public.conta_cyn_dehu_peticion for select to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]));
+revoke all on public.conta_cyn_dehu_peticion from anon, authenticated;
+grant select on public.conta_cyn_dehu_peticion to authenticated;
+grant all on public.conta_cyn_dehu_peticion to service_role;
+alter table public.conta_cyn_carta enable row level security;
+drop policy if exists conta_cyn_carta_ver on public.conta_cyn_carta;
+create policy conta_cyn_carta_ver on public.conta_cyn_carta for select to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]));
+revoke all on public.conta_cyn_carta from anon, authenticated;
+grant select on public.conta_cyn_carta to authenticated;
+grant all on public.conta_cyn_carta to service_role;
+alter table public.conta_cyn_sospecha enable row level security;
+drop policy if exists conta_cyn_sospecha_ver on public.conta_cyn_sospecha;
+create policy conta_cyn_sospecha_ver on public.conta_cyn_sospecha for select to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]));
+revoke all on public.conta_cyn_sospecha from anon, authenticated;
+grant select on public.conta_cyn_sospecha to authenticated;
+grant all on public.conta_cyn_sospecha to service_role;
+-- Una petición se descarta para volver a escribirla, y una duda se borra: lleva lo que ha reenviado un cliente.
+drop policy if exists conta_cyn_dehu_peticion_borrar on public.conta_cyn_dehu_peticion;
+create policy conta_cyn_dehu_peticion_borrar on public.conta_cyn_dehu_peticion for delete to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]));
+grant delete on public.conta_cyn_dehu_peticion to authenticated;
+drop policy if exists conta_cyn_sospecha_borrar on public.conta_cyn_sospecha;
+create policy conta_cyn_sospecha_borrar on public.conta_cyn_sospecha for delete to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]));
+grant delete on public.conta_cyn_sospecha to authenticated;
 
 -- ── Las acciones: siempre una persona del despacho ───────────────────────────────────────────────────────────────────
 
@@ -186,13 +202,20 @@ begin
   return case p_decision when 'falsa' then 'Apuntada como falsa.' else 'Apuntada como verdadera.' end || ' Al cliente no se le ha escrito.';
 end $$;
 
-do $$ declare f text; begin
-  foreach f in array array['conta_cyn_dehu_receptor_guardar(uuid,text,text,text)', 'conta_cyn_dehu_preparar(uuid,jsonb)', 'conta_cyn_dehu_peticion_guardar(uuid,uuid,text,boolean)',
-    'conta_cyn_dehu_peticiones_revisar(uuid,jsonb)', 'conta_cyn_carta_guardar(uuid,text,text,boolean)', 'conta_cyn_sospecha_apuntar(uuid,jsonb)', 'conta_cyn_sospecha_decidir(uuid,text)'] loop
-    execute 'revoke all on function public.' || f || ' from public, anon';
-    execute 'grant execute on function public.' || f || ' to authenticated';
-  end loop;
-end $$;
+revoke all on function public.conta_cyn_dehu_receptor_guardar(uuid, text, text, text),
+  public.conta_cyn_dehu_preparar(uuid, jsonb),
+  public.conta_cyn_dehu_peticion_guardar(uuid, uuid, text, boolean),
+  public.conta_cyn_dehu_peticiones_revisar(uuid, jsonb),
+  public.conta_cyn_carta_guardar(uuid, text, text, boolean),
+  public.conta_cyn_sospecha_apuntar(uuid, jsonb),
+  public.conta_cyn_sospecha_decidir(uuid, text) from public, anon;
+grant execute on function public.conta_cyn_dehu_receptor_guardar(uuid, text, text, text),
+  public.conta_cyn_dehu_preparar(uuid, jsonb),
+  public.conta_cyn_dehu_peticion_guardar(uuid, uuid, text, boolean),
+  public.conta_cyn_dehu_peticiones_revisar(uuid, jsonb),
+  public.conta_cyn_carta_guardar(uuid, text, text, boolean),
+  public.conta_cyn_sospecha_apuntar(uuid, jsonb),
+  public.conta_cyn_sospecha_decidir(uuid, text) to authenticated;
 revoke all on function public._conta_cyn_soy(uuid) from public, anon, authenticated;
 
 do $$ begin
