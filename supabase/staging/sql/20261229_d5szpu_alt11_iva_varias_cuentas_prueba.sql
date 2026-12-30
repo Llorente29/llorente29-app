@@ -22,6 +22,13 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '120s';
+-- Producción tiene la autoliquidada (1400) y la emitida sin I.V.A. (SOC4); staging, no: sin ellas la parte exenta de una venta no va al libro. Se van con el ROLLBACK.
+select to_regprocedure('public._conta_traer_operacion(uuid,text)') is not null as ya_esta \gset
+\if :ya_esta
+\i supabase/vuelta-atras/20261229T1000_7methj_vex3_operacion_de_la_emitida.down.sql
+\endif
+\i supabase/migrations/20261223T1400_xnb8jd_traer_autoliquidadas.sql
+\i supabase/migrations/20261226T1300_d5szpu_soc4_emitida_sin_iva_al_libro.sql
 
 -- 1 · Sin ellas. ---------------------------------------------------------------------------------------------------------------
 \i supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql
