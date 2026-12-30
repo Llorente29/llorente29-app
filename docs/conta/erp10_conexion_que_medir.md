@@ -41,6 +41,8 @@ Las tres, escritas y leídas de vuelta en la C0009, con su asiento bien:
 - **Venta con suplidos** (cuenta 555 o 521): el suplido va en `Apuntes` y en `TotalGastosIngresos`; el IVA, solo de la base.
 - **Compra con todo el IVA al gasto:** una base única al 0 % por el total. En ERP10 no lleva 472.
 
+**Compra con suplidos (EMC14, 30/12/2026):** la factura del despacho que lleva el Registro Mercantil. Misma forma que la venta: el suplido (555 o 521) en `Apuntes` y en `TotalGastosIngresos`, sin base de IVA. Se prueba en la C0009 con la misma etiqueta (`[prueba-c0009:paradas]`) antes de desplegar. Con retención, en abono, con el IVA al gasto o de fuera de España, a mano.
+
 ## 4. Lo que vale para todas
 
 - **La serie de recibidas y la de emitidas del ERP10 de QBO.** Hoy van la «2» y la «1», como en Diez. Lo dirá la primera factura de prueba de cada clase.
