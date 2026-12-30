@@ -1,0 +1,14 @@
+-- supabase/vuelta-atras/20261230T1800_vvtwk1_ven2_ventas_en_papel.down.sql
+--
+-- VEN2 · Fuera la cola de ventas en papel. Lo que ya ha entrado en ERP10 y ha vuelto a los libros se queda: ERP10 no deja borrar por la conexión. El texto de sus ficheros de
+-- Drive también se queda, porque sigue siendo verdad.
+do $$ begin
+  if to_regclass('cron.job') is not null then
+    if exists (select 1 from cron.job where jobname = 'conta-venta-papel-despertar') then perform cron.unschedule('conta-venta-papel-despertar'); end if;
+  end if;
+end $$;
+drop function if exists public.conta_venta_papel_despertar();
+drop function if exists public.conta_venta_papel_pendientes(integer);
+drop function if exists public.conta_venta_papel_marcar(uuid, text, text, integer, integer);
+drop function if exists public._conta_venta_papel_pedir(uuid[], text);
+drop table if exists public.conta_venta_papel;

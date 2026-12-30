@@ -44,7 +44,7 @@ export type FicheroVisto = {
 }
 
 /** Está en los libros aunque no tenga factura en Sumied: lo ha dejado escrito quien lo comprobó. */
-const EN_LOS_LIBROS = /^Su gasto ya está en los libros/u
+const EN_LOS_LIBROS = /^Su (gasto|venta) ya está en los libros/u
 const esCopia = (f: FicheroVisto) => f.estado === 'repetida' || f.estado === 'repetido'
 
 /**
