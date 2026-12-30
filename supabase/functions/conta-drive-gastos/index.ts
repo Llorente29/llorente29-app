@@ -15,7 +15,7 @@
 //     «comprobar» (que la carpeta se ve) y «pasar» (una pasada ahora por una carpeta encendida).
 //
 // MIG1 (23/12): además, el reloj busca en CLIENTES la carpeta de cada empresa que entra desde ERP10 (_shared/drive/aPunto.ts) y la
-// lee con el permiso de Drive del despacho (conta_drive_conexion); aquí ese permiso solo se usa para leer. Las que alguien puso van primero.
+// lee con el permiso de Drive del despacho (conta_drive_conexion); aquí ese permiso se usa para leer y para la marca del nombre. Las que alguien puso van primero.
 //
 // LOT1 (23/12): las carpetas que encontró Sumied se leen por lotes, a mitad de precio (./lotes.ts). Cada vuelta del reloj recoge primero lo que ha
 // llegado y después manda más. Para volver a leerlas en el acto, sin desplegar: DRIVE_SIN_LOTES = 1 (lo ya mandado se sigue recogiendo).
@@ -28,6 +28,10 @@
 //
 // PAP1 (26/12): «papel», solo del servidor (x-cron-secret): a facturas que ya están y no tienen documento les pone sus páginas de un PDF de su carpeta de
 // Drive (./papel.ts). «permiso_de» dice con el Drive de qué despacho se lee; sin él, con la cuenta de servicio.
+//
+// MIG1b (30/12): en las carpetas que puso una persona (QBO, Anny), la marca del nombre dice cómo está cada fichero en la contabilidad (./marca.ts):
+// [CONTABILIZADA], [REPETIDA], [POR REVISAR], [NO ES FACTURA], [ANTERIOR] o [SIN LEER]. Se leen con la cuenta de servicio, que no puede cambiar nombres,
+// y se marcan con el permiso de Drive de su despacho. Si no lo hay, se leen igual y se quedan sin marca.
 //
 // verify_jwt = false (config.toml): el reloj no trae token; a una persona se la comprueba dentro, con su token.
 
@@ -42,7 +46,8 @@ import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLo
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import { piezasDe, ponerPapeles, type PuertoPapel } from "./papel.ts";
 import { esDePaso, recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
-import { pasarCarpeta, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
+import { marcasDeLaCarpeta, type FacturaDelFichero, type Marca } from "./marca.ts";
+import { pasarCarpeta, permisoParaMarcar, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -139,7 +144,35 @@ function puertoLotes(sb: Sb): PuertoLotes {
   };
 }
 
-function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): PuertoDrive {
+/** MIG1b · Cómo está cada fichero de esa carpeta en la contabilidad: su factura (o la que repite), si está en los libros y por qué se apartó. */
+async function marcasContables(sb: Sb, carpetaId: string, presentes: ReadonlySet<string>): Promise<Map<string, Marca>> {
+  const bien = <T>({ data, error }: { data: T[] | null; error: { message: string } | null }, que: string): T[] => { if (error) throw new Error(`${que}: ${error.message}`); return data ?? []; };
+  /** De cien en cien: la lista va en la dirección, y mil no caben. */
+  const porIds = async <T>(tabla: string, columnas: string, campo: string, ids: string[], mas: (q: Sb) => Sb = (q) => q): Promise<T[]> => {
+    const out: T[] = [];
+    for (let i = 0; i < ids.length; i += 100) out.push(...bien<T>(await mas(sb.from(tabla).select(columnas).in(campo, ids.slice(i, i + 100))), tabla));
+    return out;
+  };
+  const ficheros: { drive_id: string; md5: string; estado: EstadoFichero; texto: string | null; creado_en_drive: string | null; inbox_id: string | null }[] = [];
+  for (let d = 0; ; d += 1000) {
+    const x = bien<(typeof ficheros)[number]>(await sb.from("conta_drive_fichero").select("drive_id, md5, estado, texto, creado_en_drive, inbox_id").eq("carpeta_id", carpetaId).order("id").range(d, d + 999), "los ficheros");
+    ficheros.push(...x);
+    if (x.length < 1000) break;
+  }
+  const unicos = (x: (string | null)[]) => [...new Set(x.filter((y): y is string => !!y))];
+  const llegadas = new Map((await porIds<{ id: string; supplier_invoice_id: string | null; duplicate_of_invoice_id: string | null }>("document_inbox", "id, supplier_invoice_id, duplicate_of_invoice_id", "id", unicos(ficheros.map((f) => f.inbox_id))))
+    .map((l) => [l.id, l.supplier_invoice_id ?? l.duplicate_of_invoice_id]));
+  const filas = await porIds<{ id: string; status: string; discard_reason: string | null; journal_entry_id: string | null }>("supplier_invoice", "id, status, discard_reason, journal_entry_id", "id", unicos([...llegadas.values()]));
+  const validados = new Set((await porIds<{ id: string }>("journal_entry", "id", "id", unicos(filas.map((f) => f.journal_entry_id)), (q) => q.eq("status", "validado"))).map((e) => e.id));
+  const apuntadas = new Set((await porIds<{ documento_id: string }>("conta_estimacion_grupo", "documento_id", "documento_id", filas.map((f) => f.id), (q) => q.eq("documento", "recibida"))).map((g) => g.documento_id));
+  const facturas = new Map(filas.map((f): [string, FacturaDelFichero] => [f.id, { estado: f.status, motivo: f.discard_reason, enLibros: apuntadas.has(f.id) || (!!f.journal_entry_id && validados.has(f.journal_entry_id)) }]));
+  return marcasDeLaCarpeta(ficheros.map((f) => {
+    const facturaId = llegadas.get(f.inbox_id ?? "") ?? null;
+    return { clave: `${f.drive_id}:${f.md5 ?? ""}`, md5: f.md5 ?? "", estado: f.estado, texto: f.texto, creado: f.creado_en_drive, facturaId, factura: facturas.get(facturaId ?? "") ?? null };
+  }), presentes);
+}
+
+function puerto(sb: Sb, acceso: string, marca: string | null, contable: boolean, porLotes: boolean): PuertoDrive {
   const rpc = async <T>(f: string, a: Record<string, unknown>): Promise<T> => {
     const { data, error } = await sb.rpc(f, a);
     if (error) throw new Error(`${f}: ${error.message}`);
@@ -203,7 +236,8 @@ function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): Puer
         p: { drive_id: x.driveId, md5: x.md5, nombre: x.nombre, ruta: x.ruta, creado: x.creado, inbox_id: x.inboxId, estado: x.estado, texto: x.texto },
       });
     },
-    ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, acceso, id, nombre) } : {}),
+    ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, marca, id, nombre) } : {}),
+    ...(contable ? { marcas: (id: string, presentes: ReadonlySet<string>) => marcasContables(sb, id, presentes) } : {}),
     ahora: () => Date.now(),
   };
 }
@@ -342,7 +376,8 @@ async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: 
     const acceso = c.automatica ? await permiso(c.account_id) : await accesoDrive(fetch, CLAVE!);
     const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}) };
     const porLotes = POR_LOTES && c.automatica && por === "reloj"; // quien pulsa «pasar ahora» está esperando
-    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, c.automatica, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
+    const marca = await permisoParaMarcar(c.automatica, acceso, () => permiso(c.account_id));
+    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, marca, !c.automatica, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
     await sb.rpc("_conta_drive_acabar", { p_pasada: pasada, p: {
       en_drive: r.enDrive, nuevos: r.nuevos, facturas: r.facturas, repetidas: r.repetidas, fuera: r.fuera, otros: r.otros,
       fallos: r.fallos, quedan: r.quedan, texto: r.texto, fallo: null } });

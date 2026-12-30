@@ -1,0 +1,25 @@
+{
+ "_que": "QBO · repaso de su carpeta de Drive · el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-30T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261230T0940_kp16o3_qbo_drive_repaso.sql": "b3ad671afde7d9fefa93b0213efd6e0e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company",
+   "public.conta_drive_fichero",
+   "public.document_inbox",
+   "public.supplier_invoice",
+   "public.document_activity"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

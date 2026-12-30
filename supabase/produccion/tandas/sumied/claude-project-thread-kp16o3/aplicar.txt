@@ -1,0 +1,6 @@
+# QBO · repaso de su carpeta de Drive. Rama claude/project-thread-kp16o3. Se ensaya y se aplica desde main, antes de fusionar.
+#   0940  DATOS de QBO: qué es y dónde está apuntado cada uno de 30 ficheros, y 4 facturas por revisar que ya estaban en los libros, apartadas con su motivo.
+#         AUTORIZO con su nombre. Para si algo no está como se midió el 30/12. No pone ni cambia ningún asiento. Tiene vuelta atrás.
+# Nada en el camino del pedido. Nada va a clientes ni a ERP10.
+cuenta: scripts/conta/produccion/cuentas/qbo-drive-kp16o3.sql
+supabase/migrations/20261230T0940_kp16o3_qbo_drive_repaso.sql
