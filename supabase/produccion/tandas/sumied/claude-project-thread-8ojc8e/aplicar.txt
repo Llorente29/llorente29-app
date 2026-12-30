@@ -1,5 +1,7 @@
 # QBO · Las siete facturas que Sumied paraba hacia Cegid (ESP9). Rama claude/project-thread-8ojc8e. Se ensaya y se aplica desde main, antes de fusionar.
-#   0930  DATOS de QBO: el asiento 2/26 (300,00 €), con su inversión del sujeto pasivo: 63,00 € devengados y a deducir; el resultado del 303 no cambia. AUTORIZO con su nombre.
+#   0930  Aplicada el 30/12 (#1981).
+#   0931  Suelta UN envío a ERP10, el de la primera intracomunitaria (2/51, 281,04 €). AUTORIZO con su nombre.
+#   La 0932 (las otras seis) se añade cuando la primera esté leída en ERP10.
 # Nada se envía a clientes. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/qbo-paradas-8ojc8e.sql
-supabase/migrations/20261230T0930_8ojc8e_qbo_hub_autoliquidada.sql
+supabase/migrations/20261230T0931_8ojc8e_qbo_soltar_la_primera.sql
