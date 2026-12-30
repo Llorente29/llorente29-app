@@ -5,7 +5,7 @@
 // (suplidos, retención), con su porqué. Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { asientoDe, cuentaDeSuplido, loteAEmitir, type Cuenta521 } from '@/modules/conta/gestoria/r23/emitir'
+import { asientoDe, cuentaDeSuplido, loteAEmitir, type Cuenta555 } from '@/modules/conta/gestoria/r23/emitir'
 import { ivaDeLinea } from '@/modules/conta/gestoria/r22/iva'
 import type { Borrador } from '@/modules/conta/gestoria/r22/borradores'
 import { filasDeFactura } from '@/modules/conta/gestoria/r22/lineas'
@@ -37,7 +37,7 @@ describe('R23r · el IVA de cada línea emitida es el de la revisión (línea a 
     expect(l.fuera).toEqual([])
     expect(l.facturas[0].lineas.map((x) => x.iva_cent)).toEqual([420, 8400, 4200, 35, 35])
     expect(l.facturas[0].total_cent).toBe(75420)
-    const iva = asientoDe(l.facturas[0], { c430: '43000968', c705: '70500000', c477: '47700021', c521: [] }).find((x) => x.cuenta === '47700021')
+    const iva = asientoDe(l.facturas[0], { c430: '43000968', c705: '70500000', c477: '47700021', c555: [] }).find((x) => x.cuenta === '47700021')
     expect(iva?.haber).toBe(13090)
   })
   it('si la cuota de sus líneas no da lo cobrado, no se emite y se dice por qué (ya no se reparte ningún céntimo)', () => {
@@ -99,9 +99,9 @@ describe('R23d · los suplidos', () => {
     expect(f.lineas).toEqual([{ concepto: 'Constitución de sociedades', base_cent: 57851, iva_cent: 12149 }])
     expect(f.suplidos).toEqual([{ frase: 'Notaría y registro', cent: 30000 }])
     expect(f.lineas[0].base_cent + f.lineas[0].iva_cent + f.suplidos[0].cent).toBe(100000)
-    expect(asientoDe(f, { c430: '43000002', c705: '70500000', c477: '47700021', c521: ['52100077'] })).toEqual([
+    expect(asientoDe(f, { c430: '43000002', c705: '70500000', c477: '47700021', c555: ['55500077'] })).toEqual([
       { cuenta: '43000002', debe: 100000, haber: 0 }, { cuenta: '70500000', debe: 0, haber: 57851 },
-      { cuenta: '47700021', debe: 0, haber: 12149 }, { cuenta: '52100077', debe: 0, haber: 30000 }])
+      { cuenta: '47700021', debe: 0, haber: 12149 }, { cuenta: '55500077', debe: 0, haber: 30000 }])
   })
 
   it('el PDF de la factura emitida lleva la línea «Suplidos» fuera de la base, y el total de lo cobrado', async () => {
@@ -112,20 +112,20 @@ describe('R23d · los suplidos', () => {
     for (const x of ['Suplidos', 'Notaría y registro', '2026/1/2750', '578,51', '121,49', '300,00', '1.000,00']) expect(texto).toContain(x)
   })
 
-  const c = (code: string, saldo: number, name = 'Suplidos CLIENTE DE PRUEBA, SL'): Cuenta521 => ({ id: `id-${code}`, code, name, saldo_cent: saldo })
-  it('un cliente con una 521: ésa', () => {
-    expect(cuentaDeSuplido([c('52100077', 0)], 30000)).toMatchObject({ tipo: 'esta', cuenta: { code: '52100077' } })
+  const c = (code: string, saldo: number, name = 'Suplidos CLIENTE DE PRUEBA, SL'): Cuenta555 => ({ id: `id-${code}`, code, name, saldo_cent: saldo })
+  it('un cliente con una 555: ésa', () => {
+    expect(cuentaDeSuplido([c('55500077', 0)], 30000)).toMatchObject({ tipo: 'esta', cuenta: { code: '55500077' } })
   })
-  it('un cliente con dos 521: la que tiene el saldo deudor que cuadra con el suplido', () => {
-    const r = cuentaDeSuplido([c('52100076', 12000, 'CONSTITUCION DE SOCIEDADES CLIENTE DE PRUEBA, SL'), c('52100077', 30000)], 30000)
-    expect(r).toMatchObject({ tipo: 'esta', cuenta: { code: '52100077' } })
+  it('un cliente con dos 555: la que tiene el saldo deudor que cuadra con el suplido', () => {
+    const r = cuentaDeSuplido([c('55500076', 12000, 'CONSTITUCION DE SOCIEDADES CLIENTE DE PRUEBA, SL'), c('55500077', 30000)], 30000)
+    expect(r).toMatchObject({ tipo: 'esta', cuenta: { code: '55500077' } })
   })
-  it('un cliente con dos 521 y ninguna (o las dos) cuadra: hay que elegir, con sus saldos', () => {
-    expect(cuentaDeSuplido([c('52100076', 0), c('52100077', 12000)], 30000)).toEqual({ tipo: 'elegir', cuentas: [c('52100076', 0), c('52100077', 12000)] })
-    expect(cuentaDeSuplido([c('52100076', 30000), c('52100077', 30000)], 30000).tipo).toBe('elegir')
+  it('un cliente con dos 555 y ninguna (o las dos) cuadra: hay que elegir, con sus saldos', () => {
+    expect(cuentaDeSuplido([c('55500076', 0), c('55500077', 12000)], 30000)).toEqual({ tipo: 'elegir', cuentas: [c('55500076', 0), c('55500077', 12000)] })
+    expect(cuentaDeSuplido([c('55500076', 30000), c('55500077', 30000)], 30000).tipo).toBe('elegir')
   })
-  it('un cliente sin ninguna 521: se abre la siguiente libre; nunca la genérica 52100000 sin elegirla', () => {
+  it('un cliente sin ninguna 555: se abre la siguiente libre; nunca la genérica 55500000 sin elegirla', () => {
     expect(cuentaDeSuplido([], 30000)).toEqual({ tipo: 'abrir' })
-    expect(cuentaDeSuplido([c('52100000', 30000, 'Suplidos')], 30000)).toEqual({ tipo: 'abrir' })
+    expect(cuentaDeSuplido([c('55500000', 30000, 'Suplidos')], 30000)).toEqual({ tipo: 'abrir' })
   })
 })

@@ -46,6 +46,7 @@ import { dejarFicheros, mirarFicheros, tomarFicheros } from '@/modules/conta/pue
 import { NOTA_DIRECCION } from '@/modules/conta/lib/correoFacturas'
 import { CarpetaDrive } from '@/modules/conta/puerta/CarpetaDrive'
 import { GuardarEnDrive } from '@/modules/conta/puerta/GuardarEnDrive'
+import { RemitentesProveedor } from '@/modules/conta/puerta/RemitentesProveedor'
 
 const NOMBRE = MARCA.nombre
 const ACEPTA = '.pdf,.jpg,.jpeg,.png,.webp,.heic,.zip,.xlsx,.xls,.csv,.n43,.q43,.c43,.aeb,.txt,.xml,.xsig,application/pdf,image/*'
@@ -182,6 +183,8 @@ export default function PuertaPage() {
       <CarpetaDrive companyId={activa.id} quien={quien} />
       {/* GDR1 · Guardar en Drive lo que mandan los clientes (permiso de escritura del despacho). */}
       {accountId && <GuardarEnDrive cuenta={accountId} quien={quien} />}
+      {/* GDP1 · Remitentes de proveedores de esta empresa: sus facturas de contacto@ van a su carpeta de gastos. */}
+      {accountId && <RemitentesProveedor cuenta={accountId} companyId={activa.id} quien={quien} />}
 
       {pidiendo && (
         <Pedir fila={pidiendo} fuentes={fuentesDe(pidiendo)} empresa={activa.razonSocial || activa.nombre || 'Tu empresa'} direccion={direccion?.activa ? direccion.direccion : null}

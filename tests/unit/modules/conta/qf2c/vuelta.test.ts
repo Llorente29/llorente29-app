@@ -42,7 +42,7 @@ describe('QF2c · separar', () => {
     expect(s.salen.map((f) => f.cliente)).toEqual([1, 4])
     expect(s.fuera.map((f) => f.cliente)).toEqual([2, 3])
     expect(s.fuera[0].porque).toContain('Falta la dirección')
-    expect(s.fuera[1].porque).toContain('521')
+    expect(s.fuera[1].porque).toContain('555')
   })
 })
 

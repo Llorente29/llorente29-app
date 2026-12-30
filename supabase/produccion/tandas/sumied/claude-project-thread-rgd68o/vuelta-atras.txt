@@ -1,0 +1,3 @@
+# GDP1 · la vuelta atrás: fuera las dos tablas y las once funciones que añadió la 2200.
+cuenta: scripts/conta/produccion/cuentas/gdp1-proveedores-drive.sql
+supabase/vuelta-atras/20261229T2200_rgd68o_gdp1_proveedores_drive.down.sql

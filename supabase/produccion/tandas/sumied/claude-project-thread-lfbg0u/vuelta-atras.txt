@@ -1,5 +1,3 @@
-# La vuelta atrás: la 1520, la 1510 y la 1500.
+# La vuelta atrás de la 0045.
 cuenta: scripts/conta/produccion/cuentas/facturas-del-despacho-que-faltan.sql
-supabase/vuelta-atras/20261229T1520_lfbg0u_el_ingreso_facturado_sigue_pagando.down.sql
-supabase/vuelta-atras/20261229T1510_lfbg0u_tres_del_despacho_una_a_una.down.sql
-supabase/vuelta-atras/20261229T1500_lfbg0u_pdf_de_lo_emitido_del_mes.down.sql
+supabase/vuelta-atras/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.down.sql

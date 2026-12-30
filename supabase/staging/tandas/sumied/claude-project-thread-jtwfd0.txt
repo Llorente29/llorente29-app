@@ -1,0 +1,2 @@
+# QBO · cerrar diciembre hasta el 24/12. En ROLLBACK, con su prueba: la 0130 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261230_jtwfd0_qbo_diciembre_conciliar_prueba.sql

@@ -1,0 +1,2 @@
+# GDP1 · remitentes de proveedores y su copia a la carpeta de gastos. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261229T2200_rgd68o_gdp1_proveedores_drive.sql

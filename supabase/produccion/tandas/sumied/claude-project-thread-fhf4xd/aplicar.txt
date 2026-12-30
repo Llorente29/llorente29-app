@@ -1,0 +1,17 @@
+# QBO · cerrar noviembre: las comisiones de GoCardless de septiembre, octubre y noviembre (879,57). Rama claude/project-thread-fhf4xd. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   0010  DATOS de QBO: contabiliza las tres facturas por su neto (cada PDF trae su nota de crédito), con el IVA autoliquidado, y las da por pagadas: ya las había descontado.
+#         Y, del Excel de cargos por sociedad: 152,13 del Registro Mercantil, a gasto de registro.
+#         AUTORIZO con su nombre si el análisis lo pide. Para si algo no está como se midió el 29/12. Los tres pagos y el del Registro salen después solos a ERP10; las facturas, a mano.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-gocardless-fhf4xd.sql
+supabase/migrations/20261230T0010_fhf4xd_qbo_gocardless.sql
+sin-vuelta-atras: supabase/migrations/20261230T0010_fhf4xd_qbo_gocardless.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se anula con su contraasiento.
+esperado: qbo-gocardless-fhf4xd · banco de QBO a 30/11, en céntimos = 6977902
+esperado: qbo-gocardless-fhf4xd · movimientos de noviembre sin conciliar = 0
+esperado: qbo-gocardless-fhf4xd · banco de QBO a 31/10, en céntimos = 6215696
+esperado: qbo-gocardless-fhf4xd · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes
+esperado: qbo-gocardless-fhf4xd · GoCardless sin contabilizar o sin pagar = 0
+esperado: qbo-gocardless-fhf4xd · cuenta de GoCardless a 30/11, en céntimos = -140077
+esperado: qbo-gocardless-fhf4xd · GoCardless como proveedor, en céntimos = 0
+esperado: qbo-gocardless-fhf4xd · suplidos sin cliente a 30/11, en céntimos = 192772
