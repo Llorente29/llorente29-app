@@ -54,6 +54,10 @@ describe('la marca en el nombre', () => {
   })
   it('una carpeta puesta a mano se marca con el permiso del despacho, y sin él se queda sin marca', async () => {
     expect(await permisoParaMarcar(true, 'despacho', async () => { throw new Error('no se pide') })).toBe('despacho')
+    expect(await permisoParaMarcar(true, 'despacho', async () => '', async () => true)).toBe('despacho')
+    // DRV5: la carpeta es del cliente, o no se sabe de quién es: se lee, y no se le cambia ningún nombre.
+    expect(await permisoParaMarcar(true, 'despacho', async () => '', async () => false)).toBeNull()
+    expect(await permisoParaMarcar(true, 'despacho', async () => '', async () => { throw new Error('sin Drive') })).toBeNull()
     expect(await permisoParaMarcar(false, 'servicio', async () => 'despacho')).toBe('despacho')
     expect(await permisoParaMarcar(false, 'servicio', async () => { throw new Error('sin Drive') })).toBeNull()
   })
