@@ -1,0 +1,3 @@
+# FIR1, CAR1 y VER1 · la vuelta atrás.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lxwlr8.sql
+supabase/vuelta-atras/20261230T2320_lxwlr8_fir1_firmas_carta_sospecha.down.sql
