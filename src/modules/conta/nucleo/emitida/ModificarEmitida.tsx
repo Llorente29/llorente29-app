@@ -205,6 +205,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const [guardando, setGuardando] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
+  /** EMI2 · Por dónde va mientras se emite (Julio, 30/12: «Emitiendo…» sin decir nada más). */
+  const [avance, setAvance] = useState<string | null>(null)
   const [vista, setVista] = useState<{ clave: string; url: string | null; fallo: string | null } | null>(null)
   const locales = useLeer(() => localesDeLaCuenta(accountId), `${accountId}:e8-locales`).datos ?? []
   // Quitado el recargo, la casilla sigue a la vista para volver a ponerlo.
@@ -333,16 +335,17 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     if (!e || !antes || !datosNueva) return
     setGuardando(true); setFallo(null)
     try {
-      const r = await emitirNueva({ ...loEscrito(datosNueva, e, antes), accountId, diezMensual, leerErp10: laSerie?.leerErp10 ?? false })
+      const r = await emitirNueva({ ...loEscrito(datosNueva, e, antes), accountId, diezMensual, leerErp10: laSerie?.leerErp10 ?? false, avance: setAvance })
+      setAvance(`Emitida la ${r.numero}. Haciendo su PDF…`)
       let pdf = ' PDF hecho.'
       try { await pdfDeLaEmitida(accountId, datosNueva.companyId, r.id) }
       catch (x) { pdf = ` El PDF no se ha podido hacer (${x instanceof Error ? x.message : String(x)}): pulsa «Hacer el PDF».` }
       let envio = ''
-      if (enviarAlEmitir && e.correo) { const k = await enviarPorCorreo(r.id, e.correo, quien); envio = ` ${k.texto}` }
+      if (enviarAlEmitir && e.correo) { setAvance(`Emitida la ${r.numero}. Mandándola a ${e.correo}…`); const k = await enviarPorCorreo(r.id, e.correo, quien); envio = ` ${k.texto}` }
       alEmitida?.(r.id, `Emitida con el nº ${r.numero}.${pdf}${r.pasos.length ? ` ${r.pasos.join(' ')}` : ''}${envio}`)
     } catch (x) {
       setFallo(x instanceof Error ? x.message : String(x))
-    } finally { setGuardando(false) }
+    } finally { setGuardando(false); setAvance(null) }
   }
   async function guardar() {
     if (!e || !antes) return
@@ -484,6 +487,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
           </div>
         )}
         {(!mod || esNueva) && aviso && <p className="pl-exp-aviso-linea" data-tono={aviso.tono} role={aviso.tono === 'ok' ? 'status' : 'alert'} data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</p>}
+        {avance && <p className="pl-exp-aviso-linea" role="status" data-prueba="avance-emitir">{avance}</p>}
         {fallo && <p className="pl-exp-aviso-linea" data-tono="mal" role="alert" data-prueba="aviso-ficha">{fallo}</p>}
         <div className="e8-cuerpo">
           <div className="e8-izq">
@@ -499,7 +503,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                     </Campo>
                   : <Campo rotulo="Serie" como={como('fijo')}><input readOnly tabIndex={-1} value={`${antes.serie ?? se.asiento.serie ?? 1} · ${antes.serieNombre ?? (antes.rectifica ? 'Rectificativas' : 'Facturas emitidas')}`} /></Campo>}
                 <Campo rotulo="Nº factura" como={como('fijo')}><input className="pl-codigo" readOnly tabIndex={-1} value={esNueva ? '' : antes.numero} placeholder={esNueva ? laSerie ? laSerie.siguienteTexto : 'al emitir' : undefined} data-prueba="e8-numero"
-                  title={laSerie ? `Saldrá la ${laSerie.siguienteTexto} si nadie emite antes en la serie ${laSerie.serie}${laSerie.leerErp10 ? '; antes de numerarla, Sumied relee ERP10' : ''}. El número lo pone la serie al pulsar «Emitir».` : undefined} /></Campo>
+                  title={laSerie ? `Saldrá la ${laSerie.siguienteTexto} si nadie emite antes en la serie ${laSerie.serie}${laSerie.leerErp10 ? '; antes de numerarla, Sumied comprueba el número en ERP10' : ''}. El número lo pone la serie al pulsar «Emitir».` : undefined} /></Campo>
                 <Campo rotulo="F. factura" para="e8-fecha" como={como('libre')} cambio={cmp && e.fecha !== antes.fecha} antes={fecha(antes.fecha)}
                   nota={fueraDeOrden ? <span className="e8-antes" role="alert" data-prueba="e8-fecha-orden">{fueraDeOrden}</span> : undefined}>
                   {mod ? <input id="e8-fecha" type="date" className="pl-codigo" value={e.fecha} min={esNueva ? laSerie?.ultimaFecha ?? undefined : `${antes.fecha.slice(0, 4)}-01-01`} max={esNueva ? undefined : `${antes.fecha.slice(0, 4)}-12-31`} onChange={(x) => { if (x.target.value) setE({ ...e, fecha: x.target.value }) }} />

@@ -17,7 +17,7 @@
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
-import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
+import { leerErp10ParaUna } from '@/modules/conta/services/antesDeEmitirService'
 import { enviarADiez } from '@/modules/conta/services/conDiezService'
 import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura, type FacturaGuardada } from '@/modules/conta/services/ventasService'
 import { redondeoComoLaBase, venceCon } from '@/modules/conta/lib/facturasVenta'
@@ -532,20 +532,25 @@ export async function guardarNueva(o: DatosNueva): Promise<{ id: string }> {
 /** Emitir la nueva: guardarla con lo escrito y darle su número (conta_venta_emitir). */
 export async function emitirNueva(o: DatosNueva & { accountId: string; diezMensual: boolean
   /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
-  leerErp10?: boolean }): Promise<{ id: string; numero: string; pasos: string[] }> {
+  leerErp10?: boolean
+  /** EMI2 · Por dónde va, en palabras, mientras se emite. */
+  avance?: (texto: string) => void }): Promise<{ id: string; numero: string; pasos: string[] }> {
   const pasos: string[] = []
   const rect = o.antes?.rectifica ?? null
+  o.avance?.('Guardándola…')
   const g = await guardarNueva(o)
   // F27 · Una rectificativa de QBO (serie 2): antes de numerarla, Sumied vuelve a leer ERP10, como hacía su ficha de antes.
   // ha8in7 · Una factura nueva en una serie con la numeración de QBO, igual: lo de ERP10 entra antes de numerar, y la base sigue
   // detrás de lo último de ERP10 (nunca repite). Si ERP10 no se puede leer, no se emite: la factura queda en borrador.
   if ((rect && o.serie === '2') || (!rect && o.leerErp10 && o.serie)) {
-    let x: Awaited<ReturnType<typeof leerErp10AntesDeEmitir>>
-    try { x = await leerErp10AntesDeEmitir({ accountId: o.accountId, companyId: o.companyId, series: [rect ? '2' : o.serie!], ejercicio: Number(o.fecha.slice(0, 4)), quien: o.quien }) }
-    catch (e) { throw new Error(`No se emite: antes de numerar en la serie ${rect ? '2' : o.serie}, Sumied relee ERP10 y no ha podido (${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}). La factura queda en borrador`, { cause: e }) }
+    // EMI2 (30/12) · Una sola: dos preguntas a ERP10, no su contabilidad entera (esa, solo si va por delante de Sumied).
+    let x: Awaited<ReturnType<typeof leerErp10ParaUna>>
+    try { x = await leerErp10ParaUna({ accountId: o.accountId, companyId: o.companyId, serie: rect ? '2' : o.serie!, ejercicio: Number(o.fecha.slice(0, 4)), quien: o.quien }, o.avance) }
+    catch (e) { throw new Error(`No se emite: antes de numerar en la serie ${rect ? '2' : o.serie}, Sumied comprueba el número en ERP10 y no ha podido (${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}). La factura queda en borrador`, { cause: e }) }
     if (x.sinContabilizar) pasos.push(`ERP10 tiene ${x.sinContabilizar} sin contabilizar.`)
     if (x.traidas.length) pasos.push(`Traídas de ERP10 antes de numerar: ${x.traidas.join(', ')}.`)
   }
+  o.avance?.('Dándole su número y su asiento…')
   const e = await rpc<{ id: string; numero: string; asiento: string | null }>('conta_venta_emitir', { p_id: g.id, p_quien_nombre: o.quien })
   // Diez, como hacía su ficha de antes: con traspaso mensual va con el mes; si no, sale ahora.
   if (e.asiento && !o.diezMensual) {
