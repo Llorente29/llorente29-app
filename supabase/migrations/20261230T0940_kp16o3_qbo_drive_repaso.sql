@@ -12,7 +12,7 @@
 -- PARA, sin tocar nada, si un fichero, una factura o un asiento no es lo medido el 30/12.
 --
 -- autorizo: 20261230T0940_kp16o3_qbo_drive_repaso.sql (el encargo de Julio, 30/12 09:07).
--- destruye: update en conta_drive_fichero (30 filas: estado y texto), en document_inbox (3 filas: estado y motivo) y en supplier_invoice (4 descartadas, por conta_factura_descartar), con su
+-- destruye: update en conta_drive_fichero (30 filas: estado y texto), en document_inbox (3 filas: estado y motivo) y en supplier_invoice (4 apartadas con su motivo), con su
 --           respaldo (conta_respaldo_kp16o3_drive). No borra nada. Nada en el camino del pedido. Se deshace con su vuelta atrás.
 
 create table if not exists public.conta_respaldo_kp16o3_drive (
@@ -32,11 +32,10 @@ declare
   v_e       constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
   v_carpeta constant uuid := '297659b5-0d7f-40a5-b98c-08376c4d9cb2';
   v_quien   constant text := 'Claude (encargo de Julio, 30/12)';
-  v_n int; r record;
+  v_n int;
 begin
   if not exists (select 1 from public.company where id = v_e) then raise notice 'QBO · repaso de Drive: aquí no está la empresa de QBO: nada que hacer.'; return; end if;
   if exists (select 1 from public.conta_respaldo_kp16o3_drive) then raise exception 'QBO · repaso de Drive: el respaldo ya tiene filas (¿ya aplicada?). No se toca nada.' using errcode = 'QR001'; end if;
-  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
   create temp table _qr (id uuid primary key, era text not null, queda text not null, asiento text, importe numeric, texto text) on commit drop;
   insert into _qr (id, era, queda, asiento, importe, texto)
@@ -123,8 +122,14 @@ begin
   get diagnostics v_n = row_count;
   if v_n <> 3 then raise exception 'QBO · repaso de Drive: se iban a cambiar 3 llegadas y son %.', v_n using errcode = 'QR007'; end if;
 
-  for r in select * from _qrf order by id loop
-    perform public.conta_factura_descartar(r.id, r.motivo, v_quien);
-  end loop;
+  -- Como en las demás tandas (20261228T2130): apartadas con su motivo y con su actividad. Con «recuperar» vuelven.
+  update public.supplier_invoice i
+     set status_before_discard = i.status, status = 'descartada', discarded_at = now(), discarded_by_name = v_quien, updated_at = now(), discard_reason = k.motivo
+    from _qrf k where i.id = k.id and i.status = 'en_revision';
+  get diagnostics v_n = row_count;
+  if v_n <> 4 then raise exception 'QBO · repaso de Drive: se iban a apartar 4 facturas y son %.', v_n using errcode = 'QR008'; end if;
+  insert into public.document_activity (account_id, company_id, inbox_id, supplier_invoice_id, actor, actor_name, action, text, detail)
+  select i.account_id, i.company_id, i.inbox_id, i.id, 'folvy', v_quien, 'descartada', i.discard_reason || '.', jsonb_build_object('antes', i.status_before_discard)
+    from public.supplier_invoice i join _qrf k on k.id = i.id;
   raise notice 'QBO · repaso de Drive: 30 ficheros y 4 facturas, corregidos.';
 end $$;
