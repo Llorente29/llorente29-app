@@ -14,6 +14,7 @@ import { diaMadrid, fecha, TIPOS_NOTIFICACION } from '@/modules/conta/certificad
 import { archivar, asignar, colgar, contestar, leerDocumentos, ponerPlazo, type Hacer } from './api'
 import { ESTADO, ORIGEN, pendiente, plazo, plazoInicial, plazoListo, VIAS, type Notificacion, type Plazo } from './modelo'
 import { CampoCliente, CamposPlazo } from './piezas'
+import { CartaSencilla } from './cliente/CartaSencilla'
 import { Respuesta } from './respuesta/Respuesta'
 
 export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupado, cerrar }: {
@@ -79,6 +80,7 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
       </Campo>
 
       <Documentos cuenta={cuenta} n={n} hacer={hacer} ocupado={ocupado} />
+      <CartaSencilla n={n} hacer={hacer} ocupado={ocupado} />
       <Respuesta n={n} hacer={hacer} ocupado={ocupado} />
       {n.detalle && <p className="nbz-nota">{n.detalle}</p>}
       <div className="nbz-botones">
