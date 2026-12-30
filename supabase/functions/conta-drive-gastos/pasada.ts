@@ -14,6 +14,7 @@
 
 import { nombreSeguro, TIPOS_ADMITIDOS, MAX_BYTES } from '../_shared/facturasEntrada.ts'
 import type { FicheroDrive } from '../_shared/drive/lector.ts'
+import { ficheroReal } from '../_shared/ficheroReal.ts'
 import { ponerMarca, type Marca } from './marca.ts'
 
 export type EstadoFichero = 'factura' | 'repetida' | 'repetido' | 'fuera' | 'no_es_factura' | 'error' | 'antiguo' | 'no_se_lee'
@@ -61,13 +62,23 @@ export function conMarca(nombre: string, estado: EstadoFichero): string | null {
   return `${nombre.slice(0, nombre.length - ext.length)} ${m}${ext}`
 }
 
-/** El tipo con el que se lee, o null si no es un PDF ni una foto. */
+const POR_NOMBRE: Record<string, string> = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }
+
+/**
+ * El tipo con el que se lee, o null si no es un PDF ni una foto. DRV4: si Drive dice otra cosa, el nombre basta para bajarlo (un correo mal hecho manda
+ * los PDF como texto); al tenerlo se mira por dentro, y si no lo es no se lee.
+ */
 export function tipoLeible(f: Pick<FicheroDrive, 'tipo' | 'nombre'>): string | null {
   const t = f.tipo.toLowerCase() === 'image/jpg' ? 'image/jpeg' : f.tipo.toLowerCase()
   if ((TIPOS_ADMITIDOS as readonly string[]).includes(t)) return t
-  if (t === 'application/octet-stream' && /\.pdf$/i.test(f.nombre)) return 'application/pdf'
-  return null
+  if (t.startsWith('application/vnd.google-apps')) return null // un documento de Google no se baja así
+  return POR_NOMBRE[/\.([a-z]{3,4})$/i.exec(f.nombre.trim())?.[1].toLowerCase() ?? ''] ?? null
 }
+
+const NO_ES_POR_DENTRO = 'Se llama como un PDF o una foto, pero por dentro no lo es: no se lee.'
+/** DRV4 · Lo que se apartó sin bajarlo, cuando solo se miraba el tipo que decía Drive. Una vez más: si vuelve a apartarse, ya van dos. */
+const otraOportunidad = (v: Visto, f: FicheroDrive) => v.estado === 'no_se_lee' && v.intentos < 2 && !(TIPOS_ADMITIDOS as readonly string[]).includes(f.tipo.toLowerCase())
+  && f.tipo.toLowerCase() !== 'image/jpg' && tipoLeible(f) !== null
 
 /** Lo que toca hacer con cada fichero de la lista. */
 export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[], desde: string, saltar?: Carpeta['saltar']) {
@@ -77,7 +88,7 @@ export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[
   const desdeMs = Date.parse(`${desde}T00:00:00+01:00`)
   for (const f of lista) {
     const v = ya.get(clave(f))
-    if (v && !(v.estado === 'error' && !(v.agotado ?? v.intentos >= MAX_INTENTOS))) continue
+    if (v && !otraOportunidad(v, f) && !(v.estado === 'error' && !(v.agotado ?? v.intentos >= MAX_INTENTOS))) continue
     const tipo = tipoLeible(f)
     if (!tipo) { apartar.push({ f, estado: 'no_se_lee', texto: 'No es un PDF ni una foto: no se lee.' }); continue }
     if (f.bytes != null && f.bytes > MAX_BYTES) { apartar.push({ f, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' }); continue }
@@ -122,9 +133,19 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
         r.otros++
         continue
       }
+      // Lo que ya decía ser un PDF o una foto sigue su camino como siempre; lo que solo lo decía su nombre, si lo es de verdad.
+      const dudoso = !(TIPOS_ADMITIDOS as readonly string[]).includes(f.tipo.toLowerCase()) && f.tipo.toLowerCase() !== 'image/jpg'
+      const real = dudoso ? ficheroReal(bytes) : null
+      if (dudoso && !real) {
+        await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: null, estado: 'no_se_lee', texto: NO_ES_POR_DENTRO })
+        ahora.set(clave(f), 'no_se_lee')
+        r.otros++
+        continue
+      }
+      if (real) f.tipoLeido = real.tipo
       const sha = await p.sha256(bytes)
       const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${nombreSeguro(f.nombre, f.tipoLeido)}`
-      await p.subir(ruta, bytes, f.tipoLeido)
+      await p.subir(ruta, real?.bytes ?? bytes, f.tipoLeido) // el sha es el de lo que llegó: con él se sabe si ya vino por el correo
       const l = await p.llegada(c.id, { ruta, nombre: f.nombre, tipo: f.tipoLeido, bytes: bytes.length, sha256: sha, driveId: f.id, rutaDrive: f.ruta, creado: f.creado })
       inboxId = l.id
       if (l.yaEstaba && (!['recibido', 'leyendo', 'error'].includes(l.estado ?? '') || await p.enLote?.(l.id))) {

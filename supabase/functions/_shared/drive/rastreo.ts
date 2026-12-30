@@ -146,3 +146,25 @@ export function rastrear(o: { carpetas: readonly CarpetaVista[]; ficheros: Lista
   }
   return halladas.map((x) => ({ ...x, de_varios: veces.get(x.folder_id)! > 1, ficheros: cuenta.get(x.folder_id) ?? 0 }))
 }
+
+/**
+ * DRV4 · Los papeles subidos desde ese día que no están ni en la carpeta de un cliente conocido ni en una que se le parezca: cuántos hay y en qué carpetas
+ * (por sus tres primeros nombres, las que más tienen). Sin esto, «no hay papeles de los demás» era una suposición.
+ */
+export function sinCliente(o: { carpetas: readonly CarpetaVista[]; ficheros: Lista<FicheroVisto>; madre: string; conocidas: ReadonlySet<string> }, cuantas = 60): { ficheros: number; donde: { ruta: string; en_clientes: boolean; ficheros: number }[] } {
+  const mapa = new Map(o.carpetas.map((c) => [c.id, c]))
+  const donde = new Map<string, { ruta: string; en_clientes: boolean; ficheros: number }>()
+  let total = 0
+  for (const f of o.ficheros.filas) {
+    const camino: string[] = []
+    for (let x = f.padre; x && !camino.includes(x) && camino.length < 40; x = mapa.get(x)?.padre ?? null) camino.push(x)
+    if (camino.some((x) => o.conocidas.has(x))) continue
+    total++
+    const ids = camino.reverse().slice(0, 3)
+    const k = ids.join('/')
+    const d = donde.get(k) ?? { ruta: ids.map((x) => mapa.get(x)?.nombre ?? '…').join(' / '), en_clientes: camino.includes(o.madre), ficheros: 0 }
+    d.ficheros++
+    donde.set(k, d)
+  }
+  return { ficheros: total, donde: [...donde.values()].sort((a, b) => b.ficheros - a.ficheros || a.ruta.localeCompare(b.ruta)).slice(0, cuantas) }
+}

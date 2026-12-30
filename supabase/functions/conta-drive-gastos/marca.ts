@@ -1,7 +1,7 @@
 // supabase/functions/conta-drive-gastos/marca.ts
 //
-// MIG1b (Julio, 30/12) · CÓMO ESTÁ CADA FICHERO DE DRIVE EN LA CONTABILIDAD, para decirlo en su nombre. Solo en las carpetas que puso una persona
-// (QBO, Anny). «Leída» no dice si está contabilizada: aquí la marca sale de su factura, y cambia sola cuando cambia su estado.
+// MIG1b (Julio, 30/12) · CÓMO ESTÁ CADA FICHERO DE DRIVE EN LA CONTABILIDAD, para decirlo en su nombre. DRV4 (30/12): en todas las carpetas, también
+// las de los clientes que encontró Sumied. «Leída» no dice si está contabilizada: aquí la marca sale de su factura, y cambia sola cuando cambia su estado.
 // Sin red ni base. Ante la duda, POR REVISAR: nunca se dice CONTABILIZADA sin su asiento, su apunte en los libros o el motivo escrito de que ya estaba.
 
 import type { EstadoFichero } from './pasada.ts'
@@ -48,10 +48,16 @@ const EN_LOS_LIBROS = /^Su gasto ya está en los libros/u
 const esCopia = (f: FicheroVisto) => f.estado === 'repetida' || f.estado === 'repetido'
 
 /**
+ * DRV4 · En las carpetas de los clientes nadie ha repasado lo que la lectura dejó sin factura: puede ser una venta suya, o un PDF con varias facturas del
+ * que no se sacó ninguna. Decir «no es factura» sería dar por cerrado lo que no lo está.
+ */
+const sinRepasar = (f: FicheroVisto, m: Marca | null): Marca | null => (m === '[NO ES FACTURA]' && f.estado === 'no_es_factura' && !f.factura ? '[POR REVISAR]' : m)
+
+/**
  * La marca de cada fichero que sigue en la carpeta. «Repetida» es que hay otro fichero de lo mismo a la vista: si la factura llegó antes por otra vía (Cegid,
  * el correo) y en la carpeta no está su original, el más antiguo lleva la marca de la factura.
  */
-export function marcasDeLaCarpeta(vistos: readonly FicheroVisto[], presentes: ReadonlySet<string>): Map<string, Marca> {
+export function marcasDeLaCarpeta(vistos: readonly FicheroVisto[], presentes: ReadonlySet<string>, repasada = true): Map<string, Marca> {
   const grupos = new Map<string, FicheroVisto[]>()
   for (const f of vistos) {
     if (!presentes.has(f.clave)) continue
@@ -69,7 +75,8 @@ export function marcasDeLaCarpeta(vistos: readonly FicheroVisto[], presentes: Re
         : f !== primero ? marcaContable(f.estado, f.factura)
         : f.factura ? marcaContable('factura', f.factura)
         : f.estado === 'repetida' ? '[REPETIDA]' : '[POR REVISAR]'
-      if (m) out.set(f.clave, m)
+      const cual = repasada ? m : sinRepasar(f, m)
+      if (cual) out.set(f.clave, cual)
     }
   }
   return out
