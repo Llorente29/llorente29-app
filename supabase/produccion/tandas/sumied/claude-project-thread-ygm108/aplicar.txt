@@ -1,0 +1,8 @@
+# SIM1 y SUB1 · El simulacro de inspección y las subvenciones que encajan a cada cliente (Julio, 30/12). Rama claude/project-thread-ygm108.
+#
+#   0010  Dos tablas nuevas, sus funciones y un cron de madrugada que solo lee y guarda el resultado de cada cliente.
+#   0020  Dos tablas nuevas, sus funciones y un cron de madrugada que lee las convocatorias públicas de la BDNS. No sale ningún dato de un cliente.
+#   Solo añade. No se manda nada a nadie. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ygm108.sql
+supabase/migrations/20261231T0010_ygm108_sim1_simulacro.sql
+supabase/migrations/20261231T0020_ygm108_sub1_subvenciones.sql

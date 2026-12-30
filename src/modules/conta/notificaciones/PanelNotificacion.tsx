@@ -54,7 +54,8 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
         </div>
       ) : (
         <div className="nbz-botones"><Link to={rutaConta(`crm/clientes/${n.party_id}?s=certificados`)}>Ver la ficha del cliente</Link>
-          <Boton variante="enlace" onClick={() => setMoviendo(true)}>No es de este cliente</Boton></div>
+          <Boton variante="enlace" onClick={() => setMoviendo(true)}>No es de este cliente</Boton>
+          <Link to={rutaConta('despacho/simulacro?ver=cartas')}>¿Se lo preguntan a más clientes?</Link></div>
       )}
 
       {poner && (

@@ -1,0 +1,4 @@
+# SIM1 y SUB1 · la vuelta atrás: primero las subvenciones, que usan los clientes del simulacro, y después el simulacro.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ygm108.sql
+supabase/vuelta-atras/20261231T0020_ygm108_sub1_subvenciones.down.sql
+supabase/vuelta-atras/20261231T0010_ygm108_sim1_simulacro.down.sql
