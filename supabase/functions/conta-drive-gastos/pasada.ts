@@ -35,8 +35,8 @@ export interface PuertoDrive {
   apuntar(carpetaId: string, x: { driveId: string; md5: string | null; nombre: string; ruta: string; creado: string | null; inboxId: string | null; estado: EstadoFichero; texto: string }): Promise<void>
   /** MIG1 · Cambia el nombre en Drive, con el permiso del despacho. Sin él, no está. */
   renombrar?(driveId: string, nombre: string): Promise<void>
-  /** MIG1b · Cómo está cada fichero en la contabilidad (por su clave). Si está, la marca dice eso y no solo que se ha leído. */
-  marcas?(carpetaId: string): Promise<ReadonlyMap<string, Marca>>
+  /** MIG1b · Cómo está en la contabilidad cada fichero de los que siguen en la carpeta (por su clave). Si está, la marca dice eso y no solo que se ha leído. */
+  marcas?(carpetaId: string, presentes: ReadonlySet<string>): Promise<ReadonlyMap<string, Marca>>
   ahora(): number
 }
 
@@ -169,7 +169,7 @@ async function marcar(carpetaId: string, lista: readonly FicheroDrive[], estados
   let contables: ReadonlyMap<string, Marca> | null = null
   if (p.marcas) {
     // Sin saber cómo está cada una no se marca ninguna: una marca que no es verdad es peor que ninguna.
-    try { contables = await p.marcas(carpetaId) } catch (e) { console.error(`conta-drive-gastos · cómo está cada una · ${(e as Error).message}`); return }
+    try { contables = await p.marcas(carpetaId, new Set(lista.map(clave))) } catch (e) { console.error(`conta-drive-gastos · cómo está cada una · ${(e as Error).message}`); return }
   }
   let k = 0
   for (const f of lista) {

@@ -46,7 +46,7 @@ import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLo
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import { piezasDe, ponerPapeles, type PuertoPapel } from "./papel.ts";
 import { esDePaso, recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
-import { marcaContable, type FacturaDelFichero, type Marca } from "./marca.ts";
+import { marcasDeLaCarpeta, type FacturaDelFichero, type Marca } from "./marca.ts";
 import { pasarCarpeta, permisoParaMarcar, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -145,7 +145,7 @@ function puertoLotes(sb: Sb): PuertoLotes {
 }
 
 /** MIG1b · Cómo está cada fichero de esa carpeta en la contabilidad: su factura (o la que repite), si está en los libros y por qué se apartó. */
-async function marcasContables(sb: Sb, carpetaId: string): Promise<Map<string, Marca>> {
+async function marcasContables(sb: Sb, carpetaId: string, presentes: ReadonlySet<string>): Promise<Map<string, Marca>> {
   const bien = <T>({ data, error }: { data: T[] | null; error: { message: string } | null }, que: string): T[] => { if (error) throw new Error(`${que}: ${error.message}`); return data ?? []; };
   /** De cien en cien: la lista va en la dirección, y mil no caben. */
   const porIds = async <T>(tabla: string, columnas: string, campo: string, ids: string[], mas: (q: Sb) => Sb = (q) => q): Promise<T[]> => {
@@ -153,9 +153,9 @@ async function marcasContables(sb: Sb, carpetaId: string): Promise<Map<string, M
     for (let i = 0; i < ids.length; i += 100) out.push(...bien<T>(await mas(sb.from(tabla).select(columnas).in(campo, ids.slice(i, i + 100))), tabla));
     return out;
   };
-  const ficheros: { drive_id: string; md5: string; estado: EstadoFichero; inbox_id: string | null }[] = [];
+  const ficheros: { drive_id: string; md5: string; estado: EstadoFichero; texto: string | null; creado_en_drive: string | null; inbox_id: string | null }[] = [];
   for (let d = 0; ; d += 1000) {
-    const x = bien<(typeof ficheros)[number]>(await sb.from("conta_drive_fichero").select("drive_id, md5, estado, inbox_id").eq("carpeta_id", carpetaId).order("id").range(d, d + 999), "los ficheros");
+    const x = bien<(typeof ficheros)[number]>(await sb.from("conta_drive_fichero").select("drive_id, md5, estado, texto, creado_en_drive, inbox_id").eq("carpeta_id", carpetaId).order("id").range(d, d + 999), "los ficheros");
     ficheros.push(...x);
     if (x.length < 1000) break;
   }
@@ -166,12 +166,10 @@ async function marcasContables(sb: Sb, carpetaId: string): Promise<Map<string, M
   const validados = new Set((await porIds<{ id: string }>("journal_entry", "id", "id", unicos(filas.map((f) => f.journal_entry_id)), (q) => q.eq("status", "validado"))).map((e) => e.id));
   const apuntadas = new Set((await porIds<{ documento_id: string }>("conta_estimacion_grupo", "documento_id", "documento_id", filas.map((f) => f.id), (q) => q.eq("documento", "recibida"))).map((g) => g.documento_id));
   const facturas = new Map(filas.map((f): [string, FacturaDelFichero] => [f.id, { estado: f.status, motivo: f.discard_reason, enLibros: apuntadas.has(f.id) || (!!f.journal_entry_id && validados.has(f.journal_entry_id)) }]));
-  const out = new Map<string, Marca>();
-  for (const f of ficheros) {
-    const m = marcaContable(f.estado, facturas.get(llegadas.get(f.inbox_id ?? "") ?? "") ?? null);
-    if (m) out.set(`${f.drive_id}:${f.md5 ?? ""}`, m);
-  }
-  return out;
+  return marcasDeLaCarpeta(ficheros.map((f) => {
+    const facturaId = llegadas.get(f.inbox_id ?? "") ?? null;
+    return { clave: `${f.drive_id}:${f.md5 ?? ""}`, md5: f.md5 ?? "", estado: f.estado, texto: f.texto, creado: f.creado_en_drive, facturaId, factura: facturas.get(facturaId ?? "") ?? null };
+  }), presentes);
 }
 
 function puerto(sb: Sb, acceso: string, marca: string | null, contable: boolean, porLotes: boolean): PuertoDrive {
@@ -239,7 +237,7 @@ function puerto(sb: Sb, acceso: string, marca: string | null, contable: boolean,
       });
     },
     ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, marca, id, nombre) } : {}),
-    ...(contable ? { marcas: (id: string) => marcasContables(sb, id) } : {}),
+    ...(contable ? { marcas: (id: string, presentes: ReadonlySet<string>) => marcasContables(sb, id, presentes) } : {}),
     ahora: () => Date.now(),
   };
 }

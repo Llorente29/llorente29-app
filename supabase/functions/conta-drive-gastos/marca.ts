@@ -38,6 +38,43 @@ export function marcaContable(estado: EstadoFichero, f: FacturaDelFichero | null
   }
 }
 
+export type FicheroVisto = {
+  /** driveId:md5 */ clave: string; md5: string; estado: EstadoFichero; texto: string | null; /** creado_en_drive */ creado: string | null
+  /** La suya, o la que repite. */ facturaId: string | null; factura: FacturaDelFichero | null
+}
+
+/** Está en los libros aunque no tenga factura en Sumied: lo ha dejado escrito quien lo comprobó. */
+const EN_LOS_LIBROS = /^Su gasto ya está en los libros/u
+const esCopia = (f: FicheroVisto) => f.estado === 'repetida' || f.estado === 'repetido'
+
+/**
+ * La marca de cada fichero que sigue en la carpeta. «Repetida» es que hay otro fichero de lo mismo a la vista: si la factura llegó antes por otra vía (Cegid,
+ * el correo) y en la carpeta no está su original, el más antiguo lleva la marca de la factura.
+ */
+export function marcasDeLaCarpeta(vistos: readonly FicheroVisto[], presentes: ReadonlySet<string>): Map<string, Marca> {
+  const grupos = new Map<string, FicheroVisto[]>()
+  for (const f of vistos) {
+    if (!presentes.has(f.clave)) continue
+    const de = f.facturaId ?? (f.md5 ? `md5:${f.md5}` : f.clave)
+    grupos.set(de, [...(grupos.get(de) ?? []), f])
+  }
+  const out = new Map<string, Marca>()
+  for (const g of grupos.values()) {
+    const enLibros = (f: FicheroVisto) => EN_LOS_LIBROS.test(f.texto ?? '')
+    const primero = g.some((f) => !esCopia(f) || enLibros(f)) ? null
+      : [...g].sort((a, b) => (a.creado ?? '9').localeCompare(b.creado ?? '9') || a.clave.localeCompare(b.clave))[0]
+    for (const f of g) {
+      // Sin factura detrás no hay marca que heredar: la que alguien dio por repetida lo es; de una copia sin su original no se sabe nada.
+      const m = enLibros(f) ? '[CONTABILIZADA]'
+        : f !== primero ? marcaContable(f.estado, f.factura)
+        : f.factura ? marcaContable('factura', f.factura)
+        : f.estado === 'repetida' ? '[REPETIDA]' : '[POR REVISAR]'
+      if (m) out.set(f.clave, m)
+    }
+  }
+  return out
+}
+
 const CUALQUIERA = /\s*\[(LEÍDA|CONTABILIZADA|REPETIDA|POR REVISAR|NO ES FACTURA|ANTERIOR|SIN LEER)\]/gu
 
 /** El nombre con esa marca en lugar de la que tuviera, delante de la extensión; null si ya la lleva. */
