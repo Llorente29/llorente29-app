@@ -44,51 +44,71 @@ select pg_temp.papel(1, 'b0', '2026-10-05', 121), pg_temp.papel(2, 'b0', '2026-1
        pg_temp.papel(5, 'b0', '2026-11-06', 70, 'Es una nómina.'), pg_temp.papel(6, 'b0', '2026-12-05', 363);
 set local session_replication_role = origin;
 
+-- Lo que hace la función: lee la cola y reserva con lo que ha leído.
+create function pg_temp.reserva(p uuid) returns boolean language sql as $$ select public.conta_venta_papel_reservar(p, (select cambiada_en from public.conta_venta_papel where id = p)) $$;
+create function pg_temp.salen() returns uuid[] language sql as $$ select coalesce(array_agg(id), '{}') from public.conta_venta_papel_pendientes(20) $$;
+create function pg_temp.pasa(p uuid, p_rato interval) returns void language sql as $$ update public.conta_venta_papel set cambiada_en = now() - p_rato where id = p $$;
 do $$
-declare v_f uuid[]; n int; v1 uuid; v2 uuid; v6 uuid;
+declare v_f uuid[]; n int; v1 uuid; v2 uuid; v6 uuid; v_leida timestamptz;
   f constant text := '7a0e2000-0000-4000-8000-00000000f00';
 begin
   select array_agg((f || x)::uuid) into v_f from generate_series(1, 6) x;
   -- 1 · Se proponen las que son: ni la de septiembre ni lo que no es una venta. Nada sale sin darla por buena.
   n := public._conta_venta_papel_pedir(v_f);
   if n <> 4 then raise exception 'PRUEBA VEN2 · se proponen % y son 4.', n; end if;
-  if exists (select 1 from public.conta_venta_papel_pendientes(20)) then raise exception 'PRUEBA VEN2 · sale una propuesta.'; end if;
+  if pg_temp.salen() <> '{}' then raise exception 'PRUEBA VEN2 · sale una propuesta.'; end if;
   n := public._conta_venta_papel_pedir(v_f, 'lista');
   if n <> 4 or public._conta_venta_papel_pedir(v_f, 'lista') <> 0 then raise exception 'PRUEBA VEN2 · dar por buenas: %.', n; end if;
   select id into v1 from public.conta_venta_papel where fichero_id = (f || 1)::uuid;
   select id into v2 from public.conta_venta_papel where fichero_id = (f || 2)::uuid;
   select id into v6 from public.conta_venta_papel where fichero_id = (f || 6)::uuid;
-  -- 2 · La primera de la empresa sale sola; la de la empresa con la salida apagada, no.
-  if (select array_agg(id) from public.conta_venta_papel_pendientes(20)) is distinct from array[v1] then raise exception 'PRUEBA VEN2 · tenía que salir solo la primera.'; end if;
-  perform public.conta_venta_papel_marcar(v1, 'enviando');
-  if exists (select 1 from public.conta_venta_papel_pendientes(20)) then raise exception 'PRUEBA VEN2 · sale otra mientras va la primera.'; end if;
+  -- 2 · La primera de la empresa sale sola; la de la empresa con la salida apagada, no. Lleva los números de los demás papeles de la suya.
+  if pg_temp.salen() <> array[v1] then raise exception 'PRUEBA VEN2 · tenía que salir solo la primera.'; end if;
+  if (select array(select unnest(otras) order by 1) from public.conta_venta_papel_pendientes(20)) <> array['V-2', 'V-6'] then raise exception 'PRUEBA VEN2 · no dice los otros papeles.'; end if;
+  -- Dos pasadas han leído lo mismo: solo una la reserva, y mientras va no sale otra.
+  select cambiada_en into v_leida from public.conta_venta_papel where id = v1;
+  if not public.conta_venta_papel_reservar(v1, v_leida) or public.conta_venta_papel_reservar(v1, v_leida) then raise exception 'PRUEBA VEN2 · la reservan dos.'; end if;
+  if pg_temp.salen() <> '{}' then raise exception 'PRUEBA VEN2 · sale otra mientras va la primera.'; end if;
   -- Cortada a medias: vuelve ella, como reintento.
-  update public.conta_venta_papel set cambiada_en = now() - interval '11 minutes' where id = v1;
+  perform pg_temp.pasa(v1, interval '11 minutes');
   if (select array_agg(id) from public.conta_venta_papel_pendientes(20) where reintento) is distinct from array[v1] then raise exception 'PRUEBA VEN2 · la cortada no vuelve.'; end if;
-  perform public.conta_venta_papel_marcar(v1, 'entrada', null, 28, 1);
+  -- 3 · Si ya estaba en ERP10, no prueba el camino: la siguiente vuelve a ser la primera.
+  perform public.conta_venta_papel_marcar(v1, 'entrada', 'Ya está en ERP10.', 28, 1, false);
   if (select texto from public.conta_drive_fichero where id = (f || 1)::uuid) <> 'Su venta ya está en los libros: la n.º 28 de ERP10.' then raise exception 'PRUEBA VEN2 · el fichero no lo dice.'; end if;
-  -- 3 · Las demás esperan a verla de vuelta, con su total.
-  if exists (select 1 from public.conta_venta_papel_pendientes(20)) then raise exception 'PRUEBA VEN2 · no espera a que vuelva la primera.'; end if;
+  if pg_temp.salen() <> array[v2] then raise exception 'PRUEBA VEN2 · tras una que ya estaba, tenía que salir una.'; end if;
+  -- La que escribe la cola sí: las demás esperan a verla de vuelta, con su total.
+  if not pg_temp.reserva(v2) then raise exception 'PRUEBA VEN2 · no se reserva.'; end if;
+  perform public.conta_venta_papel_marcar(v2, 'entrada', null, 29, 1, true);
+  if pg_temp.salen() <> '{}' then raise exception 'PRUEBA VEN2 · no espera a que vuelva la primera.'; end if;
   set local session_replication_role = replica;
   insert into public.conta_estimacion_emitida (account_id, company_id, ejercicio, numero, actividad_erp10, fecha, grupo, total)
-  values ('7a0e2000-0000-4000-8000-0000000000a0', '7a0e2000-0000-4000-8000-0000000000b0', 2026, 28, 1, '2026-10-05', '01', 999);
-  if exists (select 1 from public.conta_venta_papel_pendientes(20)) then raise exception 'PRUEBA VEN2 · vuelve con otro total y sigue.'; end if;
-  update public.conta_estimacion_emitida set total = 121.01 where company_id = '7a0e2000-0000-4000-8000-0000000000b0';
+  values ('7a0e2000-0000-4000-8000-0000000000a0', '7a0e2000-0000-4000-8000-0000000000b0', 2026, 29, 1, '2026-11-05', '01', 999);
+  if pg_temp.salen() <> '{}' then raise exception 'PRUEBA VEN2 · vuelve con otro total y sigue.'; end if;
+  update public.conta_estimacion_emitida set total = 242.01 where company_id = '7a0e2000-0000-4000-8000-0000000000b0';
   set local session_replication_role = origin;
-  if (select array_agg(id) from public.conta_venta_papel_pendientes(20)) is distinct from array[v2, v6] then raise exception 'PRUEBA VEN2 · no salen las demás.'; end if;
-  -- 4 · Una que falla vuelve a los cinco minutos y hasta tres veces. Una que ERP10 guarda distinta para a las demás.
-  perform public.conta_venta_papel_marcar(v2, 'enviando'), public.conta_venta_papel_marcar(v2, 'fallo', 'no contesta');
-  if exists (select 1 from public.conta_venta_papel_pendientes(20) where id = v2) then raise exception 'PRUEBA VEN2 · no espera cinco minutos.'; end if;
-  update public.conta_venta_papel set cambiada_en = now() - interval '6 minutes' where id = v2;
-  if not exists (select 1 from public.conta_venta_papel_pendientes(20) where id = v2 and reintento) then raise exception 'PRUEBA VEN2 · la que falla no vuelve.'; end if;
-  update public.conta_venta_papel set intentos = 3 where id = v2;
-  if exists (select 1 from public.conta_venta_papel_pendientes(20) where id = v2) then raise exception 'PRUEBA VEN2 · pasa de tres intentos.'; end if;
-  perform public.conta_venta_papel_marcar(v2, 'parada', 'ERP10 la guarda distinta: Total.', 29, 1);
-  if exists (select 1 from public.conta_venta_papel_pendientes(20)) then raise exception 'PRUEBA VEN2 · sigue con una mal guardada.'; end if;
-  if public._conta_venta_papel_pedir(v_f, 'lista') <> 0 then raise exception 'PRUEBA VEN2 · se vuelve a pedir una que está en ERP10.'; end if;
+  if pg_temp.salen() <> array[v6] then raise exception 'PRUEBA VEN2 · no salen las demás.'; end if;
+  -- 4 · Una que falla vuelve a los cinco minutos; a la tercera, parada y se vuelve a poder pedir.
+  for i in 1..3 loop
+    if not pg_temp.reserva(v6) then raise exception 'PRUEBA VEN2 · no se reserva la %ª vez.', i; end if;
+    perform public.conta_venta_papel_marcar(v6, 'fallo', 'no contesta');
+    if pg_temp.salen() <> '{}' then raise exception 'PRUEBA VEN2 · no espera cinco minutos.'; end if;
+    perform pg_temp.pasa(v6, interval '6 minutes');
+    if (i < 3) <> (pg_temp.salen() = array[v6]) then raise exception 'PRUEBA VEN2 · la que falla, tras % intentos.', i; end if;
+  end loop;
+  if (select estado from public.conta_venta_papel where id = v6) <> 'parada' or public._conta_venta_papel_pedir(v_f, 'lista') <> 1 then raise exception 'PRUEBA VEN2 · la que falla tres veces no se puede volver a pedir.'; end if;
+  -- Cortada tres veces: parada, no olvidada.
+  update public.conta_venta_papel set estado = 'enviando', intentos = 3 where id = v6;
+  perform pg_temp.pasa(v6, interval '11 minutes');
+  if pg_temp.salen() <> array[v6] or pg_temp.reserva(v6) then raise exception 'PRUEBA VEN2 · la cortada tres veces vuelve a salir.'; end if;
+  if (select estado from public.conta_venta_papel where id = v6) <> 'parada' then raise exception 'PRUEBA VEN2 · la cortada tres veces no se para.'; end if;
+  -- 5 · Una que ERP10 guarda distinta para a las demás hasta que alguien la mira.
+  perform public._conta_venta_papel_pedir(v_f, 'lista'), public.conta_venta_papel_marcar(v2, 'parada', 'ERP10 la guarda distinta: Total.', 29, 1, true);
+  if pg_temp.salen() <> '{}' then raise exception 'PRUEBA VEN2 · sigue con una mal guardada.'; end if;
+  if public._conta_venta_papel_pedir(array[(f || 2)::uuid], 'lista') <> 0 then raise exception 'PRUEBA VEN2 · se vuelve a pedir una que está en ERP10.'; end if;
+  if public._conta_venta_papel_mirada(v6) or not public._conta_venta_papel_mirada(v2) or pg_temp.salen() <> array[v6] then raise exception 'PRUEBA VEN2 · mirada, y no siguen las demás.'; end if;
   begin perform public.conta_venta_papel_marcar(v6, 'entrada'); raise exception 'PRUEBA VEN2 · entra sin número.'; exception when invalid_parameter_value then null; end;
-  if has_function_privilege('authenticated', 'public._conta_venta_papel_pedir(uuid[],text)', 'execute') or has_table_privilege('authenticated', 'public.conta_venta_papel', 'update') then
-    raise exception 'PRUEBA VEN2 · lo puede tocar cualquiera.'; end if;
+  if has_function_privilege('authenticated', 'public._conta_venta_papel_pedir(uuid[],text)', 'execute') or has_function_privilege('authenticated', 'public.conta_venta_papel_reservar(uuid,timestamptz)', 'execute')
+     or has_table_privilege('authenticated', 'public.conta_venta_papel', 'update') then raise exception 'PRUEBA VEN2 · lo puede tocar cualquiera.'; end if;
   raise notice 'PRUEBA VEN2: la primera sola, las demás al verla volver, y nada dos veces.';
 end $$;
 

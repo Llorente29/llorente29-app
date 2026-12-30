@@ -12,7 +12,7 @@
 
 import { cuerpoEmitida, numeroCorto, porQueNoVa, type EmitidaEstimacion } from './erp10Estimacion.ts'
 import { diferencias, siguienteNumero, subirPdf } from './erp10LibroApi.ts'
-import { rutaDelEjercicio } from './erp10EstimacionTraer.ts'
+import { clavesRepetidas, rutaDelEjercicio, TEXTO_REPETIDAS } from './erp10EstimacionTraer.ts'
 import type { ClienteErp10 } from './erp10Cliente.ts'
 
 type Fila = Record<string, unknown>
@@ -23,6 +23,7 @@ export type VentaLeida = {
   tipos?: { tipo: number; base: number; cuota: number; recargo?: number | null }[] | null
   retencion?: { tipo: number; importe: number } | null
   destinatario?: { nif?: string | null; nombre?: string | null } | null
+  /** Solo si no son euros. */ moneda?: string | null
 }
 
 /** Nada anterior se toca (Julio, 23/12). */
@@ -38,35 +39,47 @@ const dia = (aaaammdd: unknown): number => {
   const m = /^(\d{4})(\d{2})(\d{2})/.exec(String(aaaammdd ?? '').replace(/-/g, ''))
   return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86_400_000 : NaN
 }
-/** El número a trozos y sin ceros de más: «000-0475» y «0475» son el mismo; «026-0104» y «026-104», también. */
+/** El número a trozos y sin ceros de más: «000-0099» y «0099» son el mismo; «X-0012» y «X-12», también. */
 const trozos = (v: unknown): string => String(v ?? '').toUpperCase().split(/[^A-Z0-9]+/).map((t) => t.replace(/(^|[A-Z])0+(?=\d)/g, '$1')).filter((t) => t && t !== '0').join('/')
 const partes = (v: unknown) => { const m = /^(.*?)(\d*)$/.exec(trozos(v))!; return { serie: m[1], n: m[2] ? Number(m[2]) : null } }
 const mismoNumero = (a: unknown, b: unknown): boolean => !!trozos(a) && !!trozos(b) && (trozos(a) === trozos(b) || letras(a) === letras(b))
-/** Dos números de la misma serie y distintos (0478 y 0479): son dos facturas aunque valgan lo mismo. */
-const vecinos = (a: unknown, b: unknown): boolean => { const x = partes(a), y = partes(b); return x.serie === y.serie && x.n !== null && y.n !== null && x.n !== y.n }
+/** Dos números de la misma serie que avanzan como sus fechas (la 98 de noviembre y la 99 de diciembre): la cuota de cada mes, no la misma dos veces. */
+const vaDespues = (v: VentaLeida, f: Fila): boolean => {
+  const x = partes(v.numero), y = partes(f.NumeroFactura), dias = dia(v.fecha) - dia(f.Fecha)
+  return x.serie === y.serie && x.n !== null && y.n !== null && x.n !== y.n && dias !== 0 && Math.sign(x.n - y.n) === Math.sign(dias)
+}
 
-export const mismoCliente = (v: VentaLeida, f: Fila): boolean => {
-  const nif = letras(v.destinatario?.nif), suyo = letras(f.CifCliente)
-  if (nif && suyo) return nif === suyo
+const elNif = (v: unknown): string => letras(v).replace(/^ES(?=[A-Z0-9]{9}$)/, '')
+const nifDe = (v: VentaLeida, f: Fila) => { const a = elNif(v.destinatario?.nif), b = elNif(f.CifCliente); return a && b ? a === b : null }
+const nombreDe = (v: VentaLeida, f: Fila): boolean => {
   const a = letras(v.destinatario?.nombre), b = letras(f.NombreCliente)
   return a.length >= 5 && b.length >= 5 && (a.startsWith(b.slice(0, 20)) || b.startsWith(a.slice(0, 20)))
 }
+/** El mismo cliente, para copiar de él: manda el N.I.F. si los dos lo llevan. */
+export const mismoCliente = (v: VentaLeida, f: Fila): boolean => nifDe(v, f) ?? nombreDe(v, f)
+/** Puede ser el mismo, para sospechar: basta el N.I.F. o el nombre (un N.I.F. mal tecleado no esconde una repetida). */
+const quizaElMismo = (v: VentaLeida, f: Fila): boolean => nifDe(v, f) === true || nombreDe(v, f)
 
-/** ¿Está ya en ERP10? El motivo por el que no se escribe, o null. `suya`: es la misma sin duda (número y total). */
-export function yaEsta(v: VentaLeida, total: number, filas: readonly Fila[]): { motivo: string; suya: boolean; numero: number } | null {
-  for (const f of filas) {
-    const n = Number(f.Numero) || 0, igual = Math.abs(cent(f.Total) - total) <= TOLERANCIA
-    if (mismoNumero(v.numero, f.NumeroFactura)) {
-      return igual && mismoCliente(v, f) ? { motivo: `Ya está en ERP10, con el n.º ${n}.`, suya: true, numero: n }
-        : { motivo: `En ERP10 hay otra con el mismo número de factura (la n.º ${n}) y no coincide el total o el cliente.`, suya: false, numero: n }
-    }
+/**
+ * ¿Está ya en ERP10? El motivo por el que no se escribe, o null. `suya`: es la misma sin duda (número, total y cliente).
+ * `otras`: los números de los demás papeles de venta de esa empresa. Una fila de ERP10 con el número de otro papel es esa otra factura, aunque valga lo mismo.
+ */
+export function yaEsta(v: VentaLeida, total: number, filas: readonly Fila[], otras: readonly string[] = []): { motivo: string; suya: boolean; numero: number; fila: Fila } | null {
+  const igual = (f: Fila) => Math.abs(cent(f.Total) - total) <= TOLERANCIA
+  const con = (f: Fila, suya: boolean, motivo: (n: number) => string) => { const n = Number(f.Numero) || 0; return { motivo: motivo(n), suya, numero: n, fila: f } }
+  const mismas = filas.filter((f) => mismoNumero(v.numero, f.NumeroFactura))
+  if (mismas.length > 1) return con(mismas[0], false, () => 'En ERP10 hay más de una con ese número de factura.')
+  if (mismas.length) {
+    return igual(mismas[0]) && quizaElMismo(v, mismas[0]) ? con(mismas[0], true, (n) => `Ya está en ERP10, con el n.º ${n}.`)
+      : con(mismas[0], false, (n) => `En ERP10 hay otra con el mismo número de factura (la n.º ${n}) y no coincide el total o el cliente.`)
   }
   for (const f of filas) {
-    const n = Number(f.Numero) || 0
-    if (Math.abs(cent(f.Total) - total) > TOLERANCIA) continue
-    if (numeroCorto(v.numero, f.NumeroFactura)) return { motivo: `Puede ser la n.º ${n} de ERP10: mismo total y el número escrito más corto.`, suya: false, numero: n }
-    const cerca = Math.abs(dia(f.Fecha) - dia(v.fecha)) <= DIAS_PARECIDA
-    if (cerca && !vecinos(v.numero, f.NumeroFactura) && mismoCliente(v, f)) return { motivo: `Puede ser la n.º ${n} de ERP10: mismo cliente y total, con otro número y en fechas cercanas.`, suya: false, numero: n }
+    if (!igual(f)) continue
+    if (numeroCorto(v.numero, f.NumeroFactura)) return con(f, false, (n) => `Puede ser la n.º ${n} de ERP10: mismo total y el número escrito más corto.`)
+    if (otras.some((o) => mismoNumero(o, f.NumeroFactura))) continue
+    const dias = Math.abs(dia(f.Fecha) - dia(v.fecha))
+    if (dias === 0) return con(f, false, (n) => `Puede ser la n.º ${n} de ERP10: mismo total y mismo día, con otro número.`)
+    if (!(dias > DIAS_PARECIDA) && quizaElMismo(v, f) && !vaDespues(v, f)) return con(f, false, (n) => `Puede ser la n.º ${n} de ERP10: mismo cliente y total, con otro número y en fechas cercanas.`)
   }
   return null
 }
@@ -85,9 +98,10 @@ export function prepararVenta(v: VentaLeida, filas: readonly Fila[], o: { empres
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return { porque: 'El papel no dice la fecha.' }
   if (fecha < DESDE) return { porque: 'Es anterior al 01/10/2026: no se toca.' }
   if (fecha > o.hoy) return { porque: 'Tiene fecha de un día que no ha llegado.' }
+  if (v.moneda && v.moneda !== 'EUR') return { porque: `Está en otra moneda (${v.moneda}): la mete una persona.` }
   const numero = String(v.numero ?? '').trim()
   if (!numero) return { porque: 'El papel no dice el número.' }
-  const nombre = String(v.destinatario?.nombre ?? '').trim(), nif = letras(v.destinatario?.nif)
+  const nombre = String(v.destinatario?.nombre ?? '').trim(), nif = elNif(v.destinatario?.nif)
   if (!nombre) return { porque: 'El papel no dice el cliente.' }
 
   const ivas = (v.tipos ?? []).map((t) => ({ pct: Number(t.tipo), base: cent(t.base), cuota: cent(t.cuota) }))
@@ -132,14 +146,20 @@ export function prepararVenta(v: VentaLeida, filas: readonly Fila[], o: { empres
   return { cuerpo, total, actividad }
 }
 
-/** Todas las emitidas del año, de todas las actividades. Con filtro y, si ERP10 lo rechaza (400, a ratos), enteras. Una lectura a medias falla. */
+/** Todas las emitidas del año, de todas las actividades. Con filtro y, si ERP10 lo rechaza (400, a ratos), enteras. Una lectura a medias, o con filas repetidas, falla. */
 export async function emitidasDelAnio(erp10: Pick<ClienteErp10, 'todas'>, ejercicio: number): Promise<Fila[]> {
   const ruta = '/api/facturasestimaciones/emitidas'
-  const suyas = (l: Fila[]) => l.filter((f) => Number(f.Ejercicio) === ejercicio)
-  try { return suyas(await erp10.todas<Fila>(rutaDelEjercicio(ruta, ejercicio, true), undefined, true)) } catch (e) {
-    if ((e as { status?: number }).status !== 400) throw e
-    return suyas(await erp10.todas<Fila>(rutaDelEjercicio(ruta, 0, false), undefined, true))
+  const suyas = (l: Fila[]) => {
+    const r = l.filter((f) => Number(f.Ejercicio) === ejercicio)
+    if (clavesRepetidas(r)) throw new Error(TEXTO_REPETIDAS)
+    return r
   }
+  let filas: Fila[]
+  try { filas = await erp10.todas<Fila>(rutaDelEjercicio(ruta, ejercicio, true), undefined, true) } catch (e) {
+    if ((e as { status?: number }).status !== 400) throw e
+    filas = await erp10.todas<Fila>(rutaDelEjercicio(ruta, 0, false), undefined, true)
+  }
+  return suyas(filas)
 }
 
 export type ResultadoVenta = {
@@ -148,13 +168,22 @@ export type ResultadoVenta = {
   numero?: number; actividad?: number; motivo?: string; sinPdf?: boolean
 }
 
+/** Lo que ERP10 guarda y no es lo mandado, contando el N.I.F. y el tipo de retención. */
+function loDistinto(cuerpo: Fila, guardada: Fila): string[] {
+  const d = diferencias(cuerpo, guardada)
+  if (elNif(guardada.CifCliente) !== elNif(cuerpo.CifCliente)) d.push('CifCliente')
+  if (cuerpo.TipoRetencion != null && Number(guardada.TipoRetencion) !== Number(cuerpo.TipoRetencion)) d.push('TipoRetencion')
+  return d
+}
+const distinta = (d: string[]) => (d.length ? `ERP10 la guarda distinta: ${d.join(', ')}.` : undefined)
+
 /**
  * Manda UNA venta: lee todo el año en ERP10, se para si está, escribe con el Numero siguiente, relee y sube su PDF.
- * Si el alta falla sin saber si ha entrado, queda «fallo»: la vuelta siguiente la encuentra por su número y no la repite.
+ * Si el alta falla sin saber si ha entrado, queda «fallo»: la vuelta siguiente la encuentra por su número, la compara y no la repite.
  */
 export async function mandarVenta(
   erp10: Pick<ClienteErp10, 'todas' | 'altaEmitidaEstimacion' | 'subirPdfEmitidaEstimacion' | 'pdfEmitidaEstimacion'>, v: VentaLeida,
-  o: { empresa: number; hoy: string; pdf: () => Promise<Uint8Array | null>; reintento: boolean; pausaMs?: number },
+  o: { empresa: number; hoy: string; pdf: () => Promise<Uint8Array | null>; /** Un intento anterior pudo escribirla. */ reintento: boolean; otras?: readonly string[]; pausaMs?: number },
 ): Promise<ResultadoVenta> {
   const ejercicio = Number(String(v.fecha ?? '').slice(0, 4))
   const mal = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -166,14 +195,18 @@ export async function mandarVenta(
   }
   let filas: Fila[]
   try { filas = await emitidasDelAnio(erp10, ejercicio) } catch (e) { return { estado: 'fallo', motivo: mal(e) } }
-  const p = prepararVenta(v, filas, o)
+  // Con lo que ya está en ERP10 aparte: en un reintento, ella misma no puede ser su modelo.
+  const p = prepararVenta(v, filas.filter((f) => !mismoNumero(v.numero, f.NumeroFactura)), o)
   if ('porque' in p) return { estado: 'parada', motivo: p.porque }
-  const ya = yaEsta(v, p.total, filas)
-  if (ya && !ya.suya) return { estado: 'parada', motivo: ya.motivo }
+  const ya = yaEsta(v, p.total, filas, o.otras)
   if (ya) {
-    // Un intento anterior pudo entrar y cortarse antes del PDF: solo entonces se le pone, y solo si no lo tiene.
-    const actividad = Number(filas.find((f) => Number(f.Numero) === ya.numero && mismoNumero(v.numero, f.NumeroFactura))?.Actividad ?? p.actividad)
-    if (!o.reintento) return { estado: 'ya_estaba', numero: ya.numero, actividad, motivo: ya.motivo }
+    const actividad = Number(ya.fila.Actividad)
+    // La pudo escribir un intento anterior: su número va siempre, para que una mal guardada pare a las demás de la empresa.
+    const deAntes = o.reintento && mismoNumero(v.numero, ya.fila.NumeroFactura)
+    if (!ya.suya) return { estado: 'parada', motivo: ya.motivo, ...(deAntes ? { numero: ya.numero, actividad } : {}) }
+    if (!deAntes) return { estado: 'ya_estaba', numero: ya.numero, actividad, motivo: ya.motivo }
+    const mala = distinta(loDistinto(p.cuerpo, ya.fila))
+    if (mala) return { estado: 'parada', numero: ya.numero, actividad, motivo: mala }
     try {
       const g = await erp10.pdfEmitidaEstimacion(ejercicio, actividad, ya.numero)
       if (g.status === 200 && g.bytes > 0) return { estado: 'entrada', numero: ya.numero, actividad }
@@ -182,16 +215,12 @@ export async function mandarVenta(
   }
   const numero = siguienteNumero(filas.filter((f) => Number(f.Actividad) === p.actividad))
   const cuerpo: Fila = { ...p.cuerpo, Numero: numero }
-  let dif: string[]
-  try {
-    await erp10.altaEmitidaEstimacion(cuerpo)
-    const suya = (await emitidasDelAnio(erp10, ejercicio)).filter((f) => mismoNumero(v.numero, f.NumeroFactura))
-    if (suya.length !== 1) dif = [suya.length ? 'sale más de una vez' : 'no se lee de vuelta']
-    else {
-      dif = diferencias(cuerpo, suya[0])
-      if (letras(suya[0].CifCliente) !== letras(cuerpo.CifCliente)) dif.push('CifCliente')
-      if (p.cuerpo.TipoRetencion != null && Number(suya[0].TipoRetencion) !== Number(p.cuerpo.TipoRetencion)) dif.push('TipoRetencion')
-    }
-  } catch (e) { return { estado: 'fallo', motivo: mal(e) } }
-  return await conPdf(numero, p.actividad, dif.length ? `ERP10 la guarda distinta: ${dif.join(', ')}.` : undefined)
+  try { await erp10.altaEmitidaEstimacion(cuerpo) } catch (e) { return { estado: 'fallo', motivo: mal(e) } }
+  let vuelta: Fila[]
+  try { vuelta = await emitidasDelAnio(erp10, ejercicio) } catch (e) { return { estado: 'fallo', motivo: mal(e) } }
+  const suya = vuelta.filter((f) => mismoNumero(v.numero, f.NumeroFactura))
+  if (!suya.length) return { estado: 'fallo', motivo: 'ERP10 ha contestado al alta y todavía no la enseña.' }
+  const d = suya.length > 1 ? ['sale más de una vez'] : loDistinto(cuerpo, suya[0])
+  if (Number(suya[0].Numero) !== numero || Number(suya[0].Actividad) !== p.actividad) d.push('Numero')
+  return await conPdf(numero, p.actividad, distinta(d))
 }

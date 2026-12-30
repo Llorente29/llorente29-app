@@ -86,7 +86,7 @@ async function recibidas(srv: any, t0: number) {
   }, { limite: RECIBIDAS_POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS });
 }
 
-type PendienteVenta = { id: string; account_id: string; company_id: string; venta: VentaLeida; file_bucket: string; file_path: string; reintento: boolean };
+type PendienteVenta = { id: string; account_id: string; company_id: string; venta: VentaLeida; file_bucket: string; file_path: string; reintento: boolean; otras: string[] | null; cambiada_en: string };
 
 /** VEN2 · Una pasada de las ventas en papel. De una en una; si una falla o se para, no sale otra de esa empresa en esta pasada. */
 // deno-lint-ignore no-explicit-any
@@ -101,8 +101,8 @@ async function ventas(srv: any, t0: number) {
     if (Date.now() - t0 > TOPE_MS) break;
     if (quietas.has(p.company_id)) { r.saltadas++; continue; }
     let turno: string | null = null;
-    const marcar = async (estado: string, o: { motivo?: string; numero?: number; actividad?: number } = {}) => {
-      const { error: e } = await srv.rpc("conta_venta_papel_marcar", { p_id: p.id, p_estado: estado, p_motivo: o.motivo ?? null, p_numero: o.numero ?? null, p_actividad: o.actividad ?? null });
+    const marcar = async (estado: string, o: { motivo?: string; numero?: number; actividad?: number; escrita?: boolean } = {}) => {
+      const { error: e } = await srv.rpc("conta_venta_papel_marcar", { p_id: p.id, p_estado: estado, p_motivo: o.motivo ?? null, p_numero: o.numero ?? null, p_actividad: o.actividad ?? null, p_escrita: o.escrita ?? false });
       if (e) throw new Error(`no se ha podido apuntar cómo va la venta: ${e.message}`);
     };
     try {
@@ -114,14 +114,16 @@ async function ventas(srv: any, t0: number) {
       if (!turno) { r.saltadas++; quietas.add(p.company_id); continue; }
       const puerto = await clienteErp10(srv, p.account_id, p.company_id, { escribir: true });
       if (!puerto) { r.saltadas++; continue; }
-      // Se apunta antes de escribir: si la función se corta, la vuelta siguiente la busca en ERP10 antes de nada.
-      await marcar("enviando");
+      // Se reserva antes de escribir, y solo si nadie la ha tocado desde que se leyó la cola: ni dos pasadas a la vez, ni un reintento antes de hora.
+      const { data: mia, error: er } = await srv.rpc("conta_venta_papel_reservar", { p_id: p.id, p_cambiada_en: p.cambiada_en });
+      if (er) throw new Error(`no se ha podido reservar la venta: ${er.message}`);
+      if (mia !== true) { r.saltadas++; quietas.add(p.company_id); continue; }
       const res = await mandarVenta(puerto.cliente, p.venta, {
-        empresa, hoy, reintento: p.reintento,
+        empresa, hoy, reintento: p.reintento, otras: p.otras ?? [],
         pdf: async () => { const { data: f, error: ep } = await srv.storage.from(p.file_bucket).download(p.file_path); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
       });
       const estado = res.estado === "ya_estaba" ? "entrada" : res.estado === "entrada" && res.sinPdf ? "sin_pdf" : res.estado;
-      await marcar(estado, res);
+      await marcar(estado, { ...res, escrita: res.estado !== "ya_estaba" });
       if (res.estado === "ya_estaba") r.ya_estaban++; else if (estado === "sin_pdf") r.sin_pdf++; else if (estado === "entrada") r.entradas++;
       else { quietas.add(p.company_id); if (estado === "parada") r.paradas++; else r.fallos++; }
     } catch (e) {
@@ -172,6 +174,7 @@ Deno.serve(async (req) => {
     for (const [, ps] of grupos) {
       if (Date.now() - t0 > TOPE_MS) break;
       const { account_id: accountId, company_id: companyId, mes } = ps[0];
+      let turno: string | null = null;
       const marcar = (id: string, estado: string, e?: string) => srv.rpc("conta_erp10_libro_cola_marcar", { p_invoice: id, p_estado: estado, p_error: e ?? null });
       try {
         if (!(await cuentaPuedeSalir(srv, accountId))) { r.saltadas += ps.length; continue; }
@@ -184,6 +187,10 @@ Deno.serve(async (req) => {
         if (modo.modo !== "libro_ingresos" || !Number.isInteger(actividad) || actividad <= 0) { r.saltadas += ps.length; continue; }
         const puerto = await clienteErp10(srv, accountId, companyId, { escribir: true });
         if (!puerto) { r.saltadas += ps.length; continue; }
+
+        // VEN2 · Un solo escritor por empresa: las recibidas y las ventas en papel ya cogían el turno, y aquí se pide número en el mismo libro.
+        turno = await tomarTurno(srv, companyId, "cola");
+        if (!turno) { r.saltadas += ps.length; continue; }
 
         const ids = new Set(ps.map((p) => p.invoice_id));
         const libro = libroDelMes((await facturasDelMes(srv, accountId, companyId, mes)).filter((f) => ids.has(f.id)), modo, "api");
@@ -221,7 +228,7 @@ Deno.serve(async (req) => {
         const motivo = e instanceof Error ? e.message : String(e);
         for (const p of ps) await marcar(p.invoice_id, "fallo", motivo);
         console.error(`conta-erp10-libro-cola · ${e instanceof FrenoErp10 ? "freno" : "erp10"}`);
-      }
+      } finally { if (turno) await soltarTurno(srv, companyId, turno); }
     }
 
     // «Rellenar sin_numero», solo, y SOLO LECTURA (GET a ERP10): los vínculos de estimación que salieron antes de guardarse su Numero.

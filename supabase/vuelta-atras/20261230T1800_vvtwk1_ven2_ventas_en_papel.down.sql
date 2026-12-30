@@ -9,6 +9,8 @@ do $$ begin
 end $$;
 drop function if exists public.conta_venta_papel_despertar();
 drop function if exists public.conta_venta_papel_pendientes(integer);
-drop function if exists public.conta_venta_papel_marcar(uuid, text, text, integer, integer);
+drop function if exists public._conta_venta_papel_mirada(uuid);
+drop function if exists public.conta_venta_papel_reservar(uuid, timestamptz);
+drop function if exists public.conta_venta_papel_marcar(uuid, text, text, integer, integer, boolean);
 drop function if exists public._conta_venta_papel_pedir(uuid[], text);
 drop table if exists public.conta_venta_papel;

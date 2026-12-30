@@ -1,7 +1,8 @@
 -- supabase/migrations/20261230T1810_vvtwk1_ven2_las_cuarenta.sql
 --
 -- VEN2 · Las 40 ventas de Drive que no están en los libros de su cliente, miradas una a una el 30/12 contra Sumied y ERP10 (por número, también corto, y por cliente, total y
--- fecha). Se proponen las 40 y se da por buena UNA, la primera. Las demás, en la tanda siguiente, cuando se haya visto esa en ERP10 y de vuelta en Sumied.
+-- fecha). SOLO SE PROPONEN: no sale ninguna. Se dan por buenas en la tanda siguiente, con la función ya desplegada: la de hoy no conoce { ventas: true } y al despertarla
+-- haría otra pasada de emitidas a la vez que la suya.
 -- Aquí solo van las señas de los ficheros: el número, el cliente y el importe salen de lo leído. Para sin tocar nada si no son 40 o no suman lo mirado.
 -- Vuelta atrás: supabase/vuelta-atras/20261230T1810_vvtwk1_ven2_las_cuarenta.down.sql
 do $$
@@ -24,10 +25,8 @@ declare v_n int; v_t numeric; v_todas constant uuid[] := array[
 begin
   if not exists (select 1 from public.conta_drive_fichero where id = any (v_todas)) then raise notice 'VEN2: aquí no están esos ficheros: nada que proponer.'; return; end if;
   perform public._conta_venta_papel_pedir(v_todas, 'propuesta');
-  perform public._conta_venta_papel_pedir(array['7c1021dc-0d60-4a98-a99a-ea9ebad15268']::uuid[], 'lista');
-  select count(*), sum((venta ->> 'total')::numeric) into v_n, v_t from public.conta_venta_papel where fichero_id = any (v_todas) and estado in ('propuesta', 'lista');
+  select count(*), sum((venta ->> 'total')::numeric) into v_n, v_t from public.conta_venta_papel where fichero_id = any (v_todas) and estado = 'propuesta';
   if v_n <> 40 or v_t <> 39389.36 then raise exception 'VEN2: tenían que ser 40 por 39.389,36 y salen % por %. No se toca nada.', v_n, v_t; end if;
-  select count(*) into v_n from public.conta_venta_papel where estado = 'lista';
-  if v_n <> 1 then raise exception 'VEN2: tenía que salir una y salen %.', v_n; end if;
-  raise notice 'VEN2: 40 propuestas, y una dada por buena.';
+  if exists (select 1 from public.conta_venta_papel where estado <> 'propuesta') then raise exception 'VEN2: aquí solo se propone, y hay alguna que saldría.'; end if;
+  raise notice 'VEN2: 40 propuestas, y no sale ninguna.';
 end $$;

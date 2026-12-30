@@ -7,10 +7,11 @@
 --   2. _conta_venta_papel_pedir(ficheros, estado): propone o da por buenas las de esos ficheros de Drive. Copia lo leído, para que no cambie después.
 --   3. conta_venta_papel_pendientes(limite): lo que toca. De cada empresa sale UNA sola la primera vez; las demás, cuando esa ha vuelto a Sumied desde ERP10 con
 --      el mismo total. Nada anterior al 01/10/2026 ni de un mes o trimestre cerrado, y solo con la salida a ERP10 encendida.
---   4. conta_venta_papel_marcar: cómo ha ido. La que entra lo dice en su fichero de Drive («Su venta ya está en los libros»), y de ahí sale su marca.
+--   4. conta_venta_papel_reservar y conta_venta_papel_marcar: una pasada la reserva (nunca dos a la vez) y dice cómo ha ido. A la tercera que falla, parada; y
+--      una parada avisa por correo a la gestoría. _conta_venta_papel_mirada: una persona ha mirado en ERP10 una guardada distinta, y siguen las demás. La que entra lo dice en su fichero de Drive («Su venta ya está en los libros»), y de ahí sale su marca.
 --   5. conta_venta_papel_despertar() y su cron, cada cinco minutos: si hay algo, llama a conta-erp10-libro-cola con { ventas: true }.
 -- Quien escribe es esa función, y antes de cada alta lee todas las emitidas del año en ERP10 (_shared/erp10VentasPapel.ts). Vuelven solas a Sumied (TLA1).
--- SOLO AÑADE: una tabla, cuatro funciones y un cron. No envía nada a ningún cliente. Nada en el camino del pedido.
+-- SOLO AÑADE: una tabla, seis funciones y un cron. No envía nada a ningún cliente. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261230T1800_vvtwk1_ven2_ventas_en_papel.down.sql
 
 create table if not exists public.conta_venta_papel (
@@ -27,6 +28,8 @@ create table if not exists public.conta_venta_papel (
   intentos integer not null default 0 check (intentos >= 0),
   actividad_erp10 integer,
   numero_erp10 integer,
+  -- La escribió esta cola (y no estaba ya en ERP10): solo esas prueban que el camino va bien.
+  escrita boolean not null default false,
   texto_antes text,
   creada_en timestamptz not null default now(),
   cambiada_en timestamptz not null default now()
@@ -56,7 +59,7 @@ begin
      -- Solo lo que la lectura apartó por ser del propio cliente, con su fecha y su número.
      and f.texto like 'La ha emitido el propio cliente%'
      and coalesce(s.validation -> 'factura' -> 'factura' ->> 'numero', '') <> ''
-     and s.validation -> 'factura' -> 'factura' ->> 'fecha' >= '2026-10-01'
+     and s.validation -> 'factura' -> 'factura' ->> 'fecha' ~ '^\d{4}-\d{2}-\d{2}$' and s.validation -> 'factura' -> 'factura' ->> 'fecha' >= '2026-10-01'
   on conflict (fichero_id) do update set estado = excluded.estado, motivo = null, intentos = 0, cambiada_en = now()
    -- Una que ya está en ERP10 (o puede estarlo) no se vuelve a pedir.
    where v.estado in ('propuesta', 'parada') and v.numero_erp10 is null and v.estado <> excluded.estado;
@@ -67,13 +70,13 @@ revoke all on function public._conta_venta_papel_pedir(uuid[], text) from public
 grant execute on function public._conta_venta_papel_pedir(uuid[], text) to service_role;
 
 create or replace function public.conta_venta_papel_pendientes(p_limite integer default 6)
-returns table (id uuid, account_id uuid, company_id uuid, venta jsonb, file_bucket text, file_path text, reintento boolean)
+returns table (id uuid, account_id uuid, company_id uuid, venta jsonb, file_bucket text, file_path text, reintento boolean, otras text[], cambiada_en timestamptz)
 language sql stable security definer set search_path = public as $$
   with vuelta as (
     -- Las empresas en las que ya se ha visto una de estas ventas volver de ERP10 con su total.
     select distinct v.company_id from public.conta_venta_papel v
       join public.conta_estimacion_emitida e on e.company_id = v.company_id and e.ejercicio = extract(year from v.fecha)::int and e.numero = v.numero_erp10 and e.actividad_erp10 = v.actividad_erp10
-     where v.estado in ('entrada', 'sin_pdf') and abs(e.total - (v.venta ->> 'total')::numeric) <= 0.02
+     where v.escrita and v.estado in ('entrada', 'sin_pdf') and abs(e.total - (v.venta ->> 'total')::numeric) <= 0.02
   ), tocan as (
     select v.*, row_number() over (partition by v.company_id order by v.fecha, v.creada_en, v.id) as orden, v.company_id in (select w.company_id from vuelta w) as vista
       from public.conta_venta_papel v
@@ -81,40 +84,81 @@ language sql stable security definer set search_path = public as $$
      where public.cuenta_puede_salir(v.account_id)
        and (v.estado = 'lista'
          or (v.estado in ('fallo', 'sin_pdf') and v.intentos < 3 and v.cambiada_en < now() - interval '5 minutes')
-         or (v.estado = 'enviando' and v.intentos < 3 and v.cambiada_en < now() - interval '10 minutes'))
+         or (v.estado = 'enviando' and v.cambiada_en < now() - interval '10 minutes'))
        and exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
                     where k.code = 'erp10' and ac.account_id = v.account_id and ac.scope = 'company' and ac.company_id = v.company_id and ac.status = 'connected')
        -- Una que ERP10 ha guardado distinta: no sale otra de esa empresa hasta que alguien la mire.
        and not exists (select 1 from public.conta_venta_papel p where p.company_id = v.company_id and p.estado = 'parada' and p.numero_erp10 is not null)
        and not public.conta_mes_cerrado(v.company_id, v.fecha) and public._conta_iva_trimestre_cerrado(v.company_id, v.fecha) is null
+       -- Lo mismo que mira la traída de libros (303, 130, 131 y retenciones): si ella no la dejaría volver, no sale.
+       and public._conta_traida_libros_presentado(v.company_id, v.fecha) is null
   )
-  select t.id, t.account_id, t.company_id, t.venta, t.file_bucket, t.file_path, t.estado <> 'lista'
+  select t.id, t.account_id, t.company_id, t.venta, t.file_bucket, t.file_path, t.estado <> 'lista',
+         -- Los números de sus demás papeles de venta: dos facturas iguales con los dos papeles delante son dos.
+         (select array_agg(o.venta ->> 'numero') from public.conta_venta_papel o where o.company_id = t.company_id and o.id <> t.id), t.cambiada_en
     from tocan t
    where t.vista or t.estado <> 'lista'
-      or (t.orden = 1 and not exists (select 1 from public.conta_venta_papel o where o.company_id = t.company_id and o.id <> t.id and o.estado in ('enviando', 'fallo', 'sin_pdf', 'entrada')))
+      or (t.orden = 1 and not exists (select 1 from public.conta_venta_papel o where o.company_id = t.company_id and o.id <> t.id and (o.estado in ('enviando', 'fallo') or (o.escrita and o.estado in ('sin_pdf', 'entrada')))))
    order by t.company_id, t.fecha, t.creada_en, t.id
    limit greatest(1, least(coalesce(p_limite, 6), 20))
 $$;
 revoke all on function public.conta_venta_papel_pendientes(integer) from public, anon, authenticated;
 grant execute on function public.conta_venta_papel_pendientes(integer) to service_role;
 
-create or replace function public.conta_venta_papel_marcar(p_id uuid, p_estado text, p_motivo text default null, p_numero integer default null, p_actividad integer default null)
+create or replace function public.conta_venta_papel_reservar(p_id uuid, p_cambiada_en timestamptz)
+returns boolean language plpgsql security definer set search_path = public as $$
+begin
+  -- Se ha cortado tres veces sin decir cómo iba: la mira una persona.
+  if exists (select 1 from public.conta_venta_papel where id = p_id and cambiada_en = p_cambiada_en and estado = 'enviando' and intentos >= 3) then
+    perform public.conta_venta_papel_marcar(p_id, 'parada', 'Se ha cortado tres veces al enviarla: mira en ERP10 si está.');
+    return false;
+  end if;
+  update public.conta_venta_papel set estado = 'enviando', intentos = intentos + 1, cambiada_en = clock_timestamp()
+   where id = p_id and cambiada_en = p_cambiada_en and estado in ('lista', 'fallo', 'sin_pdf', 'enviando');
+  return found;
+end $$;
+revoke all on function public.conta_venta_papel_reservar(uuid, timestamptz) from public, anon, authenticated;
+grant execute on function public.conta_venta_papel_reservar(uuid, timestamptz) to service_role;
+
+create or replace function public.conta_venta_papel_marcar(p_id uuid, p_estado text, p_motivo text default null, p_numero integer default null, p_actividad integer default null, p_escrita boolean default false)
 returns void language plpgsql security definer set search_path = public as $$
 declare v public.conta_venta_papel;
 begin
-  if p_estado is null or p_estado not in ('enviando', 'fallo', 'sin_pdf', 'entrada', 'parada') then raise exception 'Estado de la venta desconocido: %', p_estado using errcode = '22023'; end if;
+  if p_estado is null or p_estado not in ('fallo', 'sin_pdf', 'entrada', 'parada') then raise exception 'Estado de la venta desconocido: %', p_estado using errcode = '22023'; end if;
   if p_estado in ('entrada', 'sin_pdf') and coalesce(p_numero, 0) <= 0 then raise exception 'Una venta que ha entrado lleva su número de ERP10.' using errcode = '22023'; end if;
-  update public.conta_venta_papel set estado = p_estado, motivo = left(p_motivo, 500), intentos = intentos + (p_estado = 'enviando')::int,
-         numero_erp10 = coalesce(p_numero, numero_erp10), actividad_erp10 = coalesce(p_actividad, actividad_erp10), cambiada_en = now()
+  update public.conta_venta_papel set estado = case when p_estado = 'fallo' and intentos >= 3 then 'parada' else p_estado end, motivo = left(p_motivo, 500),
+         numero_erp10 = coalesce(p_numero, numero_erp10), actividad_erp10 = coalesce(p_actividad, actividad_erp10), escrita = escrita or (coalesce(p_escrita, false) and p_numero is not null),
+         cambiada_en = clock_timestamp()
    where id = p_id returning * into v;
   if v.id is null then raise exception 'Esa venta no está.' using errcode = 'P0002'; end if;
-  if p_estado in ('entrada', 'sin_pdf') then
+  if v.estado in ('entrada', 'sin_pdf') then
     update public.conta_venta_papel c set texto_antes = coalesce(c.texto_antes, f.texto) from public.conta_drive_fichero f where c.id = v.id and f.id = v.fichero_id;
     update public.conta_drive_fichero set texto = format('Su venta ya está en los libros: la n.º %s de ERP10.', p_numero) where id = v.fichero_id;
+  elsif v.estado = 'parada' then
+    -- Sin datos del cliente en el correo: la empresa y el motivo. Que no se pueda avisar no para la cola.
+    begin
+      perform public.encolar_alerta(p_kind => 'venta_papel_parada', p_subject => 'Una venta en papel no ha podido entrar en los libros',
+        p_message => format('Empresa: %s. %s', (select e.legal_name from public.company e where e.id = v.company_id), coalesce(v.motivo, 'Sin motivo escrito.')),
+        p_debounce_kind => 'venta_papel_parada-' || v.company_id, p_debounce_window => interval '20 hours', p_account_id => v.account_id, p_severity => 'aviso');
+    exception when others then raise warning 'venta en papel parada y sin avisar: %', sqlerrm;
+    end;
   end if;
 end $$;
-revoke all on function public.conta_venta_papel_marcar(uuid, text, text, integer, integer) from public, anon, authenticated;
-grant execute on function public.conta_venta_papel_marcar(uuid, text, text, integer, integer) to service_role;
+revoke all on function public.conta_venta_papel_marcar(uuid, text, text, integer, integer, boolean) from public, anon, authenticated;
+grant execute on function public.conta_venta_papel_marcar(uuid, text, text, integer, integer, boolean) to service_role;
+
+-- Una guardada distinta en ERP10, ya mirada (o corregida allí) por una persona: queda como entrada y siguen las demás de esa empresa.
+create or replace function public._conta_venta_papel_mirada(p_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare v_num int;
+begin
+  select numero_erp10 into v_num from public.conta_venta_papel where id = p_id and estado = 'parada' and numero_erp10 is not null for update;
+  if v_num is null then return false; end if;
+  perform public.conta_venta_papel_marcar(p_id, 'entrada', 'Mirada por una persona.', v_num);
+  return true;
+end $$;
+revoke all on function public._conta_venta_papel_mirada(uuid) from public, anon, authenticated;
+grant execute on function public._conta_venta_papel_mirada(uuid) to service_role;
 
 create or replace function public.conta_venta_papel_despertar()
 returns void language plpgsql security definer set search_path = public as $$

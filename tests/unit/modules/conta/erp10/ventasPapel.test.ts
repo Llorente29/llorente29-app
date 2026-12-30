@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { mandarVenta, prepararVenta, yaEsta, type VentaLeida } from '../../../../../supabase/functions/_shared/erp10VentasPapel'
 
 const venta = (x: Partial<VentaLeida> = {}): VentaLeida => ({
-  numero: 'A-000028', fecha: '2026-12-02', base: 100, cuota: 21, total: 121, tipos: [{ tipo: 21, base: 100, cuota: 21, recargo: 0 }], retencion: null,
+  numero: 'A-000071', fecha: '2026-12-02', base: 100, cuota: 21, total: 121, tipos: [{ tipo: 21, base: 100, cuota: 21, recargo: 0 }], retencion: null,
   destinatario: { nif: 'B00000018', nombre: 'Cliente Inventado, S.L.' }, ...x,
 })
 const fila = (x: Record<string, unknown> = {}) => ({
@@ -17,31 +17,45 @@ const bien = (r: ReturnType<typeof prepararVenta>) => { if ('porque' in r) throw
 const porque = (v: VentaLeida, filas = [fila()]) => { const r = prepararVenta(v, filas, o); return 'porque' in r ? r.porque : null }
 
 describe('yaEsta (regla de oro)', () => {
-  const ver = (v: VentaLeida, f: Record<string, unknown>) => yaEsta(v, Math.round(Number(v.total) * 100), [fila(f)])
+  const ver = (v: VentaLeida, f: Record<string, unknown>, otras: string[] = []) => yaEsta(v, Math.round(Number(v.total) * 100), [fila(f)], otras)
+  const igual = { Total: 121, Fecha: 20261202 } // el mismo día y el mismo total que venta()
   it('el mismo número, aunque se escriba con otros ceros', () => {
-    expect(ver(venta(), { NumeroFactura: 'A-28', Total: 121 })).toMatchObject({ suya: true, numero: 27 })
-    expect(ver(venta({ numero: '000-0475' }), { NumeroFactura: '0475', Total: 121 })).toMatchObject({ suya: true })
-    expect(ver(venta({ numero: '026-0104' }), { NumeroFactura: '026-104', Total: 121 })).toMatchObject({ suya: true })
+    expect(ver(venta(), { NumeroFactura: 'A-71', Total: 121 })).toMatchObject({ suya: true, numero: 27 })
+    expect(ver(venta({ numero: '000-0099' }), { NumeroFactura: '0099', Total: 121 })).toMatchObject({ suya: true })
+    expect(ver(venta({ numero: 'X-0012' }), { NumeroFactura: 'X-12', Total: 121 })).toMatchObject({ suya: true })
   })
-  it('el mismo número con otro total, u otro cliente: la mira una persona', () => {
-    expect(ver(venta(), { NumeroFactura: 'A-000028', Total: 90 })).toMatchObject({ suya: false })
-    expect(ver(venta(), { NumeroFactura: 'A-000028', Total: 121, CifCliente: 'B00000026' })).toMatchObject({ suya: false })
+  it('el mismo número con otro total, otro cliente, o dos veces: la mira una persona', () => {
+    expect(ver(venta(), { NumeroFactura: 'A-000071', Total: 90 })).toMatchObject({ suya: false })
+    expect(ver(venta(), { NumeroFactura: 'A-000071', Total: 121, CifCliente: 'B00000026', NombreCliente: 'OTRO' })).toMatchObject({ suya: false })
+    expect(yaEsta(venta(), 12100, [fila({ NumeroFactura: 'A-71', Total: 121 }), fila({ NumeroFactura: 'A-71', Total: 121, Numero: 28 })])).toMatchObject({ suya: false })
   })
   it('importada con otro número: mismo total y número corto, o mismo cliente en fechas cercanas', () => {
-    expect(ver(venta({ numero: 'PM2026/021' }), { NumeroFactura: '021', Total: 121, CifCliente: 'B00000026' })).toMatchObject({ suya: false })
+    expect(ver(venta({ numero: 'ZZ2026/099' }), { NumeroFactura: '099', Total: 121, CifCliente: 'B00000026', Fecha: 20260101 })).toMatchObject({ suya: false })
     expect(ver(venta(), { NumeroFactura: 'DICIEMBRE', Total: 121, Fecha: 20261215 })).toMatchObject({ suya: false })
     expect(ver(venta(), { NumeroFactura: 'DICIEMBRE', Total: 121, Fecha: 20260615 })).toBeNull()
   })
-  it('dos facturas seguidas del mismo importe son dos', () => {
-    expect(ver(venta({ numero: '000-0479' }), { NumeroFactura: '0478', Total: 121, Fecha: 20261201 })).toBeNull()
-    expect(ver(venta({ numero: '11/26' }), { NumeroFactura: '11.1/26', Total: 90 })).toBeNull()
+  it('con el número mal tecleado, el mismo día y el mismo total: se para, sea cual sea el cliente', () => {
+    expect(ver(venta({ numero: '0098' }), { ...igual, NumeroFactura: '0089' })).toMatchObject({ suya: false })
+    expect(ver(venta({ numero: '98' }), { ...igual, NumeroFactura: '27', CifCliente: 'B00000026', NombreCliente: 'OTRO' })).toMatchObject({ suya: false })
+  })
+  it('un N.I.F. escrito distinto no la esconde: basta el nombre, y el prefijo ES no cuenta', () => {
+    const cerca = { Total: 121, Fecha: 20261203, NumeroFactura: 'DIC' }
+    expect(ver(venta(), { ...cerca, CifCliente: 'B00000081' })).toMatchObject({ suya: false })
+    expect(ver(venta(), { ...cerca, CifCliente: 'ESB00000018', NombreCliente: 'ESCRITO DE OTRA FORMA' })).toMatchObject({ suya: false })
+    expect(ver(venta(), { ...cerca, CifCliente: 'B00000026', NombreCliente: 'OTRO' })).toBeNull()
+  })
+  it('dos facturas iguales son dos si está el papel de la otra, o si van con sus fechas', () => {
+    expect(ver(venta({ numero: '0099' }), { ...igual, NumeroFactura: '0098' }, ['0098'])).toBeNull()
+    expect(ver(venta({ numero: '0099' }), { NumeroFactura: '0098', Total: 121, Fecha: 20261102 })).toBeNull()
+    expect(ver(venta({ numero: '0099' }), { NumeroFactura: '0100', Total: 121, Fecha: 20261102 })).toMatchObject({ suya: false })
+    expect(ver(venta({ numero: '12/26' }), { NumeroFactura: '12.1/26', Total: 90 })).toBeNull()
   })
 })
 
 describe('prepararVenta', () => {
   it('con I.V.A.: 1 y 1, y el grupo y la actividad de las suyas', () => {
     const r = bien(prepararVenta(venta(), [fila({ GrupoIngresos: '07', ConceptoIngreso: 'OTROS INGRESOS', Actividad: 5 })], o))
-    expect(r.cuerpo).toMatchObject({ Empresa: 99999, Ejercicio: 2026, Fecha: 20261202, NumeroFactura: 'A-000028', TipoFactura: 1, Clave340: 1, GrupoIngresos: '07', Actividad: 5, Total: 121, NombreCliente: 'CLIENTE INVENTADO, S.L.', IncluirEn347: true })
+    expect(r.cuerpo).toMatchObject({ Empresa: 99999, Ejercicio: 2026, Fecha: 20261202, NumeroFactura: 'A-000071', TipoFactura: 1, Clave340: 1, GrupoIngresos: '07', Actividad: 5, Total: 121, NombreCliente: 'CLIENTE INVENTADO, S.L.', IncluirEn347: true })
     expect(bien(prepararVenta(venta(), [fila({ IncluirEn347: false })], o)).cuerpo.IncluirEn347).toBe(false)
   })
   it('un cliente nuevo va al grupo de siempre, no al de la última', () => {
@@ -70,6 +84,7 @@ describe('prepararVenta', () => {
   it('para lo que no toca o no se sabe', () => {
     expect(porque(venta({ fecha: '2026-09-30' }))).toMatch(/01\/10\/2026/)
     expect(porque(venta({ fecha: '2026-12-31' }))).toMatch(/no ha llegado/)
+    expect(porque(venta({ moneda: 'USD' }))).toMatch(/moneda/)
     expect(porque(venta({ numero: null }))).toMatch(/número/)
     expect(porque(venta({ destinatario: { nif: null, nombre: 'Cliente Inventado' } }))).toMatch(/N.I.F./)
     expect(porque(venta({ cuota: 20, total: 120, tipos: [{ tipo: 21, base: 100, cuota: 20 }] }))).toMatch(/cuota/)
@@ -80,11 +95,11 @@ describe('prepararVenta', () => {
 
 describe('mandarVenta', () => {
   const PDF = new TextEncoder().encode('%PDF-1.4 inventado')
-  const erp = (filas: Record<string, unknown>[], x: { falla?: boolean; cambia?: Record<string, unknown>; conPdf?: boolean } = {}) => {
+  const erp = (filas: Record<string, unknown>[], x: { falla?: boolean; entraYFalla?: boolean; repite?: boolean; cambia?: Record<string, unknown>; conPdf?: boolean } = {}) => {
     const hecho = { altas: 0, pdf: 0 }
     return { hecho, puerto: {
-      todas: async () => filas as never[],
-      altaEmitidaEstimacion: async (c: Record<string, unknown>) => { hecho.altas++; if (x.falla) throw new Error('ERP10 no contesta'); filas.push({ ...c, ...x.cambia }); return c },
+      todas: async () => [...filas, ...(x.repite ? [filas[0]] : [])] as never[],
+      altaEmitidaEstimacion: async (c: Record<string, unknown>) => { hecho.altas++; if (x.falla) throw new Error('ERP10 no contesta'); filas.push({ ...c, ...x.cambia }); if (x.entraYFalla) throw new Error('ERP10 tarda'); return c },
       subirPdfEmitidaEstimacion: async () => { hecho.pdf++; return { status: 200, motivo: null } },
       pdfEmitidaEstimacion: async () => (x.conPdf ? { status: 200, bytes: 10, motivo: null } : { status: 500, bytes: 0, motivo: 'no hay' }),
     } as never }
@@ -110,5 +125,26 @@ describe('mandarVenta', () => {
   it('la que ERP10 guarda distinta se para y lo dice; la que no contesta, vuelve', async () => {
     expect(await mandarVenta(erp([fila()], { cambia: { Total: 999 } }).puerto, venta(), op)).toMatchObject({ estado: 'parada', numero: 28 })
     expect((await mandarVenta(erp([fila()], { falla: true }).puerto, venta(), op)).estado).toBe('fallo')
+  })
+  it('una lectura con filas repetidas no vale: puede faltar la buscada', async () => {
+    const e = erp([fila()], { repite: true })
+    expect((await mandarVenta(e.puerto, venta(), op)).estado).toBe('fallo')
+    expect(e.hecho.altas).toBe(0)
+  })
+  it('entra y ERP10 no contesta: la vuelta siguiente la encuentra, la compara y no la repite', async () => {
+    const bien1 = erp([fila()], { entraYFalla: true })
+    expect((await mandarVenta(bien1.puerto, venta(), op)).estado).toBe('fallo')
+    expect(await mandarVenta(bien1.puerto, venta(), { ...op, reintento: true })).toMatchObject({ estado: 'entrada', numero: 28 })
+    expect(bien1.hecho.altas).toBe(1)
+    for (const cambia of [{ GrupoIngresos: '07' }, { Total: 999 }]) {
+      const mal = erp([fila()], { entraYFalla: true, cambia })
+      await mandarVenta(mal.puerto, venta(), op)
+      expect(await mandarVenta(mal.puerto, venta(), { ...op, reintento: true })).toMatchObject({ estado: 'parada', numero: 28 })
+      expect(mal.hecho.altas).toBe(1)
+    }
+  })
+  it('si otro ha cogido su Numero entre medias, se dice', async () => {
+    const e = erp([fila()], { cambia: { Numero: 29 } })
+    expect(await mandarVenta(e.puerto, venta(), op)).toMatchObject({ estado: 'parada', motivo: expect.stringMatching(/Numero/) })
   })
 })
