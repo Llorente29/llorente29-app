@@ -67,7 +67,7 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
             : n.estado === 'caducada' ? 'Pasaron los diez días y se da por notificada: el plazo para contestar ya corre desde el último de esos diez.'
               : 'Sumied no la abre: ábrela tú en la sede del organismo. Desde ese día corre el plazo para contestar.'}</p>}
           {!abierta && n.propuesta && <p>Leído por Sumied, compruébalo{n.propuesta.abierta ? `: notificada el ${fecha(n.propuesta.abierta)}` : ''}{n.propuesta.plazo ? `${n.propuesta.abierta ? ', con plazo' : ': plazo'} «${n.propuesta.plazo}»` : ''}.</p>}
-          <CamposPlazo cuenta={cuenta} tipo={n.tipo} valor={p} alCambiar={setP} />
+          <CamposPlazo cuenta={cuenta} tipo={n.tipo} carta={n.propuesta?.plazo} valor={p} alCambiar={setP} />
           {abierta && <div className="nbz-botones"><Boton variante="fantasma" onClick={() => setCambiando(false)}>Dejarlo como está</Boton></div>}
         </div>
       )}

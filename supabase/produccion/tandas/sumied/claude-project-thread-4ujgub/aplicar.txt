@@ -1,7 +1,6 @@
-# REQ1 · De la carta a la contestación: la lectura del documento, lo que hay en los libros y un borrador que se queda en Sumied (Julio, 30/12).
-# Rama claude/project-thread-4ujgub. COR1 y las anteriores ya están en producción (PR 2010).
+# REQ2 · La relectura de las que fallaron y el plazo con las palabras de la carta (Julio, 30/12). Rama claude/project-thread-4ujgub.
+# COR1 y REQ1 ya están en producción (PR 2010 y 2012).
 #
-#   2230  Solo añade: dos tablas nuevas, las funciones que usa conta-cyn-respuesta, las de su pantalla y su cron. No cambia ninguna función ni tabla
-#         que ya exista, no avisa a nadie y solo lee los libros. Nada en el camino del pedido.
+#   2320  Una columna con su valor en una tabla de hoy (conta_cyn_lectura) y dos funciones nuevas. No avisa a nadie ni pone plazos. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
-supabase/migrations/20261230T2230_4ujgub_req1_requerimiento.sql
+supabase/migrations/20261230T2320_4ujgub_req2_lectura_y_plazo.sql

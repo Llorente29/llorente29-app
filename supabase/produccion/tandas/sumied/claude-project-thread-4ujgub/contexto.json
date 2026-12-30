@@ -1,13 +1,17 @@
 {
- "_que": "REQ1 · Lectura del documento y borrador de contestación · solo añade; contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-30T21:40Z",
+ "_que": "REQ2 · Relectura y plazo de la carta · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-30T22:20Z",
  "tanda": {
-  "supabase/migrations/20261230T2230_4ujgub_req1_requerimiento.sql": "ed0bc08e867942e03e0d28c8bbbbb3b5"
+  "supabase/migrations/20261230T2320_4ujgub_req2_lectura_y_plazo.sql": "e557fd5b12ac3b9d5f2fe137754cd920"
  },
  "contexto": {
-  "tablas": [],
+  "tablas": [
+   "public.conta_cyn_lectura"
+  ],
   "funciones": [],
-  "filas": {},
+  "filas": {
+   "public.conta_cyn_lectura": 0
+  },
   "otras": {},
   "camino": {
    "tablas": [],

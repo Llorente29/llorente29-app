@@ -12,7 +12,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0'
 import { Buffer } from 'node:buffer'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { cuentaPuedeSalir } from '../_shared/puerta.ts'
-import { aceptarBorrador, aceptarLectura, ESQUEMA_BORRADOR, ESQUEMA_LECTURA, INSTRUCCIONES_BORRADOR, INSTRUCCIONES_LECTURA, resumenDelExpediente, type Expediente } from './escribir.ts'
+import { aceptarBorrador, aceptarLectura, ESQUEMA_BORRADOR, ESQUEMA_LECTURA, INSTRUCCIONES_BORRADOR, INSTRUCCIONES_LECTURA, resumenDelExpediente, VERSION_LECTURA, type Expediente } from './escribir.ts'
 
 const env = (k: string) => (Deno.env.get(k) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
@@ -44,6 +44,8 @@ async function preguntar(ia: Anthropic, model: string, max_tokens: number, syste
   } catch (e) {
     if (e instanceof Anthropic.APIConnectionError) throw new Error('La IA no ha contestado a tiempo.', { cause: e })
     if (e instanceof Anthropic.APIError && e.status !== 413 && (e.status !== 400 || /credit|billing/i.test(e.message))) throw new Parada('La IA no está disponible ahora.')
+    // Qué no le ha gustado: el mensaje de la API habla del molde o del formato, nunca del documento.
+    if (e instanceof Anthropic.APIError) console.error(`[conta-cyn-respuesta] IA ${e.status}: ${e.message.replace(/\s+/g, ' ').slice(0, 200)}`)
     throw new Error('La IA no ha podido con este documento.', { cause: e })
   }
   const b = r.content.find((x) => x.type === 'text')
@@ -103,7 +105,7 @@ Deno.serve(async (req) => {
       }
     }
   }
-  try { await Promise.all([uno(), uno()]) } catch (e) {
+  try { await llamar('conta_cyn_lectura_repescar', { p_version: VERSION_LECTURA }); await Promise.all([uno(), uno()]) } catch (e) {
     console.error(`[conta-cyn-respuesta] ${e instanceof Error ? e.message : 'error'}`)
     return json({ error: 'No se ha podido hacer.' }, 500)
   }

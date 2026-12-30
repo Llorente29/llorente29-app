@@ -19,8 +19,8 @@
 .nbz-bloque[data-destacado] { background: var(--s-accion-suave); border-color: var(--s-accion-borde); }
 .nbz-bloque h3 { margin: 0; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
 .nbz-bloque p, .nbz-nota { margin: 0; color: var(--s-apoyo); font-size: var(--s-t-s); white-space: pre-line; }
-.nbz-documentos { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; font-size: var(--s-t-s); }
-.nbz-documentos button { max-width: 100%; }
+.nbz-documentos { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); margin: 0; padding: 0; list-style: none; font-size: var(--s-t-s); }
+.nbz-documentos button { max-width: 100%; white-space: normal; text-align: left; overflow-wrap: anywhere; }
 .nbz-marca { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--s-t-s); cursor: pointer; }
 .nbz-marca input { width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--s-accion); }
 .nbz-fila { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
