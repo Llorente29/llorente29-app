@@ -1,0 +1,7 @@
+# COBSA1 · Aviso interno de cobros de GoCardless sin apuntar más de un día (Julio, 30/12).
+# Rama claude/project-thread-wcthvn. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0800  SOLO AÑADE: una tabla (conta_gc_cobro_aviso) y una función (conta_gc_cobros_sin_apuntar_avisar) con su cron diario. Un correo interno al
+#         despacho por la cola de avisos de siempre; nada a clientes. No toca el casador, conta_gc_asiento ni el camino del pedido.
+#         Prueba: supabase/staging/sql/20261230_cobsa1_cobros_sin_apuntar_aviso_prueba.sql.
+supabase/migrations/20261230T0800_cobsa1_cobros_sin_apuntar_aviso.sql

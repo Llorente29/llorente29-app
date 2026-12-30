@@ -1,0 +1,19 @@
+{
+ "_que": "COBSA1 · Aviso de cobros de GoCardless sin apuntar · solo añade una tabla y una función con su cron; no cambia nada existente. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-30T07:30Z",
+ "tanda": {
+  "supabase/migrations/20261230T0800_cobsa1_cobros_sin_apuntar_aviso.sql": "1613e9d7f7131ec3ee18651bb94b1c78"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

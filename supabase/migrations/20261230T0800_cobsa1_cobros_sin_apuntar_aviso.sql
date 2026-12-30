@@ -1,5 +1,4 @@
 -- supabase/migrations/20261230T0800_cobsa1_cobros_sin_apuntar_aviso.sql
--- cambia: public.conta_gc_cobros_sin_apuntar_avisar · prueba: supabase/staging/sql/20261230_cobsa1_cobros_sin_apuntar_aviso_prueba.sql
 --
 -- COBSA1 · Aviso interno de cobros de GoCardless sin apuntar (Julio, 30/12: «avisa cuando un cobro lleve más de un día sin apuntar»).
 -- Un cobro de conta_gc_asiento (clase «cobro») sin asiento (entry_id nulo) cuya fecha tiene ya más de un día se cuenta en UN correo
