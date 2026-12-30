@@ -7,7 +7,7 @@
 //   · una RECIBIDA CON EL IVA AL GASTO (no se deduce): TipoFactura 1, una base al 0 % por el total;
 //   · una INTRACOMUNITARIA de servicios: TipoFactura 7 con ProrrataIva, el total es la base, 472 y 477 por la misma cuota.
 //
-// ESCRIBE en la C0009, la copia de pruebas de Diez, y allí se quedan (no hay DELETE): cuatro facturas inventadas de 1 €. Frenos: la base es C0009, escrita
+// ESCRIBE en la C0009, la copia de pruebas de Diez, y allí se quedan (no hay DELETE): cinco facturas inventadas de 1 €. Frenos: la base es C0009, escrita
 // aquí; NUNCA DOS VECES (se busca antes por serie y número); y la salida es solo «@@ clave número» (D01 R2), por salida-segura.mjs.
 //
 //   DIEZ_LECTURA='{…}' npx tsx scripts/conta/diez/prueba-c0009-paradas.ts
@@ -86,6 +86,9 @@ try {
     const fam = String(molde.CuentaCliente).slice(0, 3)
     await mandar('algasto', { ...compra, TipoFactura: 1, NumeroFactura: `${PRUEBA}ESP9-G1`, Descripcion: 'Prueba ESP9 IVA al gasto', BaseImponible1: 1.21, PorcentajeIVA1: 0, CuotaIVA1: 0, TotalFactura: 1.21, TotalGastosIngresos: 1.21,
       Apuntes: [apunte(1, '62900000', 1.21)] }, { 629: 121, [fam]: -121 })
+    // EMC14 (30/12) · Y una COMPRA CON SUPLIDOS (la factura del despacho con el Registro Mercantil), con la forma de la venta.
+    await mandar('compra_suplido', { ...compra, TipoFactura: 1, NumeroFactura: `${PRUEBA}EMC14-S1`, Descripcion: 'Prueba EMC14 compra con suplido', BaseImponible1: 1, PorcentajeIVA1: 21, CuotaIVA1: 0.21, TotalFactura: 3.21, TotalGastosIngresos: 3,
+      Apuntes: [apunte(1, sup, 2), apunte(2, '62900000', 1)] }, { 629: 100, [sup.slice(0, 3)]: 200, 472: 21, [fam]: -321 })
     await mandar('intra', { ...compra, TipoFactura: 7, ProrrataIva: true, NumeroFactura: `${PRUEBA}ESP9-U1`, Descripcion: 'Prueba ESP9 intracomunitaria', BaseImponible1: 1, PorcentajeIVA1: 21, CuotaIVA1: 0.21, TotalFactura: 1, TotalGastosIngresos: 1,
       Apuntes: [apunte(1, '62900000', 1)] }, { 629: 100, 472: 21, 477: -21, [fam]: -100 })
   }
