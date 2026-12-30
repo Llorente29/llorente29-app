@@ -1811,6 +1811,26 @@
   "pestana": "Notificaciones"
  },
  {
+  "id": "simulacroInspeccion",
+  "etiqueta": "Simulacro de inspección",
+  "icono": "certificados",
+  "ruta": "despacho/simulacro",
+  "prefijos": [
+   "despacho/simulacro"
+  ],
+  "pestana": "Simulacro de inspección"
+ },
+ {
+  "id": "subvencionesDespacho",
+  "etiqueta": "Subvenciones",
+  "icono": "certificados",
+  "ruta": "despacho/subvenciones",
+  "prefijos": [
+   "despacho/subvenciones"
+  ],
+  "pestana": "Subvenciones"
+ },
+ {
   "id": "certificadosDespacho",
   "etiqueta": "Certificados y notificaciones",
   "icono": "certificados",

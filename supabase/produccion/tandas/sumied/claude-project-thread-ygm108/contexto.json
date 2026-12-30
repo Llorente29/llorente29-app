@@ -1,0 +1,9 @@
+{
+ "_que": "SIM1 y SUB1 · El simulacro de inspección y las subvenciones · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-30T21:45Z",
+ "tanda": {
+  "supabase/migrations/20261231T0010_ygm108_sim1_simulacro.sql": "2857287dc59370c9ebaa86968fafb1aa",
+  "supabase/migrations/20261231T0020_ygm108_sub1_subvenciones.sql": "67698142cf66c5c52df3db43fab1dd24"
+ },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

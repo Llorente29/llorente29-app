@@ -759,6 +759,15 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 5 },
     ] },
+  // SIM2 y SUB2 (31/12) · El simulacro de inspección con las cartas parecidas, y las subvenciones que encajan a cada cliente.
+  { id: 'simulacroInspeccion', tipo: 'pantalla', nombre: 'Simulacro de inspección', icono: 'certificados', ruta: 'despacho/simulacro', prefijos: ['despacho/simulacro'], pestanaTrabajo: 'Simulacro de inspección',
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 6 },
+    ] },
+  { id: 'subvencionesDespacho', tipo: 'pantalla', nombre: 'Subvenciones', icono: 'certificados', ruta: 'despacho/subvenciones', prefijos: ['despacho/subvenciones'], pestanaTrabajo: 'Subvenciones',
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 7 },
+    ] },
   { id: 'certificadosDespacho', tipo: 'pantalla', nombre: 'Certificados y notificaciones', icono: 'certificados', ruta: 'despacho/certificados', prefijos: ['despacho/certificados'], pestanaTrabajo: 'Certificados y notificaciones',
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 10 },

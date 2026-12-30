@@ -1,0 +1,5 @@
+# SIM1 y SUB1 · el simulacro de inspección y las subvenciones. Solo añade y se puede pasar dos veces.
+supabase/migrations/20261231T0010_ygm108_sim1_simulacro.sql
+supabase/migrations/20261231T0020_ygm108_sub1_subvenciones.sql
+supabase/staging/sql/20261231_ygm108_sim1_simulacro_prueba.sql
+supabase/staging/sql/20261231_ygm108_sub1_subvenciones_prueba.sql
