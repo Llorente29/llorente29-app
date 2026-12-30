@@ -1,4 +1,5 @@
 # RET4 · Las recibidas de una sociedad con retención solo sobre parte de la base suben a ERP10 por la conexión. Rama claude/project-thread-d6f82e.
 #   2200  CAMBIA conta_erp10_recibidas_por_salir (misma firma, con su respaldo): cada línea dice sobre qué base retiene. Solo lee.
 # Al aplicarse no sube nada: la función de borde de hoy no mira ese dato. Nada va a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/ret4-base-de-la-retencion-d6f82e.sql
 supabase/migrations/20261230T2200_d6f82e_ret4_base_de_la_retencion.sql

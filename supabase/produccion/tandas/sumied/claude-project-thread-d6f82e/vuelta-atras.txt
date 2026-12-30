@@ -1,2 +1,3 @@
 # Vuelta atrás de la 2200: la función, desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/ret4-base-de-la-retencion-d6f82e.sql
 supabase/vuelta-atras/20261230T2200_d6f82e_ret4_base_de_la_retencion.down.sql
