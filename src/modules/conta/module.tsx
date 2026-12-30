@@ -157,6 +157,8 @@ const RentaRecordatoriosPage = aparte(() => import('@/modules/conta/renta/record
 const RentaInicioPage = aparte(() => import('@/modules/conta/renta/inicio/InicioPage'))
 const CertificadosPage = aparte(() => import('@/modules/conta/certificados/CertificadosPage'))
 const NotificacionesPage = aparte(() => import('@/modules/conta/notificaciones/NotificacionesPage'))
+const SimulacroPage = aparte(() => import('@/modules/conta/prevenir/SimulacroPage'))
+const SubvencionesPage = aparte(() => import('@/modules/conta/prevenir/SubvencionesPage'))
 const SemaforoPage = aparte(() => import('@/modules/conta/despacho/SemaforoPage'))
 const GruposPage = aparte(() => import('@/modules/conta/grupos/GruposPage'))
 const InformeGrupoPage = aparte(() => import('@/modules/conta/grupos/InformeGrupoPage'))
@@ -456,6 +458,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
     // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
     { path: 'despacho/notificaciones', element: enMarco(<NotificacionesPage />, '') },
+    { path: 'despacho/simulacro', element: enMarco(<SimulacroPage />, '') },
+    { path: 'despacho/subvenciones', element: enMarco(<SubvencionesPage />, '') },
     { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },
     // GRE1 (26/12) · Los grupos de empresas y sus informes juntos: de todos (Clientes) y el de la empresa abierta (Contabilidad).
     { path: CONTA.rutas.grupos, element: enMarco(<GruposPage />, '') },

@@ -1,0 +1,8 @@
+/* src/modules/conta/notificaciones/cliente/cliente.css · FIR1, CAR1 y VER1 · Los textos para el cliente. Solo tokens --s-* (claro y oscuro). */
+.ncl-texto { width: 100%; min-height: 320px; padding: var(--s-3); resize: vertical; line-height: 1.5; font-size: var(--s-t-s); }
+.ncl-texto[data-corto] { min-height: 140px; }
+.ncl-pasos { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); margin: 0; padding: 0; list-style: none; font-size: var(--s-t-s); }
+.ncl-senales { display: grid; gap: var(--s-2); margin: 0; padding-left: var(--s-4); font-size: var(--s-t-s); overflow-wrap: anywhere; }
+.ncl-senales li[data-peso='fuerte'] { color: var(--s-falta); }
+.ncl-historial { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; font-size: var(--s-t-s); }
+.ncl-historial li { display: grid; gap: var(--s-1); justify-items: start; overflow-wrap: anywhere; }

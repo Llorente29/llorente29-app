@@ -16,7 +16,8 @@ test('La contestación de un requerimiento', async ({ page }, info) => {
   await page.route('**/rest/v1/rpc/conta_cyn_buzon*', (r) => r.fulfill({ json: { anteriores: 0, filas: [{
     id: ID, party_id: enCarril('c0300000-0000-4000-8000-000000000011'), cliente: 'Cliente Inventado SL', nif: 'B00000000', notificado: null, organismo: 'Agencia Tributaria', via: 'otra', tipo: 'requerimiento',
     asunto: 'Requerimiento inventado de IVA', detalle: null, referencia: 'INV-1', puesta_at: '2026-12-28T08:00:00Z', abrir_hasta: '2027-01-07T08:00:00Z', estado: 'por_revisar', estado_origen: null, abierta_at: null,
-    abierta_por: null, plazo_hasta: null, contestada_at: null, responsable_id: null, responsable: null, tarea_id: null, origen: 'correo', creado_at: '2026-12-30T20:40:00Z', documentos: 1, propuesta: null }] } }))
+    abierta_por: null, plazo_hasta: null, contestada_at: null, responsable_id: null, responsable: null, tarea_id: null, origen: 'correo', creado_at: '2026-12-30T20:40:00Z', documentos: 1, propuesta: { plazo: '15 días hábiles' } }] } }))
+  await page.route('**/rest/v1/rpc/conta_cyn_plazo_carta*', (r) => r.fulfill({ json: { hasta: '2027-01-22' } }))
   await page.route('**/rest/v1/rpc/conta_cyn_respuesta_ver*', (r) => r.fulfill({ json: {
     lectura: { estado: 'lista', fallo: null, hecha_at: null, datos: { modelo: '303', impuesto: 'IVA', ejercicio: 2025, periodos: ['1T'], pide: ['Las facturas recibidas del primer trimestre'], facturas: [], motivos: [], recurso: [], donde: null,
       resumen: 'Hacienda comprueba el IVA del primer trimestre.', importes: [{ concepto: 'Cuota inventada', importe: 63, periodo: '1T', casilla: null, declarado: null, comprobado: null }] } },
@@ -33,6 +34,8 @@ test('La contestación de un requerimiento', async ({ page }, info) => {
   await page.goto(`/conta/despacho/notificaciones?n=${ID}`)
   const s = page.getByRole('region', { name: 'Contestación' })
   await expect(s.getByText('Las facturas recibidas del primer trimestre')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText('Contando lo que dice la carta desde ese día: el 22/01/2027', { exact: false })).toBeVisible()
+  await expect(page.getByText('Lo normal en este tipo', { exact: false })).toHaveCount(0)
   await expect(s.getByText('En el libro, 0 emitidas y 1 recibida (1 sin documento)', { exact: false })).toBeVisible()
   await expect(s.getByText('No está: INV-9')).toBeVisible()
   await s.getByText('Qué piden').scrollIntoViewIfNeeded()

@@ -9,7 +9,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { rutaConta } from '@/config/navegacion'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
-import { AvisoHecho, Boton, BotonEnlace, Chip } from '@/modules/conta/diseno'
+import { AvisoHecho, Boton, Chip } from '@/modules/conta/diseno'
 import { FiltroBuscar, FiltroSelector, FiltrosLista, PestanasEstado, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
 import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { leerClientes } from '@/modules/conta/certificados/api'
@@ -22,6 +22,7 @@ import type { Hacer } from './api'
 import { NuevaNotificacion } from './NuevaNotificacion'
 import { AjustesBuzon } from './AjustesBuzon'
 import { Aplazamientos } from './comprobar/Aplazamientos'
+import { EsDeVerdad } from './cliente/EsDeVerdad'
 import './buzon.css'
 
 export default function NotificacionesPage() {
@@ -43,7 +44,7 @@ function Buzon({ cuenta }: { cuenta: string }) {
   const [todo, setTodo] = useState(false)
   const [hecho, setHecho] = useState<{ ok: boolean; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  const [lado, setLado] = useState<'nueva' | 'ajustes' | null>(null)
+  const [lado, setLado] = useState<'nueva' | 'ajustes' | 'verdad' | null>(null)
   const q = useQuery({ queryKey: ['cyn-buzon', cuenta, todo], queryFn: () => leerBuzon(cuenta, todo), placeholderData: (antes) => antes })
   const clientes = useQuery({ queryKey: ['cyn-clientes', cuenta], queryFn: () => leerClientes(cuenta), staleTime: 60_000 })
   const personas = useQuery({ queryKey: ['cyn-personas', cuenta], queryFn: () => leerPersonas(cuenta), staleTime: 60_000 })
@@ -86,7 +87,8 @@ function Buzon({ cuenta }: { cuenta: string }) {
     <div className="s-pagina">
       <EncabezadoPagina titulo="Notificaciones" frase="Lo que mandan Hacienda, la Seguridad Social y los demás organismos a tus clientes, por lo que vence antes."
         principal={apuntar} derecha={<Aplazamientos cuenta={cuenta} hacer={hacer} ocupado={ocupado} />}
-        secundarios={<><Boton onClick={() => setLado('ajustes')}>Avisos</Boton><BotonEnlace a={rutaConta('despacho/certificados')}>Certificados y apoderamientos</BotonEnlace></>} />
+        secundarios={<><Boton onClick={() => setLado('verdad')}>¿Es de verdad?</Boton><Boton onClick={() => setLado('ajustes')}>Avisos</Boton></>}
+        masAcciones={[{ titulo: '', acciones: [{ id: 'certificados', etiqueta: 'Certificados y apoderamientos', a: rutaConta('despacho/certificados'), grupo: '' }] }]} />
       {aviso}
       {(q.error || clientes.error || personas.error) && <div className="nbz-aviso"><AvisoHecho tono="falta">{((q.error ?? clientes.error ?? personas.error) as Error).message}</AvisoHecho></div>}
       {perdida && todo && !q.isFetching && <div className="nbz-aviso"><AvisoHecho tono="falta" cerrar={() => poner('n', null)}>Esa notificación ya no está en el buzón, o es de otra cuenta.</AvisoHecho></div>}
@@ -106,6 +108,7 @@ function Buzon({ cuenta }: { cuenta: string }) {
       {!lado && !abierta && <BotonPulgar>{apuntar}</BotonPulgar>}
       {lado === 'nueva' && <NuevaNotificacion {...comun} cerrar={() => setLado(null)} />}
       {lado === 'ajustes' && <AjustesBuzon cuenta={cuenta} personas={comun.personas} hacer={hacer} ocupado={ocupado} cerrar={() => setLado(null)} />}
+      {lado === 'verdad' && <EsDeVerdad cuenta={cuenta} clientes={comun.clientes} hacer={hacer} ocupado={ocupado} cerrar={() => setLado(null)} />}
       {!lado && abierta && <PanelNotificacion key={`${abierta.id}-${abierta.party_id}-${abierta.estado}-${abierta.plazo_hasta}`} {...comun} n={abierta} cerrar={() => poner('n', null)} />}
     </div>
   )

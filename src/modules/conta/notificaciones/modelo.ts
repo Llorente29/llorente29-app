@@ -42,9 +42,14 @@ export function dia(f: Pick<Notificacion, 'estado' | 'plazo_hasta' | 'abrir_hast
   return f.estado === 'sin_abrir' || f.estado === 'caducada' ? diaMadrid(new Date(f.abrir_hasta)) : null
 }
 
+/** Recogida del correo, leída entera y sin plazo: tarjetas de NIF, concesiones… Nunca un requerimiento, una sanción o un embargo. */
+export const noPideNada = (f: Partial<Pick<Notificacion, 'tipo' | 'origen' | 'detalle' | 'propuesta'>>): boolean =>
+  f.origen === 'correo' && f.tipo === 'otra' && !f.propuesta?.plazo && !f.propuesta?.hasta && !/no ha podido leer/.test(f.detalle ?? '')
+
 export type Prisa = 'falta' | 'duda' | 'normal' | 'nada'
 /** Lo que queda, en palabras, y para qué. */
-export function plazo(f: Pick<Notificacion, 'estado' | 'plazo_hasta' | 'abrir_hasta' | 'contestada_at'>, ahora: Date): { texto: string; detalle: string; prisa: Prisa } {
+export function plazo(f: Pick<Notificacion, 'estado' | 'plazo_hasta' | 'abrir_hasta' | 'contestada_at'> & Partial<Pick<Notificacion, 'tipo' | 'origen' | 'detalle' | 'propuesta'>>, ahora: Date): { texto: string; detalle: string; prisa: Prisa } {
+  if (f.estado === 'por_revisar' && noPideNada(f)) return { texto: 'Compruébala', detalle: 'la carta no da ningún plazo', prisa: 'duda' }
   if (f.estado === 'por_revisar') return { texto: 'Pon el plazo', detalle: 'puede estar ya corriendo', prisa: 'falta' }
   if (f.estado === 'contestada') return { texto: `Contestada el ${fecha(f.contestada_at)}`, detalle: f.plazo_hasta ? `el plazo era el ${fecha(f.plazo_hasta)}` : '', prisa: 'nada' }
   if (f.estado === 'archivada') return { texto: 'Archivada', detalle: 'ya no avisa', prisa: 'nada' }
@@ -58,7 +63,7 @@ export function plazo(f: Pick<Notificacion, 'estado' | 'plazo_hasta' | 'abrir_ha
 
 /** Primero lo que ya está mal o puede estarlo, después por el día que manda, y al final lo que no tiene plazo y lo cerrado (lo último, arriba). */
 export function ordenar(filas: readonly Notificacion[]): Notificacion[] {
-  const grupo = (f: Notificacion) => (f.estado === 'caducada' || f.estado === 'por_revisar' ? 0 : !pendiente(f.estado) ? 3 : dia(f) ? 1 : 2)
+  const grupo = (f: Notificacion) => (f.estado === 'caducada' || f.estado === 'por_revisar' ? (noPideNada(f) ? 0.5 : 0) : !pendiente(f.estado) ? 3 : dia(f) ? 1 : 2)
   return [...filas].sort((a, b) => grupo(a) - grupo(b) || (grupo(a) === 1 ? dia(a)!.localeCompare(dia(b)!) : b.puesta_at.localeCompare(a.puesta_at)))
 }
 
@@ -98,7 +103,7 @@ export function plazoInicial(n: Notificacion, hoy: string): Plazo {
   const abierta = n.estado === 'abierta', p = n.propuesta
   return {
     abierta: n.abierta_at ? diaMadrid(new Date(n.abierta_at)) : p?.abierta ? p.abierta : n.estado === 'caducada' ? diaMadrid(new Date(n.abrir_hasta)) : hoy,
-    hasta: n.plazo_hasta ?? (abierta ? '' : p?.hasta ?? ''), sin: abierta && !n.plazo_hasta, origen: 'leido',
+    hasta: n.plazo_hasta ?? (abierta ? '' : p?.hasta ?? ''), sin: (abierta && !n.plazo_hasta) || (n.estado === 'por_revisar' && noPideNada(n)), origen: 'leido',
   }
 }
 

@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Campo, Fecha } from '@/modules/conta/diseno'
 import { fecha } from '@/modules/conta/certificados/modelo'
 import type { Cliente } from '@/modules/conta/certificados/api'
-import { plazoDesde } from './api'
+import { plazoDeLaCarta, plazoDesde } from './api'
 import { clienteDe, etiquetaCliente, type Plazo } from './modelo'
 
 /** Se escribe el nombre o el NIF y se elige de la lista. */
@@ -26,10 +26,11 @@ export function CampoCliente({ clientes, elegido, alElegir }: { clientes: readon
   )
 }
 
-/** Qué día se abrió y hasta cuándo se puede contestar. La tabla del despacho propone; lo que vale es lo que diga el documento. */
-export function CamposPlazo({ cuenta, tipo, valor, alCambiar }: { cuenta: string; tipo: string; valor: Plazo; alCambiar: (p: Plazo) => void }) {
+/** Qué día se abrió y hasta cuándo se puede contestar. Propone lo que dice la carta (con sus palabras) o, si no la hay, la tabla del despacho. */
+export function CamposPlazo({ cuenta, tipo, carta, valor, alCambiar }: { cuenta: string; tipo: string; carta?: string; valor: Plazo; alCambiar: (p: Plazo) => void }) {
   const q = useQuery({ queryKey: ['cyn-plazo-desde', cuenta, tipo, valor.abierta], queryFn: () => plazoDesde(cuenta, tipo, valor.abierta), enabled: !!valor.abierta, staleTime: 60_000 })
-  const propuesto = q.data?.hasta ?? null
+  const c = useQuery({ queryKey: ['cyn-plazo-carta', carta, valor.abierta], queryFn: () => plazoDeLaCarta(carta!, valor.abierta), enabled: !!carta && !!valor.abierta, staleTime: 60_000 })
+  const leido = c.data?.hasta ?? null, propuesto = leido ?? (carta ? null : q.data?.hasta ?? null)
   return (
     <>
       <div className="nbz-fila">
@@ -37,8 +38,8 @@ export function CamposPlazo({ cuenta, tipo, valor, alCambiar }: { cuenta: string
         {!valor.sin && <Campo etiqueta="Contestar antes del">{(p) => <Fecha {...p} valor={valor.hasta} alCambiar={(v) => alCambiar({ ...valor, hasta: v, origen: 'leido' })} />}</Campo>}
       </div>
       {!valor.sin && propuesto && propuesto !== valor.hasta && (
-        <p>Lo normal en este tipo son {q.data!.dias} días {q.data!.habiles ? 'hábiles' : 'naturales'}: el {fecha(propuesto)}. Compruébalo en el documento.{' '}
-          <button type="button" className="s-boton" data-variante="enlace" onClick={() => alCambiar({ ...valor, hasta: propuesto, origen: 'tabla' })}>Usar el {fecha(propuesto)}</button></p>
+        <p>{leido ? 'Contando lo que dice la carta desde ese día' : `Lo normal en este tipo son ${q.data!.dias} días ${q.data!.habiles ? 'hábiles' : 'naturales'}`}: el {fecha(propuesto)}. Compruébalo en el documento.{' '}
+          <button type="button" className="s-boton" data-variante="enlace" onClick={() => alCambiar({ ...valor, hasta: propuesto, origen: leido ? 'leido' : 'tabla' })}>Usar el {fecha(propuesto)}</button></p>
       )}
       <label className="nbz-marca"><input type="checkbox" checked={valor.sin} onChange={(e) => alCambiar({ ...valor, sin: e.target.checked })} />No hay que contestarla</label>
     </>

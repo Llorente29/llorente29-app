@@ -10,6 +10,7 @@ import { useIsMobile } from '@/shell/useIsMobile'
 import { leerAjuste } from './api'
 import { conexion, conQueFirma, encender, enVista, FIRMA, filtrar, leerDehu, marcar, puede, VISTAS, type EstadoFirma, type FilaDehu, type VistaDehu } from './firmas'
 import { fecha } from './modelo'
+import { Peticiones } from './firmas/Peticiones'
 
 const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
 const cuando = (f: FilaDehu) => f.estado === 'firmada' ? f.firmada_el : f.estado === 'retirada' ? f.retirada_el : f.pedida_el
@@ -53,6 +54,7 @@ export function Dehu({ cuenta, irACliente }: { cuenta: string; irACliente: (part
     <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 16 }}>
       <p style={{ margin: 0, fontSize: 14 }}>Cada cliente autoriza al despacho una sola vez, con su certificado, y con eso Sumied puede consultar cada día lo que tiene pendiente en la DEHú, sin abrirlo.</p>
       <EstadoConexion cuenta={cuenta} firmadas={(q.data ?? []).filter((f) => f.estado === 'firmada')} hacer={hacer} ocupado={ocupado} />
+      {q.data && <Peticiones cuenta={cuenta} filas={q.data} />}
       {hecho && <AvisoHecho tono={hecho.ok ? 'ok' : 'falta'} cerrar={() => setHecho(null)}>{hecho.texto}</AvisoHecho>}
       {q.isError && <AvisoHecho tono="falta">{(q.error as Error).message}</AvisoHecho>}
       <PestanasEstado etiqueta="Qué clientes ver" actual={vista} alCambiar={(v) => setVista(v as VistaDehu)} sinNumeros={!q.data}

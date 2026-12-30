@@ -205,6 +205,8 @@ export const AREAS: readonly Area[] = [
     { titulo: 'Impuestos de todos', tipo: 'impuestos', soloDespacho: true, pantallas: [
       { id: 'impuestosClientes', nombre: 'Impuestos de todos', icono: Stamp, ruta: 'impuestos/clientes', segun: true },
       { id: 'notificaciones', nombre: 'Notificaciones', icono: Bell, ruta: 'despacho/notificaciones' },
+      { id: 'simulacro', nombre: 'Simulacro de inspección', icono: ClipboardCheck, ruta: 'despacho/simulacro' },
+      { id: 'subvenciones', nombre: 'Subvenciones', icono: HandCoins, ruta: 'despacho/subvenciones' },
     ] },
     { titulo: 'Renta', tipo: 'impuestos', conserva: ['ano'], pantallas: [
       { id: 'renta', nombre: 'Campaña de Renta', icono: PiggyBank, ruta: 'renta', segun: true },

@@ -3,7 +3,8 @@
 // REQ1 · Qué se acepta de la lectura y del borrador, qué se le da a la IA, qué dice la pantalla y que nada se envía. Todo inventado.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { aceptarBorrador, aceptarLectura, resumenDelExpediente, type Expediente as ExpedienteIa } from '../../../../../supabase/functions/conta-cyn-respuesta/escribir'
+import { aceptarBorrador, aceptarLectura, ESQUEMA_BORRADOR, ESQUEMA_LECTURA, resumenDelExpediente, type Expediente as ExpedienteIa } from '../../../../../supabase/functions/conta-cyn-respuesta/escribir'
+import { noPideNada, ordenar, plazo, plazoInicial, type Notificacion } from '@/modules/conta/notificaciones/modelo'
 import { filasExcel, frasePedidas, frasePeriodo, nombrePedida, paraBajar, trabajando, type Expediente, type FacturaLibro, type Respuesta } from '@/modules/conta/notificaciones/respuesta/modelo'
 
 const HOY = new Date('2026-12-30T12:00:00Z')
@@ -21,6 +22,38 @@ describe('la lectura', () => {
   it('un borrador vacío o de dos palabras no vale', () => {
     expect(aceptarBorrador({ borrador: 'Hola', faltan: [] })).toBeNull()
     expect(aceptarBorrador({ borrador: 'EXPONE '.repeat(20), faltan: ['Una', 3] })).toMatchObject({ faltan: ['Una'] })
+  })
+})
+
+describe('el molde que se manda a la IA', () => {
+  it('lo acepta la API: pocos valores con null, ningún enum con null y todo cerrado', () => {
+    let nulos = 0
+    const mirar = (x: unknown): void => {
+      if (!x || typeof x !== 'object') return
+      const o = x as Record<string, unknown>
+      if (Array.isArray(o.type) || 'anyOf' in o) { nulos++; expect(o).not.toHaveProperty('enum') }
+      if (o.type === 'object') { expect(o.additionalProperties).toBe(false); expect(o.required).toEqual(Object.keys(o.properties as object)) }
+      Object.values(o).forEach(mirar)
+    }
+    mirar(ESQUEMA_LECTURA); mirar(ESQUEMA_BORRADOR)
+    expect(nulos).toBeLessThanOrEqual(16)
+  })
+  it('los textos vacíos y el embargo en lista se guardan como siempre', () => {
+    const l = aceptarLectura({ modelo: '', embargo: [{ deudor: 'Deudor Inventado', deudor_nif: '', que: 'creditos', importe: 5, diligencia: '' }], facturas: [{ numero: 'INV-1', sentido: 'no_dice', nif: '' }] }, HOY)
+    expect(l).toMatchObject({ modelo: null, embargo: { deudor: 'Deudor Inventado', deudor_nif: null, que: 'creditos' }, facturas: [{ numero: 'INV-1', sentido: null, nif: null }] })
+    expect(aceptarLectura({ embargo: [] }, HOY).embargo).toBeNull()
+  })
+})
+
+describe('las que no piden nada', () => {
+  const n = (x: Partial<Notificacion>) => ({ id: 'a', origen: 'correo', tipo: 'otra', estado: 'por_revisar', propuesta: null, detalle: 'Tarjeta inventada', puesta_at: '2026-12-30T08:00:00Z', abrir_hasta: '2027-01-09T08:00:00Z', abierta_at: null, plazo_hasta: null, ...x }) as Notificacion
+  it('solo las comunicaciones leídas y sin plazo; van detrás y no meten prisa', () => {
+    expect(noPideNada(n({}))).toBe(true)
+    for (const x of [{ tipo: 'embargo' }, { origen: 'manual' }, { propuesta: { plazo: 'Un mes' } }, { propuesta: { hasta: '2027-01-10' } }, { detalle: 'Sumied no ha podido leer el documento' }]) expect(noPideNada(n(x as Partial<Notificacion>))).toBe(false)
+    expect(plazo(n({}), HOY)).toMatchObject({ texto: 'Compruébala', prisa: 'duda' })
+    expect(plazoInicial(n({}), '2026-12-30').sin).toBe(true)
+    expect(plazoInicial(n({ tipo: 'sancion' }), '2026-12-30').sin).toBe(false)
+    expect(ordenar([n({}), n({ id: 'b', tipo: 'sancion', puesta_at: '2026-12-01T08:00:00Z' })]).map((x) => x.id)).toEqual(['b', 'a'])
   })
 })
 
@@ -74,6 +107,6 @@ describe('no envía nada', () => {
   it('la función solo habla con la base, el almacén y la IA', () => {
     const codigo = readFileSync('supabase/functions/conta-cyn-respuesta/index.ts', 'utf8').replace(/^\s*\/\/.*$/gm, '')
     expect(codigo).not.toMatch(/\bfetch\(|gmail|resend|whatsapp|correo_poner|mandar/i)
-    expect([...codigo.matchAll(/'(conta_[a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual(['conta_cyn_lectura_guardar', 'conta_cyn_lectura_guardar', 'conta_cyn_respuesta_guardar', 'conta_cyn_respuesta_guardar', 'conta_cyn_respuesta_toca'])
+    expect([...codigo.matchAll(/'(conta_[a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual(['conta_cyn_lectura_guardar', 'conta_cyn_lectura_guardar', 'conta_cyn_lectura_repescar', 'conta_cyn_respuesta_guardar', 'conta_cyn_respuesta_guardar', 'conta_cyn_respuesta_toca'])
   })
 })

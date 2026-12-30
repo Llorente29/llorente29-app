@@ -15,6 +15,7 @@ import { archivar, asignar, colgar, contestar, leerDocumentos, ponerPlazo, type 
 import { ESTADO, ORIGEN, pendiente, plazo, plazoInicial, plazoListo, VIAS, type Notificacion, type Plazo } from './modelo'
 import { CampoCliente, CamposPlazo } from './piezas'
 import { Comprobar } from './comprobar/Comprobar'
+import { CartaSencilla } from './cliente/CartaSencilla'
 import { Respuesta } from './respuesta/Respuesta'
 
 export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupado, cerrar }: {
@@ -56,7 +57,8 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
         </div>
       ) : (
         <div className="nbz-botones"><Link to={rutaConta(`crm/clientes/${n.party_id}?s=certificados`)}>Ver la ficha del cliente</Link>
-          <Boton variante="enlace" onClick={() => setMoviendo(true)}>No es de este cliente</Boton></div>
+          <Boton variante="enlace" onClick={() => setMoviendo(true)}>No es de este cliente</Boton>
+          <Link to={rutaConta('despacho/simulacro?ver=cartas')}>¿Se lo preguntan a más clientes?</Link></div>
       )}
 
       {poner && (
@@ -66,7 +68,7 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
             : n.estado === 'caducada' ? 'Pasaron los diez días y se da por notificada: el plazo para contestar ya corre desde el último de esos diez.'
               : 'Sumied no la abre: ábrela tú en la sede del organismo. Desde ese día corre el plazo para contestar.'}</p>}
           {!abierta && n.propuesta && <p>Leído por Sumied, compruébalo{n.propuesta.abierta ? `: notificada el ${fecha(n.propuesta.abierta)}` : ''}{n.propuesta.plazo ? `${n.propuesta.abierta ? ', con plazo' : ': plazo'} «${n.propuesta.plazo}»` : ''}.</p>}
-          <CamposPlazo cuenta={cuenta} tipo={n.tipo} valor={p} alCambiar={setP} />
+          <CamposPlazo cuenta={cuenta} tipo={n.tipo} carta={n.propuesta?.plazo} valor={p} alCambiar={setP} />
           {abierta && <div className="nbz-botones"><Boton variante="fantasma" onClick={() => setCambiando(false)}>Dejarlo como está</Boton></div>}
         </div>
       )}
@@ -80,6 +82,7 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
 
       <Comprobar cuenta={cuenta} n={n} hacer={hacer} ocupado={ocupado} />
       <Documentos cuenta={cuenta} n={n} hacer={hacer} ocupado={ocupado} />
+      <CartaSencilla n={n} hacer={hacer} ocupado={ocupado} />
       <Respuesta n={n} hacer={hacer} ocupado={ocupado} />
       {n.detalle && <p className="nbz-nota">{n.detalle}</p>}
       <div className="nbz-botones">
