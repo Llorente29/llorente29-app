@@ -80,7 +80,12 @@ export async function leerErp10AntesDeEmitir(p: { accountId: string; companyId: 
 export async function leerErp10ParaUna(p: { accountId: string; companyId: string; serie: string; ejercicio: number; quien: string | null },
   avance?: (texto: string) => void): Promise<LeidoAntesDeEmitir> {
   avance?.(`Comprobando en ERP10 el número de la serie ${p.serie}…`)
-  const [u, m] = await Promise.all([leerUltimasCegidDatos(p.companyId, [p.serie], p.ejercicio), mirarNumeroErp10(p.companyId, p.ejercicio, p.serie)])
+  const hoy = hoyEnMadrid()
+  const [u, m] = await Promise.all([
+    leerUltimasCegidDatos(p.companyId, [p.serie], p.ejercicio),
+    // Sin día de inicio no hay «lo nuevo» y no se le pregunta nada a la contabilidad de ERP10 (igual que en la lectura entera).
+    leerConocidos(p.companyId, hoy, hoy).then((c) => c.inicio ? mirarNumeroErp10(p.companyId, p.ejercicio, p.serie) : { seguro: true, yaEstan: [] as number[] }),
+  ])
   const suyo = await ultimoEnSumied(p.accountId, p.companyId, p.ejercicio, p.serie)
   const delante = sinContabilizar(u.leidas, new Map([[p.serie, suyo]])).length > 0
   if (!delante && m.seguro && !m.yaEstan.length) return { leidoAt: u.leidoAt, traidas: [], asientos: 0, noSe: [], sinContabilizar: '' }
