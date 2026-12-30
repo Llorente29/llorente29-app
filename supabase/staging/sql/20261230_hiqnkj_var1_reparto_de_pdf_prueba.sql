@@ -57,7 +57,7 @@ begin
   if exists (select 1 from public._conta_drive_repartos_por_mirar(200) y where y.carpeta_id = k) then raise exception 'VAR1: ya mirado'; end if;
   if (select (y.pieza, y.motivo) is distinct from (2, null::text) from public._conta_drive_reparto_leida((r->>'id')::uuid) y) then raise exception 'VAR1: la ya leída es la segunda'; end if;
   x := public._conta_drive_reparto_activar((r->>'id')::uuid);
-  if x->>'estado' <> 'varias' or (x->>'leida')::int <> 2 then raise exception 'VAR1: separar el ya leído, %', x; end if;
+  if x->>'estado' <> 'varias' or (x->>'leida')::int <> 2 or x->'hechas' <> '[2]' or public._conta_drive_reparto_activar((r->>'id')::uuid)->'hechas' <> '[2]' then raise exception 'VAR1: separar el ya leído, %', x; end if;
   select * into v from public.conta_drive_fichero where id = fi;
   if v.drive_id <> 'leido#2' or v.md5 <> 'm#2' or v.inbox_id <> i or v.estado <> 'factura' or v.nombre <> 'leido (factura 2 de 3, páginas 2, 3).pdf' then raise exception 'VAR1: su fila, %', v; end if;
   if (select estado || coalesce(inbox_id::text, '') from public.conta_drive_fichero where carpeta_id = k and drive_id = 'leido') <> 'varias' then raise exception 'VAR1: la fila del PDF'; end if;
@@ -86,6 +86,9 @@ begin
   -- Mientras está en un lote, no.
   insert into public.conta_drive_lote (inbox_id, account_id, carpeta_id, fichero, estado) values (i, a, k, '{"driveId":"nada","md5":"m"}', '{}');
   if (public._conta_drive_reparto_activar((r->>'id')::uuid)->>'estado') <> 'leyendo' then raise exception 'VAR1: en un lote, se espera'; end if;
+  -- Tampoco mientras se lee otra copia del mismo PDF.
+  update public.conta_drive_lote set fichero = '{"driveId":"otro","md5":"m"}' where inbox_id = i;
+  if (public._conta_drive_reparto_activar((public._conta_drive_reparto_guardar(k, jsonb_build_object('drive_id', 'gemelo', 'md5', 'm', 'nombre', 'gemelo.pdf', 'paginas', 4, 'estado', 'propuesto', 'partes', p))->>'id')::uuid, repeat('3', 64))->>'estado') <> 'leyendo' then raise exception 'VAR1: su copia en un lote, se espera'; end if;
   delete from public.conta_drive_lote where inbox_id = i;
   x := public._conta_drive_reparto_activar((r->>'id')::uuid);
   if x->>'estado' <> 'varias' or (select status from public.document_inbox where id = i) <> 'descartado'
@@ -119,11 +122,13 @@ begin
   if not (select y.agotado from public._conta_drive_vistos(k) y where y.drive_id = 'aparte') then raise exception 'VAR1: una duda que no se agota se paga en cada vuelta'; end if;
 
   -- 11 · Lo que lleva dos días sin entrar se avisa, una vez. Del PDF «leido» faltan la 1 y la 3.
-  perform public._conta_drive_avisar();
-  if exists (select 1 from public.system_alert_queue where kind = 'conta_drive_sin_entrar' and account_id = a) then raise exception 'VAR1: aún no toca avisar'; end if;
+  -- De los que esperan a una persona («raro» y «venta»), en cuanto se sabe y una sola vez.
+  x := public._conta_drive_avisar();
+  if (x->>'a_mano')::int <> 2 or (x->>'sin_entrar')::int <> 0 or (public._conta_drive_avisar()->>'a_mano')::int <> 0
+     or (select count(*) from public.system_alert_queue where kind = 'conta_drive_sin_entrar' and account_id = a and message like '%raro.pdf%' and message like '%venta.pdf%') <> 1 then raise exception 'VAR1: el aviso de los que esperan, %', x; end if;
   update public.conta_drive_reparto set cambiado_en = now() - interval '3 days' where carpeta_id = k and drive_id = 'leido';
   x := public._conta_drive_avisar(); perform public._conta_drive_avisar();
-  if (x->>'sin_entrar')::int <> 2 or (select count(*) from public.system_alert_queue where kind = 'conta_drive_sin_entrar' and account_id = a) <> 1 then raise exception 'VAR1: el aviso, %', x; end if;
+  if (x->>'sin_entrar')::int <> 2 or (select count(*) from public.system_alert_queue where kind = 'conta_drive_sin_entrar' and account_id = a) <> 2 then raise exception 'VAR1: el aviso, %', x; end if;
 
   -- 12 · Una pasada que se corta no vuelve a ser la primera.
   if public._conta_drive_tomar(k, 'reloj') is null then raise exception 'VAR1: tomar'; end if;

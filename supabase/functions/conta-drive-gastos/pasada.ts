@@ -52,7 +52,7 @@ export interface PuertoDrive {
   /** VAR1 · Guarda lo contestado y devuelve lo que queda guardado: si ya se sabía, lo de antes. Con «duda», el fichero queda en error y cuenta como intento suyo. */
   guardarReparto?(carpetaId: string, f: FicheroDrive, paginas: number, x: Entendido, uso: unknown): Promise<Reparto>
   /** VAR1 · Lo propuesto pasa a ser lo que vale. Si el PDF ya se leyó entero, la factura que salió de él pasa a ser la pieza que le toca. */
-  activarReparto?(repartoId: string, /** El del PDF entero, por si ya llegó por otro lado. */ sha256: string): Promise<{ estado: 'varias' | 'a_mano' | 'leyendo'; texto: string; /** La factura que ya se leyó del PDF entero (desde 1). */ leida?: number | null }>
+  activarReparto?(repartoId: string, /** El del PDF entero, por si ya llegó por otro lado. */ sha256: string): Promise<{ estado: 'varias' | 'a_mano' | 'leyendo'; texto: string; /** Las que ya tienen su papel. */ hechas: number[] }>
   ahora(): number
 }
 
@@ -248,10 +248,10 @@ async function separar(c: Carpeta, f: PorLeer, bytes: Uint8Array, sha: string, r
   if (reparto.estado === 'una') return { que: 'entero', subido }
   if (reparto.estado === 'duda' || reparto.estado === 'a_mano') return { que: 'no_se_lee_ahora', caida: false } // nunca entero: consta que trae varias
   let cuales = f.piezas ?? reparto.partes.map((_, k) => k + 1)
-  if (reparto.estado === 'propuesto') {
+  if (!f.piezas) { // al hacer la lista no constaba que estuviera separado: se separa ahora, o alguien lo ha hecho entre medias
     const a = await p.activarReparto(reparto.id, sha)
     if (a.estado !== 'varias') return { que: 'no_se_lee_ahora', caida: false }
-    cuales = cuales.filter((n) => n !== a.leida) // esa ya salió del PDF entero (de este papel o de otro igual)
+    cuales = cuales.filter((n) => !a.hechas.includes(n)) // la que ya salió del PDF entero (de este papel o de otro igual)
   }
   return { que: 'piezas', partes: reparto.partes, cuales, pdf }
 }

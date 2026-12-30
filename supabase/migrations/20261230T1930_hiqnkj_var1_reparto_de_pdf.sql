@@ -139,18 +139,33 @@ end $$;
 revoke all on function public._conta_drive_reparto_leida(uuid, text) from public, anon, authenticated;
 grant execute on function public._conta_drive_reparto_leida(uuid, text) to service_role;
 
+-- Las facturas de un PDF que ya tienen su papel, sea cual sea su estado.
+create or replace function public._conta_drive_reparto_hechas(p_id uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(k order by k), '[]'::jsonb) from public.conta_drive_reparto r, generate_series(1, jsonb_array_length(r.partes)) k
+   where r.id = p_id and exists (select 1 from public.conta_drive_fichero f where f.carpeta_id = r.carpeta_id and f.drive_id = r.drive_id || '#' || k and f.md5 = r.md5 || '#' || k)
+$$;
+revoke all on function public._conta_drive_reparto_hechas(uuid) from public, anon, authenticated;
+grant execute on function public._conta_drive_reparto_hechas(uuid) to service_role;
+
 -- ── Empezar a separar ───────────────────────────────────────────────────────────────────────────────────────────────────
 create or replace function public._conta_drive_reparto_activar(p_id uuid, p_sha256 text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare r public.conta_drive_reparto; f public.conta_drive_fichero; l record; v_n integer; v_pag integer[]; v_texto text; v_nombre text; v_de_f boolean;
+declare r public.conta_drive_reparto; f public.conta_drive_fichero; l record; v_n integer; v_pag integer[]; v_texto text; v_nombre text; v_sha text;
 begin
   select * into r from public.conta_drive_reparto where id = p_id for update;
   if r.id is null then raise exception 'Ese PDF no está.' using errcode = 'P0002'; end if;
-  if r.estado = 'varias' then return jsonb_build_object('estado', 'varias', 'texto', 'Ya estaba separado.'); end if;
+  if r.estado = 'varias' then
+    -- «hechas»: las que ya tienen su papel. Quien llega con lo que sabía de antes no las vuelve a leer.
+    return jsonb_build_object('estado', 'varias', 'texto', 'Ya estaba separado.', 'hechas', public._conta_drive_reparto_hechas(r.id));
+  end if;
   if r.estado not in ('propuesto', 'a_mano') then raise exception 'Ese PDF no trae varias facturas que se puedan separar.' using errcode = '22023'; end if;
   v_n := jsonb_array_length(r.partes);
   select * into f from public.conta_drive_fichero x where x.carpeta_id = r.carpeta_id and x.drive_id = r.drive_id and x.md5 = r.md5 for update;
-  if exists (select 1 from public.conta_drive_lote x where x.inbox_id = f.inbox_id or (x.carpeta_id = r.carpeta_id and x.fichero->>'driveId' = r.drive_id)) then
+  v_sha := coalesce(p_sha256, (select d.sha256 from public.document_inbox d where d.id = f.inbox_id));
+  -- Este papel, u otro igual de la misma cuenta.
+  if exists (select 1 from public.conta_drive_lote x join public.document_inbox d on d.id = x.inbox_id
+              where x.inbox_id = f.inbox_id or (x.carpeta_id = r.carpeta_id and x.fichero->>'driveId' = r.drive_id) or (x.account_id = r.account_id and d.sha256 = v_sha)) then
     return jsonb_build_object('estado', 'leyendo', 'texto', 'Se está leyendo entero: cuando acabe.');
   end if;
   select * into l from public._conta_drive_reparto_leida(r.id, p_sha256);
@@ -181,8 +196,8 @@ begin
   insert into public.conta_drive_fichero (carpeta_id, account_id, company_id, drive_id, md5, nombre, ruta, creado_en_drive, estado, texto)
   values (r.carpeta_id, r.account_id, r.company_id, r.drive_id, r.md5, r.nombre, r.ruta, r.creado_en_drive, 'varias', v_texto)
   on conflict (carpeta_id, drive_id, md5) do update set estado = 'varias', texto = excluded.texto, inbox_id = null, visto_at = now();
-  update public.conta_drive_reparto set estado = 'varias', motivo = null, cambiado_en = now() where id = r.id;
-  return jsonb_build_object('estado', 'varias', 'texto', v_texto, 'leida', l.pieza);
+  update public.conta_drive_reparto set estado = 'varias', motivo = null, cambiado_en = now(), avisado_en = null where id = r.id;
+  return jsonb_build_object('estado', 'varias', 'texto', v_texto, 'leida', l.pieza, 'hechas', public._conta_drive_reparto_hechas(r.id));
 end $$;
 revoke all on function public._conta_drive_reparto_activar(uuid, text) from public, anon, authenticated;
 grant execute on function public._conta_drive_reparto_activar(uuid, text) to service_role;
@@ -280,7 +295,7 @@ grant execute on function public._conta_drive_tomar(uuid, text) to service_role;
 select public._respaldar_funcion('public._conta_drive_avisar()', '20261230T1930_hiqnkj_var1_reparto_de_pdf');
 create or replace function public._conta_drive_avisar() returns jsonb
 language plpgsql volatile security definer set search_path = public as $$
-declare x record; v_g jsonb; v_id bigint; v_hoy timestamptz := date_trunc('day', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid'; v_frenados integer := 0; v_sin_leer integer := 0; v_sin_entrar integer := 0;
+declare x record; v_g jsonb; v_id bigint; v_hoy timestamptz := date_trunc('day', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid'; v_frenados integer := 0; v_sin_leer integer := 0; v_sin_entrar integer := 0; v_a_mano integer := 0;
 begin
   -- Con el techo diario de avisos lleno, encolar_alerta calla y lo apunta en aviso_callado: hoy no se vuelve a probar, mañana sí.
   for x in select c.account_id from public.conta_drive_conexion c where exists (select 1 from public.conta_drive_carpeta k where k.account_id = c.account_id and k.automatica and k.activa)
@@ -325,7 +340,21 @@ begin
       v_sin_entrar := v_sin_entrar + x.n;
     end if;
   end loop;
-  return jsonb_build_object('frenados', v_frenados, 'sin_leer', v_sin_leer, 'sin_entrar', v_sin_entrar);
+  -- Los que esperan a una persona, en cuanto se sabe: nadie los va a leer solo.
+  for x in select r.account_id, array_agg(r.id) ids, count(*) n, (array_agg(format('«%s» (%s)', coalesce(r.nombre, 'sin nombre'), coalesce(e.legal_name, 'sin empresa')) order by r.cambiado_en, r.id))[1:10] cuales
+             from public.conta_drive_reparto r left join public.company e on e.id = r.company_id
+            where r.estado = 'a_mano' and r.avisado_en is null
+              and not exists (select 1 from public.aviso_callado q where q.kind = 'conta_drive_sin_entrar' and q.account_id = r.account_id and q.created_at >= v_hoy)
+            group by r.account_id loop
+    v_id := public.encolar_alerta(p_kind => 'conta_drive_sin_entrar', p_subject => 'Drive: ' || case when x.n = 1 then '1 PDF con varias facturas espera a que alguien lo mire' else x.n || ' PDF con varias facturas esperan a que alguien los mire' end,
+      p_message => format('De %s de Drive se leyó una factura, trae más, y no se sabe cuál de ellas es la que ya está. Las demás no han entrado, para no apuntar ninguna dos veces: %s%s.',
+        case when x.n = 1 then '1 PDF' else x.n || ' PDF' end, array_to_string(x.cuales, ', '), case when x.n > 10 then ' y ' || (x.n - 10) || ' más' else '' end), p_account_id => x.account_id);
+    if v_id is not null then
+      update public.conta_drive_reparto set avisado_en = now() where id = any(x.ids);
+      v_a_mano := v_a_mano + x.n;
+    end if;
+  end loop;
+  return jsonb_build_object('frenados', v_frenados, 'sin_leer', v_sin_leer, 'sin_entrar', v_sin_entrar, 'a_mano', v_a_mano);
 end $$;
 revoke all on function public._conta_drive_avisar() from public, anon, authenticated;
 grant execute on function public._conta_drive_avisar() to service_role;

@@ -174,6 +174,7 @@ async function preguntarReparto(sb: Sb, accountId: string, x: { ruta: string; md
     if (j.que === "duda") return { que: "contesta", entendido: { que: "duda", motivo: typeof j.motivo === "string" ? j.motivo : "" }, uso: j.uso };
     const partes = j.que === "varias" ? partesGuardadas(j.partes, x.paginas) : null;
     if (partes) return { que: "contesta", entendido: { que: "varias", partes }, uso: j.uso };
+    if (j.que === "varias") return { que: "contesta", entendido: { que: "duda", motivo: "las páginas de cada factura no cuadran" }, uso: j.uso }; // ha contestado y se ha pagado: no es una caída
   }
   return { que: "fallo", ...falloDeLlamada(http === 200 ? null : http, j) };
 }
@@ -377,7 +378,7 @@ function puerto(sb: Sb, acceso: string, marca: string | null, repasada: boolean,
     abrir: abrirPdf,
     preguntar: (c, x) => preguntarReparto(sb, c.accountId, x),
     guardarReparto: (carpetaId, f, paginas, x, uso) => guardarReparto(sb, carpetaId, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado }, paginas, x, uso),
-    activarReparto: (id, sha) => rpc("_conta_drive_reparto_activar", { p_id: id, p_sha256: sha }),
+    activarReparto: async (id, sha) => ({ hechas: [], ...await rpc<{ estado: "varias" | "a_mano" | "leyendo"; texto: string; hechas?: number[] }>("_conta_drive_reparto_activar", { p_id: id, p_sha256: sha }) }),
     ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, marca, id, nombre) } : {}),
     marcas: (id: string, presentes: ReadonlySet<string>) => marcasContables(sb, id, presentes, repasada),
     ahora: () => Date.now(),

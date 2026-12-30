@@ -97,9 +97,10 @@ export function ponerMarca(nombre: string, marca: Marca): string | null {
  * VAR1 · Cómo está una de las facturas de un PDF, con la marca que le tocaría como papel suelto. Aquí importa la factura y no si hay otro papel suyo: una repetida de
  * otra que está en revisión no está contabilizada. Y lo que se apartó sin factura (una venta del cliente, por ejemplo) no está resuelto hasta que conste.
  */
-export function marcaDePieza(f: Pick<FicheroVisto, 'texto' | 'factura'>, comoPapel: Marca | null): Marca | null {
+export function marcaDePieza(f: Pick<FicheroVisto, 'estado' | 'texto' | 'factura'>, comoPapel: Marca | null): Marca | null {
   if (EN_LOS_LIBROS.test(f.texto ?? '')) return '[CONTABILIZADA]'
   if (f.factura) return marcaContable('factura', f.factura)
+  if (f.estado === 'repetido') return '[POR REVISAR]' // una copia de la que no salió ninguna factura
   return comoPapel === '[NO ES FACTURA]' ? '[POR REVISAR]' : comoPapel
 }
 

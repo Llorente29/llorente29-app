@@ -64,7 +64,7 @@ function base(o: { paginas?: number; contesta: Contestado[]; leer?: (inbox: stri
       if (x.que === 'duda') poner(k, { estado: 'error', inboxId: null, texto: 'Trae varias facturas y no se han podido separar.' })
       return repartos.get(k)!
     },
-    activarReparto: async (id) => { repartos.set(id, { ...repartos.get(id)!, estado: 'varias' }); poner(id, { estado: 'varias', inboxId: null, texto: 'Trae varias.' }); if (o.leida) { const z = pieza(F, o.leida); poner(`${z.id}:${z.md5}`, { estado: 'repetido', inboxId: 'otra-copia', texto: '' }) } return { estado: 'varias', texto: '', leida: o.leida ?? null } },
+    activarReparto: async (id) => { if (repartos.get(id)!.estado !== 'varias') { repartos.set(id, { ...repartos.get(id)!, estado: 'varias' }); poner(id, { estado: 'varias', inboxId: null, texto: 'Trae varias.' }); if (o.leida) { const z = pieza(F, o.leida); poner(`${z.id}:${z.md5}`, { estado: 'repetido', inboxId: 'otra-copia', texto: '' }) } } return { estado: 'varias', texto: '', hechas: repartos.get(id)!.partes.map((_, n) => n + 1).filter((n) => { const z = pieza(F, n); return filas.has(`${z.id}:${z.md5}`) }) } },
     ahora: () => reloj?.() ?? 0,
   }
   const lotes = (vuelta: (inbox: string) => Vuelta): PuertoLotes => ({
@@ -114,6 +114,13 @@ describe('VAR1 · entender lo que contesta el modelo', () => {
     expect(partesGuardadas(partes(3), 3)).toHaveLength(3)
     expect(partesGuardadas(partes(3), 4)).toBeNull()
     expect(partesGuardadas(null, 3)).toBeNull()
+  })
+  it('lo que sale vale al volver, también si al unir dos aparece la tercera', () => {
+    const x = entenderPartes({ facturas: [
+      { numero: 'A1', emisor: 'ACME SL', nif: null, paginas: [1] }, { numero: 'A1', emisor: 'ACME', nif: 'B-1', paginas: [2] },
+      { numero: 'A1', emisor: 'ACME SL', nif: 'B-1', paginas: [3] }, { numero: 'F2', emisor: 'ACME SL', nif: null, paginas: [4] }] }, 4)
+    expect(x).toMatchObject({ que: 'varias', partes: [{ numero: 'A1', paginas: [1, 2, 3] }, { numero: 'F2', paginas: [4] }] })
+    if (x.que === 'varias') expect(partesGuardadas(x.partes, 4)).toEqual(x.partes)
   })
 })
 
@@ -234,6 +241,21 @@ describe('VAR1 · los cinco huecos del primer intento (#1997)', () => {
     expect(b.leidos).toEqual(['in-pdf1#1', 'in-pdf1#3'])
     expect(b.fila(2)).toMatchObject({ estado: 'repetido', inboxId: 'otra-copia' })
   })
+  it('3 · si alguien lo activa a mano mientras la pasada va por otros ficheros, lo que ya tiene su papel no se lee otra vez', async () => {
+    for (const sabido of [true, false]) {
+      const b = base({ contesta: [varias(3)] })
+      if (sabido) b.repartos.set('pdf1:m1', { id: 'pdf1:m1', estado: 'propuesto', partes: partes(3) })
+      const bajar = b.p.bajar
+      b.p.bajar = async (id) => {
+        b.repartos.set('pdf1:m1', { id: 'pdf1:m1', estado: 'varias', partes: partes(3) })
+        b.filas.set('pdf1#2:m1#2', { estado: 'factura', intentos: 1, inboxId: 'la-de-antes', texto: '' })
+        return bajar(id)
+      }
+      await pasarCarpeta(CARPETA, b.p, HOLGADO)
+      expect(b.leidos).toEqual(['in-pdf1#1', 'in-pdf1#3'])
+      expect(b.fila(2)?.inboxId).toBe('la-de-antes')
+    }
+  })
   it('2 · con demasiadas páginas no se pregunta ni se lee entero: se dice', async () => {
     const b = base({ contesta: [varias(3)], paginas: 101 })
     await pasarCarpeta(CARPETA, b.p, HOLGADO)
@@ -279,10 +301,13 @@ describe('VAR1 · los cinco huecos del primer intento (#1997)', () => {
   })
   it('5 · de una repetida cuenta cómo está la factura, no que haya otro papel; y lo apartado sin factura no está resuelto', () => {
     const factura = (estado: string, enLibros: boolean) => ({ estado, enLibros, motivo: null })
-    expect(marcaDePieza({ texto: null, factura: factura('en_revision', false) }, '[REPETIDA]')).toBe('[POR REVISAR]')
-    expect(marcaDePieza({ texto: null, factura: factura('aprobada', true) }, '[REPETIDA]')).toBe('[CONTABILIZADA]')
-    expect(marcaDePieza({ texto: 'La ha emitido el propio cliente: no es una factura recibida.', factura: null }, '[NO ES FACTURA]')).toBe('[POR REVISAR]')
-    expect(marcaDePieza({ texto: 'Su venta ya está en los libros: la n.º 7 de ERP10.', factura: null }, '[CONTABILIZADA]')).toBe('[CONTABILIZADA]')
-    expect(marcaDePieza({ texto: null, factura: null }, null)).toBeNull()
+    expect(marcaDePieza({ estado: 'factura', texto: null, factura: factura('en_revision', false) }, '[REPETIDA]')).toBe('[POR REVISAR]')
+    expect(marcaDePieza({ estado: 'factura', texto: null, factura: factura('aprobada', true) }, '[REPETIDA]')).toBe('[CONTABILIZADA]')
+    expect(marcaDePieza({ estado: 'factura', texto: 'La ha emitido el propio cliente: no es una factura recibida.', factura: null }, '[NO ES FACTURA]')).toBe('[POR REVISAR]')
+    expect(marcaDePieza({ estado: 'factura', texto: 'Su venta ya está en los libros: la n.º 7 de ERP10.', factura: null }, '[CONTABILIZADA]')).toBe('[CONTABILIZADA]')
+    expect(marcaDePieza({ estado: 'factura', texto: null, factura: null }, null)).toBeNull()
+    // La copia de una que falló o que no era una factura: detrás no hay nada.
+    expect(marcaDePieza({ estado: 'repetido', texto: null, factura: null }, '[REPETIDA]')).toBe('[POR REVISAR]')
+    expect(marcaDePieza({ estado: 'repetida', texto: null, factura: null }, '[REPETIDA]')).toBe('[REPETIDA]')
   })
 })

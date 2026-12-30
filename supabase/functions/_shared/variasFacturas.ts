@@ -40,6 +40,11 @@ function laMisma(a: Parte, b: Parte): boolean {
   return a.total == null || b.total == null || Math.abs(a.total - b.total) <= 0.02
 }
 
+function unir(a: Parte, b: Parte): void {
+  a.paginas = [...new Set([...a.paginas, ...b.paginas])].sort((x, y) => x - y)
+  a.total ??= b.total; a.fecha ??= b.fecha; a.nif ??= b.nif; a.emisor ??= b.emisor
+}
+
 export function entenderPartes(x: unknown, paginas: number): Entendido {
   const duda = (motivo: string): Entendido => ({ que: 'duda', motivo })
   const lista = (x as { facturas?: unknown } | null)?.facturas
@@ -58,10 +63,15 @@ export function entenderPartes(x: unknown, paginas: number): Entendido {
       paginas: [...new Set(p as number[])].sort((a, b) => a - b),
     }
     const otra = partes.find((y) => laMisma(y, nueva))
-    if (otra) {
-      otra.paginas = [...new Set([...otra.paginas, ...nueva.paginas])].sort((a, b) => a - b)
-      otra.total ??= nueva.total; otra.fecha ??= nueva.fecha; otra.nif ??= nueva.nif; otra.emisor ??= nueva.emisor
-    } else partes.push(nueva)
+    if (otra) unir(otra, nueva)
+    else partes.push(nueva)
+  }
+  // Al unir dos puede saberse algo que haga la misma a una tercera (su NIF): se mira otra vez hasta que no quede ninguna, o lo guardado no valdría al volver.
+  for (let i = 0; i < partes.length; i++) {
+    const k = partes.findIndex((y, n) => n > i && laMisma(partes[i], y))
+    if (k < 0) continue
+    unir(partes[i], partes.splice(k, 1)[0])
+    i = -1
   }
   if (partes.length < 2) return { que: 'una' }
   if (partes.length > MAX_PARTES) return duda(`trae ${partes.length} facturas, más de las que se separan solas`)
