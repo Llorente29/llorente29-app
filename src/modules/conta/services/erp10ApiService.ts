@@ -234,6 +234,26 @@ export async function traerPaginaErp10(companyId: string, p: PedirPagina): Promi
   throw e
 }
 
+/** Lo que dice conta-erp10-leer «numero». `texto`: el número que saldría; `yaEstan`: los que ERP10 ya tiene de la serie, de ese en adelante. */
+export interface NumeroEnErp10 { seguro: boolean; yaEstan: number[]; texto: string | null }
+
+/**
+ * EMI2 (30/12) · ¿Tiene ya la contabilidad de ERP10 el número que daría Sumied en esa serie? `seguro: false`: no se ha podido asegurar (o la
+ * función publicada es la de antes): hay que releer ERP10 entero. Si ERP10 falla o no contesta, lanza.
+ */
+export async function mirarNumeroErp10(companyId: string, ejercicio: number, serie: string): Promise<NumeroEnErp10> {
+  if (!supabase) throw new Error('Sin conexión con la base.')
+  const { data, error } = await supabase.functions.invoke('conta-erp10-leer', { body: { company_id: companyId, accion: 'numero', ejercicio, serie } })
+  if (!error) {
+    const d = (data ?? {}) as Fila
+    return { seguro: d.seguro === true, yaEstan: Array.isArray(d.yaEstan) ? d.yaEstan.map(Number) : [], texto: str(d.texto) }
+  }
+  const ctx = (error as { context?: Response }).context
+  if (ctx?.status === 400) return { seguro: false, yaEstan: [], texto: null }
+  const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
+  throw new Error(str(cuerpo?.error) ?? `No se ha podido leer ERP10: ${error.message}`)
+}
+
 /** Los saldos de ERP10 de una sociedad entre dos días, sumados por cuenta (céntimos). */
 export async function leerSaldosErp10(companyId: string, desde: string, hasta: string, pedidos: { serie: string; documento: number }[] = []): Promise<{ filas: FilaSumas[]; lineas: number; leidoEn: string; documentos: DocumentoErp10[] }> {
   const d = await invocar({ company_id: companyId, accion: 'saldos', desde, hasta, documentos: pedidos })

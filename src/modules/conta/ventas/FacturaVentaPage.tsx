@@ -60,7 +60,7 @@ import { facturaQboPdf } from '../../../../supabase/functions/_shared/facturaQbo
 import { datosQboDeVenta, direccionQbo } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
 import { leerFichaRecibo } from '@/modules/conta/gestoria/g05/datos'
 import { modeloFicha } from '@/modules/conta/gestoria/g05/modeloFicha'
-import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
+import { leerErp10ParaUna } from '@/modules/conta/services/antesDeEmitirService'
 import { avisoSinContabilizar, fraseNoLeido, lineaErp10Leido } from '@/modules/conta/erp10/antesDeEmitir'
 import { FichaFactura } from '@/modules/conta/gestoria/g05/FichaFactura'
 import { BloqueCobro, DialogoClienteNuevo, DialogoCobro, DialogoCorregir, DialogoEmitir, LineasEditables, LineasLeer, PorqueSinIva, Totales } from './FacturaVentaBloques'
@@ -170,6 +170,8 @@ export default function FacturaVentaPage() {
   const [dialogo, setDialogo] = useState<null | 'cliente' | 'emitir' | 'cobro' | 'corregir' | 'borrar'>(null)
   const [resultado, setResultado] = useState<ResultadoEmitir | null>(() => (location.state as { resultado?: ResultadoEmitir } | null)?.resultado ?? null)
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
+  /** EMI2 · Por dónde va mientras se emite; con algo escrito, «Emitir» no se vuelve a pulsar. */
+  const [avance, setAvance] = useState<string | null>(null)
   const [conRetencion, setConRetencion] = useState(false)
   const [borrada, setBorrada] = useState(false)
 
@@ -243,12 +245,12 @@ export default function FacturaVentaPage() {
       id = g.id
     }
     const pasos: ResultadoEmitir['pasos'] = []
-    // F27 (Julio, 10/12) · Una rectificativa de QBO va en la serie 2 de ERP10: antes de numerarla, Sumied trae lo hecho fuera y
-    // lee la última de la serie 2 (la base no numera sin una lectura de hace menos de 30 minutos). Si ERP10 no contesta, no se emite.
+    // F27 (Julio, 10/12) · Una rectificativa de QBO va en la serie 2 de ERP10: antes de numerarla, Sumied comprueba en ERP10 que nadie
+    // ha usado su número (EMI2, 30/12: dos preguntas; solo si ERP10 va por delante trae lo hecho fuera) y lee la última de la serie 2 (la base no numera sin una lectura de hace menos de 30 minutos). Si ERP10 no contesta, no se emite.
     if (f?.rectificativa && f.serie === '2') {
       try {
-        const x = await leerErp10AntesDeEmitir({ accountId, companyId, series: ['2'], ejercicio: Number(f.fecha.slice(0, 4)), quien: userName ?? null })
-        pasos.push({ ok: true, texto: lineaErp10Leido(x) + '.' })
+        const x = await leerErp10ParaUna({ accountId, companyId, serie: '2', ejercicio: Number(f.fecha.slice(0, 4)), quien: userName ?? null }, setAvance)
+        pasos.push({ ok: true, texto: x.asientos || x.noSe.length ? lineaErp10Leido(x) + '.' : 'Su número, comprobado en ERP10.' })
         if (x.sinContabilizar) pasos.push({ ok: false, texto: `${avisoSinContabilizar(x.sinContabilizar)}.` })
       } catch (e) {
         acabar({ numero: '', total: 0, pasos: [{ ok: false, texto: fraseNoLeido(e instanceof Error ? e.message : String(e), 'rectificativa') }] }, id!)
@@ -256,9 +258,11 @@ export default function FacturaVentaPage() {
       }
     }
     try {
+      setAvance('Dándole su número y su asiento…')
       const r = await emitirFactura(id!, userName)
       const numero = r.numero
       pasos.push({ ok: true, texto: `Número ${r.numero} y su asiento${r.numero_asiento ? ` (el ${r.numero_asiento})` : ''}, validado.` })
+      setAvance(`Emitida la ${r.numero}. Haciendo su PDF…`)
       const guardada = await leerFactura(accountId, id!)
       if (guardada) {
         try {
@@ -287,6 +291,7 @@ export default function FacturaVentaPage() {
   }
   /** El resultado, en esta ficha; si era nueva, en la suya (se lo lleva la navegación). */
   const acabar = (r: ResultadoEmitir, id?: string) => {
+    setAvance(null)
     if (nueva && id) { navegar(rutaFacturaVenta(id), { replace: true, state: { resultado: r } }); return }
     setResultado(r); setVuelta((x) => x + 1)
   }
@@ -409,7 +414,7 @@ export default function FacturaVentaPage() {
   const nombreCliente = (editable ? cliente?.nombre : f?.cliente.nombre) ?? null
 
   const botonEmitir = editable
-    ? <Boton variante="principal" disabled={falta.length > 0 || guardando} onClick={() => setDialogo('emitir')} title={falta.length ? `Falta ${falta.join(', ')}` : undefined}>{nueva ? 'Guardar y emitir' : 'Emitir'}</Boton>
+    ? <Boton variante="principal" disabled={falta.length > 0 || guardando || !!avance} onClick={() => setDialogo('emitir')} title={falta.length ? `Falta ${falta.join(', ')}` : undefined}>{avance ? 'Emitiendo…' : nueva ? 'Guardar y emitir' : 'Emitir'}</Boton>
     : null
   const botonCobro = !editable && f && f.estado === 'emitida' && queda > 0
     ? <Boton variante="principal" onClick={() => setDialogo('cobro')}>Registrar cobro</Boton>
@@ -455,6 +460,7 @@ export default function FacturaVentaPage() {
     <>
       {editable && <div className="cxf-barra"><BarraCambios cambios={ed.cambios} onDescartar={() => { ed.descartar(); setMensaje(null) }} onGuardar={() => void guardar()} guardando={guardando} mensaje={mensaje} /></div>}
       <div role="status" aria-live="polite">
+        {avance && <p className="s-aviso-lista" data-prueba="avance-emitir">{avance}</p>}
         {resultado && (
           <div className="s-aviso-lista" data-tono={resultado.pasos.every((p) => p.ok) ? 'ok' : resultado.numero ? 'duda' : 'falta'} data-prueba="resultado-emitir">
             {resultado.numero && <p><strong>Emitida la {resultado.numero} · {eurosExactos(resultado.total)}.</strong></p>}
