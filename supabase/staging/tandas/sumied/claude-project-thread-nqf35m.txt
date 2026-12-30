@@ -2,3 +2,5 @@
 supabase/staging/sql/20261230_nqf35m_cuatro_del_despacho_prueba.sql
 # La pasada de las compras seguras, sin sesión (1920), con su prueba, en ROLLBACK.
 supabase/staging/sql/20261230_nqf35m_apuntar_sin_sesion_prueba.sql
+# Un recibo no es la factura (2230), con su prueba, en ROLLBACK.
+supabase/staging/sql/20261230_nqf35m_un_recibo_no_es_la_factura_prueba.sql
