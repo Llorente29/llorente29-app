@@ -18,7 +18,7 @@ import { ficheroReal } from '../_shared/ficheroReal.ts'
 import { ponerMarca, type Marca } from './marca.ts'
 
 export type EstadoFichero = 'factura' | 'repetida' | 'repetido' | 'fuera' | 'no_es_factura' | 'error' | 'antiguo' | 'no_se_lee'
-export type Carpeta = { id: string; accountId: string; folderId: string; desde: string; /** MIG1 · Qué ficheros no se leen, por su nombre o su ruta. */ saltar?: (f: FicheroDrive) => string | null }
+export type Carpeta = { id: string; accountId: string; folderId: string; desde: string; /** MIG1 · Qué ficheros no se leen, por su nombre o su ruta. */ saltar?: (f: FicheroDrive) => string | null; /** VAR1 · Solo repasar estos ficheros (ids de Drive) por si traen varias facturas: lo que no, queda como estaba. */ repaso?: ReadonlySet<string> }
 /** «enviado» (LOT1): se está leyendo en un lote. Solo cuenta como visto; en conta_drive_fichero entra cuando se sabe cómo acaba. */
 export type Visto = { clave: string; estado: EstadoFichero | 'enviado'; intentos: number; /** DRV3 · Un fallo que ya no se reintenta. Si no se dice, a los MAX_INTENTOS. */ agotado?: boolean }
 
@@ -38,8 +38,13 @@ export interface PuertoDrive {
   renombrar?(driveId: string, nombre: string): Promise<void>
   /** MIG1b · Cómo está en la contabilidad cada fichero de los que siguen en la carpeta (por su clave). Si está, la marca dice eso y no solo que se ha leído. */
   marcas?(carpetaId: string, presentes: ReadonlySet<string>): Promise<ReadonlyMap<string, Marca>>
+  /** VAR1 · Si ese PDF trae varias facturas, una pieza por factura; null si es una sola (o no se sabe: entonces se lee entero, como siempre). */
+  partir?(c: Carpeta, bytes: Uint8Array, nombre: string): Promise<Pieza[] | null>
   ahora(): number
 }
+
+/** VAR1 · Una factura de un PDF que trae varias: su PDF y de qué páginas sale. */
+export type Pieza = { bytes: Uint8Array; numero: string | null; paginas: number[] }
 
 export type Resumen = { enDrive: number; nuevos: number; facturas: number; repetidas: number; fuera: number; otros: number; fallos: number; quedan: number; /** LOT1 · Mandadas a leer en un lote. */ enviadas?: number; texto: string }
 
@@ -110,10 +115,59 @@ const ESTADO: Record<string, EstadoFichero> = {
 /** Cómo queda el fichero según lo que dice la lectura. */
 export const estadoDeLaLectura = (e: string): EstadoFichero => ESTADO[e] ?? 'factura'
 
+/** El texto de una pieza en lo que se ve del fichero: «página 3» o «páginas 4 a 6». */
+export const paginasEnTexto = (p: readonly number[]) => (p.length === 1 ? `página ${p[0]}` : `páginas ${p.join(', ')}`)
+
+/**
+ * VAR1 (Julio, 30/12) · Un PDF con varias facturas: cada una entra como un papel propio, con su lectura, sus controles y su comprobación de que no esté ya en
+ * Sumied o en Cegid (las mismas de siempre: no hay otro camino). El fichero queda apuntado con la lista de lo que trae.
+ * Las piezas se apuntan con el id del fichero y «#n»: nunca se confunden con un fichero de la carpeta.
+ */
+export async function leerPiezas(c: Carpeta, f: FicheroDrive & { tipoLeido: string }, piezas: readonly Pieza[], p: PuertoDrive): Promise<{ estado: EstadoFichero; texto: string; inboxId: string | null; caidas: boolean }> {
+  const dichas: string[] = []
+  let primera: string | null = null, algunaFactura = false, alguna = false, caidas = false, enviadas = 0
+  for (let k = 0; k < piezas.length; k++) {
+    const z = piezas[k]
+    const id = `${f.id}#${k + 1}`
+    const nombre = `${f.nombre.replace(/\.pdf$/iu, '')} (factura ${k + 1} de ${piezas.length}).pdf`
+    const apuntar = (inboxId: string | null, estado: EstadoFichero, texto: string) =>
+      p.apuntar(c.id, { driveId: id, md5: null, nombre, ruta: f.ruta, creado: f.creado, inboxId, estado, texto })
+    try {
+      const sha = await p.sha256(z.bytes)
+      const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${k + 1}-${nombreSeguro(f.nombre, f.tipoLeido)}`
+      await p.subir(ruta, z.bytes, 'application/pdf')
+      const l = await p.llegada(c.id, { ruta, nombre, tipo: 'application/pdf', bytes: z.bytes.length, sha256: sha, driveId: id, rutaDrive: f.ruta, creado: f.creado })
+      primera ??= l.id
+      if (l.yaEstaba && (!['recibido', 'leyendo', 'error'].includes(l.estado ?? '') || await p.enLote?.(l.id))) {
+        await apuntar(l.id, 'repetido', 'Ya estaba: el mismo fichero llegó antes.')
+        dichas.push(`${paginasEnTexto(z.paginas)}: ya estaba`)
+        alguna = true
+        continue
+      }
+      const x = await p.leer(c.id, l.id, { driveId: id, md5: null, nombre, ruta: f.ruta, creado: f.creado })
+      if (x.caida) caidas = true
+      if (x.estado === 'enviado') { enviadas++; alguna = true; dichas.push(`${paginasEnTexto(z.paginas)}: mandada a leer`); continue }
+      const estado = estadoDeLaLectura(x.estado)
+      await apuntar(l.id, estado, x.texto)
+      alguna = true
+      if (estado === 'factura') algunaFactura = true
+      dichas.push(`${paginasEnTexto(z.paginas)}: ${x.texto}`.slice(0, 160))
+    } catch (e) {
+      alguna = true
+      await apuntar(null, 'error', (e as Error).message.slice(0, 300))
+      dichas.push(`${paginasEnTexto(z.paginas)}: ${(e as Error).message.slice(0, 80)}`)
+    }
+  }
+  const cabeza = `Trae ${piezas.length} facturas, cada una entra como un papel: ${dichas.join(' · ')}`.slice(0, 950)
+  return { estado: algunaFactura || enviadas || alguna ? 'factura' : 'error', texto: cabeza, inboxId: primera, caidas }
+}
+
 export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: number; hastaMs: number }): Promise<Resumen> {
-  const lista = await p.listar(c.folderId)
-  const vistos = await p.vistos(c.id)
-  const { leer, apartar } = repartir(lista, vistos, c.desde, c.saltar)
+  const todos = await p.listar(c.folderId)
+  const lista = c.repaso ? todos.filter((f) => c.repaso!.has(f.id)) : todos
+  const vistos = c.repaso ? [] : await p.vistos(c.id)
+  const { leer, apartar: apartarTodos } = repartir(lista, vistos, c.desde, c.saltar)
+  const apartar = c.repaso ? [] : apartarTodos
   const r: Resumen = { enDrive: lista.length, nuevos: 0, facturas: 0, repetidas: 0, fuera: 0, otros: apartar.length, fallos: 0, quedan: 0, texto: '' }
   for (const a of apartar) {
     await p.apuntar(c.id, { driveId: a.f.id, md5: a.f.md5, nombre: a.f.nombre, ruta: a.f.ruta, creado: a.f.creado, inboxId: null, estado: a.estado, texto: a.texto })
@@ -143,6 +197,19 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
         continue
       }
       if (real) f.tipoLeido = real.tipo
+      // VAR1 · Un PDF de varias páginas puede traer varias facturas: cada una, como un papel propio.
+      if (p.partir && f.tipoLeido === 'application/pdf') {
+        const piezas = await p.partir(c, real?.bytes ?? bytes, f.nombre)
+        if (!piezas && c.repaso) continue // una sola factura: ya estaba leída, no se toca
+        if (piezas && piezas.length > 1) {
+          const v = await leerPiezas(c, f as FicheroDrive & { tipoLeido: string }, piezas, p)
+          if (v.caidas) caidas++; else caidas = 0
+          await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: v.inboxId, estado: v.estado, texto: v.texto })
+          ahora.set(clave(f), v.estado)
+          r.facturas += piezas.length
+          continue
+        }
+      }
       const sha = await p.sha256(bytes)
       const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${nombreSeguro(f.nombre, f.tipoLeido)}`
       await p.subir(ruta, real?.bytes ?? bytes, f.tipoLeido) // el sha es el de lo que llegó: con él se sabe si ya vino por el correo
@@ -170,6 +237,7 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'error', texto: (e as Error).message.slice(0, 300) })
     }
   }
+  if (c.repaso) { r.texto = textoResumen(r); return r } // las marcas las pone la pasada de siempre
   await marcar(c.id, lista, new Map([...vistos.flatMap((v) => (v.estado === 'enviado' ? [] : [[v.clave, v.estado] as const])), ...ahora]), p, o.hastaMs)
   r.texto = textoResumen(r)
   return r

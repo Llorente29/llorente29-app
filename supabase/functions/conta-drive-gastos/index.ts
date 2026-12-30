@@ -47,10 +47,11 @@ import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/
 import { ficherosDesde, rastrear, sinCliente, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
 import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
+import { comprobarPartes } from "../_shared/variasFacturas.ts";
 import { piezasDe, ponerPapeles, type PuertoPapel } from "./papel.ts";
 import { esDePaso, recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
-import { marcasDeLaCarpeta, type FacturaDelFichero, type Marca } from "./marca.ts";
-import { pasarCarpeta, permisoParaMarcar, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
+import { esDeVarias, marcaDeVarias, marcasDeLaCarpeta, type FacturaDelFichero, type Marca } from "./marca.ts";
+import { pasarCarpeta, permisoParaMarcar, type Pieza, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -117,6 +118,43 @@ async function apuntarFallo(sb: Sb, inboxId: string, http: number | null, cuerpo
   return { texto: motivo[f.clase], caida: f.clase === "caida" };
 }
 
+/**
+ * VAR1 · ¿Trae ese PDF varias facturas? Se le pregunta a ocr-albaran (modo «partir»: una lectura barata) y, si dice que sí y lo comprueba, se parte aquí.
+ * Cualquier duda o fallo: null, y el fichero se lee entero como siempre. Un PDF de una sola página no se pregunta.
+ */
+async function partirPdf(sb: Sb, c: { id: string; accountId: string }, bytes: Uint8Array, nombre: string): Promise<Pieza[] | null> {
+  let doc: PDFDocument;
+  try { doc = await PDFDocument.load(bytes, { ignoreEncryption: true }); } catch { return null; }
+  const n = doc.getPageCount();
+  if (n < 2 || n > 120) return null;
+  const ruta = `${c.accountId}/drive/${c.id}/_partir/${crypto.randomUUID()}.pdf`;
+  const { error: e1 } = await sb.storage.from(BUCKET).upload(ruta, bytes, { contentType: "application/pdf", upsert: true });
+  if (e1) return null;
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/ocr-albaran`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICIO}`, "x-internal-key": SERVICIO },
+      body: JSON.stringify({ account_id: c.accountId, file_paths: [ruta], modo: "partir" }),
+    });
+    if (!r.ok) { console.error(`conta-drive-gastos · partir «${nombre}»: HTTP ${r.status}`); return null; }
+    const j = await r.json().catch(() => null) as { facturas?: unknown; paginas?: number } | null;
+    const partes = comprobarPartes({ facturas: j?.facturas }, n);
+    if (!partes) return null;
+    const out: Pieza[] = [];
+    for (const x of partes) {
+      const nuevo = await PDFDocument.create();
+      for (const h of await nuevo.copyPages(doc, x.paginas.map((k) => k - 1))) nuevo.addPage(h);
+      out.push({ bytes: await nuevo.save(), numero: x.numero, paginas: x.paginas });
+    }
+    return out;
+  } catch (e) {
+    console.error(`conta-drive-gastos · partir «${nombre}»: ${(e as Error).message}`);
+    return null;
+  } finally {
+    await sb.storage.from(BUCKET).remove([ruta]);
+  }
+}
+
 /** LOT1 · La base y la lectura de ./lotes.ts. */
 function puertoLotes(sb: Sb): PuertoLotes {
   const bien = ({ error }: { error: { message: string } | null }, que: string) => { if (error) throw new Error(`${que}: ${error.message}`); };
@@ -169,10 +207,26 @@ async function marcasContables(sb: Sb, carpetaId: string, presentes: ReadonlySet
   const validados = new Set((await porIds<{ id: string }>("journal_entry", "id", "id", unicos(filas.map((f) => f.journal_entry_id)), (q) => q.eq("status", "validado"))).map((e) => e.id));
   const apuntadas = new Set((await porIds<{ documento_id: string }>("conta_estimacion_grupo", "documento_id", "documento_id", filas.map((f) => f.id), (q) => q.eq("documento", "recibida"))).map((g) => g.documento_id));
   const facturas = new Map(filas.map((f): [string, FacturaDelFichero] => [f.id, { estado: f.status, motivo: f.discard_reason, enLibros: apuntadas.has(f.id) || (!!f.journal_entry_id && validados.has(f.journal_entry_id)) }]));
-  return marcasDeLaCarpeta(ficheros.map((f) => {
+  // VAR1 · Un PDF con varias facturas se marca por la peor de sus piezas (cada una se apunta como «idDelFichero#n»).
+  const piezas = new Map<string, string[]>();
+  for (const f of ficheros) {
+    const i = f.drive_id.indexOf("#");
+    if (i > 0) piezas.set(f.drive_id.slice(0, i), [...(piezas.get(f.drive_id.slice(0, i)) ?? []), `${f.drive_id}:${f.md5 ?? ""}`]);
+  }
+  const conPiezas = new Set(presentes);
+  for (const f of ficheros) if (esDeVarias(f.texto) && presentes.has(`${f.drive_id}:${f.md5 ?? ""}`)) for (const k of piezas.get(f.drive_id) ?? []) conPiezas.add(k);
+  const marcas = marcasDeLaCarpeta(ficheros.map((f) => {
     const facturaId = llegadas.get(f.inbox_id ?? "") ?? null;
     return { clave: `${f.drive_id}:${f.md5 ?? ""}`, md5: f.md5 ?? "", estado: f.estado, texto: f.texto, creado: f.creado_en_drive, facturaId, factura: facturas.get(facturaId ?? "") ?? null };
-  }), presentes, repasada);
+  }), conPiezas, repasada);
+  const dePieza = new Set([...piezas.values()].flat());
+  for (const f of ficheros) {
+    const k = `${f.drive_id}:${f.md5 ?? ""}`;
+    if (!esDeVarias(f.texto) || !presentes.has(k)) continue;
+    marcas.set(k, marcaDeVarias((piezas.get(f.drive_id) ?? []).map((x) => marcas.get(x) ?? null)));
+  }
+  for (const k of dePieza) if (!presentes.has(k)) marcas.delete(k);
+  return marcas;
 }
 
 function puerto(sb: Sb, acceso: string, marca: string | null, repasada: boolean, porLotes: boolean): PuertoDrive {
@@ -239,6 +293,7 @@ function puerto(sb: Sb, acceso: string, marca: string | null, repasada: boolean,
         p: { drive_id: x.driveId, md5: x.md5, nombre: x.nombre, ruta: x.ruta, creado: x.creado, inbox_id: x.inboxId, estado: x.estado, texto: x.texto },
       });
     },
+    partir: async (c, bytes, nombre) => await partirPdf(sb, c, bytes, nombre),
     ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, marca, id, nombre) } : {}),
     marcas: (id: string, presentes: ReadonlySet<string>) => marcasContables(sb, id, presentes, repasada),
     ahora: () => Date.now(),
@@ -372,13 +427,13 @@ async function hacerRastreo(sb: Sb, permiso: (cuenta: string) => Promise<string>
   }
 }
 
-async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: number, permiso: (cuenta: string) => Promise<string>) {
-  const pasada = (await sb.rpc("_conta_drive_tomar", { p_carpeta: c.id, p_por: por })).data as string | null;
+async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona" | "repaso", hastaMs: number, permiso: (cuenta: string) => Promise<string>, repaso?: ReadonlySet<string>) {
+  const pasada = (await sb.rpc("_conta_drive_tomar", { p_carpeta: c.id, p_por: por === "repaso" ? "persona" : por })).data as string | null;
   if (!pasada) return { carpeta: c.id, ok: true, texto: "Ya se está pasando esta carpeta: espera un momento." };
   try {
     if (!c.automatica && !CLAVE) throw new FalloDrive("sin_clave", SIN_CLAVE);
     const acceso = c.automatica ? await permiso(c.account_id) : await accesoDrive(fetch, CLAVE!);
-    const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}) };
+    const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}), ...(repaso ? { repaso } : {}) };
     const porLotes = POR_LOTES && c.automatica && por === "reloj"; // quien pulsa «pasar ahora» está esperando
     const marca = await permisoParaMarcar(c.automatica, acceso, () => permiso(c.account_id), () => esDelDespacho(fetch, acceso, c.folder_id));
     const r = await pasarCarpeta(carpeta, puerto(sb, acceso, marca, !c.automatica, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
@@ -437,6 +492,18 @@ Deno.serve(async (req) => {
     const { data: avisos, error: eAviso } = await srv.rpc("_conta_drive_avisar");
     if (eAviso) console.error(`conta-drive-gastos · avisar: ${eAviso.code}`);
     return json({ ok: true, carpetas: hechas.length, hechas, buscadas, recogidas, frenadas, avisos });
+  }
+
+  // VAR1 · Solo el servidor: repasar ficheros YA leídos de una carpeta, por si traen varias facturas (los nuevos ya se miran solos).
+  if (body.accion === "repartir") {
+    if (!CRON || req.headers.get("x-cron-secret") !== CRON) return json({ ok: false, texto: "No." }, 401);
+    const ids = Array.isArray(body.ids) ? (body.ids as unknown[]).filter((x): x is string => typeof x === "string" && x.length > 0) : [];
+    const carpeta = typeof body.carpeta === "string" ? body.carpeta : "";
+    if (!carpeta || !ids.length || ids.length > 8) return json({ ok: false, texto: "Pide una carpeta y de 1 a 8 ficheros." }, 400);
+    const { data: c } = await srv.from("conta_drive_carpeta").select("id, account_id, folder_id, desde, activa, automatica").eq("id", carpeta).single();
+    if (!c?.activa) return json({ ok: false, texto: "La carpeta está apagada." });
+    if (c.automatica && !await freno(srv).puede(c.account_id)) return json({ ok: false, texto: "Tope de gasto de lectura alcanzado." });
+    return json(await pasar(srv, c as FilaCarpeta, "repaso", empezo + TOPE_MS, permisos(srv), new Set(ids)));
   }
 
   // PAP1 · Solo el servidor: el papel de facturas que ya están.

@@ -76,6 +76,7 @@ import { borrarLotes, EsperaLote, estadoValido, mandarLote, preguntas, recogerLo
 import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos, type Referencia } from '../_shared/lecturaComparar.ts';
 import { enBase64, ficheroReal } from '../_shared/ficheroReal.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
+import { comprobarPartes, PROMPT_PARTIR } from '../_shared/variasFacturas.ts';
 
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -94,7 +95,7 @@ interface OcrRequest {
   // S01d (30/10): «cuadro» lee un cuadro de amortización o la resolución de
   // un aplazamiento y devuelve sus filas comprobadas (_shared/lecturaCuadro.ts),
   // sin guardar sesión: lo guarda Bancos cuando la persona confirma.
-  modo?: 'factura' | 'cuadro';
+  modo?: 'factura' | 'cuadro' | 'partir';
   // E10: «Leer las que faltan» de una factura larga: la sesión cuyas líneas faltan.
   releer_lineas?: string;
   // LOT1: leer por lotes, a mitad de precio (solo llamada interna y modo factura). El estado de la vuelta anterior; contesta 202
@@ -606,6 +607,20 @@ Deno.serve(async (req) => {
   if ('error' in b) return jsonResponse(400, { error: b.error });
   const contentBlocks = b.blocks;
   const inputFiles = b.files;
+
+  // Un PDF con varias facturas: qué páginas es cada una. Solo llamada interna; no guarda nada (parte quien llama).
+  if (modo === 'partir') {
+    if (!isInternalCall) return jsonResponse(403, { error: 'Solo llamada interna' });
+    if (file_paths.length !== 1) return jsonResponse(400, { error: 'Un solo PDF' });
+    const pdf = b.ficheros[0];
+    if (!pdf || pdf.mime !== 'application/pdf') return jsonResponse(200, { facturas: null, paginas: null });
+    let paginas = 0;
+    try { paginas = (await PDFDocument.load(pdf.bytes, { ignoreEncryption: true })).getPageCount(); } catch { return jsonResponse(200, { facturas: null, paginas: null }); }
+    if (paginas < 2) return jsonResponse(200, { facturas: null, paginas });
+    const r = await leerConIa(anthropicKey, MODELO_FACTURA, contentBlocks, PROMPT_PARTIR.replace('{N}', String(paginas)));
+    if ('error' in r) return jsonResponse(502, { error: 'Error del servicio de IA', detail: r.error });
+    return jsonResponse(200, { facturas: comprobarPartes(r.parsed, paginas), paginas });
+  }
 
   // S01d · Modo cuadro: las filas y si el capital suma lo aplazado; nada se guarda aquí.
   if (modo === 'cuadro') {
