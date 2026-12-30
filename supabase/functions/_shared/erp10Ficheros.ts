@@ -245,9 +245,12 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
     const tipo = x.modelo === '115' ? 'ALQ' : x.modelo === '111' ? 'PRO' : null
     if (!tipo) return no('Lleva una retención que no es de alquiler ni de profesional. Métela a mano en ERP10.')
     // RET4 (30/12) · Retiene solo sobre parte del gasto (la asesoría, sí; sus extras, no): esa parte la dice la línea. En una compra normal, en positivo y con su IVA deducido.
-    retencionParcial = x.base != null && x.base > 0 && x.base < sumaGastos && r.operacion === 'interior' && !alGasto
+    // Si lo retenido sale con el mismo % de todo el gasto (la base difiere en céntimos), retiene sobre todo, como siempre.
+    const pctDe = (b: number) => (b ? Math.round((x.cuota * 100) / b) : 0)
+    const sobreTodo = Math.round((sumaGastos * pctDe(sumaGastos)) / 100) === x.cuota
+    retencionParcial = x.base != null && x.base > 0 && x.base < sumaGastos && r.operacion === 'interior' && !alGasto && !(sobreTodo && pctDe(x.base) === pctDe(sumaGastos))
     const base = retencionParcial ? x.base! : sumaGastos
-    const pct = base ? Math.round((x.cuota * 100) / base) : 0
+    const pct = pctDe(base)
     if (Math.round((base * pct) / 100) !== x.cuota) return no('La retención no es un tanto por ciento entero de la base.')
     retencion = { tipo, cuenta, base, pct, cuota: x.cuota }
   }

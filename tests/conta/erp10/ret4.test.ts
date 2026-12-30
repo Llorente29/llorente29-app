@@ -34,6 +34,13 @@ describe('RET4 · retiene solo sobre parte de la base', () => {
       expect([s.noSalen, s.filas[0].soloConexion, s.filas[0].api.retencion, leida(con(100, 21, 15, b)).retencionParcial]).toEqual([[], false, { tipo: 'PRO', cuenta: '47510015', base: 10000, pct: 15, cuota: 1500 }, undefined])
     }
   })
+  it('una base que difiere en un céntimo no es una parte: sigue saliendo por el Excel, como antes', () => {
+    const alquiler = compra([R('62300000', 1000.01, 0), R('47200021', 210, 0, { tipoIva: 21, baseIva: 1000.01, deducible: 'yes' }), R('47510015', 0, 190, { modeloRetencion: '115', baseRetencion: 1000 }), R('40000004', 0, 1020.01)])
+    const s = preparar(alquiler)
+    expect([s.noSalen, s.filas[0].soloConexion, s.filas[0].api.retencion]).toEqual([[], false, { tipo: 'ALQ', cuenta: '47510015', base: 100001, pct: 19, cuota: 19000 }])
+    // Pero el 15 % de 100 no es el 5 % de 300, aunque los dos cuadren: manda la base que dice la línea.
+    expect(api(con(300, 63, 15, 100)).retencion).toMatchObject({ base: 10000, pct: 15 })
+  })
   it('su asiento en ERP10 tiene que ser el de Sumied: si retuviese sobre toda la base, se ve', () => {
     const x = asientoEsperado(api(con(280, 58.8, 30, 200)))
     const bien = [{ Cuenta: '62300000', Debe: 280 }, { Cuenta: '47200021', Debe: 58.8 }, { Cuenta: '47510015', Haber: 30 }, { Cuenta: '40000004', Haber: 308.8 }]
