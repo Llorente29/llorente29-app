@@ -65,10 +65,10 @@ describe('no manda nada', () => {
 })
 
 describe('el plazo propuesto', () => {
-  const n = (x: Partial<Notificacion>) => ({ estado: 'por_revisar', abierta_at: null, plazo_hasta: null, abrir_hasta: '2026-12-30T08:00:00Z', ...x }) as Notificacion
+  const n = (x: Partial<Notificacion>) => ({ estado: 'por_revisar', abierta_at: null, plazo_hasta: null, puesta_at: '2026-12-29T09:00:00Z', abrir_hasta: '2026-12-30T08:00:00Z', ...x }) as Notificacion
   it('lo leído, si lo hay; lo que puso una persona manda', () => {
     expect(plazoInicial(n({ propuesta: { abierta: '2026-12-28', hasta: '2027-01-14' } }), '2026-12-30')).toEqual({ abierta: '2026-12-28', hasta: '2027-01-14', sin: false, origen: 'leido' })
-    expect(plazoInicial(n({}), '2026-12-30')).toMatchObject({ abierta: '2026-12-30', hasta: '' })
+    expect(plazoInicial(n({}), '2026-12-30')).toMatchObject({ abierta: '2026-12-29', hasta: '' })
     expect(plazoInicial(n({ estado: 'abierta', abierta_at: '2026-12-20T10:00:00Z', propuesta: { hasta: '2027-01-14' } }), '2026-12-30')).toMatchObject({ abierta: '2026-12-20', hasta: '', sin: true })
   })
 })
