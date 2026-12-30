@@ -1,28 +1,22 @@
 {
- "_que": "QBO · cerrar diciembre hasta el 24/12 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-29T23:25Z",
+ "_que": "QBO · cobros de GoCardless de diciembre sin factura · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-30T07:06Z",
  "tanda": {
-  "supabase/migrations/20261230T0130_jtwfd0_qbo_diciembre_conciliar.sql": "1ad825d3551ecd76497aac65cfe1932e"
+  "supabase/migrations/20261230T0815_jtwfd0_qbo_cobros_gocardless.sql": "037237419c6c281791e679ce09b7230c"
  },
  "contexto": {
   "tablas": [
-   "public.bank_match",
-   "public.bank_match_item",
-   "public.bank_movement",
    "public.company",
-   "public.conta_justificante_revision",
+   "public.conta_gc_asiento",
    "public.journal_entry",
    "public.journal_line"
   ],
   "funciones": [],
   "filas": {
-   "public.bank_match": 2891,
-   "public.bank_match_item": 253,
-   "public.bank_movement": 5677,
-   "public.company": 464,
-   "public.conta_justificante_revision": 1752,
-   "public.journal_entry": 202622,
-   "public.journal_line": 494017
+   "public.company": 523,
+   "public.conta_gc_asiento": 599,
+   "public.journal_entry": 225009,
+   "public.journal_line": 576762
   },
   "otras": {},
   "camino": {
