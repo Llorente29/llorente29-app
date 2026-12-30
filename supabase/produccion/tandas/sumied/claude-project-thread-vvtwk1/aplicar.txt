@@ -2,9 +2,7 @@
 # Rama claude/project-thread-vvtwk1. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
 #   2000  Da por buena UNA de las 40 propuestas y propone una más. La cola mira en ERP10 que no esté, la escribe y la vuelve a leer. Las demás esperan.
-#   2005  22 papeles cuya venta ya estaba en los libros pasan a decirlo (el texto del fichero de Drive, nada más).
 #
 # No envía nada a ningún cliente. Nada en el camino del pedido. Con vuelta atrás.
 cuenta: scripts/conta/produccion/cuentas/ven3-la-primera.sql
 supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql
-supabase/migrations/20261230T2005_vvtwk1_ven3_las_que_ya_estaban.sql

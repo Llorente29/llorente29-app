@@ -1,3 +1,2 @@
-# VEN3 · la primera venta en papel y las que ya estaban. Desde la rama, solo en ROLLBACK.
+# VEN3 · la primera venta en papel. Desde la rama, solo en ROLLBACK.
 supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql
-supabase/migrations/20261230T2005_vvtwk1_ven3_las_que_ya_estaban.sql

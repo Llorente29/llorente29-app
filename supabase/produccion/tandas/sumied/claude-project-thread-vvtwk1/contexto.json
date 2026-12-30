@@ -1,16 +1,13 @@
 {
- "_que": "VEN3 · La primera venta en papel y los 22 papeles que ya estaban en los libros.",
+ "_que": "VEN3 · La primera venta en papel.",
  "medido": "2026-12-30T13:35Z",
  "tanda": {
-  "supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql": "f67536a750690527133b81ced773b42d",
-  "supabase/migrations/20261230T2005_vvtwk1_ven3_las_que_ya_estaban.sql": "6f979cdee8f62fbc65aa3877a8577bae"
+  "supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql": "f67536a750690527133b81ced773b42d"
  },
  "contexto": {
   "tablas": [
    "public.conta_drive_fichero",
-   "public.conta_venta_papel",
-   "public.customer_invoice",
-   "public.conta_estimacion_emitida"
+   "public.conta_venta_papel"
   ],
   "funciones": [],
   "filas": {},
