@@ -14,6 +14,7 @@
 
 import { nombreSeguro, TIPOS_ADMITIDOS, MAX_BYTES } from '../_shared/facturasEntrada.ts'
 import type { FicheroDrive } from '../_shared/drive/lector.ts'
+import { ponerMarca, type Marca } from './marca.ts'
 
 export type EstadoFichero = 'factura' | 'repetida' | 'repetido' | 'fuera' | 'no_es_factura' | 'error' | 'antiguo' | 'no_se_lee'
 export type Carpeta = { id: string; accountId: string; folderId: string; desde: string; /** MIG1 · Qué ficheros no se leen, por su nombre o su ruta. */ saltar?: (f: FicheroDrive) => string | null }
@@ -32,8 +33,10 @@ export interface PuertoDrive {
   /** LOT1 · ¿Esa llegada está ya en un lote? */
   enLote?(inboxId: string): Promise<boolean>
   apuntar(carpetaId: string, x: { driveId: string; md5: string | null; nombre: string; ruta: string; creado: string | null; inboxId: string | null; estado: EstadoFichero; texto: string }): Promise<void>
-  /** MIG1 · Cambia el nombre en Drive. Solo en las carpetas que se leen con el permiso del despacho; en las demás no está. */
+  /** MIG1 · Cambia el nombre en Drive, con el permiso del despacho. Sin él, no está. */
   renombrar?(driveId: string, nombre: string): Promise<void>
+  /** MIG1b · Cómo está cada fichero en la contabilidad (por su clave). Si está, la marca dice eso y no solo que se ha leído. */
+  marcas?(carpetaId: string): Promise<ReadonlyMap<string, Marca>>
   ahora(): number
 }
 
@@ -146,7 +149,7 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'error', texto: (e as Error).message.slice(0, 300) })
     }
   }
-  await marcar(lista, new Map([...vistos.flatMap((v) => (v.estado === 'enviado' ? [] : [[v.clave, v.estado] as const])), ...ahora]), p, o.hastaMs)
+  await marcar(c.id, lista, new Map([...vistos.flatMap((v) => (v.estado === 'enviado' ? [] : [[v.clave, v.estado] as const])), ...ahora]), p, o.hastaMs)
   r.texto = textoResumen(r)
   return r
 }
@@ -160,13 +163,18 @@ export async function permisoParaMarcar(automatica: boolean, deLeer: string, del
   try { return await delDespacho() } catch (e) { console.error(`conta-drive-gastos · permiso para marcar · ${(e as Error).message}`); return null }
 }
 
-/** Pone la marca a las leídas que no la tengan, unas pocas por pasada. Si Drive no deja, se queda como estaba: la contabilidad no depende de ella. */
-async function marcar(lista: readonly FicheroDrive[], estados: ReadonlyMap<string, EstadoFichero>, p: PuertoDrive, hastaMs: number): Promise<void> {
-  if (!p.renombrar) return
+/** Pone la marca a las que no la tengan, unas pocas por pasada. Si Drive no deja, se queda como estaba: la contabilidad no depende de ella. */
+async function marcar(carpetaId: string, lista: readonly FicheroDrive[], estados: ReadonlyMap<string, EstadoFichero>, p: PuertoDrive, hastaMs: number): Promise<void> {
+  if (!p.renombrar || p.ahora() >= hastaMs) return
+  let contables: ReadonlyMap<string, Marca> | null = null
+  if (p.marcas) {
+    // Sin saber cómo está cada una no se marca ninguna: una marca que no es verdad es peor que ninguna.
+    try { contables = await p.marcas(carpetaId) } catch (e) { console.error(`conta-drive-gastos · cómo está cada una · ${(e as Error).message}`); return }
+  }
   let k = 0
   for (const f of lista) {
-    const estado = estados.get(clave(f))
-    const nombre = estado ? conMarca(f.nombre, estado) : null
+    const estado = estados.get(clave(f)), contable = contables?.get(clave(f))
+    const nombre = contables ? (contable ? ponerMarca(f.nombre, contable) : null) : estado ? conMarca(f.nombre, estado) : null
     if (!nombre) continue
     if (k++ >= MAX_MARCAS || p.ahora() >= hastaMs) return
     try { await p.renombrar(f.id, nombre) } catch (e) { console.error(`conta-drive-gastos · marcar ${f.id} · ${(e as Error).message}`) }
