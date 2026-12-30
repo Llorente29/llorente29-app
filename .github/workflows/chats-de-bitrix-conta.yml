@@ -7,11 +7,9 @@ name: Chats de Bitrix24 en Sumied
 #   encender    empieza a copiar lo antiguo y sigue con lo nuevo.
 #   apagar      deja de copiar. Lo copiado se queda.
 #   estado      cómo va.
-#   directos_mirar     de quién es la conexión y cuántos directos tiene. No copia nada.
-#   directos_encender  copia también los directos de Julio, si la conexión es suya (CHB2, 29/12).
 #   directos_apagar    deja de copiarlos. Lo copiado se queda.
 #
-# DE BITRIX24 SOLO SE LEE: ni un mensaje, ni un aviso, ni una marca de leído. Los mensajes directos, solo los de Julio.
+# DE BITRIX24 SOLO SE LEE: ni un mensaje, ni un aviso, ni una marca de leído. Los mensajes directos, solo los de quien pega su clave en «Copia de Bitrix24».
 # QUÉ SALE AQUÍ: solo números. El repositorio es público y este resumen también: ni títulos, ni mensajes, ni nombres.
 
 on:
@@ -21,7 +19,7 @@ on:
         description: 'inventario y estado no cambian nada; encender empieza la copia; apagar la para.'
         required: true
         type: choice
-        options: [inventario, estado, encender, apagar, directos_mirar, directos_encender, directos_apagar]
+        options: [inventario, estado, encender, apagar, directos_apagar]
         default: inventario
 
 concurrency:
