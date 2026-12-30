@@ -43,6 +43,8 @@ Las tres, escritas y leídas de vuelta en la C0009, con su asiento bien:
 
 **Compra con suplidos (EMC14, 30/12/2026):** la factura del despacho que lleva el Registro Mercantil. Misma forma que la venta: el suplido (555 o 521) en `Apuntes` y en `TotalGastosIngresos`, sin base de IVA. Se prueba en la C0009 con la misma etiqueta (`[prueba-c0009:paradas]`) antes de desplegar. Con retención, en abono, con el IVA al gasto o de fuera de España, a mano.
 
+**Compra con retención sobre parte de la base (RET4, 30/12/2026):** la asesoría lleva retención y sus extras no. `BaseRetencion` es solo la parte que retiene (`journal_line.withholding_base`) y lo demás va igual, como en autónomos (RET3). Probada en la C0009 (documento 3375: 2 €, retención del 15 % sobre 1 €). Solo por la conexión. Al entrar se compara su asiento con el de Sumied, con su 4751.
+
 ## 4. Lo que vale para todas
 
 - **La serie de recibidas y la de emitidas del ERP10 de QBO.** Hoy van la «2» y la «1», como en Diez. Lo dirá la primera factura de prueba de cada clase.

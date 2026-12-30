@@ -1,0 +1,2 @@
+# RET4 (2200), con su prueba, en ROLLBACK.
+supabase/staging/sql/20261230_d6f82e_ret4_base_de_la_retencion_prueba.sql
