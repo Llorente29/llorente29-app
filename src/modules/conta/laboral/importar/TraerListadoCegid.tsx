@@ -460,8 +460,7 @@ export default function TraerListadoCegid({ asesoria, otroOrigen }: {
                 )}
                 {lectura && (
                   <p className="lab-traer-gris" data-prueba="conexion-aparte">
-                    <b>Se leen y no pasan a la ficha:</b> el sueldo y el IRPF del contrato, que salen en cada fila junto a su última nómina para compararlos; y el sexo, la nacionalidad y la parcialidad, que Cegid da con claves que faltan por confirmar.
-                  </p>
+                    <b>Se leen y no pasan a la ficha:</b> el sueldo y el IRPF del contrato, que salen en cada fila junto a su última nómina para compararlos. El sexo, la nacionalidad y la parcialidad sí pasan.</p>
                 )}
                 {(sinContrato !== null || sinAfiliacion !== null) && (
                   <p className="lab-traer-gris" data-prueba="listado-notas">

@@ -34,3 +34,17 @@ export const ponerCarpetaClientes = (cuenta: string, enlace: string, activa: boo
 export const pasarGuardado = (cuenta: string) => llamar({ accion: 'pasar', cuenta })
 export const ajustarGuardado = (cuenta: string, activa: boolean, quien: string | null) =>
   rpc<{ ok: boolean }>('conta_drive_conexion_ajustar', { p_cuenta: cuenta, p_carpeta_madre: null, p_nombre: null, p_activa: activa, p_quien_nombre: quien })
+
+// GDP1 · Remitentes de proveedores: sus facturas con adjunto, de contacto@, van a la carpeta de gastos de la empresa.
+export type RemitenteProveedor = {
+  id: string; company_id: string; empresa: string; patron: string; desde: string; activa: boolean; nota: string | null; carpeta: boolean; correos: number
+}
+export const leerRemitentes = (cuenta: string) => rpc<RemitenteProveedor[]>('conta_drive_remitentes', { p_cuenta: cuenta })
+export const guardarRemitente = (cuenta: string, empresa: string, patron: string, desde: string | null, quien: string | null) =>
+  rpc<{ ok: boolean; patron: string; carpeta: boolean; compartido: boolean }>('conta_drive_remitente_guardar',
+    { p_cuenta: cuenta, p_company: empresa, p_patron: patron, p_desde: desde, p_activa: true, p_nota: null, p_quien: quien })
+export const quitarRemitente = (cuenta: string, id: string) => rpc<null>('conta_drive_remitente_quitar', { p_cuenta: cuenta, p_id: id })
+export type CorreoARevisar = { buzon: string; gmail_id: string; asunto: string | null; de: string | null; visto: string; candidatas: { id: string; nombre: string }[] | null }
+export const leerARevisar = (cuenta: string) => rpc<CorreoARevisar[]>('conta_drive_proveedor_a_revisar', { p_cuenta: cuenta })
+export const asignarCorreo = (cuenta: string, buzon: string, gmail: string, empresa: string) =>
+  rpc<null>('conta_drive_proveedor_asignar', { p_cuenta: cuenta, p_buzon: buzon, p_gmail: gmail, p_company: empresa })

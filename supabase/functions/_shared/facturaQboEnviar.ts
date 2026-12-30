@@ -52,6 +52,8 @@ export interface Piezas {
   apuntar: (envio: string, ok: boolean, proveedorId: string | null, motivo: string | null, remitente: string | null, asunto: string | null, proveedor: 'gmail' | 'resend') => Promise<void>
   /** ¿La cuenta es de verdad? (false: demostración). */
   esDeVerdad: (accountId: string) => Promise<boolean>
+  /** NOE1 · ¿Se le puede escribir a este correo desde esta cuenta? (false: ha pedido no recibir nada). Sin él, sí. */
+  puedeEscribir?: (accountId: string, para: string) => Promise<boolean>
   /** ¿Está abierto el freno de «factura_venta» para este destino? */
   frenoAbierto: (para: string) => boolean
   /** El PDF guardado, en bytes; null si no se puede leer. */
@@ -142,6 +144,9 @@ async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
     await p.apuntar(e.envio, false, null, texto, rem, asunto, via)
     return { enviado: false, texto, para: e.para, envio: e.envio, ...extra }
   }
+
+  // 1b · NOE1: quien ha pedido no recibir nada de Sumied, no recibe ni una factura.
+  if (p.puedeEscribir && !(await p.puedeEscribir(e.account_id, e.para))) return fallo(`No se ha enviado la ${e.numero}: ${e.para} ha pedido no recibir nada de Sumied.`)
 
   // 2 · La puerta de las demos.
   let para = e.para

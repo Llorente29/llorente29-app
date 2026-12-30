@@ -1,0 +1,3 @@
+# SUS5 · El recobro entero, solo (la 20261229T1430_t8fyjd_suspension_sola, con su prueba).
+supabase/migrations/20261229T1430_t8fyjd_suspension_sola.sql
+supabase/staging/sql/20261229_t8fyjd_suspension_sola_prueba.sql

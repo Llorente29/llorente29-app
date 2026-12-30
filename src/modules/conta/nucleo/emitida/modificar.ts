@@ -17,8 +17,8 @@
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
-import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
-import { enviarADiez } from '@/modules/conta/services/conDiezService'
+import { leerErp10ParaUna } from '@/modules/conta/services/antesDeEmitirService'
+import { trasEmitir } from '@/modules/conta/services/trasEmitirService'
 import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura, type FacturaGuardada } from '@/modules/conta/services/ventasService'
 import { redondeoComoLaBase, venceCon } from '@/modules/conta/lib/facturasVenta'
 import { retieneQ10 } from '@/modules/conta/gestoria/q10/serie'
@@ -235,6 +235,36 @@ export function asientoEnVivo(o: {
     if (t.recargo) sal.push({ cuenta: cod, nombre: o.nombreDe(cod), concepto: `Recargo de equivalencia factura ${o.numero}`, debe: Math.max(-t.recargo, 0), haber: Math.max(t.recargo, 0) })
   }
   if (o.c.retencion) sal.push({ cuenta: o.cuenta473 ?? '473…', nombre: o.cuenta473 ? o.nombreDe(o.cuenta473) : 'Retenciones que te hacen tus clientes', concepto: `Retención factura ${o.numero}`, debe: o.c.retencion, haber: 0 })
+  return sal
+}
+
+/** El asiento de una rectificativa: la DIFERENCIA entre lo que dice la factura corregida y la que corrige, por cuenta y por tipo.
+ *  Lo que sube va como una factura (430 al debe); lo que baja, al otro lado. Sin diferencia («datos»), sin asiento. */
+export function asientoDiferencia(o: {
+  numero: string; cuenta430: string; nombreCliente: string; antes: readonly Linea[]; ahora: readonly Linea[]; cat: Pick<Catalogos, 'tipos'>; recargo: boolean
+  codigoDe: (cuentaId: string) => string; nombreDe: (codigo: string) => string; cuenta477: (pct: number) => string
+}): Apunte[] {
+  const conc = `Factura ${o.numero}`
+  const a = cifras(o.antes, [], null, () => 0, o.cat, o.recargo)
+  const d = cifras(o.ahora, [], null, () => 0, o.cat, o.recargo)
+  const total = redondear(d.total - a.total)
+  const sal: Apunte[] = []
+  const lado = (cuenta: string, concepto: string, importe: number, alDebeSiPositivo: boolean): void => {
+    if (!importe) return
+    const alDebe = alDebeSiPositivo ? importe > 0 : importe < 0
+    sal.push({ cuenta, nombre: o.nombreDe(cuenta), concepto, debe: alDebe ? Math.abs(importe) : 0, haber: alDebe ? 0 : Math.abs(importe) })
+  }
+  if (total) sal.push({ cuenta: o.cuenta430, nombre: o.nombreCliente, concepto: conc, debe: Math.max(total, 0), haber: Math.max(-total, 0) })
+  const porCuenta = new Map<string, number>()
+  for (const [ls, k] of [[o.antes, -1], [o.ahora, 1]] as const) for (const l of ls) porCuenta.set(l.cuentaId, redondear((porCuenta.get(l.cuentaId) ?? 0) + k * importeLinea(l)))
+  for (const [id, dif] of [...porCuenta.entries()].sort((x, y) => x[0].localeCompare(y[0]))) lado(o.codigoDe(id), conc, dif, false)
+  const pcts = new Set([...a.porTipo, ...d.porTipo].map((t) => t.pct))
+  for (const pct of [...pcts].sort((x, y) => y - x)) {
+    const de = (c: Cifras, k: 'iva' | 'recargo') => c.porTipo.filter((t) => t.pct === pct && !t.exento).reduce((n, t) => n + t[k], 0)
+    const cod = o.cuenta477(pct)
+    lado(cod, `IVA factura ${o.numero}`, redondear(de(d, 'iva') - de(a, 'iva')), false)
+    lado(cod, `Recargo de equivalencia factura ${o.numero}`, redondear(de(d, 'recargo') - de(a, 'recargo')), false)
+  }
   return sal
 }
 
@@ -530,26 +560,32 @@ export async function guardarNueva(o: DatosNueva): Promise<{ id: string }> {
 }
 
 /** Emitir la nueva: guardarla con lo escrito y darle su número (conta_venta_emitir). */
-export async function emitirNueva(o: DatosNueva & { accountId: string; diezMensual: boolean
+export async function emitirNueva(o: DatosNueva & { accountId: string
   /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
-  leerErp10?: boolean }): Promise<{ id: string; numero: string; pasos: string[] }> {
+  leerErp10?: boolean
+  /** EMI2 · Por dónde va, en palabras, mientras se emite. */
+  avance?: (texto: string) => void }): Promise<{ id: string; numero: string; pasos: string[] }> {
   const pasos: string[] = []
   const rect = o.antes?.rectifica ?? null
+  o.avance?.('Guardándola…')
   const g = await guardarNueva(o)
   // F27 · Una rectificativa de QBO (serie 2): antes de numerarla, Sumied vuelve a leer ERP10, como hacía su ficha de antes.
   // ha8in7 · Una factura nueva en una serie con la numeración de QBO, igual: lo de ERP10 entra antes de numerar, y la base sigue
   // detrás de lo último de ERP10 (nunca repite). Si ERP10 no se puede leer, no se emite: la factura queda en borrador.
   if ((rect && o.serie === '2') || (!rect && o.leerErp10 && o.serie)) {
-    let x: Awaited<ReturnType<typeof leerErp10AntesDeEmitir>>
-    try { x = await leerErp10AntesDeEmitir({ accountId: o.accountId, companyId: o.companyId, series: [rect ? '2' : o.serie!], ejercicio: Number(o.fecha.slice(0, 4)), quien: o.quien }) }
-    catch (e) { throw new Error(`No se emite: antes de numerar en la serie ${rect ? '2' : o.serie}, Sumied relee ERP10 y no ha podido (${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}). La factura queda en borrador`, { cause: e }) }
+    // EMI2 (30/12) · Una sola: dos preguntas a ERP10, no su contabilidad entera (esa, solo si va por delante de Sumied).
+    let x: Awaited<ReturnType<typeof leerErp10ParaUna>>
+    try { x = await leerErp10ParaUna({ accountId: o.accountId, companyId: o.companyId, serie: rect ? '2' : o.serie!, ejercicio: Number(o.fecha.slice(0, 4)), quien: o.quien }, o.avance) }
+    catch (e) { throw new Error(`No se emite: antes de numerar en la serie ${rect ? '2' : o.serie}, Sumied comprueba el número en ERP10 y no ha podido (${e instanceof Error ? e.message.replace(/\.$/, '') : String(e)}). La factura queda en borrador`, { cause: e }) }
     if (x.sinContabilizar) pasos.push(`ERP10 tiene ${x.sinContabilizar} sin contabilizar.`)
     if (x.traidas.length) pasos.push(`Traídas de ERP10 antes de numerar: ${x.traidas.join(', ')}.`)
   }
+  o.avance?.('Dándole su número y su asiento…')
   const e = await rpc<{ id: string; numero: string; asiento: string | null }>('conta_venta_emitir', { p_id: g.id, p_quien_nombre: o.quien })
-  // Diez, como hacía su ficha de antes: con traspaso mensual va con el mes; si no, sale ahora.
-  if (e.asiento && !o.diezMensual) {
-    try { const d = await enviarADiez(e.asiento); pasos.push(d.texto) } catch { /* sin Diez: nada */ }
+  // EMI3 · Si pasa sola a ERP10 (o, donde está encendido, cómo ha ido a Diez). Con traspaso mensual a Diez va con el mes.
+  if (e.asiento) {
+    const d = await trasEmitir({ accountId: o.accountId, companyId: o.companyId, entryId: e.asiento, fecha: o.fecha, rectificativa: !!rect })
+    if (d) pasos.push(d.texto)
   }
   return { id: g.id, numero: e.numero, pasos }
 }

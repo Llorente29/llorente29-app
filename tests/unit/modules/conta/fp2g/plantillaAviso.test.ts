@@ -113,6 +113,12 @@ describe('FP2g · el envío lleva el logo dentro', () => {
     expect(r).toMatchObject({ enviado: false })
     expect(r.texto).toBe('No ha salido el aviso 1 de 3: no se ha podido leer la plantilla del aviso (sin red).')
   })
+  it('SUS5 · un error de Gmail que no dice si ha salido se apunta como «No se sabe», y así el automático no lo repite', async () => {
+    const motivos: (string | null)[] = []
+    const r = await enviarAvisoRecobro(base({ apuntar: async (_e, x) => { motivos.push(x.motivo) }, gmail: async () => ({ ok: false, tipo: 'otro', porque: 'error 500', dudoso: true }) }))
+    expect(r.enviado).toBe(false)
+    expect(motivos).toEqual(['No se sabe si ha salido el aviso 1 de 3: error 500. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.'])
+  })
   it('el correo entero: multipart/related con la imagen y su Content-ID', () => {
     const m = correoEntero({ desde: 'a@ejemplo.test', desdeNombre: 'A', para: 'b@ejemplo.test', responderA: null, asunto: 'x', texto: 't', html: '<img src="cid:logo">',
       adjunto: null, clave: 'fp2g-1', imagenes: [{ cid: 'logo', tipo: 'image/png', bytes: new Uint8Array([1, 2, 3]) }] })

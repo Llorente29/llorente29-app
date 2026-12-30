@@ -7,7 +7,10 @@
 //   · LA PUERTA ES LA BASE: _conta_recobro_auto_pendientes da la lista con el motivo por el que cada uno NO saldría
 //     (_conta_recobro_auto_motivo: pagado, «dice que ha pagado», pausa, un pago del cliente por el banco, con enlace o por
 //     GoCardless, ya no debe, aún no toca, hoy ya salió…), y _conta_recobro_auto_empezar lo vuelve a mirar con el recibo
-//     cerrado antes de apuntarlo. El primer aviso y la suspensión, siempre una persona.
+//     cerrado antes de apuntarlo. El primer aviso sale solo si la empresa lo encendió (C7b2).
+//   · SUS5 (Julio, 29/12) · LA SUSPENSIÓN, también sola el día que toca, si un administrador la ha encendido (apagada de serie):
+//     _conta_recobro_auto_suspensiones y _conta_recobro_auto_suspension_empezar, con los frenos del semáforo y como mucho 10
+//     por empresa y día (con más, ninguna). Al acabar, _conta_recobro_auto_partes lo cuenta por la campana.
 //   · Y para un cliente, además, la empresa tiene que estar en el secreto RECOBRO_ENVIO_REAL (lo pone Julio), igual que
 //     en conta-recobro-enviar. El envío es el mismo (avisoCorreo.enviarAvisoRecobro): plantilla, logo y Gmail de la empresa.
 //   · Cada pasada queda apuntada por empresa (conta_recobro_auto_pasada) y se ve en Ajustes › Pagos y TPV; cada aviso,
@@ -18,8 +21,8 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { credencialesGoogle, enviarPorGmail, nombreVisible } from "../_shared/gmail/gmail.ts";
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "../_shared/gmail/conexion.ts";
-import { enviarAvisoRecobro, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro, type LogoAviso } from "../_shared/cobros/avisoCorreo.ts";
-import { plantillaDe } from "../_shared/cobros/plantillaAviso.ts";
+import { enviarAvisoRecobro, viasDeCatalogo, CID_LOGO, type EmpezadoRecobro } from "../_shared/cobros/avisoCorreo.ts";
+import { decoradoDeLaEmpresa, situacionDelRecibo, type BdAviso } from "../_shared/cobros/situacionRecibo.ts";
 import { esLaHora, recorrer, type Pendiente } from "./pasada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -46,6 +49,10 @@ Deno.serve(async (req) => {
     return json({ ok: false, texto: `No se ha podido leer la lista: ${error.message}` }, 500);
   }
 
+  // SUS5 · Y las suspensiones que tocan, en las empresas que las tienen encendidas solas. Si esta lista falla, los avisos salen igual.
+  const { data: susp, error: eSusp } = await srv.rpc("_conta_recobro_auto_suspensiones", {});
+  if (eSusp) console.error(`conta-recobro-auto · suspensiones · ${eSusp.message}`);
+
   const gmail: PiezasGmail = {
     f: fetch, cred: credencialesGoogle(Deno.env.get("GOOGLE_GMAIL_CLIENT_ID"), Deno.env.get("GOOGLE_GMAIL_CLIENT_SECRET")),
     ahora: () => new Date(), aleatorio: () => crypto.randomUUID().replace(/-/g, ""), sha256: async () => "",
@@ -63,7 +70,7 @@ Deno.serve(async (req) => {
 
   const enviar = (p: Pendiente) => enviarAvisoRecobro({
     empezar: async () => {
-      const { data, error } = await srv.rpc("_conta_recobro_auto_empezar", { p_recibo: p.recibo_id });
+      const { data, error } = await srv.rpc(p.tipo === "suspension" ? "_conta_recobro_auto_suspension_empezar" : "_conta_recobro_auto_empezar", { p_recibo: p.recibo_id });
       if (error) return { ok: false, porque: error.message };
       return { ok: true, e: data as EmpezadoRecobro };
     },
@@ -103,28 +110,20 @@ Deno.serve(async (req) => {
       return typeof data === "string" && data ? data : null;
     },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
-    decorado: async (empresa) => {
-      const { data: emp, error: e1 } = await srv.from("company").select("color, logo_path").eq("id", empresa).maybeSingle();
-      if (e1) throw new Error(e1.message);
-      const { data: aj, error: e2 } = await srv.from("conta_recobro_ajuste").select("plantilla").eq("company_id", empresa).maybeSingle();
-      if (e2) throw new Error(e2.message);
-      let logo: LogoAviso | null = null;
-      const ruta = typeof emp?.logo_path === "string" ? emp.logo_path : "";
-      if (ruta) {
-        const { data: b, error: e3 } = await srv.storage.from("company-logos").download(ruta);
-        if (e3 || !b) throw new Error(`no se ha podido bajar el logo de la empresa${e3 ? `: ${e3.message}` : ""}`);
-        const tipo = b.type || (/\.jpe?g$/i.test(ruta) ? "image/jpeg" : "image/png");
-        logo = { bytes: new Uint8Array(await b.arrayBuffer()), tipo };
-      }
-      return { plantilla: plantillaDe(aj?.plantilla), colorEmpresa: typeof emp?.color === "string" ? emp.color : null, logo };
-    },
+    // SUS5 · Lo mismo que el envío a mano: la firma y el logo de la empresa, y la cuenta del cliente recibo a recibo, que tiene que
+    // sumar lo que pide el aviso (si no, no sale y se dice).
+    decorado: (empresa) => decoradoDeLaEmpresa(srv as unknown as BdAviso, empresa),
+    desglose: (e) => situacionDelRecibo(srv as unknown as BdAviso, e),
   }).catch((x) => ({ enviado: false, texto: `No se sabe si ha salido: ${x instanceof Error ? x.message : String(x)}` }));
 
-  const pasadas = await recorrer((lista ?? []) as Pendiente[], enviar);
+  const pasadas = await recorrer([...((lista ?? []) as Pendiente[]), ...((susp ?? []) as Pendiente[]).map((x) => ({ ...x, tipo: "suspension" as const }))], enviar);
   for (const p of pasadas) {
     const { error: e } = await srv.rpc("_conta_recobro_auto_pasada_apuntar", { p_company: p.empresa, p_enviados: p.enviados, p_sin_enviar: p.sinEnviar, p_detalle: p.detalle });
     if (e) console.error(`conta-recobro-auto · pasada ${p.empresa} · ${e.message}`);
   }
+  // SUS5 · El parte por la campana: lo que ha salido, lo frenado y a quién se suspende mañana.
+  const { error: eParte } = await srv.rpc("_conta_recobro_auto_partes", {});
+  if (eParte) console.error(`conta-recobro-auto · parte · ${eParte.message}`);
   const enviados = pasadas.reduce((t, p) => t + p.enviados, 0);
   const sin = pasadas.reduce((t, p) => t + p.sinEnviar, 0);
   console.log(`conta-recobro-auto · ${enviados} enviados, ${sin} sin enviar, ${pasadas.length} empresas`);

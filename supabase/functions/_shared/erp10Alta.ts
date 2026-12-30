@@ -112,14 +112,22 @@ export function kindDe(tipo: number): ActividadKind | null {
   return null
 }
 
-/** §2.2 · El código del catálogo: «<TipoActividad>_<cifras>»; si no está, el único con esas cifras; si no, null + porqué. */
-export function iaeDe(tipo: number, epigrafe: string, catalogo: ReadonlySet<string>): { code: string | null; porque: string | null } {
+/**
+ * §2.2 · El código del catálogo: «<TipoActividad>_<cifras>»; si no está, el único con esas cifras; si no, null + porqué.
+ * 29/12 · Un epígrafe que no existe pero sí su grupo de tres cifras (en ERP10 hay «999.1» y «511.2»): el grupo, con `aviso` para que se revise.
+ */
+export function iaeDe(tipo: number, epigrafe: string, catalogo: ReadonlySet<string>): { code: string | null; porque: string | null; aviso?: string } {
   const cifras = epigrafeCifras(epigrafe)
   if (!cifras) return { code: null, porque: 'no trae epígrafe' }
   const directo = `${tipo}_${cifras}`
   if (catalogo.has(directo)) return { code: directo, porque: null }
   const iguales = [...catalogo].filter((c) => c.replace(/^[123]_/, '') === cifras)
   if (iguales.length === 1) return { code: iguales[0], porque: null }
+  // Solo con el punto («999.1»): sin él, «2131» puede ser la sección 2 y el 131, y el grupo saldría equivocado.
+  if (iguales.length === 0 && /^\d{3}[.,]\d+$/.test(epigrafe.trim())) {
+    const grupo = iaeDe(tipo, cifras.slice(0, 3), catalogo)
+    if (grupo.code) return { ...grupo, aviso: `el epígrafe ${epigrafe} de ERP10 no existe en el I.A.E.: entra con el ${cifras.slice(0, 3)}, su grupo. Revísalo en la ficha` }
+  }
   if (iguales.length === 0) return { code: null, porque: `el epígrafe ${epigrafe} no está en el catálogo del I.A.E.` }
   return { code: null, porque: `el epígrafe ${epigrafe} está en varias secciones (${iguales.sort().join(', ')}) y ERP10 dice la ${tipo}` }
 }
@@ -235,6 +243,7 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
     if (!kind) { frenos.push(`La actividad ${n} trae un tipo de actividad que Sumied no conoce (${tipo}).`); continue }
     const iae = iaeDe(tipo, epi, e.catalogoIae)
     if (!iae.code) { frenos.push(`La actividad ${n}: ${iae.porque}.`); continue }
+    if (iae.aviso) avisos.push(`La actividad ${n}: ${iae.aviso}.`)
     actividades.push({
       erp10_number: n,
       erp10_epigrafe: epi,

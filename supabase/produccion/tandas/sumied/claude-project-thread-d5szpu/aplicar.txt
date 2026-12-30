@@ -1,4 +1,4 @@
-# ALT9 · Los autónomos en módulos y en directa normal, en el alta en bloque. Rama claude/project-thread-d5szpu. Antes de fusionar.
-#   2345  CAMBIA dos funciones (el alta en bloque y guardar la lectura del semáforo) y una regla de conta_alta_bloque_item. No escribe filas. Nada en el camino del pedido.
+# ALT13 · Una subcuenta de ERP10 bajo una cuenta con hijas (28100000, 43011111) entra también en el alta de sociedades. Rama claude/project-thread-d5szpu. Antes de fusionar.
+#   1730  CAMBIA tres funciones, cada una en su trozo. No escribe filas. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261228T2345_d5szpu_alt9_modulos_en_bloque.sql
+supabase/migrations/20261229T1730_d5szpu_alt13_cuentas_bajo_una_con_hijas.sql

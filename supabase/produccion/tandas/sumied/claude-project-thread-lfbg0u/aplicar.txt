@@ -1,6 +1,5 @@
-# EMC12 · La pasada que apunta las facturas del despacho en las sociedades, sin sesión (Julio, 28/12: «cada factura/cobro contabilizado en la contabilidad de cada cliente»).
-# Rama claude-project-thread-lfbg0u (las dos tandas anteriores de esta rama, 0230 y 0330, están aplicadas y fusionadas: #1930 y #1932). CAMBIA 1 función, conta_del_despacho_apuntar_todas, con su respaldo.
-# Al aplicarse no escribe en ninguna fila. Después, el cron de los 19 apunta lo que ya decía EMC10. Nada va a Cegid ni a clientes y nada en el camino del pedido.
-# La llama un cron (el suyo): AUTORIZO con su nombre, 20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql.
-cuenta: scripts/conta/produccion/cuentas/emc12-del-despacho-sin-sesion.sql
-supabase/migrations/20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql
+# Anny (y cualquier autónomo que emita desde Sumied) · una factura parada camino de Cegid por no tener su PDF vuelve sola a la cola cuando lo tiene. Rama claude-project-thread-lfbg0u.
+# CAMBIA 1 función, conta_erp10_libro_pendientes: mismos parámetros y permisos; la llaman un cron y conta-erp10-libro-cola. Con ella salen a Cegid las 9 paradas el 30/12 (Anny, 690 a 698).
+# No toca ningún dato ni envía nada a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/parada-por-su-pdf-lfbg0u.sql
+supabase/migrations/20261230T1700_lfbg0u_parada_por_su_pdf.sql

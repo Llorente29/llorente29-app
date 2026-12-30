@@ -173,7 +173,7 @@ export function useEmision(p: EntradaEmision) {
     }, (e: unknown) => { if (sigue) setComprobado({ de: [lote, elegidas], lista: [{ cliente: null, nombre: 'La comprobación', porque: `No se ha podido comprobar: ${msg(e)}`, ficha: null }] }) })
     return () => { sigue = false }
   }, [listo, lote, p.revision.facturas, elegidas, p.empresa.id, p.mes, p.serie, p.quien])
-  // Lo comprobado vale solo para este lote y estas 521: si cambian, se vuelve a comprobar (y mientras, «Comprobando…»).
+  // Lo comprobado vale solo para este lote y estas 555: si cambian, se vuelve a comprobar (y mientras, «Comprobando…»).
   const incidencias = listo && comprobado && comprobado.de[0] === lote && comprobado.de[1] === elegidas ? comprobado.lista : null
 
   const leido = !!n && !!m && !!emitidas && vb !== undefined && !!cs && !!csMes && !!trabajo && !!rel
@@ -182,16 +182,16 @@ export function useEmision(p: EntradaEmision) {
   const total = lote.facturas.length + contasimple.length
   // A20a · La fecha de las facturas del mes: el último día del mes (o hoy, si aún no ha acabado), como la pone la base.
   const fecha = fechaDeEmision(p.mes, hoyEnMadrid())
-  // R23d · La 521 de los suplidos de cada factura: la que se sabe, la que se elija o una nueva.
-  const cuenta521 = new Map<number, CuentaDeSuplido>(cs ? lote.facturas.filter((f) => f.suplidos.length)
+  // R23d · La 555 de los suplidos de cada factura: la que se sabe, la que se elija o una nueva.
+  const cuenta555 = new Map<number, CuentaDeSuplido>(cs ? lote.facturas.filter((f) => f.suplidos.length)
     .map((f) => [f.cliente, cuentaDeSuplido(cs.porCliente.get(f.cliente) ?? [], f.suplidos.reduce((t, x) => t + x.cent, 0))]) : [])
-  const sinElegir = lote.facturas.find((f) => cuenta521.get(f.cliente)?.tipo === 'elegir' && !elegidas.has(f.cliente))
+  const sinElegir = lote.facturas.find((f) => cuenta555.get(f.cliente)?.tipo === 'elegir' && !elegidas.has(f.cliente))
   const faltanRevisar = p.sinRevisar?.faltan ?? 0
   const bloqueo = !leido ? null : faltanRevisar > 0 ? `${faltanRevisar === 1 ? 'Falta 1 factura' : `Faltan ${faltanRevisar} facturas`} por revisar de las ${p.sinRevisar!.de}: revísalas en «Revisar las facturas» («Sin revisar»). Hasta que estén todas, no se emite.`
     : !numeracion.puede ? numeracion.porque : !numeracion3.puede ? numeracion3.porque
     : !rel!.cuadra ? `Los cobros y las facturas del mes no cuadran (${lineaCuadre(rel!)}): míralo en «Cobros y facturas del mes». Hasta que la diferencia sea 0,00 €, no se emite.`
     : !sinCegid && lote.facturas.length > 0 && !vb ? 'Falta el visto bueno de QBO: dalo en «Revisar las facturas» («Todo correcto: QBO da el visto bueno»).'
-    : sinElegir ? `${sinElegir.nombre} tiene más de una cuenta de suplidos (521) y ninguna cuadra con su saldo: elige a cuál va su suplido, abajo en «Lo que se emite».`
+    : sinElegir ? `${sinElegir.nombre} tiene más de una cuenta de suplidos (555) y ninguna cuadra con su saldo: elige a cuál va su suplido, abajo en «Lo que se emite».`
     : lote.facturas.length > 0 && incidencias === null ? 'Comprobando las facturas antes de emitir…'
     : incidencias && incidencias.length > 0 ? `${incidencias.length === 1 ? 'Hay 1 factura' : `Hay ${incidencias.length} facturas`} con algo que arreglar (cada una con dónde se arregla). La facturación del mes sale de una vez: hasta que no quede ninguna, no se emite.` : null
   const series = [{ serie: p.serie, nombre: nombreSerie(p.serie), facturas: lote.facturas.length, cent: lote.totalCent }, { serie: '3', nombre: nombreSerie('3'), facturas: contasimple.length, cent: cent3 }]
@@ -279,7 +279,7 @@ export function useEmision(p: EntradaEmision) {
 
   return {
     sinCegid, error, leido, n, m, emitidas, vb, cs, csMes, trabajo, rel, erp10, erp10Fallo, ocupado, avance, hecho, fallo, confirmar, pdfs,
-    lote, contasimple, cent3, total, fecha, cuenta521, elegidas, incidencias, bloqueo, series, deEsta, sinPdf, pct, seVe, enMarcha,
+    lote, contasimple, cent3, total, fecha, cuenta555, elegidas, incidencias, bloqueo, series, deEsta, sinPdf, pct, seVe, enMarcha,
     setElegidas, setConfirmar, preparar, emitirTodo, seguir, volver, pdfsQueFaltan,
     /** Vuelve a leer cómo está el mes (lo emitido, la numeración, el avance). */
     releer: () => setVuelta((v) => v + 1),

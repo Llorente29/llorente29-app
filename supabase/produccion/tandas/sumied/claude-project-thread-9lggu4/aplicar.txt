@@ -1,0 +1,13 @@
+# QBO · lo que hay de suplidos en la 521 y en la 438, a la 555 de cada cliente. Rama claude/project-thread-9lggu4. Se ensaya y se aplica desde main, antes de fusionar. Va sola y detrás de la 2150.
+#
+#   2200  DATOS de QBO: trece asientos de traspaso, sin IVA y sin tocar el banco. AUTORIZO con su nombre si el análisis lo pide.
+#         Y dos asientos que se compensan, 31/10 y 01/11, para que el banco a 31/10 dé 62.156,96 (ERP10 no deja cambiar fechas).
+#         Para si un saldo no es el medido el 29/12. Los asientos salen después solos a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-octubre2-9lggu4.sql
+supabase/migrations/20261229T2200_9lggu4_qbo_traspaso_suplidos.sql
+sin-vuelta-atras: supabase/migrations/20261229T2200_9lggu4_qbo_traspaso_suplidos.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; se deshace con su contraasiento.
+esperado: qbo-octubre2-9lggu4 · cuentas 521 de suplidos con saldo = 0
+esperado: qbo-octubre2-9lggu4 · saldo de la 438 y de la 555 de la socia, en céntimos = -304896
+esperado: qbo-octubre2-9lggu4 · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes
+esperado: qbo-octubre2-9lggu4 · banco de QBO a 31/10, en céntimos = 6215696

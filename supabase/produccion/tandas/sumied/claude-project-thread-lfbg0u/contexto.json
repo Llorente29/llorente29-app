@@ -1,15 +1,30 @@
 {
- "_que": "EMC12 · la pasada de EMC10, sin sesión · medido en SOLO LECTURA en producción el 28/12/2026 a las 23:23Z, ANTES de la tanda: conta_del_despacho_apuntar_todas es la de EMC10 (md5 7afc166d). La cambia con su respaldo; al aplicarse no escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
- "medido": "2026-12-28T23:23Z",
+ "_que": "La parada por no tener su PDF vuelve a la cola de Cegid · medido en PRODUCCIÓN en solo lectura el 30/12: cambia una función (misma firma), ningún dato. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-30T14:40Z",
  "tanda": {
-  "supabase/migrations/20261229T0430_lfbg0u_emc12_del_despacho_sin_sesion.sql": "e01569dc2ca999678bdca1a2ba6a9e6b"
+  "supabase/migrations/20261230T1700_lfbg0u_parada_por_su_pdf.sql": "79c859c85939c53c64b8db99af040a53"
  },
  "contexto": {
-  "tablas": ["public.company", "public.conta_emitida_a_cliente", "public.conta_erp10_salida_empresa", "public.customer_invoice", "public.supplier_invoice", "public.supplier_invoice_auto"],
-  "funciones": ["public._conta_303_estimacion(uuid)", "public._conta_del_despacho_apuntar(uuid)", "public._respaldar_funcion(text,text)", "public.conta_del_despacho_apuntar_todas(integer)"],
+  "tablas": [
+   "public.account_connector",
+   "public.connector",
+   "public.conta_erp10_libro_cola",
+   "public.conta_erp10_libro_ingresos",
+   "public.conta_erp10_libro_salida_factura",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_estimacion_erp10",
+   "public.customer_invoice"
+  ],
+  "funciones": [
+   "public.conta_erp10_libro_pendientes(integer)",
+   "public.conta_mes_cerrado(uuid,date)"
+  ],
   "filas": {},
   "otras": {},
-  "camino": { "tablas": [], "funciones": ["public.conta_del_despacho_apuntar_todas(integer)"] },
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
   "usos": {},
   "registro": []
  }

@@ -280,6 +280,8 @@ jobs:
             '[prueba-c0009:dia-tpv]'*) S=scripts/conta/diez/prueba-c0009-dia-tpv.ts ;;
             # FRC1 (26/12): ¿se puede corregir por la conexión el asiento de un abono de prueba (PUT), y sale la 477 de una ISP? Escribe: solo con el «sí» de Julio.
             '[prueba-c0009:corregir-asiento]'*) S=scripts/conta/diez/prueba-c0009-corregir-asiento.ts ;;
+            # ESP9 (30/12): una venta exenta, una con suplidos, una compra con el IVA al gasto y una intracomunitaria, inventadas de 1 € (lo pidió Julio: que las paradas pasen solas).
+            '[prueba-c0009:paradas]'*) S=scripts/conta/diez/prueba-c0009-paradas.ts ;;
             '[prueba-c0009:'*) echo "::error::Etiqueta de prueba desconocida: ${MENSAJE%%]*}]"; exit 1 ;;
             *) S=scripts/conta/diez/prueba-c0009.ts ;;
           esac

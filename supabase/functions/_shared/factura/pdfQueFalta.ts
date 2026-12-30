@@ -7,6 +7,7 @@
 
 import type { DatosFacturaPdf } from '../facturaVentaPdf.ts'
 import type { DatosFacturaQbo } from '../facturaQboPdf.ts'
+import { datosDeEmitida, emitidaDeLaBase } from './loteQbo/lote.ts'
 import { datosQboDeVenta, diferenciasDeLineas, direccionQbo, MENCION_SIN_IVA, pagadoDeCobros } from './qboDeVenta.ts'
 
 type Num = number | string
@@ -30,7 +31,14 @@ export interface FacturaSinPdf {
   corrige: { numero: string; tipo: string; motivo: string | null; lineas: { concepto: string; tipo: Num; importe: Num }[] } | null
 }
 
+/** Una de «Facturar el mes»: lo guardado al emitirla, como lo da conta_qbo_pdf_de_emitidas. */
+export interface EmitidaSinPdf { id: string; numero: string; guardada: Record<string, unknown> }
+
 const n = (x: Num | null | undefined) => Number(x ?? 0)
+
+/** La de «Facturar el mes», con lo guardado y el mismo PDF que hace esa pantalla; las demás, con sus líneas. */
+export const datosDe = (f: FacturaSinPdf | EmitidaSinPdf, emisor: DatosFacturaQbo['emisor']): DatosFacturaQbo =>
+  'guardada' in f ? datosDeEmitida(emitidaDeLaBase(f.guardada), emisor) : datosDeSinPdf(f, emisor)
 
 /** Lo que pinta el modelo de QBO de esa factura. Lanza si lleva algo que el modelo no pinta (y el PDF no se hace). */
 export function datosDeSinPdf(f: FacturaSinPdf, emisor: DatosFacturaQbo['emisor']): DatosFacturaQbo {
@@ -58,7 +66,7 @@ export function datosDeSinPdf(f: FacturaSinPdf, emisor: DatosFacturaQbo['emisor'
 }
 
 export interface PiezasPdf {
-  pendientes: () => Promise<{ id: string; account_id: string; company_id: string; factura: FacturaSinPdf }[]>
+  pendientes: () => Promise<{ id: string; account_id: string; company_id: string; factura: FacturaSinPdf | EmitidaSinPdf }[]>
   /** El emisor de la empresa, con su logo. */
   emisor: (companyId: string) => Promise<DatosFacturaQbo['emisor']>
   /** facturaQboPdf con jsPDF. */
@@ -76,7 +84,7 @@ export async function hacerLosQueFaltan(p: PiezasPdf, tope = 3): Promise<{ hecho
     try {
       const e = emisores.get(x.company_id) ?? (await p.emisor(x.company_id))
       emisores.set(x.company_id, e)
-      await p.guardar(x.account_id, x.id, p.pintar(datosDeSinPdf(x.factura, e)))
+      await p.guardar(x.account_id, x.id, p.pintar(datosDe(x.factura, e)))
       r.hechos.push(x.factura.numero)
     } catch (err) { r.fallos.push({ numero: x.factura.numero, motivo: err instanceof Error ? err.message : String(err) }) }
   }

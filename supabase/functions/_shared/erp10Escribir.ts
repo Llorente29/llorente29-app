@@ -10,7 +10,8 @@
 // _shared/diezRecibida.ts): TipoAsiento 2, TipoFactura 1, el proveedor con su NIF y su
 // nombre, hasta tres tipos de IVA y los gastos en Apuntes, que suman las bases.
 // Lo que no está medido por aquí no sale por aquí (sale por el Excel, que no cambia):
-// intracomunitaria, más de tres tipos de IVA, y una retención de un tipo sin medir.
+// más de tres tipos de IVA, y una retención de un tipo sin medir.
+// ESP9 (30/12) · La intracomunitaria (TipoFactura 7), la venta exenta, la que lleva suplidos y la compra con el IVA al gasto, medidas en QBO y en la C0009, sí.
 // FRC2 (26/12) · La inversión del sujeto pasivo de fuera de la UE, sí; y el asiento de un abono y el de una ISP, que ERP10 hace mal, se corrigen al entrar (mirarAsiento).
 // A30 (05/12) · La inversión del sujeto pasivo de España, medida en el ERP10 de QBO, sí (TipoFactura 6).
 // A28 (05/12) · La retención medida en el ERP10 de QBO («Mirar una factura de ERP10»), sí: RETENCIONES_RECIBIDAS.
@@ -58,22 +59,26 @@ export { RETENCIONES_RECIBIDAS, retencionMedida }
  * demás, como las clases (la primera recibida, la primera emitida…). Una recibida con retención es su propia clase de
  * prueba: aunque ya hayan salido recibidas, la primera con retención sale sola.
  */
-export type Subclase = 'recibida_retencion' | 'recibida_isp'
+export type Subclase = 'recibida_retencion' | 'recibida_isp' | 'recibida_intra'
 /** A30 · Y una recibida con inversión del sujeto pasivo (ISP interior), otra: la primera, sola, aunque ya hayan salido recibidas. */
 export function subclaseDe(x: { clase: string; api?: unknown }): Subclase | null {
   if (x.clase !== 'recibida') return null
   const a = x.api as RecibidaParaApi | undefined
   if (a?.retencion) return 'recibida_retencion'
   if (a?.tipoOperacion === 'ISP') return 'recibida_isp'
+  // ESP9 · Y una intracomunitaria de servicios, por su lado: lleva otro TipoFactura.
+  if (a?.tipoOperacion === 'AIS') return 'recibida_intra'
   return null
 }
 export const PRIMERA_SUBCLASE: Record<Subclase, string> = {
   recibida_retencion: 'No se ha mandado: la primera factura recibida con retención de esta sociedad sale sola, para probar. Comprueba esa en el paso 3 (con su 4751) y después saca esta.',
   recibida_isp: 'No se ha mandado: la primera factura recibida con inversión del sujeto pasivo de esta sociedad sale sola, para probar. Comprueba esa en el paso 3 (con su 472 y su 477) y después saca esta.',
+  recibida_intra: 'No se ha mandado: la primera factura recibida intracomunitaria de esta sociedad sale sola, para probar. Comprueba esa en el paso 3 (con su 472 y su 477) y después saca esta.',
 }
 export const SIN_COMPROBAR_SUBCLASE: Record<Subclase, string> = {
   recibida_retencion: 'No se ha mandado: antes de sacar más facturas recibidas con retención, comprueba en el paso 3 la de prueba (con su 4751) y dala por igualada.',
   recibida_isp: 'No se ha mandado: antes de sacar más facturas recibidas con inversión del sujeto pasivo, comprueba en el paso 3 la de prueba (con su 472 y su 477) y dala por igualada.',
+  recibida_intra: 'No se ha mandado: antes de sacar más facturas recibidas intracomunitarias, comprueba en el paso 3 la de prueba (con su 472 y su 477) y dala por igualada.',
 }
 
 /** ESP5 · El TipoRectificativa de FacturaData de una rectificativa por diferencias (el de las 3341, 3342 y 3343 de QBO). */
@@ -89,6 +94,10 @@ export const numeroComparable = (x: unknown) => String(x ?? '').replace(/\s+/g, 
 
 /** A30 · El TipoFactura de una recibida con inversión del sujeto pasivo: de España (medido en la 2026/2/372 del ERP10 de QBO) y, FRC2, de fuera de la UE (las de la 1557). */
 export const TIPO_FACTURA_ISP = 6
+/** ESP9 (30/12) · Y el de una intracomunitaria de servicios (GoCardless…): el 7, medido en Diez (I01f: 6 de 6 metidas a mano, y la inventada de la C0009, documento 3176). */
+export const TIPO_FACTURA_INTRA = 7
+/** ESP9 · La que lleva el IVA autoliquidado (472 y 477 por lo mismo): el proveedor cobra solo la base. */
+const autoliquidada = (x: Pick<RecibidaParaApi, 'tipoOperacion'>) => x.tipoOperacion === 'ISP' || x.tipoOperacion === 'AIS'
 
 /** La factura (FacturaData) de una recibida; o por qué no sale por aquí. */
 export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<string, unknown> } | { porque: string } {
@@ -106,13 +115,13 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
   // A30 · La inversión del sujeto pasivo de España, sí: medida el 05/12 con «Mirar una factura de ERP10» en la 2026/2/372 del
   // ERP10 de QBO (HUB, 07/10/2026, metida a mano): TipoFactura 6, el IVA autoliquidado en BaseImponible1/PorcentajeIVA1/CuotaIVA1
   // (40 · 21 · 8,4), TotalFactura 40 = las bases, sin la cuota, y en Apuntes solo el gasto (62900003 40); el 472/477 lo pone
-  // ERP10 (asiento 62900003 D 40 · 47200021 D 8,4 · 47700021 H 8,4 · 40000017 H 40). La intracomunitaria, no (sin medir).
-  if (x.tipoOperacion === 'AIS') return { porque: 'Es intracomunitaria, y por aquí todavía no sale. Sácala con el Excel.' }
+  // ERP10 (asiento 62900003 D 40 · 47200021 D 8,4 · 47700021 H 8,4 · 40000017 H 40).
+  // ESP9 (30/12) · La intracomunitaria de servicios, con esa misma forma y su TipoFactura (7).
   // FRC2 (26/12) · La de fuera de la UE, con el mismo TipoFactura 6: así están en la 1557 las de fuera metidas a mano (2026/2/284, 286 y 303), con su 477.
   if (x.tipoOperacion === 'ISP' && x.ispInterior == null) return { porque: 'Es de inversión del sujeto pasivo y no se ha podido leer si es de España o de fuera de la UE. Sácala con el Excel.' }
-  if (x.tipoOperacion !== 'OI' && x.tipoOperacion !== 'ISP') return { porque: `Su tipo de operación («${x.tipoOperacion}») no sale por aquí. Sácala con el Excel.` }
-  const isp = x.tipoOperacion === 'ISP'
-  if (isp && ret) return { porque: 'Es de inversión del sujeto pasivo y lleva retención, y eso por aquí no está medido. Sácala con el Excel.' }
+  if (x.tipoOperacion !== 'OI' && !autoliquidada(x)) return { porque: `Su tipo de operación («${x.tipoOperacion}») no sale por aquí. Sácala con el Excel.` }
+  const isp = autoliquidada(x), intra = x.tipoOperacion === 'AIS'
+  if (isp && ret) return { porque: `Es ${intra ? 'intracomunitaria' : 'de inversión del sujeto pasivo'} y lleva retención, y eso por aquí no está medido. Sácala con el Excel.` }
   if (!x.nombre.trim()) return { porque: 'Le falta el nombre del proveedor.' }
   if (!x.iva.length) return { porque: 'No lleva IVA, y ERP10 la guarda con su registro de IVA.' }
   if (x.iva.length > 3) return { porque: `Lleva ${x.iva.length} tipos de IVA, y por aquí salen hasta tres. Sácala con el Excel.` }
@@ -124,14 +133,21 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
   if (sumaGastos !== bases) return { porque: `El gasto (${e(sumaGastos)}) no es la suma de las bases (${e(bases)}): ERP10 lo exige.` }
   // A28 · Con retención, TotalFactura es lo que se paga al proveedor: bases + cuotas − retención (medido: 2760 = 2300 + 483 − 23).
   const retenido = ret?.cuota ?? 0
-  if (ret && ret.base !== bases) return { porque: `La base de la retención (${e(ret.base)}) no es la suma de las bases (${e(bases)}). Sácala con el Excel.` }
-  if (ret && Math.round((bases * ret.pct) / 100) !== ret.cuota) return { porque: `La retención (${e(ret.cuota)}) no es el ${ret.pct} % de la base (${e(bases)}). Sácala con el Excel.` }
+  // EMC14 (30/12) · Con suplidos, como la venta (ESP9): en Apuntes con el gasto, sin base de IVA; TotalFactura los suma y TotalGastosIngresos es el total menos la
+  // cuota. Probada en la C0009 (scripts/conta/diez/prueba-c0009-paradas.ts).
+  const suplidos = (x.suplidos ?? []).filter((s) => s.importe !== 0), sup = suplidos.reduce((t, s) => t + s.importe, 0)
+  if (suplidos.some((s) => s.importe < 0)) return { porque: 'Lleva un suplido en negativo, y por aquí no está medido. Métela a mano en ERP10.' }
+  if (sup && (ret || isp || abono)) return { porque: 'Es una compra con suplidos que además lleva retención, se autoliquida o es un abono, y por aquí no está medido. Métela a mano en ERP10.' }
+  // RET4 (30/12) · Puede retener solo sobre parte de las bases (la asesoría, sí; sus extras, no): BaseRetencion es esa parte y lo demás va igual, como en autónomos
+  // (RET3, 32 medidas). Probada en la C0009 (documento 3375, scripts/conta/diez/prueba-c0009-paradas.ts). Nunca sobre más.
+  if (ret && ret.base > bases) return { porque: `La base de la retención (${e(ret.base)}) es mayor que la suma de las bases (${e(bases)}). Míralo en Sumied.` }
+  if (ret && Math.round((ret.base * ret.pct) / 100) !== ret.cuota) return { porque: `La retención (${e(ret.cuota)}) no es el ${ret.pct} % de su base (${e(ret.base)}). Míralo en Sumied.` }
   if (isp) {
     // A30 · En la ISP el proveedor cobra la base: el total son las bases; la cuota la autoliquidas tú (472/477).
-    if (cuotas <= 0) return { porque: 'Es de inversión del sujeto pasivo y no lleva el IVA que autoliquidas (472/477). Míralo en Sumied.' }
-    if (bases !== x.total) return { porque: `No cuadra: en una inversión del sujeto pasivo el total (${e(x.total)}) son las bases (${e(bases)}), sin la cuota.` }
-  } else if (bases + cuotas - retenido !== x.total) {
-    return { porque: ret ? `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} − retención ${e(retenido)} no son el total ${e(x.total)}.` : `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} no son el total ${e(x.total)}.` }
+    if (cuotas <= 0) return { porque: `Es ${intra ? 'intracomunitaria' : 'de inversión del sujeto pasivo'} y no lleva el IVA que autoliquidas (472/477). Míralo en Sumied.` }
+    if (bases !== x.total) return { porque: `No cuadra: en una ${intra ? 'intracomunitaria' : 'inversión del sujeto pasivo'} el total (${e(x.total)}) son las bases (${e(bases)}), sin la cuota.` }
+  } else if (bases + cuotas - retenido + sup !== x.total) {
+    return { porque: ret ? `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} − retención ${e(retenido)} no son el total ${e(x.total)}.` : `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)}${sup ? ` + suplidos ${e(sup)}` : ''} no son el total ${e(x.total)}.` }
   }
   if (x.total === 0 || (abono && !x.abonoPorApi)) return { porque: 'Es un abono (total negativo o cero), y por aquí no está medido. Sácalo con el Excel.' }
   if (abono && (x.iva.some((i) => i.base > 0 || i.cuota > 0) || gastos.some((g) => g.importe > 0))) return { porque: 'Es un abono que mezcla importes a favor y en contra, y por aquí no está medido. Sácalo con el Excel.' }
@@ -150,7 +166,7 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
     // debe 48,40 · haber 40). La 2/372, metida a mano, lleva ProrrataIva true y sus 4 líneas; es el único dato que las
     // distingue. Va ProrrataIva true en la ISP. FRC2 (26/12, C0009, documento 3370): no basta, tampoco pone la 477; se la pone
     // Sumied al entrar (mirarAsiento). En la de fuera de la UE no va: las de la 1557 no lo llevan.
-    Ejercicio: x.fechaAsiento.slice(0, 4), Serie: SERIE_RECIBIDAS, TipoAsiento: 2, TipoFactura: isp ? TIPO_FACTURA_ISP : 1,
+    Ejercicio: x.fechaAsiento.slice(0, 4), Serie: SERIE_RECIBIDAS, TipoAsiento: 2, TipoFactura: intra ? TIPO_FACTURA_INTRA : isp ? TIPO_FACTURA_ISP : 1,
     // A29 (medido el 05/12 en el ERP10 de QBO): en las recibidas, ERP10 apunta el asiento en la «Fecha introducción»
     // (FechaIntroduccionFactura), no en `Fecha`. Con la de hoy, las 6 de noviembre quedaron con asiento del 05/12.
     // Va la fecha del asiento de Sumied, la misma que pone QBO a mano.
@@ -160,9 +176,10 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
     ...tipos,
     // A28 · La retención, como la guarda ERP10 (medido): su TipoRetencion, base, % y cuota. La subcuenta la pone ERP10 por el tipo.
     ...(ret && medida ? { TipoRetencion: medida.tipoRetencion, BaseRetencion: e(ret.base), PorcentajeRetencion: ret.pct, CuotaRetencion: e(ret.cuota) } : {}),
-    ...(isp && x.ispInterior ? { ProrrataIva: true } : {}),
-    TotalFactura: e(x.total), TotalGastosIngresos: e(bases),
-    Apuntes: [...gastos].sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((g, i) => ({ Linea: i + 1, Cuenta: g.cuenta, Concepto: descripcion, Fecha: fecha, Importe: e(g.importe) })),
+    // ESP9 · La intracomunitaria también lo lleva: así están las de QBO metidas a mano (TipoFactura 7).
+    ...(intra || (isp && x.ispInterior) ? { ProrrataIva: true } : {}),
+    TotalFactura: e(x.total), TotalGastosIngresos: e(bases + sup),
+    Apuntes: [...gastos, ...suplidos].sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((g, i) => ({ Linea: i + 1, Cuenta: g.cuenta, Concepto: descripcion, Fecha: fecha, Importe: e(g.importe) })),
   }
   return { factura }
 }
@@ -188,11 +205,17 @@ export function facturaEmitidaErp10(x: EmitidaParaApi, o: { hoy: string }): { fa
   const bases = x.iva.reduce((t, i) => t + i.base, 0)
   const cuotas = x.iva.reduce((t, i) => t + i.cuota, 0)
   const suma = ingresos.reduce((t, g) => t + g.importe, 0)
+  // ESP9 (30/12) · Exenta (medido en QBO: una base sin tipo ni cuota, TipoFactura 1) y con suplidos (medido en QBO: van en Apuntes con
+  // los ingresos, TotalFactura los suma y TotalGastosIngresos es el total menos la cuota).
+  const suplidos = (x.suplidos ?? []).filter((s) => s.importe !== 0), sup = suplidos.reduce((t, s) => t + s.importe, 0)
+  if (x.exenta && (cuotas !== 0 || x.iva.length !== 1)) return { porque: 'Es una venta exenta y lleva IVA. Míralo en Sumied.' }
+  if (suplidos.some((s) => s.importe < 0)) return { porque: 'Lleva un suplido en negativo, y por aquí no está medido. Métela a mano en ERP10.' }
+  if ((x.exenta || sup) && (ret || x.rectifica || x.devolucion || (x.exenta && sup))) return { porque: `Es una venta ${x.exenta ? 'exenta' : 'con suplidos'} que además lleva retención, suplidos o corrige otra, y por aquí no está medido. Métela a mano en ERP10.` }
   if (suma !== bases) return { porque: `Los ingresos (${e(suma)}) no son la suma de las bases (${e(bases)}): ERP10 lo exige.` }
   // X38 · Con retención, el total es lo que paga el cliente: bases + cuotas − retención (como el Excel, X36c).
   const retenido = ret?.cuota ?? 0
-  if (bases + cuotas - retenido !== x.total) {
-    return { porque: ret ? `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} − retención ${e(retenido)} no son el total ${e(x.total)}.` : `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} no son el total ${e(x.total)}.` }
+  if (bases + cuotas - retenido + sup !== x.total) {
+    return { porque: ret ? `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} − retención ${e(retenido)} no son el total ${e(x.total)}.` : `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)}${sup ? ` + suplidos ${e(sup)}` : ''} no son el total ${e(x.total)}.` }
   }
   const rec = x.rectifica ?? null
   if (rec && (!rec.numero.trim() || !/^\d{4}-\d{2}-\d{2}/.test(rec.fecha))) return { porque: 'Es una rectificativa sin el número o la fecha de la factura que corrige. No sale.' }
@@ -225,8 +248,8 @@ export function facturaEmitidaErp10(x: EmitidaParaApi, o: { hoy: string }): { fa
       // ESP5 · Una rectificativa por diferencias, como las guarda ERP10 (medido en las 3341, 3342 y 3343 de QBO, metidas a mano
       // el 22/12): tipo 2, el número y la fecha de la que corrige, y todos los importes con su signo. Lo demás, como cualquier otra.
       ...(rec ? { TipoRectificativa: TIPO_RECTIFICATIVA_DIFERENCIAS, NumeroFacturaRectificativa: rec.numero.trim(), FechaFacturaRectificativa: aaaammdd(rec.fecha) } : {}),
-      TotalFactura: e(x.total), TotalGastosIngresos: e(bases),
-      Apuntes: [...ingresos].sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((g, i) => ({ Linea: i + 1, Cuenta: g.cuenta, Concepto: descripcion, Fecha: fecha, Importe: e(g.importe) })),
+      TotalFactura: e(x.total), TotalGastosIngresos: e(bases + sup),
+      Apuntes: [...ingresos, ...suplidos].sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((g, i) => ({ Linea: i + 1, Cuenta: g.cuenta, Concepto: descripcion, Fecha: fecha, Importe: e(g.importe) })),
     },
   }
 }
@@ -305,6 +328,13 @@ const delEnvio = (v: Envio, p: PuertoEscribir): DelEnvio => ({ propia: !!v.alta_
 export const numeroErp10 = (ejercicio: unknown, serie: unknown, documento: unknown) => `${ejercicio ?? ''}|${serie ?? ''}/${documento ?? ''}`
 
 export interface PuertoEscribir {
+  /**
+   * EMC13 · Las facturas del despacho a su cliente, que nadie mira al salir. De toda recibida que entra se lee el asiento que ha hecho ERP10 (no solo de los
+   * abonos y las subclases): si no es el suyo o no se puede leer, queda por mirar y no sale ninguna más. Y su proveedor tiene que ser el de esa subcuenta allí.
+   */
+  comprobarAsiento?: boolean
+  /** EMC13 · Los números de ERP10 que Sumied ya conoce de esa empresa (los que mandó y los que trajo), como los da numeroErp10. Uno del mismo proveedor que no esté aquí puede ser esta misma. */
+  conocidos?(entryId: string): Promise<Set<string>>
   /** conta_erp10_envio_tomar: coge el asiento (una sola sentencia). */
   tomar(entryId: string, clase: 'recibida' | 'emitida' | 'asiento'): Promise<{ tomado: boolean; envio: Envio }>
   /** Apunta lo que ha pasado en la fila del asiento. */
@@ -313,6 +343,8 @@ export interface PuertoEscribir {
   pdf(ruta: string): Promise<Uint8Array>
   erp10: {
     tieneSubcuenta(codigo: string): Promise<boolean>
+    /** EMC13 · De quién es una subcuenta de ERP10; null si no lo dice. */
+    fichaSubcuenta?(codigo: string): Promise<{ nif: string; nombre: string } | null>
     crearSubcuenta(sc: { Codigo: string; Descripcion: string; NIF?: string | null }): Promise<void>
     facturasDelMes(aaaa_mm: string): Promise<Record<string, unknown>[]>
     altaFactura(fd: Record<string, unknown>): Promise<Record<string, unknown>>
@@ -409,12 +441,14 @@ const rechazada = (x: unknown) => {
 /** Saca una recibida a ERP10, sin que pueda salir dos veces. */
 export function sacarRecibida(x: RecibidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
   const subclase = subclaseDe({ clase: 'recibida', api: x })
-  return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])],
-    subclase, ...(x.total < 0 || subclase ? { asiento: asientoEsperado(x) } : {}) }, cuentasNuevas, pdf, p)
+  return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.suplidos ?? []).map((s) => s.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])],
+    subclase, tercero: { cuenta: x.proveedor, nif: x.nif, nombre: x.nombre }, ...(x.total < 0 || subclase || x.suplidos?.length || p.comprobarAsiento ? { asiento: asientoEsperado(x) } : {}) }, cuentasNuevas, pdf, p)
 }
 /** X10c · Saca una emitida a ERP10, con las mismas protecciones. */
 export function sacarEmitida(x: EmitidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
-  return sacarFactura({ clase: 'emitida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaEmitidaErp10(x, { hoy: p.hoy }), usa: [x.cliente, ...x.ingresos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])] }, cuentasNuevas, pdf, p)
+  return sacarFactura({ clase: 'emitida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaEmitidaErp10(x, { hoy: p.hoy }), usa: [x.cliente, ...x.ingresos.map((g) => g.cuenta), ...(x.suplidos ?? []).map((s) => s.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])],
+    // ESP9 · De una exenta o con suplidos, se lee el asiento que ha hecho ERP10 (sin corregir nada).
+    ...(x.exenta || x.suplidos?.length ? { asiento: asientoEsperadoEmitida(x) } : {}) }, cuentasNuevas, pdf, p)
 }
 
 type Pedida = {
@@ -425,6 +459,8 @@ type Pedida = {
   /** FRC1 · El asiento que tiene que hacer ERP10, si es de las que se comprueban al entrar (asientoEsperado). */
   asiento?: AsientoEsperado
   subclase?: Subclase | null
+  /** EMC13 · El proveedor, para ver que su subcuenta de ERP10 es la suya. */
+  tercero?: { cuenta: string; nif: string; nombre: string }
 }
 
 /**
@@ -439,12 +475,21 @@ export function asientoEsperado(x: RecibidaParaApi): AsientoEsperado {
   const netos = new Map<string, number>()
   const suma = (k: string, n: number) => netos.set(k, (netos.get(k) ?? 0) + n)
   const cuotas = x.iva.reduce((t, i) => t + i.cuota, 0)
-  for (const g of x.gastos) suma(g.cuenta, g.importe)
+  for (const g of [...x.gastos, ...(x.suplidos ?? [])]) suma(g.cuenta, g.importe)
   suma('472', cuotas)
-  if (x.tipoOperacion === 'ISP') suma('477', -cuotas)
+  if (autoliquidada(x)) suma('477', -cuotas)
   if (x.retencion) suma(x.retencion.cuenta, -x.retencion.cuota)
   suma(x.proveedor, -x.total)
-  return { netos, alHaber: new Set([x.proveedor, '477', ...(x.retencion ? [x.retencion.cuenta] : [])]), corrige: x.total < 0 ? 'abono' : x.tipoOperacion === 'ISP' ? 'isp' : null }
+  return { netos, alHaber: new Set([x.proveedor, '477', ...(x.retencion ? [x.retencion.cuenta] : [])]), corrige: x.total < 0 ? 'abono' : autoliquidada(x) ? 'isp' : null }
+}
+/** ESP9 · El asiento que ERP10 tiene que hacer de una venta: el cliente al debe; ingresos, suplidos e IVA al haber. Nunca se corrige solo. */
+export function asientoEsperadoEmitida(x: EmitidaParaApi): AsientoEsperado {
+  const netos = new Map<string, number>()
+  const suma = (k: string, n: number) => { if (n) netos.set(k, (netos.get(k) ?? 0) + n) }
+  suma(x.cliente, x.total)
+  for (const g of [...x.ingresos, ...(x.suplidos ?? [])]) suma(g.cuenta, -g.importe)
+  suma('477', -x.iva.reduce((t, i) => t + i.cuota, 0))
+  return { netos, alHaber: new Set([...netos].filter(([, n]) => n < 0).map(([k]) => k)), corrige: null }
 }
 const cuentaOFamilia = (cuenta: unknown) => { const c = String(cuenta ?? '').trim(); return /^47[27]/.test(c) ? c.slice(0, 3) : c }
 /** FRC1 · En qué se aparta el asiento de ERP10 del esperado, en palabras; vacío si es el mismo. */
@@ -501,7 +546,10 @@ async function mirarAsiento(x: AsientoEsperado, numero: string, d: { ejercicio: 
   const otra = `No sale ${x.corrige === 'abono' ? OTRO_ABONO : 'sola ninguna otra como ella'} hasta que lo corrijas en ERP10 y des el mes por igualado en el paso 3.`
   const leer = async () => (await p.erp10.asientoSuelto?.(d.ejercicio, d.serie, d.documento).catch(() => null)) ?? null
   const a = await leer()
-  if (!a?.Detalles?.length) return x.corrige ? { por_mirar: `No se ha podido leer en ERP10 el asiento de ${donde}, y ERP10 no los hace bien solo. ${otra}` } : {}
+  if (!a?.Detalles?.length) {
+    if (!x.corrige) return p.comprobarAsiento ? { por_mirar: `No se ha podido leer en ERP10 el asiento de ${donde}. ${otra}` } : {}
+    return { por_mirar: `No se ha podido leer en ERP10 el asiento de ${donde}, y ERP10 no los hace bien solo. ${otra}` }
+  }
   const fuera = asientoDistinto(x.netos, a.Detalles)
   if (!fuera.length) return visto()
   const mal = (porque = '') => ({ por_mirar: `ERP10 no ha hecho bien el asiento de ${donde}: ${fuera.join('; ')}.${porque} ${otra}` })
@@ -558,11 +606,11 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
         if (mal) { await p.poner(v.id, { por_mirar: mal }); return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: true, porque: mal, ...parar(x.clase) } }
       }
       // FRC1 · Y su asiento, si se cortó antes de mirarlo. FRC2: también el de la que pidió este envío y encontró al volver (solo se mira).
-      if (x.asiento && !v.lote_id && !v.por_mirar && !v.asiento_visto_en && v.como !== 'excel' && (!v.enlazada || (v.alta_pedida_en && x.asiento.corrige)) && v.erp10_ejercicio && v.erp10_serie && v.erp10_documento) {
+      if (x.asiento && !v.lote_id && !v.por_mirar && !v.asiento_visto_en && v.como !== 'excel' && (!v.enlazada || (v.alta_pedida_en && (x.asiento.corrige || p.comprobarAsiento))) && v.erp10_ejercicio && v.erp10_serie && v.erp10_documento) {
         const visto = await mirarAsiento(x.asiento, x.numero, { ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, hallada: v.enlazada }, p)
         if (Object.keys(visto).length) await p.poner(v.id, visto)
         if (visto.por_mirar) {
-          return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: true, porque: visto.por_mirar, ...pararPorAsiento(x) }
+          return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: true, porque: visto.por_mirar, ...pararPorAsiento(x, p) }
         }
       }
       return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio ?? undefined, serie: v.erp10_serie ?? undefined, documento: v.erp10_documento ?? undefined, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: !v.lote_id, ...(porquePdf ? { porque: porquePdf } : {}) }
@@ -579,13 +627,15 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
     await serieEnErp10(String(hecha.factura.Serie), p)
     // 2 · Las cuentas que ERP10 no tiene, antes de la factura que las usa.
     await altasDeCuentas(x.usa, cuentasNuevas, p)
+    if (p.comprobarAsiento && x.tercero) await esSuSubcuenta(x.tercero, p)
     // 3 · ¿Ya está en ERP10? X31 · 2: no se enlaza sola; queda en duda para una persona. Si no, la escribe.
     const r = await facturaEnErp10(fd, x, p, e)
     if ('duda' in r) return await enDuda(v.id, base, r.duda, p)
     ;({ ejercicio, serie, documento, enlazada } = r)
   } catch (err) {
     const porque = mensaje(err)
-    await p.poner(v.id, { estado: 'no_pudo', motivo: porque })
+    // EMC13 · Un «no» de ERP10 a la que se acaba de pedir: no está dentro, y la próxima vez se vuelve a comprobar entera.
+    await p.poner(v.id, { estado: 'no_pudo', motivo: porque, ...(p.comprobarAsiento && !v.alta_pedida_en && rechazada(err) ? { alta_pedida_en: null } : {}) })
     return { ...base, estado: 'no_pudo', porque }
   }
   // X38 · ¿En su serie? Si ERP10 la ha guardado en otra, la API no deja elegirla: queda apuntada donde está, y no sale ninguna más.
@@ -594,12 +644,12 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
     ? `ERP10 ha guardado la ${x.numero} en la serie ${serie} (asiento ${documento}), y se pidió la ${pedida}: no se manda ninguna más. Corrígela a mano en ERP10 y dilo.`
     : null
   // En el acto: en ERP10, con su número.
-  await p.poner(v.id, { estado: 'en_erp10', erp10_ejercicio: ejercicio, erp10_serie: serie, erp10_documento: documento, enlazada, motivo: otraSerie })
+  await p.poner(v.id, { estado: 'en_erp10', erp10_ejercicio: ejercicio, erp10_serie: serie, erp10_documento: documento, enlazada, motivo: otraSerie, ...(otraSerie && p.comprobarAsiento ? { por_mirar: otraSerie } : {}) })
   // ESP5 · Una rectificativa (ESP7: o un abono de proveedor), leída de vuelta: si ERP10 no la ha guardado como se mandó, queda dicho en su envío y no sale otra.
   const mal = seLeeDeVuelta(x.clase, fd) && !otraSerie ? await rectificativaMal(fd, x.numero, { ejercicio, serie, documento }, p) : null
   if (mal) await p.poner(v.id, { por_mirar: mal })
   // FRC1 · Y de las que se prueban (con retención, con inversión del sujeto pasivo) y los abonos, el asiento que ha hecho ERP10 (FRC2: corregido).
-  const visto = x.asiento && !mal && !otraSerie && (!enlazada || x.asiento.corrige) ? await mirarAsiento(x.asiento, x.numero, { ejercicio, serie, documento, hallada: enlazada }, p) : {}
+  const visto = x.asiento && !mal && !otraSerie && (!enlazada || x.asiento.corrige || p.comprobarAsiento) ? await mirarAsiento(x.asiento, x.numero, { ejercicio, serie, documento, hallada: enlazada }, p) : {}
   if (Object.keys(visto).length) await p.poner(v.id, visto)
 
   // 4 · El PDF, a la que acaba de entrar o a la que escribió este mismo envío antes de cortarse (es la suya). A una que
@@ -613,13 +663,13 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
   }
   if (otraSerie) return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, porque: otraSerie, parar: true }
   if (mal) return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, porque: mal, ...parar(x.clase) }
-  return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, ...(visto.por_mirar || motivoPdf ? { porque: visto.por_mirar ?? motivoPdf ?? undefined } : {}), ...(visto.por_mirar ? pararPorAsiento(x) : {}) }
+  return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, ...(visto.por_mirar || motivoPdf ? { porque: visto.por_mirar ?? motivoPdf ?? undefined } : {}), ...(visto.por_mirar ? pararPorAsiento(x, p) : {}) }
 }
 
 /** ESP5 y ESP7 · Lo que se lee de vuelta al entrar: una rectificativa de venta o un abono de proveedor (una recibida en negativo). */
 const seLeeDeVuelta = (clase: Pedida['clase'], fd: Record<string, unknown>) => fd.TipoRectificativa != null || (clase === 'recibida' && Number(fd.TotalFactura) < 0)
 /** FRC2 · Y con el asiento mal: los demás abonos, o las demás de su subclase. */
-const pararPorAsiento = (x: Pedida): Partial<Resultado> => (x.asiento?.corrige === 'abono' ? parar(x.clase) : x.subclase ? { pararSubclase: x.subclase } : {})
+const pararPorAsiento = (x: Pedida, p: PuertoEscribir): Partial<Resultado> => (p.comprobarAsiento ? { parar: true } : x.asiento?.corrige === 'abono' ? parar(x.clase) : x.subclase ? { pararSubclase: x.subclase } : {})
 const parar = (clase: Pedida['clase']): Partial<Resultado> => (clase === 'recibida' ? { pararAbonos: true } : { pararRectificativas: true })
 
 /** ESP5 · Lee de vuelta la rectificativa que acaba de entrar y la compara con lo que se mandó. Nulo si está igual. */
@@ -661,6 +711,16 @@ async function altasDeCuentas(usa: Iterable<string>, cuentasNuevas: readonly Cue
   }
 }
 
+/** EMC13 · La subcuenta que ERP10 ya tenía, ¿es de este proveedor? Por su NIF; si allí no lo lleva, por su nombre entero (sin las palabras que lleva cualquiera). Si no, no se escribe en la cuenta de otro. */
+async function esSuSubcuenta(t: { cuenta: string; nif: string; nombre: string }, p: PuertoEscribir): Promise<void> {
+  const f = (await p.erp10.fichaSubcuenta?.(t.cuenta)) ?? null
+  if (!f) throw new Error(`ERP10 no dice de quién es la subcuenta ${t.cuenta}: no se manda.`)
+  const palabras = (x: string) => x.normalize('NFD').replace(/[^\p{L}\p{N} ]/gu, '').toUpperCase().split(/\s+/).filter((w) => w.length >= 3 && !/^(SLU|SLP|SOCIEDAD|LIMITADA|GESTORIA|ASESORIA|ASESORES|CONSULTING|SERVICIOS|DEL|LOS|LAS)$/.test(w))
+  const nif = nifComparable(f.nif)
+  if (nif ? nif === nifComparable(t.nif) : palabras(t.nombre).length > 0 && palabras(t.nombre).every((w) => palabras(f.nombre).includes(w))) return
+  throw new Error(`La subcuenta ${t.cuenta} es en ERP10 de otro («${f.nombre}»): no se manda. Cambia en Sumied la subcuenta del proveedor.`)
+}
+
 type EnErp10 = { ejercicio: string; serie: string; documento: number; enlazada: boolean }
 
 /** X31 · 2 · «Ya está en ERP10 (asiento N)»: lo que dice la fila en duda. */
@@ -688,6 +748,9 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
   // ESP7 · Un abono de proveedor metido a mano con otro número («AB12» por «AB-12»): el del mismo tercero e importe. FRC5 (26/12) · Y con
   // cualquier fecha, desde el mes anterior al del asiento hasta hoy: quien lo teclea puede poner otro número y otro día, y por la conexión no se borra.
   const gemelas: Record<string, unknown>[] = []
+  // EMC13 · Las del mismo proveedor que pueden ser esta con otro número: con su importe, o con las últimas cifras de su número.
+  const parecidas: Record<string, unknown>[] = []
+  const cifrasFinales = (v: unknown) => /(\d+)\D*$/.exec(String(v ?? ''))?.[1]?.replace(/^0+/, '') ?? ''
   const esAbono = x.clase === 'recibida' && cent(fd.TotalFactura) < 0
   const dia = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 8)
   const anterior = esAbono ? mesAnterior(x.fechaAsiento) : null
@@ -696,6 +759,7 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
       const mismoTercero = String(f.CuentaCliente ?? '') === String(fd.CuentaCliente)
         || (!!nifComparable(fd.CifCliente) && nifComparable(f.CifCliente) === nifComparable(fd.CifCliente))
       if (esAbono && mismoTercero && cent(f.TotalFactura) === cent(fd.TotalFactura)) gemelas.push(f)
+      if (p.conocidos && mismoTercero && (cent(f.TotalFactura) === cent(fd.TotalFactura) || cifrasFinales(f.NumeroFactura) === cifrasFinales(fd.NumeroFactura))) parecidas.push(f)
       // Del mes anterior, solo el abono igual: por su número se busca donde siempre.
       if (m === anterior) continue
       if (numeroComparable(f.NumeroFactura) !== numeroComparable(fd.NumeroFactura) || !mismoTercero || (f.Serie != null && String(f.Serie) !== String(fd.Serie))) continue
@@ -711,14 +775,20 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
     return { duda: { que: 'factura', ejercicio: String(ya[0].Ejercicio ?? fd.Ejercicio), serie: String(ya[0].Serie ?? fd.Serie), documento: Number(ya[0].Documento), cuantos: 1,
       numero: x.numero, fecha: ya[0].Fecha != null ? String(ya[0].Fecha) : null, totalErp10Cent: cent(ya[0].TotalFactura), totalSumiedCent: cent(fd.TotalFactura) } }
   }
+  const conocidos = p.conocidos && (parecidas.length || gemelas.length) ? await p.conocidos(e.entryId) : null
+  // EMC13 · Una que Sumied no ha traído todavía: puede ser esta, tecleada con otro número. Las que ya conoce, las miró la base antes de mandarla.
+  const nueva = conocidos && parecidas.find((f) => !conocidos.has(numeroErp10(f.Ejercicio ?? fd.Ejercicio, String(f.Serie ?? '').trim(), f.Documento)))
+  if (nueva) throw new Error(`En ERP10 hay otra de este proveedor que Sumied aún no ha traído («${String(nueva.NumeroFactura ?? '').trim()}», serie ${nueva.Serie}, asiento ${nueva.Documento}) y puede ser esta: no se manda.`)
   if (gemelas.length) {
-    const usados = p.usados ? await p.usados(e.entryId) : new Set<string>()
+    const usados = conocidos ?? (p.usados ? await p.usados(e.entryId) : new Set<string>())
     const g = gemelas.find((f) => !usados.has(numeroErp10(f.Ejercicio ?? fd.Ejercicio, f.Serie, f.Documento)))
     if (g) {
       const d = dia(g.FechaFactura ?? g.Fecha)
       throw new Error(`En ERP10 ya hay un abono de este proveedor por el mismo importe («${String(g.NumeroFactura ?? '').trim()}»${d.length === 8 ? `, del ${d.slice(6)}/${d.slice(4, 6)}/${d.slice(0, 4)}` : ''}, serie ${g.Serie}, asiento ${g.Documento}). Si es el mismo, márcalo como metido a mano; si es otro, mételo tú en ERP10. Así no se repite.`)
     }
   }
+  // EMC13 · Ya se pidió una vez y se cortó: si está, se ha enlazado arriba. Si no aparece, no se pide otra vez sola.
+  if (p.comprobarAsiento && e.propia) throw new Error('Se pidió a ERP10 y se cortó antes de saber si entró. No aparece allí: no se manda otra vez hasta que se mire.')
   await e.antes()
   const creada = await p.erp10.altaFactura(fd)
   return { ejercicio: String(creada.Ejercicio ?? fd.Ejercicio), serie: String(creada.Serie ?? fd.Serie), documento: Number(creada.Documento), enlazada: false }

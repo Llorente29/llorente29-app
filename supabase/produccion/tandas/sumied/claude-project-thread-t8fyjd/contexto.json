@@ -1,0 +1,33 @@
+{
+ "_que": "SUS5 · El recobro entero, solo · medido en SOLO LECTURA en producción el 29/12/2026 a las 13:15Z, ANTES de la tanda. Las ocho funciones que cambian tienen el mismo md5 que las de la base donde se escribió: _conta_recobro_auto_motivo 4845da11, _conta_recobro_semaforo 4b5b2e52, conta_recobro_auto_estado e3dc7ade, conta_recobro_modelo c65404dd, _conta_recobro_auto_empezar 775a371c, _conta_recobro_auto_pendientes e6742aa5 , conta_recobro_avisos_solos 067064b8 y conta_recobro_envio_empezar f45ee231. Añade cuatro columnas nulas y funciones nuevas; no enciende ni manda nada. Nada en el camino del pedido.",
+ "medido": "2026-12-29T13:15Z",
+ "tanda": {
+  "supabase/migrations/20261229T1430_t8fyjd_suspension_sola.sql": "baa0bd086440dcba4963803a63240b9e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_recobro_ajuste"
+  ],
+  "funciones": [
+   "public._conta_recobro_auto_empezar(uuid)",
+   "public._conta_recobro_auto_motivo(uuid)",
+   "public._conta_recobro_auto_pendientes()",
+   "public._conta_recobro_semaforo(uuid)",
+   "public._respaldar_funcion(text,text)",
+   "public.conta_recobro_auto_estado(uuid)",
+   "public.conta_recobro_avisos_solos(uuid,boolean,text)",
+   "public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)",
+   "public.conta_recobro_modelo(uuid)"
+  ],
+  "filas": {
+   "public.conta_recobro_ajuste": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

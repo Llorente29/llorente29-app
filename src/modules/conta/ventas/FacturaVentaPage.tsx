@@ -43,6 +43,7 @@ import {
 } from '@/modules/conta/diseno/plantillas'
 import { leerAsiento, localesDeLaCuenta } from '@/modules/conta/services/diarioService'
 import { enviarADiez } from '@/modules/conta/services/conDiezService'
+import { trasEmitir } from '@/modules/conta/services/trasEmitirService'
 import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import {
   borrarBorrador, catalogosFactura, codigoDelCliente, cobrarFactura, corregirFactura, datosDelPdf, modeloQboDeLaEmpresa, pdfDeUnRecibo, direccion, emitirFactura, empresaDelPdf, enviarPorCorreo, guardarBorrador, guardarPdf, leerFactura, urlDelPdf,
@@ -60,7 +61,7 @@ import { facturaQboPdf } from '../../../../supabase/functions/_shared/facturaQbo
 import { datosQboDeVenta, direccionQbo } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
 import { leerFichaRecibo } from '@/modules/conta/gestoria/g05/datos'
 import { modeloFicha } from '@/modules/conta/gestoria/g05/modeloFicha'
-import { leerErp10AntesDeEmitir } from '@/modules/conta/services/antesDeEmitirService'
+import { leerErp10ParaUna } from '@/modules/conta/services/antesDeEmitirService'
 import { avisoSinContabilizar, fraseNoLeido, lineaErp10Leido } from '@/modules/conta/erp10/antesDeEmitir'
 import { FichaFactura } from '@/modules/conta/gestoria/g05/FichaFactura'
 import { BloqueCobro, DialogoClienteNuevo, DialogoCobro, DialogoCorregir, DialogoEmitir, LineasEditables, LineasLeer, PorqueSinIva, Totales } from './FacturaVentaBloques'
@@ -119,7 +120,9 @@ export default function FacturaVentaPage() {
   // FQM1 · Si la empresa factura su mes con «Facturar el mes», el borrador se ve ya con ese modelo (el que tendrá su PDF).
   const modeloQbo = useLeer(accountId && companyId ? () => modeloQboDeLaEmpresa(accountId, companyId) : null, `${accountId}:${companyId}:modelo-qbo`)
   // V01c: en traspaso mensual nada va a Diez suelto: va en el traspaso del mes de su fecha (Contabilidad › Cierre).
-  const mensual = useEnvioDiez(accountId, companyId).envio?.mensual === true
+  // EMI3: con Diez apagado (casi todas), ni se nombra ni se ofrece mandarla.
+  const diez = useEnvioDiez(accountId, companyId).envio
+  const mensual = diez?.mensual === true
   const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   const asiento = useLeer(accountId && f?.entryId ? () => leerAsiento(accountId, f.entryId!) : null, `${accountId}:${f?.entryId}:asiento`)
   const pdfUrl = useLeer(f?.pdf ? () => urlDelPdf(f.pdf!.ruta) : null, `${f?.pdf?.ruta}:url`)
@@ -170,6 +173,8 @@ export default function FacturaVentaPage() {
   const [dialogo, setDialogo] = useState<null | 'cliente' | 'emitir' | 'cobro' | 'corregir' | 'borrar'>(null)
   const [resultado, setResultado] = useState<ResultadoEmitir | null>(() => (location.state as { resultado?: ResultadoEmitir } | null)?.resultado ?? null)
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
+  /** EMI2 · Por dónde va mientras se emite; con algo escrito, «Emitir» no se vuelve a pulsar. */
+  const [avance, setAvance] = useState<string | null>(null)
   const [conRetencion, setConRetencion] = useState(false)
   const [borrada, setBorrada] = useState(false)
 
@@ -243,12 +248,12 @@ export default function FacturaVentaPage() {
       id = g.id
     }
     const pasos: ResultadoEmitir['pasos'] = []
-    // F27 (Julio, 10/12) · Una rectificativa de QBO va en la serie 2 de ERP10: antes de numerarla, Sumied trae lo hecho fuera y
-    // lee la última de la serie 2 (la base no numera sin una lectura de hace menos de 30 minutos). Si ERP10 no contesta, no se emite.
+    // F27 (Julio, 10/12) · Una rectificativa de QBO va en la serie 2 de ERP10: antes de numerarla, Sumied comprueba en ERP10 que nadie
+    // ha usado su número (EMI2, 30/12: dos preguntas; solo si ERP10 va por delante trae lo hecho fuera) y lee la última de la serie 2 (la base no numera sin una lectura de hace menos de 30 minutos). Si ERP10 no contesta, no se emite.
     if (f?.rectificativa && f.serie === '2') {
       try {
-        const x = await leerErp10AntesDeEmitir({ accountId, companyId, series: ['2'], ejercicio: Number(f.fecha.slice(0, 4)), quien: userName ?? null })
-        pasos.push({ ok: true, texto: lineaErp10Leido(x) + '.' })
+        const x = await leerErp10ParaUna({ accountId, companyId, serie: '2', ejercicio: Number(f.fecha.slice(0, 4)), quien: userName ?? null }, setAvance)
+        pasos.push({ ok: true, texto: x.asientos || x.noSe.length ? lineaErp10Leido(x) + '.' : 'Su número, comprobado en ERP10.' })
         if (x.sinContabilizar) pasos.push({ ok: false, texto: `${avisoSinContabilizar(x.sinContabilizar)}.` })
       } catch (e) {
         acabar({ numero: '', total: 0, pasos: [{ ok: false, texto: fraseNoLeido(e instanceof Error ? e.message : String(e), 'rectificativa') }] }, id!)
@@ -256,9 +261,11 @@ export default function FacturaVentaPage() {
       }
     }
     try {
+      setAvance('Dándole su número y su asiento…')
       const r = await emitirFactura(id!, userName)
       const numero = r.numero
       pasos.push({ ok: true, texto: `Número ${r.numero} y su asiento${r.numero_asiento ? ` (el ${r.numero_asiento})` : ''}, validado.` })
+      setAvance(`Emitida la ${r.numero}. Haciendo su PDF…`)
       const guardada = await leerFactura(accountId, id!)
       if (guardada) {
         try {
@@ -272,8 +279,8 @@ export default function FacturaVentaPage() {
         if (r.asiento && mensual) {
           pasos.push({ ok: true, texto: `${textoTraspaso(guardada.fecha)} a Diez, con el resto del mes (Contabilidad › Cierre).` })
         } else if (r.asiento) {
-          const d = await enviarADiez(r.asiento)
-          pasos.push({ ok: d.estado === 'en_diez', texto: d.texto })
+          const d = await trasEmitir({ accountId, companyId, entryId: r.asiento, fecha: guardada.fecha, rectificativa: !!guardada.corrige })
+          if (d) pasos.push(d)
         }
         if (enviar) {
           const c = await enviarPorCorreo(id!, para, userName)
@@ -287,6 +294,7 @@ export default function FacturaVentaPage() {
   }
   /** El resultado, en esta ficha; si era nueva, en la suya (se lo lleva la navegación). */
   const acabar = (r: ResultadoEmitir, id?: string) => {
+    setAvance(null)
     if (nueva && id) { navegar(rutaFacturaVenta(id), { replace: true, state: { resultado: r } }); return }
     setResultado(r); setVuelta((x) => x + 1)
   }
@@ -409,7 +417,7 @@ export default function FacturaVentaPage() {
   const nombreCliente = (editable ? cliente?.nombre : f?.cliente.nombre) ?? null
 
   const botonEmitir = editable
-    ? <Boton variante="principal" disabled={falta.length > 0 || guardando} onClick={() => setDialogo('emitir')} title={falta.length ? `Falta ${falta.join(', ')}` : undefined}>{nueva ? 'Guardar y emitir' : 'Emitir'}</Boton>
+    ? <Boton variante="principal" disabled={falta.length > 0 || guardando || !!avance} onClick={() => setDialogo('emitir')} title={falta.length ? `Falta ${falta.join(', ')}` : undefined}>{avance ? 'Emitiendo…' : nueva ? 'Guardar y emitir' : 'Emitir'}</Boton>
     : null
   const botonCobro = !editable && f && f.estado === 'emitida' && queda > 0
     ? <Boton variante="principal" onClick={() => setDialogo('cobro')}>Registrar cobro</Boton>
@@ -425,7 +433,7 @@ export default function FacturaVentaPage() {
     titulo: 'Más acciones',
     acciones: [
       ...(f?.entryId ? [{ id: 'asiento', etiqueta: 'Ver el asiento', a: rutaAsiento(f.entryId), grupo: '' }] : []),
-      ...(f?.entryId && !mensual ? [{ id: 'diez', etiqueta: 'Enviar a Diez', dato: 'Si no llegó', alPulsar: () => void reenviarDiez(), grupo: '' }] : []),
+      ...(f?.entryId && diez?.alMomento ? [{ id: 'diez', etiqueta: 'Enviar a Diez', dato: 'Si no llegó', alPulsar: () => void reenviarDiez(), grupo: '' }] : []),
       ...(f && f.estado !== 'borrador' && !f.pdf ? [{ id: 'pdf', etiqueta: 'Hacer el PDF', alPulsar: () => void hacerPdf(), grupo: '' }] : []),
       ...(pdfUrl.datos ? [{ id: 'abrir', etiqueta: 'Abrir el PDF aparte', alPulsar: () => window.open(pdfUrl.datos!, '_blank', 'noopener'), grupo: '' }] : []),
       ...(f?.estado === 'anulada' || f?.corrige?.tipo === 'anular' ? [{ id: 'nueva', etiqueta: 'Hacer una nueva bien hecha', dato: 'Con lo de la anulada', a: `${rutaNuevaFacturaVenta()}?copia=${f.corrige?.id ?? f.id}`, grupo: '' }] : []),
@@ -443,7 +451,7 @@ export default function FacturaVentaPage() {
     ? (asiento.datos?.apuntes ?? []).map((x) => ({ nombre: x.nombreCuenta, codigo: x.cuenta, debe: x.debe ? importeEs(x.debe) : null, haber: x.haber ? importeEs(x.haber) : null }))
     : asientoPrevio(cifras, leidas.lineas, nombreCliente, cat.cuentas).map((x) => ({ ...x, debe: x.debe === null ? null : importeEs(x.debe), haber: x.haber === null ? null : importeEs(x.haber) }))
   const notaAsiento = f?.entryId
-    ? <><Link to={rutaAsiento(f.entryId)}>Ver el asiento{asiento.datos?.numero ? ` ${asiento.datos.numero}` : ''}</Link> · Validado. {mensual ? `${textoTraspaso(f.fecha)} a Diez, con el resto del mes.` : 'Va a Diez como cualquier asiento validado.'}</>
+    ? <><Link to={rutaAsiento(f.entryId)}>Ver el asiento{asiento.datos?.numero ? ` ${asiento.datos.numero}` : ''}</Link> · Validado. {mensual ? `${textoTraspaso(f.fecha)} a Diez, con el resto del mes.` : diez?.alMomento ? 'Va a Diez como cualquier asiento validado.' : ''}</>
     : <>Así quedará al emitir. La subcuenta 430 del cliente y la 477 de cada tipo las pone tu plan; si al cliente le falta su 430, se le crea.{ed.hay ? ' Con cambios sin guardar, es la vista previa.' : ''}</>
 
   const hechos = f ? f.eventos.map((e) => ({ cuando: e.cuando, texto: `${e.texto}${e.quien ? ` · ${e.quien}` : ''}` })) : []
@@ -455,6 +463,7 @@ export default function FacturaVentaPage() {
     <>
       {editable && <div className="cxf-barra"><BarraCambios cambios={ed.cambios} onDescartar={() => { ed.descartar(); setMensaje(null) }} onGuardar={() => void guardar()} guardando={guardando} mensaje={mensaje} /></div>}
       <div role="status" aria-live="polite">
+        {avance && <p className="s-aviso-lista" data-prueba="avance-emitir">{avance}</p>}
         {resultado && (
           <div className="s-aviso-lista" data-tono={resultado.pasos.every((p) => p.ok) ? 'ok' : resultado.numero ? 'duda' : 'falta'} data-prueba="resultado-emitir">
             {resultado.numero && <p><strong>Emitida la {resultado.numero} · {eurosExactos(resultado.total)}.</strong></p>}

@@ -19,7 +19,7 @@ import { cuotasDeLaBase } from '../../../../../supabase/functions/_shared/cobros
 import { cuentaParaTeDeben, debeDe, teDebenHoy } from './teDeben'
 import { DESPACHO_SIN_NOMBRE, loDecide, nombreDelDespacho } from '@/modules/conta/lib/nombreDespacho'
 import { fraseFacturas } from '../../../../../supabase/functions/_shared/cobro/porBanco.ts'
-import { avisosNormales, calendario, proximoDiaDelMes, recargoDevuelto, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { avisosNormales, calendario, proximoDiaDelMes, recargoDevuelto, repartoDe, seReparten, AJUSTES_DE_SERIE, type AjustesRecobro, type Parada, type Paso, avisoQueToca, ultimoAviso } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 
 export { euros }
 
@@ -81,7 +81,7 @@ export interface ImpagadosBd {
   cuotas: Fila[]
   cobros_sin_cuota: Fila[]
   /** FP2d · suspension_dia: el día del mes en que se prepara la suspensión del servicio (null: sin suspensión). */
-  ajustes: { cada_dias: number; avisos: number; reclamar_solo: boolean; suspension_dia?: number | null; /** REC1 · El recargo por devuelto de la empresa, en céntimos con IVA (null o sin él: 2,00 €). */ recargo_cent?: number | null }
+  ajustes: { cada_dias: number; avisos: number; reclamar_solo: boolean; suspension_dia?: number | null; /** SUS5 · Los avisos se reparten hasta la suspensión, y qué sale solo. */ repartir?: boolean; solos?: { avisos: boolean; suspension: boolean }; /** REC1 · El recargo por devuelto de la empresa, en céntimos con IVA (null o sin él: 2,00 €). */ recargo_cent?: number | null }
   tpv: boolean
   iban: string | null
   avisos: { recibo_id: string; n: number; el: string }[]
@@ -378,7 +378,7 @@ function recobroDe(d: ImpagadosBd): Recobro {
   const avisos = new Map<string, { n: number; el: string }[]>()
   for (const a of d.avisos) avisos.set(a.recibo_id, [...(avisos.get(a.recibo_id) ?? []), { n: a.n, el: a.el }].sort((x, y) => x.n - y.n))
   return {
-    ajustes: { cadaDias: d.ajustes?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, avisos: d.ajustes?.avisos ?? AJUSTES_DE_SERIE.avisos, suspensionDia: d.ajustes?.suspension_dia ?? null, recargoCent: recargoDevuelto(d.ajustes?.recargo_cent).totalCent },
+    ajustes: { cadaDias: d.ajustes?.cada_dias ?? AJUSTES_DE_SERIE.cadaDias, avisos: d.ajustes?.avisos ?? AJUSTES_DE_SERIE.avisos, suspensionDia: d.ajustes?.suspension_dia ?? null, repartir: d.ajustes?.repartir, solos: d.ajustes?.solos, recargoCent: recargoDevuelto(d.ajustes?.recargo_cent).totalCent },
     reclamarSolo: !!d.ajustes?.reclamar_solo, avisos, paradas: new Map(d.paradas.map((p) => [p.recibo_id, p.parada])), hoy: d.hoy,
     detalle: new Map((d.paradas_detalle ?? []).map((p) => [p.recibo_id, { por: p.por, at: p.at }])),
     cerrados: new Map((d.recibos_cerrados ?? []).map((c) => [c.recibo_id, c.estado])),
@@ -439,7 +439,7 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
   if (sinAviso) return { fase: 'decide', dondeVa: loDecide(r.despacho), quePasa: NO_SE_AVISA_SOLO[sinAviso], futuros: [] }
   if (!principal) return { fase: 'sin_avisos', dondeVa: 'Sin avisos', quePasa: null, futuros: [] }
   const enviados = principal.reciboId ? r.avisos.get(principal.reciboId) ?? [] : []
-  const c = calendario({ devueltoEl: principal.desde, hoy: r.hoy, ajustes: r.ajustes, parada: (parada as Parada) ?? null, avisosEnviados: enviados.map((a) => a.el) })
+  const c = calendario({ devueltoEl: principal.desde, hoy: r.hoy, ajustes: r.ajustes, parada: (parada as Parada) ?? null, avisosEnviados: enviados.map((a) => a.el), hechos: ultimoAviso(enviados) })
   const total = r.ajustes.avisos
   const futuros: PasoSeguimiento[] = []
   // Lo que falta del calendario, en el orden en que tocaría.
@@ -448,25 +448,27 @@ function dondeVaDe(f: { estado: string; anulado: boolean; sinFicha: boolean; deb
     if (c.siguiente.paso.tipo === 'aviso') {
       // CAL3 · Con día de suspensión, el último de los avisos es la suspensión (se añade debajo).
       const normales = avisosNormales(r.ajustes)
-      for (let n = c.siguiente.paso.n; n <= normales; n++) {
-        futuros.push({ el, tipo: 'fut', que: n === normales ? `Aviso ${n}, el último` : `Aviso ${n}`, detalle: r.reclamarSolo ? 'Sale si sigue sin pagar y lo confirmáis' : '«Reclamar solo» está apagado: no sale' })
-        el = sumarDias(el, r.ajustes.cadaDias)
+      const reparte = seReparten(r.ajustes)
+      const diaS = r.ajustes.suspensionDia as number
+      for (let n = c.siguiente.paso.n; n <= normales; n = reparte && n < normales ? avisoQueToca(el, n, normales, diaS) : n + 1) {
+        futuros.push({ el, tipo: 'fut', que: n === normales ? `Aviso ${n}, el último` : `Aviso ${n}`, detalle: r.reclamarSolo ? (r.ajustes.solos?.avisos ? 'Sale solo si sigue sin pagar' : 'Sale si sigue sin pagar y lo confirmáis') : '«Reclamar solo» está apagado: no sale' })
+        el = reparte ? repartoDe(el, n, normales, diaS) : sumarDias(el, r.ajustes.cadaDias)
       }
     }
     const dia = r.ajustes.suspensionDia
     if (dia && c.siguiente.paso.tipo === 'aviso') el = proximoDiaDelMes(el, dia)
     futuros.push(dia
-      ? { el, tipo: 'fut', que: 'Suspensión del servicio', detalle: r.reclamarSolo ? 'Se prepara si sigue sin pagar y sale cuando lo confirméis' : '«Reclamar solo» está apagado: no sale' }
+      ? { el, tipo: 'fut', que: 'Suspensión del servicio', detalle: r.reclamarSolo ? (r.ajustes.solos?.suspension ? 'Sale sola si sigue sin pagar' : 'Se prepara si sigue sin pagar y sale cuando lo confirméis') : '«Reclamar solo» está apagado: no sale' }
       : { el, tipo: 'fut', que: loDecide(r.despacho), detalle: 'Ya no salen más avisos' })
   }
-  const hechos = enviados.length
+  const hechos = ultimoAviso(enviados)
   if (c.siguiente?.paso.tipo === 'decide_qbo' && c.tocaHoy) return { fase: 'decide', dondeVa: loDecide(r.despacho), quePasa: `Enviados los ${total} avisos: lo decide ${r.despacho}`, futuros: [] }
   const dondeVa = hechos > 0 ? `Aviso ${Math.min(hechos, total)} de ${total}` : 'Sin avisos'
   let quePasa: string | null = null
   if (c.siguiente) {
     const cuando = cuandoEs(r.hoy, c.siguiente.el)
     if (c.siguiente.paso.tipo === 'decide_qbo') quePasa = `${cuando} pasa a «${loDecide(r.despacho)}»`
-    else if (c.siguiente.paso.tipo === 'suspension') quePasa = r.reclamarSolo ? `${cuando} toca la suspensión del servicio: sale cuando la confirméis` : `${cuando} tocaría la suspensión del servicio: «Reclamar solo» está apagado`
+    else if (c.siguiente.paso.tipo === 'suspension') quePasa = r.reclamarSolo ? `${cuando} toca la suspensión del servicio: ${r.ajustes.solos?.suspension ? 'sale sola' : 'sale cuando la confirméis'}` : `${cuando} tocaría la suspensión del servicio: «Reclamar solo» está apagado`
     else {
       const n = c.siguiente.paso.n
       const cual = n === avisosNormales(r.ajustes) ? 'el último aviso' : `el aviso ${n}`

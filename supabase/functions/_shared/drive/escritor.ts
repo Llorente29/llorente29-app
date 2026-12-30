@@ -141,6 +141,12 @@ export async function hayNombre(f: Fetch, token: string, padre: string, nombre: 
   return ((await llamar<{ files?: { id: string }[] }>(f, token, `${API}/files?${q}`)).files ?? []).length > 0
 }
 
+/** DRV5 · Si la carpeta es de la cuenta conectada. La que ha compartido un cliente es suya: ahí se lee, pero no se cambia nada. Ante la duda, no lo es. */
+export async function esDelDespacho(f: Fetch, token: string, id: string): Promise<boolean> {
+  const r = await llamar<{ ownedByMe?: boolean; driveId?: string }>(f, token, `${API}/files/${encodeURIComponent(id)}?fields=ownedByMe,driveId&${COMUN}`)
+  return r.ownedByMe === true || !!r.driveId // en una unidad compartida no hay dueño: es del equipo
+}
+
 /** Cambia el nombre de un fichero. Su id y su contenido siguen igual: Sumied lo reconoce como el mismo. */
 export async function renombrar(f: Fetch, token: string, id: string, nombre: string): Promise<void> {
   await llamar(f, token, `${API}/files/${encodeURIComponent(id)}?fields=id&${COMUN}`, {

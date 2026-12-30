@@ -136,7 +136,7 @@ describe('Una emitida, celda a celda', () => {
     expect(porque({}, menos)).toBe('El total de la factura no es positivo.')
     expect(porque({ tipoFactura: 'F4' })).toBe('Es un resumen de varias facturas, y ERP10 no lo admite al importar con esta configuración. Métela a mano en ERP10.')
     expect(porque({ operacion: 'isp' })).toBe('Es una venta con inversión del sujeto pasivo, y ERP10 no la admite al importar con esta configuración. Métela a mano en ERP10.')
-    expect(porque({ operacion: 'exenta' })).toBe('Es una venta exenta de IVA, y ERP10 no la admite al importar con esta configuración. Métela a mano en ERP10.')
+    expect(porque({ operacion: 'exenta' })).toBe('Lleva a la vez ventas exentas y ventas con IVA, y por la conexión no está medido. Métela a mano en ERP10.') // ESP9 · sin IVA, sale por la conexión (esp9.test.ts)
     expect(porque({ recargo: 5.2 })).toBe('Lleva recargo de equivalencia, y ERP10 no lo admite al importar. Métela a mano en ERP10.')
     expect(porque({ factura: { numero: ' ', fecha: '2026-10-05' } })).toBe('No tiene número de factura.')
     expect(porque({}, [L('43000001', 100, 0), L('70000000', 0, 100)])).toBe('No lleva IVA, y ERP10 necesita saber por qué al importar. Métela a mano en ERP10.')

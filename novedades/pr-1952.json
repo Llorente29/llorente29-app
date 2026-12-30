@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1952-1",
+  "pr": 1952,
+  "fecha": "2026-12-29T13:19:57Z",
+  "producto": "sumied",
+  "apartado": "Impuestos",
+  "frase": "las ventas sin I.V.A. a clientes de fuera que se traen de Cegid aparecen en el libro de emitidas y en su casilla del 303.",
+  "ruta": null
+ },
+ {
+  "id": "1952-2",
+  "pr": 1952,
+  "fecha": "2026-12-29T13:19:57Z",
+  "producto": "sumied",
+  "apartado": "Cuadre con ERP10",
+  "frase": "el cuadre de cada noche avisa si una venta sin I.V.A. no está en la misma casilla que en Cegid.",
+  "ruta": null
+ }
+]

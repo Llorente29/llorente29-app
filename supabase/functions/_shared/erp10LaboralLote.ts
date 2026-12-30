@@ -399,6 +399,6 @@ export async function actualizarEmpresa(base: BaseQueTrae, empresa: EmpresaAbier
   let queda: string | null = lote.id
   if (n.crear + n.completar > 0) await base.aplicar(lote.id, x.resumen)
   // Sin nada que traer, lo leído no hace falta: lleva datos personales. Se guarda solo si alguien tiene que mirar a una persona.
-  else if (lote.estado !== 'aplicado' && !revisar.length) { await base.deshacer(lote.id); queda = null }
+  if (n.crear + n.completar === 0 && lote.estado !== 'aplicado' && !revisar.length) { await base.deshacer(lote.id); queda = null }
   return { estado: 'hecha', lote: queda, cuenta, revisar }
 }

@@ -226,7 +226,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
   let alta: { hecho?: boolean; freno?: number; texto?: string | null; company_id?: string };
   if (yaDeAlta) {
     alta = { hecho: true, company_id: ctx.companyId, texto: null };   // la noche retoma: el alta ya está hecha
-    res.pasos.alta = { ok: true, n: 1 };
+    res.pasos.alta = { ...(ctx.pasos?.alta ?? {}), ok: true, n: 1 };   // con los avisos que ya guardó
   } else {
     const { data: r, error: er } = await srv.rpc("conta_alta_erp10_codigo", {
       p_despacho: despacho, p_quien: ctx.quien,
@@ -235,7 +235,8 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     if (er) { res.pasos.alta = { ok: false, n: 0, sqlstate: er.code }; return fin(er.code === "42501" ? 403 : 409, { error: `No se ha dado de alta: ${er.message}` }); }
     alta = (r ?? {}) as typeof alta;
     if (alta.hecho !== true || !alta.company_id) { res.freno = alta.freno ?? undefined; res.pasos.alta = { ok: false, n: 0 }; return fin(409, { error: alta.texto ?? "No se ha dado de alta.", freno: alta.freno ?? null, company_id: alta.company_id ?? null }); }
-    res.pasos.alta = { ok: true, n: 1 };
+    const deEpigrafe = propuesta.avisos.filter((a) => /^La actividad \d+: el epígrafe /.test(a));   // en el lote nadie ve la respuesta: se guardan con el paso
+    res.pasos.alta = { ok: true, n: 1, ...(deEpigrafe.length ? { avisos: deEpigrafe.slice(0, AVISOS_GUARDADOS) } : {}) };
   }
   res.company_id = alta.company_id ?? null;
 

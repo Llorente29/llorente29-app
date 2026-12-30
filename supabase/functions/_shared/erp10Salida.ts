@@ -71,7 +71,7 @@ export interface Salida {
   ficheros: {
     subcuentas: Fila[]
     /** X10c · Con la emitida para la conexión con ERP10 y su PDF (ruta guardada y nombre). */
-    expedidas: { entryId: string; fila: Fila; api?: EmitidaParaApi; pdf?: { ruta: string; nombre: string } | null }[]
+    expedidas: { entryId: string; fila: Fila; api?: EmitidaParaApi; pdf?: { ruta: string; nombre: string } | null; soloConexion?: boolean }[]
     /** X10b · Con la recibida para la conexión con ERP10 y su PDF (ruta guardada y nombre). */
     recibidas: { entryId: string; fila: Fila; api?: RecibidaParaApi; pdf?: { ruta: string; nombre: string } | null; soloConexion?: boolean }[]
     /** X07 · Cada asiento, con sus filas (una por apunte, numeradas en A). X08: también el cobro de cada día. */
@@ -290,7 +290,7 @@ export function armarSalida(ps: PorSalir, rs: RecibidasPorSalir, em: EmitidasPor
     ficheros: {
       subcuentas,
       expedidas: filasE.map((f) => ({
-        entryId: f.entryId, fila: f.fila, api: f.api,
+        entryId: f.entryId, fila: f.fila, api: f.api, ...(f.soloConexion ? { soloConexion: true } : {}),
         pdf: f.pdf && porId.get(f.entryId)?.pdf ? { ruta: porId.get(f.entryId)!.pdf!.ruta, nombre: f.pdf } : null,
       })),
       recibidas: filasR.map((f) => ({
@@ -343,18 +343,20 @@ export function soloUna(x: Salida, entryId: string): Salida | null {
 /**
  * ESP5 · Lo que va al Excel: todo menos lo que solo sale por la conexión. `fuera`, lo que se queda, para decirlo:
  *   · las rectificativas (el Excel de ERP10 no tiene columna para la factura que corrigen);
+ *   · ESP9 · las ventas exentas y las que llevan suplidos, y las recibidas con todo su IVA al gasto;
  *   · R16b · lo que lleva más cuentas de las que caben en su fila: una recibida con más de dos de gasto y un día de ventas con
  *     más de cuatro de ventas en una factura, con su cobro. Los asientos que quedan se numeran otra vez desde el 1.
  */
-export type FueraDelExcel = { rectificativas: string[]; recibidas: string[]; dias: string[] }
-export const cuantosFuera = (f: FueraDelExcel) => f.rectificativas.length + f.recibidas.length + f.dias.length
+export type FueraDelExcel = { rectificativas: string[]; recibidas: string[]; dias: string[]; /** ESP9 · Exentas o con suplidos. */ ventas?: string[] }
+export const cuantosFuera = (f: FueraDelExcel) => f.rectificativas.length + f.recibidas.length + f.dias.length + (f.ventas?.length ?? 0)
 export function paraElExcel(x: Salida): { salida: Salida; fuera: FueraDelExcel } {
   const rect = x.ficheros.expedidas.filter((f) => f.api?.rectifica)
+  const ven = x.ficheros.expedidas.filter((f) => f.soloConexion && !f.api?.rectifica)
   const rec = x.ficheros.recibidas.filter((f) => f.soloConexion)
   const dias = x.ficheros.dias.filter((d) => d.soloConexion)
-  const fuera: FueraDelExcel = { rectificativas: rect.map((f) => f.api!.numero), recibidas: rec.map((f) => f.api!.numero), dias: dias.map((d) => d.api!.fechaFactura) }
+  const fuera: FueraDelExcel = { rectificativas: rect.map((f) => f.api!.numero), recibidas: rec.map((f) => f.api!.numero), dias: dias.map((d) => d.api!.fechaFactura), ...(ven.length ? { ventas: ven.map((f) => f.api!.numero) } : {}) }
   if (!cuantosFuera(fuera)) return { salida: x, fuera }
-  const ids = new Set([...rect, ...rec, ...dias].map((f) => f.entryId).concat(dias.flatMap((d) => (d.cobroId ? [d.cobroId] : []))))
+  const ids = new Set([...rect, ...ven, ...rec, ...dias].map((f) => f.entryId).concat(dias.flatMap((d) => (d.cobroId ? [d.cobroId] : []))))
   const quedan = <T extends { entryId: string }>(fs: readonly T[]) => fs.filter((f) => !ids.has(f.entryId))
   const nombres = new Set(x.ficheros.pdfs.filter((p) => ids.has(p.entryId)).map((p) => p.nombre))
   const colA = columnasAsientos()['001'] - 1
@@ -380,7 +382,7 @@ export function paraElExcel(x: Salida): { salida: Salida; fuera: FueraDelExcel }
 export function fueraEnPalabras(f: FueraDelExcel): string {
   const lista = (uno: string, varios: string, xs: string[]) => (!xs.length ? [] : [xs.length === 1 ? `${uno} ${xs[0]}` : `${varios} ${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`])
   const dma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
-  const t = [...lista('la rectificativa', 'las rectificativas', f.rectificativas), ...lista('la recibida', 'las recibidas', f.recibidas), ...lista('las ventas del', 'las ventas del', f.dias.map(dma))]
+  const t = [...lista('la rectificativa', 'las rectificativas', f.rectificativas), ...lista('la venta', 'las ventas', f.ventas ?? []), ...lista('la recibida', 'las recibidas', f.recibidas), ...lista('las ventas del', 'las ventas del', f.dias.map(dma))]
   return t.length > 1 ? `${t.slice(0, -1).join(', ')} y ${t[t.length - 1]}` : t[0] ?? ''
 }
 

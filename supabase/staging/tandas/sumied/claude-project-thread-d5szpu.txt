@@ -1,2 +1,2 @@
-# ALT9 · Cada clase de autónomo entra en el alta en bloque solo en su modalidad. En ROLLBACK.
-supabase/staging/sql/20261228_d5szpu_alt9_modulos_en_bloque_prueba.sql
+# ALT13 · Las subcuentas de ERP10 bajo una cuenta con hijas, también en el alta de sociedades. En ROLLBACK.
+supabase/staging/sql/20261229_d5szpu_alt13_cuentas_bajo_una_con_hijas_prueba.sql

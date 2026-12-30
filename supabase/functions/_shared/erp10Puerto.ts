@@ -19,7 +19,8 @@ type Db = any
 const hoyMadrid = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
 
 /** Lo que sale ese mes, DESDE LA BASE: las cinco funciones de la pantalla y la carpeta de los PDF. */
-export async function leerLaBase(db: Db, companyId: string, mes: string): Promise<BaseCruda> {
+// EMC13 · `delDespacho`: las facturas del despacho a su cliente, con la salida de la sociedad apagada. Sus abonos también van por la conexión.
+export async function leerLaBase(db: Db, companyId: string, mes: string, o: { delDespacho?: boolean } = {}): Promise<BaseCruda> {
   const leer = async (fn: string) => {
     const { data, error } = await db.rpc(fn, { p_company: companyId, p_mes: mes })
     if (error) throw new Error(`no se ha podido leer lo que sale (${fn}): ${error.message}`)
@@ -36,7 +37,7 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
     leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'), leer('conta_erp10_dias_tpv_ventas'),
   ])
   // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
-  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, ventasDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, ventasDias, abonosSolos: o.delDespacho === true || ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
 }
 
 /**
@@ -53,17 +54,25 @@ export async function numerosUsados(srv: Db, o: { accountId: string; companyId: 
     ...((x.partes ?? []) as ParteEnviada[]).filter((q) => q.documento).map((q) => numeroErp10(q.ejercicio, q.serie, q.documento))]))
 }
 
+/** EMC13 · Los números de ERP10 que Sumied ya conoce de esa empresa: los que mandó (numerosUsados) y los que trajo de allí. */
+export async function numerosConocidos(srv: Db, o: { accountId: string; companyId: string }, entryId: string): Promise<Set<string>> {
+  const filas = await todas((a, b) => srv.from('journal_entry').select('external_year, external_series, external_number').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .not('external_program', 'is', null).gte('entry_date', '2026-07-01').order('id').range(a, b), 'los asientos que Sumied trajo de ERP10')
+  return new Set([...await numerosUsados(srv, o, entryId), ...filas.map((x) => numeroErp10(x.external_year, String(x.external_series ?? '').trim(), x.external_number))])
+}
+
 /**
  * El puerto del servidor para una empresa: su cliente de ERP10 (null si ya no está conectada), el envío
  * en conta_erp10_envio (con «como») y el lote en la salida de Sumied (con `apuntaCon`: la sesión de quien
  * pulsa, o el servidor en la cola).
  */
-export async function puertosDelServidor(srv: Db, o: { accountId: string; companyId: string; quien: string | null; como: 'sola' | 'a_mano'; apuntaCon: Db }):
+export async function puertosDelServidor(srv: Db, o: { accountId: string; companyId: string; quien: string | null; como: 'sola' | 'a_mano'; apuntaCon: Db; /** EMC13 · Leer el asiento de cada recibida que entra. */ comprobarAsiento?: boolean }):
   Promise<((mes: string) => PuertoEscribir & PuertoApuntar) | null> {
   const c = await clienteErp10(srv, o.accountId, o.companyId, { escribir: true })
   if (!c) return null
   return (mes) => ({
     hoy: hoyMadrid(),
+    ...(o.comprobarAsiento ? { comprobarAsiento: true, conocidos: (entryId: string) => numerosConocidos(srv, o, entryId) } : {}),
     empresa: c.cliente.codEmpresa,
     tomar: async (entryId, clase) => {
       const { data, error } = await srv.rpc('conta_erp10_envio_tomar', { p_company: o.companyId, p_entry: entryId, p_clase: clase, p_quien_nombre: o.quien })
@@ -81,6 +90,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
     },
     erp10: {
       tieneSubcuenta: (k) => c.cliente.tieneSubcuenta(k),
+      fichaSubcuenta: (k) => c.cliente.fichaSubcuenta(k),
       crearSubcuenta: (sc) => c.cliente.crearSubcuenta(sc),
       facturasDelMes: (m) => c.cliente.facturasDelMes(m),
       altaFactura: (fd) => c.cliente.altaFactura(fd),
@@ -156,8 +166,8 @@ export async function rectificativaSinMirar(srv: Db, o: { accountId: string; com
  * Sin columna nueva: las recibidas de la sociedad que están en ERP10 y cuyo asiento lleva una 4751 (la retención), desde que la
  * sociedad sale a ERP10. La primera, la más antigua; igualada, si hay un igualado posterior.
  * A30 · La recibida con inversión del sujeto pasivo, igual: por la 477 de su asiento (el IVA autoliquidado). Una recibida que no
- * es ISP no lleva 477 (leerRecibida no la deja salir), y la intracomunitaria no sale por la conexión: la que está en ERP10 con
- * 477 es una ISP interior.
+ * es ISP no lleva 477 (leerRecibida no la deja salir). ESP9 · La intracomunitaria también lleva 477: se distingue por el tipo de IVA
+ * de su asiento (tax_rate.treatment = intra_eu), y cada una se prueba por su lado.
  * FRC1 (26/12) · Igualada, también si Sumied leyó su asiento en ERP10 al entrar y es el suyo (asiento_visto_en). Si alguna salió con
  * el asiento mal (por_mirar), no lo está hasta que se dé por igualado después de esa.
  */
@@ -169,6 +179,7 @@ const CUENTA_DE_LA_SUBCLASE: Record<Subclase, { cuenta: string; que: string; des
   // A30b · Desde aquí la ISP se manda distinta (con ProrrataIva): la prueba de antes (la 2/418, que salió sin su 477 y QBO
   // completó a mano) no vale para esta forma. Cuenta como primera la primera ISP mandada desde esta fecha.
   recibida_isp: { cuenta: '477%', que: 'son de inversión del sujeto pasivo', desde: ISP_PRUEBA_DESDE },
+  recibida_intra: { cuenta: '477%', que: 'son intracomunitarias' },
 }
 export async function subclaseProbada(db: Db, o: { accountId: string; companyId: string }, sub: Subclase): Promise<Probada> {
   const marca = CUENTA_DE_LA_SUBCLASE[sub]
@@ -178,7 +189,17 @@ export async function subclaseProbada(db: Db, o: { accountId: string; companyId:
   if (z?.desde) q = q.gte('entry_date', z.desde)
   const { data: ls, error: e1 } = await q.limit(5000)
   if (e1) throw new Error(`no se ha podido leer qué recibidas ${marca.que}: ${e1.message}`)
-  const ids = [...new Set(((ls ?? []) as { entry_id: string }[]).map((l) => l.entry_id))]
+  let ids = [...new Set(((ls ?? []) as { entry_id: string }[]).map((l) => l.entry_id))]
+  if (ids.length && marca.cuenta === '477%') {
+    const { data: tipos, error: e3 } = await db.from('tax_rate').select('id').eq('treatment', 'intra_eu')
+    if (e3) throw new Error(`no se ha podido leer qué recibidas ${marca.que}: ${e3.message}`)
+    let q2 = db.from('journal_ledger').select('entry_id').eq('company_id', o.companyId).eq('account_id', o.accountId).in('tax_rate_id', ((tipos ?? []) as { id: string }[]).map((t) => t.id))
+    if (z?.desde) q2 = q2.gte('entry_date', z.desde)
+    const { data: ue, error: e4 } = await q2.limit(5000)
+    if (e4) throw new Error(`no se ha podido leer qué recibidas ${marca.que}: ${e4.message}`)
+    const intra = new Set(((ue ?? []) as { entry_id: string }[]).map((l) => l.entry_id))
+    ids = ids.filter((id) => intra.has(id) === (sub === 'recibida_intra'))
+  }
   let primera: string | null = null, mala: string | null = null, vista = false
   for (let i = 0; i < ids.length; i += 100) {
     const { data, error } = await db.from('conta_erp10_envio').select('creado_en, por_mirar, asiento_visto_en').eq('company_id', o.companyId).eq('account_id', o.accountId)

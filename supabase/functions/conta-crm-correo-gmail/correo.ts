@@ -20,6 +20,8 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 export const PERMISO_LEER = 'https://www.googleapis.com/auth/gmail.readonly'
 export const PERMISO_ENVIAR = 'https://www.googleapis.com/auth/gmail.send'
 export const PERMISOS = [PERMISO_LEER, PERMISO_ENVIAR]
+/** BOR1 · Crear borradores. Opcional: no entra en PERMISOS (sin él, el buzón se conecta igual). Ver borrador.ts. */
+export const PERMISO_REDACTAR = 'https://www.googleapis.com/auth/gmail.compose'
 const AUTORIZAR = 'https://accounts.google.com/o/oauth2/v2/auth'
 const TOKEN = 'https://oauth2.googleapis.com/token'
 export const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me'
@@ -46,9 +48,9 @@ export class FalloCorreo extends Error {
 }
 
 /** La página de Google: entra la persona con su cuenta del despacho y acepta leer y enviar. */
-export function paginaDeGoogle(c: Credenciales, vuelta: string, state: string, correo?: string | null): string {
+export function paginaDeGoogle(c: Credenciales, vuelta: string, state: string, correo?: string | null, borradores = false): string {
   const q = new URLSearchParams({
-    client_id: c.clientId, redirect_uri: vuelta, response_type: 'code', scope: PERMISOS.join(' '),
+    client_id: c.clientId, redirect_uri: vuelta, response_type: 'code', scope: (borradores ? [...PERMISOS, PERMISO_REDACTAR] : PERMISOS).join(' '),
     access_type: 'offline', prompt: 'consent', include_granted_scopes: 'false', state,
   })
   if (correo) q.set('login_hint', correo)
@@ -72,7 +74,14 @@ async function aToken(f: Fetch, cuerpo: Record<string, string>): Promise<{ estad
   return { estado: res.status, r: (await res.json().catch(() => ({}))) as RespuestaToken }
 }
 
-export async function cambiarCodigo(f: Fetch, c: Credenciales, code: string, vuelta: string): Promise<{ renovacion: string; acceso: string }> {
+/** BOR1 · Un buzón compartido que ya es de una dirección solo se vuelve a autorizar con esa misma cuenta de Google:
+ *  con otra, se cambiaría (o se borraría) el buzón que funcionaba. La frase para la persona, o null si vale. */
+export function otraCuenta(compartido: boolean | null, correo: string | null, entrado: string): string | null {
+  if (!compartido || !correo || entrado.trim().toLowerCase() === correo.trim().toLowerCase()) return null
+  return `Has entrado en Google con ${entrado} y este buzón es ${correo}. No se ha cambiado nada: vuelve a intentarlo con ${correo}.`
+}
+
+export async function cambiarCodigo(f: Fetch, c: Credenciales, code: string, vuelta: string): Promise<{ renovacion: string; acceso: string; borradores: boolean }> {
   const { estado, r } = await aToken(f, { code, client_id: c.clientId, client_secret: c.clave, redirect_uri: vuelta, grant_type: 'authorization_code' })
   if (estado >= 400 || !r.access_token) {
     if (r.error === 'invalid_grant') throw new FalloCorreo('permiso', 'El permiso de Google ya se usó o ha caducado. Vuelve a conectar.')
@@ -82,7 +91,7 @@ export async function cambiarCodigo(f: Fetch, c: Credenciales, code: string, vue
   const mal = permisosBastan(r.scope)
   if (mal) throw new FalloCorreo('permiso', mal)
   if (!r.refresh_token) throw new FalloCorreo('permiso', 'Google no ha dado el permiso que dura. Vuelve a conectar.')
-  return { renovacion: r.refresh_token, acceso: r.access_token }
+  return { renovacion: r.refresh_token, acceso: r.access_token, borradores: String(r.scope ?? '').split(/\s+/).includes(PERMISO_REDACTAR) }
 }
 
 export async function acceso(f: Fetch, c: Credenciales, renovacion: string): Promise<string> {
