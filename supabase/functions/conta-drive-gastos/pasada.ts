@@ -8,6 +8,9 @@
 //      base, según de quién sea el fallo: DRV3), después de lo nuevo.
 //   3. Lo que no es un PDF ni una foto, o pasa de 10 MB, se apunta una vez y no se lee.
 //   4. Lo subido a Drive antes del «desde» de la carpeta no se baja (es anterior a la carga).
+//   6. VAR1 · Un PDF de varias páginas: antes de leerlo se pregunta cuántas facturas trae, y la respuesta se guarda (conta_drive_reparto): no se pregunta dos
+//      veces ni se separa hoy de una manera y mañana de otra. Con varias, cada factura es un papel propio, con su estado y sus reintentos («id#n»), y el PDF
+//      vuelve a mirarse mientras a alguna le falte. Si se sabe que trae varias y no cómo separarlas, NO se lee entero: se quedarían fuera todas menos una.
 //   5. Lo demás, del más antiguo al más nuevo y con tope de ficheros y de tiempo por pasada: se baja, se guarda en
 //      receipt-uploads, entra en la bandeja (canal drive; el mismo contenido que ya llegó por otro lado no entra dos
 //      veces) y se lee como factura. Lo que no cabe queda para la siguiente pasada.
@@ -15,10 +18,12 @@
 import { nombreSeguro, TIPOS_ADMITIDOS, MAX_BYTES } from '../_shared/facturasEntrada.ts'
 import type { FicheroDrive } from '../_shared/drive/lector.ts'
 import { ficheroReal } from '../_shared/ficheroReal.ts'
+import type { Entendido, Parte } from '../_shared/variasFacturas.ts'
+import type { ClaseFallo, CausaFallo } from '../_shared/lecturaFallo.ts'
 import { ponerMarca, type Marca } from './marca.ts'
 
-export type EstadoFichero = 'factura' | 'repetida' | 'repetido' | 'fuera' | 'no_es_factura' | 'error' | 'antiguo' | 'no_se_lee'
-export type Carpeta = { id: string; accountId: string; folderId: string; desde: string; /** MIG1 · Qué ficheros no se leen, por su nombre o su ruta. */ saltar?: (f: FicheroDrive) => string | null; /** VAR1 · Solo repasar estos ficheros (ids de Drive) por si traen varias facturas: lo que no, queda como estaba. */ repaso?: ReadonlySet<string> }
+export type EstadoFichero = 'factura' | 'repetida' | 'repetido' | 'fuera' | 'no_es_factura' | 'error' | 'antiguo' | 'no_se_lee' | /** VAR1 · Un PDF con varias facturas: lo que vale es cómo está cada una. */ 'varias'
+export type Carpeta = { id: string; accountId: string; folderId: string; desde: string; /** MIG1 · Qué ficheros no se leen, por su nombre o su ruta. */ saltar?: (f: FicheroDrive) => string | null; }
 /** «enviado» (LOT1): se está leyendo en un lote. Solo cuenta como visto; en conta_drive_fichero entra cuando se sabe cómo acaba. */
 export type Visto = { clave: string; estado: EstadoFichero | 'enviado'; intentos: number; /** DRV3 · Un fallo que ya no se reintenta. Si no se dice, a los MAX_INTENTOS. */ agotado?: boolean }
 
@@ -38,15 +43,23 @@ export interface PuertoDrive {
   renombrar?(driveId: string, nombre: string): Promise<void>
   /** MIG1b · Cómo está en la contabilidad cada fichero de los que siguen en la carpeta (por su clave). Si está, la marca dice eso y no solo que se ha leído. */
   marcas?(carpetaId: string, presentes: ReadonlySet<string>): Promise<ReadonlyMap<string, Marca>>
-  /** VAR1 · Si ese PDF trae varias facturas, una pieza por factura; null si es una sola (o no se sabe: entonces se lee entero, como siempre). */
-  partir?(c: Carpeta, bytes: Uint8Array, nombre: string): Promise<Pieza[] | null>
-  /** VAR1 · Solo en repaso: la factura que ya salió de leer ese PDF entero (su número), o null si no salió ninguna. */
-  anterior?(c: Carpeta, driveId: string, md5: string | null): Promise<{ numero: string | null } | null>
+  /** VAR1 · Lo que ya se sabe de los PDF de esa carpeta (por su clave). Sin él, cada PDF se lee entero. */
+  repartos?(carpetaId: string): Promise<ReadonlyMap<string, Reparto>>
+  /** VAR1 · El PDF abierto, para saber cuántas páginas tiene y sacar las de cada factura; null si no se deja abrir. */
+  abrir?(bytes: Uint8Array): Promise<PdfAbierto | null>
+  /** VAR1 · Cuántas facturas trae y dónde está cada una. El PDF ya está subido en esa ruta. */
+  preguntar?(c: Carpeta, x: { ruta: string; md5: string | null; paginas: number }): Promise<Contestado>
+  /** VAR1 · Guarda lo contestado y devuelve lo que queda guardado: si ya se sabía, lo de antes. Con «duda», el fichero queda en error y cuenta como intento suyo. */
+  guardarReparto?(carpetaId: string, f: FicheroDrive, paginas: number, x: Entendido, uso: unknown): Promise<Reparto>
+  /** VAR1 · Lo propuesto pasa a ser lo que vale. Si el PDF ya se leyó entero, la factura que salió de él pasa a ser la pieza que le toca. */
+  activarReparto?(repartoId: string): Promise<{ estado: 'varias' | 'a_mano' | 'leyendo'; texto: string }>
   ahora(): number
 }
 
-/** VAR1 · Una factura de un PDF que trae varias: su PDF y de qué páginas sale. */
-export type Pieza = { bytes: Uint8Array; numero: string | null; paginas: number[] }
+/** VAR1 · Lo guardado de un PDF. propuesto: se sabe cómo separarlo y aún no se ha hecho. a_mano: trae varias y no se sabe cuál es la que ya se leyó. */
+export type Reparto = { id: string; estado: 'una' | 'propuesto' | 'varias' | 'duda' | 'a_mano'; partes: Parte[] }
+export type PdfAbierto = { paginas: number; /** Se ve cuántas páginas tiene, pero no se pueden sacar. */ protegido?: boolean; cortar(paginas: readonly number[]): Promise<Uint8Array> }
+export type Contestado = { que: 'contesta'; entendido: Entendido; uso: unknown } | { que: 'fallo'; clase: ClaseFallo; causa: CausaFallo }
 
 export type Resumen = { enDrive: number; nuevos: number; facturas: number; repetidas: number; fuera: number; otros: number; fallos: number; quedan: number; /** LOT1 · Mandadas a leer en un lote. */ enviadas?: number; texto: string }
 
@@ -54,6 +67,10 @@ export const MAX_INTENTOS = 3
 /** DRV3 · Tantas caídas seguidas y se deja la carpeta para la siguiente vuelta: la lectura no va, para nadie. */
 export const CAIDAS_SEGUIDAS = 3
 export const clave = (f: Pick<FicheroDrive, 'id' | 'md5'>) => `${f.id}:${f.md5 ?? ''}`
+/** VAR1 · Más páginas que estas no son facturas seguidas: se lee entero, como siempre. */
+export const MAX_PAGINAS = 100
+/** VAR1 · La factura n (desde 1) de un PDF, como si fuera un fichero: con el md5 del PDF, para que si cambia el PDF sean otras. Igual que en _conta_drive_reparto_activar. */
+export const pieza = (f: Pick<FicheroDrive, 'id' | 'md5'>, n: number) => ({ id: `${f.id}#${n}`, md5: `${f.md5 ?? ''}#${n}` })
 
 const MARCA: Partial<Record<EstadoFichero, string>> = { factura: '[LEÍDA]', repetida: '[REPETIDA]', repetido: '[REPETIDA]' }
 const MAX_MARCAS = 20
@@ -87,15 +104,27 @@ const NO_ES_POR_DENTRO = 'Se llama como un PDF o una foto, pero por dentro no lo
 const otraOportunidad = (v: Visto, f: FicheroDrive) => v.estado === 'no_se_lee' && v.intentos < 2 && !(TIPOS_ADMITIDOS as readonly string[]).includes(f.tipo.toLowerCase())
   && f.tipo.toLowerCase() !== 'image/jpg' && tipoLeible(f) !== null
 
+const seReintenta = (v: Visto) => v.estado === 'error' && !(v.agotado ?? v.intentos >= MAX_INTENTOS)
+
+/** Un fichero por leer; con «piezas» (VAR1), solo esas facturas suyas. */
+export type PorLeer = FicheroDrive & { tipoLeido: string; piezas?: number[] }
+
 /** Lo que toca hacer con cada fichero de la lista. */
-export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[], desde: string, saltar?: Carpeta['saltar']) {
+export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[], desde: string, saltar?: Carpeta['saltar'], repartos: ReadonlyMap<string, Reparto> = new Map()) {
   const ya = new Map(vistos.map((v) => [v.clave, v]))
-  const leer: (FicheroDrive & { tipoLeido: string })[] = []
+  const leer: PorLeer[] = []
   const apartar: { f: FicheroDrive; estado: EstadoFichero; texto: string }[] = []
   const desdeMs = Date.parse(`${desde}T00:00:00+01:00`)
   for (const f of lista) {
-    const v = ya.get(clave(f))
-    if (v && !otraOportunidad(v, f) && !(v.estado === 'error' && !(v.agotado ?? v.intentos >= MAX_INTENTOS))) continue
+    const v = ya.get(clave(f)), reparto = repartos.get(clave(f))
+    if (reparto?.estado === 'varias') {
+      // Se mira cada factura, no el PDF: falta la que no se ha visto nunca y la que falló y aún se reintenta (también la que falló dentro de un lote).
+      const faltan = reparto.partes.map((_, k) => k + 1).filter((n) => { const z = ya.get(clave(pieza(f, n))); return !z || seReintenta(z) })
+      if (faltan.length) leer.push({ ...f, tipoLeido: 'application/pdf', piezas: faltan })
+      continue
+    }
+    if (reparto?.estado === 'a_mano') continue // la mira una persona
+    if (v && !otraOportunidad(v, f) && !seReintenta(v)) continue
     const tipo = tipoLeible(f)
     if (!tipo) { apartar.push({ f, estado: 'no_se_lee', texto: 'No es un PDF ni una foto: no se lee.' }); continue }
     if (f.bytes != null && f.bytes > MAX_BYTES) { apartar.push({ f, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' }); continue }
@@ -117,72 +146,114 @@ const ESTADO: Record<string, EstadoFichero> = {
 /** Cómo queda el fichero según lo que dice la lectura. */
 export const estadoDeLaLectura = (e: string): EstadoFichero => ESTADO[e] ?? 'factura'
 
-/** El texto de una pieza en lo que se ve del fichero: «página 3» o «páginas 4 a 6». */
-export const paginasEnTexto = (p: readonly number[]) => (p.length === 1 ? `página ${p[0]}` : `páginas ${p.join(', ')}`)
+/** «página 3», «páginas 4 y 5» o «páginas 4 a 6». */
+export function paginasEnTexto(p: readonly number[]): string {
+  if (p.length === 1) return `página ${p[0]}`
+  const seguidas = p.every((n, i) => !i || n === p[i - 1] + 1)
+  return seguidas && p.length > 2 ? `páginas ${p[0]} a ${p[p.length - 1]}` : `páginas ${p.slice(0, -1).join(', ')} y ${p[p.length - 1]}`
+}
+
+/** El nombre de una factura sacada de un PDF: el suyo, cuál es y de qué páginas sale. */
+export const nombreDePieza = (nombre: string, n: number, deCuantas: number, paginas: readonly number[]) =>
+  `${nombre.replace(/\.pdf$/iu, '')} (factura ${n} de ${deCuantas}, ${paginasEnTexto(paginas)}).pdf`
+
+/** Suma en el resumen cómo ha acabado un papel. */
+function contar(r: Resumen, estado: EstadoFichero): void {
+  if (estado === 'factura') r.facturas++
+  else if (estado === 'repetida' || estado === 'repetido') r.repetidas++
+  else if (estado === 'fuera') r.fuera++
+  else if (estado === 'error') r.fallos++
+  else r.otros++
+}
 
 /**
- * VAR1 (Julio, 30/12) · Un PDF con varias facturas: cada una entra como un papel propio, con su lectura, sus controles y su comprobación de que no esté ya en
- * Sumied o en Cegid (las mismas de siempre: no hay otro camino). El fichero queda apuntado con la lista de lo que trae.
- * Las piezas se apuntan con el id del fichero y «#n»: nunca se confunden con un fichero de la carpeta.
+ * VAR1 (Julio, 30/12) · Las facturas que faltan de un PDF que trae varias. Cada una entra como un papel propio, por el mismo camino que cualquier otro fichero
+ * (misma lectura, mismos controles, misma comprobación de que no esté ya en Sumied o en Cegid), y se apunta por separado. La que falla no para a las demás, y la
+ * que no cabe en el tiempo se queda sin apuntar: en las dos, la pasada siguiente sabe cuál es sin volver a preguntar nada. Devuelve si la lectura está caída.
  */
-export async function leerPiezas(c: Carpeta, f: FicheroDrive & { tipoLeido: string }, piezas: readonly Pieza[], p: PuertoDrive, o: { hastaMs?: number; anterior?: { numero: string | null } | null } = {}): Promise<{ estado: EstadoFichero; texto: string; inboxId: string | null; caidas: boolean }> {
-  const dichas: string[] = []
-  let primera: string | null = null, alguna = false, caidas = false, fallo = false, sinHacer = 0
-  // Si el PDF ya se leyó entero, su primera factura ya está: se salta la pieza que lleva ese número. Si no se sabe cuál es, no se hace nada (se revisa a mano).
-  const norm = (x: string | null) => (x ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
-  let saltar = -1
-  if (o.anterior) {
-    const n = norm(o.anterior.numero)
-    saltar = n ? piezas.findIndex((z) => norm(z.numero) === n) : -1
-    if (saltar < 0) return { estado: 'factura', texto: `Trae ${piezas.length} facturas y la lectura de siempre sacó una; no sé cuál es: revísalo a mano, no se ha leído nada más.`, inboxId: null, caidas: false }
-  }
-  for (let k = 0; k < piezas.length; k++) {
-    const z = piezas[k]
-    if (k === saltar) { dichas.push(`${paginasEnTexto(z.paginas)}: ya estaba leída`); continue }
-    if (o.hastaMs != null && p.ahora() >= o.hastaMs) { sinHacer++; continue }
-    const id = `${f.id}#${k + 1}`
-    const nombre = `${f.nombre.replace(/\.pdf$/iu, '')} (factura ${k + 1} de ${piezas.length}).pdf`
-    const apuntar = (inboxId: string | null, estado: EstadoFichero, texto: string) =>
-      p.apuntar(c.id, { driveId: id, md5: null, nombre, ruta: f.ruta, creado: f.creado, inboxId, estado, texto })
+async function leerPiezas(c: Carpeta, f: PorLeer, partes: readonly Parte[], cuales: readonly number[], pdf: PdfAbierto, p: PuertoDrive, r: Resumen, hastaMs: number): Promise<boolean> {
+  let caida = false
+  for (const [i, n] of cuales.entries()) {
+    if (p.ahora() >= hastaMs || caida) { r.quedan += cuales.length - i; break }
+    r.nuevos++
+    const z = pieza(f, n)
+    const comun = { driveId: z.id, md5: z.md5, nombre: nombreDePieza(f.nombre, n, partes.length, partes[n - 1].paginas), ruta: f.ruta, creado: f.creado }
+    let inboxId: string | null = null
     try {
-      const sha = await p.sha256(z.bytes)
-      const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${k + 1}-${sha.slice(0, 12)}-${nombreSeguro(f.nombre, f.tipoLeido)}`
-      await p.subir(ruta, z.bytes, 'application/pdf')
-      const l = await p.llegada(c.id, { ruta, nombre, tipo: 'application/pdf', bytes: z.bytes.length, sha256: sha, driveId: id, rutaDrive: f.ruta, creado: f.creado })
-      primera ??= l.id
+      const bytes = await pdf.cortar(partes[n - 1].paginas)
+      const sha = await p.sha256(bytes)
+      const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${n}-${sha.slice(0, 12)}-${nombreSeguro(f.nombre, 'application/pdf')}`
+      await p.subir(ruta, bytes, 'application/pdf')
+      const l = await p.llegada(c.id, { ruta, nombre: comun.nombre, tipo: 'application/pdf', bytes: bytes.length, sha256: sha, driveId: z.id, rutaDrive: f.ruta, creado: f.creado })
+      inboxId = l.id
       if (l.yaEstaba && (!['recibido', 'leyendo', 'error'].includes(l.estado ?? '') || await p.enLote?.(l.id))) {
-        await apuntar(l.id, 'repetido', 'Ya estaba: el mismo fichero llegó antes.')
-        dichas.push(`${paginasEnTexto(z.paginas)}: ya estaba`)
-        alguna = true
+        await p.apuntar(c.id, { ...comun, inboxId, estado: 'repetido', texto: 'Ya estaba: el mismo fichero llegó antes.' })
+        contar(r, 'repetido')
         continue
       }
-      const x = await p.leer(c.id, l.id, { driveId: id, md5: null, nombre, ruta: f.ruta, creado: f.creado })
-      if (x.caida) caidas = true
-      if (x.estado === 'enviado') { alguna = true; dichas.push(`${paginasEnTexto(z.paginas)}: mandada a leer`); continue }
+      const x = await p.leer(c.id, l.id, comun)
+      caida = x.caida === true
+      if (x.estado === 'enviado') { r.enviadas = (r.enviadas ?? 0) + 1; continue }
       const estado = estadoDeLaLectura(x.estado)
-      await apuntar(l.id, estado, x.texto)
-      alguna = true
-      if (estado === 'error') fallo = true
-      dichas.push(`${paginasEnTexto(z.paginas)}: ${x.texto}`.slice(0, 160))
+      await p.apuntar(c.id, { ...comun, inboxId, estado, texto: x.texto })
+      contar(r, estado)
     } catch (e) {
-      alguna = true
-      fallo = true
-      await apuntar(null, 'error', (e as Error).message.slice(0, 300))
-      dichas.push(`${paginasEnTexto(z.paginas)}: ${(e as Error).message.slice(0, 80)}`)
+      await p.apuntar(c.id, { ...comun, inboxId, estado: 'error', texto: (e as Error).message.slice(0, 300) })
+      r.fallos++
     }
   }
-  // Si alguna falló o no hubo tiempo, el fichero queda en «error»: se vuelve a pasar y las piezas ya leídas se reconocen por su contenido (mismo corte, mismo sha).
-  const resto = sinHacer ? ` · ${sinHacer} sin leer aún` : ''
-  const cabeza = `Trae ${piezas.length} facturas, cada una entra como un papel: ${dichas.join(' · ')}${resto}`.slice(0, 950)
-  return { estado: fallo || sinHacer || !alguna ? 'error' : 'factura', texto: cabeza, inboxId: primera, caidas }
+  return caida
+}
+
+/** Lo que hay que hacer con un PDF antes de leerlo. */
+type Separado =
+  | { que: 'entero'; subido: boolean }
+  | { que: 'piezas'; partes: Parte[]; cuales: number[]; pdf: PdfAbierto }
+  | { que: 'no_se_lee_ahora'; caida: boolean; /** Lo que se apunta en el PDF; sin él, ya está apuntado o se deja como estaba. */ apuntar?: string }
+
+const NO_SE_ABRE = 'El PDF trae varias facturas y no se puede abrir para separarlas.'
+
+/** Un PDF protegido no se puede separar aunque se sepa por dónde: es una duda más. */
+export const siSePuedeCortar = (x: Entendido, pdf: Pick<PdfAbierto, 'protegido'>): Entendido =>
+  (x.que === 'varias' && pdf.protegido ? { que: 'duda', motivo: `trae ${x.partes.length} facturas y está protegido` } : x)
+
+/** VAR1 · ¿Se lee entero o por facturas? Lo que ya se sabe no se vuelve a preguntar; lo que se pregunta se guarda antes de leer nada. */
+async function separar(c: Carpeta, f: PorLeer, bytes: Uint8Array, ruta: string, sabido: Reparto | undefined, p: PuertoDrive): Promise<Separado> {
+  if (!p.abrir || !p.preguntar || !p.guardarReparto || !p.activarReparto || sabido?.estado === 'una') return { que: 'entero', subido: false }
+  const pdf = await p.abrir(bytes)
+  if (!pdf) {
+    if (sabido?.estado === 'varias') throw new Error(NO_SE_ABRE)
+    return { que: 'entero', subido: false } // con contraseña o estropeado: lo dirá la lectura
+  }
+  let reparto = sabido
+  let subido = false
+  if (!reparto || reparto.estado === 'duda') {
+    if (pdf.paginas < 2 || pdf.paginas > MAX_PAGINAS) return { que: 'entero', subido: false }
+    await p.subir(ruta, bytes, 'application/pdf')
+    subido = true
+    const x = await p.preguntar(c, { ruta, md5: f.md5, paginas: pdf.paginas })
+    if (x.que === 'fallo') {
+      if (x.clase === 'documento' && x.causa === 'fichero') return { que: 'entero', subido } // el proveedor no admite el fichero: lo dirá la lectura
+      // Con la lectura caída no se apunta nada: el fichero sigue siendo nuevo y no gasta intentos (DRV3). Un tiempo agotado sí puede ser de este fichero.
+      return { que: 'no_se_lee_ahora', caida: x.clase === 'caida', ...(x.clase === 'caida' && x.causa !== 'tiempo' ? {} : { apuntar: 'No se ha podido mirar cuántas facturas trae este PDF.' }) }
+    }
+    reparto = await p.guardarReparto(c.id, f, pdf.paginas, siSePuedeCortar(x.entendido, pdf), x.uso)
+  }
+  if (reparto.estado === 'una') return { que: 'entero', subido }
+  if (reparto.estado === 'duda' || reparto.estado === 'a_mano') return { que: 'no_se_lee_ahora', caida: false } // nunca entero: consta que trae varias
+  if (reparto.estado === 'propuesto') {
+    const a = await p.activarReparto(reparto.id)
+    if (a.estado !== 'varias') return { que: 'no_se_lee_ahora', caida: false }
+  }
+  // Un PDF de esta lista no tiene ninguna factura vista todavía, salvo que venga con las que le faltan.
+  return { que: 'piezas', partes: reparto.partes, cuales: f.piezas ?? reparto.partes.map((_, k) => k + 1), pdf }
 }
 
 export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: number; hastaMs: number }): Promise<Resumen> {
-  const todos = await p.listar(c.folderId)
-  const lista = c.repaso ? todos.filter((f) => c.repaso!.has(f.id)) : todos
-  const vistos = c.repaso ? [] : await p.vistos(c.id)
-  const { leer, apartar: apartarTodos } = repartir(lista, vistos, c.desde, c.saltar)
-  const apartar = c.repaso ? [] : apartarTodos
+  const lista = await p.listar(c.folderId)
+  const vistos = await p.vistos(c.id)
+  const repartos = await p.repartos?.(c.id) ?? new Map<string, Reparto>()
+  const { leer, apartar } = repartir(lista, vistos, c.desde, c.saltar, repartos)
   const r: Resumen = { enDrive: lista.length, nuevos: 0, facturas: 0, repetidas: 0, fuera: 0, otros: apartar.length, fallos: 0, quedan: 0, texto: '' }
   for (const a of apartar) {
     await p.apuntar(c.id, { driveId: a.f.id, md5: a.f.md5, nombre: a.f.nombre, ruta: a.f.ruta, creado: a.f.creado, inboxId: null, estado: a.estado, texto: a.texto })
@@ -191,14 +262,15 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
   let hechos = 0
   let caidas = 0
   for (const f of leer) {
-    if (hechos >= o.limite || p.ahora() >= o.hastaMs || caidas >= CAIDAS_SEGUIDAS) { r.quedan = leer.length - hechos; break }
+    if (hechos >= o.limite || p.ahora() >= o.hastaMs || caidas >= CAIDAS_SEGUIDAS) { r.quedan += leer.length - hechos; break }
     hechos++
-    r.nuevos++
+    if (!f.piezas) r.nuevos++ // de un PDF con varias cuentan sus facturas, no él
+    const comun = { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado }
     let inboxId: string | null = null
     try {
       const bytes = await p.bajar(f.id)
       if (bytes.length > MAX_BYTES) {
-        if (!c.repaso) await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: null, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' })
+        await p.apuntar(c.id, { ...comun, inboxId: null, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' })
         r.otros++
         continue
       }
@@ -206,34 +278,33 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       const dudoso = !(TIPOS_ADMITIDOS as readonly string[]).includes(f.tipo.toLowerCase()) && f.tipo.toLowerCase() !== 'image/jpg'
       const real = dudoso ? ficheroReal(bytes) : null
       if (dudoso && !real) {
-        if (c.repaso) continue
-        await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: null, estado: 'no_se_lee', texto: NO_ES_POR_DENTRO })
+        await p.apuntar(c.id, { ...comun, inboxId: null, estado: 'no_se_lee', texto: NO_ES_POR_DENTRO })
         ahora.set(clave(f), 'no_se_lee')
         r.otros++
         continue
       }
       if (real) f.tipoLeido = real.tipo
-      // VAR1 · Un PDF de varias páginas puede traer varias facturas: cada una, como un papel propio.
-      if (p.partir && f.tipoLeido === 'application/pdf') {
-        const piezas = await p.partir(c, real?.bytes ?? bytes, f.nombre)
-        if (!piezas && c.repaso) continue // una sola factura: ya estaba leída, no se toca
-        if (piezas && piezas.length > 1) {
-          const anterior = c.repaso ? await p.anterior?.(c, f.id, f.md5) ?? null : null
-          const v = await leerPiezas(c, f as FicheroDrive & { tipoLeido: string }, piezas, p, { hastaMs: o.hastaMs, anterior })
-          if (v.caidas) caidas++; else caidas = 0
-          await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId: v.inboxId, estado: v.estado, texto: v.texto })
-          ahora.set(clave(f), v.estado)
-          if (v.estado === 'factura') r.facturas += piezas.length; else r.fallos++
-          continue
-        }
+      const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${nombreSeguro(f.nombre, f.tipoLeido)}`
+      const contenido = real?.bytes ?? bytes
+      const s: Separado = f.tipoLeido === 'application/pdf' ? await separar(c, f, contenido, ruta, repartos.get(clave(f)), p) : { que: 'entero', subido: false }
+      if (s.que === 'no_se_lee_ahora') {
+        caidas = s.caida ? caidas + 1 : 0
+        if (s.apuntar) await p.apuntar(c.id, { ...comun, inboxId: null, estado: 'error', texto: s.apuntar })
+        r.fallos++
+        continue
+      }
+      if (s.que === 'piezas') {
+        if (!f.piezas) r.nuevos--
+        f.piezas = [] // desde aquí cada factura apunta su fallo; si se corta, la que no esté apuntada sigue pendiente
+        caidas = await leerPiezas(c, f, s.partes, s.cuales, s.pdf, p, r, o.hastaMs) ? caidas + 1 : 0
+        continue
       }
       const sha = await p.sha256(bytes)
-      const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${nombreSeguro(f.nombre, f.tipoLeido)}`
-      await p.subir(ruta, real?.bytes ?? bytes, f.tipoLeido) // el sha es el de lo que llegó: con él se sabe si ya vino por el correo
+      if (!s.subido) await p.subir(ruta, contenido, f.tipoLeido) // el sha es el de lo que llegó: con él se sabe si ya vino por el correo
       const l = await p.llegada(c.id, { ruta, nombre: f.nombre, tipo: f.tipoLeido, bytes: bytes.length, sha256: sha, driveId: f.id, rutaDrive: f.ruta, creado: f.creado })
       inboxId = l.id
       if (l.yaEstaba && (!['recibido', 'leyendo', 'error'].includes(l.estado ?? '') || await p.enLote?.(l.id))) {
-        await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'repetido', texto: 'Ya estaba: el mismo fichero llegó antes.' })
+        await p.apuntar(c.id, { ...comun, inboxId, estado: 'repetido', texto: 'Ya estaba: el mismo fichero llegó antes.' })
         ahora.set(clave(f), 'repetido')
         r.repetidas++
         continue
@@ -242,20 +313,26 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       caidas = x.caida ? caidas + 1 : 0
       if (x.estado === 'enviado') { r.enviadas = (r.enviadas ?? 0) + 1; continue }
       const estado = estadoDeLaLectura(x.estado)
-      await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado, texto: x.texto })
+      await p.apuntar(c.id, { ...comun, inboxId, estado, texto: x.texto })
       ahora.set(clave(f), estado)
-      if (estado === 'factura') r.facturas++
-      else if (estado === 'repetida') r.repetidas++
-      else if (estado === 'fuera') r.fuera++
-      else if (estado === 'error') r.fallos++
-      else r.otros++
+      contar(r, estado)
     } catch (e) {
+      const texto = (e as Error).message.slice(0, 300)
+      if (f.piezas) {
+        console.error(`conta-drive-gastos · ${f.id} · ${texto}`)
+        // Un PDF con varias que no se ha podido ni bajar: el fallo se apunta en las facturas que le faltan, que son las que se reintentan y de las que se avisa.
+        for (const n of f.piezas) {
+          const z = pieza(f, n)
+          await p.apuntar(c.id, { ...comun, driveId: z.id, md5: z.md5, inboxId: null, estado: 'error', texto })
+          r.nuevos++
+          r.fallos++
+        }
+        continue
+      }
       r.fallos++
-      if (c.repaso) continue // un repaso no cambia el estado de lo ya leído
-      await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'error', texto: (e as Error).message.slice(0, 300) })
+      await p.apuntar(c.id, { ...comun, inboxId, estado: 'error', texto })
     }
   }
-  if (c.repaso) { r.texto = textoResumen(r); return r } // las marcas las pone la pasada de siempre
   await marcar(c.id, lista, new Map([...vistos.flatMap((v) => (v.estado === 'enviado' ? [] : [[v.clave, v.estado] as const])), ...ahora]), p, o.hastaMs)
   r.texto = textoResumen(r)
   return r

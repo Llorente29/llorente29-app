@@ -34,7 +34,7 @@ export function marcaContable(estado: EstadoFichero, f: FacturaDelFichero | null
     case 'fuera': case 'antiguo': return '[ANTERIOR]'
     case 'no_es_factura': return '[NO ES FACTURA]'
     case 'no_se_lee': case 'error': return '[SIN LEER]'
-    default: return null
+    default: return null // «varias»: la dice marcaDeVarias
   }
 }
 
@@ -93,12 +93,13 @@ export function ponerMarca(nombre: string, marca: Marca): string | null {
   return nuevo === antes ? null : nuevo
 }
 
-/** VAR1 · El texto con el que se apunta un PDF que trae varias facturas (lo escribe pasada.ts). */
-export const esDeVarias = (texto: string | null) => /^Trae \d+ facturas/u.test(texto ?? '')
-
-/** VAR1 · Un PDF con varias facturas: CONTABILIZADA solo si todas lo están (o son copia de otra); si falta alguna o no se sabe de alguna, POR REVISAR. */
+/**
+ * VAR1 · La marca de un PDF que trae varias facturas, por cómo está cada una (null: de esa no se sabe nada todavía). Son todas las que trae, también las que no
+ * se han leído: CONTABILIZADA solo si están todas y alguna lo está de verdad. Si a una le falta algo, POR REVISAR.
+ */
 export function marcaDeVarias(piezas: readonly (Marca | null)[]): Marca {
-  if (!piezas.length) return '[POR REVISAR]'
-  if (piezas.every((m) => m === '[CONTABILIZADA]' || m === '[REPETIDA]' || m === '[NO ES FACTURA]') && piezas.some((m) => m === '[CONTABILIZADA]')) return '[CONTABILIZADA]'
-  return '[POR REVISAR]'
+  const hay = (m: Marca) => piezas.includes(m)
+  if (!piezas.length || piezas.some((m) => m === null) || hay('[POR REVISAR]') || hay('[SIN LEER]')) return '[POR REVISAR]'
+  if (hay('[ANTERIOR]')) return piezas.every((m) => m === '[ANTERIOR]') ? '[ANTERIOR]' : '[POR REVISAR]'
+  return hay('[CONTABILIZADA]') ? '[CONTABILIZADA]' : hay('[REPETIDA]') ? '[REPETIDA]' : '[NO ES FACTURA]'
 }

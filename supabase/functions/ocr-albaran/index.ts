@@ -76,7 +76,7 @@ import { borrarLotes, EsperaLote, estadoValido, mandarLote, preguntas, recogerLo
 import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos, type Referencia } from '../_shared/lecturaComparar.ts';
 import { enBase64, ficheroReal } from '../_shared/ficheroReal.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
-import { comprobarPartes, PROMPT_PARTIR } from '../_shared/variasFacturas.ts';
+import { entenderPartes, PROMPT_PARTIR } from '../_shared/variasFacturas.ts';
 
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -95,7 +95,9 @@ interface OcrRequest {
   // S01d (30/10): «cuadro» lee un cuadro de amortización o la resolución de
   // un aplazamiento y devuelve sus filas comprobadas (_shared/lecturaCuadro.ts),
   // sin guardar sesión: lo guarda Bancos cuando la persona confirma.
+  // VAR1 (30/12): «partir» dice cuántas facturas trae un PDF y en qué páginas («paginas»: las que tiene).
   modo?: 'factura' | 'cuadro' | 'partir';
+  paginas?: number;
   // E10: «Leer las que faltan» de una factura larga: la sesión cuyas líneas faltan.
   releer_lineas?: string;
   // LOT1: leer por lotes, a mitad de precio (solo llamada interna y modo factura). El estado de la vuelta anterior; contesta 202
@@ -608,18 +610,25 @@ Deno.serve(async (req) => {
   const contentBlocks = b.blocks;
   const inputFiles = b.files;
 
-  // Un PDF con varias facturas: qué páginas es cada una. Solo llamada interna; no guarda nada (parte quien llama).
+  // VAR1 · ¿Cuántas facturas trae este PDF y en qué páginas está cada una? Solo llamada interna, y no guarda nada: contesta una, varias o duda, con lo gastado.
+  // Con el modelo de repaso y no con el barato: el que se equivoque aquí pierde facturas sin que nadie lo vea, y es una sola pregunta corta.
   if (modo === 'partir') {
     if (!isInternalCall) return jsonResponse(403, { error: 'Solo llamada interna' });
-    if (file_paths.length !== 1) return jsonResponse(400, { error: 'Un solo PDF' });
     const pdf = b.ficheros[0];
-    if (!pdf || pdf.mime !== 'application/pdf') return jsonResponse(200, { facturas: null, paginas: null });
-    let paginas = 0;
-    try { paginas = (await PDFDocument.load(pdf.bytes, { ignoreEncryption: true })).getPageCount(); } catch { return jsonResponse(200, { facturas: null, paginas: null }); }
-    if (paginas < 2) return jsonResponse(200, { facturas: null, paginas });
-    const r = await leerConIa(anthropicKey, MODELO_FACTURA, contentBlocks, PROMPT_PARTIR.replace('{N}', String(paginas)));
-    if ('error' in r) return jsonResponse(502, { error: 'Error del servicio de IA', detail: r.error });
-    return jsonResponse(200, { facturas: comprobarPartes(r.parsed, paginas), paginas });
+    if (b.ficheros.length !== 1 || pdf.mime !== 'application/pdf') return jsonResponse(400, { error: 'Hace falta un PDF, y solo uno' });
+    const paginas = Number(body.paginas); // las cuenta quien llama, que es quien lo parte: aquí no se abre otra vez
+    if (!Number.isInteger(paginas) || paginas < 2) return jsonResponse(400, { error: 'Faltan sus páginas' });
+    let r: Awaited<ReturnType<typeof leerConIa>>;
+    try { r = await leerConIa(anthropicKey, MODELO_FACTURA_REPASO, contentBlocks, PROMPT_PARTIR.replace('{N}', String(paginas))); } catch (e) {
+      const f = falloDeExcepcion(e);
+      return jsonResponse(502, { error: 'Fallo llamando a la IA', clase: f.clase, causa: f.causa });
+    }
+    if ('error' in r) {
+      const f = falloDeRespuesta(r.status, r.error);
+      return jsonResponse(502, { error: 'Error del servicio de IA', detail: r.error, clase: f.clase, causa: f.causa });
+    }
+    const usage = (r.raw as { usage?: unknown } | null)?.usage ?? null;
+    return jsonResponse(200, { paginas, ...entenderPartes(r.parsed, paginas), uso: { modelo: MODELO_FACTURA_REPASO, usage } });
   }
 
   // S01d · Modo cuadro: las filas y si el capital suma lo aplazado; nada se guarda aquí.
