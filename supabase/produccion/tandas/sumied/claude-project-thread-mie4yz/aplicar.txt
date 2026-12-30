@@ -10,7 +10,3 @@
 cuenta: scripts/conta/produccion/cuentas/drv5-unir-a-cegid.sql
 supabase/migrations/20261230T1500_mie4yz_drv5_unir_a_cegid.sql
 supabase/migrations/20261230T1510_mie4yz_drv5_otra_lectura.sql
-esperado: drv5-unir-a-cegid · unidas a su asiento de Cegid = 12
-esperado: drv5-unir-a-cegid · traídas de Cegid con papel = 22
-esperado: drv5-unir-a-cegid · compras contabilizadas · cuántas · céntimos = como antes
-esperado: drv5-unir-a-cegid · libro · líneas · debe en céntimos = como antes
