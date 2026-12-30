@@ -1,3 +1,3 @@
-# COR1 · la vuelta atrás: fuera la recogida del correo; lo recogido se queda en el buzón.
+# REQ1 · la vuelta atrás: fuera las lecturas y los borradores; las notificaciones y sus documentos se quedan.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
-supabase/vuelta-atras/20261230T2110_4ujgub_cor1_correo.down.sql
+supabase/vuelta-atras/20261230T2230_4ujgub_req1_requerimiento.down.sql
