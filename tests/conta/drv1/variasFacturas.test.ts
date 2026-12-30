@@ -88,7 +88,7 @@ describe('VAR1 · fallos, tiempo y repaso', () => {
     expect(r.fallos).toBe(1)
   })
   it('si se acaba el tiempo a mitad, lo que falta queda dicho y el fichero en error', async () => {
-    const d = doble({ partes: piezas(3), reloj: [0, 0, 0, 0, 500, 500, 500] })
+    const d = doble({ partes: piezas(3), reloj: [0, 0, 500] })
     await pasarCarpeta(CARPETA, d.p, { limite: 5, hastaMs: 100 })
     const o = d.apuntes.find((a) => a.driveId === 'pdf1')!
     expect(o.estado).toBe('error')
