@@ -18,7 +18,7 @@ import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
 import { leerErp10ParaUna } from '@/modules/conta/services/antesDeEmitirService'
-import { enviarADiez } from '@/modules/conta/services/conDiezService'
+import { trasEmitir } from '@/modules/conta/services/trasEmitirService'
 import { datosDelPdf, empresaDelPdf, leerFactura, pdfDeLaFactura, type FacturaGuardada } from '@/modules/conta/services/ventasService'
 import { redondeoComoLaBase, venceCon } from '@/modules/conta/lib/facturasVenta'
 import { retieneQ10 } from '@/modules/conta/gestoria/q10/serie'
@@ -560,7 +560,7 @@ export async function guardarNueva(o: DatosNueva): Promise<{ id: string }> {
 }
 
 /** Emitir la nueva: guardarla con lo escrito y darle su número (conta_venta_emitir). */
-export async function emitirNueva(o: DatosNueva & { accountId: string; diezMensual: boolean
+export async function emitirNueva(o: DatosNueva & { accountId: string
   /** ha8in7 · La serie elegida lleva la numeración de QBO: antes de numerar, Sumied vuelve a leer ERP10 (como «Facturar el mes»). */
   leerErp10?: boolean
   /** EMI2 · Por dónde va, en palabras, mientras se emite. */
@@ -582,9 +582,10 @@ export async function emitirNueva(o: DatosNueva & { accountId: string; diezMensu
   }
   o.avance?.('Dándole su número y su asiento…')
   const e = await rpc<{ id: string; numero: string; asiento: string | null }>('conta_venta_emitir', { p_id: g.id, p_quien_nombre: o.quien })
-  // Diez, como hacía su ficha de antes: con traspaso mensual va con el mes; si no, sale ahora.
-  if (e.asiento && !o.diezMensual) {
-    try { const d = await enviarADiez(e.asiento); pasos.push(d.texto) } catch { /* sin Diez: nada */ }
+  // EMI3 · Si pasa sola a ERP10 (o, donde está encendido, cómo ha ido a Diez). Con traspaso mensual a Diez va con el mes.
+  if (e.asiento) {
+    const d = await trasEmitir({ accountId: o.accountId, companyId: o.companyId, entryId: e.asiento, fecha: o.fecha, rectificativa: !!rect })
+    if (d) pasos.push(d.texto)
   }
   return { id: g.id, numero: e.numero, pasos }
 }

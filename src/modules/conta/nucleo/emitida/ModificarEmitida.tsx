@@ -335,7 +335,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     if (!e || !antes || !datosNueva) return
     setGuardando(true); setFallo(null)
     try {
-      const r = await emitirNueva({ ...loEscrito(datosNueva, e, antes), accountId, diezMensual, leerErp10: laSerie?.leerErp10 ?? false, avance: setAvance })
+      const r = await emitirNueva({ ...loEscrito(datosNueva, e, antes), accountId, leerErp10: laSerie?.leerErp10 ?? false, avance: setAvance })
       setAvance(`Emitida la ${r.numero}. Haciendo su PDF…`)
       let pdf = ' PDF hecho.'
       try { await pdfDeLaEmitida(accountId, datosNueva.companyId, r.id) }

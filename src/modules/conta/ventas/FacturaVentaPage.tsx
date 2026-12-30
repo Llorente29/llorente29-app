@@ -43,6 +43,7 @@ import {
 } from '@/modules/conta/diseno/plantillas'
 import { leerAsiento, localesDeLaCuenta } from '@/modules/conta/services/diarioService'
 import { enviarADiez } from '@/modules/conta/services/conDiezService'
+import { trasEmitir } from '@/modules/conta/services/trasEmitirService'
 import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import {
   borrarBorrador, catalogosFactura, codigoDelCliente, cobrarFactura, corregirFactura, datosDelPdf, modeloQboDeLaEmpresa, pdfDeUnRecibo, direccion, emitirFactura, empresaDelPdf, enviarPorCorreo, guardarBorrador, guardarPdf, leerFactura, urlDelPdf,
@@ -119,7 +120,9 @@ export default function FacturaVentaPage() {
   // FQM1 · Si la empresa factura su mes con «Facturar el mes», el borrador se ve ya con ese modelo (el que tendrá su PDF).
   const modeloQbo = useLeer(accountId && companyId ? () => modeloQboDeLaEmpresa(accountId, companyId) : null, `${accountId}:${companyId}:modelo-qbo`)
   // V01c: en traspaso mensual nada va a Diez suelto: va en el traspaso del mes de su fecha (Contabilidad › Cierre).
-  const mensual = useEnvioDiez(accountId, companyId).envio?.mensual === true
+  // EMI3: con Diez apagado (casi todas), ni se nombra ni se ofrece mandarla.
+  const diez = useEnvioDiez(accountId, companyId).envio
+  const mensual = diez?.mensual === true
   const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   const asiento = useLeer(accountId && f?.entryId ? () => leerAsiento(accountId, f.entryId!) : null, `${accountId}:${f?.entryId}:asiento`)
   const pdfUrl = useLeer(f?.pdf ? () => urlDelPdf(f.pdf!.ruta) : null, `${f?.pdf?.ruta}:url`)
@@ -276,8 +279,8 @@ export default function FacturaVentaPage() {
         if (r.asiento && mensual) {
           pasos.push({ ok: true, texto: `${textoTraspaso(guardada.fecha)} a Diez, con el resto del mes (Contabilidad › Cierre).` })
         } else if (r.asiento) {
-          const d = await enviarADiez(r.asiento)
-          pasos.push({ ok: d.estado === 'en_diez', texto: d.texto })
+          const d = await trasEmitir({ accountId, companyId, entryId: r.asiento, fecha: guardada.fecha, rectificativa: !!guardada.corrige })
+          if (d) pasos.push(d)
         }
         if (enviar) {
           const c = await enviarPorCorreo(id!, para, userName)
@@ -430,7 +433,7 @@ export default function FacturaVentaPage() {
     titulo: 'Más acciones',
     acciones: [
       ...(f?.entryId ? [{ id: 'asiento', etiqueta: 'Ver el asiento', a: rutaAsiento(f.entryId), grupo: '' }] : []),
-      ...(f?.entryId && !mensual ? [{ id: 'diez', etiqueta: 'Enviar a Diez', dato: 'Si no llegó', alPulsar: () => void reenviarDiez(), grupo: '' }] : []),
+      ...(f?.entryId && diez?.alMomento ? [{ id: 'diez', etiqueta: 'Enviar a Diez', dato: 'Si no llegó', alPulsar: () => void reenviarDiez(), grupo: '' }] : []),
       ...(f && f.estado !== 'borrador' && !f.pdf ? [{ id: 'pdf', etiqueta: 'Hacer el PDF', alPulsar: () => void hacerPdf(), grupo: '' }] : []),
       ...(pdfUrl.datos ? [{ id: 'abrir', etiqueta: 'Abrir el PDF aparte', alPulsar: () => window.open(pdfUrl.datos!, '_blank', 'noopener'), grupo: '' }] : []),
       ...(f?.estado === 'anulada' || f?.corrige?.tipo === 'anular' ? [{ id: 'nueva', etiqueta: 'Hacer una nueva bien hecha', dato: 'Con lo de la anulada', a: `${rutaNuevaFacturaVenta()}?copia=${f.corrige?.id ?? f.id}`, grupo: '' }] : []),
@@ -448,7 +451,7 @@ export default function FacturaVentaPage() {
     ? (asiento.datos?.apuntes ?? []).map((x) => ({ nombre: x.nombreCuenta, codigo: x.cuenta, debe: x.debe ? importeEs(x.debe) : null, haber: x.haber ? importeEs(x.haber) : null }))
     : asientoPrevio(cifras, leidas.lineas, nombreCliente, cat.cuentas).map((x) => ({ ...x, debe: x.debe === null ? null : importeEs(x.debe), haber: x.haber === null ? null : importeEs(x.haber) }))
   const notaAsiento = f?.entryId
-    ? <><Link to={rutaAsiento(f.entryId)}>Ver el asiento{asiento.datos?.numero ? ` ${asiento.datos.numero}` : ''}</Link> · Validado. {mensual ? `${textoTraspaso(f.fecha)} a Diez, con el resto del mes.` : 'Va a Diez como cualquier asiento validado.'}</>
+    ? <><Link to={rutaAsiento(f.entryId)}>Ver el asiento{asiento.datos?.numero ? ` ${asiento.datos.numero}` : ''}</Link> · Validado. {mensual ? `${textoTraspaso(f.fecha)} a Diez, con el resto del mes.` : diez?.alMomento ? 'Va a Diez como cualquier asiento validado.' : ''}</>
     : <>Así quedará al emitir. La subcuenta 430 del cliente y la 477 de cada tipo las pone tu plan; si al cliente le falta su 430, se le crea.{ed.hay ? ' Con cambios sin guardar, es la vista previa.' : ''}</>
 
   const hechos = f ? f.eventos.map((e) => ({ cuando: e.cuando, texto: `${e.texto}${e.quien ? ` · ${e.quien}` : ''}` })) : []
