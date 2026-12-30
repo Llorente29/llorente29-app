@@ -1,8 +1,8 @@
 {
- "_que": "QBO: 5 facturas más de lo cobrado (309,03), tres cobros a su cuenta y el recibo del 22/10 · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-30T10:39Z",
+ "_que": "QBO: el resto de julio (41,00) y el borrador que anula la 2026/1/3130 · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-30T11:35Z",
  "tanda": {
-  "supabase/migrations/20261230T1300_lfbg0u_qbo_cobros_a_su_cuenta.sql": "81a4595e307178cfd8c2b3e4d7d10281"
+  "supabase/migrations/20261230T1400_lfbg0u_qbo_julio_y_borrador.sql": "2320ea52bbce49f2c16bf6afed1f9e8d"
  },
  "contexto": {
   "tablas": [
@@ -10,30 +10,16 @@
    "public.bank_movement",
    "public.company",
    "public.company_account",
-   "public.company_account_link",
    "public.conta_banco_decision",
-   "public.conta_banco_decision_parte",
-   "public.conta_cegid_cliente",
    "public.conta_cegid_factura",
-   "public.conta_cegid_incidencia",
    "public.conta_cobro_cliente",
-   "public.conta_cobro_emision",
-   "public.conta_factura_pendiente",
    "public.conta_factura_sumied_emitida",
-   "public.conta_gc_asiento",
-   "public.conta_gc_cliente",
-   "public.conta_gc_cobro",
    "public.conta_gc_cobro_factura",
-   "public.conta_gc_mandato",
    "public.conta_qbo_simplificada_emitida",
-   "public.customer_fiscal",
    "public.customer_invoice",
-   "public.customer_invoice_counter",
-   "public.customer_invoice_line",
    "public.customer_invoice_payment",
    "public.journal_entry",
    "public.journal_line",
-   "public.party",
    "public.tax_rate"
   ],
   "funciones": [],

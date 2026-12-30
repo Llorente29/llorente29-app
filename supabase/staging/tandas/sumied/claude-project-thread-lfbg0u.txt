@@ -1,2 +1,2 @@
-# QBO · cada cobro a su cuenta (1300), con su prueba, en ROLLBACK: en staging no está la empresa y no hace nada.
-supabase/staging/sql/20261230_lfbg0u_qbo_cobros_a_su_cuenta_prueba.sql
+# QBO · resto de julio y borrador (1400), con su prueba, en ROLLBACK: en staging no está la empresa y no hace nada.
+supabase/staging/sql/20261230_lfbg0u_qbo_julio_y_borrador_prueba.sql
