@@ -53,6 +53,14 @@ export async function guardarAjuste(cuenta: string, a: AjusteBuzon): Promise<voi
   if (error) throw new Error(mensaje('No se ha podido guardar', error))
 }
 
+/** COR1 · La recogida del correo de contacto@: si está, cómo fue la última pasada y qué no se ha podido leer. */
+export interface RecogidaCorreo {
+  puede: boolean; conectado: boolean; activa: boolean; pasada_at: string | null; fallo: string | null; traidas: number; mirados: number
+  sin_leer: { asunto: string | null; enviado_at: string | null }[]
+}
+export const leerRecogida = (cuenta: string) => rpc<RecogidaCorreo>('conta_cyn_correo_estado', { p_cuenta: cuenta })
+export const encenderRecogida = (cuenta: string, activa: boolean) => rpc<boolean>('conta_cyn_correo_encender', { p_cuenta: cuenta, p_activa: activa })
+
 export const leerMsNotifica = (cuenta: string) => rpc<MsNotifica>('conta_msnotifica_estado', { p_cuenta: cuenta })
 export const crearDireccion = (cuenta: string) => rpc<string>('conta_msnotifica_direccion_crear', { p_cuenta: cuenta })
 export const apagarMsNotifica = (cuenta: string) => rpc<boolean>('conta_msnotifica_apagar', { p_cuenta: cuenta })

@@ -11,7 +11,7 @@ export interface FilaBandeja {
   id: string; party_id: string; cliente: string | null; nif: string | null; organismo: string; via: string; tipo: string
   asunto: string; referencia: string | null; puesta_at: string; abrir_hasta: string; estado: EstadoNotificacion
   abierta_at: string | null; abierta_por: string | null; plazo_hasta: string | null; responsable_id: string | null
-  responsable: string | null; tarea_id: string | null; origen: 'manual' | 'agente' | 'msnotifica'
+  responsable: string | null; tarea_id: string | null; origen: 'manual' | 'agente' | 'msnotifica' | 'correo'
 }
 
 export interface FilaCaducidad {
