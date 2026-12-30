@@ -1,2 +1,2 @@
-# QBO · la 1500 no tiene vuelta atrás (se declara en aplicar.txt): una factura emitida se corrige con su rectificativa.
-cuenta: scripts/conta/produccion/cuentas/qbo-sociedades-y-suplidos-lfbg0u.sql
+# QBO · la 1600 no tiene vuelta atrás (se declara en aplicar.txt): una factura emitida se corrige con su rectificativa.
+cuenta: scripts/conta/produccion/cuentas/qbo-rentas-a-su-nombre-lfbg0u.sql

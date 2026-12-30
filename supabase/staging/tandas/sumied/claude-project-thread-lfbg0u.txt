@@ -1,2 +1,2 @@
-# QBO · la que sustituye a la 3130 (1500), con su prueba, en ROLLBACK: en staging no está la empresa y no hace nada.
-supabase/staging/sql/20261230_lfbg0u_qbo_sociedades_y_suplidos_prueba.sql
+# QBO · las rentas a su nombre (1600), con su prueba, en ROLLBACK: en staging no está la empresa y no hace nada.
+supabase/staging/sql/20261230_lfbg0u_qbo_rentas_a_su_nombre_prueba.sql
