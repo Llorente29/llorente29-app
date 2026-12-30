@@ -1,8 +1,8 @@
 {
- "_que": "QBO: la factura que sustituye a la 2026/1/3130 (667,00) y su cobro · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; no se envía nada a clientes.",
- "medido": "2026-12-30T12:15Z",
+ "_que": "QBO: la factura de dos rentas (170,00) a nombre de quien las pidió y su cobro · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; no se envía nada a clientes.",
+ "medido": "2026-12-30T13:55Z",
  "tanda": {
-  "supabase/migrations/20261230T1500_lfbg0u_qbo_sociedades_y_suplidos.sql": "0005b8cf9f0c9d114e8dce2a4cb7c54a"
+  "supabase/migrations/20261230T1600_lfbg0u_qbo_rentas_a_su_nombre.sql": "d85a7eec95f3096a08914bf219e983ef"
  },
  "contexto": {
   "tablas": [
@@ -11,17 +11,21 @@
    "public.company",
    "public.company_account",
    "public.conta_banco_decision",
+   "public.conta_cegid_cliente",
    "public.conta_cegid_factura",
    "public.conta_cegid_incidencia",
    "public.conta_cobro_cliente",
    "public.conta_cobro_emision",
+   "public.conta_crm_bitrix_crudo",
    "public.conta_factura_sumied_emitida",
    "public.conta_gc_cobro_factura",
+   "public.conta_qbo_simplificada_emitida",
    "public.customer_invoice",
+   "public.customer_invoice_line",
    "public.customer_invoice_payment",
-   "public.customer_invoice_suplido",
    "public.journal_entry",
    "public.journal_line",
+   "public.party",
    "public.tax_rate"
   ],
   "funciones": [],
