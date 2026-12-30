@@ -1,8 +1,8 @@
 {
- "_que": "QBO: 10 facturas claras de diciembre (1.360,90), su cobro ya apuntado y cuatro rectificativas en borrador · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-30T08:57Z",
+ "_que": "QBO: 5 facturas más de lo cobrado (309,03), tres cobros a su cuenta y el recibo del 22/10 · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-30T10:39Z",
  "tanda": {
-  "supabase/migrations/20261230T1030_lfbg0u_qbo_diciembre_claras.sql": "5a79eeffd37a2a7a3e3d8a78bf81ec39"
+  "supabase/migrations/20261230T1300_lfbg0u_qbo_cobros_a_su_cuenta.sql": "81a4595e307178cfd8c2b3e4d7d10281"
  },
  "contexto": {
   "tablas": [
@@ -13,9 +13,11 @@
    "public.company_account_link",
    "public.conta_banco_decision",
    "public.conta_banco_decision_parte",
+   "public.conta_cegid_cliente",
    "public.conta_cegid_factura",
    "public.conta_cegid_incidencia",
    "public.conta_cobro_cliente",
+   "public.conta_cobro_emision",
    "public.conta_factura_pendiente",
    "public.conta_factura_sumied_emitida",
    "public.conta_gc_asiento",
@@ -26,6 +28,7 @@
    "public.conta_qbo_simplificada_emitida",
    "public.customer_fiscal",
    "public.customer_invoice",
+   "public.customer_invoice_counter",
    "public.customer_invoice_line",
    "public.customer_invoice_payment",
    "public.journal_entry",
