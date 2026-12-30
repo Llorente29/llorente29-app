@@ -7,7 +7,7 @@
 //   · recibidas al 0 %, y recibidas cuyo gasto no es la suma de sus bases (el I.V.A. que no se deduce).
 // SOLO LEE la sociedad LEER_EMPRESA (escribir: false): ni un importe, ni un nombre, ni un número de factura. Salen códigos, signos y recuentos
 // (scripts/conta/salida-segura.mjs), y del Swagger público, los campos de FacturaData.
-//   ERP10_PRUEBAS='{…}' LEER_EMPRESA=… npx tsx scripts/conta/erp10/prueba-esp9-99999.ts
+//   ERP10_PRUEBAS='{…}' LEER_EMPRESA=… LEER_EMITIDAS='número,número' npx tsx scripts/conta/erp10/prueba-esp9-99999.ts
 
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
 
@@ -41,6 +41,11 @@ const l = new ClienteErp10({
   lista: [{ companyId: 'x', codEmpresa: LEER, nif: 'B00000000', pruebas: true }], codEmpresa: LEER,
   almacen: { leer: async () => null, guardar: async () => {}, caida: async () => {} }, escribir: false, pausaMs: 150,
 })
+
+/** Los números de las paradas que se buscan, y los proveedores cuyas facturas anteriores se comparan (por la forma de su número). */
+const PARADAS = String(process.env.LEER_EMITIDAS ?? '').split(',').map((x) => x.trim()).filter(Boolean)
+const PROVEEDORES: [string, RegExp][] = [['gocard', /^GCSAS/i], ['anthro', /^PTPE/i], ['hub', /^001\/2026\//]]
+const esta: Record<number, number> = {}
 
 const vistas: Record<string, number> = {}
 /** Los códigos de una factura y de su asiento: nunca un importe. */
@@ -89,6 +94,11 @@ try {
     for (const f of fs) { const t = `m${mm}.ta${Number(f.TipoAsiento ?? 0)}.tf${Number(f.TipoFactura ?? 0)}`; tipos[t] = (tipos[t] ?? 0) + 1 }
     for (const [t, n] of Object.entries(tipos)) sal(t, n)
     for (const f of fs) {
+      const num = quitar(String(f.NumeroFactura ?? ''))
+      // Las paradas: ¿está ya alguna en ERP10? (regla de oro: antes de mandar, mirar). La posición en la lista, no su número.
+      PARADAS.forEach((x, i) => { if (num === quitar(x)) { esta[i] = Number(f.Documento); sal(`parada${i + 1}.doc`, Number(f.Documento)) } })
+      const prov = PROVEEDORES.find(([, p]) => p.test(String(f.NumeroFactura ?? '')) && Number(f.TipoAsiento) === 2)
+      if (prov) { sal(`${prov[0]}.tf${Number(f.TipoFactura ?? 0)}`, 1); await ensenar(prov[0], f); continue }
       const venta = Number(f.TipoAsiento) === 1, bases = suma(f, 'BaseImponible'), cuotas = suma(f, 'CuotaIVA'), total = cent(f.TotalFactura), tf = Number(f.TipoFactura ?? 0)
       const cuadra = total === bases + cuotas - cent(f.CuotaRetencion)
       if (venta && total !== 0 && cuotas === 0) await ensenar('exenta', f)
@@ -99,6 +109,7 @@ try {
       else if (!venta && (!cuadra || cent(f.TotalGastosIngresos) !== bases)) await ensenar('compranodeduce', f)
     }
   }
+  PARADAS.forEach((_, i) => sal(`parada${i + 1}.esta`, !!esta[i]))
   for (const [c, n] of Object.entries(vistas)) sal(`cuantas.${c}`, n)
 } catch (err) {
   sal('parado', 1)
