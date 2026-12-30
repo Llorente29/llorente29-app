@@ -92,3 +92,13 @@ export function ponerMarca(nombre: string, marca: Marca): string | null {
   const nuevo = `${limpio.slice(0, limpio.length - ext.length)} ${marca}${ext}`
   return nuevo === antes ? null : nuevo
 }
+
+/** VAR1 · El texto con el que se apunta un PDF que trae varias facturas (lo escribe pasada.ts). */
+export const esDeVarias = (texto: string | null) => /^Trae \d+ facturas/u.test(texto ?? '')
+
+/** VAR1 · Un PDF con varias facturas: CONTABILIZADA solo si todas lo están (o son copia de otra); si falta alguna o no se sabe de alguna, POR REVISAR. */
+export function marcaDeVarias(piezas: readonly (Marca | null)[]): Marca {
+  if (!piezas.length) return '[POR REVISAR]'
+  if (piezas.every((m) => m === '[CONTABILIZADA]' || m === '[REPETIDA]' || m === '[NO ES FACTURA]') && piezas.some((m) => m === '[CONTABILIZADA]')) return '[CONTABILIZADA]'
+  return '[POR REVISAR]'
+}
