@@ -38,7 +38,7 @@ import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
 import { Ventana } from '../piezas/Ventana'
 import { cifra } from '../ficha/textos'
 import {
-  asientoEnVivo, baseEIva, buscarClientes, cifras, clientePorId, conCondiciones, condicionesDelCliente, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, faltaEnSuplidos, guardarNueva, sinLasVacias, erp10YaCambiada, seriesParaEmitir, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
+  asientoDiferencia, asientoEnVivo, baseEIva, buscarClientes, cifras, clientePorId, conCondiciones, condicionesDelCliente, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, faltaEnSuplidos, guardarNueva, sinLasVacias, erp10YaCambiada, seriesParaEmitir, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
   redondear, ROTULO_CAMPO, vistaPreviaPdf, type Apunte, type Cliente, type Cuota, type DatosNueva, type Emitida, type Evento, type Linea, type SePuede, type Suplido,
 } from './modificar'
 import { corregirTexto, lineasParaTexto, sePuedeCorregirTexto } from './modificar'
@@ -284,7 +284,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const cuenta473 = asientos.factura.find((l) => l.cuenta.startsWith('473'))?.cuenta ?? null
   const antes430 = asientos.factura.find((l) => l.cuenta.startsWith('43'))?.cuenta ?? null
   // En consulta, el asiento guardado; en Modificar, el que se genera con la MISMA regla que la base (una 70x por cuenta).
-  const filasFactura: Apunte[] = !mod ? asientos.factura : esNueva ? !e.cliente.id ? [] : asientoEnVivo({ numero: 'nueva', cuenta430, nombreCliente: e.cliente.nombre, lineas: e.lineas, suplidos: e.suplidos, c, codigoDe, nombreDe, cuenta477, cuenta473 }) : asientoEnVivo({ numero: antes.numero, cuenta430, nombreCliente: e.cliente.nombre, lineas: e.lineas, suplidos: e.suplidos, c, codigoDe, nombreDe, cuenta477, cuenta473 })
+  const filasFactura: Apunte[] = !mod ? asientos.factura : esNueva ? !e.cliente.id ? [] : asientoEnVivo({ numero: 'nueva', cuenta430, nombreCliente: e.cliente.nombre, lineas: e.lineas, suplidos: e.suplidos, c, codigoDe, nombreDe, cuenta477, cuenta473 }) : rect ? asientoDiferencia({ numero: antes.numero, cuenta430, nombreCliente: e.cliente.nombre, antes: rect.lineas, ahora: ahoraRect, cat, recargo: !!e.recargo, codigoDe, nombreDe, cuenta477 }) : asientoEnVivo({ numero: antes.numero, cuenta430, nombreCliente: e.cliente.nombre, lineas: e.lineas, suplidos: e.suplidos, c, codigoDe, nombreDe, cuenta477, cuenta473 })
     .map((l, i) => {
       const v = asientos.factura[i]
       const cambio = !v || v.cuenta !== l.cuenta || redondear(v.debe) !== redondear(l.debe) || redondear(v.haber) !== redondear(l.haber)

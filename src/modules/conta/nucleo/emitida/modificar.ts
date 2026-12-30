@@ -238,6 +238,36 @@ export function asientoEnVivo(o: {
   return sal
 }
 
+/** El asiento de una rectificativa: la DIFERENCIA entre lo que dice la factura corregida y la que corrige, por cuenta y por tipo.
+ *  Lo que sube va como una factura (430 al debe); lo que baja, al otro lado. Sin diferencia («datos»), sin asiento. */
+export function asientoDiferencia(o: {
+  numero: string; cuenta430: string; nombreCliente: string; antes: readonly Linea[]; ahora: readonly Linea[]; cat: Pick<Catalogos, 'tipos'>; recargo: boolean
+  codigoDe: (cuentaId: string) => string; nombreDe: (codigo: string) => string; cuenta477: (pct: number) => string
+}): Apunte[] {
+  const conc = `Factura ${o.numero}`
+  const a = cifras(o.antes, [], null, () => 0, o.cat, o.recargo)
+  const d = cifras(o.ahora, [], null, () => 0, o.cat, o.recargo)
+  const total = redondear(d.total - a.total)
+  const sal: Apunte[] = []
+  const lado = (cuenta: string, concepto: string, importe: number, alDebeSiPositivo: boolean): void => {
+    if (!importe) return
+    const alDebe = alDebeSiPositivo ? importe > 0 : importe < 0
+    sal.push({ cuenta, nombre: o.nombreDe(cuenta), concepto, debe: alDebe ? Math.abs(importe) : 0, haber: alDebe ? 0 : Math.abs(importe) })
+  }
+  if (total) sal.push({ cuenta: o.cuenta430, nombre: o.nombreCliente, concepto: conc, debe: Math.max(total, 0), haber: Math.max(-total, 0) })
+  const porCuenta = new Map<string, number>()
+  for (const [ls, k] of [[o.antes, -1], [o.ahora, 1]] as const) for (const l of ls) porCuenta.set(l.cuentaId, redondear((porCuenta.get(l.cuentaId) ?? 0) + k * importeLinea(l)))
+  for (const [id, dif] of [...porCuenta.entries()].sort((x, y) => x[0].localeCompare(y[0]))) lado(o.codigoDe(id), conc, dif, false)
+  const pcts = new Set([...a.porTipo, ...d.porTipo].map((t) => t.pct))
+  for (const pct of [...pcts].sort((x, y) => y - x)) {
+    const de = (c: Cifras, k: 'iva' | 'recargo') => c.porTipo.filter((t) => t.pct === pct && !t.exento).reduce((n, t) => n + t[k], 0)
+    const cod = o.cuenta477(pct)
+    lado(cod, `IVA factura ${o.numero}`, redondear(de(d, 'iva') - de(a, 'iva')), false)
+    lado(cod, `Recargo de equivalencia factura ${o.numero}`, redondear(de(d, 'recargo') - de(a, 'recargo')), false)
+  }
+  return sal
+}
+
 // ── Lo que cambia, en palabras (para la confirmación y el historial) ─────────────────────────────────────────────────
 export type Cambio = { campo: string; rotulo: string; antes: string; despues: string; antesDetalle?: string; despuesDetalle?: string }
 

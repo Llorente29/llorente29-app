@@ -1,3 +1,4 @@
-# La vuelta atrás de la 0930.
+# Las vueltas atrás de la 0932 y la 0931 (solo lo que la cola no haya cogido todavía).
 cuenta: scripts/conta/produccion/cuentas/qbo-paradas-8ojc8e.sql
-supabase/vuelta-atras/20261230T0930_8ojc8e_qbo_hub_autoliquidada.down.sql
+supabase/vuelta-atras/20261230T0932_8ojc8e_qbo_soltar_las_seis.down.sql
+supabase/vuelta-atras/20261230T0931_8ojc8e_qbo_soltar_la_primera.down.sql
