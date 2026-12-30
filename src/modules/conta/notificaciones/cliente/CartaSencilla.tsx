@@ -8,24 +8,29 @@ import { Boton, Campo, Chip } from '@/modules/conta/diseno'
 import { fecha } from '@/modules/conta/certificados/modelo'
 import type { Hacer } from '../api'
 import type { Notificacion } from '../modelo'
+import { leerRespuesta } from '../respuesta/api'
+import type { DatosLectura } from '../respuesta/modelo'
 import { guardarCarta, leerCarta, type Carta } from './api'
 import { redactarCarta } from './carta'
 import './cliente.css'
 
 export function CartaSencilla({ n, hacer, ocupado }: { n: Notificacion; hacer: Hacer; ocupado: boolean }) {
   const q = useQuery({ queryKey: ['cyn-carta', n.id], queryFn: () => leerCarta(n.id), enabled: !!n.party_id })
+  // La misma lectura que usa «Contestación», con su misma clave: se pide una vez. Si falla, lo dice aquella y la carta sale con lo del buzón.
+  const lectura = useQuery({ queryKey: ['cyn-respuesta', n.id], queryFn: () => leerRespuesta(n.id), enabled: !!n.party_id })
+  const l = lectura.data?.lectura?.estado === 'lista' ? lectura.data.lectura.datos : null
   if (!n.party_id) return null
   return (
     <section className="nbz-bloque" aria-label="Explicada al cliente">
       <h3>Explicada al cliente</h3>
-      {q.isError ? <p role="alert">{(q.error as Error).message}</p> : q.data === undefined ? <p>Leyendo…</p>
-        : <Editor key={q.data?.cambiada_at ?? 'nueva'} n={n} carta={q.data} hacer={hacer} ocupado={ocupado} />}
+      {q.isError ? <p role="alert">{(q.error as Error).message}</p> : q.data === undefined || lectura.isPending ? <p>Leyendo…</p>
+        : <Editor key={q.data?.cambiada_at ?? 'nueva'} n={n} lectura={l} carta={q.data} hacer={hacer} ocupado={ocupado} />}
     </section>
   )
 }
 
-function Editor({ n, carta, hacer, ocupado }: { n: Notificacion; carta: Carta | null; hacer: Hacer; ocupado: boolean }) {
-  const qc = useQueryClient(), propuesta = redactarCarta(n)
+function Editor({ n, lectura, carta, hacer, ocupado }: { n: Notificacion; lectura: DatosLectura | null; carta: Carta | null; hacer: Hacer; ocupado: boolean }) {
+  const qc = useQueryClient(), propuesta = redactarCarta(n, lectura)
   const [abierto, setAbierto] = useState(false)
   const [texto, setTexto] = useState(carta?.texto ?? propuesta)
   const [base, setBase] = useState(carta?.propuesta ?? propuesta)

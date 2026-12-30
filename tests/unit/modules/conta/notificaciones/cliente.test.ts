@@ -40,6 +40,16 @@ describe('CAR1 · la carta en sencillo', () => {
     expect(redactarCarta(nota({ estado: 'abierta' }))).toContain('no consta ningún plazo')
     expect(redactarCarta(nota({ estado: 'contestada', contestada_at: '2026-12-29T09:00:00Z' }))).not.toContain('Si es grave')
   })
+  it('con el documento leído dice qué piden y los importes, sin darlos por debidos; cerrada, no', () => {
+    const l = { modelo: '303', impuesto: 'IVA', ejercicio: 2025, periodos: ['1T'], pide: ['Las facturas recibidas'], facturas: [], importes: [{ concepto: 'Cuota', importe: 1234.5, periodo: null, casilla: null, declarado: null, comprobado: null }], motivos: [], recurso: [], donde: null, resumen: null }
+    const t = redactarCarta(nota({ tipo: 'algo_nuevo' }), l)
+    expect(t).toContain('IVA, 1.º trimestre de 2025.')
+    expect(redactarCarta(nota(), { ...l, periodos: ['03'] })).toContain('IVA, marzo de 2025.')
+    expect(t).toContain('- Las facturas recibidas')
+    expect(t).toMatch(/No quiere decir que haya que pagarlos[^]*Cuota: 1\.234,50/)
+    expect(t).not.toContain('Todavía tenemos que ver')
+    expect(redactarCarta(nota({ estado: 'archivada' }), l)).not.toContain('Qué piden')
+  })
   it('un embargo dice que no pague; un tipo desconocido no supone nada', () => {
     expect(redactarCarta(nota({ tipo: 'embargo' }))).toContain('No pagues a quien aparece en ella')
     expect(redactarCarta(nota({ tipo: 'algo_nuevo' }))).toContain('Todavía tenemos que ver qué piden')

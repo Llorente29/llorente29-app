@@ -1,9 +1,10 @@
 // src/modules/conta/notificaciones/cliente/carta.ts
 //
 // CAR1 · Una notificación contada en sencillo para el cliente: qué ha llegado, si es grave, qué plazo hay y quién se ocupa. Se escribe con lo
-// que consta en el buzón, sin inventar importes ni prometer resultados. Es un borrador: lo revisa una persona y Sumied no lo envía.
+// que consta en el buzón y, si Sumied ya ha leído el documento, con lo que pide; sin inventar importes ni prometer resultados. Es un borrador: lo revisa una persona y Sumied no lo envía.
 import { diaMadrid, fecha } from '@/modules/conta/certificados/modelo'
 import type { Notificacion } from '../modelo'
+import { euros, type DatosLectura } from '../respuesta/modelo'
 
 interface Explicacion { que: string; grave: string }
 /** Por tipo. «otra» no supone nada: el tipo no dice de qué va. */
@@ -27,12 +28,27 @@ function situacion(n: Notificacion): string {
   return `Todavía no se ha abierto. Se puede abrir hasta el ${fecha(diaMadrid(new Date(n.abrir_hasta)))}, y el plazo para contestar empieza ese día o cuando se abra.`
 }
 
-export function redactarCarta(n: Notificacion): string {
-  const t = TIPO[n.tipo] ?? OTRA, cerrada = n.estado === 'contestada' || n.estado === 'archivada'
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
+/** «1T» y «03» no los entiende todo el mundo. */
+const periodo = (p: string): string => /^[1-4]T$/.test(p) ? `${p[0]}.º trimestre` : MESES[Number(p) - 1] ?? p
+
+/** Lo leído en el documento, tal cual consta. Un importe no se da por debido: puede ser lo declarado o lo que se discute. */
+function leido(l: DatosLectura): string[] {
+  const cuando = [l.periodos.map(periodo).join(', '), l.ejercicio].filter(Boolean).join(' de '), sobre = [l.impuesto, cuando].filter(Boolean).join(', ')
+  return [
+    ...(sobre ? [`A qué se refiere. ${sobre}.`] : []),
+    ...(l.pide.length ? [`Qué piden.\n${l.pide.map((x) => `- ${x}`).join('\n')}`] : []),
+    ...(l.importes.length ? [`Importes que aparecen. No quiere decir que haya que pagarlos; te lo explicaremos.\n${l.importes.map((x) => `- ${x.concepto}: ${euros(x.importe)}`).join('\n')}`] : []),
+  ]
+}
+
+export function redactarCarta(n: Notificacion, l: DatosLectura | null = null): string {
+  const t = TIPO[n.tipo] ?? (l?.pide.length ? { ...OTRA, que: 'Ya la hemos leído y abajo tienes lo que piden.' } : OTRA), cerrada = n.estado === 'contestada' || n.estado === 'archivada'
   return [
     `Hola, ${n.cliente ?? ''}:`,
     `Ha llegado una notificación de ${n.organismo}, con el asunto «${n.asunto}».`,
     `Qué es. ${t.que}`,
+    ...(l && !cerrada ? leido(l) : []),
     ...(cerrada ? [] : [`Si es grave. ${t.grave}`]),
     `Cómo está. ${situacion(n)}`,
     `Qué tienes que hacer. ${cerrada ? 'Nada.' : n.tipo === 'embargo' ? 'No pagues a quien aparece en ella hasta que hablemos. Si necesitamos algo más, te lo pediremos.' : 'De momento, nada. Si necesitamos algún documento, te lo pediremos.'}`,

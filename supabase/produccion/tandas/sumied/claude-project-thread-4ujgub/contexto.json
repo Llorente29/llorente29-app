@@ -1,23 +1,13 @@
 {
- "_que": "COR1 · La recogida del correo de contacto@ · contexto medido en la base local de staging, sin filas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-30T21:10Z",
+ "_que": "REQ1 · Lectura del documento y borrador de contestación · solo añade; contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-30T21:40Z",
  "tanda": {
-  "supabase/migrations/20261230T2110_4ujgub_cor1_correo.sql": "09b2ac844536e06821e13c0ae2a0436f"
+  "supabase/migrations/20261230T2230_4ujgub_req1_requerimiento.sql": "ed0bc08e867942e03e0d28c8bbbbb3b5"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_cyn_notificacion"
-  ],
-  "funciones": [
-   "public._conta_crm_avisar(uuid,uuid,text,text,uuid,uuid)",
-   "public._conta_cyn_estado_ver(text,timestamptz,text)",
-   "public.conta_cyn_buzon(uuid,boolean)",
-   "public.conta_cyn_poner_plazo(uuid,date,text,date)",
-   "public._conta_cyn_avisar_a(uuid,uuid,uuid,text,text)"
-  ],
-  "filas": {
-   "public.conta_cyn_notificacion": 0
-  },
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
   "otras": {},
   "camino": {
    "tablas": [],
