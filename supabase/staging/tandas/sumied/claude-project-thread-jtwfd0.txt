@@ -1,2 +1,2 @@
-# QBO · cobros de GoCardless de diciembre sin factura. En ROLLBACK, con su prueba: la 0815 no hace nada en staging, son datos de producción.
-supabase/staging/sql/20261230_jtwfd0_qbo_cobros_gocardless_prueba.sql
+# QBO · 21 cobros de GoCardless de diciembre con su factura. En ROLLBACK, con su prueba: la 0915 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261230_jtwfd0_qbo_cobros_piripiri_prueba.sql

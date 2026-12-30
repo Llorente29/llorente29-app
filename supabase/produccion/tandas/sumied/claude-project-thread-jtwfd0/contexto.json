@@ -1,22 +1,28 @@
 {
- "_que": "QBO · cobros de GoCardless de diciembre sin factura · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-30T07:06Z",
+ "_que": "QBO · 21 cobros de GoCardless de diciembre con su factura · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-30T07:16Z",
  "tanda": {
-  "supabase/migrations/20261230T0815_jtwfd0_qbo_cobros_gocardless.sql": "037237419c6c281791e679ce09b7230c"
+  "supabase/migrations/20261230T0915_jtwfd0_qbo_cobros_piripiri.sql": "0b1a7c029949d2047a8cbad787db2f0d"
  },
  "contexto": {
   "tablas": [
    "public.company",
+   "public.company_account_link",
+   "public.conta_cobro_cliente",
    "public.conta_gc_asiento",
+   "public.conta_gc_cobro_factura",
    "public.journal_entry",
    "public.journal_line"
   ],
   "funciones": [],
   "filas": {
    "public.company": 523,
+   "public.company_account_link": 24312,
+   "public.conta_cobro_cliente": 1012,
    "public.conta_gc_asiento": 599,
-   "public.journal_entry": 225009,
-   "public.journal_line": 576762
+   "public.conta_gc_cobro_factura": 861,
+   "public.journal_entry": 225030,
+   "public.journal_line": 576805
   },
   "otras": {},
   "camino": {
