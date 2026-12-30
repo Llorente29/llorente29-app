@@ -21,6 +21,7 @@ import { PanelNotificacion } from './PanelNotificacion'
 import type { Hacer } from './api'
 import { NuevaNotificacion } from './NuevaNotificacion'
 import { AjustesBuzon } from './AjustesBuzon'
+import { Aplazamientos } from './comprobar/Aplazamientos'
 import './buzon.css'
 
 export default function NotificacionesPage() {
@@ -84,7 +85,7 @@ function Buzon({ cuenta }: { cuenta: string }) {
   return (
     <div className="s-pagina">
       <EncabezadoPagina titulo="Notificaciones" frase="Lo que mandan Hacienda, la Seguridad Social y los demás organismos a tus clientes, por lo que vence antes."
-        principal={apuntar}
+        principal={apuntar} derecha={<Aplazamientos cuenta={cuenta} hacer={hacer} ocupado={ocupado} />}
         secundarios={<><Boton onClick={() => setLado('ajustes')}>Avisos</Boton><BotonEnlace a={rutaConta('despacho/certificados')}>Certificados y apoderamientos</BotonEnlace></>} />
       {aviso}
       {(q.error || clientes.error || personas.error) && <div className="nbz-aviso"><AvisoHecho tono="falta">{((q.error ?? clientes.error ?? personas.error) as Error).message}</AvisoHecho></div>}
