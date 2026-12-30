@@ -1,2 +1,2 @@
-# QBO · cada cobro a su cuenta (1300), con su prueba, en ROLLBACK: en staging no está la empresa y no hace nada.
-supabase/staging/sql/20261230_lfbg0u_qbo_cobros_a_su_cuenta_prueba.sql
+# La parada por no tener su PDF vuelve sola a la cola de Cegid. La función con su prueba, en ROLLBACK.
+supabase/staging/sql/20261230_lfbg0u_parada_por_su_pdf_prueba.sql

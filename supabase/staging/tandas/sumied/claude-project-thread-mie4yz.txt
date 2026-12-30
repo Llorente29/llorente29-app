@@ -1,0 +1,2 @@
+# DRV7 · la unión con Cegid en todas las sociedades traídas, cada hora. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261230T1700_mie4yz_drv7_unir_todas.sql

@@ -13,8 +13,8 @@ const ACCESO_DIRECTO = 'application/vnd.google-apps.shortcut'
 const API = 'https://www.googleapis.com/drive/v3'
 const MAX_BYTES = 10 * 1024 * 1024
 
-export type CarpetaVista = { id: string; nombre: string; padre: string | null; unidad: string | null }
-export type FicheroVisto = { nombre: string; padre: string | null; bytes: number | null }
+export type CarpetaVista = { id: string; nombre: string; padre: string | null; unidad: string | null; /** El correo de su dueño; una unidad compartida no tiene. */ dueno?: string | null }
+export type FicheroVisto = { nombre: string; padre: string | null; bytes: number | null; dueno?: string | null }
 export type Lista<T> = { filas: T[]; completa: boolean }
 export type Por = 'nif' | 'nombre' | 'comercial' | 'contiene' | 'codigo' | 'parte'
 export type SinCarpeta = { company_id: string; nombres: string[]; comercial: string | null; nif: string | null; codigo: string | null }
@@ -42,17 +42,18 @@ async function paginas(f: Fetch, token: string, q: string, campos: string, ahora
 }
 
 const texto = (x: unknown) => (typeof x === 'string' ? x : null)
+const correoDe = (x: unknown) => (Array.isArray(x) ? texto((x[0] as { emailAddress?: unknown } | undefined)?.emailAddress)?.toLowerCase() ?? null : null)
 const primero = (x: unknown) => (Array.isArray(x) ? texto(x[0]) : null)
 
 /** Las carpetas, y los accesos directos a una carpeta (cuentan como la carpeta a la que llevan, en el sitio donde está el acceso). */
 export async function todasLasCarpetas(f: Fetch, token: string, ahora: () => number, hastaMs: number): Promise<Lista<CarpetaVista>> {
   const q = `(mimeType = '${CARPETA}' or (mimeType = '${ACCESO_DIRECTO}' and shortcutDetails.targetMimeType = '${CARPETA}')) and trashed = false`
-  const r = await paginas(f, token, q, 'id, name, parents, driveId, shortcutDetails(targetId)', ahora, hastaMs)
+  const r = await paginas(f, token, q, 'id, name, parents, driveId, owners(emailAddress), shortcutDetails(targetId)', ahora, hastaMs)
   const porId = new Map<string, CarpetaVista>()
   const directos: CarpetaVista[] = []
   for (const x of r.filas) {
     const destino = texto((x.shortcutDetails as { targetId?: unknown } | undefined)?.targetId)
-    const c = { id: destino ?? String(x.id), nombre: String(x.name ?? ''), padre: primero(x.parents), unidad: texto(x.driveId) }
+    const c = { id: destino ?? String(x.id), nombre: String(x.name ?? ''), padre: primero(x.parents), unidad: texto(x.driveId), ...(correoDe(x.owners) ? { dueno: correoDe(x.owners) } : {}) }
     if (destino) directos.push(c)
     else porId.set(c.id, c)
   }
@@ -63,8 +64,8 @@ export async function todasLasCarpetas(f: Fetch, token: string, ahora: () => num
 /** Los PDF y las fotos subidos desde un día. */
 export async function ficherosDesde(f: Fetch, token: string, desde: string, ahora: () => number, hastaMs: number): Promise<Lista<FicheroVisto>> {
   const q = `(mimeType = 'application/pdf' or mimeType contains 'image/') and createdTime >= '${desde}T00:00:00' and trashed = false`
-  const r = await paginas(f, token, q, 'name, parents, size', ahora, hastaMs)
-  return { completa: r.completa, filas: r.filas.map((x) => ({ nombre: String(x.name ?? ''), padre: primero(x.parents), bytes: x.size == null ? null : Number(x.size) })) }
+  const r = await paginas(f, token, q, 'name, parents, size, owners(emailAddress)', ahora, hastaMs)
+  return { completa: r.completa, filas: r.filas.map((x) => ({ nombre: String(x.name ?? ''), padre: primero(x.parents), bytes: x.size == null ? null : Number(x.size), ...(correoDe(x.owners) ? { dueno: correoDe(x.owners) } : {}) })) }
 }
 
 const palabras = (s: string | null) => normalizarNombre(s).split(' ').filter(Boolean)
@@ -145,4 +146,64 @@ export function rastrear(o: { carpetas: readonly CarpetaVista[]; ficheros: Lista
     })
   }
   return halladas.map((x) => ({ ...x, de_varios: veces.get(x.folder_id)! > 1, ficheros: cuenta.get(x.folder_id) ?? 0 }))
+}
+
+/**
+ * DRV6 · Un cliente al que puede referirse una carpeta aunque no diga su nombre entero: comparte con él dos palabras, o una de seis letras o más que no lleva
+ * ningún otro («FACTURAS LUMBREX 2026»). Es una pista para quien lo mire: no se guarda como candidata ni se enciende nada.
+ */
+export function pistas(clientes: readonly SinCarpeta[]): (carpeta: string) => string[] {
+  const de = new Map<string, Set<string>>()
+  for (const c of clientes) for (const p of deVerdad([...c.nombres.flatMap(palabras), ...palabras(c.comercial)])) (de.get(p) ?? de.set(p, new Set()).get(p)!).add(c.company_id)
+  return (carpeta) => {
+    const veces = new Map<string, number>(), fuera = new Set<string>()
+    for (const p of deVerdad(palabras(carpeta))) {
+      const suyos = de.get(p)
+      if (!suyos) continue
+      if (p.length >= 6 && !/^\d+$/.test(p) && suyos.size === 1) fuera.add([...suyos][0])
+      for (const c of suyos) veces.set(c, (veces.get(c) ?? 0) + 1)
+    }
+    const dos = [...veces].filter(([, n]) => n >= 2).map(([c]) => c)
+    if (dos.length === 1) return dos // dos palabras de uno solo mandan sobre una suelta
+    return [...fuera].slice(0, 3)
+  }
+}
+
+export type SinDueno = { id: string | null; carpeta: string; dueno: string | null; en_clientes: boolean; ficheros: number; quizas: string[]; dentro: { ruta: string; ficheros: number; quizas: string[] }[] }
+
+/**
+ * DRV4 · Los papeles subidos desde ese día que no están ni en la carpeta de un cliente conocido ni en una que se le parezca. Sin esto, «no hay papeles de los
+ * demás» era una suposición. DRV6: por la carpeta de más arriba que se ve, con el correo de su dueño (la que ha compartido un cliente es suya) y las pistas de
+ * su nombre. Los sueltos, sin carpeta a la vista, por el dueño del fichero.
+ */
+export function sinCliente(o: { carpetas: readonly CarpetaVista[]; ficheros: Lista<FicheroVisto>; madre: string; conocidas: ReadonlySet<string>; clientes?: readonly SinCarpeta[] }, cuantas = 150): { ficheros: number; donde: SinDueno[] } {
+  const mapa = new Map(o.carpetas.map((c) => [c.id, c]))
+  const pista = pistas(o.clientes ?? [])
+  const donde = new Map<string, SinDueno & { por: Map<string, { ruta: string; ficheros: number; quizas: string[] }> }>()
+  let total = 0
+  for (const f of o.ficheros.filas) {
+    const camino: string[] = []
+    for (let x = f.padre; x && !camino.includes(x) && camino.length < 40; x = mapa.get(x)?.padre ?? null) camino.push(x)
+    if (camino.some((x) => o.conocidas.has(x))) continue
+    total++
+    // De arriba abajo, desde la primera que se ve: por encima puede haber carpetas del cliente que no ha compartido.
+    const vistas = camino.reverse().filter((x) => mapa.has(x))
+    const raiz = vistas.length ? mapa.get(vistas[0])! : null
+    const dueno = raiz ? raiz.dueno ?? null : f.dueno ?? null
+    const k = raiz ? raiz.id : `suelto:${dueno ?? ''}`
+    const d = donde.get(k) ?? { id: raiz?.id ?? null, carpeta: raiz?.nombre ?? '(sin carpeta a la vista)', dueno, en_clientes: camino.includes(o.madre), ficheros: 0, quizas: raiz ? pista(raiz.nombre) : [], dentro: [], por: new Map() }
+    d.ficheros++
+    const dos = vistas.slice(1, 3).map((x) => mapa.get(x)!.nombre)
+    const ruta = dos.join(' / ')
+    const h = d.por.get(ruta) ?? { ruta, ficheros: 0, quizas: [...new Set(dos.flatMap(pista))] }
+    h.ficheros++
+    d.por.set(ruta, h)
+    donde.set(k, d)
+  }
+  const mas = <T extends { ficheros: number }>(a: T, b: T) => b.ficheros - a.ficheros
+  return {
+    ficheros: total,
+    donde: [...donde.values()].sort((a, b) => mas(a, b) || a.carpeta.localeCompare(b.carpeta)).slice(0, cuantas)
+      .map(({ por, ...d }) => ({ ...d, dentro: [...por.values()].sort((a, b) => mas(a, b) || a.ruta.localeCompare(b.ruta)).slice(0, 40) })),
+  }
 }

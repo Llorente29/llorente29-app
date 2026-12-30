@@ -74,7 +74,9 @@ import { costeDe, modelosDeLectura, motivosDeRepaso, PRECIOS, type Uso } from '.
 import { conLoNoConfirmado, leerConRepaso, type Leida, type Que, type Resultado } from '../_shared/lecturaConRepaso.ts';
 import { borrarLotes, EsperaLote, estadoValido, mandarLote, preguntas, recogerLote, type CuerpoIa, type EstadoLote } from '../_shared/lecturaLote.ts';
 import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos, type Referencia } from '../_shared/lecturaComparar.ts';
+import { enBase64, ficheroReal } from '../_shared/ficheroReal.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
+import { entenderPartes, PROMPT_PARTIR } from '../_shared/variasFacturas.ts';
 
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_VERSION = '2023-06-01';
@@ -93,7 +95,9 @@ interface OcrRequest {
   // S01d (30/10): «cuadro» lee un cuadro de amortización o la resolución de
   // un aplazamiento y devuelve sus filas comprobadas (_shared/lecturaCuadro.ts),
   // sin guardar sesión: lo guarda Bancos cuando la persona confirma.
-  modo?: 'factura' | 'cuadro';
+  // VAR1 (30/12): «partir» dice cuántas facturas trae un PDF y en qué páginas («paginas»: las que tiene).
+  modo?: 'factura' | 'cuadro' | 'partir';
+  paginas?: number;
   // E10: «Leer las que faltan» de una factura larga: la sesión cuyas líneas faltan.
   releer_lineas?: string;
   // LOT1: leer por lotes, a mitad de precio (solo llamada interna y modo factura). El estado de la vuelta anterior; contesta 202
@@ -123,11 +127,12 @@ async function bloquesDe(sb: Sb, paths: string[]): Promise<{ blocks: unknown[]; 
     const { data: file, error: dlErr } = await sb.storage.from(BUCKET).download(path);
     if (dlErr || !file) return { error: `No se pudo leer ${path}: ${dlErr?.message ?? 'desconocido'}` };
     const buf = new Uint8Array(await file.arrayBuffer());
-    let binary = '';
-    for (let i = 0; i < buf.length; i++) binary += String.fromCharCode(buf[i]);
-    const b64 = btoa(binary);
-    const mime = file.type || 'image/jpeg';
-    ficheros.push({ bytes: buf, mime });
+    // DRV4 · Lo que es por dentro manda sobre lo que dice ser; si no se reconoce, como antes.
+    const real = ficheroReal(buf);
+    const mime = real?.tipo ?? (file.type || 'image/jpeg');
+    const bytes = real?.bytes ?? buf;
+    const b64 = enBase64(bytes);
+    ficheros.push({ bytes, mime });
     // PDF como document, imagen como image (la API de visión acepta ambos).
     if (mime === 'application/pdf') {
       blocks.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } });
@@ -183,11 +188,7 @@ function leidoDe(raw: unknown): ParsedDoc | null {
 
 // ── E10 · La factura larga, en dos pasos ────────────────────────────────────
 
-function aB64(buf: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < buf.length; i++) binary += String.fromCharCode(buf[i]);
-  return btoa(binary);
-}
+const aB64 = enBase64;
 
 /** Cada página de un PDF, como un PDF de una página. */
 async function partirPdf(bytes: Uint8Array): Promise<Uint8Array[]> {
@@ -608,6 +609,27 @@ Deno.serve(async (req) => {
   if ('error' in b) return jsonResponse(400, { error: b.error });
   const contentBlocks = b.blocks;
   const inputFiles = b.files;
+
+  // VAR1 · ¿Cuántas facturas trae este PDF y en qué páginas está cada una? Solo llamada interna, y no guarda nada: contesta una, varias o duda, con lo gastado.
+  // Con el modelo de repaso y no con el barato: el que se equivoque aquí pierde facturas sin que nadie lo vea, y es una sola pregunta corta.
+  if (modo === 'partir') {
+    if (!isInternalCall) return jsonResponse(403, { error: 'Solo llamada interna' });
+    const pdf = b.ficheros[0];
+    if (b.ficheros.length !== 1 || pdf.mime !== 'application/pdf') return jsonResponse(400, { error: 'Hace falta un PDF, y solo uno' });
+    const paginas = Number(body.paginas); // las cuenta quien llama, que es quien lo parte: aquí no se abre otra vez
+    if (!Number.isInteger(paginas) || paginas < 2) return jsonResponse(400, { error: 'Faltan sus páginas' });
+    let r: Awaited<ReturnType<typeof leerConIa>>;
+    try { r = await leerConIa(anthropicKey, MODELO_FACTURA_REPASO, contentBlocks, PROMPT_PARTIR.replace('{N}', String(paginas))); } catch (e) {
+      const f = falloDeExcepcion(e);
+      return jsonResponse(502, { error: 'Fallo llamando a la IA', clase: f.clase, causa: f.causa });
+    }
+    if ('error' in r) {
+      const f = falloDeRespuesta(r.status, r.error);
+      return jsonResponse(502, { error: 'Error del servicio de IA', detail: r.error, clase: f.clase, causa: f.causa });
+    }
+    const usage = (r.raw as { usage?: unknown } | null)?.usage ?? null;
+    return jsonResponse(200, { paginas, ...entenderPartes(r.parsed, paginas), uso: { modelo: MODELO_FACTURA_REPASO, usage } });
+  }
 
   // S01d · Modo cuadro: las filas y si el capital suma lo aplazado; nada se guarda aquí.
   if (modo === 'cuadro') {

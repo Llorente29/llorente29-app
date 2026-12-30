@@ -1,14 +1,5 @@
-# QBO · cinco facturas más de lo cobrado en diciembre, sin enviarlas, tres cobros a su cuenta y el recibo del 22/10 (Julio, 30/12, 9:50 y 9:51). Rama claude-project-thread-lfbg0u. Se ensaya y se aplica desde main, antes de fusionar.
-#
-#   1300  DATOS de QBO y Anny: emite 5 facturas (309,03), aplica el cobro que ya está apuntado, pasa a su cuenta los tres cobros de las rectificativas de hoy y apunta un recibo de octubre
-#         que faltaba. AUTORIZO con su nombre. Para si algo no está como se midió el 30/12, si uno de esos clientes tiene una factura nueva en Sumied o en Cegid, o si no suma al céntimo.
-# No envía correos ni devuelve dinero. Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/qbo-cobros-a-su-cuenta-lfbg0u.sql
-supabase/migrations/20261230T1300_lfbg0u_qbo_cobros_a_su_cuenta.sql
-sin-vuelta-atras: supabase/migrations/20261230T1300_lfbg0u_qbo_cobros_a_su_cuenta.sql · motivo: una factura emitida no se borra; se corrige con su rectificativa. Lo de antes queda en conta_respaldo_lfbg0u_cuentas.
-esperado: qbo-cobros-a-su-cuenta-lfbg0u · facturas de esta tanda · cuántas · céntimos = 5 · 30903
-esperado: qbo-cobros-a-su-cuenta-lfbg0u · facturas de esta tanda enviadas = 0
-esperado: qbo-cobros-a-su-cuenta-lfbg0u · saldado de las 2026/2/42, 43 y 44, en céntimos = -16925
-esperado: qbo-cobros-a-su-cuenta-lfbg0u · recibo del 22/10 apuntado, en céntimos = 21209
-esperado: qbo-cobros-a-su-cuenta-lfbg0u · banco de QBO del 01/10 al 24/12, en céntimos = como antes
-esperado: qbo-cobros-a-su-cuenta-lfbg0u · facturas de QBO emitidas hasta el 28/12/2026 · cuántas · total = como antes
+# Anny (y cualquier autónomo que emita desde Sumied) · una factura parada camino de Cegid por no tener su PDF vuelve sola a la cola cuando lo tiene. Rama claude-project-thread-lfbg0u.
+# CAMBIA 1 función, conta_erp10_libro_pendientes: mismos parámetros y permisos; la llaman un cron y conta-erp10-libro-cola. Con ella salen a Cegid las 9 paradas el 30/12 (Anny, 690 a 698).
+# No toca ningún dato ni envía nada a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/parada-por-su-pdf-lfbg0u.sql
+supabase/migrations/20261230T1700_lfbg0u_parada_por_su_pdf.sql

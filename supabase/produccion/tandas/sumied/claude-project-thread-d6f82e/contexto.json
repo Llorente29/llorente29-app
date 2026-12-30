@@ -1,0 +1,19 @@
+{
+ "_que": "RET4 · lo que se lee para subir una recibida a ERP10 dice sobre qué base retiene · medido en PRODUCCIÓN en solo lectura el 30/12: cambia una función que solo lee (misma firma). Nada en el camino del pedido; no se envía nada a clientes.",
+ "medido": "2026-12-30T16:16Z",
+ "tanda": {
+  "supabase/migrations/20261230T2200_d6f82e_ret4_base_de_la_retencion.sql": "1a5de0f0c8e7346a0f53da1fea1e96fb"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

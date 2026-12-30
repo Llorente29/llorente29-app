@@ -1,2 +1,3 @@
-# QBO · la 1300 no tiene vuelta atrás (se declara en aplicar.txt): una factura emitida se corrige con su rectificativa.
-cuenta: scripts/conta/produccion/cuentas/qbo-cobros-a-su-cuenta-lfbg0u.sql
+# La vuelta atrás: conta_erp10_libro_pendientes, como en la 20261217T1800.
+cuenta: scripts/conta/produccion/cuentas/parada-por-su-pdf-lfbg0u.sql
+supabase/vuelta-atras/20261230T1700_lfbg0u_parada_por_su_pdf.down.sql

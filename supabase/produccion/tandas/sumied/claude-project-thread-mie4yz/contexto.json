@@ -1,0 +1,19 @@
+{
+ "_que": "DRV7 · La compra que ya está en Cegid se une a su papel en todas las sociedades traídas · añade una función nueva, la pasa y la deja cada hora.",
+ "medido": "2026-12-30T11:54Z",
+ "tanda": {
+  "supabase/migrations/20261230T1700_mie4yz_drv7_unir_todas.sql": "5383b848ccca1949adc71e4ddc034922"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

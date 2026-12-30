@@ -1,42 +1,24 @@
 {
- "_que": "QBO: 5 facturas más de lo cobrado (309,03), tres cobros a su cuenta y el recibo del 22/10 · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-30T10:39Z",
+ "_que": "La parada por no tener su PDF vuelve a la cola de Cegid · medido en PRODUCCIÓN en solo lectura el 30/12: cambia una función (misma firma), ningún dato. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-30T14:40Z",
  "tanda": {
-  "supabase/migrations/20261230T1300_lfbg0u_qbo_cobros_a_su_cuenta.sql": "81a4595e307178cfd8c2b3e4d7d10281"
+  "supabase/migrations/20261230T1700_lfbg0u_parada_por_su_pdf.sql": "79c859c85939c53c64b8db99af040a53"
  },
  "contexto": {
   "tablas": [
-   "public.bank_match",
-   "public.bank_movement",
-   "public.company",
-   "public.company_account",
-   "public.company_account_link",
-   "public.conta_banco_decision",
-   "public.conta_banco_decision_parte",
-   "public.conta_cegid_cliente",
-   "public.conta_cegid_factura",
-   "public.conta_cegid_incidencia",
-   "public.conta_cobro_cliente",
-   "public.conta_cobro_emision",
-   "public.conta_factura_pendiente",
-   "public.conta_factura_sumied_emitida",
-   "public.conta_gc_asiento",
-   "public.conta_gc_cliente",
-   "public.conta_gc_cobro",
-   "public.conta_gc_cobro_factura",
-   "public.conta_gc_mandato",
-   "public.conta_qbo_simplificada_emitida",
-   "public.customer_fiscal",
-   "public.customer_invoice",
-   "public.customer_invoice_counter",
-   "public.customer_invoice_line",
-   "public.customer_invoice_payment",
-   "public.journal_entry",
-   "public.journal_line",
-   "public.party",
-   "public.tax_rate"
+   "public.account_connector",
+   "public.connector",
+   "public.conta_erp10_libro_cola",
+   "public.conta_erp10_libro_ingresos",
+   "public.conta_erp10_libro_salida_factura",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_estimacion_erp10",
+   "public.customer_invoice"
   ],
-  "funciones": [],
+  "funciones": [
+   "public.conta_erp10_libro_pendientes(integer)",
+   "public.conta_mes_cerrado(uuid,date)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

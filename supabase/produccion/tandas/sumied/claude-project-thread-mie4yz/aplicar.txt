@@ -1,0 +1,9 @@
+# DRV7 · La compra de un cliente que ya está en Cegid se une a su papel de Drive (Julio, 30/12: «en el resto de clientes veo facturas sin procesar»). Segunda parte: todas las sociedades.
+# Rama claude/project-thread-mie4yz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La primera parte (1500 y 1510) está aplicada: #1994.
+#
+#   1700  Añade una función, solo del servicio, que pasa la regla de la 1500 por todas las sociedades traídas de Cegid: 110 documentos medidos en seis. Y la deja cada hora.
+#         Para sin tocar nada si salen menos de los medidos o si cambian el libro o las compras.
+#
+# No crea asientos ni cambia importes, fechas ni números. Nada a Cegid ni a clientes. Nada en el camino del pedido. Con vuelta atrás.
+cuenta: scripts/conta/produccion/cuentas/drv7-unir-todas.sql
+supabase/migrations/20261230T1700_mie4yz_drv7_unir_todas.sql
