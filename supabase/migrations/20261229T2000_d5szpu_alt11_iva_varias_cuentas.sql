@@ -117,10 +117,10 @@ begin
                                   having count(*) = 1 and min(q.campo) = 'distinta') q on true
                     cross join lateral (select m[1]::numeric tipo, replace(m[2], ',', '.')::numeric base, replace(m[3], ',', '.')::numeric total
                                           from regexp_matches(q.dice, 'base al (\d+(?:\.\d+)?) %: (-?\d+,\d\d) € · IVA al \1 %: (-?\d+,\d\d) €', 'g') m) z
-                    join public.journal_line l on l.entry_id = d.asiento and l.debit <> l.credit
-                    join public.company_account a on a.id = l.company_account_id and a.code ~ '^477.*(04|10|21)$' and right(a.code, 2)::numeric = z.tipo
+                    left join (public.journal_line l join public.company_account a on a.id = l.company_account_id and a.code ~ '^477.*(04|10|21)$')
+                      on l.entry_id = d.asiento and l.debit <> l.credit and right(a.code, 2)::numeric = z.tipo
                    where d.libro = 'issued' and z.total <> 0) y
-           where y.suma = y.total) x;
+           where y.suma = y.total or y.suma is null) x;   -- un tipo de ERP10 sin apunte en el asiento queda como tramo de más, y para
 
   -- Cada apunte con su tramo: la misma cuota, uno a uno. El tipo, el vigente o el que lo fue (el 2 y el 7,5 % de 2024, en facturas llegadas en enero de 2025).
   -- Dos cuotas iguales de tipos distintos, por cómo acaba la cuenta (…04, …10, …21); si no lo dice, para.
@@ -189,6 +189,16 @@ begin
   for r in select libro, count(distinct asiento) n, count(distinct c) soc, sum(base) base, sum(cuota) cuota from _l11 group by 1 order by 1 loop
     raise notice 'ALT11: % facturas (%) de % sociedades, al libro: % € de base y % € de cuota. Ningún saldo cambia y las cadenas cuadran.', r.n, r.libro, r.soc, r.base, r.cuota;
   end loop;
+  -- Lo que ERP10 da sin cuota (0 %, exento) en una de estas y no está en el libro: se dice, no se inventa.
+  select string_agg(codigo || ': ' || n, ', ' order by codigo) into v_mal from (
+    select d.codigo, count(distinct d.asiento) n from _a11 d join public.journal_entry j on j.id = d.asiento
+     where not exists (select 1 from public.vat_book_entry v where v.entry_id = d.asiento and v.book = d.libro and v.tax_amount = 0 and v.voided_at is null)
+       and (exists (select 1 from public.supplier_invoice i join public.supplier_invoice_tax t on t.supplier_invoice_id = i.id
+                     where d.libro = 'received' and i.journal_entry_id = d.asiento and i.company_id = d.c and i.discarded_at is null and t.vat_amount = 0 and t.base <> 0)
+         or exists (select 1 from public.conta_erp10_cuadre_diferencia q where d.libro = 'issued' and q.company_id = d.c and q.libro = 'emitida' and q.campo in ('sin_libro', 'distinta') and q.resuelta_en is null
+                     and q.ejercicio = extract(year from j.entry_date) and q.numero::text = j.external_number
+                     and (q.detalle ~ '\(-?0,00 €\)' or q.valor_erp10 ~ 'IVA al \d+(\.\d+)? %: -?0,00 €'))) group by 1) q;
+  if v_mal is not null then raise notice 'ALT11: facturas con una parte sin cuota en ERP10 que no está en el libro: %.', v_mal; end if;
   select count(*) || ' facturas, ' || coalesce(sum(importe), 0) || ' €' into v_mal from _w11;
   raise notice 'ALT11: retención puesta en su factura: %.', v_mal;
 end $$;

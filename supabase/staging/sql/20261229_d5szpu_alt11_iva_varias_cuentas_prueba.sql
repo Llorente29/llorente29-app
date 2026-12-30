@@ -155,6 +155,21 @@ do $$ begin
 end $$;
 rollback to savepoint presentado;
 
+-- 2d · Un tipo que ERP10 da con cuota y el asiento no tiene: para. -------------------------------------------------------------------------
+savepoint tipo_de_mas;
+update public.conta_erp10_cuadre_diferencia set valor_erp10 = valor_erp10 || ' · base al 4 %: 50,00 € · IVA al 4 %: 2,00 €' where clave = 'emitida|sociedad|2026|D514|distinta' and account_id = 'c0e20000-0000-4000-8000-0000000000e0';
+savepoint tipo_de_mas_ya;
+\set ON_ERROR_STOP 0
+\i supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql
+\set ON_ERROR_STOP 1
+rollback to savepoint tipo_de_mas_ya;
+do $$ begin
+  if (select valor_erp10 not like '%IVA al 4 %: 2,00 €' from public.conta_erp10_cuadre_diferencia where clave = 'emitida|sociedad|2026|D514|distinta' and account_id = 'c0e20000-0000-4000-8000-0000000000e0') is distinct from false
+     or (select antes from _a11f) <> pg_temp.foto() or exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas) then raise exception 'PRUEBA alt11 · 2d: con un tipo sin su apunte ha tocado algo.'; end if;
+  raise notice 'PRUEBA alt11 · 2d: con un tipo sin su apunte, para. OK';
+end $$;
+rollback to savepoint tipo_de_mas;
+
 -- 2c · Aplicada y, después, otra sociedad con facturas así: para (con dos pasadas no se podría volver atrás). ------------------------------
 savepoint otra;
 update public.conta_alta_sociedad set estado = 'fallo' where codigo = '9912' and account_id = 'c0e20000-0000-4000-8000-0000000000e0';

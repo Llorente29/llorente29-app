@@ -2,7 +2,7 @@
  "_que": "ALT11 · tipo, base y libro de apuntes de I.V.A. ya traídos, y sus líneas del libro. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-29T07:20Z",
  "tanda": {
-  "supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql": "921f50d392e958148383fb56094cd7b1"
+  "supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql": "6caa5b516544518c7a8182d8e610bb7b"
  },
  "contexto": {
   "tablas": [],
