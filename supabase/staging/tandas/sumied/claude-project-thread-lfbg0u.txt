@@ -1,2 +1,2 @@
-# Soltar los ocho envíos de QBO (0045), con su prueba, en ROLLBACK.
-supabase/staging/sql/20261230_lfbg0u_qbo_soltar_ocho_emitidas_prueba.sql
+# QBO · las claras de diciembre (1030), con su prueba, en ROLLBACK: en staging no está la empresa y no hace nada.
+supabase/staging/sql/20261230_lfbg0u_qbo_diciembre_claras_prueba.sql
