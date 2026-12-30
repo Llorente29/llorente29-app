@@ -217,7 +217,3 @@ grant execute on function public.conta_cyn_dehu_receptor_guardar(uuid, text, tex
   public.conta_cyn_sospecha_apuntar(uuid, jsonb),
   public.conta_cyn_sospecha_decidir(uuid, text) to authenticated;
 revoke all on function public._conta_cyn_soy(uuid) from public, anon, authenticated;
-
-do $$ begin
-  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
-end $$;

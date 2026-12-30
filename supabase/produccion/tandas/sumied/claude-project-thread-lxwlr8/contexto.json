@@ -2,7 +2,8 @@
  "_que": "FIR1, CAR1 y VER1 · contexto medido en la base local de staging, sin filas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-30T21:30Z",
  "tanda": {
-  "supabase/migrations/20261230T2320_lxwlr8_fir1_firmas_carta_sospecha.sql": "788b73149e81dd2d6af3086b822ea05f"
+  "supabase/migrations/20261230T2320_lxwlr8_fir1_firmas_carta_sospecha.sql": "bcdcd4ba1ce66ab30894d8ba839ef60c",
+  "supabase/migrations/20261230T2321_lxwlr8_fir1_accesos.sql": "d7ef4537705d572e5afceaad89f4bce8"
  },
  "contexto": {
   "tablas": [],

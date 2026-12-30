@@ -1,3 +1,4 @@
 # FIR1, CAR1 y VER1 (Julio, 30/12). Rama claude/project-thread-lxwlr8. Cuatro tablas nuevas y sus funciones. No envía nada. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lxwlr8.sql
 supabase/migrations/20261230T2320_lxwlr8_fir1_firmas_carta_sospecha.sql
+supabase/migrations/20261230T2321_lxwlr8_fir1_accesos.sql
