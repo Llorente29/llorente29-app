@@ -17,7 +17,8 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { leerHoyDespacho } from '@/modules/conta/services/hoyDespachoService'
+import { leerHoyConGuardada } from '@/modules/conta/services/hoyDespachoService'
+import { horaDe } from './lecturaGuardada'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { Boton } from '@/modules/conta/diseno'
 import {
@@ -35,11 +36,13 @@ const CARGANDO = { estado: 'cargando' } as const
 type Carga = { estado: 'cargando' } | { estado: 'listo'; empresas: EmpresaHoy[] } | { estado: 'error'; texto: string }
 
 export default function HoyMovil() {
-  const { userName, accountId } = useCuentaConta()
+  const { userName, accountId, userId } = useCuentaConta()
   const { empresas, activa, elegir, cargando } = useEmpresas()
   const navegar = useNavigate()
   const hoy = hoyEnMadrid()
   const [vuelta, setVuelta] = useState(0)
+  // 30/12 · Si lo que se enseña es lo guardado de hace un rato: su hora, y si aún se está leyendo de nuevo.
+  const [guardada, setGuardada] = useState<{ clave: string; at: number; leyendo: boolean } | null>(null)
   const clave = `${empresas.map((e) => e.id).join(',')}|${hoy}|${vuelta}`
   const [leido, setLeido] = useState<{ clave: string; carga: Carga } | null>(null)
   const carga: Carga = leido && leido.clave === clave ? leido.carga : CARGANDO
@@ -48,9 +51,12 @@ export default function HoyMovil() {
   useEffect(() => {
     if (cargando) return
     let vivo = true
-    leerHoyDespacho(accountId, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy)
-      .then((r) => { if (vivo) setLeido({ clave, carga: { estado: 'listo', empresas: r } }) })
-      .catch((e: unknown) => { if (vivo) setLeido({ clave, carga: { estado: 'error', texto: e instanceof Error ? e.message : String(e) } }) })
+    leerHoyConGuardada(userId, accountId, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy, {
+      desdeCero: vuelta > 0,
+      alTenerGuardada: (r, at) => { if (vivo) { setLeido({ clave, carga: { estado: 'listo', empresas: r } }); setGuardada({ clave, at, leyendo: true }) } },
+    })
+      .then((r) => { if (vivo) { setLeido({ clave, carga: { estado: 'listo', empresas: r.empresas } }); setGuardada(r.deHora === null ? null : { clave, at: r.deHora, leyendo: false }) } })
+      .catch((e: unknown) => { if (vivo) { setGuardada(null); setLeido((antes) => (antes && antes.clave === clave && antes.carga.estado === 'listo' ? antes : { clave, carga: { estado: 'error', texto: e instanceof Error ? e.message : String(e) } })) } })
     return () => { vivo = false }
     // Las empresas van en la clave (por sus ids), con el día y el «Volver a intentarlo».
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,6 +82,7 @@ export default function HoyMovil() {
 
   if (!cargando && empresas.length === 0) return <Navigate to={rutaAltaEmpresa()} replace />
 
+  const deHora = guardada && guardada.clave === clave ? guardada : null
   const anio = hoy.slice(0, 4)
   const t = datos ? titular(saludo(horaEnMadrid()), primerNombre(userName), datos.hecho.total, datos.porAprobar) : null
   const clientes = datos ? (todos ? datos.clientes.clientes : datos.clientes.clientes.slice(0, CLIENTES_A_LA_VISTA)) : []
@@ -90,6 +97,8 @@ export default function HoyMovil() {
             : <>{saludo(horaEnMadrid())}{primerNombre(userName) ? `, ${primerNombre(userName)}` : ''}. Estoy mirando todo el despacho…</>}
         </h1>
       </section>
+
+      {deHora && <p className="shm-dia" data-prueba="hoy-hora-guardada">Cifras de las {horaDe(deHora.at)}{deHora.leyendo ? ' · actualizando…' : ''}</p>}
 
       {carga.estado === 'error' && (
         <div className="shm-aviso" role="alert">
