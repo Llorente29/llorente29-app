@@ -1,0 +1,3 @@
+# QBO · repaso de Drive: la vuelta atrás.
+cuenta: scripts/conta/produccion/cuentas/qbo-drive-kp16o3.sql
+supabase/vuelta-atras/20261230T0940_kp16o3_qbo_drive_repaso.down.sql
