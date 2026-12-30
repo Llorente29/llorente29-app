@@ -106,11 +106,11 @@ export function desdeQueSeRecibe(plazo: string): boolean {
 export const diaYHora = (iso: string): string =>
   new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-/** Con qué se abre el formulario del plazo: lo que ya tiene; si no, lo leído en el documento; si no, hoy (o el último de los diez días si se pasó). */
+/** Con qué se abre el formulario del plazo: lo que ya tiene; si no, lo leído en el documento; si no, hoy (o el último de los diez días si se pasó). La que ya llegó recogida, el día en que llegó: contar desde hoy alargaría el plazo. */
 export function plazoInicial(n: Notificacion, hoy: string): Plazo {
   const abierta = n.estado === 'abierta', p = n.propuesta
   return {
-    abierta: n.abierta_at ? diaMadrid(new Date(n.abierta_at)) : p?.abierta ? p.abierta : n.estado === 'caducada' ? diaMadrid(new Date(n.abrir_hasta)) : hoy,
+    abierta: n.abierta_at ? diaMadrid(new Date(n.abierta_at)) : p?.abierta ? p.abierta : n.estado === 'caducada' ? diaMadrid(new Date(n.abrir_hasta)) : n.estado === 'por_revisar' ? diaMadrid(new Date(n.puesta_at)) : hoy,
     hasta: n.plazo_hasta ?? (abierta ? '' : p?.hasta ?? ''), sin: (abierta && !n.plazo_hasta) || (n.estado === 'por_revisar' && noPideNada(n)), origen: 'leido',
   }
 }

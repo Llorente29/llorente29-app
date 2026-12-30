@@ -8,7 +8,7 @@ import { Boton, Campo } from '@/modules/conta/diseno'
 import type { Hacer } from '../api'
 import type { Notificacion } from '../modelo'
 import { bajarDocumentos, bajarExcel, guardarBorrador, leerRespuesta, pedirRespuesta } from './api'
-import { euros, frasePedidas, frasePeriodo, nombrePedida, paraBajar, trabajando } from './modelo'
+import { euros, frasePedidas, frasePeriodo, nombrePedida, paraBajar, sinDatos, trabajando } from './modelo'
 
 export function Respuesta({ n, hacer, ocupado }: { n: Notificacion; hacer: Hacer; ocupado: boolean }) {
   const qc = useQueryClient(), clave = ['cyn-respuesta', n.id]
@@ -34,7 +34,7 @@ export function Respuesta({ n, hacer, ocupado }: { n: Notificacion; hacer: Hacer
       </>}
       {l && e.empresa && <>
         <h4>Lo que hay en los libros de {e.empresa.nombre}</h4>
-        {e.periodos?.length ? <ul>{e.periodos.map((x) => <li key={x.periodo}>{frasePeriodo(x)}</li>)}</ul> : <p>La carta no dice de qué año es: no se han podido buscar sus facturas.</p>}
+        {e.periodos?.length ? sinDatos(e) ? <p>No hay ningún 303 ni facturas de {e.ejercicio} en Sumied.</p> : <ul>{e.periodos.map((x) => <li key={x.periodo}>{frasePeriodo(x)}</li>)}</ul> : <p>La carta no dice de qué año es: no se han podido buscar sus facturas.</p>}
         {pedidas && <p>{pedidas}</p>}
         {sinEncontrar.length > 0 && <ul>{sinEncontrar.map((x, i) => <li key={i}>No está: {nombrePedida(x)}</li>)}</ul>}
         <div className="nbz-botones">

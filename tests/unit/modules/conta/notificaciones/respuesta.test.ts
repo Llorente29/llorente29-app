@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { aceptarBorrador, aceptarLectura, ESQUEMA_BORRADOR, ESQUEMA_LECTURA, resumenDelExpediente, type Expediente as ExpedienteIa } from '../../../../../supabase/functions/conta-cyn-respuesta/escribir'
 import { desdeQueSeRecibe, noPideNada, ordenar, plazo, plazoInicial, type Notificacion } from '@/modules/conta/notificaciones/modelo'
-import { filasExcel, frasePedidas, frasePeriodo, nombrePedida, paraBajar, trabajando, type Expediente, type FacturaLibro, type Respuesta } from '@/modules/conta/notificaciones/respuesta/modelo'
+import { filasExcel, frasePedidas, frasePeriodo, nombrePedida, paraBajar, sinDatos, trabajando, type Expediente, type FacturaLibro, type Respuesta } from '@/modules/conta/notificaciones/respuesta/modelo'
 
 const HOY = new Date('2026-12-30T12:00:00Z')
 
@@ -59,6 +59,7 @@ describe('las que no piden nada', () => {
     expect(plazo(n({}), HOY)).toMatchObject({ texto: 'Compruébala', prisa: 'duda' })
     expect(plazoInicial(n({}), '2026-12-30').sin).toBe(true)
     expect(plazoInicial(n({ tipo: 'sancion' }), '2026-12-30').sin).toBe(false)
+    expect(plazoInicial(n({ tipo: 'sancion' }), '2027-01-08').abierta).toBe('2026-12-30')
     expect(ordenar([n({}), n({ id: 'b', tipo: 'sancion', puesta_at: '2026-12-01T08:00:00Z' })]).map((x) => x.id)).toEqual(['b', 'a'])
   })
 })
@@ -86,6 +87,11 @@ describe('lo que dice la pantalla', () => {
     expect(frasePeriodo({ periodo: '1T', declaracion: { estado: 'filed', presentado_at: '2025-04-20T10:00:00Z', csv: null, resultado: null, importe: 1234.5 }, libro }).replace(/\u00a0/g, ' '))
       .toBe('1T: 303 presentado el 20/04/2025, 1.234,50 €. En el libro, 1 emitida y 12 recibidas (3 sin documento).')
     expect(frasePeriodo({ periodo: '2T', declaracion: null, libro: { ...libro, emitidas: 0, recibidas: 0 } })).toBe('2T: sin 303 en Sumied. El libro no tiene facturas.')
+  })
+  it('sin nada en los libros, se dice una vez', () => {
+    const libro = { emitidas: 0, repercutido: 0, recibidas: 0, soportado: 0, deducible: 0, sin_documento: 0 }
+    expect(sinDatos(exp({ periodos: [{ periodo: '1T', declaracion: null, libro }] }))).toBe(true)
+    expect(sinDatos(exp({ periodos: [{ periodo: '1T', declaracion: null, libro }, { periodo: '2T', declaracion: null, libro: { ...libro, recibidas: 1 } }] }))).toBe(false)
   })
   it('las que nombra la carta y las que faltan', () => {
     expect(frasePedidas(exp())).toBeNull()
