@@ -55,6 +55,19 @@ export function lineaErp10(d: DatosLinea): Linea | null {
   return { tono: 'gris', texto: 'Saliendo a ERP10…', reintentar: false, vigilar: true }
 }
 
+/** EMI3 · Los interruptores de la salida de una empresa que deciden si una factura pasa sola al emitirla. */
+export interface SalidaSolaEmpresa { encendida: boolean; desde: string | null; facturasAlEmitir: boolean; rectificativasSolas: boolean; libroSola: boolean }
+
+/**
+ * EMI3 (30/12) · Al emitir, en una empresa cuyas facturas salen solas a ERP10: que pasa en unos minutos (una sociedad, si salen al
+ * emitirse y, siendo rectificativa, si también salen solas; un autónomo, si su libro sale solo). En las demás, null: no se promete nada.
+ */
+export function fraseTrasEmitir(s: SalidaSolaEmpresa | null, f: { fecha: string; rectificativa: boolean }): string | null {
+  if (!s?.encendida || (s.desde && f.fecha < s.desde)) return null
+  if (!s.libroSola && !(s.facturasAlEmitir && (!f.rectificativa || s.rectificativasSolas))) return null
+  return 'Pasa sola a ERP10 en unos minutos; si no entrara, Sumied te avisa.'
+}
+
 /** Al intentar anular o cambiar algo que ya está en ERP10: lo que se dice (o null si no está). */
 export function avisoYaEnErp10(d: Pick<DatosLinea, 'envio' | 'conElExcel'>): string | null {
   const n = d.envio?.estado === 'en_erp10' ? d.envio.documento : d.conElExcel ? d.conElExcel.documento : undefined

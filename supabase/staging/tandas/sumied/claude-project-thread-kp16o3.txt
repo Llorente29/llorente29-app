@@ -1,0 +1,2 @@
+# QBO · repaso de su carpeta de Drive. En ROLLBACK, con su prueba: no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261230_kp16o3_qbo_drive_repaso_prueba.sql

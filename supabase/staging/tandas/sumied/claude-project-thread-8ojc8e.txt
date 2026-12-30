@@ -1,0 +1,2 @@
+# QBO · soltar las paradas hacia ERP10 (0931 y 0932), con su prueba, en ROLLBACK.
+supabase/staging/sql/20261230_8ojc8e_qbo_soltar_paradas_prueba.sql

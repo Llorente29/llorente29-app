@@ -155,6 +155,8 @@ export type RecibidaLeida = {
   tienePdf: boolean
   /** A30 · Una inversión del sujeto pasivo de España (no de fuera de la UE); null, sin saberlo. Solo con tipoOperacion «ISP». */
   ispInterior?: boolean | null
+  /** ESP9 · Su IVA no se deduce y va entero al gasto: en ERP10, una línea al 0 % por el total. Solo por la conexión. */
+  ivaAlGasto?: true
 }
 
 /** Lee el asiento de una recibida. Lo que no puede ir en el fichero de ERP10 devuelve su porqué. */
@@ -170,10 +172,13 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
   const prov = new Map<string, number>()
   const ret = new Map<string, { cuota: number; modelo: string | null }>()
   let autoliquidada = 0
+  // ESP9 (30/12) · Todo su IVA es gasto (no se deduce nada): ninguna línea de IVA soportado y la cuota, en una cuenta de gasto.
+  const alGasto = r.operacion === 'interior' && r.lineas.some((l) => /^[26]/.test(l.cuenta) && l.tipoIva != null)
+    && !r.lineas.some((l) => /^47[27]/.test(l.cuenta) && c(l.debe) !== c(l.haber))
   for (const l of r.lineas) {
     const neto = c(l.debe) - c(l.haber)
     if (/^[26]/.test(l.cuenta)) {
-      if (l.tipoIva != null) return no('Lleva IVA no deducible, y ERP10 no lo admite al importar. Métela a mano en ERP10.')
+      if (l.tipoIva != null && !(alGasto && l.deducible === 'no')) return no('Lleva IVA no deducible, y ERP10 no lo admite al importar. Métela a mano en ERP10.')
       gastos.set(l.cuenta, (gastos.get(l.cuenta) ?? 0) + neto)
     } else if (/^472/.test(l.cuenta)) {
       if (l.deducible === 'no') return no('Lleva IVA no deducible, y ERP10 no lo admite al importar. Métela a mano en ERP10.')
@@ -231,7 +236,7 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
     entryId: r.entryId, numero, fechaFactura: r.factura.fecha, fechaAsiento: r.fecha,
     nif: String(r.proveedor.nif ?? '').trim(), nombre: r.proveedor.nombre, proveedor, tipoOperacion,
     gastos: gastosVivos.map(([cuenta, importe]) => ({ cuenta, importe })),
-    iva: ivas, retencion, total, tienePdf: r.tienePdf,
+    iva: ivas, retencion, total, tienePdf: r.tienePdf, ...(alGasto ? { ivaAlGasto: true as const } : {}),
     ...(tipoOperacion === 'ISP' ? { ispInterior: typeof r.ispInterior === 'boolean' ? r.ispInterior : null } : {}),
   }
 }
@@ -354,12 +359,13 @@ export function retencionMedida(r: NonNullable<RecibidaLeida['retencion']>) {
 }
 /**
  * X10b · ¿Sale por la conexión? Lo medido: operación interior, hasta tres tipos de IVA y, A28, sin retención o con una de las
- * medidas. A30, también la inversión del sujeto pasivo de España (ISP interior), sin retención; FRC2, y la de fuera de la UE. Lo
- * demás (intracomunitaria, una ISP con retención, otra retención, más de tres tipos), con el Excel.
+ * medidas. A30, también la inversión del sujeto pasivo de España (ISP interior), sin retención; FRC2, y la de fuera de la UE. ESP9, y la
+ * intracomunitaria de servicios. Lo demás (una autoliquidada con retención, otra retención, más de tres tipos), con el Excel.
  */
 export function salePorLaConexion(x: RecibidaParaApi): boolean {
   const comun = x.iva.length >= 1 && x.iva.length <= 3 && !!x.numero.trim()
   if (x.tipoOperacion === 'ISP') return comun && x.ispInterior != null && !x.retencion
+  if (x.tipoOperacion === 'AIS') return comun && !x.retencion
   return x.tipoOperacion === 'OI' && (!x.retencion || !!retencionMedida(x.retencion)) && comun
 }
 
@@ -404,7 +410,10 @@ export function prepararRecibidas(lista: readonly RecibidaParaErp10[], o: {
     if (malas.length) { noSalen.push({ entryId: x.entryId, numero: x.numero, porque: noCaben.get(malas[0])! }); continue }
     const api = recibidaParaApi(x, erp)
     // R16b · Con más de dos cuentas de gasto no cabe en el Excel: sale por la conexión, si es de las que salen por ella.
-    const soloConexion = x.gastos.length > GASTOS_EN_EL_EXCEL
+    const soloConexion = x.gastos.length > GASTOS_EN_EL_EXCEL || !!x.ivaAlGasto
+    if (x.ivaAlGasto && (x.total < 0 || !salePorLaConexion(api))) {
+      noSalen.push({ entryId: x.entryId, numero: x.numero, porque: 'Lleva IVA no deducible y es un abono o lleva retención, y eso por la conexión no está medido. Métela a mano en ERP10.' }); continue
+    }
     if (soloConexion && (x.total < 0 || !salePorLaConexion(api))) {
       noSalen.push({ entryId: x.entryId, numero: x.numero, porque: `Esta factura reparte el gasto en ${x.gastos.length} cuentas y ERP10 admite ${GASTOS_EN_EL_EXCEL} al importar. Métela a mano en ERP10.` })
       continue
@@ -489,6 +498,10 @@ export type EmitidaLeida = {
   fechaOperacion?: string | null
   /** ESP5 · Es una rectificativa por diferencias: la factura que corrige. Sus importes van con su signo (en negativo si baja). */
   rectifica?: Rectificada | null
+  /** ESP9 · Una venta exenta de IVA: su única línea de `iva` es la base, al 0 %. Solo por la conexión. */
+  exenta?: true
+  /** ESP9 · Los suplidos que paga el cliente (555 y 521), en céntimos: ni ingreso ni base de IVA, y sí en el total. Solo por la conexión. */
+  suplidos?: { cuenta: string; importe: number }[]
 }
 
 /** ESP5 · Una rectificativa sin la factura que corrige, o en una empresa donde aún no salen por la conexión. */
@@ -498,10 +511,9 @@ export const RECTIFICATIVA_NO_SALE = 'Es una rectificativa, y ERP10 no la admite
 const CONTRAPARTIDAS = [['041', '043'], ['092', '094'], ['095', '097'], ['098', '100']] as const
 const RETENCION = ['034', '035', '036', '037', '038']
 
-const NO_VA_EMITIDA: Record<Exclude<OperacionEmitida, 'interior'>, string> = {
+const NO_VA_EMITIDA: Record<Exclude<OperacionEmitida, 'interior' | 'exenta'>, string> = {
   intra: 'Es una entrega a otro país de la UE, y ERP10 no la admite al importar con esta configuración. Métela a mano en ERP10.',
   isp: 'Es una venta con inversión del sujeto pasivo, y ERP10 no la admite al importar con esta configuración. Métela a mano en ERP10.',
-  exenta: 'Es una venta exenta de IVA, y ERP10 no la admite al importar con esta configuración. Métela a mano en ERP10.',
   no_sujeta: 'Es una venta no sujeta a IVA, y ERP10 no la admite al importar con esta configuración. Métela a mano en ERP10.',
 }
 
@@ -532,10 +544,14 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   const rectifica = esRectificativa && r.rectifica?.numero.trim() && r.rectifica.fecha ? { ...r.rectifica, numero: r.rectifica.numero.trim() } : null
   if (esRectificativa && !rectifica) return no(RECTIFICATIVA_NO_SALE)
   if (r.tipoFactura === 'F4') return no('Es un resumen de varias facturas, y ERP10 no lo admite al importar con esta configuración. Métela a mano en ERP10.')
-  if (r.operacion !== 'interior') return no(NO_VA_EMITIDA[r.operacion])
+  // ESP9 (30/12) · Una venta exenta sale, solo por la conexión: en ERP10, una base sin tipo ni cuota y TipoFactura 1 (medido en QBO).
+  const exenta = r.operacion === 'exenta'
+  if (r.operacion !== 'interior' && r.operacion !== 'exenta') return no(NO_VA_EMITIDA[r.operacion])
   if (Number(r.recargo) !== 0) return no('Lleva recargo de equivalencia, y ERP10 no lo admite al importar. Métela a mano en ERP10.')
 
   const ingresos = new Map<string, number>()
+  // ESP9 · Los suplidos (555 y 521): no son ingreso ni llevan IVA, y se los paga el cliente en la factura.
+  const sup = new Map<string, number>()
   const iva = new Map<number, { base: number; cuota: number }>()
   const cli = new Map<string, number>()
   // X36c · La retención, la de su asiento (la 473). Antes se sumaba también la de la cabecera: habría salido el doble.
@@ -550,6 +566,8 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
       const x = iva.get(pct) ?? { base: 0, cuota: 0 }
       x.base += c(Math.abs(Number(l.baseIva))) * (neto < 0 ? -1 : 1); x.cuota += neto
       iva.set(pct, x)
+    } else if (/^(555|521)/.test(l.cuenta)) {
+      sup.set(l.cuenta, (sup.get(l.cuenta) ?? 0) + neto)
     } else if (/^4[34]/.test(l.cuenta)) {
       cli.set(l.cuenta, (cli.get(l.cuenta) ?? 0) - neto)
     } else if (/^473/.test(l.cuenta)) {
@@ -582,13 +600,21 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   const maxIva = tiposIvaDelXml(xml)
   if (vivos.length === 0) return no('No lleva ninguna cuenta de ingreso.')
   if (vivos.length > maxIngresos) return no(`Esta factura reparte el ingreso en ${vivos.length} cuentas y ERP10 admite ${maxIngresos} al importar. Métela a mano en ERP10.`)
-  if (iva.size === 0) return no('No lleva IVA, y ERP10 necesita saber por qué al importar. Métela a mano en ERP10.')
+  if (exenta && iva.size > 0) return no('Lleva a la vez ventas exentas y ventas con IVA, y por la conexión no está medido. Métela a mano en ERP10.')
+  if (iva.size === 0 && !exenta) return no('No lleva IVA, y ERP10 necesita saber por qué al importar. Métela a mano en ERP10.')
   if (iva.size > maxIva) return no(`Esta factura lleva ${iva.size} tipos de IVA y ERP10 admite ${maxIva} al importar. Métela a mano en ERP10.`)
   if (cli.size !== 1) return no(cli.size === 0 ? 'No lleva la cuenta del cliente.' : `Va a ${cli.size} cuentas de cliente y tiene que ir a una.`)
   const [cliente, total] = [...cli][0]
   if (rectifica ? total === 0 : total <= 0) return no(rectifica ? 'Es una rectificativa de importe cero. Métela a mano en ERP10.' : 'El total de la factura no es positivo.')
-  const ivas = [...iva].sort(([a], [b]) => a - b).map(([pct, x]) => ({ pct, base: x.base, cuota: x.cuota }))
+  const ivas = exenta ? [{ pct: 0, base: vivos.reduce((t, [, v]) => t + v, 0), cuota: 0 }]
+    : [...iva].sort(([a], [b]) => a - b).map(([pct, x]) => ({ pct, base: x.base, cuota: x.cuota }))
   for (const x of ivas) if (!Number.isInteger(x.pct)) return no(`Lleva un IVA del ${x.pct} %, que no es un tipo entero.`)
+  const suplidos = [...sup].filter(([, v]) => v !== 0).map(([cuenta, importe]) => ({ cuenta, importe }))
+  if (suplidos.some((s) => s.importe < 0)) return no(`Lleva la cuenta ${suplidos.find((s) => s.importe < 0)!.cuenta} al debe, y ahí solo se espera un suplido que paga el cliente. Métela a mano en ERP10.`)
+  // Medidas de una en una: ni con retención, ni en una rectificativa, ni las dos juntas.
+  if ((exenta || suplidos.length) && (retencion || rectifica || (exenta && suplidos.length))) {
+    return no(`Es una venta ${exenta ? 'exenta de IVA' : 'con suplidos'} y además ${rectifica ? 'una rectificativa' : retencion ? 'lleva retención' : 'lleva suplidos'}, y por la conexión no está medido. Métela a mano en ERP10.`)
+  }
 
   // btgor2 · Con fecha de operación, su IVA es del trimestre de esa fecha. El Excel de ERP10 lleva las tres fechas (factura,
   // contable y fiscal) en la misma columna: si la operación es de otro trimestre, ERP10 la declararía en el de la factura.
@@ -600,6 +626,7 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
     entryId: r.entryId, numero, fechaFactura: r.factura.fecha, nombre: r.cliente.nombre, cliente,
     ingresos: vivos.map(([cuenta, importe]) => ({ cuenta, importe })), iva: ivas, retencion, total, tienePdf: r.tienePdf,
     ...(op ? { fechaOperacion: op } : {}), ...(rectifica ? { rectifica } : {}),
+    ...(exenta ? { exenta: true as const } : {}), ...(suplidos.length ? { suplidos } : {}),
   }
   const mal = cuadreEmitida(leida)
   return mal ? no(`${mal} No sale.`) : leida
@@ -609,12 +636,13 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
  * La regla de cuadre de una emitida: los ingresos suman las bases, y el total es bases más cuotas menos la retención
  * (X36c: la de la autónoma; sin retención, bases más cuotas, como siempre). Nulo si cuadra.
  */
-export function cuadreEmitida(x: Pick<EmitidaLeida, 'ingresos' | 'iva' | 'total'> & Partial<Pick<EmitidaLeida, 'retencion'>>): string | null {
+export function cuadreEmitida(x: Pick<EmitidaLeida, 'ingresos' | 'iva' | 'total'> & Partial<Pick<EmitidaLeida, 'retencion' | 'suplidos'>>): string | null {
   const bases = x.iva.reduce((t, i) => t + i.base, 0)
   const cuotas = x.iva.reduce((t, i) => t + i.cuota, 0)
   const ret = x.retencion?.cuota ?? 0
   if (x.ingresos.reduce((t, g) => t + g.importe, 0) !== bases) return 'Las cuentas de ingreso no suman las bases del IVA.'
-  if (bases + cuotas - ret !== x.total) return ret ? 'El total no es bases más cuotas menos la retención.' : 'El total no es bases más cuotas.'
+  const sup = (x.suplidos ?? []).reduce((t, s) => t + s.importe, 0)
+  if (bases + cuotas - ret + sup !== x.total) return ret ? 'El total no es bases más cuotas menos la retención.' : sup ? 'El total no es bases más cuotas más los suplidos.' : 'El total no es bases más cuotas.'
   return null
 }
 
@@ -636,7 +664,8 @@ export function filaExpedida(x: EmitidaLeida, cuentas: ReadonlyMap<string, strin
   if (x.retencion) {
     v['034'] = 'PRO'; v['035'] = e(x.retencion.base); v['036'] = x.retencion.pct; v['037'] = e(x.retencion.cuota); v['038'] = cta(x.retencion.cuenta)
   }
-  return colocar(v, columnas(xml)) as Fila
+  // ESP9 · Los suplidos, al final: esta fila no va al Excel, y así su huella los lleva.
+  return [...(colocar(v, columnas(xml)) as Fila), ...(x.suplidos ?? []).flatMap((s) => [cta(s.cuenta), e(s.importe)])]
 }
 
 /**
@@ -676,6 +705,9 @@ export type EmitidaParaApi = {
   rectifica?: Rectificada | null
   /** R16b · Una devolución del TPV: en negativo y sin la factura que corrige, que el TPV no dice (no se inventa). */
   devolucion?: true
+  /** ESP9 · Una venta exenta de IVA, y los suplidos que paga el cliente (con sus cuentas YA en ERP10). Solo por la conexión. */
+  exenta?: true
+  suplidos?: { cuenta: string; importe: number }[]
 }
 export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha' | 'cliente' | 'serie'>, erp: ReadonlyMap<string, string>): EmitidaParaApi {
   const a = (k: string) => erp.get(k) ?? k
@@ -686,12 +718,13 @@ export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha
     ...(x.retencion ? { retencion: { ...x.retencion, cuenta: a(x.retencion.cuenta) } } : {}),
     ...(x.fechaOperacion ? { fechaOperacion: x.fechaOperacion } : {}),
     ...(x.rectifica ? { rectifica: x.rectifica } : {}),
+    ...(x.exenta ? { exenta: true as const } : {}), ...(x.suplidos ? { suplidos: x.suplidos.map((s) => ({ cuenta: a(s.cuenta), importe: s.importe })) } : {}),
   }
 }
 
 export type SalidaExpedidas = {
   /** `api`: X10c, la emitida para la conexión con ERP10. */
-  filas: { entryId: string; numero: string; fila: Fila; pdf: string | null; usa: string[]; api: EmitidaParaApi }[]
+  filas: { entryId: string; numero: string; fila: Fila; pdf: string | null; usa: string[]; api: EmitidaParaApi; /** ESP9 · Exenta o con suplidos: no va en el Excel. */ soloConexion: boolean }[]
   noSalen: NoSale[]
   /** Las cuentas de Sumied que usan las filas que salen (para el fichero de subcuentas). */
   cuentas: Set<string>
@@ -715,7 +748,7 @@ export function prepararExpedidas(lista: readonly EmitidaParaErp10[], o: {
     const x = leerEmitida(r, llevaRet(r) ? conRet : xml)
     if ('porque' in x) noSalen.push(x); else leidas.push(x)
   }
-  const usadasPor = (x: EmitidaLeida) => [x.cliente, ...x.ingresos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])]
+  const usadasPor = (x: EmitidaLeida) => [x.cliente, ...x.ingresos.map((g) => g.cuenta), ...(x.suplidos ?? []).map((s) => s.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])]
   const delAsiento = new Map(lista.map((r) => [r.entryId, r]))
   const { erp, noCaben } = convertirCuentas(leidas.flatMap(usadasPor), o.plan, o.largo, o.yaSalidas)
   const filas: SalidaExpedidas['filas'] = []
@@ -725,7 +758,7 @@ export function prepararExpedidas(lista: readonly EmitidaParaErp10[], o: {
     const malas = usadasPor(x).filter((k) => noCaben.has(k))
     if (malas.length) { noSalen.push({ entryId: x.entryId, numero: x.numero, porque: noCaben.get(malas[0])! }); continue }
     const pdf = x.tienePdf ? nombrePdf({ fechaFactura: x.fechaFactura, proveedor: x.nombre, numero: x.numero }, usados) : null
-    filas.push({ entryId: x.entryId, numero: x.numero, fila: filaExpedida(x, erp, pdf ? rutaPdf(o.carpetaPdf, pdf) : '', x.retencion ? conRet : xml), pdf, usa: usadasPor(x), api: emitidaParaApi(x, delAsiento.get(x.entryId)!, erp) })
+    filas.push({ entryId: x.entryId, numero: x.numero, fila: filaExpedida(x, erp, pdf ? rutaPdf(o.carpetaPdf, pdf) : '', x.retencion ? conRet : xml), pdf, usa: usadasPor(x), api: emitidaParaApi(x, delAsiento.get(x.entryId)!, erp), soloConexion: !!x.exenta || !!x.suplidos })
     for (const k of usadasPor(x)) cuentas.add(k)
   }
   return { filas, noSalen, cuentas }
