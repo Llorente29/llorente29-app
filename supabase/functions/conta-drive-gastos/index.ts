@@ -360,7 +360,7 @@ async function hacerRastreo(sb: Sb, permiso: (cuenta: string) => Promise<string>
       carpetas: carpetas.filas.length, carpetas_completas: carpetas.completa, ficheros: ficheros.filas.length, ficheros_completos: ficheros.completa,
       sueltas_en_clientes: carpetas.filas.filter((c) => c.padre === x.madre).length, unidades: new Set(carpetas.filas.map((c) => c.unidad).filter(Boolean)).size,
       clientes: x.clientes.length, con_candidata: new Set(candidatas.map((c) => c.company_id)).size, desde: x.desde,
-      sin_cliente: sinCliente({ carpetas: carpetas.filas, ficheros, madre: x.madre, conocidas: new Set([...x.ocupadas, ...candidatas.map((c) => c.folder_id)]) }), ms: Date.now() - empezo,
+      sin_cliente: sinCliente({ carpetas: carpetas.filas, ficheros, madre: x.madre, conocidas: new Set([...x.ocupadas, ...candidatas.map((c) => c.folder_id)]), clientes: x.clientes }), ms: Date.now() - empezo,
     };
     await acabar(resumen, candidatas, null);
     return resumen;

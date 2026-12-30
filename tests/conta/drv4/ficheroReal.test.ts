@@ -3,7 +3,7 @@
 // DRV4 (30/12) · Lo que es un fichero por dentro, los PDF que llegan con otro tipo y la marca en las carpetas de los clientes. Todo inventado.
 import { describe, expect, it } from 'vitest'
 import { enBase64, ficheroReal } from '../../../supabase/functions/_shared/ficheroReal'
-import { sinCliente } from '../../../supabase/functions/_shared/drive/rastreo'
+import { pistas, sinCliente } from '../../../supabase/functions/_shared/drive/rastreo'
 import type { FicheroDrive } from '../../../supabase/functions/_shared/drive/lector'
 import { marcasDeLaCarpeta, type FicheroVisto } from '../../../supabase/functions/conta-drive-gastos/marca'
 import { pasarCarpeta, repartir, tipoLeible, type PuertoDrive } from '../../../supabase/functions/conta-drive-gastos/pasada'
@@ -83,13 +83,25 @@ describe('DRV4 · la marca en la carpeta de un cliente', () => {
   })
 })
 
-describe('DRV4 · los papeles que no son de ningún cliente conocido', () => {
-  const H = (id: string, nombre: string, padre: string | null) => ({ id, nombre, padre, unidad: null })
-  const G = (padre: string | null) => ({ nombre: 'x.pdf', padre, bytes: 1 })
-  it('cuántos y dónde, sin los de las carpetas conocidas ni los de dentro', () => {
-    const carpetas = [H('M', 'CLIENTES', null), H('1', 'Conocido', 'M'), H('2', 'GASTOS', '1'), H('3', 'Otro inventado', 'M'), H('4', 'Interno', null)]
-    const r = sinCliente({ carpetas, madre: 'M', conocidas: new Set(['1']), ficheros: { completa: true, filas: [G('2'), G('1'), G('3'), G('3'), G('4'), G(null)] } })
-    expect(r).toEqual({ ficheros: 4, donde: [
-      { ruta: 'CLIENTES / Otro inventado', en_clientes: true, ficheros: 2 }, { ruta: '', en_clientes: false, ficheros: 1 }, { ruta: 'Interno', en_clientes: false, ficheros: 1 }] })
+describe('DRV4 y DRV6 · los papeles que no son de ningún cliente conocido', () => {
+  const H = (id: string, nombre: string, padre: string | null, dueno: string | null = null) => ({ id, nombre, padre, unidad: null, dueno })
+  const G = (padre: string | null, dueno: string | null = null) => ({ nombre: 'x.pdf', padre, bytes: 1, dueno })
+  it('cuántos, en qué carpeta y de quién es, sin los de las carpetas conocidas ni los de dentro', () => {
+    const carpetas = [H('M', 'CLIENTES', null, 'despacho@ejemplo.test'), H('1', 'Conocido', 'M'), H('2', 'GASTOS', '1'), H('3', 'Otro inventado', 'M'), H('4', 'Interno', 'no-se-ve', 'cliente@ejemplo.test')]
+    const r = sinCliente({ carpetas, madre: 'M', conocidas: new Set(['1']), ficheros: { completa: true, filas: [G('2'), G('1'), G('3'), G('3'), G('4'), G('no-se-ve-2', 'suelto@ejemplo.test')] } })
+    expect(r.ficheros).toBe(4)
+    expect(r.donde).toEqual([
+      { id: 'M', carpeta: 'CLIENTES', dueno: 'despacho@ejemplo.test', en_clientes: true, ficheros: 2, quizas: [], dentro: [{ ruta: 'Otro inventado', ficheros: 2, quizas: [] }] },
+      { id: null, carpeta: '(sin carpeta a la vista)', dueno: 'suelto@ejemplo.test', en_clientes: false, ficheros: 1, quizas: [], dentro: [{ ruta: '', ficheros: 1, quizas: [] }] },
+      { id: '4', carpeta: 'Interno', dueno: 'cliente@ejemplo.test', en_clientes: false, ficheros: 1, quizas: [], dentro: [{ ruta: '', ficheros: 1, quizas: [] }] }])
+    expect(r.donde.reduce((n, d) => n + d.ficheros, 0)).toBe(r.ficheros)
+  })
+  it('una palabra que solo lleva un cliente, o dos suyas, son una pista; una común, no', () => {
+    const C = (company_id: string, nombre: string) => ({ company_id, nombres: [nombre], comercial: null, nif: null, codigo: null })
+    const p = pistas([C('a', 'LUMBREX SL'), C('b', 'PRUEBA INVENTADA, FULGENCIO'), C('c', 'OTRA INVENTADA, FULGENCIA')])
+    expect(p('FACTURAS LUMBREX 2026')).toEqual(['a'])
+    expect(p('Fulgencio Prueba (autónomo) - Gastos 2026')).toEqual(['b'])
+    expect(p('Inventada')).toEqual([])
+    expect(p('Facturas 2026')).toEqual([])
   })
 })

@@ -1,9 +1,8 @@
 {
- "_que": "DRV5 · La compra que ya está en Cegid se une a su papel · añade dos funciones nuevas y las pasa por una sociedad; ocho papeles se vuelven a leer.",
- "medido": "2026-12-30T11:29Z",
+ "_que": "DRV7 · La compra que ya está en Cegid se une a su papel en todas las sociedades traídas · añade una función nueva, la pasa y la deja cada hora.",
+ "medido": "2026-12-30T11:54Z",
  "tanda": {
-  "supabase/migrations/20261230T1500_mie4yz_drv5_unir_a_cegid.sql": "0c5fec6c43653c3032b0d5ee4a1f39b3",
-  "supabase/migrations/20261230T1510_mie4yz_drv5_otra_lectura.sql": "83eff6edbfb9e06eaa6db17412615a8f"
+  "supabase/migrations/20261230T1700_mie4yz_drv7_unir_todas.sql": "cfd6a8743503d1c40cf0c2ec4d1b86ca"
  },
  "contexto": {
   "tablas": [],
