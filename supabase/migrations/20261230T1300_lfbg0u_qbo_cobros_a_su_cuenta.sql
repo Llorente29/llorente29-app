@@ -44,6 +44,8 @@ select pg_advisory_xact_lock(hashtextextended('conta_traer:58e574ec-012a-4483-9f
 select pg_advisory_xact_lock(hashtextextended('conta_traer:dc43e21d-2992-4eb3-a378-c867f86d6644', 0));
 select pg_advisory_xact_lock(hashtextextended('conta_qbo_emitir:58e574ec-012a-4483-9f5b-3501cc023ba4:2026-12', 0));
 select pg_advisory_xact_lock(hashtextextended('conta_gc_asientos:58e574ec-012a-4483-9f5b-3501cc023ba4:2026-10', 0));
+select pg_advisory_xact_lock(hashtextextended('conta_gc_asientos:58e574ec-012a-4483-9f5b-3501cc023ba4:2026-12', 0));
+select pg_advisory_xact_lock(hashtextextended('conta_x36_cobros:58e574ec-012a-4483-9f5b-3501cc023ba4:2026-12', 0));
 
 do $$
 declare
@@ -92,7 +94,8 @@ begin
   select string_agg(n::text, ', ') into v_mal from _f where iva <> case when serie = '4' then 0 else round(base * 0.21) end;
   if v_mal is not null then raise exception '%: líneas que no llevan su I.V.A.: %.', v_que, v_mal using errcode = 'DC104'; end if;
   update _s set hay = coalesce((select sum(x.debit - x.credit) from public.journal_line x join public.journal_entry j on j.id = x.entry_id join public.company_account a on a.id = x.company_account_id
-     where j.company_id = v_q and j.status in ('validado', 'anulado') and a.company_id = v_q and a.code = _s.code), 0);
+     where j.company_id = v_q and j.status in ('validado', 'anulado') and a.company_id = v_q and a.code = _s.code), 0)
+   where true;
   select string_agg(code || ': ' || hay, ', ') into v_mal from _s where hay <> medido or not exists (select 1 from public.company_account a where a.company_id = v_q and a.code = _s.code);
   if v_mal is not null then raise exception '%: cuentas que no tienen el saldo medido: %.', v_que, v_mal using errcode = 'DC105'; end if;
   -- Los cinco ingresos del banco, conciliados con su asiento, y cada asiento en la cuenta de cliente que se midió.

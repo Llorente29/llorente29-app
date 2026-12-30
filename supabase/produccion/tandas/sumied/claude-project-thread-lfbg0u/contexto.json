@@ -2,7 +2,7 @@
  "_que": "QBO: 5 facturas más de lo cobrado (309,03), tres cobros a su cuenta y el recibo del 22/10 · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-30T10:39Z",
  "tanda": {
-  "supabase/migrations/20261230T1300_lfbg0u_qbo_cobros_a_su_cuenta.sql": "9c0f1bb714f16f4d826cae400e2848f3"
+  "supabase/migrations/20261230T1300_lfbg0u_qbo_cobros_a_su_cuenta.sql": "81a4595e307178cfd8c2b3e4d7d10281"
  },
  "contexto": {
   "tablas": [
