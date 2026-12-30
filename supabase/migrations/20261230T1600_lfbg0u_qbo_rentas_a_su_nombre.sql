@@ -3,9 +3,10 @@
 -- QBO · DICIEMBRE, QUINTA PARTE: LA FACTURA DE DOS RENTAS (170,00 €), A NOMBRE DE QUIEN LAS PIDIÓ. Solo QBO (58e574ec-…).
 -- Julio, 30/12, 14:39, a «¿a nombre de quién hago la factura?»: al administrador (no a su empresa, que las pagó). Y las de la mañana: 9:50 «de diciembre, las facturas a emitir
 -- que esten perfectamente claras, hazlo», 9:51.
--- Ni apellidos ni N.I.F. aquí (T11): el cliente lo da de alta Julio en la pantalla, y esta tanda lo reconoce porque su N.I.F. es el del administrador en la ficha 929 de Bitrix.
+-- Ni apellidos ni N.I.F. aquí (T11): el cliente lo da de alta Julio en la pantalla, y esta tanda lo reconoce porque su N.I.F. es el del «DNI/NIE Socio 1» de la ficha
+-- 929 de Bitrix. Cotejado el 30/12 con la declaración presentada a su nombre: es el suyo.
 --
--- El 09/12 pidió por correo sus declaraciones de la renta de 2023 y de 2025, «a nivel personal». El 10/12 las pagó la empresa (código 542) con una transferencia de 170,00: dos de 85,00, que son
+-- Son sus declaraciones de la renta de 2023 y de 2025, personales. El 10/12 las pagó la empresa (código 542) con una transferencia de 170,00: dos de 85,00, que son
 -- 70,25 + 14,75 de I.V.A. cada una. Lo cobrado antes de acabar el trabajo también se factura: el I.V.A. nace al cobrarlo.
 --
 --   1 · Emite esa factura con la fecha de hoy, SIN enviarla. Sin domicilio: a un particular no hace falta ponérselo (R.D. 1619/2012, art. 6.1.e).
@@ -144,7 +145,7 @@ begin
   -- LO QUE HA SALIDO -------------------------------------------------------------------------------------------------------
   if not exists (select 1 from public.customer_invoice i join public.journal_entry j on j.id = i.entry_id and j.status = 'validado' where i.id = v_id and i.status = 'emitida' and i.issue_date = v_hoy and i.sent_at is null
                     and i.base = 140.50 and i.tax = 29.50 and i.withholding_amount = 0 and i.total = 170.00 and i.party_id = v_party and public._conta_nif_clave(i.customer ->> 'nif') = public._conta_nif_clave(v_nif)
-                    and btrim(coalesce(i.customer ->> 'nombre', '')) <> '' and (select sum(p.amount) from public.customer_invoice_payment p where p.invoice_id = i.id) = 170.00) then
+                    and array_length(regexp_split_to_array(btrim(coalesce(i.customer ->> 'nombre', '')), '\s+'), 1) >= 3 and (select sum(p.amount) from public.customer_invoice_payment p where p.invoice_id = i.id) = 170.00) then
     raise exception '%: la factura no ha salido bien (%).', v_que, v_num using errcode = 'DC416'; end if;
   select string_agg(t.code || ': ' || t.hay, ', ') into v_mal from (
     select c.code, coalesce((select sum(x.debit - x.credit) from public.journal_line x join public.journal_entry j on j.id = x.entry_id join public.company_account a on a.id = x.company_account_id
@@ -157,3 +158,5 @@ begin
   perform public._conta_cobro_dejar(v_antes);
   raise notice '%: % emitida, con su cobro.', v_que, v_num;
 end $$;
+
+set constraints all immediate;
