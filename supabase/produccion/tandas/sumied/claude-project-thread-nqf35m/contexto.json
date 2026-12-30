@@ -1,20 +1,23 @@
 {
  "_que": "Cuatro facturas del despacho que no entraban solas en los libros de su cliente · medido en PRODUCCIÓN en solo lectura el 30/12: cambia cinco funciones (misma firma), añade una columna y toca dos filas. Nada en el camino del pedido; no se envía nada a clientes.",
- "medido": "2026-12-30T14:32Z",
+ "medido": "2026-12-30T14:56Z",
  "tanda": {
-  "supabase/migrations/20261230T1820_nqf35m_cuatro_del_despacho.sql": "a8d899f38e3edf6b7ce3e14f734a1fe5"
+  "supabase/migrations/20261230T1820_nqf35m_cuatro_del_despacho.sql": "a8d899f38e3edf6b7ce3e14f734a1fe5",
+  "supabase/migrations/20261230T1840_nqf35m_gasto_comun_del_despacho.sql": "855f7730532896551681f776aaee2a2c"
  },
  "contexto": {
   "tablas": [
    "public.company_account_link",
    "public.company_account_log",
-   "public.conta_emitida_erp10_pdf"
+   "public.conta_emitida_erp10_pdf",
+   "public.supplier"
   ],
   "funciones": [],
   "filas": {
    "public.company_account_link": 30649,
    "public.company_account_log": 6307,
-   "public.conta_emitida_erp10_pdf": 249
+   "public.conta_emitida_erp10_pdf": 249,
+   "public.supplier": 12790
   },
   "otras": {},
   "camino": {
@@ -22,6 +25,11 @@
    "funciones": []
   },
   "usos": {},
-  "registro": []
+  "registro": [
+   {
+    "version": "20261230T1820_nqf35m_cuatro_del_despacho",
+    "huella": "-- huella md5:a8d899f38e3edf6b7ce3e14f734a1fe5"
+   }
+  ]
  }
 }
