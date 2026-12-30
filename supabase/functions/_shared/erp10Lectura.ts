@@ -76,6 +76,7 @@ export function aRecibidas(r: Record<string, unknown>): RecibidasPorSalir {
           tipoIva: l.tipoIva == null ? null : Number(l.tipoIva), baseIva: l.baseIva == null ? null : Number(l.baseIva),
           deducible: (s(l.deducible) as LineaRecibida['deducible']) ?? null, recargo: l.recargo == null ? null : Number(l.recargo),
           modeloRetencion: (s(l.modeloRetencion) as LineaRecibida['modeloRetencion']) ?? null,
+          baseRetencion: l.baseRetencion == null ? null : Number(l.baseRetencion),
         })),
         tienePdf: x.tienePdf === true, pdf: pdf ? { ruta: String(pdf.ruta), nombre: String(pdf.nombre) } : null,
         ...(typeof x.ispInterior === 'boolean' ? { ispInterior: x.ispInterior } : {}),

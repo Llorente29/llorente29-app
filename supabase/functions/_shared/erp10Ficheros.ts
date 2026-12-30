@@ -95,6 +95,8 @@ export type LineaRecibida = {
   recargo?: number | null
   /** journal_line.withholding_model de la línea de retención: 115 alquiler, 111 profesional. */
   modeloRetencion?: '111' | '115' | '123' | null
+  /** RET4 · journal_line.withholding_base de la línea de retención: sobre qué parte del gasto retiene. Nulo, sobre todo él. */
+  baseRetencion?: number | null
 }
 
 /**
@@ -159,6 +161,8 @@ export type RecibidaLeida = {
   ivaAlGasto?: true
   /** EMC14 · Los suplidos que el proveedor pagó por la empresa (555 y 521), en céntimos: ni gasto ni base de IVA, y sí en el total. Solo por la conexión. */
   suplidos?: { cuenta: string; importe: number }[]
+  /** RET4 · Solo retiene parte del gasto (retencion.base es esa parte). Solo por la conexión. */
+  retencionParcial?: true
 }
 
 /** Lee el asiento de una recibida. Lo que no puede ir en el fichero de ERP10 devuelve su porqué. */
@@ -172,7 +176,7 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
   const gastos = new Map<string, number>()
   const iva = new Map<number, { base: number; cuota: number }>()
   const prov = new Map<string, number>()
-  const ret = new Map<string, { cuota: number; modelo: string | null }>()
+  const ret = new Map<string, { cuota: number; modelo: string | null; base: number | null }>()
   const sup = new Map<string, number>()
   let autoliquidada = 0
   // ESP9 (30/12) · Todo su IVA es gasto (no se deduce nada): ninguna línea de IVA soportado y la cuota, en una cuenta de gasto.
@@ -199,8 +203,10 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
     } else if (/^4[01]/.test(l.cuenta)) {
       prov.set(l.cuenta, (prov.get(l.cuenta) ?? 0) - neto)
     } else if (/^4751/.test(l.cuenta)) {
-      const x = ret.get(l.cuenta) ?? { cuota: 0, modelo: null }
+      const x = ret.get(l.cuenta) ?? { cuota: 0, modelo: null, base: 0 }
       x.cuota += -neto; x.modelo = x.modelo ?? l.modeloRetencion ?? null
+      // RET4 · Con el signo de su cuota, como la del IVA. Si una de sus líneas no la dice, no se sabe.
+      x.base = x.base == null || l.baseRetencion == null ? null : x.base + c(Math.abs(Number(l.baseRetencion))) * (neto > 0 ? -1 : 1)
       ret.set(l.cuenta, x)
     } else if (/^(555|521)/.test(l.cuenta)) {
       sup.set(l.cuenta, (sup.get(l.cuenta) ?? 0) + neto)
@@ -233,14 +239,17 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
     return no('El IVA autoliquidado no es igual al soportado: revisa el asiento.')
   }
 
-  let retencion: RecibidaLeida['retencion'] = null
+  let retencion: RecibidaLeida['retencion'] = null, retencionParcial = false
   if (ret.size === 1) {
     const [cuenta, x] = [...ret][0]
     const tipo = x.modelo === '115' ? 'ALQ' : x.modelo === '111' ? 'PRO' : null
     if (!tipo) return no('Lleva una retención que no es de alquiler ni de profesional. Métela a mano en ERP10.')
-    const pct = sumaGastos ? Math.round((x.cuota * 100) / sumaGastos) : 0
-    if (Math.round((sumaGastos * pct) / 100) !== x.cuota) return no('La retención no es un tanto por ciento entero de la base.')
-    retencion = { tipo, cuenta, base: sumaGastos, pct, cuota: x.cuota }
+    // RET4 (30/12) · Retiene solo sobre parte del gasto (la asesoría, sí; sus extras, no): esa parte la dice la línea. En una compra normal, en positivo y con su IVA deducido.
+    retencionParcial = x.base != null && x.base > 0 && x.base < sumaGastos && r.operacion === 'interior' && !alGasto
+    const base = retencionParcial ? x.base! : sumaGastos
+    const pct = base ? Math.round((x.cuota * 100) / base) : 0
+    if (Math.round((base * pct) / 100) !== x.cuota) return no('La retención no es un tanto por ciento entero de la base.')
+    retencion = { tipo, cuenta, base, pct, cuota: x.cuota }
   }
 
   return {
@@ -248,6 +257,7 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
     nif: String(r.proveedor.nif ?? '').trim(), nombre: r.proveedor.nombre, proveedor, tipoOperacion,
     gastos: gastosVivos.map(([cuenta, importe]) => ({ cuenta, importe })),
     iva: ivas, retencion, total, tienePdf: r.tienePdf, ...(alGasto ? { ivaAlGasto: true as const } : {}), ...(suplidos.length ? { suplidos } : {}),
+    ...(retencionParcial ? { retencionParcial: true as const } : {}),
     ...(tipoOperacion === 'ISP' ? { ispInterior: typeof r.ispInterior === 'boolean' ? r.ispInterior : null } : {}),
   }
 }
@@ -425,12 +435,16 @@ export function prepararRecibidas(lista: readonly RecibidaParaErp10[], o: {
     if (malas.length) { noSalen.push({ entryId: x.entryId, numero: x.numero, porque: noCaben.get(malas[0])! }); continue }
     const api = recibidaParaApi(x, erp)
     // R16b · Con más de dos cuentas de gasto no cabe en el Excel: sale por la conexión, si es de las que salen por ella.
-    const soloConexion = x.gastos.length > GASTOS_EN_EL_EXCEL || !!x.ivaAlGasto || !!x.suplidos
+    const soloConexion = x.gastos.length > GASTOS_EN_EL_EXCEL || !!x.ivaAlGasto || !!x.suplidos || !!x.retencionParcial
     if (x.ivaAlGasto && (x.total < 0 || !salePorLaConexion(api))) {
       noSalen.push({ entryId: x.entryId, numero: x.numero, porque: 'Lleva IVA no deducible y es un abono o lleva retención, y eso por la conexión no está medido. Métela a mano en ERP10.' }); continue
     }
     if (x.suplidos && !salePorLaConexion(api)) {
       noSalen.push({ entryId: x.entryId, numero: x.numero, porque: 'Lleva suplidos y más tipos de IVA de los que salen por la conexión. Métela a mano en ERP10.' }); continue
+    }
+    // RET4 · La que retiene sobre parte de la base, solo por la conexión: con una retención de las medidas.
+    if (x.retencionParcial && !salePorLaConexion(api)) {
+      noSalen.push({ entryId: x.entryId, numero: x.numero, porque: 'Retiene solo sobre parte de su base, y con esa retención o esos tipos de IVA no está medido por la conexión. Métela a mano en ERP10.' }); continue
     }
     if (soloConexion && (x.total < 0 || !salePorLaConexion(api))) {
       noSalen.push({ entryId: x.entryId, numero: x.numero, porque: `Esta factura reparte el gasto en ${x.gastos.length} cuentas y ERP10 admite ${GASTOS_EN_EL_EXCEL} al importar. Métela a mano en ERP10.` })

@@ -138,8 +138,10 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
   const suplidos = (x.suplidos ?? []).filter((s) => s.importe !== 0), sup = suplidos.reduce((t, s) => t + s.importe, 0)
   if (suplidos.some((s) => s.importe < 0)) return { porque: 'Lleva un suplido en negativo, y por aquí no está medido. Métela a mano en ERP10.' }
   if (sup && (ret || isp || abono)) return { porque: 'Es una compra con suplidos que además lleva retención, se autoliquida o es un abono, y por aquí no está medido. Métela a mano en ERP10.' }
-  if (ret && ret.base !== bases) return { porque: `La base de la retención (${e(ret.base)}) no es la suma de las bases (${e(bases)}). Sácala con el Excel.` }
-  if (ret && Math.round((bases * ret.pct) / 100) !== ret.cuota) return { porque: `La retención (${e(ret.cuota)}) no es el ${ret.pct} % de la base (${e(bases)}). Sácala con el Excel.` }
+  // RET4 (30/12) · Puede retener solo sobre parte de las bases (la asesoría, sí; sus extras, no): BaseRetencion es esa parte y lo demás va igual, como en autónomos
+  // (RET3, 32 medidas). Probada en la C0009 (documento 3375, scripts/conta/diez/prueba-c0009-paradas.ts). Nunca sobre más.
+  if (ret && ret.base > bases) return { porque: `La base de la retención (${e(ret.base)}) es mayor que la suma de las bases (${e(bases)}). Míralo en Sumied.` }
+  if (ret && Math.round((ret.base * ret.pct) / 100) !== ret.cuota) return { porque: `La retención (${e(ret.cuota)}) no es el ${ret.pct} % de su base (${e(ret.base)}). Míralo en Sumied.` }
   if (isp) {
     // A30 · En la ISP el proveedor cobra la base: el total son las bases; la cuota la autoliquidas tú (472/477).
     if (cuotas <= 0) return { porque: `Es ${intra ? 'intracomunitaria' : 'de inversión del sujeto pasivo'} y no lleva el IVA que autoliquidas (472/477). Míralo en Sumied.` }
