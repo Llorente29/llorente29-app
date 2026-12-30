@@ -1,14 +1,5 @@
-# QBO · la factura de dos rentas (170,00) a nombre de quien las pidió, sin enviarla, y su cobro en su cuenta (Julio, 30/12, 14:39). Rama claude-project-thread-lfbg0u. Se ensaya y se aplica
-# desde main, antes de fusionar, cuando Julio haya dado de alta al cliente.
-#
-#   1600  DATOS de QBO: emite 1 factura (170,00) y le pasa el cobro que estaba en la empresa que lo pagó. AUTORIZO con su nombre. Para si el cliente no está dado de alta, si algo no está
-#         como se midió el 30/12, si ya está facturado en Sumied o en Cegid, o si no suma al céntimo.
-# No envía correos ni devuelve dinero. Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/qbo-rentas-a-su-nombre-lfbg0u.sql
-supabase/migrations/20261230T1600_lfbg0u_qbo_rentas_a_su_nombre.sql
-sin-vuelta-atras: supabase/migrations/20261230T1600_lfbg0u_qbo_rentas_a_su_nombre.sql · motivo: una factura emitida no se borra; se corrige con su rectificativa. Lo de antes queda en conta_respaldo_lfbg0u_rentas.
-esperado: qbo-rentas-a-su-nombre-lfbg0u · facturas de esta tanda · cuántas · céntimos = 1 · 17000
-esperado: qbo-rentas-a-su-nombre-lfbg0u · facturas de esta tanda enviadas = 0
-esperado: qbo-rentas-a-su-nombre-lfbg0u · saldo de la 43000542 de QBO, en céntimos = 0
-esperado: qbo-rentas-a-su-nombre-lfbg0u · banco de QBO del 01/10 al 24/12, en céntimos = como antes
-esperado: qbo-rentas-a-su-nombre-lfbg0u · facturas de QBO emitidas hasta el 28/12/2026 · cuántas · total = como antes
+# Anny (y cualquier autónomo que emita desde Sumied) · una factura parada camino de Cegid por no tener su PDF vuelve sola a la cola cuando lo tiene. Rama claude-project-thread-lfbg0u.
+# CAMBIA 1 función, conta_erp10_libro_pendientes: mismos parámetros y permisos; la llaman un cron y conta-erp10-libro-cola. Con ella salen a Cegid las 9 paradas el 30/12 (Anny, 690 a 698).
+# No toca ningún dato ni envía nada a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/parada-por-su-pdf-lfbg0u.sql
+supabase/migrations/20261230T1700_lfbg0u_parada_por_su_pdf.sql
