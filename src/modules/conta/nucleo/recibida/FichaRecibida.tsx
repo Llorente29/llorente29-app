@@ -38,6 +38,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { rutaDocumentos, rutaFichaProveedor, rutaMayor, rutaRecibidaAMano, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEmpresaDelDocumento } from '@/modules/conta/empresa/useEmpresaDelDocumento'
 import { BotonJustificante } from '@/modules/conta/pagos/Justificante'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
@@ -205,6 +206,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const asientoReal = useLeer(accountId && asientoId ? () => leerAsiento(accountId, asientoId) : null, `${accountId}:${asientoId}:asiento-real:${vuelta}`).datos ?? null
   // X10f · Si su asiento ha salido a ERP10 (solo en empresas conectadas).
   const erp10 = useLineaErp10({ accountId, companyId: fac?.company_id ?? null, entryId: asientoId ?? null, validado: fac?.asiento?.estado === 'validado', fecha: asientoReal?.fecha ?? null })
+  useEmpresaDelDocumento(aMano ? null : fac?.company_id)
   const empresa = activa?.id ?? fac?.company_id ?? null
   const filtros = filtrosDe(query)
   const { desde, hasta } = ventanaDe(filtros.mes, hoy)
