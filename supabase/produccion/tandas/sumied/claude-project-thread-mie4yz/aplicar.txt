@@ -1,0 +1,16 @@
+# DRV5 · La compra de un cliente que ya está en Cegid se une a su papel de Drive (Julio, 30/12: «en el resto de clientes veo facturas sin procesar»). Primera parte: una sociedad.
+# Rama claude/project-thread-mie4yz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1500  Añade dos funciones, solo del servicio, y las pasa por la sociedad 677 de Cegid: 12 documentos pasan a su compra ya contabilizada y la leída se aparta con su motivo.
+#         Para sin tocar nada si salen menos de las medidas o si cambian el libro o las compras.
+#
+#   1510  Pone a cero los intentos de ocho papeles que no se leyeron por un fallo ya arreglado: la pasada normal los vuelve a leer.
+#
+# No crea asientos ni cambia importes, fechas ni números. Nada a Cegid ni a clientes. Nada en el camino del pedido. Con vuelta atrás.
+cuenta: scripts/conta/produccion/cuentas/drv5-unir-a-cegid.sql
+supabase/migrations/20261230T1500_mie4yz_drv5_unir_a_cegid.sql
+supabase/migrations/20261230T1510_mie4yz_drv5_otra_lectura.sql
+esperado: drv5-unir-a-cegid · unidas a su asiento de Cegid = 12
+esperado: drv5-unir-a-cegid · traídas de Cegid con papel = 22
+esperado: drv5-unir-a-cegid · compras contabilizadas · cuántas · céntimos = como antes
+esperado: drv5-unir-a-cegid · libro · líneas · debe en céntimos = como antes

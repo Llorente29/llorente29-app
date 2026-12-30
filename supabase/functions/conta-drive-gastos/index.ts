@@ -42,7 +42,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { falloDeLlamada, type ClaseFallo } from "../_shared/lecturaFallo.ts";
 import { accesoDrive, bajarDeDrive, carpetaDelEnlace, claveDeServicio, FalloDrive, listarCarpeta, nombreDeCarpeta } from "../_shared/drive/lector.ts";
-import { acceso as accesoDespacho, renombrar, subcarpetas } from "../_shared/drive/escritor.ts";
+import { acceso as accesoDespacho, esDelDespacho, renombrar, subcarpetas } from "../_shared/drive/escritor.ts";
 import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/aPunto.ts";
 import { ficherosDesde, rastrear, sinCliente, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
 import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
@@ -380,7 +380,7 @@ async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: 
     const acceso = c.automatica ? await permiso(c.account_id) : await accesoDrive(fetch, CLAVE!);
     const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}) };
     const porLotes = POR_LOTES && c.automatica && por === "reloj"; // quien pulsa «pasar ahora» está esperando
-    const marca = await permisoParaMarcar(c.automatica, acceso, () => permiso(c.account_id));
+    const marca = await permisoParaMarcar(c.automatica, acceso, () => permiso(c.account_id), () => esDelDespacho(fetch, acceso, c.folder_id));
     const r = await pasarCarpeta(carpeta, puerto(sb, acceso, marca, !c.automatica, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
     await sb.rpc("_conta_drive_acabar", { p_pasada: pasada, p: {
       en_drive: r.enDrive, nuevos: r.nuevos, facturas: r.facturas, repetidas: r.repetidas, fuera: r.fuera, otros: r.otros,

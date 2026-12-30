@@ -1,0 +1,4 @@
+# DRV5 · la vuelta atrás: cada documento, a donde estaba; las leídas, por revisar; y fuera las dos funciones.
+cuenta: scripts/conta/produccion/cuentas/drv5-unir-a-cegid.sql
+supabase/vuelta-atras/20261230T1510_mie4yz_drv5_otra_lectura.down.sql
+supabase/vuelta-atras/20261230T1500_mie4yz_drv5_unir_a_cegid.down.sql

@@ -178,9 +178,12 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
 /**
  * MIG1b (Julio, 30/12) · Con qué permiso se pone la marca. Una carpeta que encontró Sumied ya se lee con el del despacho; una que puso una persona se lee
  * con la cuenta de servicio, que no puede escribir, y se marca con el del despacho. null: no hay permiso, y se lee igual, sin marca.
+ * DRV5: tampoco se marca en una carpeta que es del cliente y solo está compartida con el despacho: vería cambiar el nombre de sus papeles.
  */
-export async function permisoParaMarcar(automatica: boolean, deLeer: string, delDespacho: () => Promise<string>): Promise<string | null> {
-  if (automatica) return deLeer
+export async function permisoParaMarcar(automatica: boolean, deLeer: string, delDespacho: () => Promise<string>, esNuestra: () => Promise<boolean> = async () => true): Promise<string | null> {
+  if (automatica) {
+    try { return await esNuestra() ? deLeer : null } catch (e) { console.error(`conta-drive-gastos · de quién es la carpeta · ${(e as Error).message}`); return null }
+  }
   try { return await delDespacho() } catch (e) { console.error(`conta-drive-gastos · permiso para marcar · ${(e as Error).message}`); return null }
 }
 
