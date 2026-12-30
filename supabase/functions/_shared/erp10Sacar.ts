@@ -114,6 +114,7 @@ export function apartarSubclase<T extends { clase: string; entryId: string; api?
 export const PARADA_SUBCLASE: Record<Subclase, string> = {
   recibida_retencion: 'Lleva retención y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
   recibida_isp: 'Es de inversión del sujeto pasivo y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
+  recibida_intra: 'Es intracomunitaria y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
 }
 
 /**
@@ -122,7 +123,7 @@ export const PARADA_SUBCLASE: Record<Subclase, string> = {
  * queda por mirar y no sale otra. FRC2 · La inversión del sujeto pasivo, también: ERP10 no le pone su 477, y Sumied se la pone al
  * entrar y lo vuelve a leer (mirarAsiento).
  */
-export const SE_PRUEBA_SOLA: ReadonlySet<Subclase> = new Set<Subclase>(['recibida_retencion', 'recibida_isp'])
+export const SE_PRUEBA_SOLA: ReadonlySet<Subclase> = new Set<Subclase>(['recibida_retencion', 'recibida_isp', 'recibida_intra'])
 
 /** R16b · Lo que la cola deja parado hasta que se comprueba el primer día. */
 export const PARADO_PRIMER_DIA = 'Es de los primeros días de ventas del TPV de esta sociedad: no sale solo. Sácalo con «Salida a ERP10» (el primero, solo), compruébalo en el paso 3 y después saca los demás con el botón; los siguientes ya saldrán solos.'
