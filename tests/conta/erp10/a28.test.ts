@@ -81,10 +81,13 @@ describe('A28 · lo que sigue sin salir por la conexión, con su porqué', () =>
     expect(salePorLaConexion(x)).toBe(false)
     expect(porque(x)).toBe('Es de inversión del sujeto pasivo y no se ha podido leer si es de España o de fuera de la UE. Sácala con el Excel.')
   })
-  it('intracomunitaria de servicios: tampoco', () => {
+  it('ESP9 · una intracomunitaria de servicios sale; con retención, no', () => {
     const x = api(asiento('UE-1', [L('62900003', 100, 0), iva(21, 100), L('47700021', 0, 21), L('40000017', 0, 100)], 'intra_servicios'))
-    expect(salePorLaConexion(x)).toBe(false)
-    expect(porque(x)).toContain('intracomunitaria')
+    expect(salePorLaConexion(x)).toBe(true)
+    expect(porque(x)).toBe('')
+    const conRet = { ...x, retencion: { tipo: 'PRO' as const, cuenta: '47510015', base: 10000, pct: 15, cuota: 1500 } }
+    expect(salePorLaConexion(conRet)).toBe(false)
+    expect(porque(conRet)).toContain('Es intracomunitaria y lleva retención')
   })
   it('una retención sin medir: el 7 %, la de alquiler (115) o el 1 % en otra cuenta', () => {
     const siete = api(asiento('R-7', [L('62300000', 1000, 0), iva(210, 1000), ret(70, '47510015'), L('40000001', 0, 1140)]))

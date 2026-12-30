@@ -1,0 +1,29 @@
+{
+ "_que": "QBO: el asiento 2/26 con su inversión del sujeto pasivo · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-30T07:29Z",
+ "tanda": {
+  "supabase/migrations/20261230T0930_8ojc8e_qbo_hub_autoliquidada.sql": "5457397bb3ffd431eeb2456c8e9fa2bb"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_envio",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.supplier_invoice"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_erp10_envio": 2622,
+   "public.journal_entry": 224948,
+   "public.journal_line": 547440,
+   "public.supplier_invoice": 94205
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

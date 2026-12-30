@@ -30,11 +30,16 @@ Falta medir:
 
 ## 3. Recibidas intracomunitarias
 
-En Diez está medida la **de servicios**: `TipoFactura` 7, con la misma forma que la del punto 2 (I01f).
+**Medida (ESP9, 30/12/2026) y sale por la conexión.** En el ERP10 de QBO, ocho de servicios de julio y septiembre: `TipoFactura` 7, `ProrrataIva` a verdadero, un solo tipo de IVA, el total es la base, y la 472 y la 477 por la misma cuota. En la C0009 (`[prueba-c0009:paradas]`), una inventada escrita por la API queda con ese mismo asiento.
 
-Falta medir:
-- **La de bienes.** Hoy no sale ni por el Excel, porque ERP10 no la admite al importar. Por la conexión puede que sí: hay que ver cómo la guarda ERP10, si con otro `TipoFactura`, `EsPrestacionDeServicios` a falso o una clave del SII.
-- **Que la de servicios del ERP10 de QBO sea igual que la de Diez.**
+La de bienes no se distingue en Sumied: sale igual. Una con retención o con varios tipos de IVA sigue sin salir.
+
+## 3 bis. Otras tres que Sumied paraba (ESP9, 30/12/2026)
+
+Las tres, escritas y leídas de vuelta en la C0009, con su asiento bien:
+- **Venta exenta:** la base sin tipo de IVA (`TipoFactura` 1); el total es la base.
+- **Venta con suplidos** (cuenta 555 o 521): el suplido va en `Apuntes` y en `TotalGastosIngresos`; el IVA, solo de la base.
+- **Compra con todo el IVA al gasto:** una base única al 0 % por el total. En ERP10 no lleva 472.
 
 ## 4. Lo que vale para todas
 

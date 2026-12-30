@@ -1,0 +1,2 @@
+# QBO · el asiento 2/26 con su inversión del sujeto pasivo (0930), con su prueba, en ROLLBACK.
+supabase/staging/sql/20261230_8ojc8e_qbo_hub_autoliquidada_prueba.sql
