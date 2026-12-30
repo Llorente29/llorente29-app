@@ -1,9 +1,9 @@
 {
- "_que": "VEN2 · Las ventas de los clientes que llegan en papel, a sus libros · solo añade: una tabla, seis funciones, un cron y 40 propuestas.",
+ "_que": "VEN2 · Las ventas de los clientes que llegan en papel, a sus libros · solo añade: una tabla, ocho funciones, dos crones y 40 propuestas.",
  "medido": "2026-12-30T12:45Z",
  "tanda": {
-  "supabase/migrations/20261230T1800_vvtwk1_ven2_ventas_en_papel.sql": "ffc02d8c3c2666bd681afd2aecf5fdda",
-  "supabase/migrations/20261230T1810_vvtwk1_ven2_las_cuarenta.sql": "fa0d7a19b90a7548c1de5d899e13e59b"
+  "supabase/migrations/20261230T1800_vvtwk1_ven2_ventas_en_papel.sql": "d3d00d53f6996b6a70181f1f918f95f2",
+  "supabase/migrations/20261230T1810_vvtwk1_ven2_las_cuarenta.sql": "f7cf6cede9b36a00cae2449660dc29bc"
  },
  "contexto": {
   "tablas": [],

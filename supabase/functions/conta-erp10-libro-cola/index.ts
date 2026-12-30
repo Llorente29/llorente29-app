@@ -34,7 +34,7 @@ const TOPE_MS = 110_000;
 /** ESP7 · Recibidas por pasada: comprimir cada PDF gasta CPU y la función tiene 2 s (ESP2). */
 const RECIBIDAS_POR_PASADA = 3;
 /** VEN2 · Ventas por pasada: cada una lee el año entero dos veces y sube su PDF. */
-const VENTAS_POR_PASADA = 4;
+const VENTAS_POR_PASADA = 3;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 type Pendiente = { invoice_id: string; account_id: string; company_id: string; mes: string };
@@ -86,7 +86,7 @@ async function recibidas(srv: any, t0: number) {
   }, { limite: RECIBIDAS_POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS });
 }
 
-type PendienteVenta = { id: string; account_id: string; company_id: string; venta: VentaLeida; file_bucket: string; file_path: string; reintento: boolean; otras: string[] | null; cambiada_en: string };
+type PendienteVenta = { id: string; account_id: string; company_id: string; venta: VentaLeida; file_bucket: string; file_path: string; reintento: boolean; otras: string[] | null; son_dos: boolean; cambiada_en: string };
 
 /** VEN2 · Una pasada de las ventas en papel. De una en una; si una falla o se para, no sale otra de esa empresa en esta pasada. */
 // deno-lint-ignore no-explicit-any
@@ -119,7 +119,8 @@ async function ventas(srv: any, t0: number) {
       if (er) throw new Error(`no se ha podido reservar la venta: ${er.message}`);
       if (mia !== true) { r.saltadas++; quietas.add(p.company_id); continue; }
       const res = await mandarVenta(puerto.cliente, p.venta, {
-        empresa, hoy, reintento: p.reintento, otras: p.otras ?? [],
+        empresa, hoy, reintento: p.reintento, otras: p.otras ?? [], sonDos: p.son_dos === true,
+        antes: async () => { const { error: ea } = await srv.rpc("conta_venta_papel_alta", { p_id: p.id }); if (ea) throw new Error(`no se ha podido apuntar que sale: ${ea.message}`); },
         pdf: async () => { const { data: f, error: ep } = await srv.storage.from(p.file_bucket).download(p.file_path); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
       });
       const estado = res.estado === "ya_estaba" ? "entrada" : res.estado === "entrada" && res.sinPdf ? "sin_pdf" : res.estado;

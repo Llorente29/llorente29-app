@@ -18,11 +18,11 @@ const porque = (v: VentaLeida, filas = [fila()]) => { const r = prepararVenta(v,
 
 describe('yaEsta (regla de oro)', () => {
   const ver = (v: VentaLeida, f: Record<string, unknown>, otras: string[] = []) => yaEsta(v, Math.round(Number(v.total) * 100), [fila(f)], otras)
-  const igual = { Total: 121, Fecha: 20261202 } // el mismo día y el mismo total que venta()
+  const igual = { Total: 121, Fecha: 20261202, NumeroFactura: 'x' } // el mismo día y el mismo total que venta()
   it('el mismo número, aunque se escriba con otros ceros', () => {
-    expect(ver(venta(), { NumeroFactura: 'A-71', Total: 121 })).toMatchObject({ suya: true, numero: 27 })
-    expect(ver(venta({ numero: '000-0099' }), { NumeroFactura: '0099', Total: 121 })).toMatchObject({ suya: true })
-    expect(ver(venta({ numero: 'X-0012' }), { NumeroFactura: 'X-12', Total: 121 })).toMatchObject({ suya: true })
+    expect(ver(venta(), { ...igual, NumeroFactura: 'A-71' })).toMatchObject({ suya: true, numero: 27 })
+    expect(ver(venta({ numero: '000-0099' }), { ...igual, NumeroFactura: '0099' })).toMatchObject({ suya: true })
+    expect(ver(venta({ numero: 'X-0012' }), { ...igual, NumeroFactura: 'X-12' })).toMatchObject({ suya: true })
   })
   it('el mismo número con otro total, otro cliente, o dos veces: la mira una persona', () => {
     expect(ver(venta(), { NumeroFactura: 'A-000071', Total: 90 })).toMatchObject({ suya: false })
@@ -44,8 +44,17 @@ describe('yaEsta (regla de oro)', () => {
     expect(ver(venta(), { ...cerca, CifCliente: 'ESB00000018', NombreCliente: 'ESCRITO DE OTRA FORMA' })).toMatchObject({ suya: false })
     expect(ver(venta(), { ...cerca, CifCliente: 'B00000026', NombreCliente: 'OTRO' })).toBeNull()
   })
+  it('el mismo número con otra fecha: la mira una persona (quien numera desde 1 cada mes)', () => {
+    expect(ver(venta({ numero: '1' }), { NumeroFactura: '1', Total: 121, Fecha: 20261002 })).toMatchObject({ suya: false })
+  })
   it('dos facturas iguales son dos si está el papel de la otra, o si van con sus fechas', () => {
-    expect(ver(venta({ numero: '0099' }), { ...igual, NumeroFactura: '0098' }, ['0098'])).toBeNull()
+    expect(ver(venta({ numero: '0099' }), { ...igual, NumeroFactura: '0098', Fecha: 20261201 }, ['0098'])).toBeNull()
+    expect(ver(venta({ numero: '0099' }), { ...igual, NumeroFactura: '0098', CifCliente: 'B00000026', NombreCliente: 'OTRO' }, ['0098'])).toBeNull()
+    // El mismo papel dos veces, uno con el número mal leído: mismo cliente, día y total. Solo si alguien ha visto que son dos.
+    expect(ver(venta({ numero: '0099' }), { ...igual, NumeroFactura: '0098' }, ['0098'])).toMatchObject({ suya: false })
+    expect(yaEsta(venta({ numero: '0099' }), 12100, [fila({ ...igual, NumeroFactura: '0098' })], ['0098'], true)).toBeNull()
+    expect(yaEsta(venta({ numero: 'ZZ2026/099' }), 12100, [fila({ ...igual, NumeroFactura: '099' })], [], true)).toMatchObject({ suya: false })
+    expect(ver(venta({ numero: '0099' }), { NumeroFactura: '27', Total: 121, Fecha: 20261201 })).toMatchObject({ suya: false })
     expect(ver(venta({ numero: '0099' }), { NumeroFactura: '0098', Total: 121, Fecha: 20261102 })).toBeNull()
     expect(ver(venta({ numero: '0099' }), { NumeroFactura: '0100', Total: 121, Fecha: 20261102 })).toMatchObject({ suya: false })
     expect(ver(venta({ numero: '12/26' }), { NumeroFactura: '12.1/26', Total: 90 })).toBeNull()
@@ -85,6 +94,8 @@ describe('prepararVenta', () => {
     expect(porque(venta({ fecha: '2026-09-30' }))).toMatch(/01\/10\/2026/)
     expect(porque(venta({ fecha: '2026-12-31' }))).toMatch(/no ha llegado/)
     expect(porque(venta({ moneda: 'USD' }))).toMatch(/moneda/)
+    expect(porque(venta({ queEs: 'presupuesto' }))).toMatch(/No es una factura/)
+    expect(porque(venta({ queEs: 'factura' }))).toBeFalsy()
     expect(porque(venta({ numero: null }))).toMatch(/número/)
     expect(porque(venta({ destinatario: { nif: null, nombre: 'Cliente Inventado' } }))).toMatch(/N.I.F./)
     expect(porque(venta({ cuota: 20, total: 120, tipos: [{ tipo: 21, base: 100, cuota: 20 }] }))).toMatch(/cuota/)
@@ -104,7 +115,7 @@ describe('mandarVenta', () => {
       pdfEmitidaEstimacion: async () => (x.conPdf ? { status: 200, bytes: 10, motivo: null } : { status: 500, bytes: 0, motivo: 'no hay' }),
     } as never }
   }
-  const op = { ...o, pdf: async () => PDF, reintento: false, pausaMs: 0 }
+  const op = { ...o, pdf: async () => PDF, reintento: false, antes: async () => {}, pausaMs: 0 }
   it('escribe con el Numero siguiente de su actividad, relee y sube el PDF', async () => {
     const e = erp([fila(), fila({ Actividad: 2, Numero: 90, CifCliente: 'B00000026', NombreCliente: 'OTRO' })])
     expect(await mandarVenta(e.puerto, venta(), op)).toEqual({ estado: 'entrada', numero: 28, actividad: 1, sinPdf: false })
@@ -145,6 +156,12 @@ describe('mandarVenta', () => {
   })
   it('si otro ha cogido su Numero entre medias, se dice', async () => {
     const e = erp([fila()], { cambia: { Numero: 29 } })
-    expect(await mandarVenta(e.puerto, venta(), op)).toMatchObject({ estado: 'parada', motivo: expect.stringMatching(/Numero/) })
+    expect(await mandarVenta(e.puerto, venta(), op)).toMatchObject({ estado: 'parada', numero: 29, motivo: expect.stringMatching(/Numero/) })
+    expect(e.hecho.pdf).toBe(0)
+  })
+  it('si no se puede apuntar que sale, no se escribe', async () => {
+    const e = erp([fila()])
+    expect((await mandarVenta(e.puerto, venta(), { ...op, antes: async () => { throw new Error('la base no contesta') } })).estado).toBe('fallo')
+    expect(e.hecho.altas).toBe(0)
   })
 })

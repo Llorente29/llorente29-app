@@ -25,6 +25,9 @@ declare v_n int; v_t numeric; v_todas constant uuid[] := array[
 begin
   if not exists (select 1 from public.conta_drive_fichero where id = any (v_todas)) then raise notice 'VEN2: aquí no están esos ficheros: nada que proponer.'; return; end if;
   perform public._conta_venta_papel_pedir(v_todas, 'propuesta');
+  -- Miradas en su papel: mismo cliente y total que otra, pero son otro trabajo. Dos del 01/10 (servicios de días distintos) y una de un precio fijo que se repite.
+  update public.conta_venta_papel set son_dos = true
+   where fichero_id in ('1dc13db9-5fab-49c0-979f-dec3616c2bba', '52ba1366-db79-46db-a169-eb8808fbf3de', 'ec76eead-467b-4e45-93ff-bd91a2f4e828');
   select count(*), sum((venta ->> 'total')::numeric) into v_n, v_t from public.conta_venta_papel where fichero_id = any (v_todas) and estado = 'propuesta';
   if v_n <> 40 or v_t <> 39389.36 then raise exception 'VEN2: tenían que ser 40 por 39.389,36 y salen % por %. No se toca nada.', v_n, v_t; end if;
   if exists (select 1 from public.conta_venta_papel where estado <> 'propuesta') then raise exception 'VEN2: aquí solo se propone, y hay alguna que saldría.'; end if;
