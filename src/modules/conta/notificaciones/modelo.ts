@@ -14,7 +14,9 @@ export interface Notificacion {
   puesta_at: string; abrir_hasta: string; estado: Estado; estado_origen: string | null
   abierta_at: string | null; abierta_por: string | null; plazo_hasta: string | null; contestada_at: string | null
   responsable_id: string | null; responsable: string | null; tarea_id: string | null
-  origen: 'manual' | 'agente' | 'msnotifica'; creado_at: string; documentos: number
+  origen: 'manual' | 'agente' | 'msnotifica' | 'correo'; creado_at: string; documentos: number
+  /** COR1 · Lo leído en el documento, sin comprobar: qué día se notificó, hasta cuándo se contesta y cómo lo dice. */
+  propuesta?: { abierta?: string; hasta?: string; plazo?: string } | null
 }
 export interface Buzon { anteriores: number; filas: Notificacion[] }
 
@@ -27,7 +29,7 @@ export const ESTADO: Record<Estado, { nombre: string; tono: TonoChip }> = {
   archivada: { nombre: 'Archivada', tono: 'neutro' },
 }
 export const VIAS: Record<string, string> = { dehu: 'DEHú', seg_social: 'Seguridad Social', otra: 'Otra sede o por correo postal' }
-export const ORIGEN: Record<Notificacion['origen'], string> = { manual: 'Apuntada a mano', agente: 'Recogida por Sumied', msnotifica: 'Recibida de MsNotifica' }
+export const ORIGEN: Record<Notificacion['origen'], string> = { manual: 'Apuntada a mano', agente: 'Recogida por Sumied', msnotifica: 'Recibida de MsNotifica', correo: 'Recogida del correo de contacto@' }
 export const ORGANISMOS = ['Agencia Tributaria', 'Seguridad Social (TGSS)', 'INSS', 'Inspección de Trabajo', 'SEPE', 'Ayuntamiento', 'Comunidad autónoma', 'Dirección General de Tráfico', 'Registro Mercantil']
 /** Los organismos cuyas notificaciones llegan por la sede de la Seguridad Social. */
 export const viaDe = (organismo: string): string => (/seguridad social|tgss|inss/i.test(organismo) ? 'seg_social' : 'dehu')
@@ -86,6 +88,19 @@ export function salen(filas: readonly Notificacion[], p: Pestana, texto: string,
 /** Lo que se escribe al poner el plazo. */
 export interface Plazo { abierta: string; hasta: string; sin: boolean; origen: 'leido' | 'tabla' | 'persona' }
 export const plazoListo = (p: Plazo): boolean => !!p.abierta && (p.sin || !!p.hasta)
+
+/** «30/12/2026, 21:40», en hora de Madrid. */
+export const diaYHora = (iso: string): string =>
+  new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/** Con qué se abre el formulario del plazo: lo que ya tiene; si no, lo leído en el documento; si no, hoy (o el último de los diez días si se pasó). */
+export function plazoInicial(n: Notificacion, hoy: string): Plazo {
+  const abierta = n.estado === 'abierta', p = n.propuesta
+  return {
+    abierta: n.abierta_at ? diaMadrid(new Date(n.abierta_at)) : p?.abierta ? p.abierta : n.estado === 'caducada' ? diaMadrid(new Date(n.abrir_hasta)) : hoy,
+    hasta: n.plazo_hasta ?? (abierta ? '' : p?.hasta ?? ''), sin: abierta && !n.plazo_hasta, origen: 'leido',
+  }
+}
 
 /** «5, 2, 1» → [5, 2, 1]. Nulo si no se entiende. */
 export function diasDeAviso(texto: string): number[] | null {

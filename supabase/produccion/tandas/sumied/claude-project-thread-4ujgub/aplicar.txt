@@ -1,7 +1,7 @@
-# DEH1 · La recogida de la DEHú, apagada (Julio, 24/12). Rama claude/project-thread-4ujgub.
-# NOT1, MSN1 y NOT2 ya están en producción (tandas anteriores de esta rama, 24/12).
+# COR1 · Las notificaciones que el despacho reenvía desde contacto@, recogidas de ese buzón y calladas (Julio, 30/12). Rama claude/project-thread-4ujgub.
+# NOT1, MSN1, NOT2 y DEH1 ya están en producción (tandas anteriores de esta rama, 24/12).
 #
-#   2350  Una tabla nueva (quién ha firmado), una columna con valor de serie en el ajuste del despacho, sus funciones y un cron que no llama
-#         a nadie mientras esté apagada. Nada en el camino del pedido.
+#   2110  Dos tablas nuevas, una columna nula, lo que usa la función conta-cyn-correo y su cron. Cinco funciones cambian una condición: cuatro del
+#         buzón de notificaciones y la que apunta los avisos del CRM (se calla solo si nace de una de estas). Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
-supabase/migrations/20261224T2350_4ujgub_deh1_dehu.sql
+supabase/migrations/20261230T2110_4ujgub_cor1_correo.sql

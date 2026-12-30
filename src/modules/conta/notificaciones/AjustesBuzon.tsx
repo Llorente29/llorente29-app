@@ -1,13 +1,13 @@
 // src/modules/conta/notificaciones/AjustesBuzon.tsx
 //
-// NOT1 · Cuándo avisa el buzón y a quién, y (MSN1) la entrada provisional de MsNotifica: crear su dirección, ver si llega algo y apagarla.
+// NOT1 · Cuándo avisa el buzón y a quién, y (MSN1) la entrada provisional de MsNotifica: crear su dirección, ver si llega algo y apagarla. COR1 · La recogida del correo de contacto@.
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Boton, Campo, Dialogo, Selector, Texto } from '@/modules/conta/diseno'
 import type { Persona } from '@/modules/conta/crm/canal'
 import { fecha } from '@/modules/conta/certificados/modelo'
-import { apagarMsNotifica, crearDireccion, guardarAjuste, leerAjuste, leerMsNotifica, type AjusteBuzon, type Hacer } from './api'
-import { diasDeAviso, direccionMsNotifica } from './modelo'
+import { apagarMsNotifica, crearDireccion, encenderRecogida, guardarAjuste, leerAjuste, leerMsNotifica, leerRecogida, type AjusteBuzon, type Hacer } from './api'
+import { diasDeAviso, diaYHora, direccionMsNotifica } from './modelo'
 
 export function AjustesBuzon({ cuenta, personas, hacer, ocupado, cerrar }: { cuenta: string; personas: readonly Persona[]; hacer: Hacer; ocupado: boolean; cerrar: () => void }) {
   const q = useQuery({ queryKey: ['cyn-ajuste-buzon', cuenta], queryFn: () => leerAjuste(cuenta) })
@@ -15,6 +15,7 @@ export function AjustesBuzon({ cuenta, personas, hacer, ocupado, cerrar }: { cue
     <Dialogo lateral titulo="Avisos del buzón" alCerrar={cerrar}>
       {q.isError && <p role="alert">{(q.error as Error).message}</p>}
       {q.data && <Avisos cuenta={cuenta} inicial={q.data} personas={personas} hacer={hacer} ocupado={ocupado} />}
+      <Recogida cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
       <Conexion cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
     </Dialogo>
   )
@@ -39,6 +40,32 @@ function Avisos({ cuenta, inicial, personas, hacer, ocupado }: { cuenta: string;
         return `Guardado: avisos ${lista!.join(', ')} ${lista!.length === 1 && lista![0] === 1 ? 'día' : 'días'} antes, el mismo día y al pasarse.`
       })}>Guardar</Boton></div>
     </div>
+  )
+}
+
+function Recogida({ cuenta, hacer, ocupado }: { cuenta: string; hacer: Hacer; ocupado: boolean }) {
+  const qc = useQueryClient(), clave = ['cyn-recogida-correo', cuenta]
+  const q = useQuery({ queryKey: clave, queryFn: () => leerRecogida(cuenta) }), r = q.data
+  if (q.isError) return <p role="alert">{(q.error as Error).message}</p>
+  if (!r || (!r.conectado && !r.activa && !r.traidas)) return null
+  const cambiar = (si: boolean) => void hacer(async () => {
+    await encenderRecogida(cuenta, si)
+    return si ? 'Recogida encendida: en unos minutos hace la primera pasada.' : 'Recogida apagada. Lo que ya está en el buzón se queda.'
+  }).then(() => qc.invalidateQueries({ queryKey: clave }))
+  return (
+    <section className="nbz-bloque" aria-label="Correo de contacto@">
+      <h3>Correo de contacto@</h3>
+      <p>{r.activa ? `Encendida: cada 10 minutos recoge las notificaciones que reenviáis a los clientes. Recogidas ${r.traidas}, de ${r.mirados} correos mirados. ${r.pasada_at ? `Última pasada, ${diaYHora(r.pasada_at)}.` : 'Aún no ha hecho la primera pasada.'}`
+        : `Apagada. Recogidas ${r.traidas} hasta ahora.`}</p>
+      <p>Solo lee el buzón. No avisa ni escribe a nadie, tampoco antes de vencer: mira aquí las que falten por revisar.</p>
+      {r.activa && r.fallo && <p role="alert">{r.fallo}</p>}
+      {r.sin_leer.length > 0 && <>
+        <p>{r.sin_leer.length === 1 ? 'Hay 1 correo que no se ha podido leer:' : `Hay ${r.sin_leer.length} correos que no se han podido leer:`} búscalos en contacto@ y apunta lo que sea una notificación.</p>
+        <ul>{r.sin_leer.map((x, i) => <li key={i}>{x.asunto || 'Correo sin asunto'}{x.enviado_at ? ` · ${fecha(x.enviado_at)}` : ''}</li>)}</ul>
+      </>}
+      {!r.puede ? <p>Lo cambia quien administra los ajustes del despacho.</p>
+        : <div className="nbz-botones"><Boton disabled={ocupado} onClick={() => cambiar(!r.activa)}>{r.activa ? 'Apagar la recogida' : 'Encender la recogida'}</Boton></div>}
+    </section>
   )
 }
 
