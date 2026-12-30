@@ -4,11 +4,11 @@
 -- atrás los deja parados. Todo inventado (menos los identificadores, que son los de la migración), en ROLLBACK. sin usuario: lo aplica la tanda.
 begin;
 \i supabase/migrations/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.sql
+set local session_replication_role = replica;  -- con SET: en staging, set_config no tiene permiso
 do $$
 declare a uuid := gen_random_uuid(); e constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4'; r record; i uuid; j uuid; k int := 0;
 begin
   if exists (select 1 from public.company where id = e) then raise exception 'Ocho · 0: aquí ya está la empresa: esta prueba no vale'; end if;
-  perform set_config('session_replication_role', 'replica', true);  -- solo hacen falta las filas
   insert into public.accounts (id, name, slug) values (a, 'Cuenta inventada', 'ocho-' || left(a::text, 8));
   insert into public.company (id, account_id, legal_name, tax_id) values (e, a, 'Inventada Prueba', 'B00000001');
   for r in select * from (values ('e8c7752b-42b7-4080-943b-8631e711b9c8'::uuid, '2026/1/3150', 242.00, 'no_pudo', 3, 'sola'), ('971f5ada-fbef-46d2-b74b-9a808966957f', '2026/1/3159', 375.10, 'no_pudo', 4, 'sola'),
@@ -24,8 +24,8 @@ begin
     insert into public.conta_erp10_envio (id, account_id, company_id, entry_id, clase, estado, intentos, como, motivo, erp10_documento, cambiado_en)
     values (r.envio, a, e, j, 'emitida', r.estado, r.intentos, r.como, 'Signal timed out.', case when r.estado = 'en_erp10' then 77 end, now() - interval '3 hours');
   end loop;
-  perform set_config('session_replication_role', 'origin', true);
 end $$;
+set local session_replication_role = origin;
 \set ON_ERROR_STOP off
 savepoint cambiada;
 \i supabase/migrations/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.sql
@@ -36,11 +36,11 @@ rollback to savepoint cambiada;
 \else
   do $$ begin raise exception 'Ocho · 1: con una factura cambiada no ha parado'; end $$;
 \endif
+set local session_replication_role = replica;
 do $$ begin
-  perform set_config('session_replication_role', 'replica', true);
   update public.customer_invoice set total = 24.20 where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and number_text = '2026/3/157';
-  perform set_config('session_replication_role', 'origin', true);
 end $$;
+set local session_replication_role = origin;
 create temp table antes on commit drop as select id, to_jsonb(v) f from public.conta_erp10_envio v where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4';
 \i supabase/migrations/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.sql
 do $$ begin
