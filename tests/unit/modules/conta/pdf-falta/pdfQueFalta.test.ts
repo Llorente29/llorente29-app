@@ -46,6 +46,13 @@ describe('el PDF que falta', () => {
   it('las cifras que llegan como texto (numeric de la base) valen igual', () => {
     expect(datosDeSinPdf(factura({ base: '444.30', iva: '93.30', total: '537.60' }), emisor).totalCent).toBe(53760)
   })
+  it('la traída cuyo PDF de Cegid está a nombre de otro: con la línea que se dejó dicha, sin cobros ni forma de pago', () => {
+    const d = datosDeSinPdf(factura({ numero: '2026/1/9400', vence: null, codigo: null, base: 50, iva: 10.5, retencionPct: null, total: 60.5, tipos: [{ pct: 21, base: 50, iva: 10.5, rec: 0 }], cobros: [],
+      lineas: [{ concepto: 'Certificado inventado', cantidad: 1, precio: 50, descuento: 0, tipo: 21, importe: 50 }] }), emisor)
+    expect([d.baseCent, d.ivaCent, d.totalCent]).toEqual([5000, 1050, 6050])
+    expect(comprobarFacturaQbo(d)).toEqual([])
+    expect(facturaQboPdf(jsPDF, d).length).toBeGreaterThan(1000)
+  })
   it('lo que el modelo no pinta no se calla: QR de VERI*FACTU y suplidos', () => {
     expect(() => datosDeSinPdf(factura({ verifactu: true }), emisor)).toThrow(/VERI\*FACTU/)
     expect(() => datosDeSinPdf(factura({ suplidos: 1 }), emisor)).toThrow(/suplidos/)
