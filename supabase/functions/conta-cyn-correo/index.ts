@@ -15,7 +15,7 @@ import { Buffer } from 'node:buffer'
 import { cuentaPuedeSalir } from '../_shared/puerta.ts'
 import { fetchDeAdjunto } from '../_shared/drive/adjunto.ts'
 import { abrirMensaje, acceso, FalloCorreo, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
-import { aceptar, CONSULTA, esCandidato, ESQUEMA, INSTRUCCIONES, ruta, soloDelTitulo, type Leido } from './lectura.ts'
+import { aceptar, conCalma, CONSULTA, esCandidato, ESQUEMA, INSTRUCCIONES, ruta, soloDelTitulo, type Leido } from './lectura.ts'
 
 const env = (k: string) => (Deno.env.get(k) ?? '').trim()
 const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } })
@@ -33,6 +33,10 @@ const sha256 = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.d
 
 /** Lo que no es culpa de este correo (la clave, el saldo, el servicio caído): se para la pasada y no se le gasta un intento. */
 class Parada extends Error {}
+
+const esLimite = (e: unknown) => e instanceof FalloCorreo && e.tipo === 'limite'
+const google = <T>(f: Parameters<typeof gmail>[0], token: string, que: string, hasta: number): Promise<T> =>
+  conCalma(() => gmail<T>(f, token, que), esLimite, () => hasta - MARGEN_MS - Date.now(), (ms) => new Promise((r) => setTimeout(r, ms)))
 
 async function llamar<T>(fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await db.rpc(fn, args)
@@ -65,8 +69,8 @@ async function leerPdf(ia: Anthropic, bytes: Uint8Array, correo: { asunto: strin
 
 interface Cuenta { mirados: number; no_son: number; traidas: number; sin_cliente: number; repetidas: number; sin_leer: number; quedan: number }
 
-async function unCorreo(ia: Anthropic, token: string, cuenta: string, buzon: string, id: string, n: Cuenta): Promise<void> {
-  const m = await gmail<MensajeGmail>(fetch, token, `/messages/${id}?format=full`)
+async function unCorreo(ia: Anthropic, token: string, cuenta: string, buzon: string, id: string, hasta: number, n: Cuenta): Promise<void> {
+  const m = await google<MensajeGmail>(fetch, token, `/messages/${id}?format=full`, hasta)
   const abierto = abrirMensaje(m), asunto = abierto.asunto ?? '', ms = Number(m.internalDate)
   const correo = { asunto, at: new Date(Number.isFinite(ms) && ms > 0 ? ms : Date.now()).toISOString() }
   const pdfs = abierto.adjuntos.filter((a) => /pdf/i.test(a.tipo) || /\.pdf$/i.test(a.nombre)).slice(0, PDF_POR_CORREO)
@@ -77,7 +81,7 @@ async function unCorreo(ia: Anthropic, token: string, cuenta: string, buzon: str
   const intento = await hecho('error')
   const docs: { nombre: string; bytes: Uint8Array; huella: string; leido: Leido | null; mal: boolean }[] = []
   for (const a of pdfs) {
-    const { bytes } = await gmail<{ bytes: Uint8Array | null }>(fetchDeAdjunto(fetch), token, `/messages/${id}/attachments/${encodeURIComponent(a.id)}`)
+    const { bytes } = await google<{ bytes: Uint8Array | null }>(fetchDeAdjunto(fetch), token, `/messages/${id}/attachments/${encodeURIComponent(a.id)}`, hasta)
     if (!bytes) throw new Error('un adjunto ha llegado vacío')
     const huella = await sha256(bytes)
     const { data: ya, error } = await db.from('conta_cyn_notificacion').select('id').eq('account_id', cuenta).eq('origen', 'correo').eq('origen_ref', `correo:${huella}`).limit(1)
@@ -133,7 +137,7 @@ async function pasada(cuenta: string, buzon: string, hasta: number, n: Cuenta): 
   const uno = async () => {
     while (cola.length && !parada && Date.now() < hasta - MARGEN_MS) {
       const id = cola.shift()!
-      try { await unCorreo(ia, token, cuenta, buzon, id, n); n.mirados++ } catch (e) {
+      try { await unCorreo(ia, token, cuenta, buzon, id, hasta, n); n.mirados++ } catch (e) {
         if (e instanceof Parada || (e instanceof FalloCorreo && e.tipo !== 'otro')) {
           parada = e as Error
           await db.from('conta_cyn_correo_mirado').delete().eq('buzon_id', buzon).eq('gmail_id', id).eq('resultado', 'error')
@@ -161,9 +165,9 @@ Deno.serve(async (req) => {
       if (!(await cuentaPuedeSalir(db, b.account_id))) continue
       let fallo: string | null = null
       try { await pasada(b.account_id, b.buzon_id, hasta, n) } catch (e) {
-        mal = true
-        fallo = e instanceof Parada ? e.message : e instanceof FalloCorreo ? 'Google no ha dejado leer contacto@.' : 'La última pasada no ha terminado bien.'
-        console.error(`[conta-cyn-correo] ${fallo}`)
+        mal = !esLimite(e)
+        fallo = esLimite(e) ? 'Google pide ir más despacio: sigue en la próxima pasada.' : e instanceof Parada ? e.message : e instanceof FalloCorreo ? 'Google no ha dejado leer contacto@.' : 'La última pasada no ha terminado bien.'
+        console.error(`[conta-cyn-correo] ${fallo}${e instanceof FalloCorreo ? ` (${e.tipo})` : ''}`)
       }
       await llamar('conta_cyn_correo_pasada', { p_buzon: b.buzon_id, p_fallo: fallo })
     }
