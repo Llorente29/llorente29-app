@@ -1,5 +1,9 @@
 -- supabase/migrations/20261230T1930_hiqnkj_var1_reparto_de_pdf.sql
--- cambia: public.conta_drive_fichero, public._conta_drive_gasto(uuid), public.conta_drive_carpetas(uuid), public._conta_drive_tomar(uuid,text), public._conta_drive_avisar() · prueba: supabase/staging/sql/20261230_hiqnkj_var1_reparto_de_pdf_prueba.sql
+-- cambia: public.conta_drive_fichero · prueba: supabase/staging/sql/20261230_hiqnkj_var1_reparto_de_pdf_prueba.sql
+-- cambia: public._conta_drive_gasto(uuid) · prueba: supabase/staging/sql/20261230_hiqnkj_var1_reparto_de_pdf_prueba.sql
+-- cambia: public.conta_drive_carpetas(uuid) · prueba: supabase/staging/sql/20261230_hiqnkj_var1_reparto_de_pdf_prueba.sql
+-- cambia: public._conta_drive_tomar(uuid,text) · prueba: supabase/staging/sql/20261230_hiqnkj_var1_reparto_de_pdf_prueba.sql
+-- cambia: public._conta_drive_avisar() · prueba: supabase/staging/sql/20261230_hiqnkj_var1_reparto_de_pdf_prueba.sql
 --
 -- VAR1 (Julio, 30/12: «en el resto de clientes veo facturas sin procesar, y eso me preocupa») · LOS PDF DE DRIVE QUE TRAEN VARIAS FACTURAS.
 -- Sumied leía una y perdía las demás sin decirlo. Ahora, cuántas trae cada PDF y en qué páginas está cada una se pregunta una vez y se guarda aquí:

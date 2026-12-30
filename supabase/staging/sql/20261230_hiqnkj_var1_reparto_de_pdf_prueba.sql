@@ -1,4 +1,15 @@
--- VAR1 · Los PDF de Drive con varias facturas: lo que se guarda, cuál es la ya leída, separar, el gasto y las cuentas. Todo inventado, en ROLLBACK.
+-- supabase/staging/sql/20261230_hiqnkj_var1_reparto_de_pdf_prueba.sql
+--
+-- SOLO STAGING. Prueba de la 20261230T1930 (VAR1 · los PDF de Drive con varias facturas) y de su vuelta atrás: lo que se guarda, cuál es la ya leída, separar, el gasto,
+-- las cuentas y el aviso. Todo en una transacción con ROLLBACK. Todo inventado.
+-- sin usuario: son funciones internas, solo del servicio.
+\set ON_ERROR_STOP 1
+begin;
+do $$ begin
+  if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001', 'f4e8032d-510a-4e57-914c-4b67732d8655')) then
+    raise exception 'PRUEBA VAR1: esta base tiene cuentas de producción. No se toca nada.';
+  end if;
+end $$;
 do $$
 declare a uuid := gen_random_uuid(); e uuid := gen_random_uuid(); k uuid; i uuid; s uuid; fi uuid; r jsonb; r2 jsonb; x jsonb; n integer; v record; p jsonb := jsonb_build_array(
     jsonb_build_object('numero', 'F-1', 'fecha', '2026-11-02', 'total', 121, 'paginas', jsonb_build_array(1)),
@@ -124,3 +135,14 @@ begin
      or has_function_privilege('authenticated', 'public._conta_drive_gasto(uuid)', 'execute') or has_function_privilege('anon', 'public.conta_drive_carpetas(uuid)', 'execute') then raise exception 'VAR1: permisos'; end if;
   raise notice 'VAR1: bien.';
 end $$;
+
+-- La vuelta atrás, con PDF ya separados: quedan como «no se lee» y la regla de antes vale otra vez.
+create temp table var1_antes on commit drop as select id, estado from public.conta_drive_fichero;
+\i supabase/vuelta-atras/20261230T1930_hiqnkj_var1_reparto_de_pdf.down.sql
+do $$ begin
+  if to_regclass('public.conta_drive_reparto') is not null or to_regprocedure('public._conta_drive_reparto_activar(uuid,text)') is not null then raise exception 'PRUEBA VAR1 · quedan cosas tras la vuelta atrás.'; end if;
+  if not exists (select 1 from var1_antes where estado = 'varias') or exists (select 1 from public.conta_drive_fichero f join var1_antes a on a.id = f.id where f.estado <> case a.estado when 'varias' then 'no_se_lee' else a.estado end) then
+    raise exception 'PRUEBA VAR1 · la vuelta atrás ha cambiado otra cosa.'; end if;
+  raise notice 'PRUEBA VAR1: la vuelta atrás, limpia.';
+end $$;
+rollback;
