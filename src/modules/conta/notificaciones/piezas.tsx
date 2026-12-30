@@ -7,7 +7,7 @@ import { Campo, Fecha } from '@/modules/conta/diseno'
 import { fecha } from '@/modules/conta/certificados/modelo'
 import type { Cliente } from '@/modules/conta/certificados/api'
 import { plazoDeLaCarta, plazoDesde } from './api'
-import { clienteDe, etiquetaCliente, type Plazo } from './modelo'
+import { clienteDe, desdeQueSeRecibe, etiquetaCliente, type Plazo } from './modelo'
 
 /** Se escribe el nombre o el NIF y se elige de la lista. */
 export function CampoCliente({ clientes, elegido, alElegir }: { clientes: readonly Cliente[]; elegido: string; alElegir: (party: string) => void }) {
@@ -29,7 +29,7 @@ export function CampoCliente({ clientes, elegido, alElegir }: { clientes: readon
 /** Qué día se abrió y hasta cuándo se puede contestar. Propone lo que dice la carta (con sus palabras) o, si no la hay, la tabla del despacho. */
 export function CamposPlazo({ cuenta, tipo, carta, valor, alCambiar }: { cuenta: string; tipo: string; carta?: string; valor: Plazo; alCambiar: (p: Plazo) => void }) {
   const q = useQuery({ queryKey: ['cyn-plazo-desde', cuenta, tipo, valor.abierta], queryFn: () => plazoDesde(cuenta, tipo, valor.abierta), enabled: !!valor.abierta, staleTime: 60_000 })
-  const c = useQuery({ queryKey: ['cyn-plazo-carta', carta, valor.abierta], queryFn: () => plazoDeLaCarta(carta!, valor.abierta), enabled: !!carta && !!valor.abierta, staleTime: 60_000 })
+  const c = useQuery({ queryKey: ['cyn-plazo-carta', carta, valor.abierta], queryFn: () => plazoDeLaCarta(carta!, valor.abierta), enabled: !!carta && !!valor.abierta && desdeQueSeRecibe(carta), staleTime: 60_000 })
   const leido = c.data?.hasta ?? null, propuesto = leido ?? (carta ? null : q.data?.hasta ?? null)
   return (
     <>

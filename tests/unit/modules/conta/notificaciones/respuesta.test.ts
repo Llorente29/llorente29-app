@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { aceptarBorrador, aceptarLectura, ESQUEMA_BORRADOR, ESQUEMA_LECTURA, resumenDelExpediente, type Expediente as ExpedienteIa } from '../../../../../supabase/functions/conta-cyn-respuesta/escribir'
-import { noPideNada, ordenar, plazo, plazoInicial, type Notificacion } from '@/modules/conta/notificaciones/modelo'
+import { desdeQueSeRecibe, noPideNada, ordenar, plazo, plazoInicial, type Notificacion } from '@/modules/conta/notificaciones/modelo'
 import { filasExcel, frasePedidas, frasePeriodo, nombrePedida, paraBajar, trabajando, type Expediente, type FacturaLibro, type Respuesta } from '@/modules/conta/notificaciones/respuesta/modelo'
 
 const HOY = new Date('2026-12-30T12:00:00Z')
@@ -43,6 +43,12 @@ describe('el molde que se manda a la IA', () => {
     expect(l).toMatchObject({ modelo: null, embargo: { deudor: 'Deudor Inventado', deudor_nif: null, que: 'creditos' }, facturas: [{ numero: 'INV-1', sentido: null, nif: null }] })
     expect(aceptarLectura({ embargo: [] }, HOY).embargo).toBeNull()
   })
+})
+
+describe('desde cuándo se cuenta el plazo de la carta', () => {
+  it.each(['15 días hábiles, contados a partir del día siguiente al de la notificación de esta propuesta', 'Un mes desde la recepción', '10 días hábiles', 'Diez días a contar desde el siguiente al de su notificación',
+    'Si se recibe en la primera quincena del mes, hasta el día 20 del mismo mes. Recurso o reclamación: un mes desde el día siguiente a la recepción.'])('desde que se recibe: %s', (t) => { expect(desdeQueSeRecibe(t)).toBe(true) })
+  it.each(['Tres meses desde que terminó la segunda fase', '10 días antes de la fecha de la comparecencia', 'Un mes a partir del pago', 'Dos meses tras la finalización de las obras. Recurso: un mes desde la notificación.'])('desde otra cosa, no se propone: %s', (t) => { expect(desdeQueSeRecibe(t)).toBe(false) })
 })
 
 describe('las que no piden nada', () => {
@@ -107,6 +113,6 @@ describe('no envía nada', () => {
   it('la función solo habla con la base, el almacén y la IA', () => {
     const codigo = readFileSync('supabase/functions/conta-cyn-respuesta/index.ts', 'utf8').replace(/^\s*\/\/.*$/gm, '')
     expect(codigo).not.toMatch(/\bfetch\(|gmail|resend|whatsapp|correo_poner|mandar/i)
-    expect([...codigo.matchAll(/'(conta_[a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual(['conta_cyn_lectura_guardar', 'conta_cyn_lectura_guardar', 'conta_cyn_lectura_repescar', 'conta_cyn_respuesta_guardar', 'conta_cyn_respuesta_guardar', 'conta_cyn_respuesta_toca'])
+    expect([...codigo.matchAll(/'(conta_[a-z_]+)'/g)].map((m) => m[1]).sort()).toEqual(['conta_cyn_lectura_guardar', 'conta_cyn_lectura_guardar', 'conta_cyn_lectura_repescar', 'conta_cyn_respuesta_guardar', 'conta_cyn_respuesta_guardar', 'conta_cyn_respuesta_repasar', 'conta_cyn_respuesta_toca'])
   })
 })

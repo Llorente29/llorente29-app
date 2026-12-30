@@ -109,6 +109,8 @@ Deno.serve(async (req) => {
     console.error(`[conta-cyn-respuesta] ${e instanceof Error ? e.message : 'error'}`)
     return json({ error: 'No se ha podido hacer.' }, 500)
   }
+  // Queda cola y esta pasada ha avanzado: sigue ahora con otra, sin esperar al cron. Si no avanza, no se encadena.
+  if (!n.parada && n.leidas + n.borradores > 0) await llamar('conta_cyn_respuesta_repasar').catch(() => console.error('[conta-cyn-respuesta] no se ha encadenado'))
   console.log(`[conta-cyn-respuesta] ${JSON.stringify(n)}`)
   return json(n, n.parada ? 502 : 200)
 })

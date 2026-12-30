@@ -94,6 +94,14 @@ export function salen(filas: readonly Notificacion[], p: Pestana, texto: string,
 export interface Plazo { abierta: string; hasta: string; sin: boolean; origen: 'leido' | 'tabla' | 'persona' }
 export const plazoListo = (p: Plazo): boolean => !!p.abierta && (p.sin || !!p.hasta)
 
+/** ¿El plazo de la carta se cuenta desde que se recibe? «Tres meses desde que terminó la fase» no: contarlo desde ese día daría una fecha falsa y tardía. */
+export function desdeQueSeRecibe(plazo: string): boolean {
+  const t = plazo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const cuentas = [...t.matchAll(/\b(?:desde|a partir de[l]?|a contar|contad[oa]s?|tras|despues de[l]?)\b([^.;]*)/g)]
+  if (!cuentas.length) return !/\b(antes de|previ[oa]s?|anterior(es)? a)\b/.test(t)
+  return /notific|recep|recib|comunicacion|quincena/.test(cuentas[0][1]) || /quincena/.test(t)
+}
+
 /** «30/12/2026, 21:40», en hora de Madrid. */
 export const diaYHora = (iso: string): string =>
   new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
