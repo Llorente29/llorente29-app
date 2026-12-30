@@ -6,7 +6,7 @@
 // 430 por el total. Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { asientoEnVivo, cifras, conCondiciones, importeLinea, loQueCambia, type Emitida, type Linea } from '@/modules/conta/nucleo/emitida/modificar'
+import { asientoDiferencia, asientoEnVivo, cifras, conCondiciones, importeLinea, loQueCambia, type Emitida, type Linea } from '@/modules/conta/nucleo/emitida/modificar'
 
 const tipos = [{ id: 'iva21', nombre: 'IVA 21 %', pct: 21, exento: false }, { id: 'exento', nombre: 'Exento', pct: 0, exento: true }]
 const l = (concepto: string, precio: number, x: Partial<Linea> = {}): Linea => ({ concepto, cantidad: 1, precio, descuento: 0, tipoId: 'iva21', pct: 21, cuentaId: 'c705', retencionId: null, ...x })
@@ -77,5 +77,21 @@ describe('E8 · la factura nueva trae las condiciones del cliente', () => {
     expect(conCondiciones({ fecha: '2026-12-27', formaCobroId: null, retencionId: null }, suyas)).toEqual({ vence: '2027-01-26', formaCobroId: 'giro', retencionId: 'r15', correo: 'uno@prueba.test', recargo: true })
     expect(conCondiciones({ fecha: '2026-12-27', vence: '2026-12-31', formaCobroId: 'efectivo', retencionId: 'r7', correo: 'otro@prueba.test' }, suyas))
       .toEqual({ vence: '2026-12-31', formaCobroId: 'efectivo', retencionId: 'r7', correo: 'otro@prueba.test', recargo: true })
+  })
+})
+
+describe('Rectificativa · el asiento previo es la diferencia', () => {
+  const o = { numero: 'R1', cuenta430: '43000001', nombreCliente: 'x', cat: { tipos }, recargo: false, codigoDe: () => '70500000', nombreDe: () => '', cuenta477: () => '47700021' }
+  const ant = [l('Cuota', 200)]
+  it('importes a la baja: 430 al haber y 70x/477 al debe, por la diferencia', () => {
+    const a = asientoDiferencia({ ...o, antes: ant, ahora: [l('Cuota', 100)] })
+    expect(a.map((x) => [x.cuenta, x.debe, x.haber])).toEqual([['43000001', 0, 121], ['70500000', 100, 0], ['47700021', 21, 0]])
+  })
+  it('anular: todo en negativo', () => {
+    const a = asientoDiferencia({ ...o, antes: ant, ahora: [] })
+    expect(a.map((x) => [x.cuenta, x.debe, x.haber])).toEqual([['43000001', 0, 242], ['70500000', 200, 0], ['47700021', 42, 0]])
+  })
+  it('datos: sin asiento', () => {
+    expect(asientoDiferencia({ ...o, antes: ant, ahora: ant })).toEqual([])
   })
 })
