@@ -27,4 +27,7 @@
 .nbz-botones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .nbz-archivo { font-size: var(--s-t-s); max-width: 100%; }
 .nbz-direccion { width: 100%; min-height: 84px; resize: none; font-size: var(--s-t-xs); overflow-wrap: anywhere; }
+.nbz-bloque h4 { margin: 0; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.nbz-bloque ul:not(.nbz-documentos) { display: grid; gap: var(--s-1); margin: 0; padding-left: var(--s-4); font-size: var(--s-t-s); overflow-wrap: anywhere; }
+.nbz-borrador { width: 100%; min-height: 320px; resize: vertical; font-size: var(--s-t-s); line-height: 1.5; }
 @media (max-width: 480px) { .nbz-fila { grid-template-columns: minmax(0, 1fr); } }
