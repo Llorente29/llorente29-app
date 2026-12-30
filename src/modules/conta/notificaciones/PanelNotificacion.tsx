@@ -12,7 +12,7 @@ import type { Persona } from '@/modules/conta/crm/canal'
 import type { Cliente } from '@/modules/conta/certificados/api'
 import { diaMadrid, fecha, TIPOS_NOTIFICACION } from '@/modules/conta/certificados/modelo'
 import { archivar, asignar, colgar, contestar, leerDocumentos, ponerPlazo, type Hacer } from './api'
-import { ESTADO, ORIGEN, pendiente, plazo, plazoListo, VIAS, type Notificacion, type Plazo } from './modelo'
+import { ESTADO, ORIGEN, pendiente, plazo, plazoInicial, plazoListo, VIAS, type Notificacion, type Plazo } from './modelo'
 import { CampoCliente, CamposPlazo } from './piezas'
 import { Comprobar } from './comprobar/Comprobar'
 
@@ -21,7 +21,7 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
 }) {
   const hoy = diaMadrid(new Date()), q = plazo(n, new Date()), abierta = n.estado === 'abierta', viva = pendiente(n.estado)
   const [cambiando, setCambiando] = useState(false)
-  const [p, setP] = useState<Plazo>({ abierta: n.abierta_at ? diaMadrid(new Date(n.abierta_at)) : n.estado === 'caducada' ? diaMadrid(new Date(n.abrir_hasta)) : hoy, hasta: n.plazo_hasta ?? '', sin: abierta && !n.plazo_hasta, origen: 'leido' })
+  const [p, setP] = useState<Plazo>(() => plazoInicial(n, hoy))
   const [moviendo, setMoviendo] = useState(!n.party_id)
   const [cliente, setCliente] = useState(n.party_id ?? '')
   const poner = viva && (!abierta || cambiando)
@@ -64,13 +64,14 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
           {!abierta && <p>{!n.party_id ? 'Di primero de qué cliente es.' : n.estado === 'por_revisar' ? 'Ya está recogida. Mira en el documento qué día se notificó y hasta cuándo se puede contestar.'
             : n.estado === 'caducada' ? 'Pasaron los diez días y se da por notificada: el plazo para contestar ya corre desde el último de esos diez.'
               : 'Sumied no la abre: ábrela tú en la sede del organismo. Desde ese día corre el plazo para contestar.'}</p>}
+          {!abierta && n.propuesta && <p>Leído por Sumied, compruébalo{n.propuesta.abierta ? `: notificada el ${fecha(n.propuesta.abierta)}` : ''}{n.propuesta.plazo ? `${n.propuesta.abierta ? ', con plazo' : ': plazo'} «${n.propuesta.plazo}»` : ''}.</p>}
           <CamposPlazo cuenta={cuenta} tipo={n.tipo} valor={p} alCambiar={setP} />
           {abierta && <div className="nbz-botones"><Boton variante="fantasma" onClick={() => setCambiando(false)}>Dejarlo como está</Boton></div>}
         </div>
       )}
       {abierta && !cambiando && <div className="nbz-botones"><Boton onClick={() => setCambiando(true)}>Cambiar el plazo</Boton></div>}
 
-      <Campo etiqueta="Quién la lleva" ayuda="Recibe los avisos antes de que venza.">
+      <Campo etiqueta="Quién la lleva" ayuda={n.origen === 'correo' ? 'Las recogidas del correo no avisan a nadie por ahora.' : 'Recibe los avisos antes de que venza.'}>
         {(c) => <Selector {...c} valor={n.responsable_id ?? ''} textoGuardado={n.responsable ?? undefined} disabled={ocupado}
           opciones={[...(n.responsable_id ? [] : [{ valor: '', texto: 'Nadie todavía' }]), ...personas.map((x) => ({ valor: x.user_id, texto: x.nombre }))]}
           alCambiar={(v) => { if (v) void hacer(() => asignar(n.id, { responsable: v })) }} />}
