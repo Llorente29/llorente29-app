@@ -3,7 +3,9 @@
 #         (_conta_del_despacho_segura, _conta_del_despacho_apuntar, conta_recibida_motivos, _conta_estimacion_recibida_segura y conta_facturas_sin_pdf; las llaman crons: AUTORIZO), una columna
 #         nueva en conta_emitida_erp10_pdf, una fila suya y la cuenta de gasto del despacho en la ficha de proveedor de una empresa.
 #   1840  El gasto del despacho es común a todos los locales de la empresa del código 1044: una fila de supplier (AUTORIZO).
+#   1920  La pasada de las compras seguras de las sociedades se dice del servicio mientras apunta, como la de EMC10: el cron entra sin sesión y no podía validar ninguna (AUTORIZO).
 # La 2519 no sube a Cegid por la conexión: una compra con suplidos aún no está medida allí. Al aplicarse no apunta nada: lo hacen los procesos de siempre. Nada se envía a clientes. Nada en el camino del pedido. Nada anterior al 01/10/2026.
 cuenta: scripts/conta/produccion/cuentas/cuatro-del-despacho-nqf35m.sql
 supabase/migrations/20261230T1820_nqf35m_cuatro_del_despacho.sql
 supabase/migrations/20261230T1840_nqf35m_gasto_comun_del_despacho.sql
+supabase/migrations/20261230T1920_nqf35m_apuntar_sin_sesion.sql
