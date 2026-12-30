@@ -11,6 +11,7 @@
 --   · 246,50 a cuenta de la gestoría de junio a agosto: 203,72 + 42,78.
 --
 --   1 · Emite esa factura con la fecha de hoy, SIN enviarla.
+--       Los suplidos van a la 555 de ese cliente, que se abre nueva. Queda en −121,53 hasta que se lleve a ella el pago al Registro (aparte: no se ha localizado su apunte).
 --   2 · Pasa el cobro de la 430 del otro cliente a la suya (un traspaso: el banco no se toca) y deja saldada la rectificativa.
 --
 -- NO devuelve dinero a nadie, no envía nada a clientes ni a Hacienda, y no toca una factura ya emitida ni un asiento que ya esté.
@@ -74,7 +75,8 @@ begin
     raise exception '%: los clientes no tienen los códigos 406 y 400.', v_que using errcode = 'DC303'; end if;
   -- La rectificativa, emitida por una persona, por −667,00, de la 3130, y sin ningún cobro.
   select i.number_text into v_rnum from public.customer_invoice i where i.id = v_recti and i.company_id = v_q and i.status = 'emitida' and i.doc_type = 'rectificativa' and i.corrects_id = v_mala
-     and i.party_id = v_otro and i.total = -667.00 and not exists (select 1 from public.customer_invoice_payment p where p.invoice_id = i.id);
+     and i.party_id = v_otro and i.total = -667.00 and i.correction_kind = 'anular' and not exists (select 1 from public.customer_invoice_payment p where p.invoice_id = i.id)
+     and exists (select 1 from public.customer_invoice m where m.id = v_mala and m.status = 'anulada');
   if v_rnum is null then raise exception '%: la rectificativa de la 2026/1/3130 no está emitida, o ya está saldada.', v_que using errcode = 'DC304'; end if;
   -- El ingreso, conciliado, y su asiento, en la 430 del otro cliente, pagando solo la 3130.
   perform 1 from public.bank_movement b where b.id = v_mov for update;
@@ -153,6 +155,8 @@ begin
     (v_cuenta, v_q, v_recti, v_hoy, -667.00, 'Banco', 'El cobro no era de este cliente: pasa a su cuenta', v_julio, v_quien, v_entry);
   insert into public.conta_banco_decision (company_id, account_id, clave, decision, cliente, factura, quien, antes)
   values (v_q, v_cuenta, v_clave, 'paga_factura', 406, '1/' || split_part(v_num, '/', 3), v_quien, jsonb_build_object('tanda', '20261230T1500_lfbg0u'));
+  -- Al deshacer la decisión, su línea preparada quedó en «Falta decidir qué es»: ya está decidido.
+  update public.conta_cobro_emision set cliente = 406, motivo = 'Paga la factura ' || v_num || '.' where company_id = v_q and clave = v_clave;
   insert into public.conta_respaldo_lfbg0u_sociedades (n, que, invoice_id, numero, entry_id, cent, clave, antes) values (1, 'La que sustituye a la 2026/1/3130', v_id, v_num, v_entry, 66700, v_clave, v_era);
 
   -- LO QUE HA SALIDO -------------------------------------------------------------------------------------------------------

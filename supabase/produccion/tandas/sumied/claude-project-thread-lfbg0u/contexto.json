@@ -1,8 +1,8 @@
 {
- "_que": "QBO: la factura que sustituye a la 2026/1/3130 (667,00) y su cobro · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "_que": "QBO: la factura que sustituye a la 2026/1/3130 (667,00) y su cobro · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; no se envía nada a clientes.",
  "medido": "2026-12-30T12:15Z",
  "tanda": {
-  "supabase/migrations/20261230T1500_lfbg0u_qbo_sociedades_y_suplidos.sql": "86f345e75e24a796d0c0bcec9604ad62"
+  "supabase/migrations/20261230T1500_lfbg0u_qbo_sociedades_y_suplidos.sql": "0005b8cf9f0c9d114e8dce2a4cb7c54a"
  },
  "contexto": {
   "tablas": [
