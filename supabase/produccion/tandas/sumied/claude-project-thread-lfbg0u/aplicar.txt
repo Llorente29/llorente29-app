@@ -1,5 +1,14 @@
-# QBO y Anny · que cada factura llegue a su cliente. Rama claude-project-thread-lfbg0u (sus tandas anteriores están aplicadas y fusionadas; la última, #1962).
-#   0045  Suelta los ocho envíos a ERP10 de las facturas del 29/12 que se cortaron: DATOS, el estado de ocho filas de la cola. AUTORIZO con su nombre.
-# Nada se envía a clientes. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/facturas-del-despacho-que-faltan.sql
-supabase/migrations/20261230T0045_lfbg0u_qbo_soltar_ocho_emitidas.sql
+# QBO · las 10 facturas perfectamente claras de diciembre, sin enviarlas, y cuatro rectificativas en borrador (Julio, 30/12, 9:50 y 9:51). Rama claude-project-thread-lfbg0u. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1030  DATOS de QBO: emite 10 facturas (1.360,90), aplica el cobro que ya está apuntado y deja en borrador las rectificativas de cuatro facturas mal hechas. AUTORIZO con su nombre.
+#         Para si algo no está como se midió el 30/12, si uno de esos clientes tiene una factura nueva en Sumied o en Cegid, o si no suma al céntimo.
+# No envía correos ni devuelve dinero. Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-diciembre-claras-lfbg0u.sql
+supabase/migrations/20261230T1030_lfbg0u_qbo_diciembre_claras.sql
+sin-vuelta-atras: supabase/migrations/20261230T1030_lfbg0u_qbo_diciembre_claras.sql · motivo: una factura emitida no se borra; se corrige con su rectificativa. La lista queda en conta_respaldo_lfbg0u_diciembre.
+esperado: qbo-diciembre-claras-lfbg0u · cobros con su factura, de 11 = 11
+esperado: qbo-diciembre-claras-lfbg0u · facturas de esta tanda · cuántas · céntimos = 10 · 136090
+esperado: qbo-diciembre-claras-lfbg0u · rectificativas de esas cuatro · cuántas · céntimos = 4 · -38134
+esperado: qbo-diciembre-claras-lfbg0u · facturas de esta tanda enviadas = 0
+esperado: qbo-diciembre-claras-lfbg0u · banco de QBO del 01/12 al 24/12, en céntimos = como antes
+esperado: qbo-diciembre-claras-lfbg0u · facturas de QBO emitidas hasta el 28/12/2026 · cuántas · total = como antes
