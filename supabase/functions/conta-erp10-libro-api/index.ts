@@ -305,17 +305,23 @@ Deno.serve(async (req) => {
     const apuntar: { invoice_id: string; huella: string }[] = [];
     let vistas = 0;
     const hechas: LeidaLibro[] = [];
-    for (const x of libro.leidas.slice(0, salen)) {
-      if (vistas++ >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
-      const { r, entro, vinculo } = await mandarUna(erp10, x, {
-        actividad, empresa,
-        pdf: async () => { if (!x.pdf) return null; const { data: f, error: ep } = await srv.storage.from("conta-documentos").download(x.pdf); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
-      });
-      resultados.push(r);
-      await apuntarVinculo(srv, companyId, vinculo);
-      if (entro) { apuntar.push({ invoice_id: x.id, huella: await huellaLibro(x, modo) }); hechas.push(x); }
-      if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
-    }
+    // VEN2 · El turno de la empresa: el botón, la salida sola y las ventas en papel piden número en el mismo libro.
+    let turno: string | null = null;
+    while (!(turno = await tomarTurno(srv, companyId, "boton")) && Date.now() - t0 < ESPERA_TURNO_MS) await new Promise((k) => setTimeout(k, 2000));
+    if (!turno) return json({ error: "La salida sola está escribiendo en ERP10 ahora mismo: vuelve a pulsar en un par de minutos." }, 409);
+    try {
+      for (const x of libro.leidas.slice(0, salen)) {
+        if (vistas++ >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
+        const { r, entro, vinculo } = await mandarUna(erp10, x, {
+          actividad, empresa,
+          pdf: async () => { if (!x.pdf) return null; const { data: f, error: ep } = await srv.storage.from("conta-documentos").download(x.pdf); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
+        });
+        resultados.push(r);
+        await apuntarVinculo(srv, companyId, vinculo);
+        if (entro) { apuntar.push({ invoice_id: x.id, huella: await huellaLibro(x, modo) }); hechas.push(x); }
+        if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
+      }
+    } finally { await soltarTurno(srv, companyId, turno); }
 
     // Lo que ha entrado queda apuntado como las del Excel (con la sesión de quien pulsa). Si esto falla, lo escrito sigue en ERP10
     // y la siguiente llamada lo encuentra por su número de factura: no se escribe otra vez.

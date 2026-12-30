@@ -1,0 +1,4 @@
+# VEN2 · la vuelta atrás: fuera lo propuesto y la cola. Lo que ya esté en ERP10 se queda.
+cuenta: scripts/conta/produccion/cuentas/ven2-ventas-en-papel.sql
+supabase/vuelta-atras/20261230T1810_vvtwk1_ven2_las_cuarenta.down.sql
+supabase/vuelta-atras/20261230T1800_vvtwk1_ven2_ventas_en_papel.down.sql

@@ -1,0 +1,10 @@
+# VEN2 · Las ventas de los clientes que llegan en papel (Drive), a sus libros (Julio, 30/12: «en el resto de clientes veo facturas sin procesar»).
+# Rama claude/project-thread-vvtwk1. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1800  Solo añade: la cola (una tabla), ocho funciones del servicio y dos crones, que no llaman ni avisan a nadie si no hay nada.
+#   1810  Propone las 40 ventas miradas una a una el 30/12 y no da por buena ninguna. Para sin tocar nada si no son 40 o no suman lo mirado.
+#
+# No sale nada con esta tanda: las ventas se dan por buenas en la siguiente, con la función ya desplegada. No envía nada a ningún cliente. Nada en el camino del pedido. Con vuelta atrás.
+cuenta: scripts/conta/produccion/cuentas/ven2-ventas-en-papel.sql
+supabase/migrations/20261230T1800_vvtwk1_ven2_ventas_en_papel.sql
+supabase/migrations/20261230T1810_vvtwk1_ven2_las_cuarenta.sql

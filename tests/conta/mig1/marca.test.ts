@@ -118,6 +118,10 @@ describe('MIG1b · la marca dice cómo está en la contabilidad', () => {
       expect(marcas([V('a', { ...sin, estado: 'fuera' }), V('b', { ...sin, estado: 'no_se_lee' }), V('c', { ...sin, texto: null, md5: 'md5-a', estado: 'repetido' })]))
         .toEqual({ a: '[CONTABILIZADA]', b: '[CONTABILIZADA]', c: '[REPETIDA]' })
     })
+    it('VEN2 · la venta del cliente que ya está en sus libros, contabilizada aunque se leyera como «no es factura»', () => {
+      const f = V('a', { facturaId: null, factura: null, estado: 'no_es_factura', texto: 'Su venta ya está en los libros: la n.º 28 de ERP10.' })
+      expect(Object.fromEntries(marcasDeLaCarpeta([f], new Set([f.clave]), false))).toEqual({ a: '[CONTABILIZADA]' })
+    })
     it('lo que no es factura no lo es en ninguna de sus copias', () => {
       const factura = { estado: 'descartada', motivo: 'Es un recibo o un justificante, no una factura de compra', enLibros: false }
       expect(marcas([V('a', { factura }), V('b', { factura, estado: 'repetida' })])).toEqual({ a: '[NO ES FACTURA]', b: '[NO ES FACTURA]' })
