@@ -35,7 +35,7 @@ test('Las notificaciones recogidas de contacto@', async ({ page }, info) => {
   await foto('propuesta')
 
   await page.goto('/conta/despacho/notificaciones')
-  await page.getByRole('button', { name: 'Avisos', exact: true }).click({ timeout: 45_000 })
+  await page.getByRole('main').getByRole('button', { name: 'Avisos', exact: true }).click({ timeout: 45_000 })
   const recogida = page.getByRole('region', { name: 'Correo de contacto@' })
   await expect(recogida.getByText('Recogidas 7, de 120 correos mirados', { exact: false })).toBeVisible({ timeout: 30_000 })
   await expect(recogida.getByText('Documento inventado', { exact: false })).toBeVisible()
