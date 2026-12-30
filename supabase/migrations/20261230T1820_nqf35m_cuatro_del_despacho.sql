@@ -21,7 +21,8 @@ select public._respaldar_funcion('public._conta_del_despacho_segura(uuid)', '202
 select public._respaldar_funcion('public._conta_del_despacho_apuntar(uuid)', '20261230T1820_nqf35m_cuatro_del_despacho');
 select public._respaldar_funcion('public.conta_recibida_motivos(uuid, uuid)', '20261230T1820_nqf35m_cuatro_del_despacho');
 select public._respaldar_funcion('public._conta_estimacion_recibida_segura(uuid)', '20261230T1820_nqf35m_cuatro_del_despacho');
-select public._respaldar_funcion('public.conta_facturas_sin_pdf(integer)', '20261230T1820_nqf35m_cuatro_del_despacho');
+-- En staging puede no estar la del PDF (su tanda no llegó allí): entonces no se cambia.
+select public._respaldar_funcion('public.conta_facturas_sin_pdf(integer)', '20261230T1820_nqf35m_cuatro_del_despacho') where to_regprocedure('public.conta_facturas_sin_pdf(integer)') is not null;
 
 do $$
 declare
@@ -106,6 +107,7 @@ $t$'corregida', 'pdf_por_rehacer'))
   ) x$t$)
   ) t(o, fn, antes, ahora) order by o
   loop
+    if f.fn = 'public.conta_facturas_sin_pdf(integer)' and to_regprocedure(f.fn) is null then continue; end if;
     d := pg_get_functiondef(f.fn::regprocedure);
     if (length(d) - length(replace(d, f.antes, ''))) <> length(f.antes) then raise exception '% no es la que se midió (%).', f.fn, f.o using errcode = 'P0001'; end if;
     n := replace(d, f.antes, f.ahora);
