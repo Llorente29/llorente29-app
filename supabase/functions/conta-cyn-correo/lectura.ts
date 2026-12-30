@@ -113,3 +113,14 @@ export function ruta(cuenta: string, huella: string, orden: number, nombre: stri
   const seguro = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').slice(-100) || 'documento.pdf'
   return `${cuenta}/correo/${huella}/${orden}-${seguro}`
 }
+
+/** Google limita cuántos correos se leen por minuto: se espera y se repite, hasta tres veces y solo si da tiempo. Cualquier otro fallo sale tal cual. */
+export async function conCalma<T>(pedir: () => Promise<T>, esLimite: (e: unknown) => boolean, queda: () => number, esperar: (ms: number) => Promise<void>): Promise<T> {
+  for (const pausa of [5_000, 12_000, 25_000]) {
+    try { return await pedir() } catch (e) {
+      if (!esLimite(e) || queda() <= pausa) throw e
+      await esperar(pausa)
+    }
+  }
+  return await pedir()
+}
