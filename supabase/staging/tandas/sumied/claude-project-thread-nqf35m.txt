@@ -1,0 +1,2 @@
+# Cuatro facturas del despacho que no entraban solas (1820), con su prueba, en ROLLBACK. En staging no están esas facturas.
+supabase/staging/sql/20261230_nqf35m_cuatro_del_despacho_prueba.sql
