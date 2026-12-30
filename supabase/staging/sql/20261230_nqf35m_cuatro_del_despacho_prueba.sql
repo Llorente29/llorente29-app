@@ -78,6 +78,12 @@ begin
   r := public.conta_del_despacho_apuntar_todas(200);
   if (select count(*) from public.journal_entry g1 where g1.company_id = any (c) and g1.source_type = 'supplier_invoice') <> 3 then raise exception 'CUATRO · a: la segunda pasada repite: %', r; end if;
 
+  -- a1 · Con el suplido llevado al gasto, su asiento sigue descuadrado: no se valida a mano.
+  r := public._journal_entry_proponer(c[2], jsonb_build_object('series', 2, 'fecha', '2026-12-04', 'concepto', 'Suplido al gasto', 'source_type', 'supplier_invoice', 'source_id', (select s1.id from public.supplier_invoice s1 where s1.company_id = c[2]), 'confianza', 'seguro', 'porque', 'inventado'),
+    jsonb_build_array(jsonb_build_object('cuenta', '62300000', 'debe', 110, 'haber', 0, 'comun', true), jsonb_build_object('cuenta', '47200021', 'debe', 21, 'haber', 0, 'comun', true, 'iva', jsonb_build_object('tipo_id', v_iva, 'base', 100, 'libro', 'received', 'deducible', 'yes')),
+      jsonb_build_object('cuenta', '41000002', 'debe', 0, 'haber', 131, 'comun', true, 'tercero_id', em_party)), null, 'Prueba', null);
+  if not exists (select 1 from public.conta_recibida_motivos((select s1.id from public.supplier_invoice s1 where s1.company_id = c[2]), (r->>'id')::uuid) m where m.codigo = 'no_suma') then raise exception 'CUATRO · a1: con el suplido al gasto no dice que no suma'; end if;
+
   -- a2 · La traída de Cegid no trae sus suplidos aparte: salen de su asiento en el despacho.
   if public._conta_del_despacho_segura((select s1.id from public.supplier_invoice s1 where s1.company_id = c[4]))->>'motivo' !~ '^Va sin IVA' then raise exception 'CUATRO · a2: no suma y pasa'; end if;
   insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on) select a, em, '2026', '2026-01-01', '2026-12-31' where not exists (select 1 from public.fiscal_year y where y.company_id = em and '2026-12-01' between y.starts_on and y.ends_on);
@@ -111,6 +117,17 @@ begin
   insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo, numero) values (a, au, 'recibida', r_f, '18', 1);
   r := public._conta_estimacion_recibida_segura(r_ab);
   if not (r->>'segura')::boolean or r->>'grupo' <> '18' then raise exception 'CUATRO · b: el abono da %', r; end if;
+  -- … el IVA de la original, sin deducir; repartida en dos grupos; u otro abono suyo que ya la cubre: una persona.
+  update public.supplier_invoice set vat_non_deductible = true where id = r_f;
+  if (public._conta_estimacion_recibida_segura(r_ab)->>'segura')::boolean then raise exception 'CUATRO · b: la original no se deducía el IVA y pasa'; end if;
+  update public.supplier_invoice set vat_non_deductible = false where id = r_f;
+  insert into public.conta_estimacion_linea (account_id, company_id, grupo_id, posicion, grupo, base) select a, au, g1.id, 99, '01', 20 from public.conta_estimacion_grupo g1 where g1.documento_id = r_f;
+  if (public._conta_estimacion_recibida_segura(r_ab)->>'segura')::boolean then raise exception 'CUATRO · b: la original va en dos grupos y pasa'; end if;
+  delete from public.conta_estimacion_linea where company_id = au and posicion = 99;
+  insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total, reading_confidence, corrects_invoice_id)
+  values (gen_random_uuid(), a, au, s, 'credit_note', '2026/2/9290', '2026-09-10', 'aprobada', 'ocr', -10, -2.1, -12.1, 'seguro', r_f);
+  if (public._conta_estimacion_recibida_segura(r_ab)->>'segura')::boolean then raise exception 'CUATRO · b: con otro abono pasa de la original y pasa'; end if;
+  delete from public.supplier_invoice where company_id = au and invoice_number = '2026/2/9290';
   for x2 in select * from (values ('sin decir a cuál corrige', 'corrects_invoice_id = null'), ('de otro importe', 'grand_total = -48.39'), ('en positivo', 'grand_total = 48.4, tax_base_total = 40, tax_total = 8.4')) t1(que, cambio) loop
     begin
       execute 'update public.supplier_invoice set ' || x2.cambio || ' where id = $1' using r_ab;
@@ -121,6 +138,8 @@ begin
   -- … ni si ya está en Cegid, sin entrar.
   insert into public.conta_erp10_traida_libros_doc (account_id, company_id, tipo, clave, numero, estado, factura, tercero, importe, fecha) values (a, au, 'recibida', 'cuatro', '1', 'espera', 'S/N', 'DESPACHO', 48.4, '2026-12-12');
   if (public._conta_estimacion_recibida_segura(r_ab)->>'segura')::boolean then raise exception 'CUATRO · b: puede estar en Cegid y pasa'; end if;
+  update public.conta_erp10_traida_libros_doc set factura = '9301', fecha = '2026-10-20' where company_id = au;
+  if (public._conta_estimacion_recibida_segura(r_ab)->>'segura')::boolean then raise exception 'CUATRO · b: puede estar en Cegid con el número corto y pasa'; end if;
   delete from public.conta_erp10_traida_libros_doc where company_id = au;
   -- … y se guarda de verdad.
   insert into public.company_purchase_setting (company_id, account_id, receives_goods, post_safe_invoices) values (au, a, false, true) on conflict (company_id) do update set post_safe_invoices = true;

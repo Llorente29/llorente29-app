@@ -57,9 +57,9 @@ $t$  -- El suplido, a la única cuenta de suplidos de su plan. Si no tiene, o ti
     (6.1, 'public.conta_recibida_motivos(uuid, uuid)', '+ coalesce(v_f.tax_total, 0) + coalesce(v_f.surcharge_total, 0) - v_ret)) > 0.01 then',
 $t$+ coalesce(v_f.tax_total, 0) + coalesce(v_f.surcharge_total, 0) - v_ret)) > 0.01
      -- … o es del despacho y lo que falta son sus suplidos, y su asiento los lleva al debe de la 555 o la 521, al céntimo.
-     and not (p_entry is not null and v_f.grand_total > 0 and exists (select 1 from public.conta_emitida_a_cliente e where e.recibida_id = v_f.id and e.company_id = v_f.company_id)
+     and not (p_entry is not null and v_f.grand_total > 0 and exists (select 1 from public.conta_emitida_a_cliente e where e.recibida_id = v_f.id and e.company_id = v_f.company_id and e.estado in ('nueva', 'pdf_puesto', 'ya_estaba'))
               and v_f.grand_total - (v_f.tax_base_total + coalesce(v_f.tax_total, 0) - v_ret)
-                  = (select sum(l.debit) from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id = p_entry and l.debit > 0 and a.code ~ '^(555|521)')) then$t$),
+                  = coalesce((select sum(l.debit) from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id = p_entry and l.debit > 0 and a.code ~ '^(555|521)'), 0)) then$t$),
     -- 2 · El abono del despacho en un autónomo.
     (7, 'public._conta_estimacion_recibida_segura(uuid)', 'v_quien text; v_ticket boolean; v_nuevo jsonb;  -- REV2', 'v_quien text; v_ticket boolean; v_nuevo jsonb;  -- REV2
   v_corrige uuid;                 -- la factura que corrige un abono del despacho, ya en los libros'),
@@ -74,9 +74,16 @@ $t$    -- Salvo el que el despacho emitió en Sumied, igual al céntimo, si la f
      where e.recibida_id = v.id and e.company_id = v.company_id and e.estado in ('nueva', 'pdf_puesto', 'ya_estaba') and v.doc_kind = 'credit_note' and v.grand_total < 0
        and i.total = v.grand_total and i.base = v.tax_base_total and i.tax = v.tax_total and coalesce(i.withholding_amount, 0) = 0 and coalesce(v.withholding_amount, 0) = 0
        and public.conta_clave_numero(i.number_text) = public.conta_clave_numero(v.invoice_number) and public.conta_clave_numero(io.number_text) = public.conta_clave_numero(o.invoice_number)
-       and abs(v.grand_total) <= abs(o.grand_total);
+       -- … con su IVA deducido y en un solo grupo (si no, el abono no se reparte solo), y sin pasar de ella con sus otros abonos.
+       and not coalesce(o.vat_non_deductible, false) and not exists (select 1 from public.conta_estimacion_linea l where l.grupo_id = g.id and l.grupo is distinct from g.grupo)
+       and abs(v.grand_total) + coalesce((select sum(abs(x.grand_total)) from public.supplier_invoice x where x.corrects_invoice_id = o.id and x.id <> v.id and x.discarded_at is null and x.status not in ('anulada', 'descartada')), 0) <= abs(o.grand_total);
     if v_corrige is null then return jsonb_build_object('segura', false, 'motivo', 'Es un abono: lo mira una persona.'); end if;
   end if;$t$),
+    (8.1, 'public._conta_estimacion_recibida_segura(uuid)', '  -- c2 · REV2 · A nombre de quién:',
+$t$  if v_corrige is not null and v_emitida is null then
+    return jsonb_build_object('segura', false, 'motivo', 'Es un abono y puede estar ya en el Cegid del cliente, o no consta leído: lo mira una persona.');
+  end if;
+  -- c2 · REV2 · A nombre de quién:$t$),
     (9, 'public._conta_estimacion_recibida_segura(uuid)', $t$   order by hh.invoice_date desc nulls last, g.cambiado_en desc nulls last, g.id limit 1;$t$,
       $t$     and (v_corrige is null or hh.id = v_corrige) -- el abono, en el grupo y la actividad de la que corrige
    order by hh.invoice_date desc nulls last, g.cambiado_en desc nulls last, g.id limit 1;$t$),

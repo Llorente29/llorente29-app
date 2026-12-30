@@ -9,4 +9,6 @@ select public._restaurar_funcion('public._conta_estimacion_recibida_segura(uuid)
 select public._restaurar_funcion('public.conta_facturas_sin_pdf(integer)', '20261230T1820_nqf35m_cuatro_del_despacho');
 alter table public.conta_emitida_erp10_pdf drop column if exists con_modelo;
 delete from public.company_account_link k using public.company_account x
- where k.company_id = '658728c0-fcd7-46ef-a860-d4e5e6eb21d9' and k.entity = 'supplier' and k.role = 'gasto' and k.entity_id = '16a82fdd-1e97-4dc9-98ca-c0407aa1b42b' and x.id = k.company_account_id and x.code = '62900002';
+ where k.company_id = '658728c0-fcd7-46ef-a860-d4e5e6eb21d9' and k.entity = 'supplier' and k.role = 'gasto' and k.entity_id = '16a82fdd-1e97-4dc9-98ca-c0407aa1b42b' and x.id = k.company_account_id and x.code = '62900002'
+   -- Solo el que puso la 1820.
+   and exists (select 1 from public.company_account_log g where g.company_id = k.company_id and g.que = 'enlace_cambiado' and g.code = '62900002' and g.done_by_name = 'Sumied (la de sus otras cinco de 2026)' and g.done_at = k.created_at);

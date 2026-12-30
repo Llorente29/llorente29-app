@@ -2,7 +2,7 @@
  "_que": "Cuatro facturas del despacho que no entraban solas en los libros de su cliente · medido en PRODUCCIÓN en solo lectura el 30/12: cambia cinco funciones (misma firma), añade una columna y toca dos filas. Nada en el camino del pedido; no se envía nada a clientes.",
  "medido": "2026-12-30T14:32Z",
  "tanda": {
-  "supabase/migrations/20261230T1820_nqf35m_cuatro_del_despacho.sql": "76b00c5586827e1157c27dad9d17f5a2"
+  "supabase/migrations/20261230T1820_nqf35m_cuatro_del_despacho.sql": "8b5cb3bc628edb6c131adcead740ca7b"
  },
  "contexto": {
   "tablas": [
