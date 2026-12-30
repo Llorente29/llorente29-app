@@ -1,5 +1,6 @@
 # Vuelta atrás de la 1820: las cinco funciones, desde su respaldo; la columna, la fila y la cuenta de gasto. Lo ya apuntado se queda.
 cuenta: scripts/conta/produccion/cuentas/cuatro-del-despacho-nqf35m.sql
+supabase/vuelta-atras/20261230T2230_nqf35m_un_recibo_no_es_la_factura.down.sql
 supabase/vuelta-atras/20261230T1920_nqf35m_apuntar_sin_sesion.down.sql
 supabase/vuelta-atras/20261230T1840_nqf35m_gasto_comun_del_despacho.down.sql
 supabase/vuelta-atras/20261230T1820_nqf35m_cuatro_del_despacho.down.sql
