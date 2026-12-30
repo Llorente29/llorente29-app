@@ -3,7 +3,7 @@
 // mano (scripts/conta/erp10/prueba-esp9-99999.ts) y probada en la C0009 (scripts/conta/diez/prueba-c0009-paradas.ts). Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { filaExpedida, leerEmitida, leerRecibida, emitidaParaApi, prepararExpedidas, recibidaParaApi, salePorLaConexion, type EmitidaLeida, type EmitidaParaErp10, type LineaRecibida, type RecibidaLeida, type RecibidaParaErp10 } from '../../../supabase/functions/_shared/erp10Ficheros'
+import { filaExpedida, leerEmitida, leerRecibida, emitidaParaApi, prepararExpedidas, prepararRecibidas, recibidaParaApi, salePorLaConexion, type EmitidaLeida, type EmitidaParaErp10, type LineaRecibida, type RecibidaLeida, type RecibidaParaErp10 } from '../../../supabase/functions/_shared/erp10Ficheros'
 import { asientoDistinto, asientoEsperado, asientoEsperadoEmitida, facturaEmitidaErp10, facturaRecibidaErp10, sacarEmitida, subclaseDe, type Envio, type PuertoEscribir } from '../../../supabase/functions/_shared/erp10Escribir'
 
 type LineaE = EmitidaParaErp10['lineas'][number]
@@ -106,5 +106,38 @@ describe('ESP9 · una compra con todo su IVA al gasto (no se deduce)', () => {
   it('si una parte sí se deduce, o es de prorrata: no', () => {
     expect(x([...SIN.slice(0, 2), R('47200021', 21, 0, { tipoIva: 21, baseIva: 100, deducible: 'yes' }), R('62900002', 100, 0), R('41000001', 0, 273.79)])).toMatchObject({ porque: expect.stringContaining('IVA no deducible') })
     expect(x([SIN[0], { ...SIN[1], deducible: 'prorrata' }, SIN[2]])).toMatchObject({ porque: expect.stringContaining('IVA no deducible') })
+  })
+})
+
+describe('EMC14 · una compra con suplidos (la factura del despacho con el Registro Mercantil)', () => {
+  const R = (cuenta: string, debe: number, haber: number, o: Partial<LineaRecibida> = {}): LineaRecibida => ({ cuenta, debe, haber, tipoIva: null, baseIva: null, deducible: null, recargo: null, modeloRetencion: null, ...o })
+  const compra = (lineas: LineaRecibida[], o: Partial<RecibidaParaErp10> = {}): RecibidaParaErp10 => ({ entryId: 'c2', fecha: '2026-12-17', factura: { numero: '2026/1/9002', fecha: '2026-12-17' }, proveedor: { nombre: 'GESTORÍA INVENTADA', nif: 'B00000000' }, lineas, operacion: 'interior', tienePdf: false, ...o } as RecibidaParaErp10)
+  const LINEAS = [R('62900002', 100, 0), R('47200021', 21, 0, { tipoIva: 21, baseIva: 100, deducible: 'yes' }), R('55500001', 34.26, 0), R('40000036', 0, 155.26)]
+  const porque = (r: RecibidaParaErp10) => { const x = leerRecibida(r); return 'porque' in x ? x.porque : '' }
+  const a = () => recibidaParaApi(leerRecibida(compra(LINEAS)) as RecibidaLeida, new Map())
+  it('el suplido va en Apuntes con el gasto, sin base de IVA; el total lo suma y TotalGastosIngresos es el total menos la cuota', () => {
+    const f = facturaRecibidaErp10(a())
+    expect('factura' in f && f.factura).toMatchObject({ TipoAsiento: 2, TipoFactura: 1, BaseImponible1: 100, PorcentajeIVA1: 21, CuotaIVA1: 21, TotalFactura: 155.26, TotalGastosIngresos: 134.26 })
+    expect('factura' in f && (f.factura.Apuntes as { Cuenta: string; Importe: number }[]).map((l) => [l.Cuenta, l.Importe])).toEqual([['55500001', 34.26], ['62900002', 100]])
+  })
+  it('su asiento en ERP10 tiene que ser el de Sumied, línea a línea', () => {
+    const bien = [{ Cuenta: '62900002', Debe: 100 }, { Cuenta: '47200021', Debe: 21 }, { Cuenta: '55500001', Debe: 34.26 }, { Cuenta: '40000036', Haber: 155.26 }]
+    const x = asientoEsperado(a())
+    expect([x.corrige, asientoDistinto(x.netos, bien), asientoDistinto(x.netos, bien.filter((l) => l.Cuenta !== '55500001')).length]).toEqual([null, [], 1])
+  })
+  it('solo por la conexión, con el suplido en su huella; una normal no cambia', () => {
+    const plan = new Map(['62900002', '47200021', '55500001', '40000036'].map((k) => [k, k]))
+    const normal = compra([LINEAS[0], LINEAS[1], R('40000036', 0, 121)], { entryId: 'c3' })
+    const sal = prepararRecibidas([compra(LINEAS), normal], { plan, largo: 8, carpetaPdf: '' })
+    expect([sal.noSalen, sal.filas.map((f) => f.soloConexion), sal.filas[0].fila.slice(-2), sal.filas[0].usa.includes('55500001'), sal.filas[1].api.suplidos]).toEqual([[], [true, false], ['55500001', 34.26], true, undefined])
+    expect(sal.filas[0].fila.length - sal.filas[1].fila.length).toBe(2)
+  })
+  it('al haber, con retención, en un abono, sin deducir su IVA o de fuera: no, y dice por qué; y si no suma, tampoco', () => {
+    expect(porque(compra([LINEAS[0], LINEAS[1], R('55500001', 0, 10), R('40000036', 0, 111)]))).toContain('al haber')
+    expect(porque(compra([...LINEAS.slice(0, 3), R('47510015', 0, 15, { modeloRetencion: '111' }), R('40000036', 0, 140.26)]))).toContain('lleva retención')
+    expect(porque(compra([R('62900002', 0, 100), R('47200021', 0, 21, { tipoIva: 21, baseIva: 100, deducible: 'yes' }), R('55500001', 34.26, 0), R('40000036', 86.74, 0)]))).toContain('un abono')
+    expect(porque(compra([LINEAS[0], R('62900002', 21, 0, { tipoIva: 21, baseIva: 100, deducible: 'no' }), LINEAS[2], LINEAS[3]]))).toContain('su IVA va al gasto')
+    expect(porque(compra([R('62900002', 100, 0), R('47200021', 21, 0, { tipoIva: 21, baseIva: 100, deducible: 'yes' }), R('47700021', 0, 21), R('55500001', 10, 0), R('40000036', 0, 110)], { operacion: 'isp' }))).toContain('no es de España')
+    expect(prepararRecibidas([compra([...LINEAS.slice(0, 3), R('40000036', 0, 150)])], { plan: new Map(), largo: 8, carpetaPdf: '' }).noSalen[0].porque).toContain('más los suplidos')
   })
 })

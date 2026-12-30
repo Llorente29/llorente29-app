@@ -27,9 +27,17 @@ export const leerTareasDeOtro = (cuenta: string) => rpc<TareasDeOtro>('conta_crm
 export const ponerQuienLleva = (cuenta: string, bitrix: string, persona: string | null) =>
   rpc<{ tareas: number; frase: string }>('conta_crm_tareas_lleva_poner', { p_account: cuenta, p_bitrix: bitrix, p_user: persona })
 
+/** CHB6 · La clave de Bitrix24 de quien quiere sus mensajes directos en Sumied (20261229T1000). Cada uno ve solo la suya. */
+export interface EstadoMisDirectos { portal: string | null; clave: boolean; ocupado: boolean; encendido: boolean; cuando: string | null; conversaciones: number; al_dia: number }
+export const leerMisDirectos = (cuenta: string) => rpc<EstadoMisDirectos | null>('conta_bitrix_directos_mio', { p_cuenta: cuenta })
+export const quitarClaveDirectos = (cuenta: string) => rpc<{ frase: string }>('conta_bitrix_directos_quitar', { p_cuenta: cuenta })
+
+export const guardarClaveTareas = (cuenta: string, url: string) => guardarClave('clave_tareas', cuenta, url)
+export const guardarClaveDirectos = (cuenta: string, url: string) => guardarClave('clave_directos', cuenta, url)
+
 /** La comprueba en Bitrix24 y la guarda; si algo falta, el error dice qué. */
-export async function guardarClaveTareas(cuenta: string, url: string): Promise<{ frase: string }> {
-  const { data, error } = await supabase!.functions.invoke('conta-bitrix-leer', { body: { accion: 'clave_tareas', cuenta, url: url.trim() } })
+async function guardarClave(accion: 'clave_tareas' | 'clave_directos', cuenta: string, url: string): Promise<{ frase: string }> {
+  const { data, error } = await supabase!.functions.invoke('conta-bitrix-leer', { body: { accion, cuenta, url: url.trim() } })
   if (!error) return data as { frase: string }
   const ctx = (error as { context?: Response }).context
   const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as { error?: string } | null : null

@@ -133,14 +133,21 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
   if (sumaGastos !== bases) return { porque: `El gasto (${e(sumaGastos)}) no es la suma de las bases (${e(bases)}): ERP10 lo exige.` }
   // A28 · Con retención, TotalFactura es lo que se paga al proveedor: bases + cuotas − retención (medido: 2760 = 2300 + 483 − 23).
   const retenido = ret?.cuota ?? 0
-  if (ret && ret.base !== bases) return { porque: `La base de la retención (${e(ret.base)}) no es la suma de las bases (${e(bases)}). Sácala con el Excel.` }
-  if (ret && Math.round((bases * ret.pct) / 100) !== ret.cuota) return { porque: `La retención (${e(ret.cuota)}) no es el ${ret.pct} % de la base (${e(bases)}). Sácala con el Excel.` }
+  // EMC14 (30/12) · Con suplidos, como la venta (ESP9): en Apuntes con el gasto, sin base de IVA; TotalFactura los suma y TotalGastosIngresos es el total menos la
+  // cuota. Probada en la C0009 (scripts/conta/diez/prueba-c0009-paradas.ts).
+  const suplidos = (x.suplidos ?? []).filter((s) => s.importe !== 0), sup = suplidos.reduce((t, s) => t + s.importe, 0)
+  if (suplidos.some((s) => s.importe < 0)) return { porque: 'Lleva un suplido en negativo, y por aquí no está medido. Métela a mano en ERP10.' }
+  if (sup && (ret || isp || abono)) return { porque: 'Es una compra con suplidos que además lleva retención, se autoliquida o es un abono, y por aquí no está medido. Métela a mano en ERP10.' }
+  // RET4 (30/12) · Puede retener solo sobre parte de las bases (la asesoría, sí; sus extras, no): BaseRetencion es esa parte y lo demás va igual, como en autónomos
+  // (RET3, 32 medidas). Probada en la C0009 (documento 3375, scripts/conta/diez/prueba-c0009-paradas.ts). Nunca sobre más.
+  if (ret && ret.base > bases) return { porque: `La base de la retención (${e(ret.base)}) es mayor que la suma de las bases (${e(bases)}). Míralo en Sumied.` }
+  if (ret && Math.round((ret.base * ret.pct) / 100) !== ret.cuota) return { porque: `La retención (${e(ret.cuota)}) no es el ${ret.pct} % de su base (${e(ret.base)}). Míralo en Sumied.` }
   if (isp) {
     // A30 · En la ISP el proveedor cobra la base: el total son las bases; la cuota la autoliquidas tú (472/477).
     if (cuotas <= 0) return { porque: `Es ${intra ? 'intracomunitaria' : 'de inversión del sujeto pasivo'} y no lleva el IVA que autoliquidas (472/477). Míralo en Sumied.` }
     if (bases !== x.total) return { porque: `No cuadra: en una ${intra ? 'intracomunitaria' : 'inversión del sujeto pasivo'} el total (${e(x.total)}) son las bases (${e(bases)}), sin la cuota.` }
-  } else if (bases + cuotas - retenido !== x.total) {
-    return { porque: ret ? `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} − retención ${e(retenido)} no son el total ${e(x.total)}.` : `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} no son el total ${e(x.total)}.` }
+  } else if (bases + cuotas - retenido + sup !== x.total) {
+    return { porque: ret ? `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)} − retención ${e(retenido)} no son el total ${e(x.total)}.` : `No cuadra: bases ${e(bases)} + cuotas ${e(cuotas)}${sup ? ` + suplidos ${e(sup)}` : ''} no son el total ${e(x.total)}.` }
   }
   if (x.total === 0 || (abono && !x.abonoPorApi)) return { porque: 'Es un abono (total negativo o cero), y por aquí no está medido. Sácalo con el Excel.' }
   if (abono && (x.iva.some((i) => i.base > 0 || i.cuota > 0) || gastos.some((g) => g.importe > 0))) return { porque: 'Es un abono que mezcla importes a favor y en contra, y por aquí no está medido. Sácalo con el Excel.' }
@@ -171,8 +178,8 @@ export function facturaRecibidaErp10(x: RecibidaParaApi): { factura: Record<stri
     ...(ret && medida ? { TipoRetencion: medida.tipoRetencion, BaseRetencion: e(ret.base), PorcentajeRetencion: ret.pct, CuotaRetencion: e(ret.cuota) } : {}),
     // ESP9 · La intracomunitaria también lo lleva: así están las de QBO metidas a mano (TipoFactura 7).
     ...(intra || (isp && x.ispInterior) ? { ProrrataIva: true } : {}),
-    TotalFactura: e(x.total), TotalGastosIngresos: e(bases),
-    Apuntes: [...gastos].sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((g, i) => ({ Linea: i + 1, Cuenta: g.cuenta, Concepto: descripcion, Fecha: fecha, Importe: e(g.importe) })),
+    TotalFactura: e(x.total), TotalGastosIngresos: e(bases + sup),
+    Apuntes: [...gastos, ...suplidos].sort((a, b) => a.cuenta.localeCompare(b.cuenta)).map((g, i) => ({ Linea: i + 1, Cuenta: g.cuenta, Concepto: descripcion, Fecha: fecha, Importe: e(g.importe) })),
   }
   return { factura }
 }
@@ -434,8 +441,8 @@ const rechazada = (x: unknown) => {
 /** Saca una recibida a ERP10, sin que pueda salir dos veces. */
 export function sacarRecibida(x: RecibidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
   const subclase = subclaseDe({ clase: 'recibida', api: x })
-  return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])],
-    subclase, tercero: { cuenta: x.proveedor, nif: x.nif, nombre: x.nombre }, ...(x.total < 0 || subclase || p.comprobarAsiento ? { asiento: asientoEsperado(x) } : {}) }, cuentasNuevas, pdf, p)
+  return sacarFactura({ clase: 'recibida', entryId: x.entryId, numero: x.numero, fechaAsiento: x.fechaAsiento, hecha: facturaRecibidaErp10(x), usa: [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.suplidos ?? []).map((s) => s.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])],
+    subclase, tercero: { cuenta: x.proveedor, nif: x.nif, nombre: x.nombre }, ...(x.total < 0 || subclase || x.suplidos?.length || p.comprobarAsiento ? { asiento: asientoEsperado(x) } : {}) }, cuentasNuevas, pdf, p)
 }
 /** X10c · Saca una emitida a ERP10, con las mismas protecciones. */
 export function sacarEmitida(x: EmitidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
@@ -468,7 +475,7 @@ export function asientoEsperado(x: RecibidaParaApi): AsientoEsperado {
   const netos = new Map<string, number>()
   const suma = (k: string, n: number) => netos.set(k, (netos.get(k) ?? 0) + n)
   const cuotas = x.iva.reduce((t, i) => t + i.cuota, 0)
-  for (const g of x.gastos) suma(g.cuenta, g.importe)
+  for (const g of [...x.gastos, ...(x.suplidos ?? [])]) suma(g.cuenta, g.importe)
   suma('472', cuotas)
   if (autoliquidada(x)) suma('477', -cuotas)
   if (x.retencion) suma(x.retencion.cuenta, -x.retencion.cuota)

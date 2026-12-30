@@ -95,6 +95,8 @@ export type LineaRecibida = {
   recargo?: number | null
   /** journal_line.withholding_model de la línea de retención: 115 alquiler, 111 profesional. */
   modeloRetencion?: '111' | '115' | '123' | null
+  /** RET4 · journal_line.withholding_base de la línea de retención: sobre qué parte del gasto retiene. Nulo, sobre todo él. */
+  baseRetencion?: number | null
 }
 
 /**
@@ -157,6 +159,10 @@ export type RecibidaLeida = {
   ispInterior?: boolean | null
   /** ESP9 · Su IVA no se deduce y va entero al gasto: en ERP10, una línea al 0 % por el total. Solo por la conexión. */
   ivaAlGasto?: true
+  /** EMC14 · Los suplidos que el proveedor pagó por la empresa (555 y 521), en céntimos: ni gasto ni base de IVA, y sí en el total. Solo por la conexión. */
+  suplidos?: { cuenta: string; importe: number }[]
+  /** RET4 · Solo retiene parte del gasto (retencion.base es esa parte). Solo por la conexión. */
+  retencionParcial?: true
 }
 
 /** Lee el asiento de una recibida. Lo que no puede ir en el fichero de ERP10 devuelve su porqué. */
@@ -170,7 +176,8 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
   const gastos = new Map<string, number>()
   const iva = new Map<number, { base: number; cuota: number }>()
   const prov = new Map<string, number>()
-  const ret = new Map<string, { cuota: number; modelo: string | null }>()
+  const ret = new Map<string, { cuota: number; modelo: string | null; base: number | null }>()
+  const sup = new Map<string, number>()
   let autoliquidada = 0
   // ESP9 (30/12) · Todo su IVA es gasto (no se deduce nada): ninguna línea de IVA soportado y la cuota, en una cuenta de gasto.
   const alGasto = r.operacion === 'interior' && r.lineas.some((l) => /^[26]/.test(l.cuenta) && l.tipoIva != null)
@@ -196,9 +203,13 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
     } else if (/^4[01]/.test(l.cuenta)) {
       prov.set(l.cuenta, (prov.get(l.cuenta) ?? 0) - neto)
     } else if (/^4751/.test(l.cuenta)) {
-      const x = ret.get(l.cuenta) ?? { cuota: 0, modelo: null }
+      const x = ret.get(l.cuenta) ?? { cuota: 0, modelo: null, base: 0 }
       x.cuota += -neto; x.modelo = x.modelo ?? l.modeloRetencion ?? null
+      // RET4 · Con el signo de su cuota, como la del IVA. Si una de sus líneas no la dice, no se sabe.
+      x.base = x.base == null || l.baseRetencion == null ? null : x.base + c(Math.abs(Number(l.baseRetencion))) * (neto > 0 ? -1 : 1)
       ret.set(l.cuenta, x)
+    } else if (/^(555|521)/.test(l.cuenta)) {
+      sup.set(l.cuenta, (sup.get(l.cuenta) ?? 0) + neto)
     } else {
       return no(`Lleva la cuenta ${l.cuenta}, que no es de gasto, IVA, proveedor ni retención. Métela a mano en ERP10.`)
     }
@@ -211,6 +222,12 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
   if (ret.size > 1) return no('Lleva más de una retención. Métela a mano en ERP10.')
   const [proveedor, total] = [...prov][0]
   if (total === 0) return no('El total de la factura es cero.')
+  // EMC14 (30/12) · Con suplidos, solo una compra normal con su IVA deducido.
+  const suplidos = [...sup].filter(([, v]) => v !== 0).map(([cuenta, importe]) => ({ cuenta, importe }))
+  if (suplidos.some((s) => s.importe < 0)) return no(`Lleva la cuenta ${suplidos.find((s) => s.importe < 0)!.cuenta} al haber, y ahí solo se espera un suplido que pagó el proveedor. Métela a mano en ERP10.`)
+  if (suplidos.length && (total < 0 || ret.size || alGasto || r.operacion !== 'interior')) {
+    return no(`Es una compra con suplidos y además ${total < 0 ? 'un abono' : ret.size ? 'lleva retención' : alGasto ? 'su IVA va al gasto' : 'no es de España'}, y por la conexión no está medido. Métela a mano en ERP10.`)
+  }
 
   const sumaGastos = gastosVivos.reduce((t, [, v]) => t + v, 0)
   const ivas = iva.size
@@ -222,33 +239,42 @@ export function leerRecibida(r: RecibidaParaErp10): RecibidaLeida | NoSale {
     return no('El IVA autoliquidado no es igual al soportado: revisa el asiento.')
   }
 
-  let retencion: RecibidaLeida['retencion'] = null
+  let retencion: RecibidaLeida['retencion'] = null, retencionParcial = false
   if (ret.size === 1) {
     const [cuenta, x] = [...ret][0]
     const tipo = x.modelo === '115' ? 'ALQ' : x.modelo === '111' ? 'PRO' : null
     if (!tipo) return no('Lleva una retención que no es de alquiler ni de profesional. Métela a mano en ERP10.')
-    const pct = sumaGastos ? Math.round((x.cuota * 100) / sumaGastos) : 0
-    if (Math.round((sumaGastos * pct) / 100) !== x.cuota) return no('La retención no es un tanto por ciento entero de la base.')
-    retencion = { tipo, cuenta, base: sumaGastos, pct, cuota: x.cuota }
+    // RET4 (30/12) · Retiene solo sobre parte del gasto (la asesoría, sí; sus extras, no): esa parte la dice la línea. En una compra normal, en positivo y con su IVA deducido.
+    // Si lo retenido sale con el mismo % de todo el gasto (la base difiere en céntimos), retiene sobre todo, como siempre.
+    const pctDe = (b: number) => (b ? Math.round((x.cuota * 100) / b) : 0)
+    const sobreTodo = Math.round((sumaGastos * pctDe(sumaGastos)) / 100) === x.cuota
+    retencionParcial = x.base != null && x.base > 0 && x.base < sumaGastos && r.operacion === 'interior' && !alGasto && !(sobreTodo && pctDe(x.base) === pctDe(sumaGastos))
+    const base = retencionParcial ? x.base! : sumaGastos
+    const pct = pctDe(base)
+    if (Math.round((base * pct) / 100) !== x.cuota) return no('La retención no es un tanto por ciento entero de la base.')
+    retencion = { tipo, cuenta, base, pct, cuota: x.cuota }
   }
 
   return {
     entryId: r.entryId, numero, fechaFactura: r.factura.fecha, fechaAsiento: r.fecha,
     nif: String(r.proveedor.nif ?? '').trim(), nombre: r.proveedor.nombre, proveedor, tipoOperacion,
     gastos: gastosVivos.map(([cuenta, importe]) => ({ cuenta, importe })),
-    iva: ivas, retencion, total, tienePdf: r.tienePdf, ...(alGasto ? { ivaAlGasto: true as const } : {}),
+    iva: ivas, retencion, total, tienePdf: r.tienePdf, ...(alGasto ? { ivaAlGasto: true as const } : {}), ...(suplidos.length ? { suplidos } : {}),
+    ...(retencionParcial ? { retencionParcial: true as const } : {}),
     ...(tipoOperacion === 'ISP' ? { ispInterior: typeof r.ispInterior === 'boolean' ? r.ispInterior : null } : {}),
   }
 }
 
 /** La regla de cuadre de cada fila (las 1.683 del fichero medido la cumplen todas). Nulo si cuadra; si no, por qué. */
-export function cuadre(x: Pick<RecibidaLeida, 'tipoOperacion' | 'gastos' | 'iva' | 'retencion' | 'total'>): string | null {
+export function cuadre(x: Pick<RecibidaLeida, 'tipoOperacion' | 'gastos' | 'iva' | 'retencion' | 'total' | 'suplidos'>): string | null {
   const bases = x.iva.reduce((t, i) => t + i.base, 0)
   const cuotas = x.iva.reduce((t, i) => t + i.cuota, 0)
   const ret = x.retencion?.cuota ?? 0
   if (x.gastos.reduce((t, g) => t + g.importe, 0) !== bases) return 'Las cuentas de gasto no suman las bases del IVA.'
-  const esperado = x.tipoOperacion === 'OI' ? bases + cuotas - ret : bases - ret
+  const sup = (x.suplidos ?? []).reduce((t, s) => t + s.importe, 0)
+  const esperado = (x.tipoOperacion === 'OI' ? bases + cuotas - ret : bases - ret) + sup
   if (esperado !== x.total) {
+    if (sup) return 'El total no es bases más cuotas más los suplidos.'
     return x.tipoOperacion === 'OI'
       ? 'El total no es bases más cuotas menos la retención.'
       : 'El total no es la base menos la retención (en una inversión del sujeto pasivo o intracomunitaria, la cuota no suma).'
@@ -303,7 +329,8 @@ export function filaRecibida(x: RecibidaLeida, cuentas: ReadonlyMap<string, stri
     v['038'] = cta(x.retencion.cuenta); v['035'] = e(x.retencion.base); v['036'] = x.retencion.pct
     v['037'] = e(x.retencion.cuota); v['034'] = x.retencion.tipo
   }
-  return [...(colocar(v, columnas(xml)) as Fila), ...x.gastos.slice(GASTOS_EN_EL_EXCEL).flatMap((g) => [cta(g.cuenta), e(g.importe)])]
+  // EMC14 · Los suplidos, al final: esa fila no va al Excel, y así su huella los lleva.
+  return [...(colocar(v, columnas(xml)) as Fila), ...[...x.gastos.slice(GASTOS_EN_EL_EXCEL), ...(x.suplidos ?? [])].flatMap((g) => [cta(g.cuenta), e(g.importe)])]
 }
 
 /** Los tipos de operación que conoce la configuración de recibidas (Configuracion2 › Campo009). */
@@ -335,6 +362,7 @@ export function recibidaParaApi(x: RecibidaLeida, erp: ReadonlyMap<string, strin
     proveedor: a(x.proveedor), tipoOperacion: x.tipoOperacion, gastos: x.gastos.map((g) => ({ cuenta: a(g.cuenta), importe: g.importe })),
     iva: x.iva, retencion: x.retencion ? { ...x.retencion, cuenta: a(x.retencion.cuenta) } : null, total: x.total,
     ...(x.tipoOperacion === 'ISP' ? { ispInterior: x.ispInterior ?? null } : {}),
+    ...(x.suplidos ? { suplidos: x.suplidos.map((s) => ({ cuenta: a(s.cuenta), importe: s.importe })) } : {}),
   }
 }
 /**
@@ -400,7 +428,7 @@ export function prepararRecibidas(lista: readonly RecibidaParaErp10[], o: {
     if (mal) { noSalen.push({ entryId: x.entryId, numero: x.numero, porque: `${mal} No sale.` }); continue }
     leidas.push(x)
   }
-  const usadasPor = (x: RecibidaLeida) => [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])]
+  const usadasPor = (x: RecibidaLeida) => [x.proveedor, ...x.gastos.map((g) => g.cuenta), ...(x.suplidos ?? []).map((s) => s.cuenta), ...(x.retencion ? [x.retencion.cuenta] : [])]
   const { erp, noCaben } = convertirCuentas(leidas.flatMap(usadasPor), o.plan, o.largo, o.yaSalidas)
   const filas: SalidaRecibidas['filas'] = []
   const cuentas = new Set<string>()
@@ -410,9 +438,16 @@ export function prepararRecibidas(lista: readonly RecibidaParaErp10[], o: {
     if (malas.length) { noSalen.push({ entryId: x.entryId, numero: x.numero, porque: noCaben.get(malas[0])! }); continue }
     const api = recibidaParaApi(x, erp)
     // R16b · Con más de dos cuentas de gasto no cabe en el Excel: sale por la conexión, si es de las que salen por ella.
-    const soloConexion = x.gastos.length > GASTOS_EN_EL_EXCEL || !!x.ivaAlGasto
+    const soloConexion = x.gastos.length > GASTOS_EN_EL_EXCEL || !!x.ivaAlGasto || !!x.suplidos || !!x.retencionParcial
     if (x.ivaAlGasto && (x.total < 0 || !salePorLaConexion(api))) {
       noSalen.push({ entryId: x.entryId, numero: x.numero, porque: 'Lleva IVA no deducible y es un abono o lleva retención, y eso por la conexión no está medido. Métela a mano en ERP10.' }); continue
+    }
+    if (x.suplidos && !salePorLaConexion(api)) {
+      noSalen.push({ entryId: x.entryId, numero: x.numero, porque: 'Lleva suplidos y más tipos de IVA de los que salen por la conexión. Métela a mano en ERP10.' }); continue
+    }
+    // RET4 · La que retiene sobre parte de la base, solo por la conexión: con una retención de las medidas.
+    if (x.retencionParcial && !salePorLaConexion(api)) {
+      noSalen.push({ entryId: x.entryId, numero: x.numero, porque: 'Retiene solo sobre parte de su base, y con esa retención o esos tipos de IVA no está medido por la conexión. Métela a mano en ERP10.' }); continue
     }
     if (soloConexion && (x.total < 0 || !salePorLaConexion(api))) {
       noSalen.push({ entryId: x.entryId, numero: x.numero, porque: `Esta factura reparte el gasto en ${x.gastos.length} cuentas y ERP10 admite ${GASTOS_EN_EL_EXCEL} al importar. Métela a mano en ERP10.` })

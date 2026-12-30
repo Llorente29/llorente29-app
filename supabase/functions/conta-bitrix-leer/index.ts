@@ -36,7 +36,7 @@ import type { MapaContactos } from './contactosClientes.ts'
 /** G01c · Este adaptador es el de Bitrix24: su CRM en conta_crm. */
 const CRM = 'bitrix24'
 import { gruposValidos } from './recuento.ts'
-import { contarCertificados, contarTramo, permisosDeTareas, porQueNoVale } from './recuentoTareas.ts'
+import { contarCertificados, contarTramo, permisosDeTareas, porQueNoVale, porQueNoValeParaDirectos } from './recuentoTareas.ts'
 import { BYTES_MAX, contarAbiertas, dondeSeBaja, embudoDe, duenoDeLaClave, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
@@ -415,6 +415,7 @@ Deno.serve(async (req) => {
   const secreto = Deno.env.get('CRON_SECRET') ?? ''
   const esCron = secreto !== '' && req.headers.get('x-cron-secret') === secreto
   let quien: string | null = null
+  let quienId: string | null = null
   if (!esCron) {
     const persona = createClient(supabaseUrl, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } })
     const { data: u } = await persona.auth.getUser()
@@ -422,6 +423,7 @@ Deno.serve(async (req) => {
     const { data: puede } = await persona.rpc('current_user_is_admin_or_manager_of', { p_account_id: cuenta })
     if (puede !== true) return json(403, { error: 'Solo un administrador o un encargado de la cuenta conecta o lee Bitrix24.' })
     const { data: perfil } = await admin.from('user_profiles').select('display_name').eq('user_id', u.user.id).eq('account_id', cuenta).maybeSingle()
+    quienId = u.user.id
     quien = (perfil as { display_name?: string } | null)?.display_name ?? 'Una persona de la cuenta'
   }
 
@@ -471,6 +473,27 @@ Deno.serve(async (req) => {
       const { error } = await admin.rpc('conta_crm_tareas_clave_guardar', { p_account: cuenta, p_url: url, p_permisos: permisos.permisos, p_quien: quien })
       if (error) return json(400, { error: error.message })
       return json(200, { ok: true, frase: 'Guardado: Sumied ya puede leer todas las tareas de Bitrix24, con sus comentarios y archivos. Todavía no se ha traído ninguna.' })
+    }
+    if (cuerpo.accion === 'clave_directos') {
+      // CHB6 (29/12) · La clave de quien quiere sus mensajes directos en Sumied. Tiene que ser suya: lo dice Bitrix24 (profile) y lo
+      // comprueba la base contra el usuario que la pega. No toca la conexión ni la clave de las tareas.
+      if (esCron || !quienId) return json(403, { error: 'La clave la pega su dueño.' })
+      const url = String(cuerpo.url ?? '').trim()
+      const portal = portalDe(url)
+      if (!portal) return json(400, { error: 'La dirección es como https://<tu portal>/rest/<número>/<clave>/ (la da Bitrix24 al crear el webhook entrante).' })
+      const { data: sec, error: secErr } = await admin.rpc('conta_crm_secreto', { p_account: cuenta, p_crm: CRM })
+      if (secErr) throw new Error(`No se ha podido leer la conexión: ${secErr.message}`)
+      const s = (sec as { entorno: Entorno; url: string }[] | null)?.[0]
+      if (!s?.url) return json(400, { error: 'Primero conecta Bitrix24.' })
+      // Antes de llamar a ningún sitio: solo al portal ya conectado.
+      if (portal.toLowerCase() !== portalDe(s.url)?.toLowerCase()) return json(400, { error: `Esa dirección es de otro portal (${portal}), no del conectado (${portalDe(s.url)}).` })
+      const puerta = await puedeLeer(admin, cuenta, s.entorno)
+      if (!puerta.lee) return json(400, { error: puerta.porque })
+      const noVale = porQueNoValeParaDirectos(await permisosDeTareas(fetch, url, esperar))
+      if (noVale) return json(400, { error: noVale })
+      const { error } = await admin.rpc('conta_bitrix_directos_guardar', { p_cuenta: cuenta, p_user: quienId, p_url: url, p_bitrix: await duenoDeLaClave(fetch, url, esperar) })
+      if (error) return json(400, { error: error.message })
+      return json(200, { ok: true, frase: 'Guardado: esa clave es tuya. Tus conversaciones empiezan a entrar en el chat en unos minutos, sin avisar a nadie.' })
     }
     if (cuerpo.accion === 'ensayo_union') {
       // G01b · Lo que haría la unión, para el PDF que descarga quien está dentro de la cuenta. No escribe nada ni lo registra.

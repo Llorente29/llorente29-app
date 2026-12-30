@@ -153,6 +153,12 @@ export function porQueNoVale(p: Permisos): string | null {
   return partes.length ? `No se ha guardado. ${partes.join(' ')}` : null
 }
 
+/** CHB6 · Lo mismo para la clave de los directos: solo chat y archivos, y no hace falta ser administrador. */
+export function porQueNoValeParaDirectos(p: Pick<Permisos, 'permisos'>): string | null {
+  const faltan = ['im', 'disk'].filter((x) => !p.permisos.includes(x))
+  return faltan.length ? `No se ha guardado. Le falta marcar: ${faltan.map((f) => EN_BITRIX[f]).join(', ')}.` : null
+}
+
 export async function contarTramo(pedir: Pedir, url: string, o: {
   desde: number
   esperar: (ms: number) => Promise<void>
