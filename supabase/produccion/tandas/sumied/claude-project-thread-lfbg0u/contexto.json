@@ -1,34 +1,24 @@
 {
- "_que": "QBO: la factura de dos rentas (170,00) a nombre de quien las pidió y su cobro · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; no se envía nada a clientes.",
- "medido": "2026-12-30T13:55Z",
+ "_que": "La parada por no tener su PDF vuelve a la cola de Cegid · medido en PRODUCCIÓN en solo lectura el 30/12: cambia una función (misma firma), ningún dato. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-30T14:40Z",
  "tanda": {
-  "supabase/migrations/20261230T1600_lfbg0u_qbo_rentas_a_su_nombre.sql": "014004644e488222bfe18632ea3d3bd6"
+  "supabase/migrations/20261230T1700_lfbg0u_parada_por_su_pdf.sql": "79c859c85939c53c64b8db99af040a53"
  },
  "contexto": {
   "tablas": [
-   "public.bank_match",
-   "public.bank_movement",
-   "public.company",
-   "public.company_account",
-   "public.conta_banco_decision",
-   "public.conta_cegid_cliente",
-   "public.conta_cegid_factura",
-   "public.conta_cegid_incidencia",
-   "public.conta_cobro_cliente",
-   "public.conta_cobro_emision",
-   "public.conta_crm_bitrix_crudo",
-   "public.conta_factura_sumied_emitida",
-   "public.conta_gc_cobro_factura",
-   "public.conta_qbo_simplificada_emitida",
-   "public.customer_invoice",
-   "public.customer_invoice_line",
-   "public.customer_invoice_payment",
-   "public.journal_entry",
-   "public.journal_line",
-   "public.party",
-   "public.tax_rate"
+   "public.account_connector",
+   "public.connector",
+   "public.conta_erp10_libro_cola",
+   "public.conta_erp10_libro_ingresos",
+   "public.conta_erp10_libro_salida_factura",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_estimacion_erp10",
+   "public.customer_invoice"
   ],
-  "funciones": [],
+  "funciones": [
+   "public.conta_erp10_libro_pendientes(integer)",
+   "public.conta_mes_cerrado(uuid,date)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {
