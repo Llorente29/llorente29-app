@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { entenderPartes, partesGuardadas, type Entendido, type Parte } from '../../../supabase/functions/_shared/variasFacturas'
 import { MAX_INTENTOS, nombreDePieza, paginasEnTexto, pasarCarpeta, pieza, type Contestado, type EstadoFichero, type PuertoDrive, type Reparto } from '../../../supabase/functions/conta-drive-gastos/pasada'
 import { recogerPendientes, type Pendiente, type PuertoLotes, type Vuelta } from '../../../supabase/functions/conta-drive-gastos/lotes'
-import { marcaDeVarias } from '../../../supabase/functions/conta-drive-gastos/marca'
+import { marcaDePieza, marcaDeVarias } from '../../../supabase/functions/conta-drive-gastos/marca'
 import { estadoNuevo } from '../../../supabase/functions/_shared/lecturaLote'
 
 const F = { id: 'pdf1', nombre: 'noviembre.pdf', tipo: 'application/pdf', md5: 'm1', bytes: 1000, creado: '2026-11-20T10:00:00Z', ruta: 'NOV' }
@@ -20,7 +20,7 @@ const una: Contestado = { que: 'contesta', entendido: { que: 'una' }, uso: null 
 type Fila = { estado: EstadoFichero; intentos: number; inboxId: string | null; texto: string }
 
 /** Una base de mentira: lo que se apunta en una pasada se ve en la siguiente. */
-function base(o: { paginas?: number; contesta: Contestado[]; leer?: (inbox: string, vez: number) => string; protegido?: boolean; seAbre?: boolean }) {
+function base(o: { paginas?: number; contesta: Contestado[]; leer?: (inbox: string, vez: number) => string; protegido?: boolean; seAbre?: boolean; /** La que ya salió de otro papel igual. */ leida?: number }) {
   const filas = new Map<string, Fila>()
   const repartos = new Map<string, Reparto>()
   const llegadas = new Map<string, { id: string; estado: string }>()
@@ -42,8 +42,8 @@ function base(o: { paginas?: number; contesta: Contestado[]; leer?: (inbox: stri
     llegada: async (_c, x) => {
       const ya = llegadas.get(x.sha256)
       if (ya) return { id: ya.id, yaEstaba: true, estado: ya.estado }
-      llegadas.set(x.sha256, { id: `in-${x.driveId}`, estado: 'recibido' })
-      return { id: `in-${x.driveId}`, yaEstaba: false }
+      llegadas.set(x.sha256, { id: `in-${x.driveId.split(':')[0]}`, estado: 'recibido' })
+      return { id: `in-${x.driveId.split(':')[0]}`, yaEstaba: false }
     },
     leer: async (_c, inbox, f) => {
       const vez = (veces.get(inbox) ?? 0) + 1
@@ -64,7 +64,7 @@ function base(o: { paginas?: number; contesta: Contestado[]; leer?: (inbox: stri
       if (x.que === 'duda') poner(k, { estado: 'error', inboxId: null, texto: 'Trae varias facturas y no se han podido separar.' })
       return repartos.get(k)!
     },
-    activarReparto: async (id) => { repartos.set(id, { ...repartos.get(id)!, estado: 'varias' }); poner(id, { estado: 'varias', inboxId: null, texto: 'Trae varias.' }); return { estado: 'varias', texto: '' } },
+    activarReparto: async (id) => { repartos.set(id, { ...repartos.get(id)!, estado: 'varias' }); poner(id, { estado: 'varias', inboxId: null, texto: 'Trae varias.' }); if (o.leida) { const z = pieza(F, o.leida); poner(`${z.id}:${z.md5}`, { estado: 'repetido', inboxId: 'otra-copia', texto: '' }) } return { estado: 'varias', texto: '', leida: o.leida ?? null } },
     ahora: () => reloj?.() ?? 0,
   }
   const lotes = (vuelta: (inbox: string) => Vuelta): PuertoLotes => ({
@@ -94,6 +94,12 @@ describe('VAR1 · entender lo que contesta el modelo', () => {
   it('el mismo número de dos emisores, o con dos importes, son dos', () => {
     expect(entenderPartes({ facturas: [f('1', [1], { nif: 'B00000001' }), f('1', [2], { nif: 'B00000002' })] }, 2).que).toBe('varias')
     expect(entenderPartes({ facturas: [f('1', [1], { total: 10 }), f('1', [2], { total: 20 })] }, 2).que).toBe('varias')
+  })
+  it('sin número, con otra fecha o de otro emisor nunca se funden: una fundida se perdería', () => {
+    const tres = [1, 2, 3].map((n) => f('S/N', [n], { nif: 'B00000001', total: 60, fecha: `2026-1${n - 1}-05` }))
+    expect(entenderPartes({ facturas: tres }, 3)).toMatchObject({ que: 'varias', partes: [{}, {}, {}] })
+    expect(entenderPartes({ facturas: [f('1', [1], { emisor: 'Uno' }), f('1', [2], { emisor: 'Dos' })] }, 2).que).toBe('varias')
+    expect(entenderPartes({ facturas: [f('7', [1], { fecha: '2026-11-01' }), f('7', [2], { fecha: '2026-12-01' })] }, 2).que).toBe('varias')
   })
   it('dos tiques sin número son dos', () => expect(entenderPartes({ facturas: [f(null, [1]), f('null', [2])] }, 2)).toMatchObject({ que: 'varias', partes: [{ numero: null }, { numero: null }] }))
   it('duda: una página de nadie, de dos, fuera del PDF, o una respuesta que no se entiende', () => {
@@ -136,8 +142,8 @@ describe('VAR1 · una pasada', () => {
     expect(b.preguntas).toHaveLength(1)
     expect(b.fila()?.estado).toBe('factura')
   })
-  it('un PDF de una página, de muchísimas o que no se abre no se pregunta', async () => {
-    for (const o of [{ paginas: 1 }, { paginas: 101 }, { seAbre: false }]) {
+  it('un PDF de una página o que no se abre no se pregunta', async () => {
+    for (const o of [{ paginas: 1 }, { seAbre: false }]) {
       const b = base({ contesta: [varias(3)], ...o })
       await pasarCarpeta(CARPETA, b.p, HOLGADO)
       expect(b.preguntas).toHaveLength(0)
@@ -222,6 +228,19 @@ describe('VAR1 · los cinco huecos del primer intento (#1997)', () => {
     expect(b.leidos).toEqual(['in-pdf1#1', 'in-pdf1#3'])
     expect(b.fila(2)?.inboxId).toBe('la-de-antes')
   })
+  it('3 · una copia nueva de un PDF que ya se leyó entero no vuelve a leer la factura que salió de él', async () => {
+    const b = base({ contesta: [varias(3)], leida: 2 })
+    await pasarCarpeta(CARPETA, b.p, HOLGADO)
+    expect(b.leidos).toEqual(['in-pdf1#1', 'in-pdf1#3'])
+    expect(b.fila(2)).toMatchObject({ estado: 'repetido', inboxId: 'otra-copia' })
+  })
+  it('2 · con demasiadas páginas no se pregunta ni se lee entero: se dice', async () => {
+    const b = base({ contesta: [varias(3)], paginas: 101 })
+    await pasarCarpeta(CARPETA, b.p, HOLGADO)
+    expect(b.preguntas).toHaveLength(0)
+    expect(b.leidos).toEqual([])
+    expect(b.fila()?.estado).toBe('error')
+  })
   it('3 · lo propuesto de un PDF ya leído no hace nada hasta que se activa, y lo que espera a una persona, tampoco', async () => {
     for (const estado of ['propuesto', 'a_mano'] as const) {
       const b = base({ contesta: [] })
@@ -257,5 +276,13 @@ describe('VAR1 · los cinco huecos del primer intento (#1997)', () => {
     expect(marcaDeVarias(['[ANTERIOR]', '[ANTERIOR]'])).toBe('[ANTERIOR]')
     expect(marcaDeVarias(['[REPETIDA]', '[REPETIDA]'])).toBe('[REPETIDA]')
     expect(marcaDeVarias([])).toBe('[POR REVISAR]')
+  })
+  it('5 · de una repetida cuenta cómo está la factura, no que haya otro papel; y lo apartado sin factura no está resuelto', () => {
+    const factura = (estado: string, enLibros: boolean) => ({ estado, enLibros, motivo: null })
+    expect(marcaDePieza({ texto: null, factura: factura('en_revision', false) }, '[REPETIDA]')).toBe('[POR REVISAR]')
+    expect(marcaDePieza({ texto: null, factura: factura('aprobada', true) }, '[REPETIDA]')).toBe('[CONTABILIZADA]')
+    expect(marcaDePieza({ texto: 'La ha emitido el propio cliente: no es una factura recibida.', factura: null }, '[NO ES FACTURA]')).toBe('[POR REVISAR]')
+    expect(marcaDePieza({ texto: 'Su venta ya está en los libros: la n.º 7 de ERP10.', factura: null }, '[CONTABILIZADA]')).toBe('[CONTABILIZADA]')
+    expect(marcaDePieza({ texto: null, factura: null }, null)).toBeNull()
   })
 })

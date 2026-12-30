@@ -25,15 +25,18 @@ export const MAX_PARTES = 60
 export type Parte = { numero: string | null; emisor: string | null; nif: string | null; fecha: string | null; total: number | null; paginas: number[] }
 export type Entendido = { que: 'una' } | { que: 'varias'; partes: Parte[] } | { que: 'duda'; motivo: string }
 
-/** El número de una factura para compararlo: solo letras y cifras, como conta_clave_numero en la base. */
-export const claveNumero = (x: string | null | undefined): string => (x ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+const soloLetrasYCifras = (x: string | null | undefined): string => (x ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+/** El número de una factura para compararlo, como conta_clave_numero en la base: solo letras y cifras, y «S/N» o «000» es no tener número. */
+export const claveNumero = (x: string | null | undefined): string => soloLetrasYCifras(x).replace(/^(SN|SINNUMERO|SINNMERO|SINNUM|0+)$/, '')
 
 const texto = (x: unknown, largo: number): string | null => (typeof x === 'string' && x.trim() && x.trim().toLowerCase() !== 'null' ? x.trim().slice(0, largo) : null)
 
-/** La misma factura dicha dos veces: el mismo número, y nada que diga que son de dos emisores o de dos importes. */
+/** La misma factura dicha dos veces (la original y su copia): el mismo número, y nada que diga que son de dos emisores, dos días o dos importes. Ante la duda son dos: una
+ * repetida se reconoce al apuntarla, y una fundida con otra se perdería. */
 function laMisma(a: Parte, b: Parte): boolean {
   if (!claveNumero(a.numero) || claveNumero(a.numero) !== claveNumero(b.numero)) return false
-  if (a.nif && b.nif && claveNumero(a.nif) !== claveNumero(b.nif)) return false
+  if (a.nif && b.nif ? soloLetrasYCifras(a.nif) !== soloLetrasYCifras(b.nif) : soloLetrasYCifras(a.emisor) !== soloLetrasYCifras(b.emisor)) return false
+  if (a.fecha && b.fecha && a.fecha !== b.fecha) return false
   return a.total == null || b.total == null || Math.abs(a.total - b.total) <= 0.02
 }
 

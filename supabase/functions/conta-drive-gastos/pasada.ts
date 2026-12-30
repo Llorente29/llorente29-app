@@ -52,7 +52,7 @@ export interface PuertoDrive {
   /** VAR1 · Guarda lo contestado y devuelve lo que queda guardado: si ya se sabía, lo de antes. Con «duda», el fichero queda en error y cuenta como intento suyo. */
   guardarReparto?(carpetaId: string, f: FicheroDrive, paginas: number, x: Entendido, uso: unknown): Promise<Reparto>
   /** VAR1 · Lo propuesto pasa a ser lo que vale. Si el PDF ya se leyó entero, la factura que salió de él pasa a ser la pieza que le toca. */
-  activarReparto?(repartoId: string): Promise<{ estado: 'varias' | 'a_mano' | 'leyendo'; texto: string }>
+  activarReparto?(repartoId: string, /** El del PDF entero, por si ya llegó por otro lado. */ sha256: string): Promise<{ estado: 'varias' | 'a_mano' | 'leyendo'; texto: string; /** La factura que ya se leyó del PDF entero (desde 1). */ leida?: number | null }>
   ahora(): number
 }
 
@@ -67,7 +67,7 @@ export const MAX_INTENTOS = 3
 /** DRV3 · Tantas caídas seguidas y se deja la carpeta para la siguiente vuelta: la lectura no va, para nadie. */
 export const CAIDAS_SEGUIDAS = 3
 export const clave = (f: Pick<FicheroDrive, 'id' | 'md5'>) => `${f.id}:${f.md5 ?? ''}`
-/** VAR1 · Más páginas que estas no son facturas seguidas: se lee entero, como siempre. */
+/** VAR1 · Un PDF con más páginas que estas no se mira solo: se dice, y lo separa una persona. */
 export const MAX_PAGINAS = 100
 /** VAR1 · La factura n (desde 1) de un PDF, como si fuera un fichero: con el md5 del PDF, para que si cambia el PDF sean otras. Igual que en _conta_drive_reparto_activar. */
 export const pieza = (f: Pick<FicheroDrive, 'id' | 'md5'>, n: number) => ({ id: `${f.id}#${n}`, md5: `${f.md5 ?? ''}#${n}` })
@@ -184,7 +184,7 @@ async function leerPiezas(c: Carpeta, f: PorLeer, partes: readonly Parte[], cual
       const sha = await p.sha256(bytes)
       const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${n}-${sha.slice(0, 12)}-${nombreSeguro(f.nombre, 'application/pdf')}`
       await p.subir(ruta, bytes, 'application/pdf')
-      const l = await p.llegada(c.id, { ruta, nombre: comun.nombre, tipo: 'application/pdf', bytes: bytes.length, sha256: sha, driveId: z.id, rutaDrive: f.ruta, creado: f.creado })
+      const l = await p.llegada(c.id, { ruta, nombre: comun.nombre, tipo: 'application/pdf', bytes: bytes.length, sha256: sha, driveId: `${z.id}:${(f.md5 ?? '').slice(0, 8)}`, rutaDrive: f.ruta, creado: f.creado })
       inboxId = l.id
       if (l.yaEstaba && (!['recibido', 'leyendo', 'error'].includes(l.estado ?? '') || await p.enLote?.(l.id))) {
         await p.apuntar(c.id, { ...comun, inboxId, estado: 'repetido', texto: 'Ya estaba: el mismo fichero llegó antes.' })
@@ -217,8 +217,10 @@ const NO_SE_ABRE = 'El PDF trae varias facturas y no se puede abrir para separar
 export const siSePuedeCortar = (x: Entendido, pdf: Pick<PdfAbierto, 'protegido'>): Entendido =>
   (x.que === 'varias' && pdf.protegido ? { que: 'duda', motivo: `trae ${x.partes.length} facturas y está protegido` } : x)
 
+export const demasiadasPaginas = (n: number): Entendido => ({ que: 'duda', motivo: `tiene ${n} páginas y no se ha mirado cuántas trae` })
+
 /** VAR1 · ¿Se lee entero o por facturas? Lo que ya se sabe no se vuelve a preguntar; lo que se pregunta se guarda antes de leer nada. */
-async function separar(c: Carpeta, f: PorLeer, bytes: Uint8Array, ruta: string, sabido: Reparto | undefined, p: PuertoDrive): Promise<Separado> {
+async function separar(c: Carpeta, f: PorLeer, bytes: Uint8Array, sha: string, ruta: string, sabido: Reparto | undefined, p: PuertoDrive): Promise<Separado> {
   if (!p.abrir || !p.preguntar || !p.guardarReparto || !p.activarReparto || sabido?.estado === 'una') return { que: 'entero', subido: false }
   const pdf = await p.abrir(bytes)
   if (!pdf) {
@@ -228,7 +230,11 @@ async function separar(c: Carpeta, f: PorLeer, bytes: Uint8Array, ruta: string, 
   let reparto = sabido
   let subido = false
   if (!reparto || reparto.estado === 'duda') {
-    if (pdf.paginas < 2 || pdf.paginas > MAX_PAGINAS) return { que: 'entero', subido: false }
+    if (pdf.paginas < 2) return { que: 'entero', subido: false }
+    if (pdf.paginas > MAX_PAGINAS) {
+      await p.guardarReparto(c.id, f, pdf.paginas, demasiadasPaginas(pdf.paginas), null)
+      return { que: 'no_se_lee_ahora', caida: false }
+    }
     await p.subir(ruta, bytes, 'application/pdf')
     subido = true
     const x = await p.preguntar(c, { ruta, md5: f.md5, paginas: pdf.paginas })
@@ -241,18 +247,20 @@ async function separar(c: Carpeta, f: PorLeer, bytes: Uint8Array, ruta: string, 
   }
   if (reparto.estado === 'una') return { que: 'entero', subido }
   if (reparto.estado === 'duda' || reparto.estado === 'a_mano') return { que: 'no_se_lee_ahora', caida: false } // nunca entero: consta que trae varias
+  let cuales = f.piezas ?? reparto.partes.map((_, k) => k + 1)
   if (reparto.estado === 'propuesto') {
-    const a = await p.activarReparto(reparto.id)
+    const a = await p.activarReparto(reparto.id, sha)
     if (a.estado !== 'varias') return { que: 'no_se_lee_ahora', caida: false }
+    cuales = cuales.filter((n) => n !== a.leida) // esa ya salió del PDF entero (de este papel o de otro igual)
   }
-  // Un PDF de esta lista no tiene ninguna factura vista todavía, salvo que venga con las que le faltan.
-  return { que: 'piezas', partes: reparto.partes, cuales: f.piezas ?? reparto.partes.map((_, k) => k + 1), pdf }
+  return { que: 'piezas', partes: reparto.partes, cuales, pdf }
 }
 
 export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: number; hastaMs: number }): Promise<Resumen> {
   const lista = await p.listar(c.folderId)
-  const vistos = await p.vistos(c.id)
+  // Los repartos, antes que lo visto: si alguien activa uno entre medias, se ve su fila y aún no su reparto, y no se hace nada hasta la vuelta siguiente.
   const repartos = await p.repartos?.(c.id) ?? new Map<string, Reparto>()
+  const vistos = await p.vistos(c.id)
   const { leer, apartar } = repartir(lista, vistos, c.desde, c.saltar, repartos)
   const r: Resumen = { enDrive: lista.length, nuevos: 0, facturas: 0, repetidas: 0, fuera: 0, otros: apartar.length, fallos: 0, quedan: 0, texto: '' }
   for (const a of apartar) {
@@ -286,7 +294,8 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       if (real) f.tipoLeido = real.tipo
       const ruta = `${c.accountId}/drive/${c.id}/${f.id}/${nombreSeguro(f.nombre, f.tipoLeido)}`
       const contenido = real?.bytes ?? bytes
-      const s: Separado = f.tipoLeido === 'application/pdf' ? await separar(c, f, contenido, ruta, repartos.get(clave(f)), p) : { que: 'entero', subido: false }
+      const sha = await p.sha256(bytes)
+      const s: Separado = f.tipoLeido === 'application/pdf' ? await separar(c, f, contenido, sha, ruta, repartos.get(clave(f)), p) : { que: 'entero', subido: false }
       if (s.que === 'no_se_lee_ahora') {
         caidas = s.caida ? caidas + 1 : 0
         if (s.apuntar) await p.apuntar(c.id, { ...comun, inboxId: null, estado: 'error', texto: s.apuntar })
@@ -299,7 +308,6 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
         caidas = await leerPiezas(c, f, s.partes, s.cuales, s.pdf, p, r, o.hastaMs) ? caidas + 1 : 0
         continue
       }
-      const sha = await p.sha256(bytes)
       if (!s.subido) await p.subir(ruta, contenido, f.tipoLeido) // el sha es el de lo que llegó: con él se sabe si ya vino por el correo
       const l = await p.llegada(c.id, { ruta, nombre: f.nombre, tipo: f.tipoLeido, bytes: bytes.length, sha256: sha, driveId: f.id, rutaDrive: f.ruta, creado: f.creado })
       inboxId = l.id

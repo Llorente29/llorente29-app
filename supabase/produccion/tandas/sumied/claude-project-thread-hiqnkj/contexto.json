@@ -1,15 +1,17 @@
 {
- "_que": "VAR1 · Los PDF de Drive con varias facturas: una tabla y cuatro funciones nuevas, un estado más en conta_drive_fichero y dos funciones que solo leen. El contexto de verdad lo mide el workflow en el ensayo.",
+ "_que": "VAR1 · Los PDF de Drive con varias facturas: una tabla y cuatro funciones nuevas, un estado más en conta_drive_fichero y cuatro funciones cambiadas. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-30T14:05Z",
  "tanda": {
-  "supabase/migrations/20261230T1930_hiqnkj_var1_reparto_de_pdf.sql": "f91b418ea113efdaaddb535b2265d4cc"
+  "supabase/migrations/20261230T1930_hiqnkj_var1_reparto_de_pdf.sql": "f94bbff03b360c2ba172b385530ee43d"
  },
  "contexto": {
   "tablas": [
    "public.conta_drive_fichero"
   ],
   "funciones": [
+   "public._conta_drive_avisar()",
    "public._conta_drive_gasto(uuid)",
+   "public._conta_drive_tomar(uuid,text)",
    "public.conta_drive_carpetas(uuid)"
   ],
   "filas": {},

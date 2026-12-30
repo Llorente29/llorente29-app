@@ -86,9 +86,41 @@ begin
   r := public._conta_drive_reparto_guardar(k, jsonb_build_object('drive_id', 'venta', 'md5', 'm', 'nombre', 'venta.pdf', 'paginas', 4, 'estado', 'propuesto', 'partes', p));
   if (public._conta_drive_reparto_activar((r->>'id')::uuid)->>'estado') <> 'a_mano' then raise exception 'VAR1: una venta ya apuntada sin saber cuál, a mano'; end if;
 
+  -- 8 · Otra copia de un PDF ya leído entero (por correo, o en otra carpeta): la factura que salió de él no se vuelve a leer, tampoco si aquel ya está separado.
+  r := public._conta_drive_reparto_guardar(k, jsonb_build_object('drive_id', 'copia', 'md5', 'm', 'nombre', 'copia.pdf', 'paginas', 4, 'estado', 'propuesto', 'partes', p));
+  x := public._conta_drive_reparto_activar((r->>'id')::uuid, repeat('1', 64));
+  if (x->>'leida')::int is distinct from 2 or not exists (select 1 from public.conta_drive_fichero f join public.document_inbox d on d.id = f.inbox_id
+       where f.carpeta_id = k and f.drive_id = 'copia#2' and f.md5 = 'm#2' and f.estado = 'repetido' and d.supplier_invoice_id = s) then raise exception 'VAR1: la copia, %', x; end if;
+
+  -- 9 · Falló entero y alguien lo leyó a mano desde Documentos: su factura cuenta como leída.
+  insert into public.document_inbox (account_id, company_id, channel, status, email_id, file_path, sha256, supplier_invoice_id) values (a, e, 'correo', 'factura', 'drive:amano', a || '/x/amano.pdf', repeat('5', 64), s) returning id into i;
+  perform public._conta_drive_apuntar(k, jsonb_build_object('drive_id', 'amano', 'md5', 'm', 'nombre', 'amano.pdf', 'inbox_id', i, 'estado', 'error', 'texto', 'x'));
+  r := public._conta_drive_reparto_guardar(k, jsonb_build_object('drive_id', 'amano', 'md5', 'm', 'nombre', 'amano.pdf', 'paginas', 4, 'estado', 'propuesto', 'partes', p));
+  x := public._conta_drive_reparto_activar((r->>'id')::uuid);
+  if (x->>'leida')::int is distinct from 2 or (select f.inbox_id from public.conta_drive_fichero f where f.carpeta_id = k and f.drive_id = 'amano#2') is distinct from i
+     or (select f.estado from public.conta_drive_fichero f where f.carpeta_id = k and f.drive_id = 'amano') <> 'varias' then raise exception 'VAR1: leída a mano, %', x; end if;
+
+  -- 10 · Una duda sobre un papel que se apartó sin bajarlo también se agota, y su llegada fallida se cierra.
+  perform public._conta_drive_apuntar(k, jsonb_build_object('drive_id', 'aparte', 'md5', 'm', 'nombre', 'aparte', 'estado', 'no_se_lee', 'texto', 'x'));
+  for n in 1..3 loop
+    perform public._conta_drive_reparto_guardar(k, jsonb_build_object('drive_id', 'aparte', 'md5', 'm', 'nombre', 'aparte', 'paginas', 2, 'estado', 'duda', 'motivo', 'x'));
+  end loop;
+  if not (select y.agotado from public._conta_drive_vistos(k) y where y.drive_id = 'aparte') then raise exception 'VAR1: una duda que no se agota se paga en cada vuelta'; end if;
+
+  -- 11 · Lo que lleva dos días sin entrar se avisa, una vez. Del PDF «leido» faltan la 1 y la 3.
+  perform public._conta_drive_avisar();
+  if exists (select 1 from public.system_alert_queue where kind = 'conta_drive_sin_entrar' and account_id = a) then raise exception 'VAR1: aún no toca avisar'; end if;
+  update public.conta_drive_reparto set cambiado_en = now() - interval '3 days' where carpeta_id = k and drive_id = 'leido';
+  x := public._conta_drive_avisar(); perform public._conta_drive_avisar();
+  if (x->>'sin_entrar')::int <> 2 or (select count(*) from public.system_alert_queue where kind = 'conta_drive_sin_entrar' and account_id = a) <> 1 then raise exception 'VAR1: el aviso, %', x; end if;
+
+  -- 12 · Una pasada que se corta no vuelve a ser la primera.
+  if public._conta_drive_tomar(k, 'reloj') is null then raise exception 'VAR1: tomar'; end if;
+  if (select ultima_pasada_at is null from public.conta_drive_carpeta where id = k) then raise exception 'VAR1: tomar no apunta la hora'; end if;
+
   if has_table_privilege('authenticated', 'public.conta_drive_reparto', 'select') or has_table_privilege('anon', 'public.conta_drive_reparto', 'select')
-     or has_function_privilege('authenticated', 'public._conta_drive_reparto_activar(uuid)', 'execute') or has_function_privilege('authenticated', 'public._conta_drive_reparto_guardar(uuid,jsonb)', 'execute')
-     or has_function_privilege('authenticated', 'public._conta_drive_reparto_leida(uuid)', 'execute') or has_function_privilege('authenticated', 'public._conta_drive_repartos_por_mirar(integer)', 'execute')
+     or has_function_privilege('authenticated', 'public._conta_drive_reparto_activar(uuid,text)', 'execute') or has_function_privilege('authenticated', 'public._conta_drive_reparto_guardar(uuid,jsonb)', 'execute')
+     or has_function_privilege('authenticated', 'public._conta_drive_reparto_leida(uuid,text)', 'execute') or has_function_privilege('authenticated', 'public._conta_drive_repartos_por_mirar(integer)', 'execute')
      or has_function_privilege('authenticated', 'public._conta_drive_gasto(uuid)', 'execute') or has_function_privilege('anon', 'public.conta_drive_carpetas(uuid)', 'execute') then raise exception 'VAR1: permisos'; end if;
   raise notice 'VAR1: bien.';
 end $$;
