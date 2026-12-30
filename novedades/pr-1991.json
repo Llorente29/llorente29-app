@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1991-1",
+  "pr": 1991,
+  "fecha": "2026-12-30T11:32:07Z",
+  "producto": "sumied",
+  "apartado": "Papeles de clientes en Drive",
+  "frase": "el nombre de cada fichero dice si está contabilizado, por revisar, repetido, es anterior o está sin leer. Los PDF y las fotos grandes ya se leen.",
+  "ruta": null
+ },
+ {
+  "id": "1991-2",
+  "pr": 1991,
+  "fecha": "2026-12-30T11:32:07Z",
+  "producto": "folvy",
+  "apartado": "Lectura de albaranes",
+  "frase": "las fotos y los PDF grandes ya se leen.",
+  "ruta": null
+ }
+]
