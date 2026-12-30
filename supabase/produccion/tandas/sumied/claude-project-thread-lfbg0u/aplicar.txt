@@ -1,13 +1,13 @@
-# QBO · el resto de la gestoría de julio de un cliente (41,00), sin enviarlo, y en borrador la rectificativa de la 2026/1/3130 (Julio, 30/12, 9:50 y 9:51). Rama claude-project-thread-lfbg0u. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · la factura que sustituye a la 2026/1/3130 (667,00), sin enviarla, y su cobro en su cuenta (Julio, 30/12, 9:50 y 9:51). Rama claude-project-thread-lfbg0u. Se ensaya y se aplica desde main, antes de fusionar, cuando Julio haya emitido la rectificativa.
 #
-#   1400  DATOS de QBO: emite 1 factura (41,00), le aplica el cobro que ya está apuntado y deja un borrador que emite Julio. AUTORIZO con su nombre. Para si algo no está como se midió
-#         el 30/12, si ese cliente tiene una factura nueva en Sumied o en Cegid, o si no suma al céntimo.
+#   1500  DATOS de QBO: emite 1 factura (667,00), le pasa el cobro que estaba en otro cliente y deja saldada la rectificativa. AUTORIZO con su nombre. Para si la rectificativa no está
+#         emitida, si algo no está como se midió el 30/12, si ese cliente tiene una factura nueva en Sumied o en Cegid, o si no suma al céntimo.
 # No envía correos ni devuelve dinero. Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/qbo-julio-y-borrador-lfbg0u.sql
-supabase/migrations/20261230T1400_lfbg0u_qbo_julio_y_borrador.sql
-sin-vuelta-atras: supabase/migrations/20261230T1400_lfbg0u_qbo_julio_y_borrador.sql · motivo: una factura emitida no se borra; se corrige con su rectificativa. Lo hecho queda en conta_respaldo_lfbg0u_julio.
-esperado: qbo-julio-y-borrador-lfbg0u · facturas de esta tanda · cuántas · céntimos = 1 · 4100
-esperado: qbo-julio-y-borrador-lfbg0u · facturas de esta tanda enviadas = 0
-esperado: qbo-julio-y-borrador-lfbg0u · rectificativas de la 2026/1/3130 · cuántas · céntimos = 1 · -66700
-esperado: qbo-julio-y-borrador-lfbg0u · banco de QBO del 01/10 al 24/12, en céntimos = como antes
-esperado: qbo-julio-y-borrador-lfbg0u · facturas de QBO emitidas hasta el 28/12/2026 · cuántas · total = como antes
+cuenta: scripts/conta/produccion/cuentas/qbo-sociedades-y-suplidos-lfbg0u.sql
+supabase/migrations/20261230T1500_lfbg0u_qbo_sociedades_y_suplidos.sql
+sin-vuelta-atras: supabase/migrations/20261230T1500_lfbg0u_qbo_sociedades_y_suplidos.sql · motivo: una factura emitida no se borra; se corrige con su rectificativa. Lo de antes queda en conta_respaldo_lfbg0u_sociedades.
+esperado: qbo-sociedades-y-suplidos-lfbg0u · facturas de esta tanda · cuántas · céntimos = 1 · 66700
+esperado: qbo-sociedades-y-suplidos-lfbg0u · facturas de esta tanda enviadas = 0
+esperado: qbo-sociedades-y-suplidos-lfbg0u · saldado de la rectificativa de la 2026/1/3130, en céntimos = -66700
+esperado: qbo-sociedades-y-suplidos-lfbg0u · banco de QBO del 01/10 al 24/12, en céntimos = como antes
+esperado: qbo-sociedades-y-suplidos-lfbg0u · facturas de QBO emitidas hasta el 28/12/2026 · cuántas · total = como antes
