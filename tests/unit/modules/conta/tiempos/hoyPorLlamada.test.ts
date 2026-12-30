@@ -28,3 +28,24 @@ describe('leerHoyEmpresas', () => {
     expect(r?.size).toBe(385)
   })
 })
+
+describe('leerHoyEmpresas: lecturas a la vez', () => {
+  it('dos lecturas de las mismas empresas a la vez comparten las llamadas', async () => {
+    const { olvidarHoyEmpresas } = await import('@/modules/conta/services/hoyEmpresasService')
+    olvidarHoyEmpresas(); llamadas.length = 0
+    const ids = Array.from({ length: 40 }, (_, i) => `f${i}`)
+    const [a, b, c] = await Promise.all([
+      leerHoyEmpresas('cuenta', ids, '2026-12-29', false), leerHoyEmpresas('cuenta', ids, '2026-12-29', true), leerHoyEmpresas('cuenta', [...ids].reverse(), '2026-12-29', false),
+    ])
+    expect(llamadas.flat().sort()).toEqual([...ids].sort())   // cada empresa se pidió UNA vez
+    expect(a?.size).toBe(40); expect(b?.size).toBe(40); expect(c?.size).toBe(40)
+  })
+  it('otra cuenta o otro día no comparten', async () => {
+    const { olvidarHoyEmpresas } = await import('@/modules/conta/services/hoyEmpresasService')
+    olvidarHoyEmpresas(); llamadas.length = 0
+    await leerHoyEmpresas('cuenta', ['g1'], '2026-12-29', false)
+    await leerHoyEmpresas('cuenta', ['g1'], '2026-12-30', false)
+    await leerHoyEmpresas('otra', ['g1'], '2026-12-29', false)
+    expect(llamadas.length).toBe(3)
+  })
+})
