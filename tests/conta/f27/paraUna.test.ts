@@ -53,6 +53,10 @@ describe('EMI2 · emitir una', () => {
     X.mira = { seguro: true, yaEstan: [42], texto: '2026/2/42' }
     await expect(leerErp10ParaUna(P)).rejects.toThrow('ERP10 ya tiene la 2026/2/42 y no ha entrado en Sumied')
   })
+  it('no entra, pero la facturación de ERP10 ya la cuenta: la base sigue detrás y se emite', async () => {
+    X.mira = { seguro: true, yaEstan: [42], texto: '2026/2/42' }; X.ultimaErp10 = 42
+    await expect(leerErp10ParaUna(P)).resolves.toBeTruthy()
+  })
   it('ERP10 no contesta: no se emite', async () => {
     X.falla = 'ERP10 no contesta'
     await expect(leerErp10ParaUna(P)).rejects.toThrow('ERP10 no contesta')

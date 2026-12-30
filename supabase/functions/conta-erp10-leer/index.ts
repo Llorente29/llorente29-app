@@ -40,7 +40,7 @@
 //   · { company_id, accion: 'bienes', ensayo }: ALT4c (19/12) · los BIENES DE INVERSIÓN (GET …/inmovilizados/{empresa}; conta_importar_empresa_erp10_bienes;
 //     _shared/erp10BienesTraer.ts). Lo de Clasificacion o % desconocido entra «a revisar» y sin amortizar. Con ensayo (por defecto) no escribe.
 //   · { company_id, accion: 'numero', ejercicio, serie }: EMI2 (30/12) · antes de emitir UNA factura: ¿tiene ya la contabilidad de ERP10 el
-//     número que daría Sumied (o uno mayor de esa serie)? Dos preguntas en vez de releerla entera (_shared/erp10NumeroLibre.ts). Una empresa
+//     número que daría Sumied (o uno mayor de esa serie)? Unas preguntas cortas en vez de releerla entera (_shared/erp10NumeroLibre.ts). Una empresa
 //     sin día de inicio no se mira (aplica: false), como en «Traer lo nuevo». Un administrador o un encargado (los que emiten).
 //   · { company_id, accion: 'saldos', desde, hasta }: las líneas de los apuntes
 //     entre los dos días, sumadas por cuenta (el sumas y saldos del paso 3, sin
@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
     const { data: inicio, error: e1 } = await srv.rpc("conta_dia_de_inicio", { p_company: companyId });
     if (e1) return json({ error: `no se ha podido leer el día de inicio: ${e1.message}` }, 500);
     if (!inicio) return json({ ok: true, aplica: false, seguro: true, yaEstan: [], texto: null });
-    try { pedidoNumero = await numeroQueSaldria(sb, srv, companyId, ejercicio, serie); }
+    try { pedidoNumero = await numeroQueSaldria(sb, srv, companyId, ejercicio, serie, String(inicio)); }
     catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
     if (!pedidoNumero) return json({ ok: true, aplica: true, seguro: false, yaEstan: [], texto: null });
   }
@@ -283,7 +283,7 @@ Deno.serve(async (req) => {
     }
     if (accion === "numero" && pedidoNumero) {
       const t0 = Date.now();
-      await c.cliente.probar(); // entrar una vez, antes de las dos preguntas a la vez
+      await c.cliente.probar(); // entrar una vez, antes de las preguntas a la vez
       const r = await mirarNumero(c.cliente, pedidoNumero);
       // Cómo se ha sabido y lo que ha tardado: sin números ni nombres.
       console.log(JSON.stringify({ accion, como: r.como, seguro: r.seguro, yaEstan: r.yaEstan.length, control: !!pedidoNumero.control, ms: Date.now() - t0 }));
@@ -336,10 +336,10 @@ Deno.serve(async (req) => {
  */
 // deno-lint-ignore no-explicit-any
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function numeroQueSaldria(sb: any, srv: any, companyId: string, ejercicio: number, serie: string) {
+async function numeroQueSaldria(sb: any, srv: any, companyId: string, ejercicio: number, serie: string, inicio: string) {
   const { data: series, error } = await sb.rpc("conta_venta_series_para_emitir", { p_company: companyId, p_anio: ejercicio });
   if (error) throw new Error(`no se ha podido leer la numeración: ${error.message}`);
-  const s = ((series ?? []) as { serie: string; siguiente: number; siguiente_texto: string; ultima_fecha: string | null }[]).find((x) => x.serie === serie);
+  const s = ((series ?? []) as { serie: string; siguiente: number; siguiente_texto: string }[]).find((x) => x.serie === serie);
   if (!s) return null;
   const { data: fs, error: e2 } = await srv.from("customer_invoice").select("number_text, entry_id, origin").eq("company_id", companyId).eq("fiscal_year", ejercicio)
     .neq("status", "borrador").not("entry_id", "is", null).order("issued_at", { ascending: false }).limit(50);
@@ -348,8 +348,8 @@ async function numeroQueSaldria(sb: any, srv: any, companyId: string, ejercicio:
   const { data: es, error: e3 } = filas.length ? await srv.from("conta_erp10_envio").select("entry_id").eq("company_id", companyId).eq("estado", "en_erp10").in("entry_id", filas.map((x) => x.entry_id)) : { data: [], error: null };
   if (e3) throw new Error(`no se ha podido leer lo que hay en ERP10: ${e3.message}`);
   const dentro = new Set(((es ?? []) as { entry_id: string }[]).map((x) => x.entry_id));
-  const desde = s.ultima_fecha ?? `${ejercicio}-01-01`, hasta = `${ejercicio}-12-31`;
-  return { ejercicio, serie, siguiente: Number(s.siguiente), texto: s.siguiente_texto, control: filas.find((x) => x.origin === "traida" || dentro.has(x.entry_id))?.number_text ?? null, desde, hasta };
+  return { ejercicio, serie, siguiente: Number(s.siguiente), texto: s.siguiente_texto, control: filas.find((x) => x.origin === "traida" || dentro.has(x.entry_id))?.number_text ?? null,
+    desde: inicio > `${ejercicio}-01-01` ? inicio : `${ejercicio}-01-01` };
 }
 
 /** X31 · Los números de ERP10 que Sumied conoce de la sociedad: lo que salió por la conexión (con su cobro) y con el Excel. */

@@ -250,7 +250,7 @@ export default function FacturaVentaPage() {
     if (f?.rectificativa && f.serie === '2') {
       try {
         const x = await leerErp10ParaUna({ accountId, companyId, serie: '2', ejercicio: Number(f.fecha.slice(0, 4)), quien: userName ?? null }, setAvance)
-        pasos.push({ ok: true, texto: x.asientos ? lineaErp10Leido(x) + '.' : 'Comprobado en ERP10: su número no lo tiene ninguna otra.' })
+        pasos.push({ ok: true, texto: x.asientos || x.noSe.length ? lineaErp10Leido(x) + '.' : 'Su número, comprobado en ERP10.' })
         if (x.sinContabilizar) pasos.push({ ok: false, texto: `${avisoSinContabilizar(x.sinContabilizar)}.` })
       } catch (e) {
         acabar({ numero: '', total: 0, pasos: [{ ok: false, texto: fraseNoLeido(e instanceof Error ? e.message : String(e), 'rectificativa') }] }, id!)

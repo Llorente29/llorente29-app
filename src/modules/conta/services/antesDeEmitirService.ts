@@ -86,9 +86,11 @@ export async function leerErp10ParaUna(p: { accountId: string; companyId: string
   if (!delante && m.seguro && !m.yaEstan.length) return { leidoAt: u.leidoAt, traidas: [], asientos: 0, noSe: [], sinContabilizar: '' }
   if (delante || m.yaEstan.length) avance?.('ERP10 tiene facturas que Sumied no conoce: trayéndolas antes de numerar…')
   const r = await leerErp10AntesDeEmitir({ ...p, series: [p.serie] }, avance)
-  // Lo que la contabilidad de ERP10 ya numeró tiene que estar ahora en Sumied: si no ha entrado, ese número se repetiría.
-  const ultimo = m.yaEstan.length ? Math.max(...m.yaEstan) : 0
-  if (ultimo > (await ultimoEnSumied(p.accountId, p.companyId, p.ejercicio, p.serie) ?? 0)) {
+  // Lo que la contabilidad de ERP10 ya numeró tiene que estar ahora en Sumied o en la facturación de ERP10, que es de donde sigue la base:
+  // si no, ese número se repetiría.
+  const ultimo = Math.max(0, ...m.yaEstan)
+  const deLaBase = Math.max(0, ...u.leidas.map((l) => l.ultimo ?? 0), await ultimoEnSumied(p.accountId, p.companyId, p.ejercicio, p.serie) ?? 0)
+  if (ultimo > deLaBase) {
     throw new Error(`ERP10 ya tiene la ${numeroErp10(p.ejercicio, p.serie, ultimo)} y no ha entrado en Sumied${r.noSe.length ? `: ${r.noSe[0].replace(/\.$/, '')}` : ''}. Mírala en «Traer lo nuevo de ERP10»`)
   }
   return r
