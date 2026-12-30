@@ -22,7 +22,7 @@ select public._restaurar_funcion('public._conta_crm_avisar(uuid, uuid, text, tex
 select public._restaurar_funcion('public._conta_cyn_estado_ver(text, timestamptz, text)', '20261230T2110_4ujgub_cor1_correo');
 select public._restaurar_funcion('public.conta_cyn_buzon(uuid, boolean)', '20261230T2110_4ujgub_cor1_correo');
 select public._restaurar_funcion('public.conta_cyn_poner_plazo(uuid, date, text, date)', '20261230T2110_4ujgub_cor1_correo');
-select public._restaurar_funcion('public.conta_cyn_avisar_plazos()', '20261230T2110_4ujgub_cor1_correo');
+select public._restaurar_funcion('public._conta_cyn_avisar_a(uuid, uuid, uuid, text, text)', '20261230T2110_4ujgub_cor1_correo');
 
 alter table public.conta_cyn_notificacion drop column if exists propuesta;
 do $$ begin

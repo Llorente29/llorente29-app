@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING (y la base local del W09). Prueba de COR1 (20261230T2110_4ujgub_cor1_correo), en ROLLBACK. Todo inventado.
 -- Nombra lo que cambia: public._conta_cyn_estado_ver(text, timestamptz, text), public.conta_cyn_buzon(uuid, boolean),
--- public.conta_cyn_poner_plazo(uuid, date, text, date), public.conta_cyn_avisar_plazos() y public._conta_crm_avisar(uuid, uuid, text, text, uuid, uuid).
+-- public.conta_cyn_poner_plazo(uuid, date, text, date), public._conta_cyn_avisar_a(uuid, uuid, uuid, text, text) y public._conta_crm_avisar(uuid, uuid, text, text, uuid, uuid).
 --   1 · Solo contacto@, compartido y conectado, y solo si está encendido. Lo enciende la administradora; una empleada, no.
 --   2 · Entra «por revisar», con su cliente por NIF o por nombre, su documento y el plazo propuesto. El mismo documento, o el mismo acto en otro PDF, una vez.
 --   3 · La que alguien manda a contacto@ sin ser de un cliente no entra. La reenviada sin cliente, sí, y lo dice.
@@ -118,7 +118,9 @@ do $$
 declare v_tarea uuid := (select tarea_id from public.conta_cyn_notificacion where id = (select id from cor1 where k = 'n1')); x record;
 begin
   perform public.conta_cyn_avisar_plazos();
-  if exists (select 1 from public.conta_cyn_notificacion_aviso z join public.conta_cyn_notificacion n on n.id = z.notificacion_id where n.origen = 'correo') then raise exception 'PRUEBA COR1 · 4a: avisa antes de vencer'; end if;
+  if exists (select 1 from public.conta_crm_aviso where url like '/conta/despacho/notificaciones%' and split_part(url, 'n=', 2) in (select id::text from public.conta_cyn_notificacion where origen = 'correo')) then raise exception 'PRUEBA COR1 · 4a: avisa antes de vencer'; end if;
+  -- Solo en Sumied (la columna llegó con la 20261226T1200; en una base sin ella no hay copia que hacer).
+  if to_jsonb((select t from public.conta_crm_tarea t where t.id = v_tarea)) ->> 'solo_sumied' = 'false' then raise exception 'PRUEBA COR1 · 4e: su tarea se copiaría a Bitrix24'; end if;
   if (select vencida_avisada_at from public.conta_crm_tarea where id = v_tarea) is null then raise exception 'PRUEBA COR1 · 4b: su tarea avisaría al pasarse'; end if;
   select a.avisos = (select count(*) from public.conta_crm_aviso) avisos, a.altas = (select count(*) from public.conta_crm_alta_pendiente) altas, a.correos = (select count(*) from public.conta_crm_correo_cola) correos into x from cor1_antes a;
   if not (x.avisos and x.altas and x.correos) then raise exception 'PRUEBA COR1 · 4c: algo ha avisado: %', to_jsonb(x); end if;

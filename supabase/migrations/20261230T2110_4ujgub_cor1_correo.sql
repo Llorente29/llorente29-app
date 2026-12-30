@@ -6,7 +6,7 @@
 -- cambia: public._conta_cyn_estado_ver(text,timestamptz,text) · prueba: supabase/staging/sql/20261230_cor1_correo_prueba.sql
 -- cambia: public.conta_cyn_buzon(uuid,boolean) · prueba: supabase/staging/sql/20261230_cor1_correo_prueba.sql
 -- cambia: public.conta_cyn_poner_plazo(uuid,date,text,date) · prueba: supabase/staging/sql/20261230_cor1_correo_prueba.sql
--- cambia: public.conta_cyn_avisar_plazos() · prueba: supabase/staging/sql/20261230_cor1_correo_prueba.sql
+-- cambia: public._conta_cyn_avisar_a(uuid,uuid,uuid,text,text) · prueba: supabase/staging/sql/20261230_cor1_correo_prueba.sql
 -- cambia: public._conta_crm_avisar(uuid,uuid,text,text,uuid,uuid) · prueba: supabase/staging/sql/20261230_cor1_correo_prueba.sql
 --
 --   1. conta_cyn_correo: qué buzón se recoge (solo contacto@, compartido y ya conectado al CRM), si está encendido y cómo fue la última pasada.
@@ -14,6 +14,7 @@
 --   2. Lo que usa la función conta-cyn-correo (solo el servidor): toca, mirados, mirado, apuntar y pasada. El mismo documento entra una vez.
 --   3. Entran como «Falta el plazo», con lo leído en el documento propuesto (propuesta): el plazo lo pone siempre una persona.
 --   4. CALLADAS: una de estas no genera ningún aviso, ni al entrar, ni al asignarla, ni antes de vencer, ni su tarea al pasarse. Nada a clientes.
+--      La tarea de contestar una notificación, de cualquier origen, se queda solo en Sumied: no se copia a Bitrix24 (Julio, 30/12).
 --   5. conta_cyn_correo_despertar, cada 10 minutos. Se enciende en los despachos con contacto@ conectado (lo pide Julio); se apaga en «Avisos del buzón».
 --
 -- Solo lee el buzón: no marca, no mueve y no contesta. Nada en el camino del pedido. Ninguna clave en la base.
@@ -22,7 +23,7 @@
 select public._respaldar_funcion('public._conta_cyn_estado_ver(text, timestamptz, text)', '20261230T2110_4ujgub_cor1_correo');
 select public._respaldar_funcion('public.conta_cyn_buzon(uuid, boolean)', '20261230T2110_4ujgub_cor1_correo');
 select public._respaldar_funcion('public.conta_cyn_poner_plazo(uuid, date, text, date)', '20261230T2110_4ujgub_cor1_correo');
-select public._respaldar_funcion('public.conta_cyn_avisar_plazos()', '20261230T2110_4ujgub_cor1_correo');
+select public._respaldar_funcion('public._conta_cyn_avisar_a(uuid, uuid, uuid, text, text)', '20261230T2110_4ujgub_cor1_correo');
 select public._respaldar_funcion('public._conta_crm_avisar(uuid, uuid, text, text, uuid, uuid)', '20261230T2110_4ujgub_cor1_correo');
 
 -- ── 1 · Tablas ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -161,7 +162,7 @@ begin
       'titulo', left('Contestar · ' || n.asunto || coalesce(' · ' || v_cliente, ''), 200),
       'detalle', 'Notificación de ' || n.organismo || '. El documento y el plazo están en Notificaciones: hay que contestar antes del '
                  || to_char(p_plazo_hasta, 'DD/MM/YYYY') || '.',
-      'vence_at', v_vence, 'responsable_id', v_resp, 'prioridad', 3, 'etiquetas', jsonb_build_array('notificación')));
+      'vence_at', v_vence, 'responsable_id', v_resp, 'prioridad', 3, 'solo_sumied', true, 'etiquetas', jsonb_build_array('notificación')));
     update public.conta_crm_tarea set party_id = n.party_id where id = v_tarea;
     update public.conta_cyn_notificacion set tarea_id = v_tarea where id = n.id;
   end if;
@@ -171,54 +172,22 @@ begin
          || coalesce(public._conta_crm_persona_nombre(n.account_id, v_resp), 'quien la lleva') || ' y vence el ' || to_char(v_vence at time zone 'Europe/Madrid', 'DD/MM/YYYY') || '.';
 end $$;
 
-create or replace function public.conta_cyn_avisar_plazos() returns integer
+create or replace function public._conta_cyn_avisar_a(p_cuenta uuid, p_user uuid, p_notificacion uuid, p_texto text, p_correo text) returns void
 language plpgsql security definer set search_path = public as $$
-declare n record; u uuid; v_a uuid[]; v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_quedan int; v_umbral int; v_clave text; v_que text; v_cuando text; v_n int := 0;
+declare u uuid; v_sup uuid := public._conta_crm_suplente_de(p_cuenta, p_user); v_url text := '/conta/despacho/notificaciones?n=' || p_notificacion;
 begin
-  if auth.uid() is not null then raise exception 'Los avisos de plazo los da el servidor.' using errcode = '42501'; end if;
-  for n in
-    select x.*, p.name cliente, coalesce(a.plazo_aviso_dias, '{5,2,1}') dias, coalesce(a.correo_un_dia, true) correo, a.responsable_id reserva,
-           public._conta_cyn_estado_ver(x.estado, 'infinity', x.origen) ver,
-           case when x.estado = 'abierta' then x.plazo_hasta else (x.abrir_hasta at time zone 'Europe/Madrid')::date end fecha
-      from public.conta_cyn_notificacion x
-      left join public.conta_cyn_ajuste a on a.account_id = x.account_id
-      left join public.party p on p.id = x.party_id
-     where x.estado in ('sin_abrir', 'abierta') and x.origen <> 'correo'
-  loop
-    begin
-      v_que := n.organismo || ' · ' || n.asunto || ' · ' || coalesce(n.cliente, n.notificado, 'cliente por identificar');
-      if n.ver = 'por_revisar' then
-        -- Ya recogida y sin plazo puesto: puede estar corriendo. Cada día hábil, hasta que alguien lo ponga.
-        continue when extract(isodow from v_hoy) > 5;
-        v_quedan := null; v_clave := 'revisar:' || v_hoy; v_cuando := 'Pon el plazo: ya está recogida y puede estar corriendo. ';
-      else
-        continue when n.fecha is null;
-        v_quedan := n.fecha - v_hoy;
-        select min(d) into v_umbral from unnest(n.dias || 0) d where v_quedan >= 0 and v_quedan <= d;
-        continue when v_quedan >= 0 and v_umbral is null;
-        v_clave := n.ver || ':' || n.fecha || ':' || coalesce(v_umbral::text, 'pasado');
-        v_cuando := case when v_quedan < 0 and n.ver = 'abierta' then 'Venció el plazo para contestar (' || to_char(n.fecha, 'DD/MM') || '). '
-                         when v_quedan < 0 then 'Pasó el plazo para abrirla (' || to_char(n.fecha, 'DD/MM') || '): se da por notificada. '
-                         else case when v_quedan = 0 then 'Hoy acaba' when v_quedan = 1 then 'Mañana acaba' else 'Quedan ' || v_quedan || ' días de' end
-                              || case when v_quedan > 1 then 'l plazo para ' else ' el plazo para ' end
-                              || case when n.ver = 'abierta' then 'contestar' else 'abrirla' end || '. ' end;
-      end if;
-      insert into public.conta_cyn_notificacion_aviso (notificacion_id, clave, account_id) values (n.id, v_clave, n.account_id) on conflict do nothing;
-      continue when not found;
-      v_a := case when public._conta_crm_usuario_activo(n.account_id, n.responsable_id) then array[n.responsable_id]
-                  when public._conta_crm_usuario_activo(n.account_id, n.reserva) then array[n.reserva]
-                  else (select array_agg(p.user_id) from public.user_profiles p where p.account_id = n.account_id and p.role = 'admin' and p.active and p.suspended_at is null) end;
-      foreach u in array coalesce(v_a, '{}') loop
-        perform public._conta_cyn_avisar_a(n.account_id, u, n.id, v_cuando || v_que,
-          case when n.correo and v_quedan between 0 and 1 then case v_quedan when 0 then 'Hoy' else 'Mañana' end || ' acaba el plazo de una notificación de ' || n.organismo || '.' end);
-        v_n := v_n + 1;
-      end loop;
-    exception when others then
-      -- Una que falle no deja sin aviso a las demás.
-      raise warning 'NOT1 · aviso de plazo de %: %', n.id, sqlerrm;
-    end;
+  -- COR1 · De las recogidas del correo no se avisa a nadie.
+  if exists (select 1 from public.conta_cyn_notificacion where id = p_notificacion and origen = 'correo') then return; end if;
+  foreach u in array array_remove(array[p_user, v_sup], null) loop
+    insert into public.conta_crm_aviso (account_id, user_id, texto, url)
+    values (p_cuenta, u, left(case when u = p_user then '' else 'Cubres a ' || public._conta_crm_persona_nombre(p_cuenta, p_user) || ': ' end || p_texto, 1000), v_url);
+    -- El correo es interno y no nombra al cliente.
+    if p_correo is not null then
+      perform public._conta_crm_correo_poner(p_cuenta, u, 'vencida', 'Sumied · Una notificación oficial está a punto de vencer',
+        p_correo || E'\n\nÁbrela en Sumied: https://app.sumied.com' || v_url || E'\n\nEste correo es interno.',
+        'cyn-' || p_notificacion || '-' || u || '-' || (now() at time zone 'Europe/Madrid')::date);
+    end if;
   end loop;
-  return v_n;
 end $$;
 
 -- ── 3 · Lo que usa conta-cyn-correo ──────────────────────────────────────────────────────────────────────────────────
