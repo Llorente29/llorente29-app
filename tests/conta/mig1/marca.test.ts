@@ -1,6 +1,6 @@
 // tests/conta/mig1/marca.test.ts · MIG1 · La marca de «ya leída» en el nombre del fichero de Drive, y que cambiarlo no hace leerlo otra vez. Todo inventado.
 import { describe, expect, it } from 'vitest'
-import { conMarca, pasarCarpeta, type PuertoDrive, type Visto } from '../../../supabase/functions/conta-drive-gastos/pasada'
+import { conMarca, pasarCarpeta, permisoParaMarcar, type PuertoDrive, type Visto } from '../../../supabase/functions/conta-drive-gastos/pasada'
 import type { FicheroDrive } from '../../../supabase/functions/_shared/drive/lector'
 
 const F = (id: string, nombre = `${id}.pdf`): FicheroDrive => ({ id, nombre, tipo: 'application/pdf', md5: `md5-${id}`, bytes: 10, creado: '2026-11-20T10:00:00Z', ruta: 'NOVIEMBRE' })
@@ -50,5 +50,23 @@ describe('la marca en el nombre', () => {
       expect((await d.pasar()).facturas).toBe(1)
       expect(d.nombres()).toEqual(['luz.pdf'])
     }
+  })
+  it('una carpeta puesta a mano se marca con el permiso del despacho, y sin él se queda sin marca', async () => {
+    expect(await permisoParaMarcar(true, 'despacho', async () => { throw new Error('no se pide') })).toBe('despacho')
+    expect(await permisoParaMarcar(false, 'servicio', async () => 'despacho')).toBe('despacho')
+    expect(await permisoParaMarcar(false, 'servicio', async () => { throw new Error('sin Drive') })).toBeNull()
+  })
+  it('lo que ya se había leído sin marca se marca en la pasada siguiente, sin leerlo otra vez', async () => {
+    const f = [F('luz')]
+    const antes = drive(f, { sinPermiso: true })
+    await antes.pasar()
+    expect(f[0].nombre).toBe('luz.pdf')
+    const p: PuertoDrive = {
+      listar: async () => f, vistos: async () => [{ clave: 'luz:md5-luz', estado: 'factura', intentos: 1 }], bajar: async () => { throw new Error('no se baja') },
+      sha256: async () => '', subir: async () => {}, llegada: async () => { throw new Error('no llega') }, leer: async () => { throw new Error('no se lee') },
+      apuntar: async () => {}, renombrar: async (_, nombre) => { f[0].nombre = nombre }, ahora: () => 0,
+    }
+    expect((await pasarCarpeta(CARPETA, p, { limite: 10, hastaMs: 100 })).nuevos).toBe(0)
+    expect(f[0].nombre).toBe('luz [LEÍDA].pdf')
   })
 })

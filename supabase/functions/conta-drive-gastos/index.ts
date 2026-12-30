@@ -15,7 +15,7 @@
 //     «comprobar» (que la carpeta se ve) y «pasar» (una pasada ahora por una carpeta encendida).
 //
 // MIG1 (23/12): además, el reloj busca en CLIENTES la carpeta de cada empresa que entra desde ERP10 (_shared/drive/aPunto.ts) y la
-// lee con el permiso de Drive del despacho (conta_drive_conexion); aquí ese permiso solo se usa para leer. Las que alguien puso van primero.
+// lee con el permiso de Drive del despacho (conta_drive_conexion); aquí ese permiso se usa para leer y para la marca del nombre. Las que alguien puso van primero.
 //
 // LOT1 (23/12): las carpetas que encontró Sumied se leen por lotes, a mitad de precio (./lotes.ts). Cada vuelta del reloj recoge primero lo que ha
 // llegado y después manda más. Para volver a leerlas en el acto, sin desplegar: DRIVE_SIN_LOTES = 1 (lo ya mandado se sigue recogiendo).
@@ -28,6 +28,9 @@
 //
 // PAP1 (26/12): «papel», solo del servidor (x-cron-secret): a facturas que ya están y no tienen documento les pone sus páginas de un PDF de su carpeta de
 // Drive (./papel.ts). «permiso_de» dice con el Drive de qué despacho se lee; sin él, con la cuenta de servicio.
+//
+// MIG1b (30/12): la marca [LEÍDA] o [REPETIDA] en el nombre va también en las carpetas que puso una persona (QBO, Anny). Se leen con la cuenta de servicio,
+// que no puede cambiar nombres, y se marcan con el permiso de Drive de su despacho. Si no lo hay, se leen igual y se quedan sin marca.
 //
 // verify_jwt = false (config.toml): el reloj no trae token; a una persona se la comprueba dentro, con su token.
 
@@ -42,7 +45,7 @@ import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLo
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import { piezasDe, ponerPapeles, type PuertoPapel } from "./papel.ts";
 import { esDePaso, recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
-import { pasarCarpeta, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
+import { pasarCarpeta, permisoParaMarcar, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -139,7 +142,7 @@ function puertoLotes(sb: Sb): PuertoLotes {
   };
 }
 
-function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): PuertoDrive {
+function puerto(sb: Sb, acceso: string, marca: string | null, porLotes: boolean): PuertoDrive {
   const rpc = async <T>(f: string, a: Record<string, unknown>): Promise<T> => {
     const { data, error } = await sb.rpc(f, a);
     if (error) throw new Error(`${f}: ${error.message}`);
@@ -203,7 +206,7 @@ function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): Puer
         p: { drive_id: x.driveId, md5: x.md5, nombre: x.nombre, ruta: x.ruta, creado: x.creado, inbox_id: x.inboxId, estado: x.estado, texto: x.texto },
       });
     },
-    ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, acceso, id, nombre) } : {}),
+    ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, marca, id, nombre) } : {}),
     ahora: () => Date.now(),
   };
 }
@@ -342,7 +345,8 @@ async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: 
     const acceso = c.automatica ? await permiso(c.account_id) : await accesoDrive(fetch, CLAVE!);
     const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}) };
     const porLotes = POR_LOTES && c.automatica && por === "reloj"; // quien pulsa «pasar ahora» está esperando
-    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, c.automatica, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
+    const marca = await permisoParaMarcar(c.automatica, acceso, () => permiso(c.account_id));
+    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, marca, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
     await sb.rpc("_conta_drive_acabar", { p_pasada: pasada, p: {
       en_drive: r.enDrive, nuevos: r.nuevos, facturas: r.facturas, repetidas: r.repetidas, fuera: r.fuera, otros: r.otros,
       fallos: r.fallos, quedan: r.quedan, texto: r.texto, fallo: null } });
