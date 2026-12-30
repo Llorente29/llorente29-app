@@ -1,13 +1,15 @@
 {
- "_que": "VEN3 · La primera venta en papel.",
+ "_que": "VEN3 · Las ventas en papel: la primera y las demás.",
  "medido": "2026-12-30T13:35Z",
  "tanda": {
-  "supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql": "f67536a750690527133b81ced773b42d"
+  "supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql": "f67536a750690527133b81ced773b42d",
+  "supabase/migrations/20261230T2100_vvtwk1_ven3_las_demas.sql": "b71adba8fe1d17ed307c27c637d23976"
  },
  "contexto": {
   "tablas": [
    "public.conta_drive_fichero",
-   "public.conta_venta_papel"
+   "public.conta_venta_papel",
+   "public.conta_erp10_salida_empresa"
   ],
   "funciones": [],
   "filas": {},
