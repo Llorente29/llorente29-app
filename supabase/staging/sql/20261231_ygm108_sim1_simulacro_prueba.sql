@@ -111,4 +111,10 @@ begin
   begin perform public.conta_cyn_simulacro_pasar(a, array(select ref from sim1 where k = 'libros')); raise exception 'PRUEBA SIM1 · 5f'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+
+-- La vuelta atrás, con estos mismos datos: no queda nada suyo.
+\i supabase/vuelta-atras/20261231T0010_ygm108_sim1_simulacro.down.sql
+do $$ begin
+  if to_regclass('public.conta_cyn_simulacro') is not null or to_regclass('public.conta_cyn_simulacro_nota') is not null or to_regprocedure('public.conta_cyn_simulacro_lista(uuid,uuid)') is not null then raise exception 'PRUEBA SIM1 · la vuelta atrás deja algo'; end if;
+end $$;
 rollback;

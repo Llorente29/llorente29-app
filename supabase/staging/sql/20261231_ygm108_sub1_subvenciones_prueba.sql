@@ -101,4 +101,10 @@ do $$ declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; begin
   begin perform public.conta_cyn_subv_decidir(a, '1', null, 'apartada'); raise exception 'PRUEBA SUB1 · 6e'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+
+-- La vuelta atrás, con estos mismos datos: no queda nada suyo.
+\i supabase/vuelta-atras/20261231T0020_ygm108_sub1_subvenciones.down.sql
+do $$ begin
+  if to_regclass('public.conta_cyn_bdns') is not null or to_regclass('public.conta_cyn_subv_decision') is not null or to_regprocedure('public.conta_cyn_subv_lista(uuid)') is not null then raise exception 'PRUEBA SUB1 · la vuelta atrás deja algo'; end if;
+end $$;
 rollback;
