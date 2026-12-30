@@ -181,7 +181,7 @@ export async function mandarVenta(
     return await conPdf(ya.numero, actividad)
   }
   const numero = siguienteNumero(filas.filter((f) => Number(f.Actividad) === p.actividad))
-  const cuerpo = { ...p.cuerpo, Numero: numero }
+  const cuerpo: Fila = { ...p.cuerpo, Numero: numero }
   let dif: string[]
   try {
     await erp10.altaEmitidaEstimacion(cuerpo)
