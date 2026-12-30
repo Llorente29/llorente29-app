@@ -33,6 +33,9 @@
 // [CONTABILIZADA], [REPETIDA], [POR REVISAR], [NO ES FACTURA], [ANTERIOR] o [SIN LEER]. Se leen con la cuenta de servicio, que no puede cambiar nombres,
 // y se marcan con el permiso de Drive de su despacho. Si no lo hay, se leen igual y se quedan sin marca.
 //
+// DRV4 (Julio, 30/12: «en el resto de clientes veo facturas sin procesar»): esa misma marca, en todas las carpetas. [LEÍDA] ya no se pone: no decía si estaba
+// contabilizada. El rastreo dice además en qué carpetas hay papeles del trimestre que no son de ningún cliente conocido.
+//
 // verify_jwt = false (config.toml): el reloj no trae token; a una persona se la comprueba dentro, con su token.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -41,7 +44,7 @@ import { falloDeLlamada, type ClaseFallo } from "../_shared/lecturaFallo.ts";
 import { accesoDrive, bajarDeDrive, carpetaDelEnlace, claveDeServicio, FalloDrive, listarCarpeta, nombreDeCarpeta } from "../_shared/drive/lector.ts";
 import { acceso as accesoDespacho, renombrar, subcarpetas } from "../_shared/drive/escritor.ts";
 import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/aPunto.ts";
-import { ficherosDesde, rastrear, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
+import { ficherosDesde, rastrear, sinCliente, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
 import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import { piezasDe, ponerPapeles, type PuertoPapel } from "./papel.ts";
@@ -145,7 +148,7 @@ function puertoLotes(sb: Sb): PuertoLotes {
 }
 
 /** MIG1b · Cómo está cada fichero de esa carpeta en la contabilidad: su factura (o la que repite), si está en los libros y por qué se apartó. */
-async function marcasContables(sb: Sb, carpetaId: string, presentes: ReadonlySet<string>): Promise<Map<string, Marca>> {
+async function marcasContables(sb: Sb, carpetaId: string, presentes: ReadonlySet<string>, repasada: boolean): Promise<Map<string, Marca>> {
   const bien = <T>({ data, error }: { data: T[] | null; error: { message: string } | null }, que: string): T[] => { if (error) throw new Error(`${que}: ${error.message}`); return data ?? []; };
   /** De cien en cien: la lista va en la dirección, y mil no caben. */
   const porIds = async <T>(tabla: string, columnas: string, campo: string, ids: string[], mas: (q: Sb) => Sb = (q) => q): Promise<T[]> => {
@@ -169,10 +172,10 @@ async function marcasContables(sb: Sb, carpetaId: string, presentes: ReadonlySet
   return marcasDeLaCarpeta(ficheros.map((f) => {
     const facturaId = llegadas.get(f.inbox_id ?? "") ?? null;
     return { clave: `${f.drive_id}:${f.md5 ?? ""}`, md5: f.md5 ?? "", estado: f.estado, texto: f.texto, creado: f.creado_en_drive, facturaId, factura: facturas.get(facturaId ?? "") ?? null };
-  }), presentes);
+  }), presentes, repasada);
 }
 
-function puerto(sb: Sb, acceso: string, marca: string | null, contable: boolean, porLotes: boolean): PuertoDrive {
+function puerto(sb: Sb, acceso: string, marca: string | null, repasada: boolean, porLotes: boolean): PuertoDrive {
   const rpc = async <T>(f: string, a: Record<string, unknown>): Promise<T> => {
     const { data, error } = await sb.rpc(f, a);
     if (error) throw new Error(`${f}: ${error.message}`);
@@ -237,7 +240,7 @@ function puerto(sb: Sb, acceso: string, marca: string | null, contable: boolean,
       });
     },
     ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, marca, id, nombre) } : {}),
-    ...(contable ? { marcas: (id: string, presentes: ReadonlySet<string>) => marcasContables(sb, id, presentes) } : {}),
+    marcas: (id: string, presentes: ReadonlySet<string>) => marcasContables(sb, id, presentes, repasada),
     ahora: () => Date.now(),
   };
 }
@@ -356,7 +359,8 @@ async function hacerRastreo(sb: Sb, permiso: (cuenta: string) => Promise<string>
     const resumen = {
       carpetas: carpetas.filas.length, carpetas_completas: carpetas.completa, ficheros: ficheros.filas.length, ficheros_completos: ficheros.completa,
       sueltas_en_clientes: carpetas.filas.filter((c) => c.padre === x.madre).length, unidades: new Set(carpetas.filas.map((c) => c.unidad).filter(Boolean)).size,
-      clientes: x.clientes.length, con_candidata: new Set(candidatas.map((c) => c.company_id)).size, desde: x.desde, ms: Date.now() - empezo,
+      clientes: x.clientes.length, con_candidata: new Set(candidatas.map((c) => c.company_id)).size, desde: x.desde,
+      sin_cliente: sinCliente({ carpetas: carpetas.filas, ficheros, madre: x.madre, conocidas: new Set([...x.ocupadas, ...candidatas.map((c) => c.folder_id)]) }), ms: Date.now() - empezo,
     };
     await acabar(resumen, candidatas, null);
     return resumen;

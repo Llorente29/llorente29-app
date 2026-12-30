@@ -74,6 +74,7 @@ import { costeDe, modelosDeLectura, motivosDeRepaso, PRECIOS, type Uso } from '.
 import { conLoNoConfirmado, leerConRepaso, type Leida, type Que, type Resultado } from '../_shared/lecturaConRepaso.ts';
 import { borrarLotes, EsperaLote, estadoValido, mandarLote, preguntas, recogerLote, type CuerpoIa, type EstadoLote } from '../_shared/lecturaLote.ts';
 import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos, type Referencia } from '../_shared/lecturaComparar.ts';
+import { enBase64, ficheroReal } from '../_shared/ficheroReal.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
@@ -123,11 +124,12 @@ async function bloquesDe(sb: Sb, paths: string[]): Promise<{ blocks: unknown[]; 
     const { data: file, error: dlErr } = await sb.storage.from(BUCKET).download(path);
     if (dlErr || !file) return { error: `No se pudo leer ${path}: ${dlErr?.message ?? 'desconocido'}` };
     const buf = new Uint8Array(await file.arrayBuffer());
-    let binary = '';
-    for (let i = 0; i < buf.length; i++) binary += String.fromCharCode(buf[i]);
-    const b64 = btoa(binary);
-    const mime = file.type || 'image/jpeg';
-    ficheros.push({ bytes: buf, mime });
+    // DRV4 · Lo que es por dentro manda sobre lo que dice ser; si no se reconoce, como antes.
+    const real = ficheroReal(buf);
+    const mime = real?.tipo ?? (file.type || 'image/jpeg');
+    const bytes = real?.bytes ?? buf;
+    const b64 = enBase64(bytes);
+    ficheros.push({ bytes, mime });
     // PDF como document, imagen como image (la API de visión acepta ambos).
     if (mime === 'application/pdf') {
       blocks.push({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } });
@@ -183,11 +185,7 @@ function leidoDe(raw: unknown): ParsedDoc | null {
 
 // ── E10 · La factura larga, en dos pasos ────────────────────────────────────
 
-function aB64(buf: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < buf.length; i++) binary += String.fromCharCode(buf[i]);
-  return btoa(binary);
-}
+const aB64 = enBase64;
 
 /** Cada página de un PDF, como un PDF de una página. */
 async function partirPdf(bytes: Uint8Array): Promise<Uint8Array[]> {
