@@ -7,13 +7,13 @@
 //   · recibidas al 0 %, y recibidas cuyo gasto no es la suma de sus bases (el I.V.A. que no se deduce).
 // SOLO LEE la sociedad LEER_EMPRESA (escribir: false): ni un importe, ni un nombre, ni un número de factura. Salen códigos, signos y recuentos
 // (scripts/conta/salida-segura.mjs), y del Swagger público, los campos de FacturaData.
-//   ERP10_PRUEBAS='{…}' LEER_EMPRESA=… LEER_EMITIDAS='número,número' npx tsx scripts/conta/erp10/prueba-esp9-99999.ts
+//   ERP10_PRUEBAS='{…}' LEER_EMPRESA=… LEER_EMITIDAS='subcuenta,subcuenta' npx tsx scripts/conta/erp10/prueba-esp9-99999.ts
 
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
 
 const BASE = 'https://apicon.diezsoftware.com'
 const LEER = String(process.env.LEER_EMPRESA ?? '').trim()
-const MESES = ['2026-06', '2026-07', '2026-09', '2026-10', '2026-11', '2026-12']
+const MESES = ['2026-12', '2026-11', '2026-10', '2026-09', '2026-08', '2026-07']
 const k = JSON.parse(process.env.ERP10_PRUEBAS || '{}') as Record<string, string>
 for (const c of ['client_id', 'client_secret', 'username', 'password', 'nombre_bd']) if (!k[c]) { console.log(`@@ secreto.falta.${c} 1`); process.exit(1) }
 const sal = (clave: string, valor: number | boolean) => console.log(`@@ ${clave.slice(0, 48)} ${typeof valor === 'boolean' ? (valor ? 1 : 0) : Math.trunc(valor)}`)
@@ -42,10 +42,8 @@ const l = new ClienteErp10({
   almacen: { leer: async () => null, guardar: async () => {}, caida: async () => {} }, escribir: false, pausaMs: 150,
 })
 
-/** Los números de las paradas que se buscan, y los proveedores cuyas facturas anteriores se comparan (por la forma de su número). */
-const PARADAS = String(process.env.LEER_EMITIDAS ?? '').split(',').map((x) => x.trim()).filter(Boolean)
-const PROVEEDORES: [string, RegExp][] = [['gocard', /^GCSAS/i], ['anthro', /^PTPE/i], ['hub', /^001\/2026\//]]
-const esta: Record<number, number> = {}
+/** Las subcuentas de los terceros de las paradas. */
+const CUENTAS = String(process.env.LEER_EMITIDAS ?? '').split(',').map((x) => x.trim()).filter(Boolean)
 
 const vistas: Record<string, number> = {}
 /** Los códigos de una factura y de su asiento: nunca un importe. */
@@ -94,11 +92,13 @@ try {
     for (const f of fs) { const t = `m${mm}.ta${Number(f.TipoAsiento ?? 0)}.tf${Number(f.TipoFactura ?? 0)}`; tipos[t] = (tipos[t] ?? 0) + 1 }
     for (const [t, n] of Object.entries(tipos)) sal(t, n)
     for (const f of fs) {
-      const num = quitar(String(f.NumeroFactura ?? ''))
-      // Las paradas: ¿está ya alguna en ERP10? (regla de oro: antes de mandar, mirar). La posición en la lista, no su número.
-      PARADAS.forEach((x, i) => { if (num === quitar(x)) { esta[i] = Number(f.Documento); sal(`parada${i + 1}.doc`, Number(f.Documento)) } })
-      const prov = PROVEEDORES.find(([, p]) => p.test(String(f.NumeroFactura ?? '')) && Number(f.TipoAsiento) === 2)
-      if (prov) { sal(`${prov[0]}.tf${Number(f.TipoFactura ?? 0)}`, 1); await ensenar(prov[0], f); continue }
+      // Las de los terceros de las paradas, por su subcuenta: ¿está ya alguna, aunque sea con otro número? Su asiento, su TipoFactura y la
+      // huella de su total (los céntimos, en módulo 9973): nunca el importe.
+      const n = CUENTAS.indexOf(String(f.CuentaCliente ?? '').trim())
+      if (n >= 0) {
+        sal(`t${n + 1}.${mm}.${Number(f.Serie) || 0}.${Number(f.Documento)}.tf${Number(f.TipoFactura ?? 0)}`, Math.abs(cent(f.TotalFactura)) % 9973)
+        if (Number(f.TipoAsiento) === 2) { await ensenar(`t${n + 1}_`, f); continue }
+      }
       const venta = Number(f.TipoAsiento) === 1, bases = suma(f, 'BaseImponible'), cuotas = suma(f, 'CuotaIVA'), total = cent(f.TotalFactura), tf = Number(f.TipoFactura ?? 0)
       const cuadra = total === bases + cuotas - cent(f.CuotaRetencion)
       if (venta && total !== 0 && cuotas === 0) await ensenar('exenta', f)
@@ -109,7 +109,6 @@ try {
       else if (!venta && (!cuadra || cent(f.TotalGastosIngresos) !== bases)) await ensenar('compranodeduce', f)
     }
   }
-  PARADAS.forEach((_, i) => sal(`parada${i + 1}.esta`, !!esta[i]))
   for (const [c, n] of Object.entries(vistas)) sal(`cuantas.${c}`, n)
 } catch (err) {
   sal('parado', 1)
