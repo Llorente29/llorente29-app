@@ -1,0 +1,13 @@
+/* src/modules/conta/notificaciones/comprobar/comprobar.css · CMP1 · La comprobación de una carta y los aplazamientos. Solo tokens --s-*. */
+.cmp-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: var(--s-3); margin: 0; }
+.cmp-cifras > div { display: grid; gap: 2px; }
+.cmp-cifras dt { color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cmp-cifras dd { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); font-variant-numeric: tabular-nums; }
+.cmp-lista { display: grid; margin: 0; padding: 0; list-style: none; font-size: var(--s-t-s); }
+.cmp-lista > li { display: grid; gap: var(--s-1); padding: var(--s-3) 0; border-top: 1px solid var(--s-borde-decorativo); }
+.cmp-linea { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-1) var(--s-3); align-items: baseline; }
+.cmp-linea > strong { overflow-wrap: anywhere; min-width: 0; }
+.cmp-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cmp-lista small { color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.cmp-falta { color: var(--s-falta); font-weight: var(--s-peso-medio); }
+.cmp-importe { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); }

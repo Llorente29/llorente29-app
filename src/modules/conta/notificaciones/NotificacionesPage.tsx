@@ -21,6 +21,7 @@ import { PanelNotificacion } from './PanelNotificacion'
 import type { Hacer } from './api'
 import { NuevaNotificacion } from './NuevaNotificacion'
 import { AjustesBuzon } from './AjustesBuzon'
+import { Aplazamientos } from './comprobar/Aplazamientos'
 import { EsDeVerdad } from './cliente/EsDeVerdad'
 import './buzon.css'
 
@@ -85,7 +86,7 @@ function Buzon({ cuenta }: { cuenta: string }) {
   return (
     <div className="s-pagina">
       <EncabezadoPagina titulo="Notificaciones" frase="Lo que mandan Hacienda, la Seguridad Social y los demás organismos a tus clientes, por lo que vence antes."
-        principal={apuntar}
+        principal={apuntar} derecha={<Aplazamientos cuenta={cuenta} hacer={hacer} ocupado={ocupado} />}
         secundarios={<><Boton onClick={() => setLado('verdad')}>¿Es de verdad?</Boton><Boton onClick={() => setLado('ajustes')}>Avisos</Boton></>}
         masAcciones={[{ titulo: '', acciones: [{ id: 'certificados', etiqueta: 'Certificados y apoderamientos', a: rutaConta('despacho/certificados'), grupo: '' }] }]} />
       {aviso}

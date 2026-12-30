@@ -14,6 +14,7 @@ import { diaMadrid, fecha, TIPOS_NOTIFICACION } from '@/modules/conta/certificad
 import { archivar, asignar, colgar, contestar, leerDocumentos, ponerPlazo, type Hacer } from './api'
 import { ESTADO, ORIGEN, pendiente, plazo, plazoInicial, plazoListo, VIAS, type Notificacion, type Plazo } from './modelo'
 import { CampoCliente, CamposPlazo } from './piezas'
+import { Comprobar } from './comprobar/Comprobar'
 import { CartaSencilla } from './cliente/CartaSencilla'
 import { Respuesta } from './respuesta/Respuesta'
 
@@ -79,6 +80,7 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
           alCambiar={(v) => { if (v) void hacer(() => asignar(n.id, { responsable: v })) }} />}
       </Campo>
 
+      <Comprobar cuenta={cuenta} n={n} hacer={hacer} ocupado={ocupado} />
       <Documentos cuenta={cuenta} n={n} hacer={hacer} ocupado={ocupado} />
       <CartaSencilla n={n} hacer={hacer} ocupado={ocupado} />
       <Respuesta n={n} hacer={hacer} ocupado={ocupado} />

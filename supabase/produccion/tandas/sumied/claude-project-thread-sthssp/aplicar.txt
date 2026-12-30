@@ -1,0 +1,6 @@
+# CMP1 · Comprobar lo que dice una notificación: lo liquidado contra lo presentado, los embargos y los aplazamientos (Julio, 30/12). Rama claude/project-thread-sthssp.
+#
+#   2345  AÑADE una tabla (lo que corrige una persona de la carta) y seis funciones nuevas. Menos la que guarda esa corrección, solo leen, con los
+#         permisos de quien mira. No cambia ninguna fila ni ninguna función que ya exista. No envía nada. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
+supabase/migrations/20261230T2345_sthssp_cmp1_comprobar.sql
