@@ -2,7 +2,8 @@
  "_que": "QBO: soltar las paradas hacia ERP10 · medido en PRODUCCIÓN en solo lectura el 30/12. El de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-30T07:48Z",
  "tanda": {
-  "supabase/migrations/20261230T0931_8ojc8e_qbo_soltar_la_primera.sql": "cce4bf583fc502eb3c50de455795c8ba"
+  "supabase/migrations/20261230T0931_8ojc8e_qbo_soltar_la_primera.sql": "cce4bf583fc502eb3c50de455795c8ba",
+  "supabase/migrations/20261230T0932_8ojc8e_qbo_soltar_las_seis.sql": "df3bb5b969144c1d396e2aa84e85e2cc"
  },
  "contexto": {
   "tablas": [
