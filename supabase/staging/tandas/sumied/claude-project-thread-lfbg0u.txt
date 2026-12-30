@@ -1,2 +1,2 @@
-# QBO · resto de julio y borrador (1400), con su prueba, en ROLLBACK: en staging no está la empresa y no hace nada.
-supabase/staging/sql/20261230_lfbg0u_qbo_julio_y_borrador_prueba.sql
+# QBO · la que sustituye a la 3130 (1500), con su prueba, en ROLLBACK: en staging no está la empresa y no hace nada.
+supabase/staging/sql/20261230_lfbg0u_qbo_sociedades_y_suplidos_prueba.sql
