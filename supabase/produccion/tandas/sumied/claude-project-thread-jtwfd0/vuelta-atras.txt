@@ -1,2 +1,2 @@
-# QBO · cobros de GoCardless de diciembre: la 0815 no tiene vuelta atrás (se declara en aplicar.txt).
-cuenta: scripts/conta/produccion/cuentas/qbo-gocardless-jtwfd0.sql
+# QBO · 21 cobros de GoCardless de diciembre: la 0915 no tiene vuelta atrás (se declara en aplicar.txt).
+cuenta: scripts/conta/produccion/cuentas/qbo-piripiri-jtwfd0.sql

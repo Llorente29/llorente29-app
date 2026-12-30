@@ -1,13 +1,13 @@
-# QBO · cobros de GoCardless de diciembre sin factura. Rama claude/project-thread-jtwfd0. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · 21 cobros de GoCardless de diciembre con su factura. Rama claude/project-thread-jtwfd0. Se ensaya y se aplica desde main, antes de fusionar.
 #
-#   0815  DATOS de QBO: 4 asientos de cobros que GoCardless ya cobró y no estaban apuntados (1.155,88): 199,65 a la cuenta de su cliente y 956,23 a la 555 de otro, que son una provisión.
-#         AUTORIZO con su nombre. Para si algo no está como se midió el 30/12. Encargo de Julio. Los asientos salen después solos a ERP10. No emite ni cambia ninguna factura, ni cobra nada.
+#   0915  DATOS de QBO: 3 asientos que llevan tres facturas del 21/12 a la cuenta de su cliente (1.136,40) y los 21 cobros que pagan cuatro facturas (1.221,10).
+#         AUTORIZO con su nombre. Para si algo no está como se midió el 30/12. Se aplica solo con el sí de Julio. Los asientos salen después solos a ERP10. No emite ni cambia ninguna factura, ni cobra nada.
 # Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/qbo-gocardless-jtwfd0.sql
-supabase/migrations/20261230T0815_jtwfd0_qbo_cobros_gocardless.sql
-sin-vuelta-atras: supabase/migrations/20261230T0815_jtwfd0_qbo_cobros_gocardless.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se anula con su contraasiento. El respaldo guarda cómo estaban las cuatro filas.
-esperado: qbo-gocardless-jtwfd0 · los cuatro cobros sin apuntar = 0
-esperado: qbo-gocardless-jtwfd0 · los cuatro cobros apuntados, en céntimos = 115588
-esperado: qbo-gocardless-jtwfd0 · banco de QBO a 24/12, en céntimos = 8236210
-esperado: qbo-gocardless-jtwfd0 · banco de QBO a 30/11, en céntimos = 6977902
-esperado: qbo-gocardless-jtwfd0 · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes
+cuenta: scripts/conta/produccion/cuentas/qbo-piripiri-jtwfd0.sql
+supabase/migrations/20261230T0915_jtwfd0_qbo_cobros_piripiri.sql
+sin-vuelta-atras: supabase/migrations/20261230T0915_jtwfd0_qbo_cobros_piripiri.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se anula con su contraasiento. El respaldo guarda cómo estaban las cuentas de cliente y las 21 filas.
+esperado: qbo-piripiri-jtwfd0 · facturas 2988, 3138, 3139 y 3140 cobradas enteras = 4
+esperado: qbo-piripiri-jtwfd0 · lo cobrado de esas cuatro facturas, en céntimos = 122110
+esperado: qbo-piripiri-jtwfd0 · banco de QBO a 24/12, en céntimos = 8236210
+esperado: qbo-piripiri-jtwfd0 · banco de QBO a 30/11, en céntimos = 6977902
+esperado: qbo-piripiri-jtwfd0 · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes
