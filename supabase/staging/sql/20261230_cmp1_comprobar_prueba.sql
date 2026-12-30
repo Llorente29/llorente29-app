@@ -10,6 +10,7 @@
 --   3 · El salario mínimo del año y el trabajador por su NIF, con su última nómina de Cegid sumada y sin el finiquito.
 --   4 · Las cuotas: saldo, lo que sale antes, el cargo visto, la que no se ve y la que no tiene cuadro.
 --   5 · B no ve ni cambia nada de A. La tarea que se apunta es de quien la pide, solo en Sumied, y no deja ni un aviso ni un correo.
+--   6 · La vuelta atrás, con datos.
 
 begin;
 do $$ begin
@@ -33,7 +34,7 @@ begin
   update public.conta_despacho_empresa set party_id = v_party where account_id = a and company_id = v_emp;
   insert into public.conta_cyn_notificacion (account_id, party_id, organismo, tipo, asunto, puesta_at, abrir_hasta) values
     (a, v_party, 'Organismo inventado', 'propuesta_liquidacion', 'Propuesta inventada', now(), now() + interval '10 days') returning id into v_not;
-  insert into public.conta_cyn_lectura (notificacion_id, account_id, estado, datos) values (v_not, a, 'leida',
+  insert into public.conta_cyn_lectura (notificacion_id, account_id, estado, datos) values (v_not, a, 'lista',
     '{"modelo": "303", "ejercicio": "2026", "periodos": ["2T"], "importes": [{"concepto": "Cuota soportada", "casilla": "29", "declarado": 1050, "comprobado": 840}], "embargo": null}');
   insert into cmp1 values ('party', v_party), ('emp', v_emp), ('not', v_not);
 
@@ -142,6 +143,12 @@ do $$ begin
   if (select count(*) from public.conta_crm_aviso) <> (select n from cmp1 where k = 'avisos') or (select count(*) from public.conta_crm_correo_cola) <> (select n from cmp1 where k = 'correos') then
     raise exception 'PRUEBA CMP1 · 5e: ha salido un aviso o un correo';
   end if;
+end $$;
+-- 6 · La vuelta atrás quita lo suyo y nada más.
+\i supabase/vuelta-atras/20261230T2345_sthssp_cmp1_comprobar.down.sql
+do $$ begin
+  if to_regclass('public.conta_cyn_comprobacion') is not null or to_regprocedure('public.conta_cyn_comprobar(uuid)') is not null or to_regprocedure('public.conta_cyn_aplazamientos(uuid)') is not null
+     or not exists (select 1 from public.conta_cyn_lectura where notificacion_id = (select ref from cmp1 where k = 'not')) then raise exception 'PRUEBA CMP1 · 6: la vuelta atrás'; end if;
   raise notice 'PRUEBA CMP1: bien.';
 end $$;
 rollback;

@@ -1,0 +1,3 @@
+# CMP1 · la vuelta atrás: se van las funciones y la tabla de lo corregido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
+supabase/vuelta-atras/20261230T2345_sthssp_cmp1_comprobar.down.sql

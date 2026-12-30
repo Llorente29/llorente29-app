@@ -55,11 +55,12 @@ begin
   return 'Guardado. La comprobación usa ya estos datos.';
 end $$;
 
--- La lectura automática, para quien ve la notificación (su tabla no se lee directamente).
+-- La lectura automática y la empresa del cliente, para quien ve la notificación (la sesión no las lee directamente).
 create or replace function public._conta_cyn_comprobar_lectura(p_notificacion uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
-  select jsonb_build_object('estado', l.estado, 'datos', l.datos)
-    from public.conta_cyn_lectura l join public.conta_cyn_notificacion n on n.id = l.notificacion_id
+  select jsonb_build_object('lectura', case when l.notificacion_id is not null then jsonb_build_object('estado', l.estado, 'datos', l.datos) end,
+                            'empresa', public._conta_cyn_empresa(n.account_id, n.party_id))
+    from public.conta_cyn_notificacion n left join public.conta_cyn_lectura l on l.notificacion_id = n.id
    where n.id = p_notificacion and public.belongs_to_account(n.account_id)
 $$;
 
@@ -99,14 +100,14 @@ begin
   if n.id is null then raise exception 'No existe esa notificación o no es de tu despacho.' using errcode = 'P0002'; end if;
   select * into k from public.conta_cyn_comprobacion where notificacion_id = n.id;
   v_lec := public._conta_cyn_comprobar_lectura(n.id);
-  d := coalesce(k.datos, v_lec -> 'datos', '{}');
+  select c.id into v_empresa from public.company c where c.id = (v_lec ->> 'empresa')::uuid;   -- solo la que quien mira puede ver
+  v_lec := v_lec -> 'lectura';
+  d := coalesce(k.datos, nullif(v_lec -> 'datos', 'null'), '{}');
   v_emb := case when jsonb_typeof(d -> 'embargo') = 'object' then d -> 'embargo' else '{}' end;
   v_nif := public.conta_nif_normal(v_emb ->> 'deudor_nif');
   v_modelo := substring(d ->> 'modelo' from '\d{3}');
   v_anio := substring(d ->> 'ejercicio' from '\d{4}')::int;
   v_per := array(select jsonb_array_elements_text(case when jsonb_typeof(d -> 'periodos') = 'array' then d -> 'periodos' else '[]' end));
-  -- Solo una empresa que quien mira puede ver.
-  if n.party_id is not null then select c.id into v_empresa from public.company c where c.id = public._conta_cyn_empresa(n.account_id, n.party_id); end if;
 
   if v_empresa is not null and v_modelo is not null and v_anio is not null then
     select coalesce(jsonb_agg(x.j order by x.periodo, x.orden), '[]') into v_decl from (
@@ -171,6 +172,7 @@ begin
              (select d.party_id from public.conta_despacho_empresa d where d.account_id = p_cuenta and d.company_id = c.id and d.party_id is not null limit 1) party
         from public.company c
        where c.account_id = p_cuenta or exists (select 1 from public.conta_despacho_empresa d where d.account_id = p_cuenta and d.company_id = c.id)
+          or c.account_id in (select g.cuenta_propia_account_id from public.conta_gestoria_cliente g where g.account_id = p_cuenta)
     ), contratos as materialized (
       select r.id, r.name, r.company_id, r.schedule, t.id cuenta_id, coalesce(t.id, r.company_id) bolsa
         from public.recurring_contract r join empresas e on e.id = r.company_id

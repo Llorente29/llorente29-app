@@ -1,0 +1,19 @@
+{
+ "_que": "CMP1 · Comprobar una carta · contexto medido en la base local de staging, sin filas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-30T21:32Z",
+ "tanda": {
+  "supabase/migrations/20261230T2345_sthssp_cmp1_comprobar.sql": "e962693cc4f85832c6809e5226685eea"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

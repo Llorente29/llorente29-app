@@ -4,7 +4,7 @@
 // sueldo embargado. Es una propuesta: no para pagos, no toca nóminas ni libros y no avisa a nadie. Decide y responde una persona.
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AvisoHecho, Boton, Chip, Selector } from '@/modules/conta/diseno'
+import { AvisoHecho, Boton, Campo, Chip, Selector } from '@/modules/conta/diseno'
 import { fecha } from '@/modules/conta/certificados/modelo'
 import type { Hacer } from '../api'
 import type { Notificacion } from '../modelo'
@@ -62,8 +62,9 @@ function Liquidacion({ c, d, cliente, apuntar, ocupado }: Bloque) {
       {filas.length > 0 && <ul className="cmp-lista">{filas.map((f, i) => (
         <li key={i}>
           <span className="cmp-linea"><strong>{f.concepto}</strong><Chip tono={VEREDICTO[f.veredicto].tono}>{VEREDICTO[f.veredicto].nombre}</Chip></span>
-          <span className="cmp-linea"><span>Presentado <b className="cmp-num">{euros(f.presentado)}</b></span><span>Hacienda <b className="cmp-num">{euros(f.comprobado)}</b></span>
-            {f.diferencia !== null && f.diferencia !== 0 && <span className="cmp-falta cmp-num">{f.diferencia > 0 ? '+' : ''}{euros(f.diferencia)}</span>}</span>
+          {f.presentado === null && f.comprobado === null ? f.importe !== null && <span className="cmp-linea"><span>En la carta <b className="cmp-num">{euros(f.importe)}</b></span></span>
+            : <span className="cmp-linea"><span>Presentado <b className="cmp-num">{euros(f.presentado)}</b></span><span>Hacienda <b className="cmp-num">{euros(f.comprobado)}</b></span>
+              {f.diferencia !== null && f.diferencia !== 0 && <span className="cmp-falta cmp-num">{f.diferencia > 0 ? '+' : ''}{euros(f.diferencia)}</span>}</span>}
           <small>{[f.periodo, f.casilla && `casilla ${f.casilla}`, f.declarado !== null && `la carta dice que se declaró ${euros(f.declarado)}`].filter(Boolean).join(' · ')}</small>
         </li>))}</ul>}
       {distintas.length > 0 && <div className="nbz-botones"><Boton disabled={ocupado} onClick={() => apuntar({
@@ -91,7 +92,7 @@ function Proveedor({ c, d, cliente, apuntar, ocupado }: Bloque) {
       {r.abonos > 0 && <p>Descontados {euros(r.abonos)} de abonos suyos sin compensar.</p>}
       {r.sinAprobar > 0 && <p>{r.sinAprobar === 1 ? 'Una de estas facturas está' : `${r.sinAprobar} de estas facturas están`} sin aprobar: mira si se deben de verdad.</p>}
       {r.filas.length > 0 && <ul className="cmp-lista">{r.filas.map((f) => (
-        <li key={f.id}><span className="cmp-linea"><strong>{f.numero ?? 'Sin número'}</strong><span className="cmp-num">{f.retener > 0 ? `retener ${euros(f.retener)}` : 'se puede pagar'}</span></span>
+        <li key={f.id}><span className="cmp-linea"><strong>{f.numero ?? 'Sin número'}</strong><span className="cmp-num">{f.retener > 0 ? `retener ${euros(f.retener)}` : 'fuera de la retención'}</span></span>
           <small>{[`pendiente ${euros(f.pendiente)}`, f.vence ? `${f.vencida ? 'venció' : 'vence'} el ${fecha(f.vence)}` : 'sin vencimiento', !f.aprobada && 'sin aprobar', f.en_pago > 0 && 'en un pago'].filter(Boolean).join(' · ')}</small></li>))}</ul>}
       <p>Lo que se le pague al proveedor después de recibir la carta puede reclamárselo Hacienda al cliente. Si entra otra factura suya mientras dure el embargo, vuelve aquí: sale sola.</p>
       <div className="nbz-botones"><Boton disabled={ocupado} onClick={() => apuntar({
@@ -114,9 +115,9 @@ function Sueldo({ c, d, cliente, apuntar, ocupado, guardar }: Bloque & { guardar
       {liquido === null ? <p>No veo su nómina. Pon el líquido del mes en los datos de la carta y sale la cuenta.</p> : (
         <p>{d.liquido != null ? `Líquido puesto a mano: ${euros(liquido)}.` : `Líquido de ${MES[nomina!.mes - 1]} de ${nomina!.anio}${nomina!.origen === 'cegid' ? ' (Cegid)' : ''}: ${euros(liquido)}.${nomina!.provisional ? ' Esa nómina es provisional.' : ''} Antes de retener, mira el del mes que toca.`}</p>)}
       {!c.smi && <p>Falta el salario mínimo de este año en Sumied: sin él no se puede calcular.</p>}
-      <label className="s-campo"><span>Sus pagas extra</span>
-        <Selector valor={pagas} disabled={ocupado} alCambiar={(v) => guardar({ ...d, clase: 'sueldo', pagas: v as Pagas })}
-          opciones={[{ valor: 'aparte', texto: 'Aparte, y este mes no cobra ninguna' }, { valor: 'con_extra', texto: 'Este mes cobra una' }, { valor: 'prorrateadas', texto: 'Repartidas en cada mes' }]} /></label>
+      <Campo etiqueta="Sus pagas extra">{(p) => (
+        <Selector {...p} valor={pagas} disabled={ocupado} alCambiar={(v) => guardar({ ...d, clase: 'sueldo', pagas: v as Pagas })}
+          opciones={[{ valor: 'aparte', texto: 'Aparte, y este mes no cobra ninguna' }, { valor: 'con_extra', texto: 'Este mes cobra una' }, { valor: 'prorrateadas', texto: 'Repartidas en cada mes' }]} />)}</Campo>
       {r && c.smi && <>
         <ul className="cmp-lista">
           <li><span className="cmp-linea"><span>Protegido, no se toca</span><span className="cmp-num">{euros(r.protegido)}</span></span></li>

@@ -44,7 +44,7 @@ export function claseDe(tipo: string, d: DatosCarta): Clase | null {
 // ── La liquidación contra lo presentado ──
 
 export type Veredicto = 'cuadra' | 'cambia' | 'no_es_lo_presentado' | 'sin_declaracion' | 'sin_casilla'
-export interface FilaLiquidacion { concepto: string; periodo: string | null; casilla: string | null; presentado: number | null; declarado: number | null; comprobado: number | null; diferencia: number | null; veredicto: Veredicto }
+export interface FilaLiquidacion { concepto: string; periodo: string | null; casilla: string | null; presentado: number | null; declarado: number | null; comprobado: number | null; importe: number | null; diferencia: number | null; veredicto: Veredicto }
 
 /** «7», «07» y «casilla 07» son la misma. */
 export function casillaNormal(c: string | null | undefined): string | null {
@@ -71,7 +71,7 @@ export function compararLiquidacion(d: DatosCarta, ds: readonly Declaracion[]): 
     const veredicto: Veredicto = !decl ? 'sin_declaracion' : presentado === null ? 'sin_casilla'
       : declarado !== null && cent(declarado) !== cent(presentado) ? 'no_es_lo_presentado'
         : comprobado === null ? (declarado === null ? 'sin_casilla' : 'cuadra') : diferencia === 0 ? 'cuadra' : 'cambia'
-    return { concepto: i.concepto?.trim() || (casilla ? `Casilla ${casilla}` : 'Sin concepto'), periodo: periodo ?? null, casilla, presentado, declarado, comprobado: comprobado ?? null, diferencia, veredicto }
+    return { concepto: i.concepto?.trim() || (casilla ? `Casilla ${casilla}` : 'Sin concepto'), periodo: periodo ?? null, casilla, presentado, declarado, comprobado, importe: numero(i.importe), diferencia, veredicto }
   })
 }
 

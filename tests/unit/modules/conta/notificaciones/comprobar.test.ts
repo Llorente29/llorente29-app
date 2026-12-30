@@ -50,7 +50,7 @@ describe('qué se comprueba', () => {
     expect(claseDe('requerimiento', {})).toBeNull()
   })
   it('lo corregido manda sobre lo leído', () => {
-    const c = { corregido: null, lectura: { estado: 'leida', datos: { modelo: '303' } } } as unknown as Comprobacion
+    const c = { corregido: null, lectura: { estado: 'lista', datos: { modelo: '303' } } } as unknown as Comprobacion
     expect(datosDe(c).modelo).toBe('303')
     expect(datosDe({ ...c, corregido: { modelo: '111' } }).modelo).toBe('111')
   })

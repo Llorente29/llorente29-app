@@ -46,7 +46,7 @@ export function DatosDeLaCarta({ inicial, clase: claseInicial, corregido, ocupad
             <div className="nbz-fila">
               <Campo etiqueta="Casilla">{(p) => <Texto {...p} valor={l.casilla} alCambiar={(v) => cambiar(i, { casilla: v })} />}</Campo>
               <Campo etiqueta="Periodo">{(p) => <Texto {...p} valor={l.periodo} alCambiar={(v) => cambiar(i, { periodo: v })} />}</Campo>
-              <Campo etiqueta="Declarado, según la carta" error={malImporte(l.declarado)}>{(p) => <Importe {...p} valor={l.declarado} alCambiar={(v) => cambiar(i, { declarado: v })} />}</Campo>
+              <Campo etiqueta="Declarado en la carta" error={malImporte(l.declarado)}>{(p) => <Importe {...p} valor={l.declarado} alCambiar={(v) => cambiar(i, { declarado: v })} />}</Campo>
               <Campo etiqueta="Lo que dice Hacienda" error={malImporte(l.comprobado)}>{(p) => <Importe {...p} valor={l.comprobado} alCambiar={(v) => cambiar(i, { comprobado: v })} />}</Campo>
             </div>
             {lineas.length > 1 && <div className="nbz-botones"><Boton variante="fantasma" onClick={() => setLineas((x) => x.filter((_, j) => j !== i))}>Quitar</Boton></div>}
