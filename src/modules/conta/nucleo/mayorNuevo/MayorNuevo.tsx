@@ -30,8 +30,6 @@ import './mayorNuevo.css'
 
 /** Hasta cuántas cuentas juntas salen abiertas. */
 const ABIERTAS_HASTA = 20
-/** Lo que la base devuelve como mucho de una vez: si la lista llega ahí, se dice (regla 7). */
-const TOPE_DE_LA_BASE = 1000
 /** Las opciones del mayor de siempre que van en «Más opciones», en este orden. */
 const EN_MAS_OPCIONES = ['contrapartida', 'serie', 'ordenacion', 'numeroAsiento', 'saldosACero', 'paginaPorSubcuenta', 'titulo', 'tamano']
 
@@ -69,7 +67,7 @@ export default function MayorNuevo() {
     const cuentas = cuentasDeLaLista(saldos)
     const plan = await planDeEmpresa(accountId!, activa!.id)
     const nombres = await nombresPgc(plan, [...new Set(cuentas.map((c) => c.codigo.slice(0, 1)))])
-    return { cuentas, nombres, cortada: saldos.length >= TOPE_DE_LA_BASE }
+    return { cuentas, nombres }
   } : null, `${accountId}:${activa?.id}:${ejercicio?.id}:${hasta}`)
   const cuentas = useMemo(() => lista.datos?.cuentas ?? [], [lista.datos])
   const digitos = cuentas[0]?.codigo.length ?? 8
@@ -254,7 +252,6 @@ export default function MayorNuevo() {
       {ejs.error && <p className="kmn-nota" data-tono="mal" role="alert">No se han podido leer los ejercicios: {ejs.error} <button type="button" className="kf-enlace" onClick={ejs.recargar}>Volver a intentarlo</button></p>}
       {ejs.datos && !ejercicio && <p className="kmn-nota">Esta empresa aún no tiene ningún ejercicio.</p>}
       {lista.error && <p className="kmn-nota" data-tono="mal" role="alert">No se han podido leer las cuentas: {lista.error} <button type="button" className="kf-enlace" onClick={lista.recargar}>Volver a intentarlo</button></p>}
-      {lista.datos?.cortada && <p className="kmn-nota" data-tono="mal" role="alert">Hay más de {TOPE_DE_LA_BASE} cuentas y aquí no salen todas. Avísanos.</p>}
       {(!ejs.datos || (listo && !lista.datos && !lista.error)) && !ejs.error && <p className="kmn-nota" aria-busy="true">Leyendo las cuentas…</p>}
 
       {ejercicio && lista.datos && !cuentas.length && (

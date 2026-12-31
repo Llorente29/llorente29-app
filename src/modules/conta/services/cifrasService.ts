@@ -24,7 +24,8 @@
 // aplicar), su lectura cae a la cuenta de hoy y lo dice en la consola, como
 // leerEsperan en useCuentasMenu: quien llama recibe `fuente: 'hoy'`.
 
-import { rpc } from '@/modules/conta/services/bd'
+import { rpc, rpcFilas } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { saldosCuentas, aSaldoCuenta } from '@/modules/conta/services/librosService'
 import { agruparAMirar, type Mirar } from '@/modules/conta/lib/compras'
 import { filaDeSaldo, grupoDeCuenta, type GrupoTercero, type Pendientes, type SaldoBanco, type SaldoTercero } from '@/modules/conta/lib/cifrasLibro'
@@ -145,7 +146,9 @@ export async function leerSaldoBancosSiEsta(companyId: string, hasta: string): P
  */
 export async function leerSaldosTerceros(companyId: string, hasta: string): Promise<{ filas: SaldoTercero[]; fuente: Fuente }> {
   try {
-    const filas = (await rpc<Fila[] | null>(FUNCIONES_CIFRAS.saldosTerceros, { p_company: companyId, p_hasta: hasta })) ?? []
+    // Por páginas (SAL2): una fila por subcuenta con saldo, y la base corta en 1.000 sin avisar.
+    const filas = await leerTodas<Fila>((a, b) => rpcFilas(FUNCIONES_CIFRAS.saldosTerceros, { p_company: companyId, p_hasta: hasta })
+      .select('*').order('cuenta').range(a, b), 'los saldos de clientes y proveedores')
     return { filas: filas.map(deSaldoTercero), fuente: 'base' }
   } catch (e) {
     avisar(FUNCIONES_CIFRAS.saldosTerceros, e)
