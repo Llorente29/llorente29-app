@@ -1,0 +1,29 @@
+[
+ {
+  "id": "2022-1",
+  "pr": 2022,
+  "fecha": "2026-12-31T00:53:34Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones",
+  "frase": "Un solo módulo: «Mi trabajo» te pone primero la carta que corre más prisa y qué toca hacer, y las cartas se ven en lista, por semanas o por persona.",
+  "ruta": "/conta/despacho/notificaciones"
+ },
+ {
+  "id": "2022-2",
+  "pr": 2022,
+  "fecha": "2026-12-31T00:53:34Z",
+  "producto": "sumied",
+  "apartado": "Una carta abierta",
+  "frase": "Se trabaja siempre en cinco pasos: plazo, comprobar, completar, contestar y presentar. La carta queda al lado y al acabar sale la siguiente.",
+  "ruta": "/conta/despacho/notificaciones"
+ },
+ {
+  "id": "2022-3",
+  "pr": 2022,
+  "fecha": "2026-12-31T00:53:34Z",
+  "producto": "sumied",
+  "apartado": "Informes para clientes",
+  "frase": "Una hoja con lo que habéis hecho por cada cliente en el año, y una radiografía para la primera reunión con uno nuevo. Se bajan en PDF; no se mandan.",
+  "ruta": "/conta/despacho/servicio"
+ }
+]
