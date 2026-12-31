@@ -90,9 +90,9 @@ export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { p
     }
     for (const c of casillas) Object.assign(c, textos[c.clave])
     casillas.splice(casillas.findIndex((c) => c.clave === 'diferencias'), 2,
-      { clave: 'cargado', titulo: 'Ya cargado en GoCardless', n: va.cargadoClientes, cent: va.cargadoCent, principal: false, texto: 'Clientes con su cargo ya creado para este mes.' },
-      { clave: 'faltan', titulo: 'Falta por cargar', n: va.faltan.length, cent: suma(va.faltan), principal: false, texto: va.faltan.length ? va.faltan.map((x) => x.cliente).join(', ') : 'Todos tienen su cargo.' },
-      ...(va.sobran.length ? [{ clave: 'sobran' as const, titulo: 'Cargos creados que no entran en el total', n: va.sobran.length, cent: suma(va.sobran), principal: false, texto: va.sobran.map((x) => x.cliente).join(', ') }] : []))
+      { clave: 'cargado', titulo: 'Sumied ha ordenado cobrar', n: va.ordenados.length, cent: va.ordenadoCent, principal: false, texto: 'Clientes con su orden de cobro ya dada: es lo que se va a intentar cobrar.' },
+      { clave: 'faltan', titulo: 'Órdenes por dar', n: va.faltan.length, cent: suma(va.faltan), principal: false, texto: va.faltan.length ? va.faltan.map((x) => x.cliente).join(', ') : 'No queda ninguna.' },
+      ...(va.sobran.length ? [{ clave: 'sobran' as const, titulo: 'Órdenes que no están en el cobro de ahora', n: va.sobran.length, cent: suma(va.sobran), principal: false, texto: va.sobran.map((x) => x.cliente).join(', ') }] : []))
   }
   if (anterior) {
     casillas.push(
@@ -122,11 +122,11 @@ export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { p
   }).sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'))
 
   const frases = [
-    `Se cobrarán ${eur(aCobrar)} por GoCardless en ${mesTexto}: ${eur(cuotasCent)} de cuotas y ${eur(r.sueltosCent)} fuera de cuota${fueraCent ? `, sin ${eur(fueraCent)} de ${fueraClientes} ${fueraClientes === 1 ? 'cliente dejado' : 'clientes dejados'} fuera` : ''}.`,
+    `${va ? 'El cobro es de' : 'Se cobrarán'} ${eur(aCobrar)}${va ? '' : ' por GoCardless'} en ${mesTexto}: ${eur(cuotasCent)} de cuotas y ${eur(r.sueltosCent)} fuera de cuota${fueraCent ? `, sin ${eur(fueraCent)} de ${fueraClientes} ${fueraClientes === 1 ? 'cliente dejado' : 'clientes dejados'} fuera` : ''}.`,
     'Cada cobro confirmado se factura por el mismo importe.',
     ...(va ? [
-      va.faltan.length ? `Ya hay ${eur(va.cargadoCent)} cargados en GoCardless; faltan ${eur(suma(va.faltan))}: ${va.faltan.map((x) => `${x.cliente} (${eur(x.cent)}, ${x.porque})`).join('; ')}.` : 'Todo está ya cargado en GoCardless.',
-      ...(va.sobran.length ? [`OJO: hay cargos creados que no entran en el total: ${va.sobran.map((x) => `${x.cliente} (${eur(x.cent)}, ${x.porque})`).join('; ')}.`] : []),
+`Sumied ha ordenado cobrar ${eur(va.ordenadoCent)} a ${va.ordenados.length} clientes${va.faltan.length ? `; quedan órdenes por dar por ${eur(suma(va.faltan))}: ${va.faltan.map((x) => `${x.cliente} (${eur(x.cent)}, ${x.porque})`).join('; ')}` : '. No queda ninguna orden por dar'}.`,
+      ...(va.sobran.length ? [`OJO: hay órdenes ya dadas que no están en el cobro de ahora: ${va.sobran.map((x) => `${x.cliente} (${eur(x.cent)}, ${x.porque})`).join('; ')}.`] : []),
       ...(r.distintas ? [`OJO: ${r.distintas} ${r.distintas === 1 ? 'cuota no cuadra' : 'cuotas no cuadran'} con GoCardless (${eur(r.distintasCent)}).`] : []),
     ] : [r.distintas ? `OJO: ${r.distintas} ${r.distintas === 1 ? 'cuota no cuadra' : 'cuotas no cuadran'} con GoCardless (${eur(r.distintasCent)}).` : 'Sumied y GoCardless coinciden al céntimo.']),
     ...(r.sinFicha ? [`OJO: ${r.sinFicha} ${r.sinFicha === 1 ? 'cobro sin ficha' : 'cobros sin ficha'} en Sumied (${eur(r.sinFichaCent)}): no se pueden facturar hasta crearla.`] : []),

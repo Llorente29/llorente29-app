@@ -1,8 +1,8 @@
 {
- "_que": "PREV5 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "PREV6 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-31T18:10Z",
  "tanda": {
-  "supabase/migrations/20261231T1900_dj47ip_prev5_nota_anulada_no_cuenta.sql": "98798d76eadcce468f5c288cbb6f6677"
+  "supabase/migrations/20261231T2030_dj47ip_prev6_cargo_cancelado_no_cuenta.sql": "a3fb1818d2cc8400b8d940e79da6b731"
  },
  "contexto": {
   "tablas": [],

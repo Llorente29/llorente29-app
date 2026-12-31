@@ -1,3 +1,3 @@
-# PREV5 · quien tiene su nota del mes anulada no cuenta en lo que se cobra. Misma firma; se puede pasar dos veces.
-supabase/migrations/20261231T1900_dj47ip_prev5_nota_anulada_no_cuenta.sql
-supabase/staging/sql/20261231_dj47ip_prev5_nota_anulada_prueba.sql
+# PREV6 · quien tiene su cargo del mes cancelado no cuenta en lo que se cobra. Misma firma; se puede pasar dos veces.
+supabase/migrations/20261231T2030_dj47ip_prev6_cargo_cancelado_no_cuenta.sql
+supabase/staging/sql/20261231_dj47ip_prev6_cargo_cancelado_prueba.sql
