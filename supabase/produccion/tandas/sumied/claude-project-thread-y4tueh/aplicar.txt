@@ -1,0 +1,7 @@
+# NIF1 · Una empresa, una ficha (Julio, 31/12: «aquí hay duplicados»). Rama claude/project-thread-y4tueh.
+#
+#   2100  Reemplaza conta_grupos y conta_grupo_guardar con la misma firma (cada N.I.F. se ofrece una vez y un grupo no admite dos fichas de la misma empresa) y añade un
+#         disparador en company que no deja crear otra ficha de una empresa que ya está en una cuenta enlazada.
+#         No cambia ninguna fila, no une ni borra fichas, y no toca cuotas ni cobros. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-y4tueh.sql
+supabase/migrations/20261231T2100_y4tueh_nif1_una_empresa_por_nif.sql
