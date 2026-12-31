@@ -3,6 +3,7 @@
 // COR1 · Qué correos de contacto@ se leen, qué se acepta de lo que dice la IA y que la recogida no manda nada a nadie. Todo inventado.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { sinSaldo } from '../../../../../supabase/functions/_shared/limiteIa'
 import { aceptar, conCalma, diaMadrid, esCandidato, fechaDelTitulo, fechaValida, ruta, soloDelTitulo, tituloSinFecha } from '../../../../../supabase/functions/conta-cyn-correo/lectura'
 import { plazoInicial, type Notificacion } from '@/modules/conta/notificaciones/modelo'
 
@@ -93,5 +94,13 @@ describe('el límite de Google', () => {
     let n = 0
     await expect(conCalma(async () => { n++; throw new Error('permiso') }, es, () => 60_000, async () => {})).rejects.toThrow('permiso')
     expect(n).toBe(1)
+  })
+})
+
+describe('la IA sin saldo no es un documento ilegible (LEC3)', () => {
+  it('distingue el límite de gasto de un 400 del documento', () => {
+    expect(sinSaldo('400 You have reached your specified API usage limits. You will regain access on 2027-01-01')).toBe(true)
+    expect(sinSaldo('Your credit balance is too low')).toBe(true)
+    expect(sinSaldo('400 Could not process PDF')).toBe(false)
   })
 })
