@@ -7,9 +7,9 @@ import { proximoCobro } from '@/modules/conta/gestoria/proximo/modelo'
 import type { FilaCuota, SuscripcionGc } from '@/modules/conta/gestoria/cuotas/cuotasDelMes'
 
 const susc = (gcId: string, gcClienteId: string, importe: number): SuscripcionGc => ({ gcId, gcClienteId, nombre: 'Gestión', importe, fecha: '2027-01-04', estado: 'active', intervalo: 'monthly', cada: 1, importeBase: importe, fin: null })
-const pintar = (vacio = false) => renderToStaticMarkup(
+const pintar = (vacio = false, leyendo = false) => renderToStaticMarkup(
   <MemoryRouter>
-    <ProximoCobro empresaId="e1" empresas={[{ id: 'e1', nombre: 'Despacho Inventado' }]} leidoAt="2026-12-31T05:00:00Z" aprobacion={{ aprobacion: null, cambios: [] }} alCambiarEmpresa={() => {}} alCambiarMes={() => {}} alDescargar={() => 'Descargado'}
+    <ProximoCobro empresaId="e1" empresas={[{ id: 'e1', nombre: 'Despacho Inventado' }]} leidoAt="2026-12-31T05:00:00Z" aprobacion={leyendo ? null : { aprobacion: null, cambios: [] }} alCambiarEmpresa={() => {}} alCambiarMes={() => {}} alDescargar={() => 'Descargado'}
       rutaFicha={(id) => `/ficha/${id}`} rutaAprobar="/aprobar"
       modelo={proximoCobro({ mes: '2027-01', cobraSumied: false, mesPreparado: false, cargos: [], notas: [], fuera: [], cambios: [], susc: vacio ? [] : [susc('A', 'CU1', 121), susc('B', 'CU9', 60)],
         gcClientes: [{ gcId: 'CU1', nombre: 'Ana Inventada', partyId: 'p1' }, { gcId: 'CU9', nombre: 'Beto Inventado', partyId: null }],
@@ -34,6 +34,12 @@ describe('PCO1 · pantalla', () => {
     const botones = [...pintar().matchAll(/<button[^>]*>(.*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]*>/g, ' '))
     expect(botones).toHaveLength(5)
     expect(botones.filter((b) => !/Descargar|Altas|Todos|Cambian|resolver/.test(b))).toEqual([])
+  })
+  it('la cifra sale sin esperar a la aprobación, y no dice «Sin aprobar» antes de saberlo', () => {
+    const h = pintar(false, true)
+    expect(h).toMatch(/data-prueba="total">181,00/)
+    expect(h).toContain('Leyendo…')
+    expect(h).not.toContain('Sin aprobar')
   })
   it('sin cobros, lo dice', () => expect(pintar(true)).toContain('No hay ningún cobro previsto para enero de 2027.'))
 })
