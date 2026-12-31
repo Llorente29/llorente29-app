@@ -33,6 +33,9 @@ begin
      or not exists (select 1 from public.company c where c.id = p_company and c.account_id = v_acc) then
     raise exception 'Esa empresa no es tuya.' using errcode = '42501';
   end if;
+  if p_desde is null or p_hasta is null or p_hasta < p_desde then
+    raise exception 'El periodo no es válido.' using errcode = '22023';
+  end if;
   return query
   with f as materialized (
     select i.id, i.status, i.source, i.import_run_id, i.import_mark, i.before_start_answer, i.journal_entry_id, i.supplier_id, i.reading_confidence,
@@ -66,8 +69,8 @@ begin
 end $$;
 comment on function public._conta_hoy_facturas_estado(uuid, uuid, date, date) is
   '31/12: de una empresa, las facturas recibidas para mirar y por aclarar con la regla de estado de conta_documentos_recibidos, sin armar la pantalla. La usa _conta_hoy_facturas. Si cambia el case de estado de conta_documentos_recibidos, cambia también aquí (lo vigila supabase/staging/sql/20261231_hoy_facturas_ligera_prueba.sql).';
-revoke all on function public._conta_hoy_facturas_estado(uuid, uuid, date, date) from public, anon;
-grant execute on function public._conta_hoy_facturas_estado(uuid, uuid, date, date) to authenticated;
+-- Solo la llama _conta_hoy_facturas (security definer): no se expone como RPC.
+revoke all on function public._conta_hoy_facturas_estado(uuid, uuid, date, date) from public, anon, authenticated;
 
 create or replace function public._conta_hoy_facturas(p_account uuid, p_empresas uuid[], p_desde timestamptz)
 returns table (company_id uuid, para_mirar int, por_aclarar int, solas int)
@@ -85,7 +88,8 @@ begin
     select c.id from public.company c where c.account_id = p_account and c.id = any(p_empresas)
   ), con as materialized (
     -- Las que tienen alguna recibida de los 12 meses de ventanaParaRevisar sin su asiento validado: solo a esas se les
-    -- pregunta a conta_documentos_recibidos, que es quien decide el estado de cada una (una vara, no dos). La que aún no
+    -- pregunta a _conta_hoy_facturas_estado, que aplica la regla de estado de conta_documentos_recibidos (dos copias de la misma vara: las vigilan
+    -- tests/conta/hoyFacturasLigera.test.ts y supabase/staging/sql/20261231_hoy_facturas_ligera_prueba.sql). La que aún no
     -- tiene sociedad sale en todas, como en su pantalla. En las demás no espera ninguna.
     select e.id from e
      where exists (select 1 from public.supplier_invoice i

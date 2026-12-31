@@ -31,6 +31,19 @@ const estados = (t: string, desde: string) => {
   return [...t.slice(i, j + 30).matchAll(/then '([a-z_]+)'/g)].map((m) => m[1]).concat('para_mirar')
 }
 
+/** El `case` entero, con los alias de cada lado igualados (f./g. → x., asiento→asiento_estado, diez→hay_diez, dq.q → _conta_de_quien). */
+const caso = (t: string, desde: string) => {
+  const i = t.indexOf(desde)
+  const j = t.indexOf("else 'para_mirar' end", i)
+  return t.slice(i, j + 21)
+    .replace(/\b[fg]\./g, 'x.')
+    .replace(/x\.asiento->>'estado'/g, 'x.asiento_estado')
+    .replace(/x\.asiento is null/g, 'x.asiento_estado is null')
+    .replace(/x\.diez is not null/g, 'x.hay_diez')
+    .replace(/\(dq\.q->>'pregunta'\)/g, "(public._conta_de_quien(x.id)->>'pregunta')")
+    .replace(/public\._conta_de_quien\(x\.id\)->>'pregunta'/g, "public._conta_de_quien(x.id)->>'pregunta'")
+}
+
 describe('«Hoy» ligera: la misma regla de estado que conta_documentos_recibidos', () => {
   const a = estados(original, "case when f.status = 'descartada'")
   const b = estados(ligera, "case when g.status = 'descartada'")
@@ -38,12 +51,15 @@ describe('«Hoy» ligera: la misma regla de estado que conta_documentos_recibido
     expect(a).toEqual(['descartada', 'traida_en_prueba', 'ya_contabilizada', 'en_diez', 'apuntada', 'apuntada', 'por_aclarar', 'por_aclarar', 'para_mirar'])
     expect(b).toEqual(a)
   })
-  it('las condiciones que no dependen del nombre de la fila, iguales', () => {
-    const c = (t: string, sinAlias: RegExp[]) => sinAlias.map((r) => r.test(t))
-    for (const r of [/_conta_traida_en_prueba\(\w+\.source, \w+\.import_run_id, \w+\.import_mark\)/, /before_start_answer = 'ya_estaba'/, /reading_confidence = 'duda'/, /status = 'con_discrepancias'/,
-      /conta_estimacion_grupo lg where lg\.documento = 'recibida' and lg\.documento_id = \w+\.id and lg\.company_id = p_company/]) {
-      expect(c(original, [r])).toEqual([true])
-      expect(c(ligera, [r])).toEqual([true])
+  it('el `case` entero es el mismo, condición por condición', () => {
+    expect(caso(ligera, "case when g.status = 'descartada'")).toBe(caso(original, "case when f.status = 'descartada'"))
+  })
+  it('conta_documentos_recibidos de producción sigue siendo la que se copió', () => {
+    // Si una migración posterior toca una de las dos reglas, hay que actualizar la otra y este pin a la vez.
+    const otras = readdirSync('supabase/migrations').filter((f) => f > '20261231T0100_ewktuk_hoy_facturas_ligera.sql')
+    for (const f of otras) {
+      const t = readFileSync(`supabase/migrations/${f}`, 'utf8')
+      expect(/conta_documentos_recibidos|_conta_hoy_facturas_estado/.test(plano(t)), `${f} toca una de las dos reglas de estado de facturas: actualiza las dos y este test`).toBe(false)
     }
   })
   it('lo de «¿de quién es?» sigue decidiendo por_aclarar, con la misma función', () => {

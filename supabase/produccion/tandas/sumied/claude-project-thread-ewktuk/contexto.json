@@ -2,7 +2,7 @@
  "_que": "«Hoy» del despacho · la tanda AÑADE una función que lee y CAMBIA otra (_conta_hoy_facturas) que solo lee, con respaldo. Ninguna fila cambia. Nada en el camino del pedido ni del cobro.",
  "medido": "2026-12-31T10:00Z",
  "tanda": {
-  "supabase/migrations/20261231T0100_ewktuk_hoy_facturas_ligera.sql": "a5bb332b83e71c169203744409d91d89"
+  "supabase/migrations/20261231T0100_ewktuk_hoy_facturas_ligera.sql": "30228ee8f4c5e0cfd9e35a17a8865ca4"
  },
  "contexto": {
   "tablas": [],
