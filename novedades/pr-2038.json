@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2038-1",
+  "pr": 2038,
+  "fecha": "2026-12-31T13:00:24Z",
+  "producto": "sumied",
+  "apartado": "Próximo cobro en la ficha",
+  "frase": "enseña solo lo que se le va a cobrar a esa empresa, con el importe de GoCardless, también los cargos sueltos.",
+  "ruta": "/conta/crm/clientes"
+ },
+ {
+  "id": "2038-2",
+  "pr": 2038,
+  "fecha": "2026-12-31T13:00:24Z",
+  "producto": "sumied",
+  "apartado": "«Riesgo de doble cobro»",
+  "frase": "ya no sale cuando solo cobra GoCardless.",
+  "ruta": "/conta/crm/clientes"
+ }
+]
