@@ -150,3 +150,7 @@
 .g5-chip { border: 1px solid var(--g4-borde); cursor: pointer; min-height: 32px; }
 .g5-chip[aria-pressed='true'] { outline: 2px solid var(--g4-tinta); }
 .g5-chip[data-tono='mal'] { background: #FBE4E4; color: #9B1C1C; }
+/* PAP1 · Pedir la aprobación: sus partes, separadas; el formulario, neutro (no es un aviso). */
+.g5-peticion { display: grid; gap: 12px; }
+.g5-peticion-form { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--g4-borde); border-radius: 12px; }
+.g5-peticion .g4-cabecera-acciones:empty { display: none; }

@@ -3,8 +3,9 @@
 // CUO2 y CUO4 · El bloque «Aprobar el cobro de {mes}» de «Lo que se cobrará en el mes»: botón con confirmación (todo lo que se cobra: cuotas, cargos sueltos y trabajos extra, con un total único), el
 // estado de lo aprobado, los cambios tras aprobar y «Personas que aprueban cuotas» (solo un administrador las cambia). Solo pinta: lo calcula
 // conta-cobro (la misma vara que la nota) y lo comprueba la base.
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
+import { avisoDeLoPropio, quienPreparo } from './quienPrepara'
 import type { Aprobadores, DesgloseDelCobro, ParaAprobar, VistaAprobacion } from './datos'
 
 const cuando = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -48,7 +49,7 @@ function TodoLoQueSeCobra({ p, mesTexto }: { p: ParaAprobar; mesTexto: string })
   )
 }
 
-export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaAprobacion; mesTexto: string; alAprobar: (n: number, totalCent: number) => Promise<string> }) {
+export function BloqueAprobar({ vista, mesTexto, alAprobar, children }: { vista: VistaAprobacion; mesTexto: string; /** PAP1 · Quién lo ha cambiado y la petición. */ children?: ReactNode; alAprobar: (n: number, totalCent: number) => Promise<string> }) {
   const [confirmar, setConfirmar] = useState(false)
   const [trabajando, setTrabajando] = useState(false)
   const [aviso, setAviso] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
@@ -75,6 +76,7 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
         <p className="g5-frase" data-tono={vista.frenan ? 'mal' : 'bien'} role="status">
           {`Aprobado: ${euros(a.total_cent)} · ${clientesTexto(a.n)} · ${cargosTexto(a.desglose, a.n_cuotas)}, por ${a.por ?? '—'} el ${cuando(a.aprobada_at)}.`}
           {vista.frenan ? ` ${vista.frenan} cliente${vista.frenan === 1 ? '' : 's'} ya no coincide${vista.frenan === 1 ? '' : 'n'} con lo aprobado: no se le${vista.frenan === 1 ? '' : 's'} avisa, ni carga${vista.exige ? ', ni factura' : ''} hasta volver a aprobar.` : ''}
+          {quienPreparo(vista.quien) ? ` ${quienPreparo(vista.quien)}` : ''}
           {' '}Solo lo cambian: {vista.aprobadores.join(', ') || '—'}.
         </p>
       ) : <p className="g5-apoyo">Sin aprobar. {vista.exige ? 'Hasta que se apruebe, en este mes no sale ningún aviso, ningún cargo de Sumied ni ninguna factura de un cobro de GoCardless.' : vista.hay_aprobadores ? 'Hasta que se apruebe, las notas de cargo de este mes no se numeran, no se avisan ni se cargan.' : 'El candado no rige hasta que alguien tenga el permiso.'}</p>}
@@ -104,6 +106,7 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
           <ul>{vista.cambios.slice(0, 30).map((c, i) => <li key={i}>{cuando(c.cuando)} · {c.quien ?? 'Sumied'} · {c.cliente ?? 'todos los clientes'} · {TABLA[c.tabla] ?? c.tabla}{c.motivo ? ` · ${c.motivo}` : ''}</li>)}</ul>
         </details>
       )}
+      {children}
       <div className="g4-cabecera-acciones">
         <button type="button" className="g4-boton" data-tipo="primario" disabled={!puede || trabajando} onClick={() => setConfirmar(true)} title={porque ?? undefined}>
           {a ? `Volver a aprobar el cobro de ${mesTexto}` : `Aprobar el cobro de ${mesTexto}`}
@@ -113,6 +116,7 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
       {confirmar && (
         <div className="g5-frase" data-tono="aviso" role="alertdialog" aria-label="Confirmar la aprobación del cobro">
           <p>Vas a aprobar el cobro de {mesTexto}: {euros(p.total_cent)} · {clientesTexto(p.n)} · {cargosTexto(p.desglose, p.n_cuotas)}. Desde ese momento solo {vista.aprobadores.join(', ')} podrán cambiar sus importes y conceptos, y cada cambio quedará apuntado.</p>
+          {avisoDeLoPropio(vista.quien) && <p data-prueba="cobro-lo-propio"><b>{avisoDeLoPropio(vista.quien)}</b></p>}
           <div className="g4-cabecera-acciones">
             <button type="button" className="g4-boton" data-tipo="primario" disabled={trabajando} onClick={lanzar}>{trabajando ? 'Aprobando…' : `Sí, aprobar ${euros(p.total_cent)} · ${clientesTexto(p.n)}`}</button>
             <button type="button" className="g4-boton" disabled={trabajando} onClick={() => setConfirmar(false)}>No, todavía no</button>

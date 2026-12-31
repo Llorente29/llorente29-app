@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2042-1",
+  "pr": 2042,
+  "fecha": "2026-12-31T17:21:51Z",
+  "producto": "sumied",
+  "apartado": "Lo que se cobrará en el mes",
+  "frase": "quien prepara el cobro puede pedir la aprobación, con una nota. Se avisa a quien puede darla, que la aprueba o la devuelve diciendo qué hay que corregir.",
+  "ruta": null
+ },
+ {
+  "id": "2042-2",
+  "pr": 2042,
+  "fecha": "2026-12-31T17:21:51Z",
+  "producto": "sumied",
+  "apartado": "Lo que se cobrará en el mes",
+  "frase": "se ve quién ha cambiado qué desde la última aprobación. Si apruebas cambios tuyos, te avisa y queda escrito.",
+  "ruta": null
+ }
+]

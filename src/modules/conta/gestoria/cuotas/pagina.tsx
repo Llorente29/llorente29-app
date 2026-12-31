@@ -17,7 +17,7 @@ import { pdfPrevisto } from './pdfPrevisto'
 import { mesEnPalabras } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { CuotasDelMes } from './CuotasDelMes'
 import PorAprobarExtra from '@/modules/conta/crm/clientes/ficha/PorAprobarExtra'
-import { aprobarCuotas, dejarFueraDelMes, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, leerCobrosGc, leerEmpresasConGc, leerFueraDelMes, ponerAprobador, quitarAprobador, volverAIncluirEnElMes } from './datos'
+import { aprobarCuotas, contestarPeticion, pedirAprobacion, dejarFueraDelMes, igualarCuotas, leerAprobacion, leerAprobadores, leerCambiosDeCuota, leerCuotas, leerCobrosGc, leerEmpresasConGc, leerFueraDelMes, ponerAprobador, quitarAprobador, volverAIncluirEnElMes } from './datos'
 
 export function CuotasDelMesPage() {
   const { accountId, cargando, esAdmin } = useCuentaConta()
@@ -63,6 +63,9 @@ export function CuotasDelMesPage() {
     ap.recargar()
     return frase
   }
+  // PAP1 · Pedir la aprobación, devolverla o retirarla.
+  const pedir = async (n: number, totalCent: number, nota: string) => { const frase = await pedirAprobacion(empresa.id, mes, n, totalCent, nota); ap.recargar(); return frase }
+  const contestar = async (id: string, que: 'devolver' | 'retirar', motivo: string) => { const frase = await contestarPeticion(id, que, motivo); ap.recargar(); return frase }
   // PREV2 · Dejar fuera / volver a incluir: lo que cambia se relee entero (aprobación incluida: el recibo pasa a «este mes no»).
   const dejarFuera = async (clientes: readonly { partyId: string; nombre: string }[], motivo: string) => {
     try { return await dejarFueraDelMes(empresa.id, mes, clientes, motivo) } finally { fu.recargar(); ap.recargar() }
@@ -83,7 +86,7 @@ export function CuotasDelMesPage() {
       rutaVolver={rutaClientesCuotas()} rutaRevisar={rutaCobroGestoria(empresa.id, mes)} rutaNuevoCliente={rutaNuevoCliente()}
       empresas={delSelector} empresaId={empresa.id} alCambiarEmpresa={(id) => { const q = new URLSearchParams(params); q.set('empresa', id); setParams(q) }} alDescargar={descargar} alIgualar={igualar}
       fuera={fu.datos} alDejarFuera={dejarFuera} alVolverAIncluir={volverAIncluir}
-      aprobacion={ap.datos} alAprobar={aprobar} aprobadores={personas.datos} alPonerAprobador={cambiarAprobador(ponerAprobador)} alQuitarAprobador={cambiarAprobador(quitarAprobador)}
+      aprobacion={ap.datos} alAprobar={aprobar} alPedir={pedir} alContestar={contestar} aprobadores={personas.datos} alPonerAprobador={cambiarAprobador(ponerAprobador)} alQuitarAprobador={cambiarAprobador(quitarAprobador)}
       alVerHistorial={(linea) => leerCambiosDeCuota(accountId!, linea)}
       mesAnterior={{ mes: gc.datos.mesAnterior, ...gc.datos.anterior }}
       alCambiarMes={(m) => { const q = new URLSearchParams(params); q.set('mes', m); setParams(q) }} />
