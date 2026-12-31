@@ -35,8 +35,8 @@
 // extracto, resumir, cifrasLibro). En el móvil no se pinta nunca (ListadoSegun).
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { rutaAsiento } from '@/config/navegacion'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { rutaAsiento, rutaLibros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
@@ -495,6 +495,13 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
         {a && cosas > 0 && <EstadoFicha tono="ambar" fuerte={`${cosas} ${cosas === 1 ? 'cosa' : 'cosas'} que mirar`} resto="" />}
         {/* E4 · «Ver como se imprime» (la Pantalla de ERP10) y las configuraciones guardadas (la lista de ERP10). */}
         <div className="kl-cabecera-botones">
+          {/* MAY1 · Al mayor nuevo, con la misma cuenta. */}
+          {que === 'mayor' && (
+            <Link className="kf-enlace" to={`${rutaLibros('mayor', 'mayor-nuevo')}?${new URLSearchParams({
+              ...(rango.desde ? { cuenta: rango.hasta && rango.hasta !== rango.desde ? `${rango.desde}-${rango.hasta}` : rango.desde } : {}),
+              ...(ejercicio ? { ejercicio: ejercicio.code } : {}),
+            })}`}>Abrir en el mayor nuevo</Link>
+          )}
           <button type="button" className="kf-boton-hueco" title="Pantalla" disabled={!a} onClick={() => { setPagina(0); setImprimiendo(!imprimiendo) }}>
             {imprimiendo ? 'Volver al listado' : 'Ver como se imprime'}
           </button>

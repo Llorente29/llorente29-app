@@ -18,7 +18,7 @@ import '@/modules/conta/estilo'
 import { MarcoMenu } from '@/modules/conta/menu/MarcoMenu'
 import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
 import EmitidaSegun, { EmitidasPorRevisar, LlevarAlAsiento, NuevaSegun } from '@/modules/conta/nucleo/emitida/EmitidaSegun'
-import { ComoEnElNucleo } from '@/modules/conta/cinta360/NucleoEnCinta'
+import { ComoEnElNucleo, NucleoEnCinta } from '@/modules/conta/cinta360/NucleoEnCinta'
 import NovedadesPage from '@/shell/version/NovedadesPage'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
 // A22 · «Banco sin justificante».
@@ -30,6 +30,7 @@ import { Portada } from '@/modules/conta/marco/Portada'
 import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import { PantallaDelAgente, SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
+import MayorNuevo from '@/modules/conta/nucleo/mayorNuevo/MayorNuevo'
 import SegunLosLibros from '@/modules/conta/estimacion/SegunLosLibros'
 import { baseDeDatos } from '@/services/versionApp'
 import { aparte } from '@/modules/conta/marco/aparte'
@@ -251,6 +252,8 @@ export const contaModule: ModuleDefinition = {
     // N07 · «Traer de ERP10», con su ruta propia (libros/diario/<algo> es un asiento).
     { path: CONTA.rutas.traerErp10, element: enMarco(<LibrosPage area="diario" accion="traer-erp10" />, '¿Cuánto gasté en septiembre?') },
     { path: CONTA.rutas.librosArea, element: enMarco(<LibrosPage />, '¿Por qué clientes sale en negativo?') },
+    // MAY1 · El mayor nuevo, al lado del de siempre: la misma pantalla en el ordenador y en el móvil.
+    { path: `${CONTA.rutas.libros}/mayor/mayor-nuevo`, element: enMarco(<SoloPlanGeneral que="Mayor"><NucleoEnCinta enMovil><MayorNuevo /></NucleoEnCinta></SoloPlanGeneral>, '¿Cuánto debo a mis proveedores?') },
     // Q06 · Dentro del núcleo, el mayor, sumas y saldos y los libros de IVA en la ventana de listado; lo demás, como hoy.
     { path: CONTA.rutas.librosAccion, element: enMarco(<ListadoSegun hoy={<LibrosPage />} />, '¿Por qué clientes sale en negativo?') },
     // B01 · Bancos en tres niveles (N17): Movimientos, Reglas, Cuentas y extractos, Cierre del mes.
