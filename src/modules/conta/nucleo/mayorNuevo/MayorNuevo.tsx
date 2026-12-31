@@ -297,9 +297,12 @@ export default function MayorNuevo() {
           {!hoja && av && hayMayor && saldo && (
             <div className="kmn-resultado">
               <section className="kmn-izquierda" aria-label="El mayor">
-                <h2 className="kmn-cuenta" data-prueba="mayor-nuevo-titulo">{tituloCuenta}</h2>
-                <p className="kmn-saldo" data-prueba="mayor-nuevo-saldo">{saldo.titulo} {cifra(saldo.importe)} €</p>
-                <p className="kmn-apoyo">{saldo.cuenta}{contrapartida || texto(vals, 'serie') ? '. Con filtro: solo los movimientos que lo pasan.' : ''}</p>
+                {/* Julio, 31/12: cuenta y saldo en una línea, para ganar altura. */}
+                <div className="kmn-resumen">
+                  <h2 className="kmn-cuenta" data-prueba="mayor-nuevo-titulo">{tituloCuenta}</h2>
+                  <p className="kmn-saldo" data-prueba="mayor-nuevo-saldo">{saldo.titulo} {cifra(saldo.importe)} €</p>
+                  <p className="kmn-apoyo">{saldo.cuenta}{contrapartida || texto(vals, 'serie') ? '. Con filtro: solo los movimientos que lo pasan.' : ''}</p>
+                </div>
                 {!una && av.raiz.length > ABIERTAS_HASTA && (
                   <button type="button" className="kf-enlace" onClick={() => setAbiertas({ cuenta, ids: ids.size === av.raiz.length ? new Set() : new Set(av.raiz) })}>
                     {ids.size === av.raiz.length ? 'Cerrar todas' : 'Abrir todas'}

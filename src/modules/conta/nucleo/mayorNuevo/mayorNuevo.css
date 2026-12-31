@@ -48,9 +48,11 @@
 .kmn-grupos li button { width: 100%; display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 10px; text-align: left; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--k-borde); background: none; color: var(--k-tinta); cursor: pointer; }
 .kmn-grupos li button:hover { background: var(--k-azul-claro); }
 
-.kmn-resultado { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin-top: 10px; }
+.kmn-resultado { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin-top: 4px; }
 .kmn-cuenta { margin: 0; font-size: 15px; font-weight: 700; }
-.kmn-saldo { margin: 4px 0 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kmn-saldo { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kmn-resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-bottom: 4px; }
+.kmn-resumen .kmn-apoyo { margin: 0; }
 .kmn-rueda { overflow-x: auto; }
 .kmn-tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .kmn-tabla th { text-align: left; font-weight: 400; font-size: 12px; color: var(--k-apoyo); border-bottom: 1px solid var(--k-borde); padding: 4px 6px; white-space: nowrap; }
