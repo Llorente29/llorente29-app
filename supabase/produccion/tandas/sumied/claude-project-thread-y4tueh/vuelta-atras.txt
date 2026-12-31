@@ -1,3 +1,3 @@
-# NIF1 · la vuelta atrás: las dos funciones, como las dejó GRE1, y sin el disparador. No toca ninguna fila.
+# GRE2 · la vuelta atrás: las dos funciones, como estaban. No toca ninguna fila.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-y4tueh.sql
-supabase/vuelta-atras/20261231T2100_y4tueh_nif1_una_empresa_por_nif.down.sql
+supabase/vuelta-atras/20261231T2300_y4tueh_gre2_saldos_del_grupo_rapidos.down.sql
