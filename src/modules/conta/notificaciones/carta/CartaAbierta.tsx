@@ -148,7 +148,7 @@ interface Comun { cuenta: string; n: Notificacion; hacer: Hacer; ocupado: boolea
 function Completar({ cuenta, n, hacer, ocupado, hoy }: Comun & { hoy: string }) {
   const r = useRespuesta(n), falta = queFalta(r.data), mensaje = pedirAlCliente(n, falta)
   if (r.isLoading) return <p className="nbz-nota">Leyendo…</p>
-  if (!falta.length) return <><Titulo t={r.data?.lectura?.estado === 'lista' ? 'Sumied no ve que falte nada' : 'Reúne lo que pide la carta'} d="Si quieres añadir algún papel más, súbelo aquí." /><Documentos cuenta={cuenta} n={n} hacer={hacer} ocupado={ocupado} etiqueta="Subir lo que falta" /></>
+  if (!falta.length) return <><Titulo t={r.data?.lectura?.estado === 'lista' ? 'Sumied no ve que falte nada' : 'Reúne lo que pide la carta'} d="Si quieres añadir algún documento más, súbelo aquí." /><Documentos cuenta={cuenta} n={n} hacer={hacer} ocupado={ocupado} etiqueta="Subir lo que falta" /></>
   return (
     <>
       <Titulo t={falta.length === 1 ? 'Falta una cosa' : `Faltan ${falta.length} cosas`} d="Pídesela al cliente o súbela tú. Si no aparece, dilo en la contestación." />
