@@ -88,7 +88,7 @@ export default function AnadirServicio({ quien, mes, catalogo, nombre, alAcabar 
       <label>Desde<select className="fc-esc-campo" value={desde} onChange={(e) => cambiar(setDesde)(e.target.value)}>{mesesDesdeProximo(mes).map((m) => <option key={m.mes} value={m.mes}>{m.texto}</option>)}</select></label>
       {propio !== null && o?.cent != null && <p className="f4-prox-form-ancho">Precio solo para este cliente. En la tarifa son {eur2(o.cent)}.</p>}
       {otro && <p className="f4-prox-form-ancho">Queda en la tarifa sin precio general: solo se le cobra a este cliente, y se puede poner a otros.</p>}
-      {compara && <AntesYDespues c={compara} />}
+      {compara && <AntesYDespues c={compara} soloGoCardless={quien.soloGoCardless} />}
       <div className="f4-prox-form-ancho f4-form-botones">
         <button type="submit" className="eq-boton eq-boton-accion" disabled={ocupado || !!falta}>{ocupado ? 'Guardando…' : 'Añadir a la cuota'}</button>
         <button type="button" className="eq-boton" disabled={ocupado} onClick={() => alAcabar(null)}>Cancelar</button>

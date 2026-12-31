@@ -54,7 +54,7 @@ export function fiscalDeLosAjustes(a: { precios_con_iva?: boolean | null; iva_pc
 
 /** La nota de cargo de un cliente con una empresa en un mes, como la prepararía `conta-cobro`, sin guardarla. */
 export function vistaPrevia(p: PantallaDelCobro, empresa: string, partyId: string, mes: Mes, anterior: ReciboAnterior | null,
-  suscripciones: SuscripcionGuardada[], fiscal: Fiscal): VistaPrevia {
+  suscripciones: SuscripcionGuardada[], fiscal: Fiscal, conSueltos = true): VistaPrevia {
   const c = filas(p.clientes).find((x) => x.empresa_id === empresa && String(x.cliente_id) === partyId)
   if (!c) return { hay: false, porque: 'No es cliente de esta empresa en Sumied', noEntra: null }
   if (c.forma_de_cobro !== 'gocardless' && !c.cliente_en_gocardless) return { hay: false, porque: 'No paga por domiciliación: no lleva nota de cargo', noEntra: null }
@@ -62,7 +62,7 @@ export function vistaPrevia(p: PantallaDelCobro, empresa: string, partyId: strin
     servicios: filas(p.servicios), precios: filas(p.precios), asignaciones: filas(p.asignaciones), niveles: filas(p.niveles),
     paquetes: filas(p.paquetes), lineasDePaquete: filas(p.lineasDePaquete), ajustes: filas(p.ajustes).filter((a) => a.company_id === empresa),
     fiscal: p.fiscal,
-  }, { conSueltos: true })
+  }, { conSueltos })
   const alMesGc = c.cliente_en_gocardless ? gocardlessEnElMes(suscripciones, mes) : null
   const ant: ReciboAnterior | null = anterior ?? (alMesGc ? { mes: mesAnterior(mes), totalCent: alMesGc, lineas: [], deGoCardless: true } : null)
   const loCobraGc = c.cliente_en_gocardless ? gocardlessLoCobra(suscripciones, mes) : false

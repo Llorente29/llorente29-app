@@ -38,9 +38,9 @@ export function useQuienCobra(ctx: ContextoFicha): { empresa: string | null; mes
   const catalogo = useCatalogoFicha(ctx.cuenta)
   const empresa = ctx.paga.data?.fila.empresaId ?? null
   const e = ctx.nota?.data?.porEmpresa.find((x) => x.empresaId === empresa)
-  const mes = e ? (e.proximo.hay ? e.proximo.nota.mes : e.proximo.mes) : null
+  const mes = e?.mesDeTarifa ?? null
   const pantalla = catalogo.data?.pantalla
-  const quien = useMemo(() => (pantalla && empresa && e ? { pantalla, empresa, partyId: ctx.partyId, fiscal: e.fiscal, cobraGoCardless: e.vivas.length > 0 } : null), [pantalla, empresa, e, ctx.partyId])
+  const quien = useMemo(() => (pantalla && empresa && e ? { pantalla, empresa, partyId: ctx.partyId, fiscal: e.fiscal, cobraGoCardless: e.vivas.length > 0, soloGoCardless: e.cobraGc } : null), [pantalla, empresa, e, ctx.partyId])
   return { empresa, mes, quien, catalogo }
 }
 

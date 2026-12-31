@@ -74,7 +74,7 @@ function CambiarPrecio({ que, cambio, conIva, conPuestos, quien, mes, alAcabar }
       <label>{durante === 'mes' ? 'Mes' : 'Desde'}<select className="fc-esc-campo" value={desde} onChange={(e) => cambiar(setDesde)(e.target.value)}>{meses.map((m) => <option key={m.mes} value={m.mes}>{m.texto}</option>)}</select></label>
       {durante === 'meses' && <label>Cuántos meses<select className="fc-esc-campo" value={cuantos} onChange={(e) => cambiar(setCuantos)(Number(e.target.value))}>{[2, 3, 4, 5, 6, 9, 12].map((n) => <option key={n} value={n}>{n} meses</option>)}</select></label>}
       {enLaCuota && <label className="f4-prox-form-motivo">Motivo<input className="fc-esc-campo" maxLength={200} value={motivo} onChange={(e) => cambiar(setMotivo)(e.target.value)} placeholder="Queda apuntado con el precio" /></label>}
-      {cent == null ? <p className="f4-prox-form-ancho" role="status">Escribe el precio nuevo, por ejemplo 120,00.</p> : !igual && compara && <AntesYDespues c={compara} />}
+      {cent == null ? <p className="f4-prox-form-ancho" role="status">Escribe el precio nuevo, por ejemplo 120,00.</p> : !igual && compara && <AntesYDespues c={compara} soloGoCardless={quien.soloGoCardless} />}
       <div className="f4-prox-form-ancho f4-form-botones">
         <button type="submit" className="eq-boton eq-boton-accion" disabled={ocupado || cent == null || igual || (enLaCuota && motivo.trim().length < 3)}>{ocupado ? 'Guardando…' : 'Guardar el precio'}</button>
         <button type="button" className="eq-boton" disabled={ocupado} onClick={() => alAcabar(null)}>Cancelar</button>
@@ -100,7 +100,7 @@ function QuitarServicio({ que, linea, quien, mes, alAcabar }: { que: string; lin
   return (
     <form className="f4-prox-form" aria-label={`Quitar ${que}`} onSubmit={(e) => { e.preventDefault(); void quitar() }}>
       <label>Deja de cobrarse desde<select className="fc-esc-campo" autoFocus value={desde} onChange={(e) => { setDesde(e.target.value); setFallo(null) }}>{meses.map((m) => <option key={m.mes} value={m.mes}>{m.texto}</option>)}</select></label>
-      <AntesYDespues c={compara} />
+      <AntesYDespues c={compara} soloGoCardless={quien.soloGoCardless} />
       <div className="f4-prox-form-ancho f4-form-botones">
         <button type="submit" className="eq-boton eq-boton-accion" disabled={ocupado}>{ocupado ? 'Quitando…' : `Quitar desde ${mesEnPalabras(desde)}`}</button>
         <button type="button" className="eq-boton" disabled={ocupado} onClick={() => alAcabar(null)}>Cancelar</button>
@@ -151,6 +151,7 @@ export default function SuTarifa({ ctx }: { ctx: ContextoFicha }) {
     <div id="su-tarifa">
     <Tarjeta titulo="Cuota mensual" etiqueta="Su tarifa" derecha={contratado?.alMesCent != null ? <b className="f4-num">{eurV4(contratado.alMesCent)} al mes</b> : undefined}
       pie={<><Link className="cl-enlace" to={rutaTarifasGestoria()}>Tarifa y paquetes, para todos</Link><Link className="cl-enlace" to={aCobros}>Altas y bajas de trabajadores</Link></>}>
+      {quien?.soloGoCardless && <p className="f4-aviso f4-aviso-ambar" role="note"><AlertTriangle size={15} aria-hidden /><span><b>A este cliente le cobra GoCardless.</b> Lo que cambies aquí queda apuntado en Sumied, pero no cambia lo que GoCardless le cobra.</span></p>}
       {ctx.paga.isLoading ? <Esqueleto filas={3} etiqueta="Cargando su tarifa…" />
         : ctx.paga.isError ? <p className="eq-error" role="alert">{(ctx.paga.error as Error).message}</p>
         : !m || m.servicios.length === 0 ? <p>No tiene ningún servicio puesto en Sumied.{contratado?.alMesCent ? ' Lo que paga viene de sus suscripciones de GoCardless.' : ''}</p>

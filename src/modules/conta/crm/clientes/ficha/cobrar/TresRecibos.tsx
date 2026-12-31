@@ -17,6 +17,7 @@ export default function TresRecibos({ ctx }: { ctx: ContextoFicha }) {
   const d = useMemo(() => (quien && mes ? proximosRecibos(quien, mes) : null), [quien, mes])
   if (catalogo.isError) return <Tarjeta titulo="Los tres próximos meses"><p className="eq-error" role="alert">{(catalogo.error as Error).message}</p></Tarjeta>
   if (!d) return !empresa && !ctx.paga.isLoading ? null : <Tarjeta titulo="Los tres próximos meses"><Esqueleto filas={4} etiqueta="Calculando sus próximos recibos…" /></Tarjeta>
+  if (quien?.soloGoCardless) return <Tarjeta titulo="Los tres próximos meses"><p>A este cliente le cobra GoCardless con sus propias suscripciones, y sus cargos son los de arriba. Lo apuntado en Sumied no sirve para saber qué se le cobrará, y por eso no se enseña aquí.</p></Tarjeta>
   const conIva = lineasConIva(d.recibos)
   const porques = [...new Set(d.recibos.filter((r) => !r.cifras).map((r) => `${soloMes(r.mes)}: ${r.porque ?? 'sin recibo.'}`))]
   const pie = (que: string, k: 'baseCent' | 'ivaCent' | 'retencionCent' | 'totalCent', signo = 1) => (

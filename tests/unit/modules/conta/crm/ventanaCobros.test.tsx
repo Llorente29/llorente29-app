@@ -14,7 +14,7 @@ import { E, MES, P, pantalla } from './notaDeCargo/comun'
 
 const conIva = fiscalDeLosAjustes({ precios_con_iva: true, iva_pct: 21, retencion_pct: 0 })
 const sinIva = fiscalDeLosAjustes({ precios_con_iva: false, iva_pct: 21, retencion_pct: 0 })
-const de = (partyId: string, o: Partial<DeQuien> = {}): DeQuien => ({ pantalla: pantalla(), empresa: E, partyId, fiscal: conIva, cobraGoCardless: false, ...o })
+const de = (partyId: string, o: Partial<DeQuien> = {}): DeQuien => ({ pantalla: pantalla(), empresa: E, partyId, fiscal: conIva, cobraGoCardless: false, soloGoCardless: false, ...o })
 const fila = (c: ReturnType<typeof antesYDespues>, texto: string) => c.filas.find((f) => f.texto.startsWith(texto))!
 
 describe('el recibo de la ventana es el mismo que el de la nota de cargo', () => {
@@ -117,5 +117,18 @@ describe('las notificaciones del cliente', () => {
   it('solo las suyas, y ninguna se pierde', () => {
     const d = delCliente([n('a', P.normal, 'sin_abrir'), n('b', P.gc, 'sin_abrir'), n('c', null, 'abierta'), n('d', P.normal, 'archivada'), n('e', P.normal, 'contestada')], P.normal)
     expect([d.pendientes.map((x) => x.id), d.cerradas.map((x) => x.id).sort()]).toEqual([['a'], ['d', 'e']])
+  })
+})
+
+describe('donde cobra GoCardless, la ventana no promete un recibo', () => {
+  const compara = (q: DeQuien) => antesYDespues(q, { tipo: 'precio_cuota', linea: 'n1', desde: MES, hasta: null, cent: 100 }, MES)
+  it('dice que es la cuota apuntada en Sumied y que el cargo no cambia', () => {
+    const c = compara(de(P.normal))
+    const gc = renderToStaticMarkup(<AntesYDespues c={c} soloGoCardless />), sumied = renderToStaticMarkup(<AntesYDespues c={c} soloGoCardless={false} />)
+    expect(gc).toContain('Su cuota en Sumied, enero de 2027')
+    expect(gc).toContain('Lo que le cobra GoCardless no cambia.')
+    expect(gc).not.toContain('Ese mes paga')
+    expect(sumied).toContain('Su recibo de enero de 2027')
+    expect(sumied).toContain('Ese mes paga')
   })
 })

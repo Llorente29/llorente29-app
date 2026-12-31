@@ -35,10 +35,12 @@ export interface NotaGuardada {
   gc_cobro_id: string | null
   preparado_at: string | null
   emitida_at: string | null
+  /** 'este_mes_no': se dejó fuera de ese mes. */
+  decision?: string | null
 }
 
 /** conta_gc_suscripcion activa, del cliente de GoCardless de la ficha en esa empresa. */
-export interface SuscripcionViva { gc_id: string; nombre: string | null; importe: number | string | null; intervalo: string | null; cada: number | null; estado: string | null; inicio: string | null; proximo_cobro_fecha: string | null }
+export interface SuscripcionViva { gc_id: string; nombre: string | null; importe: number | string | null; intervalo: string | null; cada: number | null; estado: string | null; inicio: string | null; proximo_cobro_fecha: string | null; proximo_cobro_importe?: number | string | null; fin?: string | null }
 
 export type Tono = 'bien' | 'aviso' | 'mal' | 'neutro'
 export type OrigenLinea = 'cuota' | 'suelto' | 'laboral'
@@ -59,14 +61,15 @@ export interface NotaPanel {
   empresaId: string
   mes: string
   mesTexto: string
-  modo: 'preparada' | 'estimada'
+  /** 'gocardless': no hay nota de Sumied; son los cargos de GoCardless (cobroDeGocardless.ts). */
+  modo: 'preparada' | 'estimada' | 'gocardless'
   /** «Preparada» o «Estimada · aún no preparada · se prepara antes del 2 de enero». */
   marca: string
   estado: { clave: EstadoDelRecibo; texto: string; tono: Tono } | null
   numero: string | null
   lineas: LineaPanel[]
   /** Base, IVA, retención y total a cobrar. Null si la nota está parada (no sale factura): entonces `parado` dice por qué. */
-  cifras: { base: string; iva: string; retencion: string | null; total: string; totalCent: number } | null
+  cifras: { base: string | null; iva: string | null; retencion: string | null; total: string; totalCent: number } | null
   cargo: { fecha: string; texto: string }
   cambios: { tipo: string; texto: string }[]
   /**
@@ -80,6 +83,8 @@ export interface NotaPanel {
    */
   pideClic: { texto: string; detalle: string } | null
   parado: string[]
+  /** Solo con GoCardless: todos los cargos de ese día ya están creados allí. */
+  cargoCreado?: boolean
 }
 
 export type ProximoCobro =
@@ -183,6 +188,9 @@ export interface EntradaProximo {
 export function proximoCobro(e: EntradaProximo): ProximoCobro {
   const mesTexto = mesEnPalabras(e.mes)
   const g = e.guardada
+  // Cancelada: no se le cobra. Nunca un «Se le cobrará» con su importe.
+  if (g?.estado === 'cancelado') return { hay: false, empresaId: e.empresaId, mes: e.mes, mesTexto, titulo: 'Cancelado', porque: `Su cobro de ${mesTexto} está cancelado: no se le cobra.` }
+  if (g?.decision === 'este_mes_no') return { hay: false, empresaId: e.empresaId, mes: e.mes, mesTexto, titulo: 'No se cobra', porque: `Se dejó fuera de ${mesTexto}: no se le cobra.` }
   if (g) {
     const lineas = lineasPanel(g.lineas ?? [], e.sueltos)
     const est = ESTADO_EN_PALABRAS[g.estado] ?? { texto: g.estado, tono: 'neutro' as Tono }
@@ -224,7 +232,7 @@ export function cifraProximo(p: ProximoCobro): { valor: string; sub: string; vac
   if (!p.hay) return { valor: p.titulo, sub: p.porque, vacio: true }
   const n = p.nota
   const total = n.cifras ? n.cifras.total : 'Parada'
-  const sub = n.modo === 'estimada' ? `Estimada · ${n.mesTexto}` : `${n.estado?.texto ?? 'Preparada'}${n.numero ? ` · ${n.numero}` : ''}`
+  const sub = n.modo === 'gocardless' ? 'Lo cobra GoCardless' : n.modo === 'estimada' ? `Estimada · ${n.mesTexto}` : `${n.estado?.texto ?? 'Preparada'}${n.numero ? ` · ${n.numero}` : ''}`
   return { valor: `${diaCorto(n.cargo.fecha)} · ${total}`, sub, ...(n.cifras ? {} : { tono: 'mal' as const }) }
 }
 

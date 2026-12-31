@@ -32,7 +32,9 @@ export interface ReciboDelMes {
   /** Por qué no hay recibo o no hay total. */
   porque: string | null
 }
-export interface DeQuien { pantalla: PantallaDelCobro; empresa: string; partyId: string; fiscal: Fiscal; cobraGoCardless: boolean }
+export interface DeQuien { pantalla: PantallaDelCobro; empresa: string; partyId: string; fiscal: Fiscal; cobraGoCardless: boolean
+  /** Los cargos de esa empresa los hace GoCardless: el recibo que sale de aquí es solo lo apuntado en Sumied. */
+  soloGoCardless: boolean }
 
 const mesDe = (d: unknown) => String(d ?? '').slice(0, 7)
 const idLinea = (a: Fila) => String(a.id).replace(/^linea:/, '')
