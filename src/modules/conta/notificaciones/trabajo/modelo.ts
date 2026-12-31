@@ -4,6 +4,7 @@
 // día o semana cae cada una. Los días, en hora de Madrid. Nada se queda fuera: lo que no tiene fecha y lo que ya pasó salen aparte (regla 7).
 import { diaMadrid } from '@/modules/conta/certificados/modelo'
 import { claseDe, compararLiquidacion, datosDe, euros, repartirProveedor, retenerSueldo, type Comprobacion } from '../comprobar/modelo'
+import type { Fuera } from '@/modules/conta/crm/equipo/horarios'
 import { dia, noPideNada, ordenar, pendiente, plazo, type Notificacion, type Prisa } from '../modelo'
 
 /** Lo que le toca a la persona en esta carta, y lo que dice el botón que la lleva allí. */
@@ -16,11 +17,18 @@ export function toca(n: Pick<Notificacion, 'party_id' | 'estado' | 'plazo_hasta'
   return n.plazo_hasta ? { que: 'Compararla con sus libros y contestarla', boton: 'Seguir' } : { que: 'No hay que contestarla: archivarla cuando esté vista', boton: 'Verla' }
 }
 
-export interface Cola { mias: Notificacion[]; sinDueno: Notificacion[]; todas: Notificacion[] }
-/** Lo pendiente, por lo que vence antes: lo de esta persona, lo que no lleva nadie y todo lo del despacho. */
-export function cola(filas: readonly Notificacion[], yo: string | null): Cola {
+/** AUS1 · Quién está fuera hoy (vacaciones, baja, permiso…) y quién le cubre, tal como lo dice Equipo › Horarios. Estar fuera de horario no cuenta. */
+export type Ausencias = ReadonlyMap<string, { texto: string; cubre: string | null }>
+export const ausentes = (fuera: readonly Fuera[] | undefined): Ausencias =>
+  new Map((fuera ?? []).filter((f) => f.motivo === 'ausencia').map((f) => [f.user_id, { texto: f.texto, cubre: f.cubre }]))
+const NADIE: Ausencias = new Map()
+
+export interface Cola { mias: Notificacion[]; sinDueno: Notificacion[]; todas: Notificacion[]; sinSuplente: Notificacion[] }
+/** Lo pendiente, por lo que vence antes: lo de esta persona (y lo de quien cubre hoy), lo que no lleva nadie, lo de quien está fuera sin que nadie le cubra, y todo. */
+export function cola(filas: readonly Notificacion[], yo: string | null, fuera: Ausencias = NADIE): Cola {
   const todas = ordenar(filas.filter((f) => pendiente(f.estado)))
-  return { todas, mias: yo ? todas.filter((f) => f.responsable_id === yo) : [], sinDueno: todas.filter((f) => !f.responsable_id) }
+  return { todas, mias: yo ? todas.filter((f) => f.responsable_id === yo || (!!f.responsable_id && fuera.get(f.responsable_id)?.cubre === yo)) : [], sinDueno: todas.filter((f) => !f.responsable_id),
+    sinSuplente: todas.filter((f) => { const a = f.responsable_id && f.responsable_id !== yo ? fuera.get(f.responsable_id) : undefined; return !!a && !a.cubre }) }
 }
 
 const n1 = (n: number, una: string, varias: string) => (n === 1 ? una : `${n.toLocaleString('es-ES')} ${varias}`)
