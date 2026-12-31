@@ -371,3 +371,9 @@ export function modeloFicha(d: DatosClientes, suyo: DatosFicha, empresas: readon
     servicios, sueltos, pendientes, sinLinea,
   }
 }
+
+/** Las empresas con las que cobra el despacho: las que tienen servicios de su tarifa o cuotas de GoCardless, y la que está abierta. En su orden de siempre. */
+export function empresasQueCobran(empresas: readonly { id: string; nombre: string }[], datos: { servicios: readonly Record<string, unknown>[]; cuotasGc: readonly Record<string, unknown>[] }, abierta: string): { id: string; nombre: string }[] {
+  const cobran = new Set([abierta, ...datos.servicios.map((s) => String(s.company_id)), ...datos.cuotasGc.map((c) => String(c.empresa_id))])
+  return empresas.filter((e) => cobran.has(e.id)).map((e) => ({ id: e.id, nombre: e.nombre }))
+}
