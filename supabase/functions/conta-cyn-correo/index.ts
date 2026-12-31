@@ -13,6 +13,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { Buffer } from 'node:buffer'
 import { cuentaPuedeSalir } from '../_shared/puerta.ts'
+import { AVISO_LIMITE, sinSaldo } from '../_shared/limiteIa.ts'
 import { fetchDeAdjunto } from '../_shared/drive/adjunto.ts'
 import { abrirMensaje, acceso, FalloCorreo, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
 import { aceptar, conCalma, CONSULTA, esCandidato, ESQUEMA, INSTRUCCIONES, ruta, soloDelTitulo, type Leido } from './lectura.ts'
@@ -59,7 +60,7 @@ async function leerPdf(ia: Anthropic, bytes: Uint8Array, correo: { asunto: strin
     } as Anthropic.MessageCreateParamsNonStreaming, { timeout: 40_000, maxRetries: 1 })
   } catch (e) {
     if (e instanceof Anthropic.APIConnectionError) throw new Error('la IA no ha contestado a tiempo', { cause: e })
-    if (e instanceof Anthropic.APIError && (e.status !== 400 || /credit|billing/i.test(e.message)) && e.status !== 413) throw new Parada(`La IA no está disponible (${e.status ?? 'sin código'}).`)
+    if (e instanceof Anthropic.APIError && (e.status !== 400 || sinSaldo(e.message)) && e.status !== 413) throw new Parada(sinSaldo(e.message) ? AVISO_LIMITE : `La IA no está disponible (${e.status ?? 'sin código'}).`)
     throw e
   }
   const bloque = r.content.find((b) => b.type === 'text')

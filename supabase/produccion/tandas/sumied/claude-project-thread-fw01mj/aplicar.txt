@@ -1,5 +1,5 @@
-# LEC2 · El repaso de las cartas sin cliente reintenta lo que falla, y con dos fechas manda la que acaba antes. Rama claude/project-thread-fw01mj. LEC1 ya está en producción (PR 2029).
+# LEC3 · Lo que no se leyó por el límite de gasto de la IA se vuelve a intentar. Rama claude/project-thread-fw01mj. LEC1 y LEC2 ya están en producción (PR 2029 y 2030).
 #
-#   1015  Tres funciones de Notificaciones, con su respaldo, y una nueva. No toca ninguna fila, no pone plazos y no avisa a nadie. Nada en el camino del pedido.
+#   1050  Dos funciones de Notificaciones, con su respaldo. No toca ninguna fila y no avisa a nadie. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fw01mj.sql
-supabase/migrations/20261231T1015_fw01mj_lec2_repaso_y_fecha.sql
+supabase/migrations/20261231T1050_fw01mj_lec3_limite_ia.sql
