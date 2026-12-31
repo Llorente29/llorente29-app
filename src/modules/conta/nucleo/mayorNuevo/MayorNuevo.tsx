@@ -21,6 +21,7 @@ import { arbolMayorCon, ocultar } from '../listado/arbolOpciones'
 import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, type Hoja } from '../listado/hoja'
 import { OPCIONES, marcada, texto, valoresPorDefecto, type Opcion, type ValoresOpciones } from '../listado/opciones'
 import { HojaEnPantalla, Orientacion } from '../listado/HojaEnPantalla'
+import { BarraSalidas } from '../listado/salidas'
 import { documentoDelAsiento } from '../listado/servicio'
 import { mandarPorCorreo, useSalidasPropias, type Salidas } from '../listado/salidasNucleo'
 import { cifra } from '../ficha/textos'
@@ -163,7 +164,8 @@ export default function MayorNuevo() {
   const [enPantalla, setEnPantalla] = useState(false)
   const hoja = enPantalla && hayMayor ? hacerHoja() : null
   const salidas: Salidas = { listo: hayMayor, enPantalla, pantalla: () => setEnPantalla((x) => !x), imprimir, pdf: bajarPdf, xls: bajarExcel, correo: enviar }
-  useSalidasPropias(salidas)
+  const enVentana = useSalidasPropias(salidas)
+  const [grande, setGrande] = useState(false)
 
   // ── Fechas.
   const botones = ejercicio ? botonesDeFechas(ejercicio, hoy) : []
@@ -195,28 +197,52 @@ export default function MayorNuevo() {
 
   return (
     <div className="kmn" data-prueba="mayor-nuevo">
-      <header className="kmn-arriba">
-        <h1 className="kmn-titulo">Mayor nuevo{ejercicio ? ` · ${ejercicio.code}` : ''}</h1>
-        <Link className="kf-enlace" to={viejo}>Ver en el mayor de siempre</Link>
-      </header>
+      <h1 className="kmn-oculto">Mayor nuevo{ejercicio ? ` · ${ejercicio.code}` : ''}</h1>
 
       <div className="kmn-pedir">
         <CajaCuenta id="kmn-caja" caja={caja} etiqueta="Desde la cuenta" valor={de} cuentas={cuentas} digitos={digitos} leidas={!!lista.datos} donde={ejercicio?.code} elegir={elegirDesde} />
         <CajaCuenta id="kmn-caja-hasta" etiqueta="Hasta la cuenta" valor={ha} cuentas={cuentas} digitos={digitos} leidas={!!lista.datos} donde={ejercicio?.code} elegir={elegirHasta} />
+        {!enVentana && <BarraSalidas s={salidas} />}
+        <span className="kmn-hueco" />
         {cuenta && <button type="button" className="kf-enlace" onClick={() => { ir({ cuenta: null }); requestAnimationFrame(() => caja.current?.focus()) }}>Todas las cuentas</button>}
+        <Link className="kf-enlace" to={viejo}>Ver en el mayor de siempre</Link>
       </div>
 
       {ejercicio && (
-        <div className="kmn-fechas" role="group" aria-label="Fechas">
-          {botones.map((b) => (
-            <button key={b.id} type="button" className="kmn-boton" aria-pressed={!otras && activo === b.id} onClick={() => { setOtras(false); ponerFechas(b.desde, b.hasta) }}>{b.nombre}</button>
-          ))}
-          <button type="button" className="kmn-boton" aria-pressed={otras || !activo} onClick={() => setOtras(true)}>Otras fechas</button>
-          {(otras || !activo) && (
-            <span className="kmn-otras">
-              del <CasillaFecha id="kmn-desde" etiqueta="Desde" iso={desde} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f, f > hasta ? f : hasta)} />
-              al <CasillaFecha id="kmn-hasta" etiqueta="Hasta" iso={hasta} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f < desde ? f : desde, f)} />
-            </span>
+        <div className="kmn-fechas">
+          {cuenta && pos >= 0 && (
+            <>
+              <button type="button" className="kmn-boton" aria-label="Cuenta anterior" title="Cuenta anterior" disabled={pos === 0} onClick={() => elegir(cuentas[pos - 1].codigo)}>‹</button>
+              <button type="button" className="kmn-boton" aria-label="Cuenta siguiente" title="Cuenta siguiente" disabled={pos === cuentas.length - 1} onClick={() => elegir(cuentas[pos + 1].codigo)}>›</button>
+            </>
+          )}
+          <span className="kmn-fechas-grupo" role="group" aria-label="Fechas">
+            <strong>{ejercicio.code}</strong>
+            {botones.map((b) => (
+              <button key={b.id} type="button" className="kmn-boton" aria-pressed={!otras && activo === b.id} onClick={() => { setOtras(false); ponerFechas(b.desde, b.hasta) }}>{b.nombre}</button>
+            ))}
+            <button type="button" className="kmn-boton" aria-pressed={otras || !activo} onClick={() => setOtras(true)}>Otras fechas</button>
+            {(otras || !activo) && (
+              <span className="kmn-otras">
+                del <CasillaFecha id="kmn-desde" etiqueta="Desde" iso={desde} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f, f > hasta ? f : hasta)} />
+                al <CasillaFecha id="kmn-hasta" etiqueta="Hasta" iso={hasta} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f < desde ? f : desde, f)} />
+              </span>
+            )}
+          </span>
+          {cuenta && (
+            <details className="kmn-mas">
+              <summary>Más opciones</summary>
+              <MasOpciones vals={vals} poner={poner} digitos={digitos} />
+            </details>
+          )}
+          {hoja && (
+            <>
+              <span className="kmn-hueco" />
+              <Orientacion apaisada={hoja.apaisada} poner={setApaisado} clase="kmn-boton" />
+              <button type="button" className="kmn-boton" aria-pressed={grande} onClick={() => setGrande(!grande)}>{grande ? 'Página entera' : 'Más grande'}</button>
+              <span className="kmn-apoyo" data-prueba="pagina">{paginas(hoja.paginas.length)}</span>
+              <button type="button" className="kf-enlace" onClick={() => setEnPantalla(false)}>Volver al mayor</button>
+            </>
           )}
         </div>
       )}
@@ -260,42 +286,23 @@ export default function MayorNuevo() {
           {!crudo.datos && !crudo.error && <p className="kmn-nota" aria-busy="true">Leyendo el mayor…</p>}
           {av && !hayMayor && <p className="kmn-nota">Sin movimientos en {cuenta} entre el {ddmmaaaa(desde)} y el {ddmmaaaa(hasta)}.</p>}
 
-          <div className="kmn-acciones">
-            {pos >= 0 && (
-              <>
-                <button type="button" className="kmn-boton" disabled={pos === 0} onClick={() => elegir(cuentas[pos - 1].codigo)}>‹ Cuenta anterior</button>
-                <button type="button" className="kmn-boton" disabled={pos === cuentas.length - 1} onClick={() => elegir(cuentas[pos + 1].codigo)}>Cuenta siguiente ›</button>
-              </>
-            )}
-            <span className="kmn-hueco" />
-            <button type="button" className="kmn-boton" disabled={!hayMayor} aria-pressed={enPantalla && hayMayor} onClick={() => setEnPantalla(!enPantalla)}>{enPantalla && hayMayor ? 'Volver al mayor' : 'Ver en pantalla'}</button>
-            <button type="button" className="kmn-boton" disabled={!hayMayor} onClick={imprimir}>Imprimir</button>
-            <button type="button" className="kmn-boton" disabled={!hayMayor} onClick={bajarPdf}>PDF</button>
-            <button type="button" className="kmn-boton" disabled={!hayMayor} onClick={bajarExcel}>Excel</button>
-            <button type="button" className="kmn-boton" disabled={!hayMayor} onClick={() => void enviar()}>Enviar</button>
-          </div>
           {hecho && <p className="kmn-hecho" role="status">{hecho}</p>}
-          <details className="kmn-mas">
-            <summary>Más opciones</summary>
-            <MasOpciones vals={vals} poner={poner} digitos={digitos} />
-          </details>
 
           {hoja && (
             <div className="kmn-hoja" data-prueba="mayor-nuevo-hoja">
-              <div className="kmn-hoja-barra">
-                <Orientacion apaisada={hoja.apaisada} poner={setApaisado} clase="kmn-boton" />
-                <span className="kmn-apoyo" data-prueba="pagina">{paginas(hoja.paginas.length)}, como se imprime</span>
-              </div>
-              <HojaEnPantalla hoja={hoja} />
+              <HojaEnPantalla hoja={hoja} entera={!grande} />
             </div>
           )}
 
           {!hoja && av && hayMayor && saldo && (
             <div className="kmn-resultado">
               <section className="kmn-izquierda" aria-label="El mayor">
-                <h2 className="kmn-cuenta" data-prueba="mayor-nuevo-titulo">{tituloCuenta}</h2>
-                <p className="kmn-saldo" data-prueba="mayor-nuevo-saldo">{saldo.titulo} {cifra(saldo.importe)} €</p>
-                <p className="kmn-apoyo">{saldo.cuenta}{contrapartida || texto(vals, 'serie') ? '. Con filtro: solo los movimientos que lo pasan.' : ''}</p>
+                {/* Julio, 31/12: cuenta y saldo en una línea, para ganar altura. */}
+                <div className="kmn-resumen">
+                  <h2 className="kmn-cuenta" data-prueba="mayor-nuevo-titulo">{tituloCuenta}</h2>
+                  <p className="kmn-saldo" data-prueba="mayor-nuevo-saldo">{saldo.titulo} {cifra(saldo.importe)} €</p>
+                  <p className="kmn-apoyo">{saldo.cuenta}{contrapartida || texto(vals, 'serie') ? '. Con filtro: solo los movimientos que lo pasan.' : ''}</p>
+                </div>
                 {!una && av.raiz.length > ABIERTAS_HASTA && (
                   <button type="button" className="kf-enlace" onClick={() => setAbiertas({ cuenta, ids: ids.size === av.raiz.length ? new Set() : new Set(av.raiz) })}>
                     {ids.size === av.raiz.length ? 'Cerrar todas' : 'Abrir todas'}

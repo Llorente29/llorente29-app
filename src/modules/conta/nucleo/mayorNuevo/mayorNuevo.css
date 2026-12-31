@@ -5,7 +5,7 @@
 
 .cx.cxm .k-zona.cx-principal:not([hidden]):has(.kmn) { padding: 0 16px; overflow: auto; }
 
-.kmn { container: mayornuevo / inline-size; font-size: 13px; color: var(--k-tinta); background: var(--k-blanco); min-height: 100%; box-sizing: border-box; padding: 10px 14px 16px; }
+.kmn { container: mayornuevo / inline-size; font-size: 13px; color: var(--k-tinta); background: var(--k-blanco); min-height: 100%; box-sizing: border-box; padding: 6px 14px 12px; }
 .kmn button { font: inherit; }
 .kmn :focus-visible { outline: 2px solid var(--k-azul); outline-offset: -2px; }
 .kmn-der { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -15,21 +15,23 @@
 .kmn-nota[data-tono='mal'] { color: var(--k-rojo); }
 .kmn-hecho { margin: 6px 0; font-weight: 600; }
 
-.kmn-arriba { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
-.kmn-titulo { margin: 0; font-size: 16px; font-weight: 700; }
+.kmn-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
 
-.kmn-pedir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; }
-.kmn-pedir label { font-size: 15px; font-weight: 600; white-space: nowrap; }
-.kmn-cuenta-pedida { display: flex; flex: 1 1 340px; max-width: 520px; align-items: center; gap: 8px; }
+.kmn-pedir { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; }
+.kmn-pedir label { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.kmn-cuenta-pedida { display: flex; flex: 0 1 400px; align-items: center; gap: 6px; }
 .kmn-caja { position: relative; flex: 1; min-width: 0; }
-.kmn-caja input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--kf-casilla-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); }
-.kmn-opciones { position: absolute; z-index: 20; top: 38px; left: 0; right: 0; max-height: 320px; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--k-blanco); border: 1px solid var(--k-borde); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+.kmn-caja input { width: 100%; box-sizing: border-box; height: 28px; padding: 0 8px; font: inherit; font-size: 13px; border: 1px solid var(--kf-casilla-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); }
+.kmn-opciones { position: absolute; z-index: 20; top: 30px; left: 0; min-width: 320px; max-height: 320px; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--k-blanco); border: 1px solid var(--k-borde); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
 .kmn-opciones li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; cursor: pointer; }
 .kmn-opciones li[aria-selected='true'], .kmn-opciones li:hover { background: var(--k-azul-claro); }
 .kmn-opciones li.kmn-nada { cursor: default; color: var(--k-apoyo); background: none; }
 
-.kmn-fechas, .kmn-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
-.kmn-boton { min-height: 30px; padding: 0 12px; border: 1px solid var(--k-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); cursor: pointer; }
+.kmn-fechas, .kmn-fechas-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kmn-fechas { margin: 0 0 6px; }
+.kmn-fechas .kmn-apoyo { margin: 0; }
+.kmn-mas[open] { flex-basis: 100%; order: 9; }
+.kmn-boton { min-height: 28px; padding: 0 10px; border: 1px solid var(--k-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); cursor: pointer; }
 .kmn-boton[aria-pressed='true'] { background: var(--k-azul); border-color: var(--k-azul); color: var(--k-blanco); }
 .kmn-boton:disabled { color: var(--k-raya); cursor: default; }
 .kmn-otras { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -46,12 +48,11 @@
 .kmn-grupos li button { width: 100%; display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 10px; text-align: left; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--k-borde); background: none; color: var(--k-tinta); cursor: pointer; }
 .kmn-grupos li button:hover { background: var(--k-azul-claro); }
 
-.kmn-hoja-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; }
-.kmn-hoja-barra .kmn-apoyo { margin: 0; }
-.kmn-hoja .kl-mesa { padding: 14px clamp(6px, 3cqw, 38px); }
-.kmn-resultado { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin-top: 10px; }
+.kmn-resultado { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin-top: 4px; }
 .kmn-cuenta { margin: 0; font-size: 15px; font-weight: 700; }
-.kmn-saldo { margin: 4px 0 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kmn-saldo { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kmn-resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-bottom: 4px; }
+.kmn-resumen .kmn-apoyo { margin: 0; }
 .kmn-rueda { overflow-x: auto; }
 .kmn-tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .kmn-tabla th { text-align: left; font-weight: 400; font-size: 12px; color: var(--k-apoyo); border-bottom: 1px solid var(--k-borde); padding: 4px 6px; white-space: nowrap; }

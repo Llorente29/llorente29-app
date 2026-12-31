@@ -43,7 +43,7 @@ test('el mayor nuevo: una cuenta en corto, un movimiento y las cifras del mayor 
   await expect(movimiento).toHaveAttribute('aria-selected', 'true')
   await expect(nuevo(page).getByRole('button', { name: 'Abrir el asiento' })).toBeEnabled({ timeout: 30_000 })
 
-  await nuevo(page).getByRole('button', { name: 'Ver en pantalla' }).click()
+  await nuevo(page).getByRole('button', { name: 'Pantalla', exact: true }).click()
   await expect(nuevo(page).locator('.kl-hoja').first()).toContainText(codigo)
   await nuevo(page).getByRole('button', { name: 'Vertical' }).click()
   await expect(nuevo(page).locator('.kl-hoja').first()).not.toHaveAttribute('data-apaisada', 'true')
