@@ -1,0 +1,6 @@
+# TE4 · El visto bueno que llega tarde: el cargo pasa al siguiente mes sin cobrar. Rama claude-project-thread-44dieu. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# NO SE APLICA NI SE FUSIONA ANTES DEL 4/01/2027: es la función con que se aprueban los trabajos extra del cobro de enero.
+#   0900  CAMBIA EN CALIENTE conta_trabajo_extra_aprobar (misma firma, con su respaldo) y AÑADE _conta_extra_mes_cargo y _conta_extra_mes_porque, solo internas.
+#         Con el mes a tiempo hace lo mismo que antes. No escribe en ninguna fila al aplicarse. No cobra ni avisa a nadie. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-44dieu.sql
+supabase/migrations/20261225T0900_44dieu_te4_visto_bueno_tarde.sql

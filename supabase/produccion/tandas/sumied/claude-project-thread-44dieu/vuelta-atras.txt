@@ -1,0 +1,3 @@
+# TE4 · la vuelta atrás: conta_trabajo_extra_aprobar desde su respaldo y fuera las dos funciones nuevas. Los cargos que ya hubieran pasado de mes se quedan donde están.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-44dieu.sql
+supabase/vuelta-atras/20261225T0900_44dieu_te4_visto_bueno_tarde.down.sql

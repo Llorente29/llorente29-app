@@ -18,7 +18,7 @@ export interface DatosConversacionCobro {
 }
 
 /** Los eventos de la nota que cuentan en la conversación; el resto (emitida, enviado a GoCardless, cobrado…) ya está en la tarjeta. */
-export const EVENTOS_EN_CONVERSACION = ['aviso_cargo', 'devuelto', 'cargo_extra', 'cargo_extra_quitado'] as const
+export const EVENTOS_EN_CONVERSACION = ['aviso_cargo', 'devuelto', 'cargo_extra', 'cargo_extra_movido', 'cargo_extra_quitado'] as const
 
 const sinVacio = (s: string | null | undefined): string | null => (s && s.trim() ? s.trim() : null)
 const juntar = (...xs: (string | null)[]): string | null => xs.filter(Boolean).join(' · ') || null
@@ -32,6 +32,7 @@ export function momentosDeCobro(d: DatosConversacionCobro): Momento[] {
     const base = { id: `cobro:ev:${e.id}`, at: e.cuando, texto: sinVacio(e.texto), de: n ? `Cobro · ${n}` : 'Cobro' }
     if (e.tipo === 'aviso_cargo') out.push({ ...base, clase: 'conversacion', titulo: `Correo enviado: aviso de cargo${con(n)}` })
     else if (e.tipo === 'devuelto') out.push({ ...base, clase: 'conversacion', titulo: `Devuelto por el banco${con(n)}` })
+    else if (e.tipo === 'cargo_extra_movido') out.push({ ...base, clase: 'cambio', titulo: 'Cargo extra pasado a otro mes' })
     else if (e.tipo === 'cargo_extra') out.push({ ...base, clase: 'cambio', titulo: `Cargo extra añadido${n ? ` a la nota ${n}` : ''}` })
     else if (e.tipo === 'cargo_extra_quitado') out.push({ ...base, clase: 'cambio', titulo: `Cargo extra quitado${n ? ` de la nota ${n}` : ''}` })
   }

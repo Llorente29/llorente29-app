@@ -1,0 +1,3 @@
+# TE4 · El visto bueno que llega tarde · la 0900 cambia en caliente una función y añade dos; la prueba, detrás. Desde la rama, solo en ROLLBACK
+supabase/migrations/20261225T0900_44dieu_te4_visto_bueno_tarde.sql
+supabase/staging/sql/20261225_44dieu_te4_visto_bueno_tarde_prueba.sql
