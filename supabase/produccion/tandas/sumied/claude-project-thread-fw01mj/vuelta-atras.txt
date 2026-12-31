@@ -1,3 +1,3 @@
-# LEC1 · la vuelta atrás: las cinco funciones, como estaban, y fuera las nuevas.
+# LEC2 · la vuelta atrás: las tres funciones, como las dejó LEC1.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fw01mj.sql
-supabase/vuelta-atras/20261231T1000_fw01mj_lec1_plazos_y_clientes.down.sql
+supabase/vuelta-atras/20261231T1015_fw01mj_lec2_repaso_y_fecha.down.sql
