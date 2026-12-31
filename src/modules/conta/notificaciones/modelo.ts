@@ -127,7 +127,7 @@ export function plazoInicial(n: Notificacion, hoy: string): Plazo {
   const abierta = n.estado === 'abierta', p = n.propuesta
   return {
     abierta: n.abierta_at ? diaMadrid(new Date(n.abierta_at)) : p?.abierta ? p.abierta : n.estado === 'caducada' ? diaMadrid(new Date(n.abrir_hasta)) : n.estado === 'por_revisar' ? diaMadrid(new Date(n.puesta_at)) : hoy,
-    hasta: n.plazo_hasta ?? (abierta ? '' : p?.hasta ?? ''), sin: (abierta && !n.plazo_hasta) || (n.estado === 'por_revisar' && noPideNada(n)), origen: 'leido',
+    hasta: n.plazo_hasta ?? (abierta || !p?.hasta ? '' : n.calculo?.hasta ?? p.hasta), sin: (abierta && !n.plazo_hasta) || (n.estado === 'por_revisar' && noPideNada(n)), origen: 'leido',
   }
 }
 

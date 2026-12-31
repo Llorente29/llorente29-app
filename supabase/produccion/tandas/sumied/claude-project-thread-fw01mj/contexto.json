@@ -1,19 +1,17 @@
 {
- "_que": "LEC1 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-31T08:35Z",
+ "_que": "LEC2 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-31T09:12Z",
  "tanda": {
-  "supabase/migrations/20261231T1000_fw01mj_lec1_plazos_y_clientes.sql": "42cdaa830091d29fdf9e5fdc37f5305e"
+  "supabase/migrations/20261231T1015_fw01mj_lec2_repaso_y_fecha.sql": "47ccefa1471a7dbc0d7f6c841aef300e"
  },
  "contexto": {
   "tablas": [
    "public.conta_cyn_notificacion"
   ],
   "funciones": [
-   "public.conta_cyn_plazo_carta(text,date)",
-   "public.conta_cyn_buzon(uuid,boolean)",
-   "public._conta_msnotifica_cliente(uuid,text[])",
-   "public._conta_msnotifica_cliente_nombre(uuid,text)",
-   "public.conta_cyn_correo_apuntar(uuid,uuid,text,jsonb,jsonb)"
+   "public._conta_cyn_calculo(jsonb,timestamptz)",
+   "public.conta_cyn_correo_sin_cliente(uuid,integer)",
+   "public.conta_cyn_correo_poner_cliente(uuid,text,text)"
   ],
   "filas": {},
   "otras": {},
