@@ -10117,6 +10117,66 @@ COMMENT ON FUNCTION public._conta_clientes_datos(p_company uuid) IS 'R23h · La 
 
 
 --
+-- Name: _conta_clientes_del_despacho(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_clientes_del_despacho(p_cuenta uuid) RETURNS SETOF uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_suyas uuid[] := public._conta_despacho_empresas_que_facturan(p_cuenta);
+begin
+  if cardinality(v_suyas) = 0 then
+    -- No es un despacho, o no se sabe con qué empresa factura: como antes, todos los clientes de la cuenta.
+    return query select p.id from public.party p
+     where p.account_id = p_cuenta and p.archived_at is null
+       and (exists (select 1 from public.party_role r where r.party_id = p.id and r.role = 'customer')
+         or exists (select 1 from public.conta_gestoria_cliente g where g.party_id = p.id)
+         or exists (select 1 from public.conta_crm_fuente f where f.party_id = p.id));
+    return;
+  end if;
+  return query
+    with x(id) as (
+      -- Su CRM y su gestoría.
+      select g.party_id from public.conta_gestoria_cliente g where g.account_id = p_cuenta
+      union select f.party_id from public.conta_crm_fuente f where f.account_id = p_cuenta and f.party_id is not null
+      union select n.party_id from public.conta_crm_cliente_nota n where n.account_id = p_cuenta
+      union select t.party_id from public.conta_crm_tarea t where t.account_id = p_cuenta and t.party_id is not null
+      union select d.party_id from public.conta_crm_cliente_decision d where d.account_id = p_cuenta
+      union select r.party_id from public.conta_crm_registro r where r.account_id = p_cuenta and r.party_id is not null
+      union select m.party_id from public.conta_crm_cliente_modelo m where m.account_id = p_cuenta
+      union select o.party_id from public.conta_crm_cliente_responsable o where o.account_id = p_cuenta
+      union select c.party_id from public.conta_crm_cartera_cliente c where c.account_id = p_cuenta
+      union select y.quien from public.conta_crm_relacion z cross join lateral (values (z.party_id), (z.con_party)) y(quien)
+             where z.account_id = p_cuenta and z.estado = 'confirmada' and z.borrado_at is null and y.quien is not null
+      -- Le hace la renta, o le lleva el certificado o las notificaciones.
+      union select t.titular_party_id from public.conta_renta_declaracion t where t.account_id = p_cuenta
+      union select h.party_id from public.conta_cyn_certificado h where h.account_id = p_cuenta
+      union select h.party_id from public.conta_cyn_apoderamiento h where h.account_id = p_cuenta
+      union select h.party_id from public.conta_cyn_dehu h where h.account_id = p_cuenta
+      union select h.party_id from public.conta_cyn_notificacion h where h.account_id = p_cuenta
+      -- Su lista de empresas (con código de Cegid o con su empresa en Sumied).
+      union select e.party_id from public.conta_despacho_empresa e where e.account_id = p_cuenta and e.party_id is not null and (e.codigo is not null or e.company_id is not null)
+      -- Con el NIF de una empresa que lleva el despacho, aunque su fila esté sin unir a la ficha.
+      union select p.id from public.party p where p.account_id = p_cuenta and p.tax_id in (
+              select public.party_nif(c.tax_id) from public.company c where c.account_id = p_cuenta and nullif(btrim(c.tax_id), '') is not null
+              union all
+              select public.party_nif(e.erp10 ->> 'nif') from public.conta_despacho_empresa e
+               where e.account_id = p_cuenta and (e.codigo is not null or e.company_id is not null) and nullif(btrim(e.erp10 ->> 'nif'), '') is not null)
+      -- A quien facturan o cobran las empresas del despacho.
+      union select i.party_id from public.customer_invoice i where i.company_id = any (v_suyas) and i.party_id is not null
+      union select l.party_id from public.conta_linea l where l.company_id = any (v_suyas) and l.party_id is not null
+      union select k.party_id from public.conta_gc_cliente k where k.company_id = any (v_suyas) and k.party_id is not null
+      -- Dado de alta en el CRM, o a mano y sin facturas de otra empresa: uno nuevo sale antes de su primera factura.
+      union select p.id from public.party p where p.account_id = p_cuenta and p.source = 'crm'
+      union select p.id from public.party p where p.account_id = p_cuenta and p.source = 'manual'
+         and exists (select 1 from public.party_role r where r.party_id = p.id and r.role = 'customer')
+         and not exists (select 1 from public.customer_invoice i where i.party_id = p.id and i.company_id <> all (v_suyas)))
+    select p.id from x join public.party p on p.id = x.id and p.account_id = p_cuenta and p.archived_at is null;
+end $$;
+
+
+--
 -- Name: _conta_clientes_lote_quitar(uuid, uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -12416,6 +12476,8 @@ begin
   if p_user is null or p_user is not distinct from auth.uid() then return; end if;
   -- BTAR · Lo que se trae ya hecho de Bitrix24 (conta_crm_tarea_traer) no avisa a nadie: no es nuevo para el equipo.
   if auth.uid() is null and current_setting('conta_crm.trayendo', true) = 'si' then return; end if;
+  -- COR1 · Ni lo que nace de una notificación recogida del correo (la tarea de contestarla).
+  if current_setting('conta_cyn.callada', true) = '1' then return; end if;
   insert into public.conta_crm_aviso (account_id, user_id, registro_id, texto, objeto, objeto_id)
   values (p_cuenta, p_user, p_registro, left(p_texto, 1000), p_objeto, p_objeto_id);
   -- CRM19 · Si está ausente y tiene suplente, el suplente también se entera (si falla, el aviso de la persona queda).
@@ -20445,6 +20507,8 @@ CREATE FUNCTION public._conta_cyn_avisar_a(p_cuenta uuid, p_user uuid, p_notific
     AS $$
 declare u uuid; v_sup uuid := public._conta_crm_suplente_de(p_cuenta, p_user); v_url text := '/conta/despacho/notificaciones?n=' || p_notificacion;
 begin
+  -- COR1 · De las recogidas del correo no se avisa a nadie.
+  if exists (select 1 from public.conta_cyn_notificacion where id = p_notificacion and origen = 'correo') then return; end if;
   foreach u in array array_remove(array[p_user, v_sup], null) loop
     insert into public.conta_crm_aviso (account_id, user_id, texto, url)
     values (p_cuenta, u, left(case when u = p_user then '' else 'Cubres a ' || public._conta_crm_persona_nombre(p_cuenta, p_user) || ': ' end || p_texto, 1000), v_url);
@@ -20455,6 +20519,161 @@ begin
         'cyn-' || p_notificacion || '-' || u || '-' || (now() at time zone 'Europe/Madrid')::date);
     end if;
   end loop;
+end $$;
+
+
+--
+-- Name: conta_cyn_bdns; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_bdns (
+    numero text NOT NULL,
+    titulo text NOT NULL,
+    nivel1 text,
+    nivel2 text,
+    nivel3 text,
+    recibida_el date NOT NULL,
+    estado text DEFAULT 'por_leer'::text NOT NULL,
+    fuera_por text,
+    tipo text,
+    presupuesto numeric(16,2),
+    inicio date,
+    fin date,
+    abierta boolean,
+    texto_inicio text,
+    texto_fin text,
+    para text[] DEFAULT '{}'::text[] NOT NULL,
+    regiones text[] DEFAULT '{}'::text[] NOT NULL,
+    regiones_nombre text[] DEFAULT '{}'::text[] NOT NULL,
+    municipio text,
+    secciones text[] DEFAULT '{}'::text[] NOT NULL,
+    sectores_nombre text[] DEFAULT '{}'::text[] NOT NULL,
+    finalidad text,
+    instrumentos text[] DEFAULT '{}'::text[] NOT NULL,
+    bases_url text,
+    sede_url text,
+    leida_at timestamp with time zone,
+    intento_at timestamp with time zone,
+    fallos integer DEFAULT 0 NOT NULL,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_cyn_bdns_estado_check CHECK ((estado = ANY (ARRAY['por_leer'::text, 'util'::text, 'fuera'::text]))),
+    CONSTRAINT conta_cyn_bdns_numero_check CHECK ((numero ~ '^[0-9]{1,12}$'::text)),
+    CONSTRAINT conta_cyn_bdns_para_check CHECK ((para <@ ARRAY['pyme'::text, 'gran_empresa'::text, 'entidad'::text, 'persona'::text])),
+    CONSTRAINT conta_cyn_bdns_titulo_check CHECK ((length(titulo) <= 2000))
+);
+
+
+--
+-- Name: TABLE conta_cyn_bdns; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_bdns IS 'SUB1 · Las convocatorias de la Base de Datos Nacional de Subvenciones. Catálogo público, igual para todas las cuentas: solo se lee.';
+
+
+--
+-- Name: _conta_cyn_bdns_json(public.conta_cyn_bdns, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_bdns_json(b public.conta_cyn_bdns, p_situacion text) RETURNS jsonb
+    LANGUAGE sql STABLE
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('numero', b.numero, 'titulo', b.titulo, 'organo', coalesce(b.nivel3, b.nivel2, b.nivel1), 'administracion', coalesce(b.nivel2, b.nivel1), 'situacion', p_situacion, 'recibida_el', b.recibida_el,
+    'inicio', b.inicio, 'fin', b.fin, 'texto_inicio', b.texto_inicio, 'texto_fin', b.texto_fin, 'presupuesto', b.presupuesto, 'tipo', b.tipo, 'finalidad', b.finalidad, 'instrumentos', to_jsonb(b.instrumentos),
+    'regiones', to_jsonb(b.regiones_nombre), 'sectores', to_jsonb(b.sectores_nombre), 'bases_url', b.bases_url, 'sede_url', b.sede_url)
+$$;
+
+
+--
+-- Name: _conta_cyn_bdns_vivas(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_bdns_vivas() RETURNS TABLE(numero text, situacion text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select b.numero, case when b.inicio > h.hoy then 'proxima' when b.fin is null then 'sin_fecha' else 'abierta' end
+    from public.conta_cyn_bdns b cross join (select (now() at time zone 'Europe/Madrid')::date hoy) h
+   where b.estado = 'util' and (b.fin >= h.hoy or (b.fin is null and (b.abierta or b.inicio > h.hoy or b.recibida_el >= h.hoy - 120)))
+$$;
+
+
+--
+-- Name: _conta_cyn_calculo(jsonb, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_calculo(p_propuesta jsonb, p_puesta timestamp with time zone) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_desde date := coalesce((p_propuesta ->> 'abierta')::date, (p_puesta at time zone 'Europe/Madrid')::date); v_fija date := (p_propuesta ->> 'hasta')::date;
+  c jsonb := public.conta_cyn_plazo_carta(p_propuesta ->> 'plazo', v_desde); v_hasta date := least(v_fija, (c ->> 'hasta')::date);
+begin
+  if v_hasta is null and c is null and nullif(btrim(p_propuesta ->> 'plazo'), '') is null then return null; end if;
+  return jsonb_strip_nulls(jsonb_build_object('que', case when v_hasta is null then coalesce(c ->> 'que', 'obligacion') else 'obligacion' end, 'hasta', v_hasta, 'recurso', c -> 'recurso', 'desde', v_desde,
+    'segura', (v_fija is not null and (c ->> 'hasta') is null) or coalesce((p_propuesta ->> 'segura')::boolean, false),
+    'pasada', coalesce(v_hasta < (now() at time zone 'Europe/Madrid')::date, false)));
+end $$;
+
+
+--
+-- Name: _conta_cyn_clientes(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_clientes(p_cuenta uuid) RETURNS TABLE(party_id uuid, nombre text, nif text, gestoria boolean)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select p.id, p.name, p.tax_id, exists (select 1 from public.conta_gestoria_cliente g where g.party_id = p.id and g.account_id = p_cuenta)
+    from public.party p
+   where p.account_id = p_cuenta
+     and (exists (select 1 from public.conta_gestoria_cliente g where g.party_id = p.id and g.account_id = p_cuenta)
+          or (p.archived_at is null and exists (select 1 from public.conta_crm_cliente_estado e where e.party_id = p.id and e.account_id = p_cuenta)))
+$$;
+
+
+--
+-- Name: _conta_cyn_comprobar_lectura(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_comprobar_lectura(p_notificacion uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select jsonb_build_object('lectura', case when l.notificacion_id is not null then jsonb_build_object('estado', l.estado, 'datos', l.datos) end,
+                            'empresa', public._conta_cyn_empresa(n.account_id, n.party_id))
+    from public.conta_cyn_notificacion n left join public.conta_cyn_lectura l on l.notificacion_id = n.id
+   where n.id = p_notificacion and public.belongs_to_account(n.account_id)
+$$;
+
+
+--
+-- Name: _conta_cyn_comprobar_trabajador(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_comprobar_trabajador(p_empresa uuid, p_nif text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare e record; v_nom jsonb;
+begin
+  select x.id, x.name, x.end_date, x.account_id into e from public.employees x
+   where x.company_id = p_empresa and public.conta_nif_normal(x.dni) = public.conta_nif_normal(p_nif)
+     and coalesce(public.current_user_ve_persona(x.id, x.account_id), false) and coalesce(public.current_user_ve_laboral(x.account_id), false)
+   order by x.active desc nulls last, x.start_date desc nulls last limit 1;
+  if e.id is null then return null; end if;
+  -- La calculada en Sumied o la de Cegid, la más nueva. Un mes con varios recibos, sumados; sin finiquitos.
+  select to_jsonb(m) into v_nom from (
+    select q.anio::int, q.mes::int, 'sumied' origen, sum(r.liquido) liquido, bool_or(r.provisional or q.estado = 'borrador') provisional
+      from public.nom_recibo r join public.nom_mes q on q.id = r.mes_id
+     where r.employee_id = e.id and r.company_id = p_empresa and r.calculado and public._nom_puede(e.account_id, p_empresa, 1) group by q.anio, q.mes
+    union all
+    select (g ->> 'anio')::int, (g ->> 'mes')::int, 'cegid', sum((g ->> 'liquido')::numeric), false
+      from jsonb_array_elements(public.lab_ficha_nominas(e.id) -> 'nominas') g
+     where not coalesce((g ->> 'liquidacion')::boolean, false) and g ->> 'liquido' is not null group by 1, 2) m
+   order by m.anio desc, m.mes desc, m.origen desc limit 1;
+  return jsonb_build_object('nombre', e.name, 'baja', e.end_date, 'nomina', v_nom);
 end $$;
 
 
@@ -20477,6 +20696,38 @@ CREATE FUNCTION public._conta_cyn_contratado(p_cuenta uuid) RETURNS TABLE(party_
      and (l.servicio_id = any (a.sv) or l.servicio_id = any (a.se))
      and l.desde <= mes.m and (l.hasta is null or l.hasta >= mes.m)
    group by l.party_id
+$$;
+
+
+--
+-- Name: _conta_cyn_correo_callada(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_correo_callada() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  perform set_config('conta_crm.sin_avisos', '1', true), set_config('conta_cyn.callada', '1', true);
+  return new;
+end $$;
+
+
+--
+-- Name: _conta_cyn_empresa(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_empresa(p_cuenta uuid, p_party uuid) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select c.id
+    from public.party p
+    left join public.conta_gestoria_cliente g on g.party_id = p.id and g.account_id = p.account_id
+    join public.company c on public.conta_nif_normal(c.tax_id) = public.conta_nif_normal(p.tax_id) and c.account_id in (p.account_id, g.cuenta_propia_account_id)
+   where p.id = p_party and p.account_id = p_cuenta and public.conta_nif_normal(p.tax_id) is not null
+   order by c.is_active desc, (select count(*) from public.tax_return r where r.company_id = c.id) desc, c.created_at
+   limit 1
 $$;
 
 
@@ -20522,6 +20773,7 @@ CREATE TABLE public.conta_cyn_notificacion (
     creado_por uuid,
     notificado text,
     estado_origen text,
+    propuesta jsonb,
     CONSTRAINT conta_cyn_notificacion_asunto_check CHECK (((length(TRIM(BOTH FROM asunto)) >= 1) AND (length(TRIM(BOTH FROM asunto)) <= 300))),
     CONSTRAINT conta_cyn_notificacion_check CHECK (((estado = 'sin_abrir'::text) OR (estado = 'archivada'::text) OR ((abierta_at IS NOT NULL) AND (abierta_por IS NOT NULL)))),
     CONSTRAINT conta_cyn_notificacion_check1 CHECK (((estado <> 'contestada'::text) OR (contestada_at IS NOT NULL))),
@@ -20531,7 +20783,7 @@ CREATE TABLE public.conta_cyn_notificacion (
     CONSTRAINT conta_cyn_notificacion_estado_origen_check CHECK (((estado_origen IS NULL) OR (length(estado_origen) <= 60))),
     CONSTRAINT conta_cyn_notificacion_notificado_check CHECK (((notificado IS NULL) OR (length(notificado) <= 200))),
     CONSTRAINT conta_cyn_notificacion_organismo_check CHECK (((length(TRIM(BOTH FROM organismo)) >= 1) AND (length(TRIM(BOTH FROM organismo)) <= 200))),
-    CONSTRAINT conta_cyn_notificacion_origen_check CHECK ((origen = ANY (ARRAY['manual'::text, 'agente'::text, 'msnotifica'::text]))),
+    CONSTRAINT conta_cyn_notificacion_origen_check CHECK ((origen = ANY (ARRAY['manual'::text, 'agente'::text, 'msnotifica'::text, 'correo'::text]))),
     CONSTRAINT conta_cyn_notificacion_origen_ref_check CHECK (((origen_ref IS NULL) OR (length(origen_ref) <= 200))),
     CONSTRAINT conta_cyn_notificacion_plazo_origen_check CHECK (((plazo_origen IS NULL) OR (plazo_origen = ANY (ARRAY['leido'::text, 'tabla'::text, 'persona'::text])))),
     CONSTRAINT conta_cyn_notificacion_referencia_check CHECK (((referencia IS NULL) OR (length(referencia) <= 120))),
@@ -20566,6 +20818,13 @@ COMMENT ON COLUMN public.conta_cyn_notificacion.notificado IS 'NOT1 · A quién 
 --
 
 COMMENT ON COLUMN public.conta_cyn_notificacion.estado_origen IS 'NOT1 · El estado que traía («ACEPTADA» en MsNotifica): solo informa, no abre nada en Sumied.';
+
+
+--
+-- Name: COLUMN conta_cyn_notificacion.propuesta; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cyn_notificacion.propuesta IS 'COR1 · Lo leído en el documento, sin comprobar: {"abierta": día en que se notificó, "hasta": hasta cuándo se contesta, "plazo": como lo dice}. La persona lo confirma al poner el plazo.';
 
 
 --
@@ -20604,7 +20863,108 @@ CREATE FUNCTION public._conta_cyn_estado_ver(p_estado text, p_abrir_hasta timest
     LANGUAGE sql STABLE
     SET search_path TO 'public'
     AS $$
-  select case when p_estado = 'sin_abrir' and p_origen = 'msnotifica' then 'por_revisar' else public._conta_cyn_estado(p_estado, p_abrir_hasta) end
+  select case when p_estado = 'sin_abrir' and p_origen in ('msnotifica', 'correo') then 'por_revisar' else public._conta_cyn_estado(p_estado, p_abrir_hasta) end
+$$;
+
+
+--
+-- Name: _conta_cyn_municipio_llano(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_municipio_llano(p text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $_$
+  select coalesce(array_agg(z.t) filter (where z.t <> ''), '{}') from regexp_split_to_table(coalesce(p, ''), '/') q(n)
+   cross join lateral (select btrim(regexp_replace(regexp_replace(translate(lower(btrim(q.n)), 'áàäâéèëêíìïîóòöôúùüûñç', 'aaaaeeeeiiiioooouuuunc'), '^(.*), *(la|las|el|los|l''|a|o|as|os|les|els)$', '\2 \1'), '[^a-z0-9]+', ' ', 'g')) t) z
+$_$;
+
+
+--
+-- Name: _conta_cyn_nif(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_nif(p text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $_$
+  select regexp_replace(public.conta_nif_normal(p), '^(0|ES)(?=[A-Z0-9]{9}$)', '')
+$_$;
+
+
+--
+-- Name: _conta_cyn_nuts(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_nuts(p_cp text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $_$
+  select case when z.n is null then null else array['ES', left(z.n, 3), left(z.n, 4)] || case left(p_cp, 2)
+           when '07' then array['ES530', 'ES531', 'ES532', 'ES533'] when '35' then array['ES704', 'ES705', 'ES708'] when '38' then array['ES703', 'ES706', 'ES707', 'ES709'] else array[z.n] end end
+    from (select ('{"01":"ES211","02":"ES421","03":"ES521","04":"ES611","05":"ES411","06":"ES431","07":"ES530","08":"ES511","09":"ES412","10":"ES432","11":"ES612","12":"ES522","13":"ES422","14":"ES613","15":"ES111","16":"ES423","17":"ES512","18":"ES614","19":"ES424","20":"ES212","21":"ES615","22":"ES241","23":"ES616","24":"ES413","25":"ES513","26":"ES230","27":"ES112","28":"ES300","29":"ES617","30":"ES620","31":"ES220","32":"ES113","33":"ES120","34":"ES414","35":"ES705","36":"ES114","37":"ES415","38":"ES709","39":"ES130","40":"ES416","41":"ES618","42":"ES417","43":"ES514","44":"ES242","45":"ES425","46":"ES523","47":"ES418","48":"ES213","49":"ES419","50":"ES243","51":"ES630","52":"ES640"}'::jsonb) ->> left(p_cp, 2) n) z
+   where p_cp ~ '^\d{5}$'
+$_$;
+
+
+--
+-- Name: _conta_cyn_plazo_frase(text, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_plazo_frase(t text, p_desde date) RETURNS date
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $_$
+declare
+  c constant jsonb := '{"un": 1, "uno": 1, "una": 1, "dos": 2, "tres": 3, "cinco": 5, "diez": 10, "quince": 15, "veinte": 20, "treinta": 30}';
+  meses constant text[] := array['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  m text[]; v_n integer; v_mes date := date_trunc('month', p_desde)::date; v_primera boolean := extract(day from p_desde) <= 15; v date; v_5 integer; v_20 integer;
+begin
+  -- Por quincenas: la fecha depende de en qué mitad del mes se notificó.
+  if t ~ 'quincena|(entre|del) (el |los )?(dias? )?(1|uno|primero) (y|al) (el )?15' then
+    v_5 := nullif(regexp_instr(t, '\m5 del? (mes )?(siguiente|posterior)'), 0); v_20 := nullif(regexp_instr(t, '\m20 del?\M'), 0);
+    -- Reclamación de deuda de la Seguridad Social: del 1 al 15, el 5 del mes siguiente; del 16 al último, el 20 del mes siguiente.
+    if v_5 < v_20 and t ~ '\m20 del? (mes )?(siguiente|posterior)' then v := (v_mes + interval '1 month')::date + case when v_primera then 4 else 19 end;
+    -- Apremio (art. 62.5 LGT): el 20 del mismo mes o el 5 del siguiente. Pago voluntario (62.2): un mes más tarde.
+    elsif t ~ '\m20 del? (mismo|dicho|ese|este|propio)' then v := case when v_primera then v_mes + 19 else (v_mes + interval '1 month')::date + 4 end;
+    elsif t ~ '\m20 del? (mes )?(posterior|siguiente|inmediato)' then v := case when v_primera then (v_mes + interval '1 month')::date + 19 else (v_mes + interval '2 months')::date + 4 end;
+    else return null; end if;
+    return (public._conta_crm_habiles(v - 1, 1));
+  end if;
+  -- «Durante el presente mes de diciembre»: su último día, sin pasarlo al siguiente. El año, el que deje ese mes más cerca del día en que llegó.
+  m := regexp_match(t, 'durante el (?:presente |mismo |propio )?mes(?: de(?: [a-z]+)?)? ?[«"(]?(' || array_to_string(meses, '|') || ')\M');
+  if m is not null then
+    select f into v from (select (make_date(extract(year from p_desde)::int + i, array_position(meses, m[1]), 1) + interval '1 month')::date - 1 f from generate_series(-1, 1) i) x order by abs(f - p_desde) limit 1;
+    return v;
+  end if;
+  -- Días o meses, solo si se cuentan desde que se recibe: «tres meses desde que terminó la fase» daría una fecha falsa.
+  m := regexp_match(t, '\m(?:desde|a partir del?|a contar|contad[oa]s?|tras|despues del?)\M([^.;]*)');
+  if m is not null then if m[1] !~ 'notific|recep|recib|comunicacion' then return null; end if;
+  elsif t ~ '\m(antes de|previ[oa]s?|anterior(es)? a)\M' then return null; end if;
+  m := regexp_match(t, '\m(\d{1,2}|un|uno|una|dos|tres|cinco|diez|quince|veinte|treinta)\s*(?:\(\s*[a-z0-9]+\s*\)\s*)?(dias?|mes|meses)\M(?:\s+(habiles|naturales))?');
+  if m is null then return null; end if;
+  v_n := coalesce((c ->> m[1])::integer, case when m[1] ~ '^\d+$' then m[1]::integer end);
+  if v_n is null or v_n = 0 or (m[2] like 'mes%' and v_n > 6) then return null; end if;
+  if m[2] like 'mes%' then v := (p_desde + make_interval(months => v_n))::date;
+  elsif coalesce(m[3], 'habiles') = 'habiles' then v := public._conta_crm_habiles(p_desde, v_n);
+  else v := p_desde + v_n; end if;
+  return public._conta_crm_habiles(v - 1, 1);
+end $_$;
+
+
+--
+-- Name: _conta_cyn_prevenir_clientes(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_prevenir_clientes(p_cuenta uuid) RETURNS TABLE(party_id uuid, nombre text, nif text, company_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select p.id, btrim(p.name), p.tax_id, d.company_id
+    from public.conta_crm_cliente_estado e
+    join public.party p on p.id = e.party_id and p.account_id = e.account_id and p.archived_at is null
+    left join public.conta_despacho_empresa d on d.account_id = e.account_id and d.party_id = e.party_id
+   where e.account_id = p_cuenta and e.estado = 'activo' and not e.solo_renta
 $$;
 
 
@@ -20629,6 +20989,309 @@ begin
   end if;
   return v;
 end $$;
+
+
+--
+-- Name: _conta_cyn_respuesta_puede(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_respuesta_puede(p_notificacion uuid) RETURNS uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb; v_cuenta uuid;
+begin
+  if auth.uid() is null then raise exception 'Esto lo hace una persona.' using errcode = '42501'; end if;
+  v := public.conta_cyn_expediente(p_notificacion);
+  if coalesce((v ->> 'sin_permiso')::boolean, false) then raise exception 'La contestación la prepara quien lleva los impuestos de este cliente.' using errcode = '42501'; end if;
+  select account_id into v_cuenta from public.conta_cyn_notificacion where id = p_notificacion;
+  return v_cuenta;
+end $$;
+
+
+--
+-- Name: _conta_cyn_seccion(text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_seccion(p_cnae text) RETURNS text
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case when p_cnae ~ '^\d\d' then (
+    select case when d between 1 and 3 then 'A' when d between 5 and 9 then 'B' when d between 10 and 33 then 'C' when d = 35 then 'D' when d between 36 and 39 then 'E' when d between 41 and 43 then 'F'
+                when d between 45 and 47 then 'G' when d between 49 and 53 then 'H' when d between 55 and 56 then 'I' when d between 58 and 60 then 'J' when d between 61 and 63 then 'K' when d between 64 and 66 then 'L'
+                when d = 68 then 'M' when d between 69 and 75 then 'N' when d between 77 and 82 then 'O' when d = 84 then 'P' when d = 85 then 'Q' when d between 86 and 88 then 'R' when d between 90 and 93 then 'S'
+                when d between 94 and 96 then 'T' when d between 97 and 98 then 'U' when d = 99 then 'V' end from (select left(p_cnae, 2)::int d) x) end
+$$;
+
+
+--
+-- Name: _conta_cyn_seccion_iae(text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_seccion_iae(p_iae text, p_clase text) RETURNS text[]
+    LANGUAGE sql IMMUTABLE
+    SET search_path TO 'public'
+    AS $$
+  select case when z.d = '' then '{}'::text[]
+    when z.clase = 'professional' then case when left(z.d, 2) = '76' then array['J', 'K'] when left(z.d, 2) = '82' then array['Q'] when left(z.d, 2) = '83' then array['R'] when left(z.d, 2) in ('86', '87') then array['S'] when left(z.d, 2) in ('88', '89') then array['T']
+                                            when left(z.d, 1) = '0' then array['A'] when left(z.d, 2) in ('71', '72') then array['L', 'M', 'N'] else array['N'] end
+    when z.clase = 'other' then array['S']
+    else case when left(z.d, 1) = '0' or left(z.d, 2) = '91' then array['A'] when left(z.d, 1) = '1' then array['B', 'D', 'E'] when left(z.d, 1) in ('2', '3', '4') then array['C'] when left(z.d, 1) = '5' then array['F']
+              when left(z.d, 2) in ('67', '68') then array['I'] when left(z.d, 2) = '69' then array['G', 'T'] when left(z.d, 1) = '6' then array['G'] when left(z.d, 2) = '76' then array['J', 'K'] when left(z.d, 2) = '75' then array['H', 'O'] when left(z.d, 1) = '7' then array['H']
+              when left(z.d, 2) in ('81', '82') then array['L'] when left(z.d, 3) = '834' or left(z.d, 2) = '86' then array['M'] when left(z.d, 2) = '83' then array['L', 'M'] when left(z.d, 3) = '845' then array['J', 'K'] when left(z.d, 2) = '84' then array['N', 'O'] when left(z.d, 2) = '85' then array['O']
+              when left(z.d, 2) = '92' then array['E', 'O'] when left(z.d, 2) = '93' then array['Q'] when left(z.d, 2) in ('94', '95') then array['R'] when left(z.d, 2) = '96' then array['J', 'K', 'S'] when left(z.d, 2) in ('97', '98', '99') then array['O', 'S', 'T'] else '{}'::text[] end end
+    from (select regexp_replace(regexp_replace(coalesce(p_iae, ''), '^[123]_', ''), '\D', '', 'g') d,
+                 case left(p_iae, 2) when '1_' then 'business' when '2_' then 'professional' when '3_' then 'other' else p_clase end clase) z
+$$;
+
+
+--
+-- Name: _conta_cyn_simulacro_guardar(uuid, uuid, uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_simulacro_guardar(p_cuenta uuid, p_party uuid, p_company uuid, p_por uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v jsonb; v_fallo text;
+begin
+  begin v := public._conta_cyn_simulacro_mirar(p_cuenta, p_party);
+  exception when others then v_fallo := left(sqlerrm, 300); end;
+  -- Si falla, se dice y se conserva lo último que se supo.
+  insert into public.conta_cyn_simulacro as s (party_id, account_id, company_id, huecos, hecho_at, hecho_por, fallo)
+  values (p_party, p_cuenta, p_company, coalesce(v, '{}'), now(), p_por, v_fallo)
+  on conflict (party_id) do update set account_id = excluded.account_id, company_id = excluded.company_id, hecho_at = excluded.hecho_at, hecho_por = excluded.hecho_por, fallo = excluded.fallo,
+    huecos = case when excluded.fallo is null then excluded.huecos else s.huecos end;
+end $$;
+
+
+--
+-- Name: _conta_cyn_simulacro_mirar(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_simulacro_mirar(p_cuenta uuid, p_party uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET jit TO 'off'
+    AS $$
+declare
+  v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+  v_desde date := make_date(extract(year from now() at time zone 'Europe/Madrid')::int - 4, 1, 1);
+  c uuid; r jsonb := '{}'; x jsonb; v_modelos text[]; v_sin constant jsonb := '{"n": null}';
+begin
+  -- La empresa de contabilidad, solo si es de esta cuenta (regla 9).
+  select co.id into c from public.conta_despacho_empresa d join public.company co on co.id = d.company_id and co.account_id = p_cuenta
+   where d.account_id = p_cuenta and d.party_id = p_party;
+
+  -- ── Quién responde ──
+  r := r || jsonb_build_object('representacion', jsonb_build_object('n', case when
+      exists (select 1 from public.conta_cyn_apoderamiento a where a.account_id = p_cuenta and a.party_id = p_party and a.organismo in ('aeat', 'rea') and a.estado = 'vigente' and coalesce(a.hasta, v_hoy) >= v_hoy)
+      or exists (select 1 from public.conta_cyn_certificado k where k.account_id = p_cuenta and k.party_id = p_party and k.baja is null and k.caduca_el >= v_hoy) then 0 else 1 end));
+  select jsonb_build_object('n', count(*), 'ej', coalesce(jsonb_agg(z.t order by z.i) filter (where z.i <= 5), '[]')) into x from (
+    select row_number() over (order by coalesce(n.plazo_hasta, n.abrir_hasta::date)) i,
+           n.organismo || ' · ' || n.asunto || ' · ' || case when n.estado = 'abierta' then 'había que contestar antes del ' || to_char(n.plazo_hasta, 'DD/MM/YYYY') else 'se pasó el plazo para abrirla' end t
+      from public.conta_cyn_notificacion n where n.account_id = p_cuenta and n.party_id = p_party
+       and ((n.estado = 'abierta' and n.plazo_hasta < v_hoy) or (n.estado = 'sin_abrir' and n.abrir_hasta < now()))) z;
+  r := r || jsonb_build_object('cartas_vencidas', x);
+  -- Los documentos que pide el despacho a sus clientes (escritura, DNI, alta censal…).
+  select case when count(*) = 0 then v_sin else jsonb_build_object('n', count(*) filter (where e.estado <> 'tiene'),
+           'ej', coalesce(jsonb_agg(e.nombre || case when e.estado = 'caducado' then ' (caducado)' when e.estado = 'pedido' then ' (ya pedido)' else '' end order by e.orden, e.nombre) filter (where e.estado <> 'tiene'), '[]')) end
+    into x from public._conta_crm_doc_estado(p_cuenta, p_party) e;
+  r := r || jsonb_build_object('documentos', x);
+
+  -- ── Los modelos ──
+  select array_agg(distinct m.form_code) into v_modelos from public.conta_crm_cliente_modelo m where m.account_id = p_cuenta and m.party_id = p_party and m.valid_to is null;
+  r := r || jsonb_build_object('sin_modelos', jsonb_build_object('n', case when v_modelos is null then 1 else 0 end));
+  if v_modelos is null then r := r || jsonb_build_object('modelos', v_sin);
+  else
+    select jsonb_build_object('n', count(*), 'ej', coalesce(jsonb_agg('Modelo ' || o.form_code || ' · ' || o.periodo || ' de ' || o.ejercicio || ' · venció el ' || to_char(o.presentacion, 'DD/MM/YYYY')
+             order by o.presentacion) filter (where o.i <= 5), '[]')) into x
+      from (select v.*, row_number() over (order by v.presentacion) i from public.conta_crm_obligaciones_vencen(p_cuenta, array[p_party], v_hoy, 0) v
+             where v.presentacion < v_hoy and coalesce(v.estado, 'pendiente') in ('pendiente', 'preparada')) o;
+    r := r || jsonb_build_object('modelos', x);
+  end if;
+
+  if c is null then
+    return r || jsonb_build_object('recibidas_sin_pdf', v_sin, 'recibidas_sin_datos', v_sin, 'recibidas_repetidas', v_sin, 'recibidas_sin_apuntar', v_sin, 'numeracion', v_sin,
+      'efectivo', v_sin, 'banco_sin_explicar', v_sin, 'retenciones_sin_modelo', v_sin, 'intracomunitarias_sin_349', v_sin, 'nominas_sin_pdf', v_sin, 'contratos_vencidos', v_sin);
+  end if;
+
+  -- ── Las facturas recibidas ── (las de Sumied y, en las sociedades traídas de otro programa, las que solo están en el libro de IVA)
+  with f as materialized (
+    select i.id, coalesce(nullif(btrim(i.issuer_name), ''), s.name, 'Proveedor sin nombre') quien, coalesce(nullif(btrim(i.issuer_tax_id), ''), s.tax_id) nif, i.invoice_number numero, i.number_key clave,
+           i.invoice_date fecha, coalesce(i.grand_total, 0) total, coalesce(i.tax_total, 0) iva, i.status, i.supplier_id, i.not_duplicate_confirmed_at confirmada,
+           coalesce(btrim(i.raw_document_url), '') <> ''
+             or exists (select 1 from public.conta_recibida_pdf p where p.invoice_id = i.id and p.storage_path is not null)
+             or exists (select 1 from public.conta_estimacion_erp10_pdf p where p.documento_id = i.id and p.estado = 'guardado')
+             or (i.journal_entry_id is not null and exists (select 1 from public.journal_entry_document p where p.entry_id = i.journal_entry_id)) papel
+      from public.supplier_invoice i left join public.supplier s on s.id = i.supplier_id and s.account_id = p_cuenta
+     where i.company_id = c and i.account_id = p_cuenta and i.status not in ('descartada', 'anulada') and coalesce(i.invoice_date, i.created_at::date) >= v_desde
+    union all
+    select null, coalesce(nullif(btrim(max(b.counterpart_name)), ''), 'Proveedor sin nombre'), max(b.counterpart_tax_id), max(coalesce(b.number, b.received_number)), null, min(b.issue_date),
+           sum(coalesce(b.total, b.tax_base + b.tax_amount, 0)), sum(coalesce(b.deductible_amount, 0)), 'libro', null, null,
+           bool_or(coalesce(btrim(e.document_url), '') <> '') or exists (select 1 from public.journal_entry_document p where p.entry_id = b.entry_id)
+      from public.vat_book_entry b join public.journal_entry e on e.id = b.entry_id and e.voided_at is null
+     where b.company_id = c and b.account_id = p_cuenta and b.book in ('received', 'investment') and b.voided_at is null and b.issue_date >= v_desde
+       and not exists (select 1 from public.supplier_invoice i where i.journal_entry_id = b.entry_id)
+     group by b.entry_id
+  ), t as (
+    select f.*, f.quien || coalesce(' · ' || f.numero, ' · sin número') || coalesce(' · ' || to_char(f.fecha, 'DD/MM/YYYY'), '') || ' · ' || replace(to_char(f.total, 'FM999999990.00'), '.', ',') || ' €' texto from f
+  ), rep as (
+    select min(quien) quien, min(numero) numero, count(*) veces, max(total) total from t
+     where supplier_id is not null and clave is not null and confirmada is null and total <> 0 group by supplier_id, clave, round(total * 100) having count(*) > 1
+  )
+  select case when not exists (select 1 from t) then jsonb_build_object('recibidas_sin_pdf', v_sin, 'recibidas_sin_datos', v_sin, 'recibidas_repetidas', v_sin, 'recibidas_sin_apuntar', v_sin)
+    else jsonb_build_object(
+      'recibidas_sin_pdf', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(iva), 0), 'de', (select count(*) from t), 'ej', coalesce(jsonb_agg(texto order by i) filter (where i <= 5), '[]'))
+                              from (select t.*, row_number() over (order by total desc) i from t where not papel) z),
+      'recibidas_sin_datos', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(iva), 0), 'ej', coalesce(jsonb_agg(texto || case when nif is null then ' · sin NIF' else ' · sin número' end order by i) filter (where i <= 5), '[]'))
+                                from (select t.*, row_number() over (order by iva desc) i from t where iva > 0 and (nif is null or coalesce(btrim(numero), '') = '')) z),
+      'recibidas_repetidas', (select jsonb_build_object('n', coalesce(sum(veces - 1), 0), 'eur', coalesce(sum(total * (veces - 1)), 0),
+                                       'ej', coalesce(jsonb_agg(quien || ' · ' || coalesce(numero, '') || ' · ' || veces || ' veces' order by i) filter (where i <= 5), '[]'))
+                                from (select rep.*, row_number() over (order by total desc) i from rep) z),
+      'recibidas_sin_apuntar', (select jsonb_build_object('n', count(*), 'eur', coalesce(sum(total), 0), 'ej', coalesce(jsonb_agg(texto order by i) filter (where i <= 5), '[]'))
+                                  from (select t.*, row_number() over (order by fecha nulls first) i from t where status in ('borrador', 'en_revision', 'con_discrepancias') and coalesce(fecha, v_desde) < v_hoy - 60) z)) end
+    into x;
+  r := r || x;
+
+  -- ── Las facturas emitidas ── Los números que faltan entre el primero y el último de cada serie y año.
+  with s as (
+    select series_code, fiscal_year, min(number) a, max(number) z, count(distinct number) n from public.customer_invoice
+     where company_id = c and account_id = p_cuenta and status <> 'borrador' and number is not null and fiscal_year >= extract(year from v_desde) group by 1, 2
+  ), h as (
+    select s.*, (z - a + 1 - n) faltan, (select string_agg(q.g::text, ', ' order by q.g) from (select g from generate_series(s.a, s.z) g
+                where s.z - s.a < 20000 and not exists (select 1 from public.customer_invoice i where i.company_id = c and i.series_code = s.series_code and i.fiscal_year = s.fiscal_year and i.number = g and i.status <> 'borrador')
+                order by g limit 5) q) cuales
+      from s where z - a + 1 > n
+  )
+  select case when not exists (select 1 from s) then v_sin else jsonb_build_object('n', (select coalesce(sum(faltan), 0) from h),
+           'ej', coalesce((select jsonb_agg('Serie ' || series_code || ' de ' || fiscal_year || ' · ' || faltan || case when faltan = 1 then ' número: ' else ' números: ' end || coalesce(cuales, '') || case when faltan > 5 then '…' else '' end
+                                            order by faltan desc) from (select * from h order by faltan desc limit 5) h), '[]')) end into x;
+  r := r || jsonb_build_object('numeracion', x);
+
+  -- ── Efectivo ── Un pago o cobro en efectivo de 1.000 € o más con una empresa o un profesional de por medio (art. 7 de la Ley 7/2012).
+  with p as (
+    select coalesce(nullif(btrim(i.issuer_name), ''), 'Factura recibida') || coalesce(' · ' || i.invoice_number, '') quien, sum(q.amount) eur
+      from public.supplier_invoice_payment q join public.supplier_invoice i on i.id = q.invoice_id
+     where q.company_id = c and q.account_id = p_cuenta and q.method in ('cash', 'efectivo') and q.paid_on >= v_desde group by i.id having sum(q.amount) >= 1000
+    union all
+    select coalesce(nullif(btrim(i.issuer_name), ''), 'Factura recibida') || coalesce(' · ' || i.invoice_number, ''), i.grand_total from public.supplier_invoice i
+     where i.company_id = c and i.account_id = p_cuenta and i.paid_method = 'cash' and i.grand_total >= 1000 and i.paid_at >= v_desde and i.status not in ('descartada', 'anulada')
+       and not exists (select 1 from public.supplier_invoice_payment q where q.invoice_id = i.id)
+    union all
+    select 'Factura emitida ' || coalesce(i.number_text, ''), sum(q.amount) from public.customer_invoice_payment q join public.customer_invoice i on i.id = q.invoice_id
+     where q.company_id = c and q.account_id = p_cuenta and q.method in ('cash', 'efectivo') and q.paid_on >= v_desde group by i.id having sum(q.amount) >= 1000
+  )
+  select jsonb_build_object('n', count(*), 'eur', coalesce(sum(eur), 0), 'ej', coalesce(jsonb_agg(quien || ' · ' || replace(to_char(eur, 'FM999999990.00'), '.', ',') || ' €' order by i) filter (where i <= 5), '[]'))
+    into x from (select p.*, row_number() over (order by eur desc) i from p) z;
+  if (x ->> 'n')::int = 0 and not exists (select 1 from public.supplier_invoice_payment q where q.company_id = c)
+     and not exists (select 1 from public.customer_invoice_payment q where q.company_id = c)
+     and not exists (select 1 from public.supplier_invoice i where i.company_id = c and i.paid_method is not null) then x := v_sin; end if;
+  r := r || jsonb_build_object('efectivo', x);
+
+  -- ── El banco ── Movimientos de hace más de 60 días sin explicar.
+  select case when count(*) = 0 then v_sin else jsonb_build_object('n', count(*) filter (where b.sin), 'eur', coalesce(sum(abs(b.amount)) filter (where b.sin), 0), 'de', count(*)) end into x
+    from (select m.amount, m.status in ('pendiente', 'propuesto', 'por_aclarar', 'posible_repetido') and m.op_date < v_hoy - 60 sin
+            from public.bank_movement m where m.company_id = c and m.account_id = p_cuenta and m.op_date >= v_desde) b;
+  if x ->> 'n' is not null and (x ->> 'n')::int > 0 then
+    x := x || jsonb_build_object('ej', (select jsonb_agg(to_char(q.op_date, 'DD/MM/YYYY') || ' · ' || left(coalesce(nullif(btrim(q.clean_concept), ''), q.bank_concept, 'Sin concepto'), 80) || ' · ' || replace(to_char(q.amount, 'FM999999990.00'), '.', ',') || ' €')
+      from (select m.* from public.bank_movement m where m.company_id = c and m.account_id = p_cuenta and m.op_date between v_desde and v_hoy - 61
+              and m.status in ('pendiente', 'propuesto', 'por_aclarar', 'posible_repetido') order by abs(m.amount) desc limit 5) q));
+  end if;
+  r := r || jsonb_build_object('banco_sin_explicar', x);
+
+  -- ── Lo que no cuadra entre sus facturas y sus modelos ── Solo si sus modelos están apuntados.
+  if v_modelos is null then r := r || jsonb_build_object('retenciones_sin_modelo', v_sin, 'intracomunitarias_sin_349', v_sin);
+  else
+    select jsonb_build_object('n', count(*), 'eur', coalesce(sum(z.ret), 0), 'ej', coalesce(jsonb_agg(z.t order by z.i) filter (where z.i <= 5), '[]')) into x from (
+      select i.withholding_amount ret, row_number() over (order by i.withholding_amount desc) i,
+             coalesce(nullif(btrim(i.issuer_name), ''), 'Proveedor') || coalesce(' · ' || i.invoice_number, '') || ' · retención que va en el modelo ' || w.filed_in t
+        from public.supplier_invoice i join public.withholding_rate w on w.id = i.withholding_rate_id
+       where i.company_id = c and i.account_id = p_cuenta and i.status not in ('descartada', 'anulada') and i.withholding_amount > 0 and w.filed_in in ('111', '115')
+         and i.invoice_date >= greatest(v_desde, make_date(extract(year from v_hoy)::int - 1, 1, 1)) and not w.filed_in = any (v_modelos)) z;
+    r := r || jsonb_build_object('retenciones_sin_modelo', x);
+    select jsonb_build_object('n', count(*), 'eur', coalesce(sum(z.total), 0), 'ej', coalesce(jsonb_agg(z.t order by z.i) filter (where z.i <= 5), '[]')) into x from (
+      select i.grand_total total, row_number() over (order by i.grand_total desc) i, coalesce(nullif(btrim(i.issuer_name), ''), 'Proveedor') || coalesce(' · ' || i.invoice_number, '') || coalesce(' · ' || to_char(i.invoice_date, 'DD/MM/YYYY'), '') t
+        from public.supplier_invoice i where i.company_id = c and i.account_id = p_cuenta and i.status not in ('descartada', 'anulada') and i.vat_operation in ('intra_bienes', 'intra_servicios')
+         and i.invoice_date >= greatest(v_desde, make_date(extract(year from v_hoy)::int - 1, 1, 1)) and not '349' = any (v_modelos)) z;
+    r := r || jsonb_build_object('intracomunitarias_sin_349', x);
+  end if;
+
+  -- ── Laboral ──
+  select case when count(*) = 0 then v_sin else jsonb_build_object('n', count(*) filter (where n.pdf_ruta is null), 'de', count(*)) end into x
+    from public.lab_nomina_cegid n where n.company_id = c and n.account_id = p_cuenta and make_date(n.anio, n.mes, 1) >= v_desde;
+  r := r || jsonb_build_object('nominas_sin_pdf', x);
+  select case when count(*) = 0 then v_sin else jsonb_build_object('n', count(*) filter (where k.fecha_fin_prevista < v_hoy),
+           'ej', coalesce(jsonb_agg('Contrato ' || coalesce(k.clave, 'sin clave') || ' desde el ' || coalesce(to_char(k.fecha_alta, 'DD/MM/YYYY'), '¿?') || ' · acababa el ' || to_char(k.fecha_fin_prevista, 'DD/MM/YYYY')) filter (where k.fecha_fin_prevista < v_hoy and k.i <= 5), '[]')) end into x
+    from (select q.*, row_number() over (order by q.fecha_fin_prevista nulls last) i from public.lab_contrato q where q.company_id = c and q.account_id = p_cuenta and q.fecha_baja is null) k;
+  return r || jsonb_build_object('contratos_vencidos', x);
+end $$;
+
+
+--
+-- Name: _conta_cyn_soy(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_soy(p_cuenta uuid) RETURNS uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if auth.uid() is null or not coalesce(p_cuenta = any (public.current_user_account_ids()::uuid[]), false) then
+    raise exception 'Esta cuenta no es tuya.' using errcode = '42501';
+  end if;
+  return auth.uid();
+end $$;
+
+
+--
+-- Name: _conta_cyn_subv_pares(uuid, text, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_subv_pares(p_cuenta uuid, p_numero text DEFAULT NULL::text, p_party uuid DEFAULT NULL::uuid) RETURNS TABLE(numero text, party_id uuid, dudas text[])
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET jit TO 'off'
+    AS $$
+  with c as materialized (select * from public._conta_cyn_subv_perfiles(p_cuenta) f where p_party is null or f.party_id = p_party),
+  zonas as materialized (select c.party_id, z.zona from c cross join lateral unnest(coalesce(c.zonas, array['ES'])) z(zona)),
+  v as materialized (select b.* from public.conta_cyn_bdns b join public._conta_cyn_bdns_vivas() k on k.numero = b.numero where p_numero is null or b.numero = p_numero),
+  vz as materialized (select v.numero, r.zona from v cross join lateral unnest(case when cardinality(v.regiones) = 0 then array['ES'] else v.regiones end) r(zona)),
+  -- Quien no tiene código postal también puede: se mira con todas y sale como duda.
+  j as (select distinct vz.numero, z.party_id from vz join zonas z on z.zona = vz.zona
+        union select v.numero, c.party_id from v cross join c where c.zonas is null)
+  select v.numero, c.party_id, array_remove(array[
+           case when cardinality(v.para) = 0 then 'para_quien' end,
+           case when c.zonas is null and not 'ES' = any (v.regiones) then 'codigo_postal' when cardinality(v.regiones) = 0 then 'territorio' end,
+           case when v.municipio is not null and cardinality(c.municipio) = 0 then 'municipio' end,
+           case when cardinality(v.secciones) > 0 and cardinality(c.secciones) = 0 then 'actividad' end], null)
+    from j join v on v.numero = j.numero join c on c.party_id = j.party_id
+   where (cardinality(v.para) = 0 or (c.clase = 'negocio' and 'pyme' = any (v.para)) or (c.clase = 'entidad' and 'entidad' = any (v.para)))
+     and (v.municipio is null or cardinality(c.municipio) = 0 or public._conta_cyn_municipio_llano(v.municipio) && c.municipio)
+     and (cardinality(v.secciones) = 0 or cardinality(c.secciones) = 0 or v.secciones && c.secciones)
+$$;
+
+
+--
+-- Name: _conta_cyn_subv_perfiles(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_cyn_subv_perfiles(p_cuenta uuid) RETURNS TABLE(party_id uuid, nombre text, nif text, clase text, cp text, zonas text[], municipio text[], secciones text[])
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+  select x.party_id, x.nombre, x.nif, case when x.nif ~ '^[GHPQRS]' then 'entidad' else 'negocio' end, z.cp, public._conta_cyn_nuts(z.cp),
+         public._conta_cyn_municipio_llano(z.ciudad),
+         coalesce((select array_agg(distinct q.s) from public.company_activity v
+            cross join lateral unnest(case when public._conta_cyn_seccion(v.cnae_code) is not null then array[public._conta_cyn_seccion(v.cnae_code)] else public._conta_cyn_seccion_iae(coalesce(v.iae_code, v.erp10_epigrafe), v.kind) end) q(s)
+            where v.company_id = x.company_id and v.account_id = p_cuenta and (v.ended_on is null or v.ended_on >= (now() at time zone 'Europe/Madrid')::date)), '{}')
+    from public._conta_cyn_prevenir_clientes(p_cuenta) x
+    left join public.company co on co.id = x.company_id and co.account_id = p_cuenta
+    left join public.customer_fiscal cf on cf.party_id = x.party_id and cf.account_id = p_cuenta
+    cross join lateral (select case when co.fiscal_postal_code ~ '^\d{5}$' then co.fiscal_postal_code when cf.fiscal_postal_code ~ '^\d{5}$' then cf.fiscal_postal_code end cp,
+                               case when co.fiscal_postal_code ~ '^\d{5}$' then co.fiscal_city else coalesce(cf.fiscal_city, co.fiscal_city) end ciudad) z
+$_$;
 
 
 --
@@ -21544,6 +22207,20 @@ $$;
 
 
 --
+-- Name: _conta_despacho_empresas_que_facturan(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_despacho_empresas_que_facturan(p_cuenta uuid) RETURNS uuid[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(array_agg(distinct c.id), '{}'::uuid[]) from public.company c join public.accounts a on a.id = c.account_id
+   where a.id = p_cuenta and a.tax_advisor_since is not null
+     and (c.id = a.despacho_empresa_id or exists (select 1 from public.conta_servicio s where s.company_id = c.id and s.account_id = p_cuenta))
+$$;
+
+
+--
 -- Name: _conta_despacho_fila(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -21957,7 +22634,7 @@ CREATE FUNCTION public._conta_drive_avisar() RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
-declare x record; v_g jsonb; v_id bigint; v_hoy timestamptz := date_trunc('day', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid'; v_frenados integer := 0; v_sin_leer integer := 0;
+declare x record; v_g jsonb; v_id bigint; v_hoy timestamptz := date_trunc('day', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid'; v_frenados integer := 0; v_sin_leer integer := 0; v_sin_entrar integer := 0; v_a_mano integer := 0;
 begin
   -- Con el techo diario de avisos lleno, encolar_alerta calla y lo apunta en aviso_callado: hoy no se vuelve a probar, mañana sí.
   for x in select c.account_id from public.conta_drive_conexion c where exists (select 1 from public.conta_drive_carpeta k where k.account_id = c.account_id and k.automatica and k.activa)
@@ -21978,7 +22655,7 @@ begin
               and not exists (select 1 from public.aviso_callado q where q.kind = 'conta_drive_sin_leer' and q.account_id = f.account_id and q.created_at >= v_hoy)
             group by f.account_id loop
     v_id := public.encolar_alerta(p_kind => 'conta_drive_sin_leer', p_subject => 'Drive: ' || case when x.n = 1 then '1 fichero no se ha podido leer' else x.n || ' ficheros no se han podido leer' end,
-      p_message => format('Sumied ha dejado de intentar leer %s de %s. Hay que mirarlos a mano: están en Documentos de su empresa, y desde ahí se pueden leer otra vez o escribir a mano. Los que no se han podido ni bajar siguen solo en Drive.',
+      p_message => format('Sumied ha dejado de intentar leer %s de %s. Hay que mirarlos a mano: están en Documentos de su empresa, y desde ahí se pueden leer otra vez o escribir a mano. Los que no estén ahí siguen solo en Drive: no se han podido bajar, o traen varias facturas y no se sabe por dónde separarlas.',
         case when x.n = 1 then '1 fichero de Drive' else x.n || ' ficheros de Drive' end, case when x.c = 1 then '1 cliente' else x.c || ' clientes' end),
       p_account_id => x.account_id);
     if v_id is not null then
@@ -21986,7 +22663,37 @@ begin
       v_sin_leer := v_sin_leer + x.n;
     end if;
   end loop;
-  return jsonb_build_object('frenados', v_frenados, 'sin_leer', v_sin_leer);
+  for x in select r.account_id, array_agg(r.id) ids, sum(t.n) n, count(*) c
+             from public.conta_drive_reparto r, lateral (select count(*) n from generate_series(1, jsonb_array_length(r.partes)) k
+                    where not exists (select 1 from public.conta_drive_fichero f where f.carpeta_id = r.carpeta_id and f.drive_id = r.drive_id || '#' || k and f.md5 = r.md5 || '#' || k
+                                         and (f.estado <> 'error' or f.avisado_at is not null))
+                      and not exists (select 1 from public.conta_drive_lote l where l.carpeta_id = r.carpeta_id and l.fichero->>'driveId' = r.drive_id || '#' || k)) t
+            where r.estado = 'varias' and r.avisado_en is null and r.cambiado_en < now() - interval '2 days' and t.n > 0
+              and not exists (select 1 from public.aviso_callado q where q.kind = 'conta_drive_sin_entrar' and q.account_id = r.account_id and q.created_at >= v_hoy)
+            group by r.account_id loop
+    v_id := public.encolar_alerta(p_kind => 'conta_drive_sin_entrar', p_subject => 'Drive: ' || case when x.n = 1 then '1 factura de un PDF con varias no ha entrado' else x.n || ' facturas de PDF con varias no han entrado' end,
+      p_message => format('Llevan más de dos días sin entrar %s de %s que traen varias. Puede que hayan quitado el PDF de la carpeta de Drive o que no se deje leer. Las demás facturas de esos PDF sí han entrado.',
+        case when x.n = 1 then '1 factura' else x.n || ' facturas' end, case when x.c = 1 then '1 PDF' else x.c || ' PDF' end), p_account_id => x.account_id);
+    if v_id is not null then
+      update public.conta_drive_reparto set avisado_en = now() where id = any(x.ids);
+      v_sin_entrar := v_sin_entrar + x.n;
+    end if;
+  end loop;
+  -- Los que esperan a una persona, en cuanto se sabe: nadie los va a leer solo.
+  for x in select r.account_id, array_agg(r.id) ids, count(*) n, (array_agg(format('«%s» (%s)', coalesce(r.nombre, 'sin nombre'), coalesce(e.legal_name, 'sin empresa')) order by r.cambiado_en, r.id))[1:10] cuales
+             from public.conta_drive_reparto r left join public.company e on e.id = r.company_id
+            where r.estado = 'a_mano' and r.avisado_en is null
+              and not exists (select 1 from public.aviso_callado q where q.kind = 'conta_drive_sin_entrar' and q.account_id = r.account_id and q.created_at >= v_hoy)
+            group by r.account_id loop
+    v_id := public.encolar_alerta(p_kind => 'conta_drive_sin_entrar', p_subject => 'Drive: ' || case when x.n = 1 then '1 PDF con varias facturas espera a que alguien lo mire' else x.n || ' PDF con varias facturas esperan a que alguien los mire' end,
+      p_message => format('De %s de Drive se leyó una factura, trae más, y no se sabe cuál de ellas es la que ya está. Las demás no han entrado, para no apuntar ninguna dos veces: %s%s.',
+        case when x.n = 1 then '1 PDF' else x.n || ' PDF' end, array_to_string(x.cuales, ', '), case when x.n > 10 then ' y ' || (x.n - 10) || ' más' else '' end), p_account_id => x.account_id);
+    if v_id is not null then
+      update public.conta_drive_reparto set avisado_en = now() where id = any(x.ids);
+      v_a_mano := v_a_mano + x.n;
+    end if;
+  end loop;
+  return jsonb_build_object('frenados', v_frenados, 'sin_leer', v_sin_leer, 'sin_entrar', v_sin_entrar, 'a_mano', v_a_mano);
 end $_$;
 
 
@@ -22157,7 +22864,9 @@ CREATE FUNCTION public._conta_drive_gasto(p_account uuid) RETURNS jsonb
     select l->>'modelo' m, l->'usage' u from ses, lateral jsonb_array_elements(case when jsonb_typeof(r->'lecturas'->'llamadas') = 'array' then r->'lecturas'->'llamadas' else '[]'::jsonb end) l
     union all select ai_model, r->'usage' from ses where jsonb_typeof(r->'lecturas'->'llamadas') is distinct from 'array'
     union all select ai_model, r->'e10_primera'->'usage' from ses where jsonb_typeof(r->'lecturas'->'llamadas') is distinct from 'array'
-    union all select ai_model, v->'fallo'->'usage' from ses),
+    union all select ai_model, v->'fallo'->'usage' from ses
+    union all select q->>'modelo', q->'usage' from public.conta_drive_reparto x join public.conta_drive_carpeta k on k.id = x.carpeta_id and k.automatica, lateral jsonb_array_elements(x.uso) q
+     where x.account_id = p_account and (q->>'en')::timestamptz >= date_trunc('month', now() at time zone 'Europe/Madrid') at time zone 'Europe/Madrid'),
   coste as (
     select ((coalesce((u->>'input_tokens')::numeric, 0) + 1.25 * coalesce((u->>'cache_creation_input_tokens')::numeric, 0) + 0.1 * coalesce((u->>'cache_read_input_tokens')::numeric, 0))
               * case when m like 'claude-haiku-5%' then 0.1 when m like 'claude-sonnet-5%' then 2 when m like 'claude-opus-4-8%' then 5 else 8 end
@@ -22577,6 +23286,250 @@ $$;
 
 
 --
+-- Name: _conta_drive_reparto_activar(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_drive_reparto_activar(p_id uuid, p_sha256 text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare r public.conta_drive_reparto; f public.conta_drive_fichero; l record; v_n integer; v_pag integer[]; v_texto text; v_nombre text; v_sha text;
+begin
+  select * into r from public.conta_drive_reparto where id = p_id for update;
+  if r.id is null then raise exception 'Ese PDF no está.' using errcode = 'P0002'; end if;
+  if r.estado = 'varias' then
+    -- «hechas»: las que ya tienen su papel. Quien llega con lo que sabía de antes no las vuelve a leer.
+    return jsonb_build_object('estado', 'varias', 'texto', 'Ya estaba separado.', 'hechas', public._conta_drive_reparto_hechas(r.id));
+  end if;
+  if r.estado not in ('propuesto', 'a_mano') then raise exception 'Ese PDF no trae varias facturas que se puedan separar.' using errcode = '22023'; end if;
+  v_n := jsonb_array_length(r.partes);
+  select * into f from public.conta_drive_fichero x where x.carpeta_id = r.carpeta_id and x.drive_id = r.drive_id and x.md5 = r.md5 for update;
+  v_sha := coalesce(p_sha256, (select d.sha256 from public.document_inbox d where d.id = f.inbox_id));
+  -- Este papel, u otro igual de la misma cuenta.
+  if exists (select 1 from public.conta_drive_lote x join public.document_inbox d on d.id = x.inbox_id
+              where x.inbox_id = f.inbox_id or (x.carpeta_id = r.carpeta_id and x.fichero->>'driveId' = r.drive_id) or (x.account_id = r.account_id and d.sha256 = v_sha)) then
+    return jsonb_build_object('estado', 'leyendo', 'texto', 'Se está leyendo entero: cuando acabe.');
+  end if;
+  select * into l from public._conta_drive_reparto_leida(r.id, p_sha256);
+  if l.motivo is not null then
+    update public.conta_drive_reparto set estado = 'a_mano', motivo = l.motivo, cambiado_en = now() where id = r.id;
+    return jsonb_build_object('estado', 'a_mano', 'texto', l.motivo);
+  end if;
+  v_texto := format('Trae %s facturas: cada una entra como un papel.', v_n);
+  if l.pieza is not null then
+    select array_agg(x::int order by x::int) into v_pag from jsonb_array_elements_text(r.partes->(l.pieza - 1)->'paginas') x;
+    v_nombre := format('%s (factura %s de %s, %s).pdf', regexp_replace(coalesce(r.nombre, 'documento'), '\.pdf$', '', 'i'), l.pieza, v_n,
+                       case when cardinality(v_pag) = 1 then 'página ' || v_pag[1] else 'páginas ' || array_to_string(v_pag, ', ') end);
+    if f.id is not null and f.estado <> 'error' and f.inbox_id is not distinct from l.llegada then
+      -- La fila de aquella lectura pasa a ser la de su factura, con todo lo suyo. Su documento sigue siendo el PDF entero.
+      update public.conta_drive_fichero set drive_id = r.drive_id || '#' || l.pieza, md5 = r.md5 || '#' || l.pieza, nombre = v_nombre where id = f.id;
+    else
+      -- Salió de otro papel igual, o alguien la leyó a mano después de fallar: esa factura ya está, y aquí solo se dice.
+      insert into public.conta_drive_fichero (carpeta_id, account_id, company_id, drive_id, md5, nombre, ruta, creado_en_drive, inbox_id, estado, texto)
+      values (r.carpeta_id, r.account_id, r.company_id, r.drive_id || '#' || l.pieza, r.md5 || '#' || l.pieza, v_nombre, r.ruta, r.creado_en_drive, l.llegada, 'repetido', 'Ya estaba: salió de leer el PDF entero.');
+    end if;
+  end if;
+  if f.inbox_id is not null then
+    -- De la llegada del PDF entero no salió nada: se cierra, para que nadie lo lea entero desde Documentos.
+    update public.document_inbox set status = 'descartado', reason = v_texto, updated_at = now()
+     where id = f.inbox_id and supplier_invoice_id is null and duplicate_of_invoice_id is null and email_id = 'drive:' || r.drive_id and status in ('recibido', 'error', 'no_es_factura')
+       and not exists (select 1 from public.conta_drive_fichero x where x.inbox_id = f.inbox_id and x.drive_id = r.drive_id || '#' || l.pieza);
+  end if;
+  insert into public.conta_drive_fichero (carpeta_id, account_id, company_id, drive_id, md5, nombre, ruta, creado_en_drive, estado, texto)
+  values (r.carpeta_id, r.account_id, r.company_id, r.drive_id, r.md5, r.nombre, r.ruta, r.creado_en_drive, 'varias', v_texto)
+  on conflict (carpeta_id, drive_id, md5) do update set estado = 'varias', texto = excluded.texto, inbox_id = null, visto_at = now();
+  update public.conta_drive_reparto set estado = 'varias', motivo = null, cambiado_en = now(), avisado_en = null where id = r.id;
+  return jsonb_build_object('estado', 'varias', 'texto', v_texto, 'leida', l.pieza, 'hechas', public._conta_drive_reparto_hechas(r.id));
+end $_$;
+
+
+--
+-- Name: _conta_drive_reparto_guardar(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_drive_reparto_guardar(p_carpeta uuid, p jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v public.conta_drive_reparto; v_estado text := p->>'estado'; v_uso jsonb;
+begin
+  if v_estado is null or v_estado not in ('una', 'propuesto', 'duda') then raise exception 'Eso no se puede guardar de un PDF: «%».', v_estado using errcode = '22023'; end if;
+  v_uso := case when jsonb_typeof(p->'uso') = 'object' then jsonb_build_array((p->'uso') || jsonb_build_object('en', now())) else '[]'::jsonb end;
+  insert into public.conta_drive_reparto as r (carpeta_id, account_id, company_id, drive_id, md5, nombre, ruta, creado_en_drive, paginas, estado, partes, motivo, uso)
+  select c.id, c.account_id, c.company_id, p->>'drive_id', coalesce(p->>'md5', ''), p->>'nombre', left(p->>'ruta', 500), nullif(p->>'creado', '')::timestamptz,
+         (p->>'paginas')::int, v_estado, case when v_estado = 'propuesto' then p->'partes' end, left(p->>'motivo', 500), v_uso
+    from public.conta_drive_carpeta c where c.id = p_carpeta
+  on conflict (carpeta_id, drive_id, md5) do update
+     -- Lo que ya se sabía manda; solo una duda se resuelve. Lo gastado se suma siempre.
+     set estado = case when r.estado = 'duda' then excluded.estado else r.estado end,
+         partes = case when r.estado = 'duda' then excluded.partes else r.partes end,
+         motivo = case when r.estado = 'duda' then excluded.motivo else r.motivo end,
+         uso = r.uso || excluded.uso, cambiado_en = now()
+  returning * into v;
+  if v.id is null then raise exception 'Esa carpeta no está.' using errcode = 'P0002'; end if;
+  -- Una duda es un fallo de este documento: a la tercera no se pregunta más y se avisa (DRV3). Lo que ya se leyó entero no se toca.
+  if v.estado = 'duda' then
+    insert into public.conta_drive_fichero (carpeta_id, account_id, company_id, drive_id, md5, nombre, ruta, creado_en_drive, estado, texto, intentos_documento)
+    values (v.carpeta_id, v.account_id, v.company_id, v.drive_id, v.md5, v.nombre, v.ruta, v.creado_en_drive, 'error',
+            left('Trae varias facturas y no se han podido separar' || coalesce(': ' || nullif(v.motivo, ''), '') || '. No se ha leído ninguna.', 1000), 1)
+    on conflict (carpeta_id, drive_id, md5) do update
+       set estado = 'error', texto = excluded.texto, intentos = conta_drive_fichero.intentos + 1, intentos_documento = conta_drive_fichero.intentos_documento + 1, visto_at = now()
+     where conta_drive_fichero.estado in ('error', 'no_se_lee');
+    -- Si antes falló al leerse entero, esa llegada se cierra: leerlo entero desde Documentos es justo lo que no hay que hacer.
+    update public.document_inbox i set status = 'descartado', reason = 'Trae varias facturas y no se han podido separar: hay que separarlo a mano.', updated_at = now()
+      from public.conta_drive_fichero f
+     where f.carpeta_id = v.carpeta_id and f.drive_id = v.drive_id and f.md5 = v.md5 and f.estado = 'error' and i.id = f.inbox_id
+       and i.supplier_invoice_id is null and i.duplicate_of_invoice_id is null and i.email_id = 'drive:' || v.drive_id and i.status in ('recibido', 'error');
+  end if;
+  return jsonb_build_object('id', v.id, 'drive_id', v.drive_id, 'md5', v.md5, 'paginas', v.paginas, 'estado', v.estado, 'partes', v.partes);
+end $$;
+
+
+--
+-- Name: _conta_drive_reparto_hechas(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_drive_reparto_hechas(p_id uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(jsonb_agg(k order by k), '[]'::jsonb) from public.conta_drive_reparto r, generate_series(1, jsonb_array_length(r.partes)) k
+   where r.id = p_id and exists (select 1 from public.conta_drive_fichero f where f.carpeta_id = r.carpeta_id and f.drive_id = r.drive_id || '#' || k and f.md5 = r.md5 || '#' || k)
+$$;
+
+
+--
+-- Name: _conta_drive_reparto_leida(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_drive_reparto_leida(p_id uuid, p_sha256 text DEFAULT NULL::text) RETURNS TABLE(pieza integer, motivo text, llegada uuid)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r public.conta_drive_reparto; f public.conta_drive_fichero; i public.document_inbox; j public.document_inbox; s public.supplier_invoice;
+        v_num text; v_tot numeric[]; v_fecha text; v_hay boolean; v_n integer[]; v_l jsonb;
+begin
+  select * into r from public.conta_drive_reparto where id = p_id;
+  select * into f from public.conta_drive_fichero x where x.carpeta_id = r.carpeta_id and x.drive_id = r.drive_id and x.md5 = r.md5;
+  if f.estado = 'varias' then return query select null::int, null::text, null::uuid; return; end if;
+  select * into i from public.document_inbox x where x.id = f.inbox_id;
+  if i.supplier_invoice_id is null and i.duplicate_of_invoice_id is null then
+    -- De la suya no salió ninguna factura. ¿Y de otro papel igual?
+    select * into j from public.document_inbox x where x.account_id = r.account_id and x.sha256 = coalesce(p_sha256, i.sha256) and x.status <> 'descartado'
+       and coalesce(x.supplier_invoice_id, x.duplicate_of_invoice_id) is not null limit 1;
+    if j.id is not null then i := j; end if;
+  end if;
+  -- Un fallo del que nadie sacó nada, o un papel que nunca se ha leído: se leen todas.
+  if coalesce(i.supplier_invoice_id, i.duplicate_of_invoice_id) is null and (f.id is null or f.estado = 'error') then return query select null::int, null::text, null::uuid; return; end if;
+  select * into s from public.supplier_invoice x where x.id = coalesce(i.supplier_invoice_id, i.duplicate_of_invoice_id);
+  select x.validation->'factura'->'factura' into v_l from public.goods_receipt_ai_session x where x.id = i.ai_session_id;
+  v_num := public.conta_clave_numero(coalesce(s.invoice_number, v_l->>'numero'));
+  v_fecha := coalesce(s.invoice_date::text, v_l->>'fecha');
+  -- El total del papel puede llevar o no la retención descontada: vale cualquiera de los dos.
+  v_tot := array_remove(array[s.grand_total, s.grand_total + s.withholding_amount, s.grand_total - s.withholding_amount, case when s.id is null and jsonb_typeof(v_l->'total') = 'number' then (v_l->>'total')::numeric end], null);
+  -- ¿Hay algo hecho con esa lectura? Entonces hay que saber cuál es, o se apuntaría dos veces.
+  v_hay := s.id is not null or f.estado in ('factura', 'repetida', 'repetido') or f.texto ~ '^Su (gasto|venta) ya está en los libros'
+        or exists (select 1 from public.conta_venta_papel v where v.fichero_id = f.id);
+  with p as (select n::int n, x from jsonb_array_elements(r.partes) with ordinality q(x, n)),
+  t as (select p.n, public.conta_clave_numero(p.x->>'numero') = v_num as num, p.x->>'fecha' = v_fecha as fecha, jsonb_typeof(p.x->'total') = 'number' as con_total,
+               exists (select 1 from unnest(v_tot) y where abs(abs(y) - abs((p.x->>'total')::numeric)) <= 0.02) as total from p)
+  select case when count(*) filter (where num) = 1 then array_agg(n) filter (where num)
+              when count(*) filter (where num and total) = 1 then array_agg(n) filter (where num and total)
+              when count(*) filter (where num) = 0 and count(*) filter (where fecha and total) = 1 then array_agg(n) filter (where fecha and total) end into v_n from t;
+  if v_n is null then
+    return query select null::int, case when v_hay then format('Trae %s facturas y no se sabe cuál es la que ya se leyó%s.', jsonb_array_length(r.partes), coalesce(' (la ' || coalesce(s.invoice_number, v_l->>'numero') || ')', '')) end, i.id;
+    return;
+  end if;
+  -- El mismo número con otro total: la lectura entera pudo mezclar varias.
+  if s.id is not null and jsonb_typeof(r.partes->(v_n[1] - 1)->'total') = 'number' and cardinality(v_tot) > 0
+     and not exists (select 1 from unnest(v_tot) y where abs(abs(y) - abs((r.partes->(v_n[1] - 1)->>'total')::numeric)) <= 0.02) then
+    return query select v_n[1], format('La %s está apuntada con %s y en el PDF pone %s.', s.invoice_number, s.grand_total, r.partes->(v_n[1] - 1)->>'total'), i.id;
+    return;
+  end if;
+  return query select v_n[1], null::text, i.id;
+end $$;
+
+
+--
+-- Name: _conta_drive_reparto_retirar_mezclada(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_drive_reparto_retirar_mezclada(p_id uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare r public.conta_drive_reparto; f public.conta_drive_fichero; i public.document_inbox; s public.supplier_invoice; l record; v_no text; v_porque text; v_x jsonb; v_n integer; v_con integer; v_suma numeric; v_igual boolean; v_mezcla boolean;
+        t record; v_hay boolean; v_ata text;
+begin
+  select * into r from public.conta_drive_reparto where id = p_id for update;
+  if r.id is null then raise exception 'Ese PDF no está.' using errcode = 'P0002'; end if;
+  if r.estado not in ('propuesto', 'a_mano') then return jsonb_build_object('estado', r.estado, 'retirada', false, 'texto', 'No hay ninguna lectura mezclada que retirar.'); end if;
+  select * into f from public.conta_drive_fichero x where x.carpeta_id = r.carpeta_id and x.drive_id = r.drive_id and x.md5 = r.md5 for update;
+  select * into i from public.document_inbox x where x.id = f.inbox_id for update;
+  select * into s from public.supplier_invoice x where x.id = i.supplier_invoice_id for update;
+  select * into l from public._conta_drive_reparto_leida(r.id);
+  -- ¿Es una mezcla? Solo si se ve: el total es el de todas juntas y no el de ninguna, o no se leyó ni número ni total.
+  select count(*), count(x->>'total'), sum((x->>'total')::numeric),
+         coalesce(bool_or(abs(abs((x->>'total')::numeric) - abs(s.grand_total)) <= 0.02 or public.conta_clave_numero(x->>'numero') = public.conta_clave_numero(s.invoice_number)), false)
+    into v_n, v_con, v_suma, v_igual from jsonb_array_elements(r.partes) x;
+  v_mezcla := not v_igual and ((s.grand_total is null and nullif(btrim(s.invoice_number), '') is null) or (v_con = v_n and abs(v_suma - s.grand_total) <= 0.02));
+  -- Lo que cuelga de ella, salvo lo que deja sola la lectura. Se mira en todas las tablas que apuntan a una recibida, también en las que vengan.
+  for t in select c.conrelid::regclass tabla, a.attname col from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = c.conkey[1]
+            where c.contype = 'f' and c.confrelid = 'public.supplier_invoice'::regclass and cardinality(c.conkey) = 1
+              and c.conrelid::regclass::text not in ('supplier_invoice_line', 'supplier_invoice_tax', 'supplier_invoice_auto', 'conta_proveedor_solo', 'conta_recibida_ue', 'conta_recibida_pdf', 'document_activity', 'document_inbox') loop
+    execute format('select exists (select 1 from %s where %I = $1)', t.tabla, t.col) into v_hay using s.id;
+    if v_hay then v_ata := t.tabla::text; exit; end if;
+  end loop;
+  v_no := case
+    when s.id is null or f.estado <> 'factura' or i.email_id is distinct from 'drive:' || r.drive_id then 'De este PDF no salió ninguna factura leída entera.'
+    when l.pieza is not null or l.motivo is null or v_mezcla is not true then 'No consta que esa lectura mezcle varias: puede ser una de sus facturas.'
+    when s.status <> 'en_revision' or s.source <> 'ocr' then format('La factura leída ya no está por revisar (%s).', s.status)
+    when s.not_duplicate_confirmed_at is not null or exists (select 1 from public.document_activity x where s.id = x.supplier_invoice_id and x.actor = 'persona') then 'Una persona ya ha hecho algo con esa factura.'
+    when s.journal_entry_id is not null or exists (select 1 from public.journal_entry x where x.account_id = s.account_id and x.source_type = 'supplier_invoice' and x.source_id = s.id) then 'Esa factura tiene un asiento.'
+    when exists (select 1 from public.conta_estimacion_grupo x where x.documento = 'recibida' and x.documento_id = s.id)
+      or exists (select 1 from public.supplier_invoice_auto x where x.invoice_id = s.id and x.estado in ('apuntada', 'deshecha', 'ya_contabilizada')) then 'Esa factura está en los libros, o lo ha estado.'
+    when v_ata is not null or exists (select 1 from public.conta_pago_justificante x where x.invoice_id = s.id) or exists (select 1 from public.conta_banco_comision x where x.factura_id = s.id)
+      then format('Esa factura ya se ha usado (%s).', coalesce(v_ata, 'en Bancos o en Pagos'))
+    when exists (select 1 from public.document_inbox x where x.id <> i.id and s.id in (x.supplier_invoice_id, x.duplicate_of_invoice_id)) then 'Otro documento ha llevado a esa misma factura.'
+    when not exists (select 1 from public.conta_drive_carpeta x where x.id = r.carpeta_id and x.activa) then 'Su carpeta de Drive está apagada: no entraría ninguna.'
+  end;
+  if v_no is not null then return jsonb_build_object('estado', r.estado, 'retirada', false, 'texto', v_no); end if;
+
+  v_porque := format('Mezclaba las %s facturas del PDF: cada una entra por separado', jsonb_array_length(r.partes));
+  update public.supplier_invoice set status_before_discard = status, status = 'descartada', discarded_at = now(), discarded_by_name = 'Sumied', discard_reason = v_porque, updated_at = now() where id = s.id;
+  update public.document_inbox set status = 'descartado', reason = v_porque || '.', updated_at = now() where id = i.id;
+  insert into public.document_activity (account_id, company_id, inbox_id, supplier_invoice_id, actor, actor_name, action, text, detail)
+  values (s.account_id, s.company_id, i.id, s.id, 'folvy', 'Sumied', 'descartada', v_porque || '.', jsonb_build_object('antes', s.status, 'reparto', r.id));
+  -- El fichero se queda sin aquella lectura: para _leida es como si no se hubiera leído nunca.
+  update public.conta_drive_fichero set estado = 'error', inbox_id = null, texto = v_porque || '.' where id = f.id;
+  v_x := public._conta_drive_reparto_activar(r.id, i.sha256);
+  -- Si no se ha podido separar (otra copia leyéndose, u otra lectura del mismo PDF), que no quede a medias.
+  if v_x->>'estado' <> 'varias' then raise exception 'No se ha separado: %', v_x->>'texto' using errcode = '22023'; end if;
+  return v_x || jsonb_build_object('retirada', true, 'factura', s.id);
+end $_$;
+
+
+--
+-- Name: _conta_drive_repartos_por_mirar(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_drive_repartos_por_mirar(p_limite integer DEFAULT 40) RETURNS TABLE(carpeta_id uuid, account_id uuid, drive_id text, md5 text, nombre text, ruta text, creado timestamp with time zone, file_path text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select f.carpeta_id, f.account_id, f.drive_id, f.md5, f.nombre, f.ruta, f.creado_en_drive, i.file_path
+    from public.conta_drive_fichero f
+    join public.conta_drive_carpeta c on c.id = f.carpeta_id and c.activa
+    join public.document_inbox i on i.id = f.inbox_id and i.account_id = f.account_id
+   where f.estado in ('factura', 'repetida', 'repetido', 'fuera', 'no_es_factura') and strpos(f.drive_id, '#') = 0 and i.file_path is not null and i.file_bucket = 'receipt-uploads'
+     and (i.mime_type = 'application/pdf' or i.file_path ilike '%.pdf')
+     and not exists (select 1 from public.conta_drive_reparto r where r.carpeta_id = f.carpeta_id and r.drive_id = f.drive_id and r.md5 = f.md5)
+   order by f.visto_at desc, f.id
+   limit greatest(1, least(coalesce(p_limite, 40), 200))
+$$;
+
+
+--
 -- Name: _conta_drive_secreto(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -22602,7 +23555,7 @@ CREATE FUNCTION public._conta_drive_tomar(p_carpeta uuid, p_por text) RETURNS uu
 declare v_id uuid;
 begin
   -- Una pasada a la vez por carpeta; una que lleve más de 10 minutos se da por caída.
-  update public.conta_drive_carpeta set pasando_at = now()
+  update public.conta_drive_carpeta set pasando_at = now(), ultima_pasada_at = now()
    where id = p_carpeta and (pasando_at is null or pasando_at < now() - interval '10 minutes')
   returning id into v_id;
   if v_id is null then return null; end if;
@@ -29797,15 +30750,11 @@ CREATE FUNCTION public._conta_msnotifica_cliente(p_cuenta uuid, p_nifs text[]) R
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select min(x.party_id::text)::uuid from (
-    select distinct g.party_id
-      from public.conta_gestoria_cliente g
-      join public.party p on p.id = g.party_id and p.account_id = g.account_id
-     where g.account_id = p_cuenta
-       and public.conta_nif_normal(p.tax_id) = any (select public.conta_nif_normal(n) from unnest(p_nifs) n)
-       and not exists (select 1 from public.company c where c.account_id = p_cuenta
-                          and public.conta_nif_normal(c.tax_id) = public.conta_nif_normal(p.tax_id))) x
-  having count(*) = 1
+  with x as (
+    select c.party_id, c.gestoria from public._conta_cyn_clientes(p_cuenta) c
+     where public.conta_nif_normal(c.nif) = any (select public._conta_cyn_nif(n) from unnest(p_nifs) n)
+       and not exists (select 1 from public.company e where e.account_id = p_cuenta and public.conta_nif_normal(e.tax_id) = public.conta_nif_normal(c.nif)))
+  select case when count(*) filter (where gestoria) = 1 then (min(party_id::text) filter (where gestoria))::uuid when count(*) = 1 then min(party_id::text)::uuid end from x
 $$;
 
 
@@ -29817,13 +30766,9 @@ CREATE FUNCTION public._conta_msnotifica_cliente_nombre(p_cuenta uuid, p_nombre 
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
-  select min(x.party_id::text)::uuid from (
-    select distinct g.party_id
-      from public.conta_gestoria_cliente g
-      join public.party p on p.id = g.party_id and p.account_id = g.account_id
-     where g.account_id = p_cuenta
-       and public._conta_msnotifica_clave_nombre(p.name) = public._conta_msnotifica_clave_nombre(p_nombre)) x
-  having count(*) = 1
+  with k as materialized (select public._conta_msnotifica_clave_nombre(p_nombre) k), x as (
+    select c.party_id, c.gestoria from k, public._conta_cyn_clientes(p_cuenta) c where public._conta_msnotifica_clave_nombre(c.nombre) = k.k)
+  select case when count(*) filter (where gestoria) = 1 then (min(party_id::text) filter (where gestoria))::uuid when count(*) = 1 then min(party_id::text)::uuid end from x
 $$;
 
 
@@ -39995,6 +40940,22 @@ end $$;
 
 
 --
+-- Name: _conta_venta_cliente_puede(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_venta_cliente_puede(p_company uuid, OUT cuenta uuid, OUT despacho boolean) RETURNS record
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  select c.account_id, a.tax_advisor_since is not null into cuenta, despacho from public.company c join public.accounts a on a.id = c.account_id where c.id = p_company;
+  if cuenta is null or not coalesce(public.belongs_to_account(cuenta), false) or not coalesce(public._acc_ve_empresa(p_company), false) then
+    raise exception 'Esa empresa no es tuya.' using errcode = '42501';
+  end if;
+end $$;
+
+
+--
 -- Name: _conta_venta_cuotas_al_emitir(); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -40186,6 +41147,99 @@ CREATE FUNCTION public._conta_venta_evento(p_id uuid, p_tipo text, p_texto text,
   insert into public.customer_invoice_event (account_id, company_id, invoice_id, kind, text, detail, by_name)
   select account_id, company_id, id, p_tipo, p_texto, p_detalle, coalesce(p_quien, public.conta_nombre_actor()) from public.customer_invoice where id = p_id
 $$;
+
+
+--
+-- Name: _conta_venta_papel_mirada(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_venta_papel_mirada(p_id uuid) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_num int;
+begin
+  select numero_erp10 into v_num from public.conta_venta_papel where id = p_id and estado = 'parada' and numero_erp10 is not null for update;
+  if v_num is null then return false; end if;
+  perform public.conta_venta_papel_marcar(p_id, 'entrada', 'Mirada por una persona.', v_num);
+  return true;
+end $$;
+
+
+--
+-- Name: _conta_venta_papel_pedir(uuid[], text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_venta_papel_pedir(p_ficheros uuid[], p_estado text DEFAULT 'propuesta'::text, p_son_dos boolean DEFAULT false) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare n int;
+begin
+  if p_estado is null or p_estado not in ('propuesta', 'lista') then raise exception 'Una venta en papel se propone o se da por buena: «%» no vale.', p_estado using errcode = '22023'; end if;
+  insert into public.conta_venta_papel as v (account_id, company_id, fichero_id, venta, fecha, file_bucket, file_path, estado, son_dos)
+  select f.account_id, f.company_id, f.id, s.validation -> 'factura' -> 'factura', (s.validation -> 'factura' -> 'factura' ->> 'fecha')::date, i.file_bucket, i.file_path, p_estado, coalesce(p_son_dos, false)
+    from public.conta_drive_fichero f
+    join public.document_inbox i on i.id = f.inbox_id and i.account_id = f.account_id
+    join public.goods_receipt_ai_session s on s.id = i.ai_session_id and s.account_id = f.account_id
+   where f.id = any (p_ficheros) and f.estado = 'no_es_factura' and i.supplier_invoice_id is null and i.file_path is not null
+     -- Solo lo que la lectura apartó por ser del propio cliente, con su fecha y su número.
+     and f.texto like 'La ha emitido el propio cliente%'
+     and coalesce(s.validation -> 'factura' -> 'factura' ->> 'numero', '') <> ''
+     and coalesce(s.validation -> 'factura' -> 'factura' ->> 'queEs', 'factura') = 'factura'
+     and s.validation -> 'factura' -> 'factura' ->> 'fecha' ~ '^\d{4}-\d{2}-\d{2}$' and s.validation -> 'factura' -> 'factura' ->> 'fecha' >= '2026-10-01'
+  on conflict (fichero_id) do update set estado = excluded.estado, venta = excluded.venta, fecha = excluded.fecha, son_dos = v.son_dos or excluded.son_dos, motivo = null, intentos = 0, cambiada_en = now()
+   -- Una que ya está en ERP10 (o puede estarlo) no se vuelve a pedir.
+   where v.estado in ('propuesta', 'parada') and v.numero_erp10 is null and v.estado <> excluded.estado;
+  get diagnostics n = row_count;
+  return n;
+end $_$;
+
+
+--
+-- Name: _conta_venta_terceros_de(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_venta_terceros_de(p_company uuid) RETURNS SETOF uuid
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_suyas uuid[];
+begin
+  select c.account_id into v_cuenta from public.company c where c.id = p_company;
+  if v_cuenta is null then return; end if;
+  v_suyas := public._conta_despacho_empresas_que_facturan(v_cuenta);
+  return query
+    with prov as (
+      select distinct s.supplier_id from public.supplier_invoice s where s.company_id = p_company and s.supplier_id is not null
+      union select l.entity_id::uuid from public.company_account_link l where l.company_id = p_company and l.entity = 'supplier'
+    ), x(id) as (
+      select i.party_id from public.customer_invoice i where i.company_id = p_company and i.party_id is not null
+      union select l.entity_id::uuid from public.company_account_link l where l.company_id = p_company and l.entity = 'customer'
+      union select j.party_id from public.journal_line j where j.company_id = p_company and j.party_id is not null
+      union select l.party_id from public.conta_linea l where l.company_id = p_company and l.party_id is not null
+      union select k.party_id from public.conta_cobro_cliente k where k.company_id = p_company and k.party_id is not null
+      union select g.party_id from public.conta_gc_cliente g where g.company_id = p_company and g.party_id is not null
+      union select r.party_id from public.recurring_contract r where r.company_id = p_company and r.party_id is not null
+      union select k.party_id from public.conta_cargo_extra k where k.company_id = p_company and k.party_id is not null
+      union select k.party_id from public.conta_deuda_anterior k where k.company_id = p_company and k.party_id is not null
+      union select j.party_id from public.journal_entry j where j.company_id = p_company and j.party_id is not null
+      union select b.party_id from public.conta_recibo b where b.company_id = p_company and b.party_id is not null
+      union select m.party_id from public.payment_method m where m.company_id = p_company and m.party_id is not null
+      union select e.party_id from public.conta_venta_cliente_empresa e where e.company_id = p_company
+      -- El dado de alta aquí que después se juntó con otra ficha: la que queda.
+      union select u.kept_party_id from public.conta_venta_cliente_empresa e join public.conta_cliente_union u on u.gone_party_id = e.party_id and u.deshecho_at is null
+             where e.company_id = p_company
+      union select r.party_id from prov join public.party_role r on r.supplier_id = prov.supplier_id
+      -- La plataforma y el socio de marca son de la cuenta.
+      union select r.party_id from public.party_role r where r.account_id = v_cuenta and r.role in ('platform', 'brand_partner')
+      -- El Directorio, en las empresas del despacho. El que ya es de otra de ellas, solo en la suya.
+      union select d.party_id from public._conta_clientes_del_despacho(case when p_company = any (v_suyas) then v_cuenta end) d(party_id)
+             where p_company = any (v_suyas)
+               and not exists (select 1 from public.customer_invoice i where i.party_id = d.party_id and i.company_id = any (v_suyas) and i.company_id <> p_company)
+               and not exists (select 1 from public.conta_linea l where l.party_id = d.party_id and l.company_id = any (v_suyas) and l.company_id <> p_company))
+    select p.id from x join public.party p on p.id = x.id and p.account_id = v_cuenta;
+end $$;
 
 
 --
@@ -75397,6 +76451,100 @@ end $$;
 
 
 --
+-- Name: conta_bitrix_directos_guardar(uuid, uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_bitrix_directos_guardar(p_cuenta uuid, p_user uuid, p_url text, p_bitrix text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $_$
+declare v_portal text; v_ref uuid; v_nombre text := 'conta_crm:bitrix24:' || p_cuenta::text || ':directos'; v_url text := coalesce(btrim(p_url), '');
+  v_dueno uuid; a public.conta_bitrix_chats_ajuste;
+begin
+  select lower(c.portal) into v_portal from public.conta_crm c where c.account_id = p_cuenta and c.crm = 'bitrix24';
+  if v_portal is null then raise exception 'Primero conecta Bitrix24.' using errcode = 'P0002'; end if;
+  if v_url !~ '^https://[A-Za-z0-9.-]+/rest/[0-9]+/[A-Za-z0-9]+/?$' or lower(substring(v_url from '^https://([A-Za-z0-9.-]+)/rest/')) <> v_portal then
+    raise exception 'La dirección tiene que ser del Bitrix24 conectado: https://%/rest/<número>/<clave>/.', v_portal using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.user_profiles p where p.account_id = p_cuenta and p.user_id = p_user and p.active and p.role = 'admin' and p.suspended_at is null) then
+    raise exception 'Solo un administrador de la cuenta.' using errcode = '42501';
+  end if;
+  -- La persona de Bitrix24 dueña de la clave tiene que ser quien la pega: con la de otro saldrían las conversaciones de otro.
+  v_dueno := public._conta_crm_unido_final(p_cuenta, public._conta_crm_usuario_de_bitrix(p_cuenta, p_bitrix));
+  if v_dueno is null then
+    raise exception 'No se ha guardado. Esa clave es de un usuario de Bitrix24 que en Sumied no está unido a nadie: únelo al tuyo en «Reparto y usuarios».' using errcode = '22023';
+  end if;
+  if v_dueno <> p_user then
+    raise exception 'No se ha guardado. Esa clave es de otra persona: créala en Bitrix24 con tu propio usuario.' using errcode = '22023';
+  end if;
+  insert into public.conta_bitrix_chats_ajuste (account_id) values (p_cuenta) on conflict (account_id) do nothing;
+  select * into a from public.conta_bitrix_chats_ajuste x where x.account_id = p_cuenta for update;
+  if a.directos_de is not null and a.directos_de <> p_user then
+    raise exception 'No se ha guardado. Otra persona de la cuenta ya copia sus mensajes directos, y de momento solo puede hacerlo una.' using errcode = '23505';
+  end if;
+  v_ref := a.directos_ref;
+  if v_ref is null or not exists (select 1 from vault.secrets s where s.id = v_ref) then
+    select s.id into v_ref from vault.secrets s where s.name = v_nombre;
+  end if;
+  if v_ref is not null then perform vault.update_secret(v_ref, v_url, v_nombre, 'Clave de Bitrix24 de quien copia sus mensajes directos a Sumied');
+  else v_ref := vault.create_secret(v_url, v_nombre, 'Clave de Bitrix24 de quien copia sus mensajes directos a Sumied'); end if;
+  update public.conta_bitrix_chats_ajuste x set directos_ref = v_ref, directos_bitrix = p_bitrix, directos_de = p_user, directos_at = now(), cambiado_at = now()
+   where x.account_id = p_cuenta;
+end $_$;
+
+
+--
+-- Name: conta_bitrix_directos_mio(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_bitrix_directos_mio(p_cuenta uuid) RETURNS jsonb
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select case when public.current_user_es_admin_de(p_cuenta) then (
+    select jsonb_build_object('portal', c.portal, 'clave', coalesce(a.directos_de = auth.uid() and a.directos_ref is not null, false),
+             'ocupado', coalesce(a.directos_de <> auth.uid(), false), 'encendido', coalesce(a.encendido, false),
+             'cuando', case when a.directos_de = auth.uid() then a.directos_at end,
+             'conversaciones', case when a.directos_de = auth.uid() then (select count(*) from public.conta_bitrix_chat d where d.account_id = p_cuenta and d.directo_con is not null and not d.excluido) else 0 end,
+             'al_dia', case when a.directos_de = auth.uid() then (select count(*) from public.conta_bitrix_chat d where d.account_id = p_cuenta and d.directo_con is not null and not d.excluido and d.completo_at is not null) else 0 end)
+      from public.conta_crm c left join public.conta_bitrix_chats_ajuste a on a.account_id = c.account_id
+     where c.account_id = p_cuenta and c.crm = 'bitrix24') end
+$$;
+
+
+--
+-- Name: conta_bitrix_directos_quitar(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_bitrix_directos_quitar(p_cuenta uuid) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $$
+declare v_ref uuid;
+begin
+  if auth.uid() is null then raise exception 'Hay que entrar.' using errcode = '42501'; end if;
+  select x.directos_ref into v_ref from public.conta_bitrix_chats_ajuste x where x.account_id = p_cuenta and x.directos_de = auth.uid() for update;
+  if v_ref is null then return jsonb_build_object('frase', 'No tenías ninguna clave guardada.'); end if;
+  update public.conta_bitrix_chats_ajuste x set directos_ref = null, directos_bitrix = null, directos_de = null, directos_at = null, cambiado_at = now() where x.account_id = p_cuenta;
+  delete from vault.secrets s where s.id = v_ref and s.name = 'conta_crm:bitrix24:' || p_cuenta::text || ':directos';
+  return jsonb_build_object('frase', 'Clave borrada de Sumied. Bórrala también en Bitrix24. Las conversaciones ya copiadas se quedan.');
+end $$;
+
+
+--
+-- Name: conta_bitrix_directos_secreto(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_bitrix_directos_secreto(p_cuenta uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public', 'vault'
+    AS $$
+  select s.decrypted_secret::text from public.conta_bitrix_chats_ajuste a join vault.decrypted_secrets s on s.id = a.directos_ref
+   where a.account_id = p_cuenta and a.directos_de is not null
+$$;
+
+
+--
 -- Name: conta_bitrix_julios_medir(uuid, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -82668,7 +83816,7 @@ CREATE FUNCTION public.conta_crm_agente_clientes(p_cuenta uuid) RETURNS TABLE(id
   c as (select p.id, btrim(p.name) nombre from public.party p
          where p.account_id = p_cuenta and p.archived_at is null
            and (exists (select 1 from public.conta_crm_cliente_estado e where e.account_id = p_cuenta and e.party_id = p.id)
-                or exists (select 1 from public.party_role r where r.party_id = p.id and r.account_id = p_cuenta and r.role = 'customer')))
+                or (not exists (select 1 from public.conta_crm_cliente_estado z where z.account_id = p_cuenta) and exists (select 1 from public.party_role r where r.party_id = p.id and r.account_id = p_cuenta and r.role = 'customer'))))
   select c.id, c.nombre, gg.nombre,
          (select string_agg(distinct n.nombre, ', ' order by n.nombre) from (
             select gg.nombre union
@@ -82871,7 +84019,7 @@ begin
       select p.id, btrim(p.name) nombre, p.tax_id from public.party p
        where p.account_id = p_cuenta and p.archived_at is null
          and (exists (select 1 from public.conta_crm_cliente_estado e where e.account_id = p_cuenta and e.party_id = p.id)
-              or exists (select 1 from public.party_role r where r.party_id = p.id and r.account_id = p_cuenta and r.role = 'customer'))
+              or (not exists (select 1 from public.conta_crm_cliente_estado z where z.account_id = p_cuenta) and exists (select 1 from public.party_role r where r.party_id = p.id and r.account_id = p_cuenta and r.role = 'customer')))
     ), suyos as materialized (
       select m.party_id, m.form_code, m.cadence, m.valid_from from public.conta_crm_cliente_modelo m join clientes c on c.id = m.party_id where m.account_id = p_cuenta and m.valid_to is null
     ), calendario as materialized (
@@ -88582,7 +89730,7 @@ begin
       from public.party p
       left join public.conta_crm_cliente_estado e on e.account_id = p_cuenta and e.party_id = p.id
      where p.account_id = p_cuenta and p.archived_at is null
-       and (e.party_id is not null or exists (select 1 from public.party_role r where r.party_id = p.id and r.account_id = p_cuenta and r.role = 'customer'))
+       and (e.party_id is not null or (not exists (select 1 from public.conta_crm_cliente_estado z where z.account_id = p_cuenta) and exists (select 1 from public.party_role r where r.party_id = p.id and r.account_id = p_cuenta and r.role = 'customer')))
        and not exists (select 1 from unnest(v_palabras) w where strpos(lower(public.unaccent(p.name)), w) = 0)
   ), t as (select c.*, count(*) over () total from c order by (c.estado = 'activo') desc nulls last, c.nombre, c.id limit 20)
   select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'nombre', t.nombre, 'ciudad', t.ciudad, 'estado', t.estado)
@@ -91690,7 +92838,8 @@ CREATE FUNCTION public.conta_crm_identidad_calcular(p_cuenta uuid) RETURNS jsonb
     AS $$
 declare
   v_t0 timestamptz := clock_timestamp();
-  v_fuentes_nuevas int := 0; v_fuentes_cambiadas int := 0; v_dup_nuevos int := 0; v_dup_ya_no int := 0; v_estados int := 0; v_relaciones int := 0;
+  v_fuentes_nuevas int := 0; v_fuentes_cambiadas int := 0; v_dup_nuevos int := 0; v_dup_ya_no int := 0; v_estados int := 0; v_relaciones int := 0; v_terceros int := 0;
+  v_mes date := date_trunc('month', now() at time zone 'Europe/Madrid')::date;
   v_cifras jsonb;
 begin
   if p_cuenta is null then raise exception 'CRM21: falta la cuenta.'; end if;
@@ -91866,24 +93015,35 @@ begin
      and not exists (select 1 from _crm21_d t where t.a_fuente = d.a_fuente and t.b_fuente = d.b_fuente);
   get diagnostics v_dup_ya_no = row_count;
 
-  -- 4d · El estado estimado de cada cliente (clientes facturables, unidos a una fuente o con ficha de gestoría).
+  -- 4d · El estado estimado de cada cliente DEL DESPACHO (DIR1: los clientes de sus clientes son de los libros de cada empresa, no suyos).
+  create temporary table if not exists _dir1_b (id uuid primary key) on commit drop;
+  truncate _dir1_b;
+  insert into _dir1_b select x from public._conta_clientes_del_despacho(p_cuenta) x;
+  analyze _dir1_b;
+
   with base as (
-    select p.id from public.party p
-     where p.account_id = p_cuenta and p.archived_at is null
-       and (exists (select 1 from public.party_role r where r.party_id = p.id and r.role = 'customer')
-         or exists (select 1 from public.conta_gestoria_cliente g where g.party_id = p.id)
-         or exists (select 1 from public.conta_crm_fuente f where f.party_id = p.id))
+    select id from _dir1_b
+  ), cuota as (
+    -- DIR1 · Las cuotas en vigor de Sumied, con la suscripción que las cobraba (una por suscripción: conta_linea_suscripcion_idx). «hasta» es su
+    -- último mes, entero, como en _conta_cuota_viva; la que empieza el mes que viene ya cuenta: es el paso de GoCardless a Sumied.
+    select l.company_id, l.suscripcion_gc_id as gc_id, l.party_id from public.conta_linea l
+     where l.account_id = p_cuenta and l.party_id is not null and l.suscripcion_gc_id is not null
+       and (l.hasta is null or l.hasta >= v_mes) and (l.baja_el is null or l.baja_el >= v_mes)
+  ), cobra as (
+    -- La que cobra GoCardless, y la que está en pausa con su cuota en vigor (la cobra Sumied). Cada una, de un solo cliente:
+    -- el de la cuota, como en su ficha, o el de GoCardless si no tiene cuota (el que paga puede ser otro).
+    select coalesce(q.party_id, k.party_id) as party_id, s.company_id, s.al_mes, s.estado = 'paused' as sumied
+      from public.conta_gc_suscripcion s
+      join public.conta_gc_cliente k on k.company_id = s.company_id and k.gc_id = s.gc_cliente_id and k.account_id = p_cuenta
+      left join cuota q on q.company_id = s.company_id and q.gc_id = s.gc_id
+     where k.mandatos_vivos > 0 and (s.estado = 'active' or (s.estado = 'paused' and q.gc_id is not null))
   ), gc as (
-    select gc.party_id,
-           string_agg(distinct coalesce(co.trade_name, co.legal_name, 'GoCardless'), ' y ') as empresas,
-           sum((select coalesce(sum(s.al_mes), 0) from public.conta_gc_suscripcion s
-                 where s.company_id = gc.company_id and s.gc_cliente_id = gc.gc_id and s.estado = 'active')) as al_mes
-      from public.conta_gc_cliente gc
-      left join public.company co on co.id = gc.company_id
-     where gc.account_id = p_cuenta and gc.party_id is not null and gc.mandatos_vivos > 0 and gc.suscripciones_activas > 0
-     group by gc.party_id
+    select c.party_id, string_agg(distinct coalesce(co.trade_name, co.legal_name, 'GoCardless'), ' y ') as empresas,
+           coalesce(sum(c.al_mes), 0) as al_mes, bool_or(c.sumied) as sumied
+      from cobra c left join public.company co on co.id = c.company_id
+     where c.party_id is not null group by c.party_id
   ), calc as (
-    select b.id as party_id, gc.party_id is not null as activo, gc.empresas, gc.al_mes, g.situacion,
+    select b.id as party_id, gc.party_id is not null as activo, gc.empresas, gc.al_mes, gc.sumied, g.situacion,
            (select count(*) from public.conta_crm_fuente f where f.party_id = b.id)::int as fuentes
       from base b
       left join gc on gc.party_id = b.id
@@ -91894,7 +93054,7 @@ begin
            case when c.activo then 'activo' else 'inactivo' end, true,
            coalesce((c.activo and c.situacion = 'baja') or (not c.activo and c.situacion in ('activo', 'moroso')), false),
            case when c.activo
-                then 'Cobro activo en GoCardless de ' || c.empresas ||
+                then case when c.sumied then 'Cuota en marcha de ' else 'Cobro activo en GoCardless de ' end || c.empresas ||
                      case when c.al_mes > 0 then ' (' || replace(to_char(round(c.al_mes, 2), 'FM999999990.00'), '.', ',') || ' €/mes)' else '' end ||
                      case when c.situacion = 'baja' then '. En Bitrix24 figura de baja' else '' end
                 else 'Sin cobro activo en GoCardless' ||
@@ -91906,7 +93066,7 @@ begin
            case when c.activo then round(c.al_mes, 2) end,
            coalesce(c.situacion = 'solo_renta', false),
            case when c.situacion = 'solo_renta' then 'En Bitrix24 figura como «solo renta»' ||
-                case when c.activo then ', aunque tiene cobro activo en GoCardless' else '' end end,
+                case when c.activo then case when c.sumied then ', aunque tiene una cuota en marcha' else ', aunque tiene cobro activo en GoCardless' end else '' end end,
            c.fuentes, now()
       from calc c
     on conflict (party_id) do update
@@ -91919,6 +93079,18 @@ begin
   )
   select count(*) into v_estados from ins;
 
+  -- DIR1 · Quien no es cliente del despacho sale del Directorio y de la lista de empresas del despacho. Su ficha, sus facturas y sus asientos,
+  -- en los libros de la empresa a la que compra, no se tocan. En una cuenta que no es un despacho, o con la lista vacía, no se quita a nadie.
+  if cardinality(public._conta_despacho_empresas_que_facturan(p_cuenta)) > 0 and exists (select 1 from _dir1_b) then
+    delete from public.conta_crm_cliente_estado s
+     where s.account_id = p_cuenta and not exists (select 1 from _dir1_b b where b.id = s.party_id);
+    get diagnostics v_terceros = row_count;
+    delete from public.conta_despacho_empresa d
+     where d.account_id = p_cuenta and d.party_id is not null and d.origen = 'sumied' and d.codigo is null and d.company_id is null and d.erp10 is null
+       and d.responsable_id is null and not exists (select 1 from _dir1_b b where b.id = d.party_id)
+       and not exists (select 1 from public.lab_cegid_empresa l where l.empresa_id = d.id);
+  end if;
+
   -- CRM25 · Una ficha archivada (juntada con otra) ya no es un cliente con estado.
   delete from public.conta_crm_cliente_estado s using public.party p
    where s.account_id = p_cuenta and p.id = s.party_id and p.archived_at is not null;
@@ -91929,7 +93101,8 @@ begin
   -- 4e · Las cifras de la pasada.
   v_cifras := jsonb_build_object(
     'fuentes_nuevas', v_fuentes_nuevas, 'fuentes_cambiadas', v_fuentes_cambiadas,
-    'duplicados_nuevos', v_dup_nuevos, 'duplicados_ya_no', v_dup_ya_no, 'estados_cambiados', v_estados, 'relaciones_propuestas', v_relaciones);
+    'duplicados_nuevos', v_dup_nuevos, 'duplicados_ya_no', v_dup_ya_no, 'estados_cambiados', v_estados, 'relaciones_propuestas', v_relaciones,
+    'terceros_fuera', v_terceros);
   insert into public.conta_crm_identidad (account_id, calculado_at, ms, cifras, error)
   values (p_cuenta, now(), (extract(epoch from clock_timestamp() - v_t0) * 1000)::int, v_cifras, null)
   on conflict (account_id) do update set calculado_at = excluded.calculado_at, ms = excluded.ms, cifras = excluded.cifras, error = null;
@@ -98589,6 +99762,76 @@ end $$;
 
 
 --
+-- Name: conta_cyn_aplazamientos(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_aplazamientos(p_cuenta uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $$
+declare v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+begin
+  if not public.belongs_to_account(p_cuenta) then raise exception 'Ese despacho no es tuyo.' using errcode = '42501'; end if;
+  return (
+    with empresas as materialized (
+      select c.id, c.account_id, coalesce(nullif(c.legal_name, ''), c.trade_name) nombre, public.conta_nif_normal(c.tax_id) nif,
+             (select d.party_id from public.conta_despacho_empresa d where d.account_id = p_cuenta and d.company_id = c.id and d.party_id is not null limit 1) party
+        from public.company c
+       where c.account_id = p_cuenta or exists (select 1 from public.conta_despacho_empresa d where d.account_id = p_cuenta and d.company_id = c.id)
+          or c.account_id in (select g.cuenta_propia_account_id from public.conta_gestoria_cliente g where g.account_id = p_cuenta)
+    ), contratos as materialized (
+      select r.id, r.name, r.company_id, r.schedule, t.id cuenta_id, coalesce(t.id, r.company_id) bolsa
+        from public.recurring_contract r join empresas e on e.id = r.company_id
+        left join public.treasury_account t on t.id = r.treasury_account_id and t.is_active
+       where r.kind = 'aplazamiento' and r.is_active
+    ), saldos as materialized (
+      -- Por cuenta y, para lo que no dice la suya, por empresa: solo si todas sus cuentas de banco tienen saldo.
+      select b.bolsa, case when count(*) = count(u.closing_balance) then sum(u.closing_balance) end saldo, min(u.period_to) saldo_el, count(*) cuentas
+        from (select distinct bolsa, company_id, cuenta_id from contratos) b
+        join public.treasury_account t on t.company_id = b.company_id and t.kind = 'bank' and t.is_active and (b.cuenta_id is null or t.id = b.cuenta_id)
+        left join lateral (select s.closing_balance, s.period_to from public.bank_statement s
+                            where s.treasury_account_id = t.id and s.closing_balance is not null and s.period_to <= v_hoy order by s.period_to desc, s.imported_at desc limit 1) u on true
+       group by b.bolsa
+    ), cuotas as (
+      select x.*, row_number() over (partition by x.company_id, x.importe, x.fecha order by x.id)::int puesto from (
+        select c.id, c.company_id, c.bolsa, (s ->> 'fecha')::date fecha, coalesce((s ->> 'cuota')::numeric, coalesce((s ->> 'capital')::numeric, 0) + coalesce((s ->> 'intereses')::numeric, 0)) importe
+          from contratos c, jsonb_array_elements(case when jsonb_typeof(c.schedule) = 'array' then c.schedule else '[]' end) s
+         where s ->> 'fecha' is not null) x
+    ), vistas as (
+      select q.*, g.cargo,
+             exists (select 1 from public.bank_statement s where s.company_id = q.company_id and (s.treasury_account_id = q.bolsa or q.bolsa = q.company_id) and s.period_to >= q.fecha + 3) mirado
+        from cuotas q
+        -- Dos cuotas iguales el mismo día necesitan dos cargos.
+        left join lateral (select m.op_date cargo from public.bank_movement m
+                            where m.company_id = q.company_id and m.amount = -q.importe and m.op_date between q.fecha - 3 and q.fecha + 10
+                            order by m.op_date, m.id offset q.puesto - 1 limit 1) g on true
+       where q.fecha between v_hoy - 45 and v_hoy + 60 and q.importe > 0
+    ), sumadas as (
+      select v.*, z.saldo, z.saldo_el,
+             coalesce(sum(v.importe) filter (where v.cargo is null and v.fecha > z.saldo_el) over (partition by v.bolsa order by v.fecha, v.id rows between unbounded preceding and 1 preceding), 0) antes
+        from vistas v left join saldos z on z.bolsa = v.bolsa
+    )
+    select jsonb_build_object('hoy', v_hoy,
+      'empresas', (select count(*) from empresas),
+      'cuotas', coalesce((select jsonb_agg(jsonb_build_object('contrato', u.id, 'nombre', c.name, 'empresa', u.company_id, 'cliente', e.nombre, 'nif', e.nif,
+                    'party_id', coalesce(e.party, (select min(p.id::text)::uuid from public.party p
+                                                    where p.account_id = p_cuenta and p.archived_at is null and e.nif is not null and public.conta_nif_normal(p.tax_id) = e.nif having count(*) = 1)),
+                    'fecha', u.fecha, 'importe', u.importe, 'saldo', u.saldo, 'saldo_el', u.saldo_el, 'antes', u.antes, 'cargo', u.cargo, 'mirado', u.mirado) order by u.fecha, e.nombre, u.id)
+                  from sumadas u join contratos c on c.id = u.id join empresas e on e.id = u.company_id), '[]'),
+      'sin_cuadro', coalesce((select jsonb_agg(jsonb_build_object('contrato', c.id, 'nombre', c.name, 'cliente', e.nombre) order by e.nombre, c.name)
+                  from contratos c join empresas e on e.id = c.company_id
+                 where not exists (select 1 from cuotas q where q.id = c.id)), '[]')));
+end $$;
+
+
+--
+-- Name: FUNCTION conta_cyn_aplazamientos(p_cuenta uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_cyn_aplazamientos(p_cuenta uuid) IS 'CMP1 · Las cuotas de los aplazamientos de los clientes, con el último saldo del banco y su cargo si se ve. Solo lee, con los permisos de quien mira.';
+
+
+--
 -- Name: conta_cyn_apoderamientos_pendientes(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -98786,6 +100029,103 @@ $$;
 
 
 --
+-- Name: conta_cyn_bdns_apuntar(text, jsonb, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_bdns_apuntar(p_numero text, p_datos jsonb, p_fallo text DEFAULT NULL::text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if p_fallo is not null then
+    update public.conta_cyn_bdns set fallos = fallos + 1, intento_at = now() where numero = p_numero;
+    return found;
+  end if;
+  if p_datos ->> 'fuera_por' is not null then
+    update public.conta_cyn_bdns set estado = 'fuera', fuera_por = left(p_datos ->> 'fuera_por', 200), leida_at = now(), intento_at = now(), fallos = 0 where numero = p_numero;
+    return found;
+  end if;
+  update public.conta_cyn_bdns b set estado = 'util', fuera_por = null, leida_at = now(), intento_at = now(), fallos = 0,
+    titulo = left(coalesce(nullif(btrim(p_datos ->> 'titulo'), ''), b.titulo), 2000), tipo = p_datos ->> 'tipo', presupuesto = (p_datos ->> 'presupuesto')::numeric,
+    inicio = (p_datos ->> 'inicio')::date, fin = (p_datos ->> 'fin')::date, abierta = (p_datos ->> 'abierta')::boolean, texto_inicio = left(p_datos ->> 'texto_inicio', 500), texto_fin = left(p_datos ->> 'texto_fin', 500),
+    para = array(select jsonb_array_elements_text(coalesce(p_datos -> 'para', '[]'))), regiones = array(select jsonb_array_elements_text(coalesce(p_datos -> 'regiones', '[]'))),
+    regiones_nombre = array(select jsonb_array_elements_text(coalesce(p_datos -> 'regiones_nombre', '[]'))), municipio = nullif(btrim(p_datos ->> 'municipio'), ''),
+    secciones = array(select jsonb_array_elements_text(coalesce(p_datos -> 'secciones', '[]'))), sectores_nombre = array(select jsonb_array_elements_text(coalesce(p_datos -> 'sectores_nombre', '[]'))),
+    finalidad = p_datos ->> 'finalidad', instrumentos = array(select jsonb_array_elements_text(coalesce(p_datos -> 'instrumentos', '[]'))), bases_url = p_datos ->> 'bases_url', sede_url = p_datos ->> 'sede_url'
+   where b.numero = p_numero;
+  return found;
+end $$;
+
+
+--
+-- Name: conta_cyn_bdns_desde(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_bdns_desde() RETURNS date
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce((select max(recibida_el) - 3 from public.conta_cyn_bdns), (now() at time zone 'Europe/Madrid')::date - 45)
+$$;
+
+
+--
+-- Name: conta_cyn_bdns_despertar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_bdns_despertar() RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_secreto text;
+begin
+  if auth.uid() is not null then raise exception 'La lectura de las convocatorias la hace el servidor.' using errcode = '42501'; end if;
+  -- Sin ningún despacho no hace falta leer nada.
+  if not exists (select 1 from public.conta_despacho_empresa where party_id is not null) then return false; end if;
+  select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
+  if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-bdns.' using errcode = '55000'; end if;
+  perform net.http_post(url := public._project_url() || '/functions/v1/conta-bdns',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto), body := '{}'::jsonb, timeout_milliseconds := 150000);
+  return true;
+end $$;
+
+
+--
+-- Name: conta_cyn_bdns_indice(jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_bdns_indice(p_filas jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare n int;
+begin
+  insert into public.conta_cyn_bdns (numero, titulo, nivel1, nivel2, nivel3, recibida_el)
+  select distinct on (f ->> 'numero') f ->> 'numero', left(coalesce(nullif(btrim(f ->> 'titulo'), ''), 'Sin título'), 2000), f ->> 'nivel1', f ->> 'nivel2', f ->> 'nivel3', (f ->> 'recibida_el')::date
+    from jsonb_array_elements(p_filas) f where f ->> 'numero' ~ '^[0-9]{1,12}$' and f ->> 'recibida_el' is not null
+  on conflict (numero) do nothing;
+  get diagnostics n = row_count;
+  return n;
+end $_$;
+
+
+--
+-- Name: conta_cyn_bdns_toca(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_bdns_toca(p_tope integer DEFAULT 400) RETURNS TABLE(numero text)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select b.numero from public.conta_cyn_bdns b
+   where (b.intento_at is null or b.fallos = 0 or b.intento_at < now() - make_interval(hours => least(b.fallos, 7) * 20))
+     and (b.estado = 'por_leer' or (b.estado = 'util' and b.leida_at < now() - interval '7 days'
+          and coalesce(b.fin, b.recibida_el + 120) >= (now() at time zone 'Europe/Madrid')::date))
+   order by (b.estado = 'por_leer') desc, b.recibida_el desc, b.numero desc limit greatest(1, least(p_tope, 2000))
+$$;
+
+
+--
 -- Name: conta_cyn_buzon(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -98806,6 +100146,7 @@ CREATE FUNCTION public.conta_cyn_buzon(p_cuenta uuid, p_todo boolean DEFAULT fal
         'abierta_por', case when n.abierta_por is not null then public._conta_crm_persona_nombre(n.account_id, n.abierta_por) end,
         'plazo_hasta', n.plazo_hasta, 'contestada_at', n.contestada_at, 'responsable_id', n.responsable_id,
         'responsable', case when n.responsable_id is not null then public._conta_crm_persona_nombre(n.account_id, n.responsable_id) end,
+        'propuesta', n.propuesta, 'calculo', case when n.ver = 'por_revisar' and n.propuesta is not null then public._conta_cyn_calculo(n.propuesta, n.puesta_at) end,
         'tarea_id', n.tarea_id, 'origen', n.origen, 'creado_at', n.creado_at,
         'documentos', (select count(*) from public.conta_crm_archivo a where a.objeto = 'notificacion' and a.objeto_id = n.id and a.borrado_at is null))
         order by n.puesta_at desc, n.id)
@@ -98837,6 +100178,141 @@ $$;
 
 
 --
+-- Name: conta_cyn_carta_guardar(uuid, text, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_carta_guardar(p_notificacion uuid, p_propuesta text, p_texto text, p_revisada boolean) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_party uuid; v_yo uuid;
+begin
+  select account_id, party_id into v_cuenta, v_party from public.conta_cyn_notificacion where id = p_notificacion;
+  v_yo := public._conta_cyn_soy(v_cuenta);
+  if v_party is null then raise exception 'Di primero de qué cliente es la notificación.' using errcode = '22023'; end if;
+  if coalesce(btrim(p_texto), '') = '' then raise exception 'La carta está vacía.' using errcode = '22023'; end if;
+  insert into public.conta_cyn_carta (notificacion_id, account_id, propuesta, texto, cambiada_por, revisada_at, revisada_por)
+  values (p_notificacion, v_cuenta, p_propuesta, btrim(p_texto), v_yo, case when p_revisada then now() end, case when p_revisada then v_yo end)
+  on conflict (notificacion_id) do update set propuesta = excluded.propuesta, texto = excluded.texto, cambiada_at = now(), cambiada_por = v_yo,
+    revisada_at = excluded.revisada_at, revisada_por = excluded.revisada_por;
+  return case when p_revisada then 'Carta revisada. No se ha enviado: cópiala para el cliente.' else 'Carta guardada como borrador.' end;
+end $$;
+
+
+--
+-- Name: conta_cyn_comprobar(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_comprobar(p_notificacion uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $$
+declare
+  n public.conta_cyn_notificacion; k public.conta_cyn_comprobacion; v_lec jsonb; d jsonb; v_emb jsonb; v_empresa uuid; v_nif text; v_modelo text; v_anio int; v_per text[];
+  v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_decl jsonb := '[]'; v_fact jsonb := '[]'; v_prov jsonb; v_trab jsonb; v_smi jsonb;
+begin
+  select * into n from public.conta_cyn_notificacion where id = p_notificacion;
+  if n.id is null then raise exception 'No existe esa notificación o no es de tu despacho.' using errcode = 'P0002'; end if;
+  select * into k from public.conta_cyn_comprobacion where notificacion_id = n.id;
+  v_lec := public._conta_cyn_comprobar_lectura(n.id);
+  select c.id into v_empresa from public.company c where c.id = (v_lec ->> 'empresa')::uuid;   -- solo la que quien mira puede ver
+  v_lec := v_lec -> 'lectura';
+  d := coalesce(k.datos, nullif(v_lec -> 'datos', 'null'), '{}');
+  v_emb := case when jsonb_typeof(d -> 'embargo') = 'object' then d -> 'embargo' else '{}' end;
+  v_nif := public.conta_nif_normal(v_emb ->> 'deudor_nif');
+  v_modelo := substring(d ->> 'modelo' from '\d{3}');
+  v_anio := substring(d ->> 'ejercicio' from '\d{4}')::int;
+  v_per := array(select jsonb_array_elements_text(case when jsonb_typeof(d -> 'periodos') = 'array' then d -> 'periodos' else '[]' end));
+
+  if v_empresa is not null and v_modelo is not null and v_anio is not null then
+    select coalesce(jsonb_agg(x.j order by x.periodo, x.orden), '[]') into v_decl from (
+      select r.period periodo, r.sequence::int orden, jsonb_build_object('periodo', r.period, 'secuencia', r.sequence, 'clase', r.kind,
+               'presentada', r.status in ('filed', 'booked', 'paid', 'offset', 'refunded'), 'presentada_el', (r.filed_at at time zone 'Europe/Madrid')::date,
+               'resultado', r.result_kind, 'importe', r.amount, 'csv', r.aeat_csv,
+               'casillas', coalesce((select jsonb_object_agg(b.box, b.value) from public.tax_return_box b where b.tax_return_id = r.id and b.value is not null), '{}')) j
+        from public.tax_return r
+       where r.company_id = v_empresa and r.form_code = v_modelo and r.fiscal_year = v_anio and r.status <> 'not_required' and (cardinality(v_per) = 0 or r.period = any (v_per))
+      union all
+      -- El 130 y el 131 se guardan aparte.
+      select f.trimestre || 'T', 1, jsonb_build_object('periodo', f.trimestre || 'T', 'secuencia', 1, 'clase', 'normal', 'presentada', f.estado = 'presentado',
+               'presentada_el', f.presentado_el, 'resultado', null, 'importe', null, 'csv', f.csv, 'casillas', coalesce(f.casillas, '{}'))
+        from public.conta_modelo_fraccionado f
+       where f.company_id = v_empresa and f.modelo = v_modelo and f.ejercicio = v_anio and (cardinality(v_per) = 0 or f.trimestre || 'T' = any (v_per))
+         and not exists (select 1 from public.tax_return r where r.company_id = v_empresa and r.form_code = v_modelo and r.fiscal_year = v_anio and r.period = f.trimestre || 'T')) x;
+  end if;
+
+  if v_empresa is not null and v_nif is not null then
+    select jsonb_agg(jsonb_build_object('id', s.id, 'nombre', coalesce(s.legal_name, s.name)) order by s.name) into v_prov
+      from public.supplier s join public.company c on c.id = v_empresa and c.account_id = s.account_id where public.conta_nif_normal(s.tax_id) = v_nif;
+    -- Lo que sigue vivo: lo que falta por pagar y los abonos sin descontar (en negativo). «en_pago»: ya puesto en una remesa o en un pago del banco.
+    select coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'numero', i.invoice_number, 'fecha', i.invoice_date, 'vence', i.due_date, 'total', i.grand_total,
+             'pendiente', z.pendiente, 'aprobada', i.status = 'aprobada',
+             'en_pago', coalesce((select sum(l.amount) from public.conta_pago_remesa_linea_estado l where l.invoice_id = i.id and l.estado in ('pendiente', 'por_confirmar')), 0)
+                        + coalesce((select sum(o.amount) from public.conta_pago_salida o where o.invoice_id = i.id and o.remesa_linea_id is null
+                                      and o.estado in ('esperando_segunda', 'lista', 'enviando', 'enviada', 'esperando_banco')), 0))
+             order by i.due_date nulls last, i.invoice_date), '[]') into v_fact
+      from public.supplier_invoice i
+      join public.company c on c.id = v_empresa and c.account_id = i.account_id
+      left join public.supplier s on s.id = i.supplier_id
+      join public.conta_recibida_pago p on p.invoice_id = i.id
+      cross join lateral (select (p.total - p.pagado)::numeric(14, 2) pendiente) z
+     where coalesce(i.company_id, v_empresa) = v_empresa and i.status not in ('pagada', 'anulada', 'descartada') and i.paid_at is null and z.pendiente <> 0
+       and v_nif in (public.conta_nif_normal(s.tax_id), public.conta_nif_normal(i.issuer_tax_id));
+
+    v_trab := public._conta_cyn_comprobar_trabajador(v_empresa, v_nif);
+  end if;
+
+  select jsonb_build_object('valor', r.valor, 'norma', r.norma, 'enlace', r.enlace, 'anio', extract(year from r.desde)::int) into v_smi
+    from public.lab_regla r where r.clave = 'salario_minimo_mes' and r.estado = 'publicado' and r.desde <= v_hoy and (r.hasta is null or r.hasta >= v_hoy) order by r.desde desc limit 1;
+
+  return jsonb_build_object('hoy', v_hoy, 'lectura', v_lec, 'corregido', k.datos, 'corregido_at', k.hecho_at,
+    'corregido_por', case when k.hecho_por is not null then public._conta_crm_persona_nombre(n.account_id, k.hecho_por) end,
+    'empresa', (select jsonb_build_object('id', c.id, 'nombre', coalesce(nullif(c.legal_name, ''), c.trade_name)) from public.company c where c.id = v_empresa),
+    'declaraciones', v_decl, 'proveedores', coalesce(v_prov, '[]'), 'facturas', v_fact, 'trabajador', v_trab, 'smi', v_smi);
+end $$;
+
+
+--
+-- Name: FUNCTION conta_cyn_comprobar(p_notificacion uuid); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_cyn_comprobar(p_notificacion uuid) IS 'CMP1 · Para comprobar una notificación: lo leído, lo corregido, lo presentado con sus casillas, lo que se debe al embargado, su última nómina y el salario mínimo. Solo lee, con los permisos de quien mira.';
+
+
+--
+-- Name: conta_cyn_comprobar_guardar(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_comprobar_guardar(p_notificacion uuid, p_datos jsonb) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid;
+begin
+  if auth.uid() is null then raise exception 'Esto lo corrige una persona.' using errcode = '42501'; end if;
+  select account_id into v_cuenta from public.conta_cyn_notificacion where id = p_notificacion;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then
+    raise exception 'No existe esa notificación o no es de tu despacho.' using errcode = 'P0002';
+  end if;
+  if p_datos is null then
+    delete from public.conta_cyn_comprobacion where notificacion_id = p_notificacion;
+    return 'Vuelve a valer lo leído en el documento.';
+  end if;
+  if jsonb_typeof(p_datos) <> 'object' then raise exception 'Los datos no se entienden.' using errcode = '22023'; end if;
+  insert into public.conta_cyn_comprobacion (notificacion_id, account_id, datos, hecho_por) values (p_notificacion, v_cuenta, p_datos, auth.uid())
+    on conflict (notificacion_id) do update set datos = excluded.datos, hecho_por = excluded.hecho_por, hecho_at = now();
+  return 'Guardado. La comprobación usa ya estos datos.';
+end $$;
+
+
+--
+-- Name: FUNCTION conta_cyn_comprobar_guardar(p_notificacion uuid, p_datos jsonb); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_cyn_comprobar_guardar(p_notificacion uuid, p_datos jsonb) IS 'CMP1 · Guarda lo que una persona corrige de la carta para comprobarla; con nulo vuelve a valer lo leído.';
+
+
+--
 -- Name: conta_cyn_contestar(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -98857,6 +100333,243 @@ begin
   return 'Contestada el ' || to_char(now() at time zone 'Europe/Madrid', 'DD/MM/YYYY') || '.'
          || case when n.tarea_id is not null then ' Tarea cerrada.' else '' end;
 end $$;
+
+
+--
+-- Name: conta_cyn_correo_apuntar(uuid, uuid, text, jsonb, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_apuntar(p_cuenta uuid, p_buzon uuid, p_huella text, p_dato jsonb, p_archivos jsonb) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_id uuid; v_party uuid; v_por text := 'NIF'; v_ref text := 'correo:' || p_huella; v_via text; v_tipo text := coalesce(p_dato ->> 'tipo', 'otra');
+  v_correo timestamptz := least(coalesce((p_dato ->> 'correo_at')::timestamptz, now()), now()); v_puesta timestamptz;
+  v_org text := coalesce(left(nullif(btrim(p_dato ->> 'organismo'), ''), 200), 'Organismo sin decir');
+  v_num text := left(nullif(btrim(p_dato ->> 'referencia'), ''), 120); v_notificada date := (p_dato ->> 'notificada')::date;
+begin
+  if auth.uid() is not null then raise exception 'Solo el servidor apunta lo que recoge del correo.' using errcode = '42501'; end if;
+  if not exists (select 1 from public.conta_cyn_correo where buzon_id = p_buzon and account_id = p_cuenta) then
+    raise exception 'Ese buzón no es de esta cuenta.' using errcode = '42501';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_archivos) a where coalesce(a ->> 'ruta', '') not like p_cuenta::text || '/%') then
+    raise exception 'La ruta de un documento no es de esta cuenta.' using errcode = '42501';
+  end if;
+
+  if nullif(btrim(p_dato ->> 'nif'), '') is not null then v_party := public._conta_msnotifica_cliente(p_cuenta, array[p_dato ->> 'nif']); end if;
+  if v_party is null and nullif(btrim(p_dato ->> 'nombre'), '') is not null then
+    v_party := public._conta_msnotifica_cliente_nombre(p_cuenta, p_dato ->> 'nombre'); v_por := 'nombre';
+  end if;
+  -- La que alguien ha mandado a contacto@ (no la que reenvió el despacho) solo entra si es de un cliente reconocido.
+  if v_party is null and coalesce((p_dato ->> 'recibido')::boolean, false) then return jsonb_build_object('resultado', 'no_es'); end if;
+  -- El mismo documento, o el mismo acto en otro PDF (misma referencia, tipo, cliente y día).
+  select n.id into v_id from public.conta_cyn_notificacion n
+   where n.account_id = p_cuenta and n.origen = 'correo'
+     and (n.origen_ref = v_ref or (v_party is not null and v_num is not null and v_notificada is not null and n.party_id = v_party and n.referencia = v_num and n.tipo = v_tipo
+                                   and (n.propuesta ->> 'abierta')::date = v_notificada))
+   order by n.creado_at limit 1;
+  if v_id is not null then return jsonb_build_object('resultado', 'repetida', 'notificacion_id', v_id); end if;
+
+  v_via := case when v_org ~* '(seguridad social|tgss|inss)' then 'seg_social' else 'otra' end;
+  v_puesta := least(coalesce((coalesce((p_dato ->> 'puesta')::date, v_notificada) + time '09:00') at time zone 'Europe/Madrid', v_correo), v_correo);
+  insert into public.conta_cyn_notificacion (account_id, party_id, organismo, via, tipo, asunto, detalle, referencia, puesta_at, abrir_hasta, responsable_id, origen, origen_ref, notificado, propuesta)
+  values (p_cuenta, v_party, v_org, v_via, v_tipo, coalesce(left(nullif(btrim(p_dato ->> 'asunto'), ''), 300), 'Notificación sin asunto'),
+          left(replace(concat_ws(E'\n\n',
+            'Recogida del correo de contacto@ del ' || to_char(v_correo at time zone 'Europe/Madrid', 'DD/MM/YYYY') || coalesce(', «' || left(nullif(btrim(p_dato ->> 'correo_asunto'), ''), 200) || '»', '') || '.',
+            case when coalesce((p_dato ->> 'leido')::boolean, true) then null else 'Sumied no ha podido leer el documento: los datos salen del asunto del correo.' end,
+            case when v_party is null then 'Sumied no ha podido saber de qué cliente es: míralo en el documento.'
+                 else 'Cliente encontrado por su ' || v_por || ': compruébalo con el documento.' end,
+            'Plazo que dice el documento: ' || nullif(btrim(p_dato ->> 'plazo'), ''),
+            nullif(btrim(p_dato ->> 'resumen'), '')), '-----BEGIN', ''), 1000),
+          v_num, v_puesta, v_puesta + interval '10 days', public._conta_cyn_responsable(p_cuenta, v_party, v_via), 'correo', v_ref,
+          left(nullif(btrim(p_dato ->> 'nombre'), ''), 200),
+          nullif(jsonb_strip_nulls(jsonb_build_object('abierta', v_notificada, 'hasta', (p_dato ->> 'hasta')::date, 'plazo', left(nullif(btrim(p_dato ->> 'plazo'), ''), 300),
+            -- LEC1 · «segura»: el propio documento dice qué día se notificó. El NIF, solo mientras no se sepa de quién es.
+            'segura', case when (p_dato ->> 'segura')::boolean then true end, 'nif', case when v_party is null then public._conta_cyn_nif(p_dato ->> 'nif') end)), '{}'::jsonb))
+  returning id into v_id;
+  perform public._conta_msnotifica_colgar(p_cuenta, v_id, p_archivos);
+  return jsonb_build_object('resultado', 'traida', 'notificacion_id', v_id, 'con_cliente', v_party is not null);
+end $$;
+
+
+--
+-- Name: conta_cyn_correo_despertar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_despertar() RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_secreto text;
+begin
+  if not exists (select 1 from public.conta_cyn_correo_toca()) then return false; end if;
+  select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
+  if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-cyn-correo.' using errcode = '55000'; end if;
+  perform net.http_post(url := public._project_url() || '/functions/v1/conta-cyn-correo',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto), body := '{}'::jsonb, timeout_milliseconds := 150000);
+  return true;
+end $$;
+
+
+--
+-- Name: conta_cyn_correo_encender(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_encender(p_cuenta uuid, p_activa boolean) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not coalesce(public._conta_crm_admin_de(p_cuenta), false) then raise exception 'Solo quien administra los ajustes del despacho cambia la recogida del correo.' using errcode = '42501'; end if;
+  insert into public.conta_cyn_correo as c (buzon_id, account_id, activa, cambiado_por)
+  select b.id, b.account_id, true, auth.uid() from public.conta_crm_canal_buzon b
+   where p_activa and b.account_id = p_cuenta and b.compartido is true and b.estado = 'conectada' and b.correo ilike 'contacto@%'
+  on conflict (buzon_id) do update set activa = true, cambiado_at = now(), cambiado_por = auth.uid();
+  if p_activa and not found then raise exception 'contacto@ no está conectado al CRM: conéctalo primero en sus ajustes.' using errcode = '22023'; end if;
+  if not p_activa then update public.conta_cyn_correo set activa = false, cambiado_at = now(), cambiado_por = auth.uid() where account_id = p_cuenta; end if;
+  return p_activa;
+end $$;
+
+
+--
+-- Name: conta_cyn_correo_estado(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_estado(p_cuenta uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not coalesce(p_cuenta = any (public.current_user_account_ids()::uuid[]), false) then raise exception 'Esta cuenta no es tuya.' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'puede', coalesce(public._conta_crm_admin_de(p_cuenta), false),
+    'conectado', exists (select 1 from public.conta_crm_canal_buzon b where b.account_id = p_cuenta and b.compartido is true and b.estado = 'conectada' and b.correo ilike 'contacto@%'),
+    'activa', exists (select 1 from public.conta_cyn_correo c where c.account_id = p_cuenta and c.activa),
+    'pasada_at', (select max(pasada_at) from public.conta_cyn_correo where account_id = p_cuenta),
+    'fallo', (select max(fallo) from public.conta_cyn_correo where account_id = p_cuenta and activa),
+    'traidas', (select count(*) from public.conta_cyn_notificacion where account_id = p_cuenta and origen = 'correo'),
+    'mirados', (select count(*) from public.conta_cyn_correo_mirado where account_id = p_cuenta),
+    'sin_leer', coalesce((select jsonb_agg(jsonb_build_object('asunto', m.asunto, 'enviado_at', m.enviado_at) order by m.enviado_at desc)
+                            from public.conta_cyn_correo_mirado m where m.account_id = p_cuenta and m.resultado = 'error' and m.intentos >= 3), '[]'));
+end $$;
+
+
+--
+-- Name: conta_cyn_correo_mirado(uuid, text, text, text, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_mirado(p_buzon uuid, p_gmail text, p_resultado text, p_asunto text DEFAULT NULL::text, p_enviado timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS integer
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  insert into public.conta_cyn_correo_mirado as m (buzon_id, gmail_id, account_id, resultado, asunto, enviado_at)
+  select c.buzon_id, p_gmail, c.account_id, p_resultado, case when p_resultado = 'error' then left(p_asunto, 300) end, p_enviado
+    from public.conta_cyn_correo c where c.buzon_id = p_buzon
+  on conflict (buzon_id, gmail_id) do update set resultado = excluded.resultado, asunto = excluded.asunto, enviado_at = coalesce(excluded.enviado_at, m.enviado_at),
+    intentos = m.intentos + case when excluded.resultado = 'error' then 1 else 0 end, mirado_at = now()
+  returning intentos
+$$;
+
+
+--
+-- Name: conta_cyn_correo_mirados(uuid, text[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_mirados(p_buzon uuid, p_ids text[]) RETURNS text[]
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select coalesce(array_agg(gmail_id), '{}') from public.conta_cyn_correo_mirado
+   where buzon_id = p_buzon and gmail_id = any (p_ids) and (resultado <> 'error' or intentos >= 5 or (intentos >= 3 and mirado_at > now() - interval '20 hours'))
+$$;
+
+
+--
+-- Name: conta_cyn_correo_pasada(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_pasada(p_buzon uuid, p_fallo text DEFAULT NULL::text) RETURNS void
+    LANGUAGE sql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  update public.conta_cyn_correo set pasada_at = now(), fallo = left(p_fallo, 300) where buzon_id = p_buzon
+$$;
+
+
+--
+-- Name: conta_cyn_correo_poner_cliente(uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_poner_cliente(p_notificacion uuid, p_nif text, p_nombre text) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare n public.conta_cyn_notificacion; v_party uuid; v_por text := 'NIF';
+begin
+  if auth.uid() is not null then raise exception 'Solo el servidor repasa lo que recoge del correo.' using errcode = '42501'; end if;
+  select * into n from public.conta_cyn_notificacion where id = p_notificacion and origen = 'correo' and estado = 'sin_abrir' and party_id is null for update;
+  if n.id is null then return false; end if;
+  if nullif(btrim(p_nif), '') is not null then v_party := public._conta_msnotifica_cliente(n.account_id, array[p_nif]); end if;
+  if v_party is null and coalesce(nullif(btrim(p_nombre), ''), n.notificado) is not null then
+    v_party := public._conta_msnotifica_cliente_nombre(n.account_id, coalesce(nullif(btrim(p_nombre), ''), n.notificado)); v_por := 'nombre';
+  end if;
+  update public.conta_cyn_notificacion
+     set party_id = v_party, responsable_id = coalesce(responsable_id, case when v_party is not null then public._conta_cyn_responsable(n.account_id, v_party, n.via) end),
+         propuesta = jsonb_strip_nulls(coalesce(propuesta, '{}') || jsonb_build_object('repasada', 2, 'repaso_fallo', null, 'repaso_intentos', null, 'nif', case when v_party is null then coalesce(public._conta_cyn_nif(p_nif), propuesta ->> 'nif') end)),
+         detalle = case when v_party is null then detalle
+                        else replace(detalle, 'Sumied no ha podido saber de qué cliente es: míralo en el documento.', 'Cliente encontrado por su ' || v_por || ': compruébalo con el documento.') end
+   where id = n.id;
+  return v_party is not null;
+end $$;
+
+
+--
+-- Name: conta_cyn_correo_repaso_fallo(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_repaso_fallo(p_notificacion uuid, p_fallo text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if auth.uid() is not null then raise exception 'Solo el servidor repasa lo que recoge del correo.' using errcode = '42501'; end if;
+  update public.conta_cyn_notificacion
+     set propuesta = coalesce(propuesta, '{}') || jsonb_build_object('repaso_intentos', coalesce((propuesta ->> 'repaso_intentos')::integer, 0) + 1, 'repaso_fallo', left(coalesce(p_fallo, 'sin motivo'), 160))
+   where id = p_notificacion and origen = 'correo' and estado = 'sin_abrir' and party_id is null;
+end $$;
+
+
+--
+-- Name: conta_cyn_correo_sin_cliente(uuid, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_sin_cliente(p_cuenta uuid, p_tope integer DEFAULT 8) RETURNS TABLE(id uuid, ruta text, asunto text, correo_at timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select n.id, a.ruta, n.asunto, n.creado_at
+    from public.conta_cyn_notificacion n
+    join lateral (select y.ruta from public.conta_crm_archivo y where y.objeto = 'notificacion' and y.objeto_id = n.id and y.borrado_at is null and y.ruta like p_cuenta::text || '/correo/%' order by y.ruta limit 1) a on true
+   where n.account_id = p_cuenta and n.origen = 'correo' and n.estado = 'sin_abrir' and n.party_id is null and coalesce(n.propuesta ->> 'repasada', '') <> '2' and (coalesce((n.propuesta ->> 'repaso_intentos')::integer, 0) < 3 or n.propuesta ->> 'repaso_fallo' ~* 'usage limit')
+   order by n.puesta_at desc, n.id limit least(greatest(p_tope, 0), 50)
+$$;
+
+
+--
+-- Name: conta_cyn_correo_toca(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_correo_toca() RETURNS TABLE(account_id uuid, buzon_id uuid)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select c.account_id, c.buzon_id
+    from public.conta_cyn_correo c
+    join public.conta_crm_canal_buzon b on b.id = c.buzon_id and b.account_id = c.account_id and b.compartido is true and b.estado = 'conectada' and b.correo ilike 'contacto@%'
+   where c.activa
+   order by c.pasada_at nulls first
+$$;
 
 
 --
@@ -98988,6 +100701,64 @@ end $$;
 
 
 --
+-- Name: conta_cyn_dehu_peticion_guardar(uuid, uuid, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_dehu_peticion_guardar(p_cuenta uuid, p_party uuid, p_texto text, p_revisada boolean) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_yo uuid := public._conta_cyn_soy(p_cuenta);
+begin
+  if coalesce(btrim(p_texto), '') = '' then raise exception 'La petición está vacía.' using errcode = '22023'; end if;
+  update public.conta_cyn_dehu_peticion set texto = btrim(p_texto), revisada_at = case when p_revisada then now() end, revisada_por = case when p_revisada then v_yo end
+   where account_id = p_cuenta and party_id = p_party;
+  if not found then raise exception 'Esa petición no está preparada.' using errcode = 'P0002'; end if;
+  return case when p_revisada then 'Petición revisada. No se ha enviado: cópiala o descárgala.' else 'Guardada como borrador.' end;
+end $$;
+
+
+--
+-- Name: conta_cyn_dehu_peticiones_revisar(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_dehu_peticiones_revisar(p_cuenta uuid, p_vistas jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_yo uuid := public._conta_cyn_soy(p_cuenta); v_n integer;
+begin
+  update public.conta_cyn_dehu_peticion d set revisada_at = now(), revisada_por = v_yo
+    from jsonb_array_elements(p_vistas) x
+   where d.account_id = p_cuenta and d.party_id = (x ->> 'party_id')::uuid and d.revisada_at is null and md5(d.texto) = md5(x ->> 'texto');
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
+
+--
+-- Name: conta_cyn_dehu_preparar(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_dehu_preparar(p_cuenta uuid, p_peticiones jsonb) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_yo uuid := public._conta_cyn_soy(p_cuenta); v_n integer;
+begin
+  if exists (select 1 from jsonb_array_elements(p_peticiones) x where not exists (select 1 from public.party p where p.id = (x ->> 'party_id')::uuid and p.account_id = p_cuenta)) then
+    raise exception 'Hay un cliente que no es de esta cuenta.' using errcode = '42501'; end if;
+  insert into public.conta_cyn_dehu_peticion as d (account_id, party_id, quien, texto, preparada_por)
+  select distinct on (x ->> 'party_id') p_cuenta, (x ->> 'party_id')::uuid, x ->> 'quien', x ->> 'texto', v_yo
+    from jsonb_array_elements(p_peticiones) x
+   where not exists (select 1 from public.conta_cyn_dehu c where c.account_id = p_cuenta and c.party_id = (x ->> 'party_id')::uuid and c.estado in ('pedida', 'firmada'))
+  on conflict (account_id, party_id) do update set quien = excluded.quien, texto = excluded.texto, preparada_at = now(), preparada_por = v_yo where d.revisada_at is null;
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
+
+--
 -- Name: conta_cyn_dehu_puede(uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -98995,6 +100766,25 @@ CREATE FUNCTION public.conta_cyn_dehu_puede(p_cuenta uuid) RETURNS boolean
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$ select coalesce(public._conta_crm_admin_de(p_cuenta), false) $$;
+
+
+--
+-- Name: conta_cyn_dehu_receptor_guardar(uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_dehu_receptor_guardar(p_cuenta uuid, p_nombre text, p_nif text, p_contacto text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_yo uuid := public._conta_cyn_soy(p_cuenta);
+begin
+  if not public.conta_cyn_dehu_puede(p_cuenta) then raise exception 'Solo quien administra los ajustes del despacho dice quién recoge.' using errcode = '42501'; end if;
+  if coalesce(btrim(p_nombre), '') = '' or coalesce(btrim(p_nif), '') = '' or coalesce(btrim(p_contacto), '') = '' then
+    raise exception 'Faltan datos: el nombre, el NIF y a quién preguntar.' using errcode = '22023'; end if;
+  insert into public.conta_cyn_dehu_receptor (account_id, nombre, nif, contacto, cambiado_por) values (p_cuenta, btrim(p_nombre), upper(btrim(p_nif)), btrim(p_contacto), v_yo)
+  on conflict (account_id) do update set nombre = excluded.nombre, nif = excluded.nif, contacto = excluded.contacto, cambiado_at = now(), cambiado_por = v_yo;
+  return format('Guardado: recoge %s.', btrim(p_nombre));
+end $$;
 
 
 --
@@ -99014,6 +100804,60 @@ CREATE FUNCTION public.conta_cyn_dehu_toca(p_cuenta uuid, p_tope integer DEFAULT
    order by d.consultada_at nulls first, d.party_id
    limit p_tope
 $$;
+
+
+--
+-- Name: conta_cyn_expediente(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_expediente(p_notificacion uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare
+  n public.conta_cyn_notificacion; v_datos jsonb; v_empresa public.company; v_anio int; v_periodos text[]; v_per text; v_out jsonb := '[]'; v_facturas jsonb := '[]'; v_f jsonb; v_d jsonb; v_pedidas jsonb;
+begin
+  select * into n from public.conta_cyn_notificacion where id = p_notificacion;
+  if n.id is null or (auth.uid() is not null and not coalesce(n.account_id = any (public.current_user_account_ids()::uuid[]), false)) then
+    raise exception 'No existe esa notificación o no es de tu despacho.' using errcode = 'P0002';
+  end if;
+  select l.datos into v_datos from public.conta_cyn_lectura l where l.notificacion_id = n.id and l.estado = 'lista';
+  select * into v_empresa from public.company where id = public._conta_cyn_empresa(n.account_id, n.party_id);
+  if v_empresa.id is null then return jsonb_build_object('empresa', null); end if;
+  if auth.uid() is not null and not coalesce(public.conta_impuesto_puede_gestionar(v_empresa.id), false) then return jsonb_build_object('empresa', null, 'sin_permiso', true); end if;
+  v_anio := case when v_datos ->> 'ejercicio' ~ '^20\d\d$' then (v_datos ->> 'ejercicio')::int end;
+  if v_anio is not null then
+    select array_agg(distinct p order by p) into v_periodos from jsonb_array_elements_text(case when jsonb_typeof(v_datos -> 'periodos') = 'array' then v_datos -> 'periodos' else '[]' end) p where p ~ '^([1-4]T|0[1-9]|1[0-2])$';
+    v_periodos := coalesce(v_periodos, array['1T', '2T', '3T', '4T']);
+    foreach v_per in array v_periodos loop
+      select jsonb_build_object('estado', r.status, 'presentado_at', r.filed_at, 'csv', r.aeat_csv, 'resultado', r.result_kind, 'importe', r.amount,
+               'casillas', coalesce((select jsonb_object_agg(b.box, b.value) from public.tax_return_box b where b.tax_return_id = r.id and coalesce(b.value, 0) <> 0), '{}'))
+        into v_d from public.tax_return r where r.company_id = v_empresa.id and r.form_code = '303' and r.fiscal_year = v_anio and r.period = v_per order by (r.filed_at is not null) desc, r.sequence desc limit 1;
+      select coalesce(jsonb_agg(jsonb_build_object('periodo', v_per, 'libro', case when a.book = 'issued' then 'emitida' else 'recibida' end, 'numero', concat_ws('', a.series, a.number),
+               'fecha', a.issue_date, 'nombre', a.counterpart_name, 'nif', a.counterpart_tax_id, 'base', a.tax_base, 'tipo', a.tax_rate, 'cuota', a.tax_amount, 'deducible', a.deductible_amount,
+               'origen', a.source_type, 'origen_id', a.source_id,
+               'documento', case a.source_type when 'supplier_invoice' then exists (select 1 from public.supplier_invoice s where s.id = a.source_id and s.raw_document_url is not null)
+                                               when 'customer_invoice' then exists (select 1 from public.customer_invoice s where s.id = a.source_id and s.pdf_path is not null) else false end)
+               order by a.book, a.issue_date, a.number), '[]')
+        into v_f from public.conta_impuesto_303_apuntes(v_empresa.id, v_anio, v_per) a;
+      v_out := v_out || jsonb_build_object('periodo', v_per, 'declaracion', v_d, 'libro', (select jsonb_build_object(
+          'emitidas', count(*) filter (where x ->> 'libro' = 'emitida'), 'repercutido', coalesce(sum((x ->> 'cuota')::numeric) filter (where x ->> 'libro' = 'emitida'), 0),
+          'recibidas', count(*) filter (where x ->> 'libro' = 'recibida'), 'soportado', coalesce(sum((x ->> 'cuota')::numeric) filter (where x ->> 'libro' = 'recibida'), 0),
+          'deducible', coalesce(sum((x ->> 'deducible')::numeric) filter (where x ->> 'libro' = 'recibida'), 0),
+          'sin_documento', count(*) filter (where x ->> 'libro' = 'recibida' and not (x ->> 'documento')::boolean)) from jsonb_array_elements(v_f) x));
+      v_facturas := v_facturas || v_f; v_d := null;
+    end loop;
+  end if;
+  -- Las que nombra la carta: está si coinciden número y NIF (o solo el número, si la carta no da el NIF). Sin mirar mayúsculas, guiones ni espacios.
+  select coalesce(jsonb_agg(p.x || jsonb_build_object('esta', f.x is not null, 'documento', coalesce((f.x ->> 'documento')::boolean, false), 'cuota_libro', f.x -> 'cuota') order by p.i), '[]') into v_pedidas
+    from jsonb_array_elements(case when jsonb_typeof(v_datos -> 'facturas') = 'array' then v_datos -> 'facturas' else '[]' end) with ordinality p(x, i)
+    left join lateral (select y x from jsonb_array_elements(v_facturas) y
+                        where public.conta_nif_normal(y ->> 'numero') = public.conta_nif_normal(p.x ->> 'numero')
+                          and (public.conta_nif_normal(p.x ->> 'nif') is null or public.conta_nif_normal(y ->> 'nif') = public.conta_nif_normal(p.x ->> 'nif'))
+                        order by (y ->> 'documento')::boolean desc limit 1) f on true;
+  return jsonb_build_object('empresa', jsonb_build_object('id', v_empresa.id, 'account_id', v_empresa.account_id, 'nombre', v_empresa.legal_name, 'nif', v_empresa.tax_id),
+    'ejercicio', v_anio, 'periodos', v_out, 'facturas', v_facturas, 'pedidas', v_pedidas);
+end $_$;
 
 
 --
@@ -99037,6 +100881,41 @@ CREATE FUNCTION public.conta_cyn_ficha(p_cuenta uuid, p_party uuid) RETURNS json
                                   from (select * from public.conta_cyn_notificacion
                                          where account_id = p_cuenta and party_id = p_party order by puesta_at desc limit 20) n), '[]'));
 $$;
+
+
+--
+-- Name: conta_cyn_lectura_guardar(uuid, jsonb, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_lectura_guardar(p_notificacion uuid, p_datos jsonb, p_fallo text DEFAULT NULL::text, p_soltar boolean DEFAULT false) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if auth.uid() is not null then raise exception 'Solo el servidor guarda una lectura.' using errcode = '42501'; end if;
+  update public.conta_cyn_lectura set
+    estado = case when p_datos is not null then 'lista' when not p_soltar and intentos >= 3 then 'error' else 'pendiente' end,
+    datos = coalesce(p_datos, datos), fallo = left(p_fallo, 300), hecha_at = case when p_datos is not null then now() end,
+    intentos = case when p_soltar then greatest(intentos - 1, 0) else intentos end, tomada_at = case when p_datos is null then null else tomada_at end
+   where notificacion_id = p_notificacion;
+end $$;
+
+
+--
+-- Name: conta_cyn_lectura_repescar(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_lectura_repescar(p_version integer) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare n integer;
+begin
+  if auth.uid() is not null then raise exception 'Esto lo hace el servidor.' using errcode = '42501'; end if;
+  update public.conta_cyn_lectura set estado = 'pendiente', intentos = 0, tomada_at = null, fallo = null, version = p_version where estado = 'error' and version < p_version;
+  get diagnostics n = row_count;
+  return n;
+end $$;
 
 
 --
@@ -99129,6 +101008,29 @@ end $$;
 
 
 --
+-- Name: conta_cyn_plazo_carta(text, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_plazo_carta(p_texto text, p_desde date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'public'
+    AS $$
+declare
+  t text := translate(lower(coalesce(p_texto, '')), 'áéíóúü', 'aeiouu'); r constant text := 'recurso|recurrir|reclamacion (previa|econom)|no esta conforme';
+  f text; v_hasta date; v_recurso date; v_que text;
+begin
+  if p_desde is null or btrim(t) = '' then return null; end if;
+  foreach f in array regexp_split_to_array(regexp_replace(t, ';\s*(?=(el |un )?(recurso|para recurrir|reclamacion (previa|econom)|si no esta conforme))', '. ', 'g'), '\.\s+') loop
+    if btrim(f) = '' then continue; end if;
+    if f ~ r then v_recurso := coalesce(v_recurso, public._conta_cyn_plazo_frase(f, p_desde)); v_que := coalesce(v_que, 'recurso');
+    else v_hasta := coalesce(v_hasta, public._conta_cyn_plazo_frase(f, p_desde)); v_que := 'obligacion'; end if;
+  end loop;
+  if v_que is null or (v_que = 'recurso' and v_recurso is null) then return null; end if;
+  return jsonb_strip_nulls(jsonb_build_object('que', v_que, 'hasta', v_hasta, 'recurso', v_recurso));
+end $$;
+
+
+--
 -- Name: conta_cyn_plazo_desde(uuid, text, date); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -99201,12 +101103,409 @@ begin
       'titulo', left('Contestar · ' || n.asunto || coalesce(' · ' || v_cliente, ''), 200),
       'detalle', 'Notificación de ' || n.organismo || '. El documento y el plazo están en Notificaciones: hay que contestar antes del '
                  || to_char(p_plazo_hasta, 'DD/MM/YYYY') || '.',
-      'vence_at', v_vence, 'responsable_id', v_resp, 'prioridad', 3, 'etiquetas', jsonb_build_array('notificación')));
+      'vence_at', v_vence, 'responsable_id', v_resp, 'prioridad', 3, 'solo_sumied', true, 'etiquetas', jsonb_build_array('notificación')));
     update public.conta_crm_tarea set party_id = n.party_id where id = v_tarea;
     update public.conta_cyn_notificacion set tarea_id = v_tarea where id = n.id;
   end if;
+  -- COR1 · Las del correo no avisan a nadie: tampoco su tarea al vencer.
+  if n.origen = 'correo' then update public.conta_crm_tarea set vencida_avisada_at = now() where id = v_tarea; end if;
   return 'Plazo para contestar: hasta el ' || to_char(p_plazo_hasta, 'DD/MM/YYYY') || '. La tarea es de '
          || coalesce(public._conta_crm_persona_nombre(n.account_id, v_resp), 'quien la lleva') || ' y vence el ' || to_char(v_vence at time zone 'Europe/Madrid', 'DD/MM/YYYY') || '.';
+end $$;
+
+
+--
+-- Name: conta_cyn_respuesta_despertar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_respuesta_despertar() RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_secreto text;
+begin
+  select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
+  if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-cyn-respuesta.' using errcode = '55000'; end if;
+  perform net.http_post(url := public._project_url() || '/functions/v1/conta-cyn-respuesta',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto), body := '{}'::jsonb, timeout_milliseconds := 150000);
+  return true;
+end $$;
+
+
+--
+-- Name: conta_cyn_respuesta_encolar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_respuesta_encolar() RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+begin
+  insert into public.conta_cyn_lectura (notificacion_id, account_id)
+  select n.id, n.account_id from public.conta_cyn_notificacion n
+   where n.estado in ('sin_abrir', 'abierta') and exists (select 1 from public.conta_cyn_correo c where c.account_id = n.account_id and c.activa)
+     and exists (select 1 from public.conta_crm_archivo a where a.objeto = 'notificacion' and a.objeto_id = n.id and a.borrado_at is null and (a.tipo_mime = 'application/pdf' or a.nombre ~* '\.pdf$'))
+  on conflict do nothing;
+  insert into public.conta_cyn_respuesta (notificacion_id, account_id)
+  select n.id, n.account_id from public.conta_cyn_notificacion n join public.conta_cyn_lectura l on l.notificacion_id = n.id and l.estado = 'lista'
+   where n.estado in ('sin_abrir', 'abierta') and n.party_id is not null and n.tipo in ('requerimiento', 'propuesta_liquidacion', 'inicio_comprobacion', 'sancion')
+     and exists (select 1 from public.conta_cyn_correo c where c.account_id = n.account_id and c.activa)
+  on conflict do nothing;
+  return exists (select 1 from public.conta_cyn_lectura where estado = 'pendiente') or exists (select 1 from public.conta_cyn_respuesta where estado = 'pendiente');
+end $_$;
+
+
+--
+-- Name: conta_cyn_respuesta_escribir(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_respuesta_escribir(p_notificacion uuid, p_texto text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid := public._conta_cyn_respuesta_puede(p_notificacion);
+begin
+  if nullif(btrim(p_texto), '') is null then raise exception 'El borrador está vacío.' using errcode = '22023'; end if;
+  if length(p_texto) > 40000 then raise exception 'El borrador es demasiado largo.' using errcode = '22023'; end if;
+  insert into public.conta_cyn_respuesta (notificacion_id, account_id, estado, borrador, hecha_at, editado_at, editado_por) values (p_notificacion, v_cuenta, 'lista', p_texto, now(), now(), auth.uid())
+  on conflict (notificacion_id) do update set estado = 'lista', borrador = excluded.borrador, fallo = null, editado_at = now(), editado_por = auth.uid();
+  return 'Borrador guardado en Sumied. No se ha enviado ni presentado.';
+end $$;
+
+
+--
+-- Name: conta_cyn_respuesta_guardar(uuid, text, jsonb, text, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_respuesta_guardar(p_notificacion uuid, p_borrador text, p_faltan jsonb, p_fallo text DEFAULT NULL::text, p_soltar boolean DEFAULT false) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if auth.uid() is not null then raise exception 'Solo el servidor guarda un borrador.' using errcode = '42501'; end if;
+  -- Lo que ha tocado una persona mientras tanto no se pisa.
+  update public.conta_cyn_respuesta set
+    estado = case when p_borrador is not null then 'lista' when not p_soltar and intentos >= 3 then 'error' else 'pendiente' end,
+    borrador = coalesce(left(p_borrador, 40000), borrador), faltan = coalesce(p_faltan, faltan), fallo = left(p_fallo, 300), hecha_at = case when p_borrador is not null then now() end,
+    intentos = case when p_soltar then greatest(intentos - 1, 0) else intentos end, tomada_at = case when p_borrador is null then null else tomada_at end
+   where notificacion_id = p_notificacion and estado = 'pendiente';
+end $$;
+
+
+--
+-- Name: conta_cyn_respuesta_pedir(uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_respuesta_pedir(p_notificacion uuid, p_rehacer boolean DEFAULT false) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_cuenta uuid := public._conta_cyn_respuesta_puede(p_notificacion);
+begin
+  if not exists (select 1 from public.conta_crm_archivo a where a.objeto = 'notificacion' and a.objeto_id = p_notificacion and a.borrado_at is null and (a.tipo_mime = 'application/pdf' or a.nombre ~* '\.pdf$')) then
+    raise exception 'Cuelga primero el PDF de la notificación.' using errcode = '22023';
+  end if;
+  if exists (select 1 from public.conta_cyn_respuesta where notificacion_id = p_notificacion and editado_at is not null) and not p_rehacer then
+    raise exception 'Este borrador ya lo ha cambiado una persona: hacerlo otra vez lo borraría.' using errcode = '22023';
+  end if;
+  insert into public.conta_cyn_lectura as l (notificacion_id, account_id) values (p_notificacion, v_cuenta)
+  on conflict (notificacion_id) do update set estado = 'pendiente', intentos = 0, tomada_at = null, fallo = null where p_rehacer or l.estado = 'error';
+  insert into public.conta_cyn_respuesta (notificacion_id, account_id, pedida_por) values (p_notificacion, v_cuenta, auth.uid())
+  on conflict (notificacion_id) do update set estado = 'pendiente', intentos = 0, tomada_at = null, fallo = null, borrador = null, faltan = '[]', editado_at = null, editado_por = null, pedida_por = auth.uid();
+  -- Si no se puede despertar ahora, lo coge el cron.
+  begin perform public.conta_cyn_respuesta_despertar(); exception when others then raise log 'REQ1 · %', sqlerrm; end;
+  return 'Leyendo el documento y preparando el borrador. Tarda uno o dos minutos y no se envía a nadie.';
+end $_$;
+
+
+--
+-- Name: conta_cyn_respuesta_repasar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_respuesta_repasar() RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  if not public.conta_cyn_respuesta_encolar() then return false; end if;
+  return public.conta_cyn_respuesta_despertar();
+end $$;
+
+
+--
+-- Name: conta_cyn_respuesta_toca(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_respuesta_toca() RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $_$
+declare v_id uuid; v_que text; n public.conta_cyn_notificacion;
+begin
+  perform public.conta_cyn_respuesta_encolar();
+  update public.conta_cyn_lectura set estado = 'error', fallo = coalesce(fallo, 'No se ha podido leer el documento.') where estado = 'pendiente' and intentos >= 3 and tomada_at < now() - interval '5 minutes';
+  update public.conta_cyn_respuesta set estado = 'error', fallo = coalesce(fallo, 'No se ha podido escribir el borrador.') where estado = 'pendiente' and intentos >= 3 and tomada_at < now() - interval '5 minutes';
+  select r.notificacion_id into v_id from public.conta_cyn_respuesta r join public.conta_cyn_lectura l on l.notificacion_id = r.notificacion_id and l.estado = 'lista'
+   where r.estado = 'pendiente' and r.intentos < 3 and (r.tomada_at is null or r.tomada_at < now() - interval '5 minutes')
+   order by r.pedida_por is null, r.creado_at limit 1 for update of r skip locked;
+  if v_id is not null then
+    v_que := 'escribir'; update public.conta_cyn_respuesta set tomada_at = now(), intentos = intentos + 1 where notificacion_id = v_id;
+  else
+    select l.notificacion_id into v_id from public.conta_cyn_lectura l left join public.conta_cyn_respuesta r on r.notificacion_id = l.notificacion_id
+     where l.estado = 'pendiente' and l.intentos < 3 and (l.tomada_at is null or l.tomada_at < now() - interval '5 minutes')
+     order by r.pedida_por is null, l.creado_at limit 1 for update of l skip locked;
+    if v_id is null then return null; end if;
+    v_que := 'leer'; update public.conta_cyn_lectura set tomada_at = now(), intentos = intentos + 1 where notificacion_id = v_id;
+  end if;
+  select * into n from public.conta_cyn_notificacion where id = v_id;
+  return jsonb_build_object('que', v_que, 'notificacion_id', n.id, 'cuenta', n.account_id, 'organismo', n.organismo, 'tipo', n.tipo, 'asunto', n.asunto, 'referencia', n.referencia,
+    'cliente', (select name from public.party where id = n.party_id), 'nif', (select tax_id from public.party where id = n.party_id), 'plazo_hasta', n.plazo_hasta,
+    'lectura', (select datos from public.conta_cyn_lectura where notificacion_id = n.id),
+    'expediente', case when v_que = 'escribir' then public.conta_cyn_expediente(n.id) end,
+    'documentos', (select coalesce(jsonb_agg(jsonb_build_object('ruta', a.ruta, 'bytes', a.bytes) order by a.creado_at), '[]') from public.conta_crm_archivo a
+                    where a.objeto = 'notificacion' and a.objeto_id = n.id and a.borrado_at is null and (a.tipo_mime = 'application/pdf' or a.nombre ~* '\.pdf$')));
+end $_$;
+
+
+--
+-- Name: conta_cyn_respuesta_ver(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_respuesta_ver(p_notificacion uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_exp jsonb; l public.conta_cyn_lectura; r public.conta_cyn_respuesta;
+begin
+  -- Comprueba que es de su despacho.
+  v_exp := public.conta_cyn_expediente(p_notificacion);
+  select * into l from public.conta_cyn_lectura where notificacion_id = p_notificacion;
+  select * into r from public.conta_cyn_respuesta where notificacion_id = p_notificacion;
+  return jsonb_build_object(
+    'lectura', case when l.notificacion_id is not null then jsonb_build_object('estado', l.estado, 'datos', l.datos, 'fallo', l.fallo, 'hecha_at', l.hecha_at) end,
+    -- El borrador lleva cifras de los libros: con el mismo permiso que ellos.
+    'respuesta', case when r.notificacion_id is not null and not coalesce((v_exp ->> 'sin_permiso')::boolean, false) then
+        jsonb_build_object('estado', r.estado, 'borrador', r.borrador, 'faltan', r.faltan, 'fallo', r.fallo, 'hecha_at', r.hecha_at, 'editado_at', r.editado_at,
+                           'editado_por', case when r.editado_por is not null then public._conta_crm_persona_nombre(r.account_id, r.editado_por) end) end,
+    'expediente', v_exp);
+end $$;
+
+
+--
+-- Name: conta_cyn_simulacro_decir(uuid, uuid, text, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_simulacro_decir(p_cuenta uuid, p_party uuid, p_clave text, p_que text, p_motivo text DEFAULT NULL::text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_n int;
+begin
+  if auth.uid() is null or not public.belongs_to_account(p_cuenta) then raise exception 'Ese despacho no es tuyo.' using errcode = '42501'; end if;
+  if not exists (select 1 from public.party p where p.id = p_party and p.account_id = p_cuenta) then raise exception 'Ese cliente no es de tu despacho.' using errcode = '42501'; end if;
+  if p_que is null then
+    delete from public.conta_cyn_simulacro_nota where party_id = p_party and clave = p_clave;
+    return 'Vuelve a contar como pendiente.';
+  end if;
+  if p_que = 'no_aplica' and nullif(btrim(coalesce(p_motivo, '')), '') is null then raise exception 'Di por qué no aplica: lo leerá quien lo mire después.' using errcode = '22023'; end if;
+  select (s.huecos -> p_clave ->> 'n')::int into v_n from public.conta_cyn_simulacro s where s.party_id = p_party;
+  insert into public.conta_cyn_simulacro_nota (party_id, clave, account_id, que, n, motivo, por, at)
+  values (p_party, p_clave, p_cuenta, p_que, v_n, nullif(btrim(p_motivo), ''), auth.uid(), now())
+  on conflict (party_id, clave) do update set que = excluded.que, n = excluded.n, motivo = excluded.motivo, por = excluded.por, at = excluded.at;
+  return case p_que when 'lo_tiene' then 'Apuntado: lo tiene.' else 'Apuntado: no aplica a este cliente.' end;
+end $$;
+
+
+--
+-- Name: conta_cyn_simulacro_lista(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_simulacro_lista(p_cuenta uuid, p_party uuid DEFAULT NULL::uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET jit TO 'off'
+    AS $$
+begin
+  if not public.belongs_to_account(p_cuenta) then raise exception 'Ese despacho no es tuyo.' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('party_id', x.party_id, 'cliente', x.nombre, 'nif', x.nif, 'con_libros', x.company_id is not null,
+      'responsable_id', q.user_id, 'responsable', case when q.user_id is not null then public._conta_crm_persona_nombre(p_cuenta, q.user_id) end,
+      'hecho_at', s.hecho_at, 'fallo', s.fallo, 'huecos', coalesce(s.huecos, '{}'),
+      'notas', coalesce((select jsonb_object_agg(n.clave, jsonb_build_object('que', n.que, 'n', n.n, 'motivo', n.motivo, 'por', public._conta_crm_persona_nombre(p_cuenta, n.por), 'at', n.at))
+                           from public.conta_cyn_simulacro_nota n where n.party_id = x.party_id), '{}')) order by x.nombre, x.party_id)
+    from public._conta_cyn_prevenir_clientes(p_cuenta) x
+    left join public.conta_cyn_simulacro s on s.party_id = x.party_id
+    left join lateral public.conta_crm_responsable_de(p_cuenta, x.party_id, 'fiscal') q on true
+   where p_party is null or x.party_id = p_party), '[]');
+end $$;
+
+
+--
+-- Name: conta_cyn_simulacro_noche(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_simulacro_noche(p_tope integer DEFAULT 80) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare k record; n int := 0; v_t timestamptz := clock_timestamp();
+begin
+  if auth.uid() is not null then raise exception 'La pasada de la noche la hace el servidor.' using errcode = '42501'; end if;
+  for k in select a.account_id, x.* from (select distinct account_id from public.conta_despacho_empresa) a cross join lateral public._conta_cyn_prevenir_clientes(a.account_id) x
+             left join public.conta_cyn_simulacro s on s.party_id = x.party_id
+            where s.party_id is null or s.hecho_at < now() - interval '6 days' order by s.hecho_at nulls first, x.party_id limit greatest(1, least(p_tope, 500)) loop
+    exit when clock_timestamp() - v_t > interval '40 seconds';
+    perform public._conta_cyn_simulacro_guardar(k.account_id, k.party_id, k.company_id, null); n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+
+--
+-- Name: conta_cyn_simulacro_pasar(uuid, uuid[]); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_simulacro_pasar(p_cuenta uuid, p_clientes uuid[]) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare k record; n int := 0;
+begin
+  if auth.uid() is null or not public.belongs_to_account(p_cuenta) then raise exception 'Ese despacho no es tuyo.' using errcode = '42501'; end if;
+  if coalesce(cardinality(p_clientes), 0) not between 1 and 25 then raise exception 'Se pasa a entre 1 y 25 clientes de una vez.' using errcode = '22023'; end if;
+  for k in select * from public._conta_cyn_prevenir_clientes(p_cuenta) x where x.party_id = any (p_clientes) loop
+    perform public._conta_cyn_simulacro_guardar(p_cuenta, k.party_id, k.company_id, auth.uid()); n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+
+--
+-- Name: conta_cyn_sospecha_apuntar(uuid, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_sospecha_apuntar(p_cuenta uuid, p_datos jsonb) RETURNS uuid
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_yo uuid := public._conta_cyn_soy(p_cuenta); v_party uuid := nullif(p_datos ->> 'party_id', '')::uuid; v_not uuid := nullif(p_datos ->> 'notificacion_id', '')::uuid; v_id uuid;
+begin
+  if v_party is not null and not exists (select 1 from public.party p where p.id = v_party and p.account_id = p_cuenta) then raise exception 'Ese cliente no es de esta cuenta.' using errcode = '42501'; end if;
+  if v_not is not null and not exists (select 1 from public.conta_cyn_notificacion n where n.id = v_not and n.account_id = p_cuenta) then raise exception 'Esa notificación no es de esta cuenta.' using errcode = '42501'; end if;
+  insert into public.conta_cyn_sospecha (account_id, party_id, notificacion_id, recibido_el, remitente, texto, senales, propuesta, creado_por)
+  values (p_cuenta, v_party, v_not, (p_datos ->> 'recibido_el')::date, nullif(btrim(p_datos ->> 'remitente'), ''), p_datos ->> 'texto', coalesce(p_datos -> 'senales', '[]'), p_datos ->> 'propuesta', v_yo)
+  returning id into v_id;
+  return v_id;
+end $$;
+
+
+--
+-- Name: conta_cyn_sospecha_decidir(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_sospecha_decidir(p_sospecha uuid, p_decision text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cuenta uuid; v_yo uuid;
+begin
+  select account_id into v_cuenta from public.conta_cyn_sospecha where id = p_sospecha;
+  v_yo := public._conta_cyn_soy(v_cuenta);
+  if coalesce(p_decision, '') not in ('falsa', 'verdadera') then raise exception 'Di si es falsa o verdadera.' using errcode = '22023'; end if;
+  update public.conta_cyn_sospecha set decision = p_decision, decidida_at = now(), decidida_por = v_yo where id = p_sospecha;
+  return case p_decision when 'falsa' then 'Apuntada como falsa.' else 'Apuntada como verdadera.' end || ' Al cliente no se le ha escrito.';
+end $$;
+
+
+--
+-- Name: conta_cyn_subv_cliente(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_subv_cliente(p_cuenta uuid, p_party uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET jit TO 'off'
+    AS $$
+begin
+  if not public.belongs_to_account(p_cuenta) then raise exception 'Ese despacho no es tuyo.' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(public._conta_cyn_bdns_json(b, k.situacion) || jsonb_build_object('dudas', to_jsonb(p.dudas), 'decision', coalesce(d.que, t.que), 'nota', d.nota) order by cardinality(p.dudas), b.fin nulls last, b.numero)
+    from public._conta_cyn_subv_pares(p_cuenta, null, p_party) p join public.conta_cyn_bdns b on b.numero = p.numero join public._conta_cyn_bdns_vivas() k on k.numero = p.numero
+    left join public.conta_cyn_subv_decision d on d.account_id = p_cuenta and d.numero = p.numero and d.party_id = p_party
+    left join public.conta_cyn_subv_decision t on t.account_id = p_cuenta and t.numero = p.numero and t.party_id is null and t.que = 'apartada'), '[]');
+end $$;
+
+
+--
+-- Name: conta_cyn_subv_clientes(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_subv_clientes(p_cuenta uuid, p_numero text) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET jit TO 'off'
+    AS $$
+begin
+  if not public.belongs_to_account(p_cuenta) then raise exception 'Ese despacho no es tuyo.' using errcode = '42501'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('party_id', f.party_id, 'cliente', f.nombre, 'nif', f.nif, 'dudas', to_jsonb(p.dudas), 'decision', d.que, 'nota', d.nota,
+      -- Lo que impide pedirla: no estar al corriente (art. 13 de la Ley 38/2003).
+      'avisos', to_jsonb(array_remove(array[
+         case when (s.huecos #>> '{modelos,n}')::int > 0 then 'modelos' end,
+         case when exists (select 1 from public.conta_cyn_notificacion n where n.account_id = p_cuenta and n.party_id = f.party_id and n.estado in ('sin_abrir', 'abierta') and n.tipo in ('providencia_apremio', 'embargo')) then 'deuda' end], null)))
+      order by cardinality(p.dudas), f.nombre)
+    from public._conta_cyn_subv_pares(p_cuenta, p_numero) p join public._conta_cyn_subv_perfiles(p_cuenta) f on f.party_id = p.party_id
+    left join public.conta_cyn_simulacro s on s.party_id = p.party_id
+    left join public.conta_cyn_subv_decision d on d.account_id = p_cuenta and d.numero = p_numero and d.party_id = p.party_id), '[]');
+end $$;
+
+
+--
+-- Name: conta_cyn_subv_decidir(uuid, text, uuid, text, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_subv_decidir(p_cuenta uuid, p_numero text, p_party uuid, p_que text, p_nota text DEFAULT NULL::text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_cliente text;
+begin
+  if auth.uid() is null or not public.belongs_to_account(p_cuenta) then raise exception 'Ese despacho no es tuyo.' using errcode = '42501'; end if;
+  if p_party is not null then
+    select btrim(p.name) into v_cliente from public.party p where p.id = p_party and p.account_id = p_cuenta;
+    if v_cliente is null then raise exception 'Ese cliente no es de tu despacho.' using errcode = '42501'; end if;
+  end if;
+  if p_que is null then
+    delete from public.conta_cyn_subv_decision d where d.account_id = p_cuenta and d.numero = p_numero and d.party_id is not distinct from p_party;
+    return 'Vuelve a estar como al principio.';
+  end if;
+  insert into public.conta_cyn_subv_decision (account_id, numero, party_id, que, nota, por, at) values (p_cuenta, p_numero, p_party, p_que, nullif(btrim(p_nota), ''), auth.uid(), now())
+  on conflict on constraint conta_cyn_subv_decision_una do update set que = excluded.que, nota = excluded.nota, por = excluded.por, at = excluded.at;
+  return case when p_que = 'interesa' then 'Apuntada: le interesa a ' || coalesce(v_cliente, 'tu despacho') || '. No se le ha avisado.'
+              when v_cliente is null then 'Apartada para todos los clientes. Está en «Apartadas».' else 'Apartada para ' || v_cliente || '.' end;
+end $$;
+
+
+--
+-- Name: conta_cyn_subv_lista(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_cyn_subv_lista(p_cuenta uuid) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    SET jit TO 'off'
+    AS $$
+begin
+  if not public.belongs_to_account(p_cuenta) then raise exception 'Ese despacho no es tuyo.' using errcode = '42501'; end if;
+  return (with g as materialized (select p.numero, count(*) filter (where cardinality(p.dudas) = 0) encajan, count(*) filter (where cardinality(p.dudas) > 0) mirar from public._conta_cyn_subv_pares(p_cuenta) p
+                                    where not exists (select 1 from public.conta_cyn_subv_decision d where d.account_id = p_cuenta and d.numero = p.numero and d.party_id = p.party_id and d.que = 'apartada') group by p.numero),
+    f as materialized (select * from public._conta_cyn_subv_perfiles(p_cuenta)), k as materialized (select * from public._conta_cyn_bdns_vivas())
+    select jsonb_build_object(
+      'leida_at', (select max(b.leida_at) from public.conta_cyn_bdns b), 'por_leer', (select count(*) from public.conta_cyn_bdns b where b.estado = 'por_leer'),
+      'vivas', (select count(*) from k), 'clientes', (select count(*) from f),
+      'sin_cp', coalesce((select jsonb_agg(jsonb_build_object('party_id', f.party_id, 'cliente', f.nombre) order by f.nombre) from f where f.zonas is null), '[]'),
+      'sin_actividad', coalesce((select jsonb_agg(jsonb_build_object('party_id', f.party_id, 'cliente', f.nombre) order by f.nombre) from f where cardinality(f.secciones) = 0), '[]'),
+      'filas', coalesce((select jsonb_agg(public._conta_cyn_bdns_json(b, k.situacion) || jsonb_build_object('encajan', g.encajan, 'mirar', g.mirar, 'decision', d.que, 'nota', d.nota,
+                 'interesa_a', (select count(*) from public.conta_cyn_subv_decision i where i.account_id = p_cuenta and i.numero = b.numero and i.party_id is not null and i.que = 'interesa')) order by b.fin nulls last, b.numero)
+          from g join public.conta_cyn_bdns b on b.numero = g.numero join k on k.numero = g.numero
+          left join public.conta_cyn_subv_decision d on d.account_id = p_cuenta and d.numero = g.numero and d.party_id is null), '[]')));
 end $$;
 
 
@@ -102603,7 +104902,7 @@ begin
       'id', c.id, 'folder_id', c.folder_id, 'nombre', c.nombre, 'desde', c.desde, 'activa', c.activa,
       'ultima_pasada_at', c.ultima_pasada_at, 'ultimo_texto', c.ultimo_texto, 'ultimo_fallo', c.ultimo_fallo,
       'facturas', (select count(*) from public.conta_drive_fichero f where f.carpeta_id = c.id and f.estado = 'factura'),
-      'vistos', (select count(*) from public.conta_drive_fichero f where f.carpeta_id = c.id)
+      'vistos', (select count(*) from public.conta_drive_fichero f where f.carpeta_id = c.id and strpos(f.drive_id, '#') = 0)
     ) order by c.creada_at)
       from public.conta_drive_carpeta c where c.company_id = p_company), '[]'::jsonb);
 end $$;
@@ -148714,6 +151013,79 @@ end $$;
 
 
 --
+-- Name: conta_venta_cliente_buscar(uuid, text, integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_cliente_buscar(p_company uuid, p_texto text, p_limite integer DEFAULT 12) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v record; v_nif text := public.party_nif(p_texto); v_t text; v_nombre text := lower(regexp_replace(btrim(coalesce(p_texto, '')), '\s+', ' ', 'g'));
+begin
+  select * into v from public._conta_venta_cliente_puede(p_company);
+  if not v.despacho then return null; end if;
+  -- Lo escrito, tal cual: ni «%» ni «_» son comodines; los espacios, cualquier cosa en medio.
+  v_t := regexp_replace(regexp_replace(btrim(coalesce(p_texto, '')), '([\\%_])', '\\\1', 'g'), '\s+', '%', 'g');
+  if length(btrim(coalesce(p_texto, ''))) < 2 then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', y.id, 'nombre', y.name, 'nif', y.tax_id, 'archivado', y.archived_at is not null, 'de_otra', y.de_otra,
+                                                       'papeles', y.papeles, 'proveedor_id', y.proveedor_id) order by y.orden, y.name, y.id)
+    from (
+      with suyos as materialized (select t.id from public._conta_venta_terceros_de(p_company) t(id)),
+      c as (
+        select p.id, p.name, p.tax_id, p.archived_at, not exists (select 1 from suyos s where s.id = p.id) as de_otra
+          from public.party p
+         where p.account_id = v.cuenta and (p.name ilike '%' || v_t || '%' or p.tax_id ilike '%' || v_t || '%' or (length(v_nif) >= 3 and p.tax_id like '%' || v_nif || '%'))
+           and (p.id in (select s.id from suyos s)
+                or (p.archived_at is null and ((length(v_nif) >= 5 and p.tax_id = v_nif) or (nullif(p.tax_id, '') is null and lower(regexp_replace(btrim(p.name), '\s+', ' ', 'g')) = v_nombre)))))
+      select c.id, c.name, c.tax_id, c.archived_at, c.de_otra, r.papeles, r.proveedor_id,
+             (case when c.tax_id = v_nif then 0 when c.archived_at is not null then 3 when 'customer' = any (r.papeles) then 1 else 2 end) as orden
+        from c cross join lateral (
+          select coalesce(array_agg(pr.role order by pr.role), '{}') as papeles, min(pr.supplier_id::text) filter (where pr.role = 'supplier') as proveedor_id
+            from public.party_role pr where pr.party_id = c.id) r
+       order by orden, c.name, c.id limit greatest(1, least(coalesce(p_limite, 12), 100))) y), '[]'::jsonb);
+end $$;
+
+
+--
+-- Name: conta_venta_cliente_en_empresa(uuid, uuid, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_cliente_en_empresa(p_company uuid, p_party uuid, p_cliente boolean DEFAULT true) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v record;
+begin
+  select * into v from public._conta_venta_cliente_puede(p_company);
+  if not coalesce(public.current_user_is_admin_or_manager_of(v.cuenta), false) then raise exception 'No puedes dar de alta clientes en esta cuenta.' using errcode = '42501'; end if;
+  if not exists (select 1 from public.party p where p.id = p_party and p.account_id = v.cuenta) then raise exception 'Ese cliente no es de esta cuenta.' using errcode = '42501'; end if;
+  if not v.despacho then return false; end if;
+  if coalesce(p_cliente, true) then
+    insert into public.party_role (account_id, party_id, role, created_by) values (v.cuenta, p_party, 'customer', auth.uid()) on conflict (party_id, role) do nothing;
+    insert into public.customer_fiscal (party_id, account_id) values (p_party, v.cuenta) on conflict (party_id) do nothing;
+  end if;
+  insert into public.conta_venta_cliente_empresa (company_id, party_id, account_id, creado_por) values (p_company, p_party, v.cuenta, auth.uid()) on conflict do nothing;
+  return true;
+end $$;
+
+
+--
+-- Name: conta_venta_clientes_de_empresa(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_clientes_de_empresa(p_company uuid) RETURNS uuid[]
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v record;
+begin
+  select * into v from public._conta_venta_cliente_puede(p_company);
+  if not v.despacho then return null; end if;
+  return array(select x from public._conta_venta_terceros_de(p_company) x);
+end $$;
+
+
+--
 -- Name: conta_venta_cobrar(uuid, date, numeric, text, text, text); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -149858,6 +152230,166 @@ begin
     'cambios', v_cambios, 'total', n.total, 'cuenta', v_cta430, 'cobros', cardinality(v_tocados) - 1, 'pagador', to_jsonb(v_gcs), 'cuotas', v_cuotas, 'recibo', v_recibo,
     'erp10', v_erp10, 'diez', v_diez, 'pdf', 'por_rehacer');
 end $_$;
+
+
+--
+-- Name: conta_venta_papel_alta(uuid); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_papel_alta(p_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+begin
+  update public.conta_venta_papel set alta_intentada_en = clock_timestamp() where id = p_id and estado = 'enviando';
+  if not found then raise exception 'Esa venta no está reservada.' using errcode = '55000'; end if;
+end $$;
+
+
+--
+-- Name: conta_venta_papel_despertar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_papel_despertar() RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_secreto text;
+begin
+  if not exists (select 1 from public.conta_venta_papel_pendientes(1)) then return; end if;
+  select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
+  if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-erp10-libro-cola.' using errcode = '55000'; end if;
+  perform net.http_post(url := public._project_url() || '/functions/v1/conta-erp10-libro-cola',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto), body := '{"ventas": true}'::jsonb, timeout_milliseconds := 150000);
+end $$;
+
+
+--
+-- Name: conta_venta_papel_marcar(uuid, text, text, integer, integer, boolean); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_papel_marcar(p_id uuid, p_estado text, p_motivo text DEFAULT NULL::text, p_numero integer DEFAULT NULL::integer, p_actividad integer DEFAULT NULL::integer, p_escrita boolean DEFAULT false) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v public.conta_venta_papel;
+begin
+  if p_estado is null or p_estado not in ('fallo', 'sin_pdf', 'entrada', 'parada') then raise exception 'Estado de la venta desconocido: %', p_estado using errcode = '22023'; end if;
+  if p_estado in ('entrada', 'sin_pdf') and coalesce(p_numero, 0) <= 0 then raise exception 'Una venta que ha entrado lleva su número de ERP10.' using errcode = '22023'; end if;
+  update public.conta_venta_papel set estado = case when p_estado = 'fallo' and intentos + (estado <> 'enviando')::int >= 3 then 'parada' else p_estado end, motivo = left(p_motivo, 500),
+         -- Un fallo antes de reservarla (faltan las claves, no contesta la base) también cuenta: no se prueba para siempre.
+         intentos = intentos + (p_estado = 'fallo' and estado <> 'enviando')::int,
+         numero_erp10 = coalesce(p_numero, numero_erp10), actividad_erp10 = coalesce(p_actividad, actividad_erp10), escrita = escrita or (coalesce(p_escrita, false) and p_numero is not null),
+         cambiada_en = clock_timestamp()
+   where id = p_id returning * into v;
+  if v.id is null then raise exception 'Esa venta no está.' using errcode = 'P0002'; end if;
+  if v.estado in ('entrada', 'sin_pdf') then
+    update public.conta_venta_papel c set texto_antes = coalesce(c.texto_antes, f.texto) from public.conta_drive_fichero f where c.id = v.id and f.id = v.fichero_id;
+    update public.conta_drive_fichero set texto = format('Su venta ya está en los libros: la n.º %s de ERP10.', p_numero) where id = v.fichero_id;
+  end if;
+  if v.estado = 'parada' or (v.estado = 'sin_pdf' and v.intentos >= 3) then
+    -- Sin datos del cliente en el correo: la empresa y el motivo. Que no se pueda avisar no para la cola.
+    begin
+      perform public.encolar_alerta(p_kind => 'venta_papel_parada', p_subject => case v.estado when 'parada' then 'Una venta en papel no ha podido entrar en los libros' else 'Una venta en papel está en los libros sin su PDF' end,
+        p_message => format('Empresa: %s. %s', (select e.legal_name from public.company e where e.id = v.company_id), coalesce(v.motivo, 'Sin motivo escrito.')),
+        p_debounce_kind => 'venta_papel_parada-' || v.id, p_debounce_window => interval '20 hours', p_account_id => v.account_id, p_severity => 'aviso');
+    exception when others then raise warning 'venta en papel parada y sin avisar: %', sqlerrm;
+    end;
+  end if;
+end $$;
+
+
+--
+-- Name: conta_venta_papel_pendientes(integer); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_papel_pendientes(p_limite integer DEFAULT 6) RETURNS TABLE(id uuid, account_id uuid, company_id uuid, venta jsonb, file_bucket text, file_path text, reintento boolean, otras text[], son_dos boolean, cambiada_en timestamp with time zone)
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  with vuelta as (
+    -- Las empresas en las que ya se ha visto una de estas ventas volver de ERP10 con su total.
+    select distinct v.company_id from public.conta_venta_papel v
+      join public.conta_estimacion_emitida e on e.company_id = v.company_id and e.ejercicio = extract(year from v.fecha)::int and e.numero = v.numero_erp10 and e.actividad_erp10 = v.actividad_erp10
+     where v.escrita and v.estado in ('entrada', 'sin_pdf') and abs(e.total - (v.venta ->> 'total')::numeric) <= 0.02
+  ), tocan as (
+    select v.*, row_number() over (partition by v.company_id order by v.fecha, v.creada_en, v.id) as orden, v.company_id in (select w.company_id from vuelta w) as vista
+      from public.conta_venta_papel v
+      join public.conta_erp10_salida_empresa z on z.company_id = v.company_id and z.account_id = v.account_id and z.encendida and coalesce(btrim(z.codigo_erp10), '') <> ''
+     where public.cuenta_puede_salir(v.account_id)
+       and (v.estado = 'lista'
+         or (v.estado in ('fallo', 'sin_pdf') and v.intentos < 3 and v.cambiada_en < now() - interval '5 minutes')
+         or (v.estado = 'enviando' and v.cambiada_en < now() - interval '10 minutes'))
+       and exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
+                    where k.code = 'erp10' and ac.account_id = v.account_id and ac.scope = 'company' and ac.company_id = v.company_id and ac.status = 'connected')
+       -- Una que ERP10 ha guardado distinta: no sale otra de esa empresa hasta que alguien la mire.
+       and not exists (select 1 from public.conta_venta_papel p where p.company_id = v.company_id and p.estado = 'parada' and p.numero_erp10 is not null)
+       and not public.conta_mes_cerrado(v.company_id, v.fecha) and public._conta_iva_trimestre_cerrado(v.company_id, v.fecha) is null
+       -- Lo mismo que mira la traída de libros (303, 130, 131 y retenciones): si ella no la dejaría volver, no sale.
+       and public._conta_traida_libros_presentado(v.company_id, v.fecha) is null
+  )
+  select t.id, t.account_id, t.company_id, t.venta, t.file_bucket, t.file_path, t.alta_intentada_en is not null,
+         -- Los números de sus demás papeles de venta: dos facturas iguales con los dos papeles delante son dos.
+         (select array_agg(o.venta ->> 'numero') from public.conta_venta_papel o where o.company_id = t.company_id and o.id <> t.id), t.son_dos, t.cambiada_en
+    from tocan t
+   where t.vista or t.estado <> 'lista'
+      or (t.orden = 1 and not exists (select 1 from public.conta_venta_papel o where o.company_id = t.company_id and o.id <> t.id and (o.estado in ('enviando', 'fallo') or (o.escrita and o.estado in ('sin_pdf', 'entrada')))))
+   order by t.company_id, t.fecha, t.creada_en, t.id
+   limit greatest(1, least(coalesce(p_limite, 6), 20))
+$$;
+
+
+--
+-- Name: conta_venta_papel_reservar(uuid, timestamp with time zone); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_papel_reservar(p_id uuid, p_cambiada_en timestamp with time zone) RETURNS boolean
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v public.conta_venta_papel; v_ya text;
+begin
+  -- La otra mitad de la regla de oro: lo que Sumied ya ha emitido va a ERP10 por su camino.
+  select * into v from public.conta_venta_papel where id = p_id and cambiada_en = p_cambiada_en;
+  select ci.number_text into v_ya from public.customer_invoice ci
+   where ci.company_id = v.company_id and ci.status <> 'borrador' and ci.issue_date between v.fecha - 45 and v.fecha + 45
+     and (public.conta_clave_numero(v.venta ->> 'numero') in (public.conta_clave_numero(ci.number_text), public.conta_clave_numero(ci.series_code || ci.number::text), public.conta_clave_numero(ci.fiscal_year::text || ci.series_code || ci.number::text))
+       or (not v.son_dos and abs(ci.total - (v.venta ->> 'total')::numeric) <= 0.02))
+   limit 1;
+  if v_ya is not null and v.alta_intentada_en is null then
+    perform public.conta_venta_papel_marcar(p_id, 'parada', format('Puede ser la %s, que ya está emitida en Sumied.', v_ya));
+    return false;
+  end if;
+  -- Se ha cortado tres veces sin decir cómo iba: la mira una persona.
+  if exists (select 1 from public.conta_venta_papel where id = p_id and cambiada_en = p_cambiada_en and estado = 'enviando' and intentos >= 3) then
+    perform public.conta_venta_papel_marcar(p_id, 'parada', 'Se ha cortado tres veces al enviarla: mira en ERP10 si está.');
+    return false;
+  end if;
+  update public.conta_venta_papel set estado = 'enviando', intentos = intentos + 1, cambiada_en = clock_timestamp()
+   where id = p_id and cambiada_en = p_cambiada_en and estado in ('lista', 'fallo', 'sin_pdf', 'enviando');
+  return found;
+end $$;
+
+
+--
+-- Name: conta_venta_papel_vigilar(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_venta_papel_vigilar() RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare r record; n int := 0;
+begin
+  for r in select v.account_id, count(*) cuantas, string_agg(distinct e.legal_name, ', ') empresas from public.conta_venta_papel v join public.company e on e.id = v.company_id
+            where v.estado in ('lista', 'enviando', 'fallo') and v.cambiada_en < now() - interval '1 day' group by v.account_id loop
+    perform public.encolar_alerta(p_kind => 'venta_papel_quieta', p_subject => 'Hay ventas en papel que no terminan de entrar en los libros',
+      p_message => format('Llevan más de un día esperando: %s, de %s. Mira su conexión con ERP10, su salida y si el periodo ya está presentado.', r.cuantas, r.empresas),
+      p_debounce_kind => 'venta_papel_quieta-' || r.account_id, p_debounce_window => interval '20 hours', p_account_id => r.account_id, p_severity => 'aviso');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
 
 
 --
@@ -206196,7 +208728,10 @@ CREATE TABLE public.conta_bitrix_chats_ajuste (
     error text,
     error_at timestamp with time zone,
     cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
-    directos_de uuid
+    directos_de uuid,
+    directos_ref uuid,
+    directos_bitrix text,
+    directos_at timestamp with time zone
 );
 
 
@@ -206212,6 +208747,13 @@ COMMENT ON TABLE public.conta_bitrix_chats_ajuste IS 'CHB1 · Por cuenta: si los
 --
 
 COMMENT ON COLUMN public.conta_bitrix_chats_ajuste.directos_de IS 'CHB2 · De quién se copian los mensajes directos: el usuario de Sumied dueño de la conexión. Vacío, de nadie.';
+
+
+--
+-- Name: COLUMN conta_bitrix_chats_ajuste.directos_ref; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_bitrix_chats_ajuste.directos_ref IS 'CHB6 · La clave de Bitrix24 de quien copia sus directos (directos_de), en Vault. Nunca sale a la pantalla.';
 
 
 --
@@ -214130,6 +216672,31 @@ COMMENT ON TABLE public.conta_cyn_aviso IS 'CRT01 · Los avisos de caducidad ya 
 
 
 --
+-- Name: conta_cyn_carta; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_carta (
+    notificacion_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    propuesta text NOT NULL,
+    texto text NOT NULL,
+    cambiada_at timestamp with time zone DEFAULT now() NOT NULL,
+    cambiada_por uuid,
+    revisada_at timestamp with time zone,
+    revisada_por uuid,
+    CONSTRAINT conta_cyn_carta_propuesta_check CHECK ((length(propuesta) <= 6000)),
+    CONSTRAINT conta_cyn_carta_texto_check CHECK (((length(btrim(texto)) >= 1) AND (length(btrim(texto)) <= 6000)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_carta; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_carta IS 'CAR1 · Una notificación explicada en sencillo para el cliente. Sin revisada_at es un borrador. Sumied no la envía.';
+
+
+--
 -- Name: conta_cyn_certificado; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -214172,6 +216739,76 @@ COMMENT ON TABLE public.conta_cyn_certificado IS 'CRT01 · Un certificado de un 
 
 
 --
+-- Name: conta_cyn_comprobacion; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_comprobacion (
+    notificacion_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    datos jsonb NOT NULL,
+    hecho_por uuid NOT NULL,
+    hecho_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_cyn_comprobacion_datos_check CHECK (((jsonb_typeof(datos) = 'object'::text) AND (length((datos)::text) <= 20000)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_comprobacion; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_comprobacion IS 'CMP1 · Lo que una persona ha corregido o completado de la carta para comprobarla: clase, modelo, ejercicio, periodos, importes, nif, deudor, importe, liquido y pagas. Manda sobre conta_cyn_lectura.';
+
+
+--
+-- Name: conta_cyn_correo; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_correo (
+    buzon_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    activa boolean DEFAULT false NOT NULL,
+    cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    cambiado_por uuid,
+    pasada_at timestamp with time zone,
+    fallo text,
+    CONSTRAINT conta_cyn_correo_fallo_check CHECK (((fallo IS NULL) OR (length(fallo) <= 300)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_correo; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_correo IS 'COR1 · De qué buzón compartido del CRM recoge Sumied las notificaciones oficiales que el despacho reenvía a sus clientes.';
+
+
+--
+-- Name: conta_cyn_correo_mirado; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_correo_mirado (
+    buzon_id uuid NOT NULL,
+    gmail_id text NOT NULL,
+    account_id uuid NOT NULL,
+    resultado text NOT NULL,
+    asunto text,
+    enviado_at timestamp with time zone,
+    intentos integer DEFAULT 1 NOT NULL,
+    mirado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_cyn_correo_mirado_asunto_check CHECK (((asunto IS NULL) OR (length(asunto) <= 300))),
+    CONSTRAINT conta_cyn_correo_mirado_gmail_id_check CHECK ((length(gmail_id) <= 60)),
+    CONSTRAINT conta_cyn_correo_mirado_resultado_check CHECK ((resultado = ANY (ARRAY['traida'::text, 'repetida'::text, 'no_es'::text, 'error'::text])))
+);
+
+
+--
+-- Name: TABLE conta_cyn_correo_mirado; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_correo_mirado IS 'COR1 · Los correos con PDF ya mirados. «error» se reintenta hasta tres veces.';
+
+
+--
 -- Name: conta_cyn_dehu; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -214201,6 +216838,89 @@ COMMENT ON TABLE public.conta_cyn_dehu IS 'DEH1 · La autorización de cada clie
 
 
 --
+-- Name: conta_cyn_dehu_peticion; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_dehu_peticion (
+    account_id uuid NOT NULL,
+    party_id uuid NOT NULL,
+    quien text NOT NULL,
+    texto text NOT NULL,
+    preparada_at timestamp with time zone DEFAULT now() NOT NULL,
+    preparada_por uuid,
+    revisada_at timestamp with time zone,
+    revisada_por uuid,
+    CONSTRAINT conta_cyn_dehu_peticion_quien_check CHECK ((quien = ANY (ARRAY['cliente'::text, 'despacho'::text]))),
+    CONSTRAINT conta_cyn_dehu_peticion_texto_check CHECK (((length(btrim(texto)) >= 1) AND (length(btrim(texto)) <= 6000)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_dehu_peticion; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_dehu_peticion IS 'FIR1 · El texto para pedir a un cliente que autorice al despacho en la DEHú. quien: firma el cliente, o el despacho con el certificado que ya custodia y su permiso. Sin revisada_at es un borrador. Sumied no lo envía.';
+
+
+--
+-- Name: conta_cyn_dehu_receptor; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_dehu_receptor (
+    account_id uuid NOT NULL,
+    nombre text NOT NULL,
+    nif text NOT NULL,
+    contacto text NOT NULL,
+    cambiado_at timestamp with time zone DEFAULT now() NOT NULL,
+    cambiado_por uuid,
+    CONSTRAINT conta_cyn_dehu_receptor_contacto_check CHECK (((length(btrim(contacto)) >= 1) AND (length(btrim(contacto)) <= 300))),
+    CONSTRAINT conta_cyn_dehu_receptor_nif_check CHECK (((length(btrim(nif)) >= 1) AND (length(btrim(nif)) <= 20))),
+    CONSTRAINT conta_cyn_dehu_receptor_nombre_check CHECK (((length(btrim(nombre)) >= 1) AND (length(btrim(nombre)) <= 200)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_dehu_receptor; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_dehu_receptor IS 'FIR1 · Quién recoge las notificaciones de la DEHú: la empresa a la que autoriza cada cliente, y a quién preguntar. Sin claves ni certificados.';
+
+
+--
+-- Name: conta_cyn_lectura; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_lectura (
+    notificacion_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    estado text DEFAULT 'pendiente'::text NOT NULL,
+    datos jsonb,
+    fallo text,
+    intentos integer DEFAULT 0 NOT NULL,
+    tomada_at timestamp with time zone,
+    hecha_at timestamp with time zone,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    CONSTRAINT conta_cyn_lectura_estado_check CHECK ((estado = ANY (ARRAY['pendiente'::text, 'lista'::text, 'error'::text]))),
+    CONSTRAINT conta_cyn_lectura_fallo_check CHECK (((fallo IS NULL) OR (length(fallo) <= 300)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_lectura; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_lectura IS 'REQ1 · Lo que dice el documento de una notificación, leído con IA y sin comprobar: {modelo, impuesto, ejercicio, periodos, pide, facturas, importes, motivos, embargo, recurso, donde, resumen}.';
+
+
+--
+-- Name: COLUMN conta_cyn_lectura.version; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_cyn_lectura.version IS 'REQ2 · Con qué versión de la lectura se ha intentado por última vez.';
+
+
+--
 -- Name: conta_cyn_notificacion_aviso; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -214218,6 +216938,147 @@ CREATE TABLE public.conta_cyn_notificacion_aviso (
 --
 
 COMMENT ON TABLE public.conta_cyn_notificacion_aviso IS 'NOT1 · Los avisos de plazo ya dados: uno por notificación, fecha y días que quedaban.';
+
+
+--
+-- Name: conta_cyn_respuesta; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_respuesta (
+    notificacion_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    estado text DEFAULT 'pendiente'::text NOT NULL,
+    borrador text,
+    faltan jsonb DEFAULT '[]'::jsonb NOT NULL,
+    fallo text,
+    intentos integer DEFAULT 0 NOT NULL,
+    tomada_at timestamp with time zone,
+    hecha_at timestamp with time zone,
+    pedida_por uuid,
+    editado_at timestamp with time zone,
+    editado_por uuid,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_cyn_respuesta_borrador_check CHECK (((borrador IS NULL) OR (length(borrador) <= 40000))),
+    CONSTRAINT conta_cyn_respuesta_estado_check CHECK ((estado = ANY (ARRAY['pendiente'::text, 'lista'::text, 'error'::text]))),
+    CONSTRAINT conta_cyn_respuesta_fallo_check CHECK (((fallo IS NULL) OR (length(fallo) <= 300)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_respuesta; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_respuesta IS 'REQ1 · El borrador de contestación de una notificación. Nunca se envía ni se presenta desde Sumied.';
+
+
+--
+-- Name: conta_cyn_simulacro; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_simulacro (
+    party_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid,
+    huecos jsonb DEFAULT '{}'::jsonb NOT NULL,
+    hecho_at timestamp with time zone DEFAULT now() NOT NULL,
+    hecho_por uuid,
+    fallo text,
+    CONSTRAINT conta_cyn_simulacro_fallo_check CHECK (((fallo IS NULL) OR (length(fallo) <= 300))),
+    CONSTRAINT conta_cyn_simulacro_huecos_check CHECK ((jsonb_typeof(huecos) = 'object'::text))
+);
+
+
+--
+-- Name: TABLE conta_cyn_simulacro; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_simulacro IS 'SIM1 · El último simulacro de inspección de cada cliente: por comprobación, cuántos huecos, su importe y ejemplos. n nulo = no se ha podido mirar.';
+
+
+--
+-- Name: conta_cyn_simulacro_nota; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_simulacro_nota (
+    party_id uuid NOT NULL,
+    clave text NOT NULL,
+    account_id uuid NOT NULL,
+    que text NOT NULL,
+    n integer,
+    motivo text,
+    por uuid DEFAULT auth.uid(),
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_cyn_simulacro_nota_clave_check CHECK ((clave ~ '^[a-z0-9_]{3,40}$'::text)),
+    CONSTRAINT conta_cyn_simulacro_nota_motivo_check CHECK (((motivo IS NULL) OR (length(motivo) <= 500))),
+    CONSTRAINT conta_cyn_simulacro_nota_que_check CHECK ((que = ANY (ARRAY['lo_tiene'::text, 'no_aplica'::text])))
+);
+
+
+--
+-- Name: TABLE conta_cyn_simulacro_nota; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_simulacro_nota IS 'SIM1 · Lo que una persona ha dicho de una comprobación del simulacro. n: cuántos huecos había entonces; si hay más, vuelve a salir.';
+
+
+--
+-- Name: conta_cyn_sospecha; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_sospecha (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    party_id uuid,
+    notificacion_id uuid,
+    recibido_el date NOT NULL,
+    remitente text,
+    texto text NOT NULL,
+    senales jsonb DEFAULT '[]'::jsonb NOT NULL,
+    propuesta text NOT NULL,
+    decision text,
+    decidida_at timestamp with time zone,
+    decidida_por uuid,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid,
+    CONSTRAINT conta_cyn_sospecha_check CHECK (((decision IS NULL) = (decidida_at IS NULL))),
+    CONSTRAINT conta_cyn_sospecha_decision_check CHECK ((decision = ANY (ARRAY['falsa'::text, 'verdadera'::text]))),
+    CONSTRAINT conta_cyn_sospecha_propuesta_check CHECK ((propuesta = ANY (ARRAY['falsa'::text, 'en_buzon'::text, 'sin_confirmar'::text]))),
+    CONSTRAINT conta_cyn_sospecha_remitente_check CHECK ((length(remitente) <= 300)),
+    CONSTRAINT conta_cyn_sospecha_senales_check CHECK ((jsonb_typeof(senales) = 'array'::text)),
+    CONSTRAINT conta_cyn_sospecha_texto_check CHECK (((length(btrim(texto)) >= 1) AND (length(btrim(texto)) <= 8000)))
+);
+
+
+--
+-- Name: TABLE conta_cyn_sospecha; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_sospecha IS 'VER1 · Un correo o SMS que dice venir de un organismo y del que se duda: lo que Sumied ha visto (propuesta) y lo que decide una persona (decision).';
+
+
+--
+-- Name: conta_cyn_subv_decision; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_cyn_subv_decision (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    numero text NOT NULL,
+    party_id uuid,
+    que text NOT NULL,
+    nota text,
+    por uuid DEFAULT auth.uid(),
+    at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_cyn_subv_decision_nota_check CHECK (((nota IS NULL) OR (length(nota) <= 500))),
+    CONSTRAINT conta_cyn_subv_decision_que_check CHECK ((que = ANY (ARRAY['interesa'::text, 'apartada'::text])))
+);
+
+
+--
+-- Name: TABLE conta_cyn_subv_decision; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_cyn_subv_decision IS 'SUB1 · Lo que el despacho decide de una convocatoria: para todos (sin cliente) o para uno. Solo se apunta.';
 
 
 --
@@ -214888,7 +217749,7 @@ CREATE TABLE public.conta_drive_fichero (
     visto_at timestamp with time zone DEFAULT now() NOT NULL,
     intentos_documento integer DEFAULT 0 NOT NULL,
     avisado_at timestamp with time zone,
-    CONSTRAINT conta_drive_fichero_estado_check CHECK ((estado = ANY (ARRAY['factura'::text, 'repetida'::text, 'repetido'::text, 'fuera'::text, 'no_es_factura'::text, 'error'::text, 'antiguo'::text, 'no_se_lee'::text])))
+    CONSTRAINT conta_drive_fichero_estado_check CHECK ((estado = ANY (ARRAY['factura'::text, 'repetida'::text, 'repetido'::text, 'fuera'::text, 'no_es_factura'::text, 'error'::text, 'antiguo'::text, 'no_se_lee'::text, 'varias'::text])))
 );
 
 
@@ -215076,6 +217937,45 @@ CREATE TABLE public.conta_drive_remitente (
 --
 
 COMMENT ON TABLE public.conta_drive_remitente IS 'GDP1 · Remitentes de proveedores de una empresa: sus correos con adjunto del buzón compartido van a la carpeta de gastos de esa empresa.';
+
+
+--
+-- Name: conta_drive_reparto; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_drive_reparto (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    carpeta_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    drive_id text NOT NULL,
+    md5 text DEFAULT ''::text NOT NULL,
+    nombre text,
+    ruta text,
+    creado_en_drive timestamp with time zone,
+    paginas integer NOT NULL,
+    estado text NOT NULL,
+    partes jsonb,
+    motivo text,
+    uso jsonb DEFAULT '[]'::jsonb NOT NULL,
+    creado_en timestamp with time zone DEFAULT now() NOT NULL,
+    cambiado_en timestamp with time zone DEFAULT now() NOT NULL,
+    avisado_en timestamp with time zone,
+    CONSTRAINT conta_drive_reparto_check CHECK (
+CASE
+    WHEN (estado = ANY (ARRAY['propuesto'::text, 'varias'::text, 'a_mano'::text])) THEN COALESCE(((jsonb_typeof(partes) = 'array'::text) AND (jsonb_array_length(partes) >= 2)), false)
+    ELSE (partes IS NULL)
+END),
+    CONSTRAINT conta_drive_reparto_estado_check CHECK ((estado = ANY (ARRAY['una'::text, 'propuesto'::text, 'varias'::text, 'duda'::text, 'a_mano'::text]))),
+    CONSTRAINT conta_drive_reparto_paginas_check CHECK ((paginas > 0))
+);
+
+
+--
+-- Name: TABLE conta_drive_reparto; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_drive_reparto IS 'VAR1 · Cuántas facturas trae cada PDF de Drive y en qué páginas está cada una. Se pregunta una vez. una, propuesto, varias, duda o a_mano.';
 
 
 --
@@ -223098,6 +225998,25 @@ COMMENT ON TABLE public.conta_respaldo_7methj_emitidas IS 'VEX3 · Las ventas si
 
 
 --
+-- Name: conta_respaldo_7methj_partes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_respaldo_7methj_partes (
+    tabla text NOT NULL,
+    fila text NOT NULL,
+    antes jsonb,
+    at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE conta_respaldo_7methj_partes; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_respaldo_7methj_partes IS 'VEX4 · Las partes sin I.V.A. del 4T de 2026 de tres sociedades: cómo estaba, antes de la 20261231T0740, cada apunte y cada huella que cambia, y lo que se añade. Solo para su vuelta atrás.';
+
+
+--
 -- Name: conta_respaldo_7y1o50_noc1; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -224385,6 +227304,63 @@ CREATE TABLE public.conta_usuario (
 --
 
 COMMENT ON TABLE public.conta_usuario IS 'Usuarios y entrada · Los usuarios del despacho, como «Mantenimiento de usuarios» de ERP10. Entran con su número o su nombre y su clave. Lo escriben solo las funciones de borde conta-usuarios y conta-entrar.';
+
+
+--
+-- Name: conta_venta_cliente_empresa; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_venta_cliente_empresa (
+    company_id uuid NOT NULL,
+    party_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    creado_at timestamp with time zone DEFAULT now() NOT NULL,
+    creado_por uuid
+);
+
+
+--
+-- Name: TABLE conta_venta_cliente_empresa; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_venta_cliente_empresa IS 'TER1 · El cliente dado de alta (o elegido por su NIF) desde una empresa de un despacho: para que salga en la suya antes de su primera factura. La escribe solo conta_venta_cliente_en_empresa.';
+
+
+--
+-- Name: conta_venta_papel; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.conta_venta_papel (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    company_id uuid NOT NULL,
+    fichero_id uuid NOT NULL,
+    venta jsonb NOT NULL,
+    fecha date NOT NULL,
+    file_bucket text NOT NULL,
+    file_path text NOT NULL,
+    estado text DEFAULT 'propuesta'::text NOT NULL,
+    motivo text,
+    intentos integer DEFAULT 0 NOT NULL,
+    actividad_erp10 integer,
+    numero_erp10 integer,
+    escrita boolean DEFAULT false NOT NULL,
+    alta_intentada_en timestamp with time zone,
+    son_dos boolean DEFAULT false NOT NULL,
+    texto_antes text,
+    creada_en timestamp with time zone DEFAULT now() NOT NULL,
+    cambiada_en timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT conta_venta_papel_estado_check CHECK ((estado = ANY (ARRAY['propuesta'::text, 'lista'::text, 'enviando'::text, 'fallo'::text, 'sin_pdf'::text, 'entrada'::text, 'parada'::text]))),
+    CONSTRAINT conta_venta_papel_fecha_check CHECK ((fecha >= '2026-10-01'::date)),
+    CONSTRAINT conta_venta_papel_intentos_check CHECK ((intentos >= 0))
+);
+
+
+--
+-- Name: TABLE conta_venta_papel; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.conta_venta_papel IS 'VEN2 · Las ventas de los clientes que llegan en papel (Drive) y van a sus libros en ERP10; de ahí vuelven solas a Sumied. propuesta, lista, enviando, fallo, sin_pdf, entrada o parada.';
 
 
 --
@@ -241855,6 +244831,22 @@ ALTER TABLE ONLY public.conta_cyn_aviso
 
 
 --
+-- Name: conta_cyn_bdns conta_cyn_bdns_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_bdns
+    ADD CONSTRAINT conta_cyn_bdns_pkey PRIMARY KEY (numero);
+
+
+--
+-- Name: conta_cyn_carta conta_cyn_carta_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_carta
+    ADD CONSTRAINT conta_cyn_carta_pkey PRIMARY KEY (notificacion_id);
+
+
+--
 -- Name: conta_cyn_certificado conta_cyn_certificado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -241863,11 +244855,59 @@ ALTER TABLE ONLY public.conta_cyn_certificado
 
 
 --
+-- Name: conta_cyn_comprobacion conta_cyn_comprobacion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_comprobacion
+    ADD CONSTRAINT conta_cyn_comprobacion_pkey PRIMARY KEY (notificacion_id);
+
+
+--
+-- Name: conta_cyn_correo_mirado conta_cyn_correo_mirado_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_correo_mirado
+    ADD CONSTRAINT conta_cyn_correo_mirado_pkey PRIMARY KEY (buzon_id, gmail_id);
+
+
+--
+-- Name: conta_cyn_correo conta_cyn_correo_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_correo
+    ADD CONSTRAINT conta_cyn_correo_pkey PRIMARY KEY (buzon_id);
+
+
+--
+-- Name: conta_cyn_dehu_peticion conta_cyn_dehu_peticion_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_dehu_peticion
+    ADD CONSTRAINT conta_cyn_dehu_peticion_pkey PRIMARY KEY (account_id, party_id);
+
+
+--
 -- Name: conta_cyn_dehu conta_cyn_dehu_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.conta_cyn_dehu
     ADD CONSTRAINT conta_cyn_dehu_pkey PRIMARY KEY (account_id, party_id);
+
+
+--
+-- Name: conta_cyn_dehu_receptor conta_cyn_dehu_receptor_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_dehu_receptor
+    ADD CONSTRAINT conta_cyn_dehu_receptor_pkey PRIMARY KEY (account_id);
+
+
+--
+-- Name: conta_cyn_lectura conta_cyn_lectura_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_lectura
+    ADD CONSTRAINT conta_cyn_lectura_pkey PRIMARY KEY (notificacion_id);
 
 
 --
@@ -241884,6 +244924,54 @@ ALTER TABLE ONLY public.conta_cyn_notificacion_aviso
 
 ALTER TABLE ONLY public.conta_cyn_notificacion
     ADD CONSTRAINT conta_cyn_notificacion_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_cyn_respuesta conta_cyn_respuesta_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_respuesta
+    ADD CONSTRAINT conta_cyn_respuesta_pkey PRIMARY KEY (notificacion_id);
+
+
+--
+-- Name: conta_cyn_simulacro_nota conta_cyn_simulacro_nota_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_simulacro_nota
+    ADD CONSTRAINT conta_cyn_simulacro_nota_pkey PRIMARY KEY (party_id, clave);
+
+
+--
+-- Name: conta_cyn_simulacro conta_cyn_simulacro_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_simulacro
+    ADD CONSTRAINT conta_cyn_simulacro_pkey PRIMARY KEY (party_id);
+
+
+--
+-- Name: conta_cyn_sospecha conta_cyn_sospecha_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_sospecha
+    ADD CONSTRAINT conta_cyn_sospecha_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_cyn_subv_decision conta_cyn_subv_decision_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_subv_decision
+    ADD CONSTRAINT conta_cyn_subv_decision_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_cyn_subv_decision conta_cyn_subv_decision_una; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_subv_decision
+    ADD CONSTRAINT conta_cyn_subv_decision_una UNIQUE NULLS NOT DISTINCT (account_id, numero, party_id);
 
 
 --
@@ -242212,6 +245300,22 @@ ALTER TABLE ONLY public.conta_drive_remitente
 
 ALTER TABLE ONLY public.conta_drive_remitente
     ADD CONSTRAINT conta_drive_remitente_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: conta_drive_reparto conta_drive_reparto_carpeta_id_drive_id_md5_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_drive_reparto
+    ADD CONSTRAINT conta_drive_reparto_carpeta_id_drive_id_md5_key UNIQUE (carpeta_id, drive_id, md5);
+
+
+--
+-- Name: conta_drive_reparto conta_drive_reparto_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_drive_reparto
+    ADD CONSTRAINT conta_drive_reparto_pkey PRIMARY KEY (id);
 
 
 --
@@ -244703,6 +247807,14 @@ ALTER TABLE ONLY public.conta_respaldo_7methj_emitidas
 
 
 --
+-- Name: conta_respaldo_7methj_partes conta_respaldo_7methj_partes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_respaldo_7methj_partes
+    ADD CONSTRAINT conta_respaldo_7methj_partes_pkey PRIMARY KEY (tabla, fila);
+
+
+--
 -- Name: conta_respaldo_7y1o50_noc1 conta_respaldo_7y1o50_noc1_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -245188,6 +248300,30 @@ ALTER TABLE ONLY public.conta_usuario
 
 ALTER TABLE ONLY public.conta_usuario
     ADD CONSTRAINT conta_usuario_user_key UNIQUE (account_id, user_id);
+
+
+--
+-- Name: conta_venta_cliente_empresa conta_venta_cliente_empresa_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_cliente_empresa
+    ADD CONSTRAINT conta_venta_cliente_empresa_pkey PRIMARY KEY (company_id, party_id);
+
+
+--
+-- Name: conta_venta_papel conta_venta_papel_fichero_id_key; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_papel
+    ADD CONSTRAINT conta_venta_papel_fichero_id_key UNIQUE (fichero_id);
+
+
+--
+-- Name: conta_venta_papel conta_venta_papel_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_papel
+    ADD CONSTRAINT conta_venta_papel_pkey PRIMARY KEY (id);
 
 
 --
@@ -252472,6 +255608,20 @@ CREATE INDEX conta_cyn_apoderamiento_cliente_idx ON public.conta_cyn_apoderamien
 
 
 --
+-- Name: conta_cyn_bdns_leer_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_bdns_leer_idx ON public.conta_cyn_bdns USING btree (recibida_el DESC) WHERE (estado = 'por_leer'::text);
+
+
+--
+-- Name: conta_cyn_bdns_util_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_bdns_util_idx ON public.conta_cyn_bdns USING btree (fin) WHERE (estado = 'util'::text);
+
+
+--
 -- Name: conta_cyn_certificado_caduca_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -252483,6 +255633,13 @@ CREATE INDEX conta_cyn_certificado_caduca_idx ON public.conta_cyn_certificado US
 --
 
 CREATE INDEX conta_cyn_certificado_cliente_idx ON public.conta_cyn_certificado USING btree (account_id, party_id);
+
+
+--
+-- Name: conta_cyn_comprobacion_cuenta_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_comprobacion_cuenta_idx ON public.conta_cyn_comprobacion USING btree (account_id);
 
 
 --
@@ -252504,6 +255661,41 @@ CREATE INDEX conta_cyn_notificacion_cliente_idx ON public.conta_cyn_notificacion
 --
 
 CREATE UNIQUE INDEX conta_cyn_notificacion_ref_idx ON public.conta_cyn_notificacion USING btree (account_id, origen, origen_ref) WHERE (origen_ref IS NOT NULL);
+
+
+--
+-- Name: conta_cyn_simulacro_cuenta_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_simulacro_cuenta_idx ON public.conta_cyn_simulacro USING btree (account_id, hecho_at);
+
+
+--
+-- Name: conta_cyn_simulacro_nota_cuenta_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_simulacro_nota_cuenta_idx ON public.conta_cyn_simulacro_nota USING btree (account_id);
+
+
+--
+-- Name: conta_cyn_sospecha_cuenta_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_sospecha_cuenta_idx ON public.conta_cyn_sospecha USING btree (account_id, creado_at DESC);
+
+
+--
+-- Name: conta_cyn_subv_decision_numero_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_subv_decision_numero_idx ON public.conta_cyn_subv_decision USING btree (numero);
+
+
+--
+-- Name: conta_cyn_subv_decision_party_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_cyn_subv_decision_party_idx ON public.conta_cyn_subv_decision USING btree (party_id) WHERE (party_id IS NOT NULL);
 
 
 --
@@ -252637,6 +255829,20 @@ CREATE INDEX conta_drive_pasada_carpeta ON public.conta_drive_pasada USING btree
 --
 
 CREATE INDEX conta_drive_rastreo_por_hacer ON public.conta_drive_rastreo USING btree (pedido_at) WHERE (hecho_at IS NULL);
+
+
+--
+-- Name: conta_drive_reparto_empresa; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_drive_reparto_empresa ON public.conta_drive_reparto USING btree (company_id);
+
+
+--
+-- Name: conta_drive_reparto_md5; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_drive_reparto_md5 ON public.conta_drive_reparto USING btree (account_id, md5);
 
 
 --
@@ -254310,6 +257516,27 @@ CREATE INDEX conta_union_codigo_mano_cuenta ON public.conta_union_codigo_mano US
 --
 
 CREATE INDEX conta_usuario_nombre_idx ON public.conta_usuario USING btree (account_id, lower(nombre));
+
+
+--
+-- Name: conta_venta_cliente_empresa_ficha; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_venta_cliente_empresa_ficha ON public.conta_venta_cliente_empresa USING btree (party_id);
+
+
+--
+-- Name: conta_venta_papel_cuenta_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_venta_papel_cuenta_idx ON public.conta_venta_papel USING btree (account_id);
+
+
+--
+-- Name: conta_venta_papel_empresa_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX conta_venta_papel_empresa_idx ON public.conta_venta_papel USING btree (company_id, estado);
 
 
 --
@@ -259854,6 +263081,13 @@ CREATE TRIGGER conta_crm_z_alta AFTER INSERT OR UPDATE ON public.conta_cyn_notif
 --
 
 CREATE TRIGGER conta_crm_z_alta AFTER INSERT OR UPDATE ON public.conta_despacho_empresa FOR EACH ROW EXECUTE FUNCTION public._conta_crm_alta_apuntar();
+
+
+--
+-- Name: conta_cyn_notificacion conta_cyn_a_callada; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER conta_cyn_a_callada BEFORE INSERT OR UPDATE ON public.conta_cyn_notificacion FOR EACH ROW WHEN ((new.origen = 'correo'::text)) EXECUTE FUNCTION public._conta_cyn_correo_callada();
 
 
 --
@@ -269491,6 +272725,22 @@ ALTER TABLE ONLY public.conta_cyn_aviso
 
 
 --
+-- Name: conta_cyn_carta conta_cyn_carta_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_carta
+    ADD CONSTRAINT conta_cyn_carta_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_carta conta_cyn_carta_notificacion_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_carta
+    ADD CONSTRAINT conta_cyn_carta_notificacion_id_fkey FOREIGN KEY (notificacion_id) REFERENCES public.conta_cyn_notificacion(id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_cyn_certificado conta_cyn_certificado_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -269507,11 +272757,91 @@ ALTER TABLE ONLY public.conta_cyn_certificado
 
 
 --
+-- Name: conta_cyn_comprobacion conta_cyn_comprobacion_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_comprobacion
+    ADD CONSTRAINT conta_cyn_comprobacion_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_comprobacion conta_cyn_comprobacion_notificacion_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_comprobacion
+    ADD CONSTRAINT conta_cyn_comprobacion_notificacion_id_fkey FOREIGN KEY (notificacion_id) REFERENCES public.conta_cyn_notificacion(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_correo conta_cyn_correo_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_correo
+    ADD CONSTRAINT conta_cyn_correo_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_correo conta_cyn_correo_buzon_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_correo
+    ADD CONSTRAINT conta_cyn_correo_buzon_id_fkey FOREIGN KEY (buzon_id) REFERENCES public.conta_crm_canal_buzon(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_correo_mirado conta_cyn_correo_mirado_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_correo_mirado
+    ADD CONSTRAINT conta_cyn_correo_mirado_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_correo_mirado conta_cyn_correo_mirado_buzon_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_correo_mirado
+    ADD CONSTRAINT conta_cyn_correo_mirado_buzon_id_fkey FOREIGN KEY (buzon_id) REFERENCES public.conta_cyn_correo(buzon_id) ON DELETE CASCADE;
+
+
+--
 -- Name: conta_cyn_dehu conta_cyn_dehu_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.conta_cyn_dehu
     ADD CONSTRAINT conta_cyn_dehu_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_dehu_peticion conta_cyn_dehu_peticion_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_dehu_peticion
+    ADD CONSTRAINT conta_cyn_dehu_peticion_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_dehu_receptor conta_cyn_dehu_receptor_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_dehu_receptor
+    ADD CONSTRAINT conta_cyn_dehu_receptor_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_lectura conta_cyn_lectura_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_lectura
+    ADD CONSTRAINT conta_cyn_lectura_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_lectura conta_cyn_lectura_notificacion_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_lectura
+    ADD CONSTRAINT conta_cyn_lectura_notificacion_id_fkey FOREIGN KEY (notificacion_id) REFERENCES public.conta_cyn_notificacion(id) ON DELETE CASCADE;
 
 
 --
@@ -269544,6 +272874,102 @@ ALTER TABLE ONLY public.conta_cyn_notificacion_aviso
 
 ALTER TABLE ONLY public.conta_cyn_notificacion
     ADD CONSTRAINT conta_cyn_notificacion_tarea_id_fkey FOREIGN KEY (tarea_id) REFERENCES public.conta_crm_tarea(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_cyn_respuesta conta_cyn_respuesta_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_respuesta
+    ADD CONSTRAINT conta_cyn_respuesta_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_respuesta conta_cyn_respuesta_notificacion_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_respuesta
+    ADD CONSTRAINT conta_cyn_respuesta_notificacion_id_fkey FOREIGN KEY (notificacion_id) REFERENCES public.conta_cyn_notificacion(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_simulacro conta_cyn_simulacro_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_simulacro
+    ADD CONSTRAINT conta_cyn_simulacro_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_simulacro conta_cyn_simulacro_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_simulacro
+    ADD CONSTRAINT conta_cyn_simulacro_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_cyn_simulacro_nota conta_cyn_simulacro_nota_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_simulacro_nota
+    ADD CONSTRAINT conta_cyn_simulacro_nota_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_simulacro_nota conta_cyn_simulacro_nota_party_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_simulacro_nota
+    ADD CONSTRAINT conta_cyn_simulacro_nota_party_id_fkey FOREIGN KEY (party_id) REFERENCES public.party(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_simulacro conta_cyn_simulacro_party_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_simulacro
+    ADD CONSTRAINT conta_cyn_simulacro_party_id_fkey FOREIGN KEY (party_id) REFERENCES public.party(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_sospecha conta_cyn_sospecha_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_sospecha
+    ADD CONSTRAINT conta_cyn_sospecha_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_sospecha conta_cyn_sospecha_notificacion_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_sospecha
+    ADD CONSTRAINT conta_cyn_sospecha_notificacion_id_fkey FOREIGN KEY (notificacion_id) REFERENCES public.conta_cyn_notificacion(id) ON DELETE SET NULL;
+
+
+--
+-- Name: conta_cyn_subv_decision conta_cyn_subv_decision_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_subv_decision
+    ADD CONSTRAINT conta_cyn_subv_decision_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_subv_decision conta_cyn_subv_decision_numero_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_subv_decision
+    ADD CONSTRAINT conta_cyn_subv_decision_numero_fkey FOREIGN KEY (numero) REFERENCES public.conta_cyn_bdns(numero) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_cyn_subv_decision conta_cyn_subv_decision_party_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_cyn_subv_decision
+    ADD CONSTRAINT conta_cyn_subv_decision_party_id_fkey FOREIGN KEY (party_id) REFERENCES public.party(id) ON DELETE CASCADE;
 
 
 --
@@ -269976,6 +273402,30 @@ ALTER TABLE ONLY public.conta_drive_remitente
 
 ALTER TABLE ONLY public.conta_drive_remitente
     ADD CONSTRAINT conta_drive_remitente_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_drive_reparto conta_drive_reparto_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_drive_reparto
+    ADD CONSTRAINT conta_drive_reparto_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_drive_reparto conta_drive_reparto_carpeta_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_drive_reparto
+    ADD CONSTRAINT conta_drive_reparto_carpeta_id_fkey FOREIGN KEY (carpeta_id) REFERENCES public.conta_drive_carpeta(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_drive_reparto conta_drive_reparto_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_drive_reparto
+    ADD CONSTRAINT conta_drive_reparto_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
 
 
 --
@@ -274936,6 +278386,54 @@ ALTER TABLE ONLY public.conta_usuario
 
 ALTER TABLE ONLY public.conta_usuario
     ADD CONSTRAINT conta_usuario_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_venta_cliente_empresa conta_venta_cliente_empresa_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_cliente_empresa
+    ADD CONSTRAINT conta_venta_cliente_empresa_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_venta_cliente_empresa conta_venta_cliente_empresa_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_cliente_empresa
+    ADD CONSTRAINT conta_venta_cliente_empresa_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_venta_cliente_empresa conta_venta_cliente_empresa_party_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_cliente_empresa
+    ADD CONSTRAINT conta_venta_cliente_empresa_party_id_fkey FOREIGN KEY (party_id) REFERENCES public.party(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_venta_papel conta_venta_papel_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_papel
+    ADD CONSTRAINT conta_venta_papel_account_id_fkey FOREIGN KEY (account_id) REFERENCES public.accounts(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_venta_papel conta_venta_papel_company_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_papel
+    ADD CONSTRAINT conta_venta_papel_company_id_fkey FOREIGN KEY (company_id) REFERENCES public.company(id) ON DELETE CASCADE;
+
+
+--
+-- Name: conta_venta_papel conta_venta_papel_fichero_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.conta_venta_papel
+    ADD CONSTRAINT conta_venta_papel_fichero_id_fkey FOREIGN KEY (fichero_id) REFERENCES public.conta_drive_fichero(id) ON DELETE CASCADE;
 
 
 --
@@ -285656,6 +289154,20 @@ CREATE POLICY acc_limite ON public.conta_cyn_aviso AS RESTRICTIVE TO authenticat
 
 
 --
+-- Name: conta_cyn_bdns acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_bdns AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_bdns'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_bdns'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_carta acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_carta AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_carta'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_carta'::text) AS _acc_lee_tabla)));
+
+
+--
 -- Name: conta_cyn_certificado acc_limite; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -285663,10 +289175,52 @@ CREATE POLICY acc_limite ON public.conta_cyn_certificado AS RESTRICTIVE TO authe
 
 
 --
+-- Name: conta_cyn_comprobacion acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_comprobacion AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_comprobacion'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_comprobacion'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_correo acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_correo AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_correo'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_correo'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_correo_mirado acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_correo_mirado AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_correo_mirado'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_correo_mirado'::text) AS _acc_lee_tabla)));
+
+
+--
 -- Name: conta_cyn_dehu acc_limite; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY acc_limite ON public.conta_cyn_dehu AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_dehu'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_dehu'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_dehu_peticion acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_dehu_peticion AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_dehu_peticion'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_dehu_peticion'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_dehu_receptor acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_dehu_receptor AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_dehu_receptor'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_dehu_receptor'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_lectura acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_lectura AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_lectura'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_lectura'::text) AS _acc_lee_tabla)));
 
 
 --
@@ -285681,6 +289235,41 @@ CREATE POLICY acc_limite ON public.conta_cyn_notificacion AS RESTRICTIVE TO auth
 --
 
 CREATE POLICY acc_limite ON public.conta_cyn_notificacion_aviso AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_notificacion_aviso'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_notificacion_aviso'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_respuesta acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_respuesta AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_respuesta'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_respuesta'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_simulacro acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_simulacro AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_cyn_simulacro'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id]))))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_cyn_simulacro'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id])))));
+
+
+--
+-- Name: conta_cyn_simulacro_nota acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_simulacro_nota AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_simulacro_nota'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_simulacro_nota'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_sospecha acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_sospecha AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_sospecha'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_sospecha'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_cyn_subv_decision acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_cyn_subv_decision AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_subv_decision'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_cyn_subv_decision'::text) AS _acc_lee_tabla)));
 
 
 --
@@ -285866,10 +289455,31 @@ CREATE POLICY acc_limite ON public.conta_drive_pasada AS RESTRICTIVE TO authenti
 
 
 --
+-- Name: conta_drive_proveedor_correo acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_drive_proveedor_correo AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_drive_proveedor_correo'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_drive_proveedor_correo'::text) AS _acc_lee_tabla)));
+
+
+--
 -- Name: conta_drive_rastreo acc_limite; Type: POLICY; Schema: public; Owner: -
 --
 
 CREATE POLICY acc_limite ON public.conta_drive_rastreo AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_drive_rastreo'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_drive_rastreo'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_drive_remitente acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_drive_remitente AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_drive_remitente'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id]))))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_drive_remitente'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id])))));
+
+
+--
+-- Name: conta_drive_reparto acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_drive_reparto AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_drive_reparto'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id]))))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_drive_reparto'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id])))));
 
 
 --
@@ -286570,6 +290180,13 @@ CREATE POLICY acc_limite ON public.conta_gc_cliente_datos AS RESTRICTIVE TO auth
 --
 
 CREATE POLICY acc_limite ON public.conta_gc_cobro AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_gc_cobro'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id]))))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_gc_cobro'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id])))));
+
+
+--
+-- Name: conta_gc_cobro_aviso acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_gc_cobro_aviso AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_gc_cobro_aviso'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id]))))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_gc_cobro_aviso'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id])))));
 
 
 --
@@ -287637,6 +291254,13 @@ CREATE POLICY acc_limite ON public.conta_respaldo_7methj_emitidas AS RESTRICTIVE
 
 
 --
+-- Name: conta_respaldo_7methj_partes acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_respaldo_7methj_partes AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_respaldo_7methj_partes'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_respaldo_7methj_partes'::text) AS _acc_lee_tabla)));
+
+
+--
 -- Name: conta_respaldo_7y1o50_noc1 acc_limite; Type: POLICY; Schema: public; Owner: -
 --
 
@@ -287956,6 +291580,20 @@ CREATE POLICY acc_limite ON public.conta_union_codigo_mano AS RESTRICTIVE TO aut
 --
 
 CREATE POLICY acc_limite ON public.conta_usuario AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_usuario'::text) AS _acc_lee_tabla))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR ( SELECT public._acc_lee_tabla('conta_usuario'::text) AS _acc_lee_tabla)));
+
+
+--
+-- Name: conta_venta_cliente_empresa acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_venta_cliente_empresa AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_venta_cliente_empresa'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id]))))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_venta_cliente_empresa'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id])))));
+
+
+--
+-- Name: conta_venta_papel acc_limite; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY acc_limite ON public.conta_venta_papel AS RESTRICTIVE TO authenticated USING ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_venta_papel'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id]))))) WITH CHECK ((( SELECT public._acc_libre() AS _acc_libre) OR (( SELECT public._acc_lee_tabla('conta_venta_papel'::text) AS _acc_lee_tabla) AND ((company_id IS NULL) OR ( SELECT public._acc_todas() AS _acc_todas) OR (( SELECT public._acc_empresas() AS _acc_empresas) @> ARRAY[company_id])))));
 
 
 --
@@ -293885,6 +297523,32 @@ CREATE POLICY conta_cyn_aviso_ver ON public.conta_cyn_aviso FOR SELECT TO authen
 
 
 --
+-- Name: conta_cyn_bdns; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_bdns ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_bdns conta_cyn_bdns_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_bdns_ver ON public.conta_cyn_bdns FOR SELECT TO authenticated USING (true);
+
+
+--
+-- Name: conta_cyn_carta; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_carta ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_carta conta_cyn_carta_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_carta_ver ON public.conta_cyn_carta FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
 -- Name: conta_cyn_certificado; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -293905,10 +297569,68 @@ CREATE POLICY conta_cyn_certificado_ver ON public.conta_cyn_certificado FOR SELE
 
 
 --
+-- Name: conta_cyn_comprobacion; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_comprobacion ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_comprobacion conta_cyn_comprobacion_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_comprobacion_ver ON public.conta_cyn_comprobacion FOR SELECT TO authenticated USING (( SELECT public.belongs_to_account(conta_cyn_comprobacion.account_id) AS belongs_to_account));
+
+
+--
+-- Name: conta_cyn_correo; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_correo ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_correo_mirado; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_correo_mirado ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: conta_cyn_dehu; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
 ALTER TABLE public.conta_cyn_dehu ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_dehu_peticion; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_dehu_peticion ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_dehu_peticion conta_cyn_dehu_peticion_borrar; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_dehu_peticion_borrar ON public.conta_cyn_dehu_peticion FOR DELETE TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_dehu_peticion conta_cyn_dehu_peticion_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_dehu_peticion_ver ON public.conta_cyn_dehu_peticion FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_dehu_receptor; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_dehu_receptor ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_dehu_receptor conta_cyn_dehu_receptor_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_dehu_receptor_ver ON public.conta_cyn_dehu_receptor FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
 
 --
 -- Name: conta_cyn_dehu conta_cyn_dehu_ver; Type: POLICY; Schema: public; Owner: -
@@ -293916,6 +297638,12 @@ ALTER TABLE public.conta_cyn_dehu ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY conta_cyn_dehu_ver ON public.conta_cyn_dehu FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
 
+
+--
+-- Name: conta_cyn_lectura; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_lectura ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_cyn_notificacion; Type: ROW SECURITY; Schema: public; Owner: -
@@ -293941,6 +297669,71 @@ CREATE POLICY conta_cyn_notificacion_cambiar ON public.conta_cyn_notificacion TO
 --
 
 CREATE POLICY conta_cyn_notificacion_ver ON public.conta_cyn_notificacion FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_respuesta; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_respuesta ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_simulacro; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_simulacro ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_simulacro_nota; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_simulacro_nota ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_simulacro_nota conta_cyn_simulacro_nota_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_simulacro_nota_ver ON public.conta_cyn_simulacro_nota FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_simulacro conta_cyn_simulacro_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_simulacro_ver ON public.conta_cyn_simulacro FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_sospecha; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_sospecha ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_sospecha conta_cyn_sospecha_borrar; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_sospecha_borrar ON public.conta_cyn_sospecha FOR DELETE TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_sospecha conta_cyn_sospecha_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_sospecha_ver ON public.conta_cyn_sospecha FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
+
+
+--
+-- Name: conta_cyn_subv_decision; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_cyn_subv_decision ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_cyn_subv_decision conta_cyn_subv_decision_ver; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_cyn_subv_decision_ver ON public.conta_cyn_subv_decision FOR SELECT TO authenticated USING ((account_id = ANY (( SELECT public.current_user_account_ids() AS current_user_account_ids)::uuid[])));
 
 
 --
@@ -294209,6 +298002,12 @@ ALTER TABLE public.conta_drive_rastreo ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.conta_drive_remitente ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_drive_reparto; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_drive_reparto ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: conta_e03_respaldo; Type: ROW SECURITY; Schema: public; Owner: -
@@ -296943,6 +300742,12 @@ ALTER TABLE public.conta_respaldo_4tkmw3_openai ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.conta_respaldo_7methj_emitidas ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: conta_respaldo_7methj_partes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_respaldo_7methj_partes ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: conta_respaldo_7y1o50_noc1; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -297438,6 +301243,25 @@ ALTER TABLE public.conta_usuario ENABLE ROW LEVEL SECURITY;
 --
 
 CREATE POLICY conta_usuario_leer ON public.conta_usuario FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
+
+
+--
+-- Name: conta_venta_cliente_empresa; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_venta_cliente_empresa ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_venta_papel; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.conta_venta_papel ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: conta_venta_papel conta_venta_papel_leer; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY conta_venta_papel_leer ON public.conta_venta_papel FOR SELECT TO authenticated USING (public.belongs_to_account(account_id));
 
 
 --
@@ -307682,6 +311506,14 @@ GRANT ALL ON FUNCTION public._conta_clientes_datos(p_company uuid) TO service_ro
 
 
 --
+-- Name: FUNCTION _conta_clientes_del_despacho(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_clientes_del_despacho(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_clientes_del_despacho(p_cuenta uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_clientes_lote_quitar(p_company uuid, p_lote uuid, p_quien text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -310580,12 +314412,87 @@ GRANT ALL ON FUNCTION public._conta_cyn_avisar_a(p_cuenta uuid, p_user uuid, p_n
 
 
 --
+-- Name: TABLE conta_cyn_bdns; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_bdns TO service_role;
+GRANT SELECT ON TABLE public.conta_cyn_bdns TO authenticated;
+
+
+--
+-- Name: FUNCTION _conta_cyn_bdns_json(b public.conta_cyn_bdns, p_situacion text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_bdns_json(b public.conta_cyn_bdns, p_situacion text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_bdns_json(b public.conta_cyn_bdns, p_situacion text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_bdns_vivas(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_bdns_vivas() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_bdns_vivas() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_calculo(p_propuesta jsonb, p_puesta timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_calculo(p_propuesta jsonb, p_puesta timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_calculo(p_propuesta jsonb, p_puesta timestamp with time zone) TO service_role;
+GRANT ALL ON FUNCTION public._conta_cyn_calculo(p_propuesta jsonb, p_puesta timestamp with time zone) TO authenticated;
+
+
+--
+-- Name: FUNCTION _conta_cyn_clientes(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_clientes(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_clientes(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_comprobar_lectura(p_notificacion uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_comprobar_lectura(p_notificacion uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_comprobar_lectura(p_notificacion uuid) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_cyn_comprobar_lectura(p_notificacion uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_comprobar_trabajador(p_empresa uuid, p_nif text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_comprobar_trabajador(p_empresa uuid, p_nif text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_comprobar_trabajador(p_empresa uuid, p_nif text) TO authenticated;
+GRANT ALL ON FUNCTION public._conta_cyn_comprobar_trabajador(p_empresa uuid, p_nif text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_cyn_contratado(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
 --
 
 GRANT ALL ON FUNCTION public._conta_cyn_contratado(p_cuenta uuid) TO anon;
 GRANT ALL ON FUNCTION public._conta_cyn_contratado(p_cuenta uuid) TO authenticated;
 GRANT ALL ON FUNCTION public._conta_cyn_contratado(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_correo_callada(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_correo_callada() FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_correo_callada() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_empresa(p_cuenta uuid, p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_empresa(p_cuenta uuid, p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_empresa(p_cuenta uuid, p_party uuid) TO service_role;
 
 
 --
@@ -310634,12 +314541,117 @@ GRANT ALL ON FUNCTION public._conta_cyn_estado_ver(p_estado text, p_abrir_hasta 
 
 
 --
+-- Name: FUNCTION _conta_cyn_municipio_llano(p text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_municipio_llano(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_municipio_llano(p text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_nif(p text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_nif(p text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_nif(p text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_nuts(p_cp text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_nuts(p_cp text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_nuts(p_cp text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_plazo_frase(t text, p_desde date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_plazo_frase(t text, p_desde date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_plazo_frase(t text, p_desde date) TO service_role;
+GRANT ALL ON FUNCTION public._conta_cyn_plazo_frase(t text, p_desde date) TO authenticated;
+
+
+--
+-- Name: FUNCTION _conta_cyn_prevenir_clientes(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_prevenir_clientes(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_prevenir_clientes(p_cuenta uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_cyn_responsable(p_cuenta uuid, p_party uuid, p_via text); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public._conta_cyn_responsable(p_cuenta uuid, p_party uuid, p_via text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_cyn_responsable(p_cuenta uuid, p_party uuid, p_via text) TO authenticated;
 GRANT ALL ON FUNCTION public._conta_cyn_responsable(p_cuenta uuid, p_party uuid, p_via text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_respuesta_puede(p_notificacion uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_respuesta_puede(p_notificacion uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_respuesta_puede(p_notificacion uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_seccion(p_cnae text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_seccion(p_cnae text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_seccion(p_cnae text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_seccion_iae(p_iae text, p_clase text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_seccion_iae(p_iae text, p_clase text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_seccion_iae(p_iae text, p_clase text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_simulacro_guardar(p_cuenta uuid, p_party uuid, p_company uuid, p_por uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_simulacro_guardar(p_cuenta uuid, p_party uuid, p_company uuid, p_por uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_simulacro_guardar(p_cuenta uuid, p_party uuid, p_company uuid, p_por uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_simulacro_mirar(p_cuenta uuid, p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_simulacro_mirar(p_cuenta uuid, p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_simulacro_mirar(p_cuenta uuid, p_party uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_soy(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_soy(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_soy(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_subv_pares(p_cuenta uuid, p_numero text, p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_subv_pares(p_cuenta uuid, p_numero text, p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_subv_pares(p_cuenta uuid, p_numero text, p_party uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_cyn_subv_perfiles(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_cyn_subv_perfiles(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_cyn_subv_perfiles(p_cuenta uuid) TO service_role;
 
 
 --
@@ -310788,6 +314800,14 @@ GRANT ALL ON FUNCTION public._conta_desp_ind_total(p_account uuid) TO service_ro
 REVOKE ALL ON FUNCTION public._conta_despacho_comunidades() FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_despacho_comunidades() TO authenticated;
 GRANT ALL ON FUNCTION public._conta_despacho_comunidades() TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_despacho_empresas_que_facturan(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_despacho_empresas_que_facturan(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_despacho_empresas_que_facturan(p_cuenta uuid) TO service_role;
 
 
 --
@@ -311137,6 +315157,54 @@ GRANT ALL ON FUNCTION public._conta_drive_rastreo_tomar() TO service_role;
 
 REVOKE ALL ON FUNCTION public._conta_drive_remitentes_activos(p_cuenta uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_drive_remitentes_activos(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_drive_reparto_activar(p_id uuid, p_sha256 text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_drive_reparto_activar(p_id uuid, p_sha256 text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_drive_reparto_activar(p_id uuid, p_sha256 text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_drive_reparto_guardar(p_carpeta uuid, p jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_drive_reparto_guardar(p_carpeta uuid, p jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_drive_reparto_guardar(p_carpeta uuid, p jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_drive_reparto_hechas(p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_drive_reparto_hechas(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_drive_reparto_hechas(p_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_drive_reparto_leida(p_id uuid, p_sha256 text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_drive_reparto_leida(p_id uuid, p_sha256 text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_drive_reparto_leida(p_id uuid, p_sha256 text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_drive_reparto_retirar_mezclada(p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_drive_reparto_retirar_mezclada(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_drive_reparto_retirar_mezclada(p_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_drive_repartos_por_mirar(p_limite integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_drive_repartos_por_mirar(p_limite integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_drive_repartos_por_mirar(p_limite integer) TO service_role;
 
 
 --
@@ -315115,6 +319183,14 @@ GRANT ALL ON FUNCTION public._conta_venta_cifras(p_id uuid) TO service_role;
 
 
 --
+-- Name: FUNCTION _conta_venta_cliente_puede(p_company uuid, OUT cuenta uuid, OUT despacho boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_venta_cliente_puede(p_company uuid, OUT cuenta uuid, OUT despacho boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_venta_cliente_puede(p_company uuid, OUT cuenta uuid, OUT despacho boolean) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_venta_cuotas_al_emitir(); Type: ACL; Schema: public; Owner: -
 --
 
@@ -315168,6 +319244,30 @@ GRANT ALL ON FUNCTION public._conta_venta_e8_cuotas(p_company uuid, p_party uuid
 
 REVOKE ALL ON FUNCTION public._conta_venta_evento(p_id uuid, p_tipo text, p_texto text, p_detalle jsonb, p_quien text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public._conta_venta_evento(p_id uuid, p_tipo text, p_texto text, p_detalle jsonb, p_quien text) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_venta_papel_mirada(p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_venta_papel_mirada(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_venta_papel_mirada(p_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_venta_papel_pedir(p_ficheros uuid[], p_estado text, p_son_dos boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_venta_papel_pedir(p_ficheros uuid[], p_estado text, p_son_dos boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_venta_papel_pedir(p_ficheros uuid[], p_estado text, p_son_dos boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION _conta_venta_terceros_de(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_venta_terceros_de(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_venta_terceros_de(p_company uuid) TO service_role;
 
 
 --
@@ -322570,6 +326670,40 @@ GRANT ALL ON FUNCTION public.conta_bitrix_directos_de(p_cuenta uuid, p_dueno tex
 
 
 --
+-- Name: FUNCTION conta_bitrix_directos_guardar(p_cuenta uuid, p_user uuid, p_url text, p_bitrix text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_bitrix_directos_guardar(p_cuenta uuid, p_user uuid, p_url text, p_bitrix text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_bitrix_directos_guardar(p_cuenta uuid, p_user uuid, p_url text, p_bitrix text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_bitrix_directos_mio(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_bitrix_directos_mio(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_bitrix_directos_mio(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_bitrix_directos_mio(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_bitrix_directos_quitar(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_bitrix_directos_quitar(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_bitrix_directos_quitar(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_bitrix_directos_quitar(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_bitrix_directos_secreto(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_bitrix_directos_secreto(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_bitrix_directos_secreto(p_cuenta uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_bitrix_julios_medir(p_cuenta uuid, p_dueno text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -327989,6 +332123,15 @@ GRANT ALL ON FUNCTION public.conta_cyn_abrir(p_notificacion uuid, p_plazo_hasta 
 
 
 --
+-- Name: FUNCTION conta_cyn_aplazamientos(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_aplazamientos(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_aplazamientos(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_aplazamientos(p_cuenta uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_cyn_apoderamientos_pendientes(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -328042,6 +332185,46 @@ GRANT ALL ON FUNCTION public.conta_cyn_bandeja(p_cuenta uuid, p_desde timestamp 
 
 
 --
+-- Name: FUNCTION conta_cyn_bdns_apuntar(p_numero text, p_datos jsonb, p_fallo text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_bdns_apuntar(p_numero text, p_datos jsonb, p_fallo text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_bdns_apuntar(p_numero text, p_datos jsonb, p_fallo text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_bdns_desde(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_bdns_desde() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_bdns_desde() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_bdns_despertar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_bdns_despertar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_bdns_despertar() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_bdns_indice(p_filas jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_bdns_indice(p_filas jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_bdns_indice(p_filas jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_bdns_toca(p_tope integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_bdns_toca(p_tope integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_bdns_toca(p_tope integer) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_cyn_buzon(p_cuenta uuid, p_todo boolean); Type: ACL; Schema: public; Owner: -
 --
 
@@ -328060,12 +332243,129 @@ GRANT ALL ON FUNCTION public.conta_cyn_caducidades(p_cuenta uuid, p_dias integer
 
 
 --
+-- Name: FUNCTION conta_cyn_carta_guardar(p_notificacion uuid, p_propuesta text, p_texto text, p_revisada boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_carta_guardar(p_notificacion uuid, p_propuesta text, p_texto text, p_revisada boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_carta_guardar(p_notificacion uuid, p_propuesta text, p_texto text, p_revisada boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_carta_guardar(p_notificacion uuid, p_propuesta text, p_texto text, p_revisada boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_comprobar(p_notificacion uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_comprobar(p_notificacion uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_comprobar(p_notificacion uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_comprobar(p_notificacion uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_comprobar_guardar(p_notificacion uuid, p_datos jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_comprobar_guardar(p_notificacion uuid, p_datos jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_comprobar_guardar(p_notificacion uuid, p_datos jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_comprobar_guardar(p_notificacion uuid, p_datos jsonb) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_cyn_contestar(p_notificacion uuid); Type: ACL; Schema: public; Owner: -
 --
 
 GRANT ALL ON FUNCTION public.conta_cyn_contestar(p_notificacion uuid) TO anon;
 GRANT ALL ON FUNCTION public.conta_cyn_contestar(p_notificacion uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_cyn_contestar(p_notificacion uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_apuntar(p_cuenta uuid, p_buzon uuid, p_huella text, p_dato jsonb, p_archivos jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_apuntar(p_cuenta uuid, p_buzon uuid, p_huella text, p_dato jsonb, p_archivos jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_apuntar(p_cuenta uuid, p_buzon uuid, p_huella text, p_dato jsonb, p_archivos jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_despertar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_despertar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_despertar() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_encender(p_cuenta uuid, p_activa boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_encender(p_cuenta uuid, p_activa boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_encender(p_cuenta uuid, p_activa boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_encender(p_cuenta uuid, p_activa boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_estado(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_estado(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_estado(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_estado(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_mirado(p_buzon uuid, p_gmail text, p_resultado text, p_asunto text, p_enviado timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_mirado(p_buzon uuid, p_gmail text, p_resultado text, p_asunto text, p_enviado timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_mirado(p_buzon uuid, p_gmail text, p_resultado text, p_asunto text, p_enviado timestamp with time zone) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_mirados(p_buzon uuid, p_ids text[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_mirados(p_buzon uuid, p_ids text[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_mirados(p_buzon uuid, p_ids text[]) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_pasada(p_buzon uuid, p_fallo text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_pasada(p_buzon uuid, p_fallo text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_pasada(p_buzon uuid, p_fallo text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_poner_cliente(p_notificacion uuid, p_nif text, p_nombre text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_poner_cliente(p_notificacion uuid, p_nif text, p_nombre text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_poner_cliente(p_notificacion uuid, p_nif text, p_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_repaso_fallo(p_notificacion uuid, p_fallo text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_repaso_fallo(p_notificacion uuid, p_fallo text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_repaso_fallo(p_notificacion uuid, p_fallo text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_sin_cliente(p_cuenta uuid, p_tope integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_sin_cliente(p_cuenta uuid, p_tope integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_sin_cliente(p_cuenta uuid, p_tope integer) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_correo_toca(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_correo_toca() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_correo_toca() TO service_role;
 
 
 --
@@ -328112,12 +332412,48 @@ GRANT ALL ON FUNCTION public.conta_cyn_dehu_marcar(p_cuenta uuid, p_clientes uui
 
 
 --
+-- Name: FUNCTION conta_cyn_dehu_peticion_guardar(p_cuenta uuid, p_party uuid, p_texto text, p_revisada boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_dehu_peticion_guardar(p_cuenta uuid, p_party uuid, p_texto text, p_revisada boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_dehu_peticion_guardar(p_cuenta uuid, p_party uuid, p_texto text, p_revisada boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_dehu_peticion_guardar(p_cuenta uuid, p_party uuid, p_texto text, p_revisada boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_dehu_peticiones_revisar(p_cuenta uuid, p_vistas jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_dehu_peticiones_revisar(p_cuenta uuid, p_vistas jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_dehu_peticiones_revisar(p_cuenta uuid, p_vistas jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_dehu_peticiones_revisar(p_cuenta uuid, p_vistas jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_dehu_preparar(p_cuenta uuid, p_peticiones jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_dehu_preparar(p_cuenta uuid, p_peticiones jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_dehu_preparar(p_cuenta uuid, p_peticiones jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_dehu_preparar(p_cuenta uuid, p_peticiones jsonb) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_cyn_dehu_puede(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION public.conta_cyn_dehu_puede(p_cuenta uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_cyn_dehu_puede(p_cuenta uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_cyn_dehu_puede(p_cuenta uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_dehu_receptor_guardar(p_cuenta uuid, p_nombre text, p_nif text, p_contacto text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_dehu_receptor_guardar(p_cuenta uuid, p_nombre text, p_nif text, p_contacto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_dehu_receptor_guardar(p_cuenta uuid, p_nombre text, p_nif text, p_contacto text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_dehu_receptor_guardar(p_cuenta uuid, p_nombre text, p_nif text, p_contacto text) TO service_role;
 
 
 --
@@ -328129,12 +332465,37 @@ GRANT ALL ON FUNCTION public.conta_cyn_dehu_toca(p_cuenta uuid, p_tope integer) 
 
 
 --
+-- Name: FUNCTION conta_cyn_expediente(p_notificacion uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_expediente(p_notificacion uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_expediente(p_notificacion uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_expediente(p_notificacion uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_cyn_ficha(p_cuenta uuid, p_party uuid); Type: ACL; Schema: public; Owner: -
 --
 
 GRANT ALL ON FUNCTION public.conta_cyn_ficha(p_cuenta uuid, p_party uuid) TO anon;
 GRANT ALL ON FUNCTION public.conta_cyn_ficha(p_cuenta uuid, p_party uuid) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_cyn_ficha(p_cuenta uuid, p_party uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_lectura_guardar(p_notificacion uuid, p_datos jsonb, p_fallo text, p_soltar boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_lectura_guardar(p_notificacion uuid, p_datos jsonb, p_fallo text, p_soltar boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_lectura_guardar(p_notificacion uuid, p_datos jsonb, p_fallo text, p_soltar boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_lectura_repescar(p_version integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_lectura_repescar(p_version integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_lectura_repescar(p_version integer) TO service_role;
 
 
 --
@@ -328164,6 +332525,15 @@ GRANT ALL ON FUNCTION public.conta_cyn_pedir_apoderamiento(p_cuenta uuid, p_part
 
 
 --
+-- Name: FUNCTION conta_cyn_plazo_carta(p_texto text, p_desde date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_plazo_carta(p_texto text, p_desde date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_plazo_carta(p_texto text, p_desde date) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_plazo_carta(p_texto text, p_desde date) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_cyn_plazo_desde(p_cuenta uuid, p_tipo text, p_desde date); Type: ACL; Schema: public; Owner: -
 --
 
@@ -328188,6 +332558,162 @@ GRANT ALL ON FUNCTION public.conta_cyn_plazo_propuesto(p_notificacion uuid) TO s
 REVOKE ALL ON FUNCTION public.conta_cyn_poner_plazo(p_notificacion uuid, p_plazo_hasta date, p_plazo_origen text, p_abierta_el date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_cyn_poner_plazo(p_notificacion uuid, p_plazo_hasta date, p_plazo_origen text, p_abierta_el date) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_cyn_poner_plazo(p_notificacion uuid, p_plazo_hasta date, p_plazo_origen text, p_abierta_el date) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_respuesta_despertar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_respuesta_despertar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_despertar() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_respuesta_encolar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_respuesta_encolar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_encolar() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_respuesta_escribir(p_notificacion uuid, p_texto text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_respuesta_escribir(p_notificacion uuid, p_texto text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_escribir(p_notificacion uuid, p_texto text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_escribir(p_notificacion uuid, p_texto text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_respuesta_guardar(p_notificacion uuid, p_borrador text, p_faltan jsonb, p_fallo text, p_soltar boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_respuesta_guardar(p_notificacion uuid, p_borrador text, p_faltan jsonb, p_fallo text, p_soltar boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_guardar(p_notificacion uuid, p_borrador text, p_faltan jsonb, p_fallo text, p_soltar boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_respuesta_pedir(p_notificacion uuid, p_rehacer boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_respuesta_pedir(p_notificacion uuid, p_rehacer boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_pedir(p_notificacion uuid, p_rehacer boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_pedir(p_notificacion uuid, p_rehacer boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_respuesta_repasar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_respuesta_repasar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_repasar() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_respuesta_toca(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_respuesta_toca() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_toca() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_respuesta_ver(p_notificacion uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_respuesta_ver(p_notificacion uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_ver(p_notificacion uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_respuesta_ver(p_notificacion uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_simulacro_decir(p_cuenta uuid, p_party uuid, p_clave text, p_que text, p_motivo text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_simulacro_decir(p_cuenta uuid, p_party uuid, p_clave text, p_que text, p_motivo text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_simulacro_decir(p_cuenta uuid, p_party uuid, p_clave text, p_que text, p_motivo text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_simulacro_decir(p_cuenta uuid, p_party uuid, p_clave text, p_que text, p_motivo text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_simulacro_lista(p_cuenta uuid, p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_simulacro_lista(p_cuenta uuid, p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_simulacro_lista(p_cuenta uuid, p_party uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_simulacro_lista(p_cuenta uuid, p_party uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_simulacro_noche(p_tope integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_simulacro_noche(p_tope integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_simulacro_noche(p_tope integer) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_simulacro_pasar(p_cuenta uuid, p_clientes uuid[]); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_simulacro_pasar(p_cuenta uuid, p_clientes uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_simulacro_pasar(p_cuenta uuid, p_clientes uuid[]) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_simulacro_pasar(p_cuenta uuid, p_clientes uuid[]) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_sospecha_apuntar(p_cuenta uuid, p_datos jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_sospecha_apuntar(p_cuenta uuid, p_datos jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_sospecha_apuntar(p_cuenta uuid, p_datos jsonb) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_sospecha_apuntar(p_cuenta uuid, p_datos jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_sospecha_decidir(p_sospecha uuid, p_decision text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_sospecha_decidir(p_sospecha uuid, p_decision text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_sospecha_decidir(p_sospecha uuid, p_decision text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_sospecha_decidir(p_sospecha uuid, p_decision text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_subv_cliente(p_cuenta uuid, p_party uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_subv_cliente(p_cuenta uuid, p_party uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_subv_cliente(p_cuenta uuid, p_party uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_subv_cliente(p_cuenta uuid, p_party uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_subv_clientes(p_cuenta uuid, p_numero text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_subv_clientes(p_cuenta uuid, p_numero text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_subv_clientes(p_cuenta uuid, p_numero text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_subv_clientes(p_cuenta uuid, p_numero text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_subv_decidir(p_cuenta uuid, p_numero text, p_party uuid, p_que text, p_nota text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_subv_decidir(p_cuenta uuid, p_numero text, p_party uuid, p_que text, p_nota text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_subv_decidir(p_cuenta uuid, p_numero text, p_party uuid, p_que text, p_nota text) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_subv_decidir(p_cuenta uuid, p_numero text, p_party uuid, p_que text, p_nota text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_cyn_subv_lista(p_cuenta uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_cyn_subv_lista(p_cuenta uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_cyn_subv_lista(p_cuenta uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_cyn_subv_lista(p_cuenta uuid) TO service_role;
 
 
 --
@@ -337253,6 +341779,33 @@ GRANT ALL ON FUNCTION public.conta_venta_borrar(p_id uuid) TO service_role;
 
 
 --
+-- Name: FUNCTION conta_venta_cliente_buscar(p_company uuid, p_texto text, p_limite integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_cliente_buscar(p_company uuid, p_texto text, p_limite integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_cliente_buscar(p_company uuid, p_texto text, p_limite integer) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_venta_cliente_buscar(p_company uuid, p_texto text, p_limite integer) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_venta_cliente_en_empresa(p_company uuid, p_party uuid, p_cliente boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_cliente_en_empresa(p_company uuid, p_party uuid, p_cliente boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_cliente_en_empresa(p_company uuid, p_party uuid, p_cliente boolean) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_venta_cliente_en_empresa(p_company uuid, p_party uuid, p_cliente boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_venta_clientes_de_empresa(p_company uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_clientes_de_empresa(p_company uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_clientes_de_empresa(p_company uuid) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_venta_clientes_de_empresa(p_company uuid) TO service_role;
+
+
+--
 -- Name: FUNCTION conta_venta_cobrar(p_id uuid, p_fecha date, p_importe numeric, p_forma text, p_nota text, p_quien_nombre text); Type: ACL; Schema: public; Owner: -
 --
 
@@ -337330,6 +341883,54 @@ GRANT ALL ON FUNCTION public.conta_venta_guardar(p_company uuid, p_id uuid, p_da
 REVOKE ALL ON FUNCTION public.conta_venta_modificar_emitida(p_id uuid, p_datos jsonb, p_lineas jsonb, p_suplidos jsonb, p_pagador boolean, p_quien_nombre text) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_venta_modificar_emitida(p_id uuid, p_datos jsonb, p_lineas jsonb, p_suplidos jsonb, p_pagador boolean, p_quien_nombre text) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_venta_modificar_emitida(p_id uuid, p_datos jsonb, p_lineas jsonb, p_suplidos jsonb, p_pagador boolean, p_quien_nombre text) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_venta_papel_alta(p_id uuid); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_papel_alta(p_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_papel_alta(p_id uuid) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_venta_papel_despertar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_papel_despertar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_papel_despertar() TO service_role;
+
+
+--
+-- Name: FUNCTION conta_venta_papel_marcar(p_id uuid, p_estado text, p_motivo text, p_numero integer, p_actividad integer, p_escrita boolean); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_papel_marcar(p_id uuid, p_estado text, p_motivo text, p_numero integer, p_actividad integer, p_escrita boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_papel_marcar(p_id uuid, p_estado text, p_motivo text, p_numero integer, p_actividad integer, p_escrita boolean) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_venta_papel_pendientes(p_limite integer); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_papel_pendientes(p_limite integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_papel_pendientes(p_limite integer) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_venta_papel_reservar(p_id uuid, p_cambiada_en timestamp with time zone); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_papel_reservar(p_id uuid, p_cambiada_en timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_papel_reservar(p_id uuid, p_cambiada_en timestamp with time zone) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_venta_papel_vigilar(); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_venta_papel_vigilar() FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_venta_papel_vigilar() TO service_role;
 
 
 --
@@ -348984,12 +353585,42 @@ GRANT ALL ON TABLE public.conta_cyn_aviso TO service_role;
 
 
 --
+-- Name: TABLE conta_cyn_carta; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_carta TO service_role;
+GRANT SELECT ON TABLE public.conta_cyn_carta TO authenticated;
+
+
+--
 -- Name: TABLE conta_cyn_certificado; Type: ACL; Schema: public; Owner: -
 --
 
 GRANT ALL ON TABLE public.conta_cyn_certificado TO anon;
 GRANT ALL ON TABLE public.conta_cyn_certificado TO authenticated;
 GRANT ALL ON TABLE public.conta_cyn_certificado TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_comprobacion; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_comprobacion TO service_role;
+GRANT SELECT ON TABLE public.conta_cyn_comprobacion TO authenticated;
+
+
+--
+-- Name: TABLE conta_cyn_correo; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_correo TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_correo_mirado; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_correo_mirado TO service_role;
 
 
 --
@@ -349001,10 +353632,72 @@ GRANT SELECT ON TABLE public.conta_cyn_dehu TO authenticated;
 
 
 --
+-- Name: TABLE conta_cyn_dehu_peticion; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_dehu_peticion TO service_role;
+GRANT SELECT,DELETE ON TABLE public.conta_cyn_dehu_peticion TO authenticated;
+
+
+--
+-- Name: TABLE conta_cyn_dehu_receptor; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_dehu_receptor TO service_role;
+GRANT SELECT ON TABLE public.conta_cyn_dehu_receptor TO authenticated;
+
+
+--
+-- Name: TABLE conta_cyn_lectura; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_lectura TO service_role;
+
+
+--
 -- Name: TABLE conta_cyn_notificacion_aviso; Type: ACL; Schema: public; Owner: -
 --
 
 GRANT ALL ON TABLE public.conta_cyn_notificacion_aviso TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_respuesta; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_respuesta TO service_role;
+
+
+--
+-- Name: TABLE conta_cyn_simulacro; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_simulacro TO service_role;
+GRANT SELECT ON TABLE public.conta_cyn_simulacro TO authenticated;
+
+
+--
+-- Name: TABLE conta_cyn_simulacro_nota; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_simulacro_nota TO service_role;
+GRANT SELECT ON TABLE public.conta_cyn_simulacro_nota TO authenticated;
+
+
+--
+-- Name: TABLE conta_cyn_sospecha; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_sospecha TO service_role;
+GRANT SELECT,DELETE ON TABLE public.conta_cyn_sospecha TO authenticated;
+
+
+--
+-- Name: TABLE conta_cyn_subv_decision; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_cyn_subv_decision TO service_role;
+GRANT SELECT ON TABLE public.conta_cyn_subv_decision TO authenticated;
 
 
 --
@@ -349252,6 +353945,13 @@ GRANT ALL ON TABLE public.conta_drive_rastreo TO service_role;
 GRANT ALL ON TABLE public.conta_drive_remitente TO anon;
 GRANT ALL ON TABLE public.conta_drive_remitente TO authenticated;
 GRANT ALL ON TABLE public.conta_drive_remitente TO service_role;
+
+
+--
+-- Name: TABLE conta_drive_reparto; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_drive_reparto TO service_role;
 
 
 --
@@ -351295,6 +355995,13 @@ GRANT ALL ON TABLE public.conta_respaldo_7methj_emitidas TO service_role;
 
 
 --
+-- Name: TABLE conta_respaldo_7methj_partes; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_respaldo_7methj_partes TO service_role;
+
+
+--
 -- Name: TABLE conta_respaldo_7y1o50_noc1; Type: ACL; Schema: public; Owner: -
 --
 
@@ -351689,6 +356396,21 @@ GRANT ALL ON TABLE public.conta_user_pref TO service_role;
 GRANT ALL ON TABLE public.conta_usuario TO anon;
 GRANT ALL ON TABLE public.conta_usuario TO authenticated;
 GRANT ALL ON TABLE public.conta_usuario TO service_role;
+
+
+--
+-- Name: TABLE conta_venta_cliente_empresa; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_venta_cliente_empresa TO service_role;
+
+
+--
+-- Name: TABLE conta_venta_papel; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.conta_venta_papel TO service_role;
+GRANT SELECT ON TABLE public.conta_venta_papel TO authenticated;
 
 
 --
