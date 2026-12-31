@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2028-1",
+  "pr": 2028,
+  "fecha": "2026-12-31T07:10:39Z",
+  "producto": "sumied",
+  "apartado": "Impuestos",
+  "frase": "las facturas de venta con una parte sin IVA que resta entran completas en el libro de emitidas al traerlas de ERP10.",
+  "ruta": null
+ }
+]

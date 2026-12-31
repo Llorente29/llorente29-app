@@ -1,0 +1,3 @@
+# LEC2 · el repaso que reintenta y la fecha que acaba antes. Se puede pasar dos veces.
+supabase/migrations/20261231T1015_fw01mj_lec2_repaso_y_fecha.sql
+supabase/staging/sql/20261231_lec2_repaso_y_fecha_prueba.sql

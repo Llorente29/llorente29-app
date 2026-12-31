@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2030-1",
+  "pr": 2030,
+  "fecha": "2026-12-31T09:25:42Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones, clientes sin identificar",
+  "frase": "Sumied vuelve a leer las cartas que siguen sin cliente y, si una falla, lo intenta hasta tres veces.",
+  "ruta": "/conta/despacho/notificaciones"
+ }
+]

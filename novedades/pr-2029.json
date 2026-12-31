@@ -1,0 +1,29 @@
+[
+ {
+  "id": "2029-1",
+  "pr": 2029,
+  "fecha": "2026-12-31T08:59:12Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones, plazos",
+  "frase": "Las reclamaciones de deuda de la Seguridad Social se cuentan con su regla y el plazo para recurrir se dice aparte, como opcional. Si la carta no dice plazo, no se propone ninguno.",
+  "ruta": "/conta/despacho/notificaciones"
+ },
+ {
+  "id": "2029-2",
+  "pr": 2029,
+  "fecha": "2026-12-31T08:59:12Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones, vencidas",
+  "frase": "Las que ya podrían estar vencidas salen delante y con su propia pestaña. Cuando solo se sabe cuándo llegó el correo, se dice que la fecha puede acabar antes.",
+  "ruta": "/conta/despacho/notificaciones"
+ },
+ {
+  "id": "2029-3",
+  "pr": 2029,
+  "fecha": "2026-12-31T08:59:12Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones, clientes",
+  "frase": "Encuentra también a los clientes que solo están en el CRM.",
+  "ruta": "/conta/despacho/notificaciones"
+ }
+]
