@@ -1,0 +1,19 @@
+{
+ "_que": "PCF2 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-31T14:40Z",
+ "tanda": {
+  "supabase/migrations/20261231T1540_vytaxm_pcf2_cuotas_a_su_empresa.sql": "a5697b790d94f379299a4ddb67bfc301"
+ },
+ "contexto": {
+  "tablas": ["public.conta_gc_importacion", "public.conta_linea", "public.conta_tarifa"],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

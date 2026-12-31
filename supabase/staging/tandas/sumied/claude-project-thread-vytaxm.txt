@@ -1,0 +1,3 @@
+# PCF2 · cinco cuotas de QBO a la empresa que las paga. Staging no tiene a QBO: solo crea la tabla del respaldo. Se puede pasar dos veces.
+supabase/migrations/20261231T1540_vytaxm_pcf2_cuotas_a_su_empresa.sql
+supabase/staging/sql/20261231_vytaxm_pcf2_cuotas_a_su_empresa_prueba.sql
