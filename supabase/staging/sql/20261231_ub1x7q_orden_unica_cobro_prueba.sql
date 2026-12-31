@@ -271,6 +271,21 @@ begin
   if public.conta_cobro_orden_datos(v.e, '2041-02')->'vistas'->0->>'cent' <> '2420' then raise exception 'PRUEBA UB1 · 8e.'; end if;
 end $$;
 
+-- 8bis · Como usuario: quien es de la cuenta ve la orden; otra persona no ve nada.
+select pg_temp.como('b1b10000-0000-4000-8000-0000000000a2');
+set local role authenticated;
+do $$ begin
+  if (select count(*) from public.conta_cobro_orden) <> 1 or (select count(*) from public.conta_cobro_orden_cliente) <> 5 or (select count(*) from public.conta_cobro_un_boton) <> 1 then raise exception 'PRUEBA UB1 · 8f: no ve su orden.'; end if;
+end $$;
+reset role;
+select pg_temp.como('b1b10000-0000-4000-8000-0000000000ff');
+set local role authenticated;
+do $$ begin
+  if exists (select 1 from public.conta_cobro_orden) or exists (select 1 from public.conta_cobro_orden_cliente) or exists (select 1 from public.conta_cobro_un_boton) or exists (select 1 from public.conta_cobro_duda_vista) then raise exception 'PRUEBA UB1 · 8g: ve la orden de otra cuenta.'; end if;
+end $$;
+reset role;
+select pg_temp.como(null);
+
 -- 9 · La migración se puede pasar otra vez, y la vuelta atrás no deja nada.
 \i supabase/migrations/20261231T1600_ub1x7q_orden_unica_cobro.sql
 \i supabase/vuelta-atras/20261231T1600_ub1x7q_orden_unica_cobro.down.sql
