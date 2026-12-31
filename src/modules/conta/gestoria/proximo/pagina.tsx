@@ -1,7 +1,7 @@
 // src/modules/conta/gestoria/proximo/pagina.tsx
 //
 // PCO1 · «Próximo cobro» con sus datos. La empresa es la activa de Sumied (o la de ?empresa=) y el mes, el de ?mes=AAAA-MM o, si no, el del próximo
-// cobro de GoCardless (el de hoy si no hay ninguno). SOLO LEE.
+// cobro, sea de GoCardless o de Sumied (el de hoy si no hay ninguno). SOLO LEE.
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { rutaConta, rutaCuotasDelMes } from '@/config/navegacion'
@@ -13,8 +13,8 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { cuotasDelMes, mesDelProximoCobro } from '../cuotas/cuotasDelMes'
 import { leerEmpresasConGc } from '../cuotas/datos'
-import { leerBase, leerMes } from './datos'
-import { CABECERA_EXCEL, filasExcel, proximoCobro } from './modelo'
+import { leerBase, leerMes, leerMesesConNotas } from './datos'
+import { CABECERA_EXCEL, filasExcel, mesConElQueSeAbre, proximoCobro } from './modelo'
 import { ProximoCobro } from './ProximoCobro'
 
 export function ProximoCobroPage() {
@@ -26,7 +26,8 @@ export function ProximoCobroPage() {
   const base = useLeer(listo ? () => leerBase(accountId!, empresa!.id) : null, `${accountId}:${empresa?.id}:pco-base`)
   const pedido = /^\d{4}-(0[1-9]|1[0-2])$/.test(params.get('mes') ?? '') ? params.get('mes')! : null
   const hoy = hoyEnMadrid()
-  const mes = pedido ?? (base.datos ? mesDelProximoCobro(base.datos.susc, hoy) ?? hoy.slice(0, 7) : null)
+  const conNotas = useLeer(listo ? () => leerMesesConNotas(accountId!, empresa!.id, hoy.slice(0, 7)) : null, `${accountId}:${empresa?.id}:pco-meses`)
+  const mes = pedido ?? (base.datos && conNotas.datos ? mesConElQueSeAbre(hoy, mesDelProximoCobro(base.datos.susc, hoy), conNotas.datos) : null)
   const d = useLeer(listo && mes ? () => leerMes(accountId!, empresa!.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:pco-mes`)
   const conGc = useLeer(listo ? () => leerEmpresasConGc(accountId!) : null, `${accountId}:pco-empresas`)
   const modelo = useMemo(() => {
@@ -40,6 +41,7 @@ export function ProximoCobroPage() {
     })
   }, [base.datos, d.datos, empresa, mes])
   if (base.error) return <ErrorConReintento mensaje={`No se han podido leer las cuotas: ${base.error}`} reintentar={base.recargar} />
+  if (conNotas.error) return <ErrorConReintento mensaje={`No se ha podido saber qué mes toca: ${conNotas.error}`} reintentar={conNotas.recargar} />
   if (d.error) return <ErrorConReintento mensaje={`No se ha podido leer el cobro del mes: ${d.error}`} reintentar={d.recargar} />
   if (!modelo || !d.datos || !empresa || !mes) return <TarjetaCargando />
   const cambiar = (clave: string, valor: string) => { const q = new URLSearchParams(params); q.set(clave, valor); setParams(q) }

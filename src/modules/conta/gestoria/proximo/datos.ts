@@ -31,6 +31,12 @@ export interface DatosDelMes {
 /** Las tarifas, las cuotas y las suscripciones (no dependen del mes). */
 export const leerBase = (cuenta: string, empresa: string): Promise<DatosCuotas> => leerCuotas(cuenta, empresa)
 
+/** Los meses con notas de Sumied desde el de hoy: con las suscripciones pausadas, son los que dicen cuál es el próximo cobro. */
+export async function leerMesesConNotas(cuenta: string, empresa: string, desde: string): Promise<{ mes: string; mandada: boolean }[]> {
+  const f = await todas((x, y) => tabla('conta_recibo').select('id, mes, gc_cobro_id, estado').eq('account_id', cuenta).eq('company_id', empresa).gte('mes', desde).neq('estado', 'cancelado').order('id').range(x, y), 'los meses con notas')
+  return f.map((r) => ({ mes: String(r.mes), mandada: !!txt(r.gc_cobro_id) }))
+}
+
 export async function leerMes(cuenta: string, empresa: string, mes: string): Promise<DatosDelMes> {
   const antes = mesAnterior(mes)
   const [a, m] = mes.split('-').map(Number)

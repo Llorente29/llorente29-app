@@ -1,6 +1,6 @@
 // PCO1 · «Próximo cobro»: la cifra del mes sin contar nada dos veces, el puente desde el mes anterior y lo que hay que resolver. Datos INVENTADOS (T11).
 import { describe, expect, it } from 'vitest'
-import { diasDelCobro, filasExcel, filasVistas, proximoCobro, type CargoGc, type Entrada, type Nota } from '@/modules/conta/gestoria/proximo/modelo'
+import { diasDelCobro, filasExcel, filasVistas, mesConElQueSeAbre, proximoCobro, type CargoGc, type Entrada, type Nota } from '@/modules/conta/gestoria/proximo/modelo'
 import type { FilaCuota, SuscripcionGc } from '@/modules/conta/gestoria/cuotas/cuotasDelMes'
 
 const susc = (id: string, cli: string, importe: number, fecha = '2027-01-04', mas: Partial<SuscripcionGc> = {}): SuscripcionGc => ({ gcId: id, gcClienteId: cli, nombre: `Cuota ${id}`, importe, fecha, estado: 'active', intervalo: 'monthly', cada: 1, importeBase: importe, fin: null, ...mas })
@@ -81,10 +81,33 @@ describe('proximoCobro · por resolver', () => {
     expect(avisos(x, 'p1')).toEqual(['dos_veces'])
     expect(proximoCobro(e(x)).totalCent).toBe(10000)
   })
+  it('con el cobro de Sumied ya creado y el cargo de la suscripción pausada aún vivo, suma los dos y avisa', () => {
+    const x = { cobraSumied: true, mesPreparado: true, susc: [susc('A', 'CU1', 100, '2027-01-04', { estado: 'paused' })], cargos: [cargo('X', 'CU1', 10000, '2027-01-04', 'A')], cuotas: [cuota('p1', 10000)] }
+    const mandada = nota('p1', 10000, { gcCobroId: 'N', estado: 'enviado' })
+    for (const e2 of [{ ...x, notas: [mandada] }, { ...x, notas: [mandada], cargos: [...x.cargos, cargo('N', 'CU1', 10000, '2027-01-04')] }]) {
+      expect(avisos(e2, 'p1')).toEqual(['dos_veces'])
+      expect(proximoCobro(e(e2)).totalCent).toBe(20000)
+    }
+  })
+  it('la suscripción pausada sin cargo no cuenta: solo cobra Sumied', () => {
+    const p = proximoCobro(e({ cobraSumied: true, mesPreparado: true, susc: [susc('A', 'CU1', 100, '2027-01-04', { estado: 'paused' })], notas: [nota('p1', 10000)], cuotas: [cuota('p1', 10000)] }))
+    expect(p).toMatchObject({ totalCent: 10000, sumiedCent: 10000, gocardlessCent: 0, porResolver: [] })
+  })
   it('avisa de quien no tiene ficha, de lo parado, de lo dejado fuera que se cobra y de la tarifa distinta', () => {
     expect(avisos({ susc: [susc('A', 'CU9', 10)] }, 'gc:CU9')).toEqual(['sin_ficha'])
     expect(avisos({ cobraSumied: true, mesPreparado: true, notas: [nota('p1', 10000, { parado: ['sin mandato'] })] }, 'p1')).toEqual(['parado'])
     expect(avisos({ susc: [susc('A', 'CU1', 10)], cuotas: [cuota('p1', 1000)], fuera: [{ partyId: 'p1', motivo: 'vacaciones' }] }, 'p1')).toEqual(['fuera_pero_cobra'])
     expect(avisos({ susc: [susc('A', 'CU1', 10)], cuotas: [cuota('p1', 1200)] }, 'p1')).toEqual(['distinto'])
+  })
+})
+
+describe('mesConElQueSeAbre', () => {
+  it('con las suscripciones pausadas y enero preparado, el 31 de diciembre se abre en enero', () => {
+    expect(mesConElQueSeAbre('2026-12-31', null, [{ mes: '2026-12', mandada: false }, { mes: '2027-01', mandada: false }])).toBe('2027-01')
+  })
+  it('manda lo que Sumied ya ha mandado; si no, las suscripciones; y si no hay nada, hoy', () => {
+    expect(mesConElQueSeAbre('2026-12-31', '2027-02', [{ mes: '2027-01', mandada: true }])).toBe('2027-01')
+    expect(mesConElQueSeAbre('2026-12-31', '2027-01', [{ mes: '2027-03', mandada: false }])).toBe('2027-01')
+    expect(mesConElQueSeAbre('2026-12-31', null, [])).toBe('2026-12')
   })
 })

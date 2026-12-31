@@ -127,6 +127,16 @@ function porque(antes: readonly Pieza[], ahora: readonly Pieza[], mesAntes: stri
   return t.join(' ') || 'Sin cambios.'
 }
 
+/**
+ * El mes con el que se abre. Primero, el que Sumied ya ha mandado a cobrar; si no, el de las suscripciones de GoCardless; con todas pausadas
+ * porque cobra Sumied, el último con notas preparadas; y si no hay nada, el de hoy.
+ */
+export function mesConElQueSeAbre(hoy: string, deSuscripciones: string | null, notas: readonly { mes: string; mandada: boolean }[]): string {
+  const vivas = notas.filter((n) => n.mes >= hoy.slice(0, 7))
+  const ultimo = (x: typeof vivas) => x.map((n) => n.mes).sort().at(-1)
+  return ultimo(vivas.filter((n) => n.mandada)) ?? deSuscripciones ?? ultimo([...vivas]) ?? hoy.slice(0, 7)
+}
+
 export function proximoCobro(e: Entrada): ProximoCobro {
   const mesAntes = mesAnterior(e.mes)
   const fichaDelGc = new Map<string, string>()
@@ -149,12 +159,18 @@ export function proximoCobro(e: Entrada): ProximoCobro {
     if (n.mes !== e.mes) continue
     conNota.add(n.partyId)
     if (n.decision === 'este_mes_no') { if (!fueraDe.has(n.partyId)) fueraDe.set(n.partyId, 'se dejó fuera de este mes'); continue }
-    if ((n.gcCobroId && conCargo.has(n.gcCobroId)) || NO_SALE.has(n.estado)) continue
+    if (NO_SALE.has(n.estado)) continue
+    // Con el cobro de Sumied ya creado, la suscripción que sigue viva (o el cargo que dejó creado al pausarla) es OTRO cobro: se cuentan los dos.
+    if (n.gcCobroId) {
+      const otra = suma((ahora.get(n.partyId) ?? []).filter((p) => p.suscripcionId), (p) => p.cent)
+      if (otra > 0) avisar(n.partyId, 'dos_veces', `Se le cobra dos veces: ${euros(otra)} de su suscripción de GoCardless y ${euros(n.cobrarCent ?? 0)} desde Sumied.`)
+      if (conCargo.has(n.gcCobroId)) continue
+    }
     // Sin el interruptor, una nota sin cargo es solo una prueba: Sumied no se la va a cargar a nadie.
     if (!e.cobraSumied && !n.gcCobroId) continue
     if (n.parado.length || n.cobrarCent === null) { avisar(n.partyId, 'parado', `Su cobro está parado: ${n.parado.join('; ') || 'no tiene importe'}.`); continue }
     const suyas = ahora.get(n.partyId) ?? []
-    const gc = suma(suyas.filter((p) => p.suscripcionId), (p) => p.cent)
+    const gc = n.gcCobroId ? 0 : suma(suyas.filter((p) => p.suscripcionId), (p) => p.cent)
     if (gc > 0) { avisar(n.partyId, 'dos_veces', `GoCardless le cobra ${euros(gc)} de su suscripción y Sumied tiene preparado otro cobro de ${euros(n.cobrarCent)}. Si no se para uno, pagaría dos veces.`); continue }
     const extras = suma(n.extras, (x) => x.cent)
     const piezas: Pieza[] = n.extras.map((x, i) => ({ id: `extra:${i}`, concepto: x.concepto, cent: x.cent, puntual: true, fecha: null, por: 'Sumied', suscripcionId: null }))
