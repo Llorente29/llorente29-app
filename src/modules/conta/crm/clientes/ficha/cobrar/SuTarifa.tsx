@@ -104,8 +104,8 @@ export default function SuTarifa({ ctx }: { ctx: ContextoFicha }) {
   const m = ctx.paga.data ?? null
   const empresa = m?.fila.empresaId ?? null
   const contratado = contratadoDeCtx(ctx)
-  const p = ctx.nota?.data?.porEmpresa.find((x) => x.empresaId === empresa)?.proximo
-  const mes = p ? (p.hay ? p.nota.mes : p.mes) : null
+  const p = ctx.nota?.data?.porEmpresa.find((x) => x.empresaId === empresa)
+  const mes = p?.mesDeTarifa ?? null
   const vivas = new Map((ctx.nota?.data?.vivas ?? []).filter((x) => x.estado === 'active').map((x) => [x.gc_id, x]))
   const guardado = (frase: string | null) => { setAbierto(null); if (frase) { avisar(frase); void refrescar() } }
   const aCobros = rutaClienteGestoria(ctx.partyId, empresa)
