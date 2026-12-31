@@ -1,3 +1,3 @@
-# NIF1 · cada N.I.F. una vez en los grupos de empresas, y no se crea otra ficha de una empresa que ya está en una cuenta enlazada. Se puede pasar dos veces.
-supabase/migrations/20261231T2100_y4tueh_nif1_una_empresa_por_nif.sql
-supabase/staging/sql/20261231_y4tueh_nif1_una_empresa_por_nif_prueba.sql
+# GRE2 · los saldos de una empresa y los de su grupo, buscando los asientos por empresa. Las mismas cifras. Se puede pasar dos veces.
+supabase/migrations/20261231T2300_y4tueh_gre2_saldos_del_grupo_rapidos.sql
+supabase/staging/sql/20261231_y4tueh_gre2_saldos_del_grupo_rapidos_prueba.sql

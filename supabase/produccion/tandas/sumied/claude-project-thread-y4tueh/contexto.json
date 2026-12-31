@@ -1,8 +1,8 @@
 {
- "_que": "NIF1 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-31T20:15Z",
+ "_que": "GRE2 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-31T22:00Z",
  "tanda": {
-  "supabase/migrations/20261231T2100_y4tueh_nif1_una_empresa_por_nif.sql": "4fbb5dbd2dc09e8e797eb8f931f5e9b4"
+  "supabase/migrations/20261231T2300_y4tueh_gre2_saldos_del_grupo_rapidos.sql": "3bbacdbb24116f096d3b15e1424c3543"
  },
  "contexto": {
   "tablas": [],
