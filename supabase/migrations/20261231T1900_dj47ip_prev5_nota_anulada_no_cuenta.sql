@@ -12,6 +12,8 @@
 
 set local lock_timeout = '20s';
 
+select public._respaldar_funcion('public._conta_cobro_fuera_del_mes(uuid,text)', '20261231T1900_dj47ip_prev5_nota_anulada_no_cuenta');
+
 create or replace function public._conta_cobro_fuera_del_mes(p_company uuid, p_mes text)
 returns table (o_party uuid, o_motivo text) language sql stable security definer set search_path = public as $$
   with anulada as materialized (
