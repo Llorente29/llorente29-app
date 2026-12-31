@@ -82,6 +82,22 @@ begin
   raise notice 'PRUEBA hoy ligera · % empresas, 0 diferencias (para mirar %, por aclarar %; estados: %; sin sociedad: %).', v_n, v_mirar, v_aclarar, v_estados, v_sin;
 end $$;
 
+-- Y la función que llama la pantalla, _conta_hoy_facturas (la que cambia la migración), da por empresa lo mismo que la vieja: las que la ligera
+-- se salta (todas sus recibidas con asiento validado) no tenían ninguna «para mirar» ni «por aclarar».
+do $$
+declare
+  v_acc uuid := 'c01a0000-0000-4000-8000-00000000000a';
+  v_dif int; v_n int;
+begin
+  select count(*) into v_n from public._conta_hoy_facturas(v_acc, (select array_agg(id) from public.company where account_id = v_acc), now() - interval '30 days');
+  select count(*) into v_dif
+    from public._conta_hoy_facturas(v_acc, (select array_agg(id) from public.company where account_id = v_acc), now() - interval '30 days') h
+    join viejo v on v.id = h.company_id
+   where h.para_mirar is distinct from v.mirar or h.por_aclarar is distinct from v.aclarar;
+  if v_n = 0 or v_dif <> 0 then raise exception 'PRUEBA hoy ligera · _conta_hoy_facturas: % empresas, % con un número distinto del de conta_documentos_recibidos.', v_n, v_dif; end if;
+  raise notice 'PRUEBA hoy ligera · _conta_hoy_facturas: % empresas, 0 diferencias con conta_documentos_recibidos.', v_n;
+end $$;
+
 -- Las dos guardas, por separado: una cuenta ajena con SU empresa, y la mía con una empresa ajena.
 do $$
 declare
