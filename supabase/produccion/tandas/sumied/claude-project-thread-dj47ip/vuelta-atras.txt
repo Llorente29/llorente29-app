@@ -1,3 +1,3 @@
-# PAP1 · la vuelta atrás: fuera el disparador, las funciones y las dos tablas. Aprobar sigue igual: sus funciones no se tocaron.
+# PREV5 · la vuelta atrás: la función, como la dejó CUO4.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dj47ip.sql
-supabase/vuelta-atras/20261231T1530_dj47ip_pap1_pedir_aprobacion.down.sql
+supabase/vuelta-atras/20261231T1900_dj47ip_prev5_nota_anulada_no_cuenta.down.sql

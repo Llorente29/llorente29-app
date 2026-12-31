@@ -6,6 +6,7 @@
 import { useState, type ReactNode } from 'react'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { avisoDeLoPropio, quienPreparo } from './quienPrepara'
+import { notasAnuladas } from './trasPausa'
 import type { Aprobadores, DesgloseDelCobro, ParaAprobar, VistaAprobacion } from './datos'
 
 const cuando = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
@@ -55,6 +56,9 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar, children }: { vista:
   const [aviso, setAviso] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
   const a = vista.aprobacion
   const p = vista.para ?? { n: 0, n_cuotas: 0, total_cent: 0, problemas: [], fuera: [], pausada: false, clientes: [] }
+  // PREV5 · Una nota anulada es una decisión de alguien, no algo que arreglar: se dice aparte y sin rojo.
+  const anuladas = notasAnuladas(vista.para)
+  const fuera = p.fuera.filter((x) => !notasAnuladas({ fuera: [x] }).length)
   const lanzar = async () => {
     setTrabajando(true)
     try { setAviso({ tono: 'bien', texto: await alAprobar(p.n, p.total_cent) }) } catch (e) { setAviso({ tono: 'mal', texto: `No se ha aprobado nada: ${e instanceof Error ? e.message : String(e)}` }) }
@@ -76,6 +80,7 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar, children }: { vista:
         <p className="g5-frase" data-tono={vista.frenan ? 'mal' : 'bien'} role="status">
           {`Aprobado: ${euros(a.total_cent)} · ${clientesTexto(a.n)} · ${cargosTexto(a.desglose, a.n_cuotas)}, por ${a.por ?? '—'} el ${cuando(a.aprobada_at)}.`}
           {vista.frenan ? ` ${vista.frenan} cliente${vista.frenan === 1 ? '' : 's'} ya no coincide${vista.frenan === 1 ? '' : 'n'} con lo aprobado: no se le${vista.frenan === 1 ? '' : 's'} avisa, ni carga${vista.exige ? ', ni factura' : ''} hasta volver a aprobar.` : ''}
+          {!vista.frenan && anuladas.length > 0 && vista.para && p.total_cent < a.total_cent ? ` Ahora son ${euros(p.total_cent)} por las bajas de después; no hace falta volver a aprobar.` : ''}
           {quienPreparo(vista.quien) ? ` ${quienPreparo(vista.quien)}` : ''}
           {' '}Solo lo cambian: {vista.aprobadores.join(', ') || '—'}.
         </p>
@@ -93,10 +98,11 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar, children }: { vista:
           <ul>{p.avisos.map((x, i) => <li key={i}>{x.cliente ?? '—'}. {x.motivo}</li>)}</ul>
         </div>
       )}
-      {p.fuera.length > 0 && (
+      {anuladas.length > 0 && <p className="g5-apoyo" data-prueba="cuotas-anuladas">No se cobra a {anuladas.length === 1 ? '' : `${anuladas.length} clientes: `}{anuladas.map((x) => `${x.cliente} (${x.motivo})`).join(', ')}.</p>}
+      {fuera.length > 0 && (
         <ul className="g5-apoyo" aria-label="Lo que queda fuera">
-          {p.fuera.slice(0, 8).map((x, i) => <li key={i}>Queda fuera: {x.cliente ?? '—'}: {x.motivo}. No se le cobra ni se le factura desde Sumied hasta arreglarlo y volver a aprobar.</li>)}
-          {p.fuera.length > 8 && <li>…y {p.fuera.length - 8} más.</li>}
+          {fuera.slice(0, 8).map((x, i) => <li key={i}>Queda fuera: {x.cliente ?? '—'}: {x.motivo}. No se le cobra ni se le factura desde Sumied hasta arreglarlo y volver a aprobar.</li>)}
+          {fuera.length > 8 && <li>…y {fuera.length - 8} más.</li>}
         </ul>
       )}
       {vista.para?.pausada && <p className="g5-apoyo">Sumied ya pausó las suscripciones de esta empresa en GoCardless: {vista.para.comparada ? 'se compara con lo que cobraban al pausarlas.' : 'desde la pausa manda lo aprobado y las cuotas no se comparan con GoCardless.'}</p>}
@@ -108,7 +114,7 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar, children }: { vista:
       )}
       {children}
       <div className="g4-cabecera-acciones">
-        <button type="button" className="g4-boton" data-tipo="primario" disabled={!puede || trabajando} onClick={() => setConfirmar(true)} title={porque ?? undefined}>
+        <button type="button" className="g4-boton" data-tipo={a && !vista.frenan ? undefined : 'primario'} disabled={!puede || trabajando} onClick={() => setConfirmar(true)} title={porque ?? undefined}>
           {a ? `Volver a aprobar el cobro de ${mesTexto}` : `Aprobar el cobro de ${mesTexto}`}
         </button>
         {porque && <span className="g5-apoyo">{porque}</span>}

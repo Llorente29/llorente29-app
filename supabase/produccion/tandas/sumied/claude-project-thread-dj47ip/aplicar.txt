@@ -1,6 +1,6 @@
-# PAP1 · Pedir la aprobación del cobro del mes y decir quién lo cambió (hilo «Ver toda la vida del cliente», 31/12). Rama claude/project-thread-dj47ip.
+# PREV5 · Quien tiene su nota del mes anulada no cuenta en lo que se cobra (hilo «Ver toda la vida del cliente», 31/12). Rama claude/project-thread-dj47ip.
 #
-#   1530  Dos tablas vacías, siete funciones nuevas y un disparador DESPUÉS de guardar una aprobación del cobro, que si falla no la frena. No cambia quién
-#         aprueba, qué se aprueba ni lo que frena un cargo. No cobra ni avisa a ningún cliente. Nada en el camino del pedido.
+#   1900  Reemplaza _conta_cobro_fuera_del_mes con la misma firma: añade al «fuera del mes» a quien tiene la nota anulada y no le queda nada que cobrar.
+#         No cambia ninguna fila, no crea ni cancela cargos y no avisa a nadie. Nada en el camino del pedido. (PAP1, el 1530, ya está en producción.)
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dj47ip.sql
-supabase/migrations/20261231T1530_dj47ip_pap1_pedir_aprobacion.sql
+supabase/migrations/20261231T1900_dj47ip_prev5_nota_anulada_no_cuenta.sql

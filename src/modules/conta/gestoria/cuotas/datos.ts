@@ -8,6 +8,7 @@ import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { supabase } from '@/lib/supabase'
 import { leerTarifas } from '../g04/datos'
 import { resumirMesGc, type CargoSueltoGc, type ClienteGc, type MesAnteriorGc, type Pantalla, type SuscripcionGc } from './cuotasDelMes'
+import type { NotaConCargo } from './trasPausa'
 import { mesAnterior } from '../../../../../supabase/functions/_shared/cobro/recibo'
 
 type Fila = Record<string, unknown>
@@ -62,6 +63,18 @@ export async function leerCobrosGc(cuenta: string, empresa: string, mes: string)
     anterior: resumirMesGc(previos.map((c) => ({ importe: Number(c.importe ?? 0), estado: String(c.estado), deSuscripcion: c.suscripcion_gc_id != null }))),
     mesAnterior: ant,
   }
+}
+
+/** PREV5 · Las notas del mes con su cargo (conta_recibo) y las de los trabajos extra que se cobran aparte (conta_extra_nota con el cargo ese mes). */
+export async function leerNotasDelMes(cuenta: string, empresa: string, mes: string): Promise<NotaConCargo[]> {
+  const [a, m] = mes.split('-').map(Number)
+  const [rs, xs] = await Promise.all([
+    todas((x, y) => tabla('conta_recibo').select('id, party_id, numero, gc_cobro_id, cobrar_cent, total_cent, cargo_el, anulada_motivo, party(name)').eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).order('id').range(x, y), 'las notas del mes'),
+    todas((x, y) => tabla('conta_extra_nota').select('id, party_id, numero, gc_cobro_id, total_cent, cargo_el, anulada_motivo, cargo_extra_id, party(name)').eq('account_id', cuenta).eq('company_id', empresa)
+      .gte('cargo_el', `${mes}-01`).lte('cargo_el', new Date(Date.UTC(a!, m!, 0)).toISOString().slice(0, 10)).order('id').range(x, y), 'las notas de los trabajos extra'),
+  ])
+  return [...rs, ...xs].map((r) => ({ partyId: String(r.party_id), cliente: String((r.party as { name?: string } | null)?.name ?? 'Cliente sin nombre'), numero: (r.numero as string | null) ?? null, gcCobroId: (r.gc_cobro_id as string | null) ?? null,
+    cent: Number(r.cobrar_cent ?? r.total_cent ?? 0), cargoEl: (r.cargo_el as string | null) ?? null, anulada: r.anulada_motivo != null, extraId: (r.cargo_extra_id as string | undefined) ?? null }))
 }
 
 /** PREV1 · Las empresas de la cuenta que tienen suscripciones de GoCardless (conta_gc_suscripcion, siempre por account_id, regla 9): las que cobran por ahí. */
