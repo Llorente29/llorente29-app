@@ -19,17 +19,20 @@ begin
   insert into public.company (id, account_id, legal_name, tax_id) values (e, a, 'Empresa Inventada Dos', 'B00000001');
   insert into public.conta_drive_conexion (account_id, estado, carpeta_madre_id, activa) values (a, 'conectada', 'carpetaClientes0002', true);
   insert into public.conta_drive_carpeta (account_id, company_id, folder_id, desde, automatica, activa) values (a, e, 'carpetaInventada002', '2026-10-01', true, true) returning id into k;
-  foreach c in array array['mezcla', 'mano', 'suya', 'aprobada', 'tocada', 'otra'] loop
+  foreach c in array array['mezcla', 'mano', 'suya', 'nada', 'aprobada', 'tocada', 'otra', 'suelta', 'corta', 'libros', 'persona', 'apagada'] loop
     insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, status, source, grand_total)
-    values (a, e, case c when 'suya' then 'F-2' when 'mezcla' then 'F-1 / F-2' end, case when c = 'suya' then date '2026-11-09' end, case when c = 'aprobada' then 'aprobada' else 'en_revision' end, 'ocr', case c when 'suya' then 242 else 363 end) returning id into s;
+    values (a, e, case when c = 'suya' then 'F-2' when c = 'suelta' then 'F-1' when c not in ('mano', 'nada') then 'F-1 / F-2' end, case when c = 'suya' then date '2026-11-09' end, case when c = 'aprobada' then 'aprobada' else 'en_revision' end, 'ocr', case c when 'suya' then 242 when 'suelta' then 121 when 'corta' then 300 when 'nada' then null else 363 end) returning id into s;
     insert into public.document_inbox (account_id, company_id, channel, status, email_id, file_path, sha256, supplier_invoice_id) values (a, e, 'correo', 'factura', 'drive:' || c, a || '/x/' || c || '.pdf', md5(c) || md5(c), s) returning id into i;
     perform public._conta_drive_apuntar(k, jsonb_build_object('drive_id', c, 'md5', 'm', 'nombre', c || '.pdf', 'inbox_id', i, 'estado', 'factura', 'texto', 'x'));
-    r := (public._conta_drive_reparto_guardar(k, jsonb_build_object('drive_id', c, 'md5', 'm', 'nombre', c || '.pdf', 'paginas', 2, 'estado', 'propuesto', 'partes', p))->>'id')::uuid;
+    r := (public._conta_drive_reparto_guardar(k, jsonb_build_object('drive_id', c, 'md5', 'm', 'nombre', c || '.pdf', 'paginas', 2, 'estado', 'propuesto', 'partes', case when c = 'suelta' then jsonb_set(p, '{0}', '{"numero":null,"total":null,"fecha":null,"paginas":[1]}') else p end))->>'id')::uuid;
     if c = 'mano' and (public._conta_drive_reparto_activar(r)->>'estado') <> 'a_mano' then raise exception 'VAR2: con la mezcla sin retirar, a mano'; end if;
     if c = 'tocada' then insert into public.supplier_invoice_change (account_id, supplier_invoice_id, by_name, what, cambios) values (a, s, 'Persona inventada', 'papel', '[]'); end if;
     if c = 'otra' then insert into public.document_inbox (account_id, company_id, channel, status, email_id, file_path, sha256, duplicate_of_invoice_id) values (a, e, 'correo', 'repetida', 'drive:otra2', a || '/x/otra2.pdf', repeat('9', 64), s); end if;
+    if c = 'libros' then insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo) values (a, e, 'recibida', s, '01'); end if;
+    if c = 'persona' then insert into public.document_activity (account_id, company_id, inbox_id, supplier_invoice_id, actor, actor_name, action, text) values (a, e, i, s, 'persona', 'Persona inventada', 'corregida', 'x'); end if;
+    if c = 'apagada' then update public.conta_drive_carpeta set activa = false where id = k; end if;
     x := public._conta_drive_reparto_retirar_mezclada(r);
-    if c in ('mezcla', 'mano') then
+    if c in ('mezcla', 'mano', 'nada') then
       if x->>'estado' <> 'varias' or not (x->>'retirada')::boolean or x->'hechas' <> '[]' or (x->>'factura')::uuid <> s then raise exception 'VAR2: % tenía que separarse, %', c, x; end if;
       if (select status || status_before_discard from public.supplier_invoice where id = s) <> 'descartadaen_revision' or (select status from public.document_inbox where id = i) <> 'descartado'
          or (select estado || coalesce(inbox_id::text, '') from public.conta_drive_fichero where carpeta_id = k and drive_id = c) <> 'varias' then raise exception 'VAR2: lo de %', c; end if;

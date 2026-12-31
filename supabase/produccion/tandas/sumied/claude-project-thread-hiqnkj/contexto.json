@@ -2,7 +2,7 @@
  "_que": "VAR2 · Retirar una lectura que mezcla varias facturas de un PDF de Drive: una función nueva. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-31T00:10Z",
  "tanda": {
-  "supabase/migrations/20261231T0030_hiqnkj_var2_lectura_mezclada.sql": "bec617c11ff7ce2ccbcc9e99a915f7a8"
+  "supabase/migrations/20261231T0030_hiqnkj_var2_lectura_mezclada.sql": "0ceea5eb2fcbd16a7b8ba5193d39180e"
  },
  "contexto": {
   "tablas": [],
