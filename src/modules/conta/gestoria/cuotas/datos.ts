@@ -110,7 +110,15 @@ export interface EstadoDeLaAprobacion {
   estados: Record<string, EstadoAprobacion>; frenan: number; cambios: CambioTrasAprobar[]
 }
 /** para: lo que se aprobaría (null si nadie aprueba aún o si no se ha podido calcular; paraError dice por qué). */
-export interface VistaAprobacion extends EstadoDeLaAprobacion { para: ParaAprobar | null; paraError: string | null }
+export interface VistaAprobacion extends EstadoDeLaAprobacion { para: ParaAprobar | null; paraError: string | null; /** PAP1 · Null si no se ha podido leer (quienError dice por qué) o si la base aún no lo tiene. */ quien?: QuienPrepara | null; quienError?: string | null }
+/** PAP1 · Quién ha cambiado lo que se cobra desde la última aprobación, y la petición de aprobarlo (conta_cobro_quien_prepara). */
+export interface QuienPrepara {
+  cambios: { cuando: string; quien: string | null; mio: boolean; cliente: string | null; que: string }[]; n: number; mios: number
+  peticion: { id: string; por: string | null; mia: boolean; cuando: string; nota: string | null; n: number; total_cent: number } | null
+  devuelta: { por: string | null; cuando: string; motivo: string } | null
+  aprobada: { misma_persona: boolean; cambios: number; propios: number; pedida_por: string | null } | null
+  puedo_pedir: boolean
+}
 export interface Aprobadores {
   soy_admin: boolean
   aprobadores: { user_id: string; nombre: string; desde: string; por: string | null }[]
@@ -130,13 +138,28 @@ async function cobro<T>(body: Record<string, unknown>, que: string): Promise<T> 
 /** Lo ya aprobado siempre; lo que se aprobaría, si alguien aprueba en la empresa o si se exige (así se ve qué falta aunque nadie tenga aún el permiso). Si eso falla (p. ej. quien no prepara el cobro), la
  *  pantalla sigue: el fallo se queda en el bloque de aprobar. */
 export async function leerAprobacion(empresa: string, mes: string): Promise<VistaAprobacion> {
-  const estado = await rpc<EstadoDeLaAprobacion>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes })
+  const pideQuien = leerQuienPrepara(empresa, mes)
+  const base = await rpc<EstadoDeLaAprobacion>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes })
+  const estado = { ...base, ...(await pideQuien) }
   if (!estado.hay_aprobadores && !estado.exige) return { ...estado, para: null, paraError: null }
   try {
     return { ...estado, para: await cobro<ParaAprobar>({ accion: 'aprobar_vista', empresa, mes }, 'No se ha podido calcular lo que se aprueba'), paraError: null }
   } catch (e) {
     return { ...estado, para: null, paraError: e instanceof Error ? e.message : String(e) }
   }
+}
+
+/** No para la pantalla: sin esto se aprueba igual. Nunca rechaza. */
+async function leerQuienPrepara(empresa: string, mes: string): Promise<{ quien: QuienPrepara | null; quienError: string | null }> {
+  try { return { quien: await rpc<QuienPrepara>('conta_cobro_quien_prepara', { p_company: empresa, p_mes: mes }), quienError: null } } catch (e) {
+    return { quien: null, quienError: e instanceof Error ? e.message : String(e) }
+  }
+}
+export async function pedirAprobacion(empresa: string, mes: string, n: number, totalCent: number, nota: string): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_cobro_pedir', { p_company: empresa, p_mes: mes, p_n: n, p_total_cent: totalCent, p_nota: nota.trim() || null })).frase
+}
+export async function contestarPeticion(id: string, que: 'devolver' | 'retirar', motivo: string): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_cobro_peticion_contestar', { p_id: id, p_que: que, p_motivo: motivo.trim() || null })).frase
 }
 
 /** Aprueba con lo que la persona vio y confirmó (n y total): el servidor lo recalcula y no aprueba si no coincide. Devuelve la frase con contenido (regla 8). */

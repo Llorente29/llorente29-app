@@ -1,0 +1,6 @@
+# PAP1 · Pedir la aprobación del cobro del mes y decir quién lo cambió (hilo «Ver toda la vida del cliente», 31/12). Rama claude/project-thread-dj47ip.
+#
+#   1530  Dos tablas vacías, siete funciones nuevas y un disparador DESPUÉS de guardar una aprobación del cobro, que si falla no la frena. No cambia quién
+#         aprueba, qué se aprueba ni lo que frena un cargo. No cobra ni avisa a ningún cliente. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dj47ip.sql
+supabase/migrations/20261231T1530_dj47ip_pap1_pedir_aprobacion.sql
