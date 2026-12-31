@@ -4,7 +4,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { aceptarBorrador, aceptarLectura, ESQUEMA_BORRADOR, ESQUEMA_LECTURA, resumenDelExpediente, type Expediente as ExpedienteIa } from '../../../../../supabase/functions/conta-cyn-respuesta/escribir'
-import { desdeQueSeRecibe, noPideNada, ordenar, plazo, plazoInicial, type Notificacion } from '@/modules/conta/notificaciones/modelo'
+import { enPestana, noPideNada, ordenar, pestanas, plazo, plazoInicial, type Calculo, type Notificacion } from '@/modules/conta/notificaciones/modelo'
+import { titular, toca } from '@/modules/conta/notificaciones/trabajo/modelo'
 import { filasExcel, frasePedidas, frasePeriodo, nombrePedida, paraBajar, sinDatos, trabajando, type Expediente, type FacturaLibro, type Respuesta } from '@/modules/conta/notificaciones/respuesta/modelo'
 
 const HOY = new Date('2026-12-30T12:00:00Z')
@@ -45,10 +46,30 @@ describe('el molde que se manda a la IA', () => {
   })
 })
 
-describe('desde cuándo se cuenta el plazo de la carta', () => {
-  it.each(['15 días hábiles, contados a partir del día siguiente al de la notificación de esta propuesta', 'Un mes desde la recepción', '10 días hábiles', 'Diez días a contar desde el siguiente al de su notificación',
-    'Si se recibe en la primera quincena del mes, hasta el día 20 del mismo mes. Recurso o reclamación: un mes desde el día siguiente a la recepción.'])('desde que se recibe: %s', (t) => { expect(desdeQueSeRecibe(t)).toBe(true) })
-  it.each(['Tres meses desde que terminó la segunda fase', '10 días antes de la fecha de la comparecencia', 'Un mes a partir del pago', 'Dos meses tras la finalización de las obras. Recurso: un mes desde la notificación.'])('desde otra cosa, no se propone: %s', (t) => { expect(desdeQueSeRecibe(t)).toBe(false) })
+describe('la fecha calculada de una carta por revisar (LEC1)', () => {
+  const AHORA = new Date('2026-12-31T10:00:00Z')
+  const n = (x: Partial<Notificacion>, c?: Partial<Calculo>) => ({ id: 'a', origen: 'correo', tipo: 'requerimiento', estado: 'por_revisar', asunto: 'Inventada', propuesta: { plazo: '10 días hábiles' }, detalle: '', puesta_at: '2026-12-10T08:00:00Z',
+    abrir_hasta: '2026-12-20T08:00:00Z', abierta_at: null, plazo_hasta: null, party_id: 'p', calculo: c ? { que: 'obligacion', desde: '2026-12-10', segura: false, pasada: false, ...c } : null, ...x }) as Notificacion
+  it('dice si puede estar vencida y si la fecha no es segura', () => {
+    expect(plazo(n({}, { hasta: '2026-12-28', pasada: true }), AHORA)).toEqual({ texto: 'Puede estar vencida', detalle: 'desde el correo, acababa el 28/12/2026', prisa: 'falta' })
+    expect(plazo(n({}, { hasta: '2026-12-31' }), AHORA)).toMatchObject({ texto: 'Acaba hoy', prisa: 'falta' })
+    expect(plazo(n({}, { hasta: '2027-01-20' }), AHORA)).toEqual({ texto: 'Como tarde, el 20/01/2027', detalle: 'contando desde el correo; puede acabar antes', prisa: 'normal' })
+    expect(plazo(n({}, { hasta: '2027-01-11', segura: true }), AHORA)).toMatchObject({ texto: 'Hasta el 11/01/2027', detalle: 'confírmalo en la carta' })
+  })
+  it('recurrir no es una obligación, y sin plazo en la carta no se inventa uno', () => {
+    const r = n({ tipo: 'embargo' }, { que: 'recurso', recurso: '2027-01-15' })
+    expect(plazo(r, AHORA)).toEqual({ texto: 'Solo si se recurre', detalle: 'como tarde, el 15/01/2027', prisa: 'normal' })
+    expect(toca(r).que).toBe('Decidir si se recurre. La carta no obliga a contestar')
+    expect(plazo(n({ propuesta: null }), AHORA).detalle).toBe('la carta no dice ninguno')
+    expect(noPideNada(n({ tipo: 'embargo', asunto: 'Levantamiento de embargo inventado', propuesta: null }))).toBe(true)
+  })
+  it('las que pueden estar vencidas, en su pestaña y delante; las de recurrir, detrás', () => {
+    const filas = [n({ id: 'recurso' }, { que: 'recurso', recurso: '2027-01-02' }), n({ id: 'sin' }), n({ id: 'enero' }, { hasta: '2027-01-20' }), n({ id: 'vencida' }, { hasta: '2026-12-28', pasada: true })]
+    expect(ordenar(filas).map((x) => x.id)).toEqual(['vencida', 'enero', 'sin', 'recurso'])
+    expect(pestanas(filas).find((x) => x.id === 'vencidas')?.n).toBe(1)
+    expect(filas.filter((f) => enPestana(f, 'vencidas')).map((f) => f.id)).toEqual(['vencida'])
+    expect(titular(filas, AHORA, true)).toBe('Hay una carta que puede estar vencida')
+  })
 })
 
 describe('las que no piden nada', () => {

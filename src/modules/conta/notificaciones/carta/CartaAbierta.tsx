@@ -132,7 +132,8 @@ function PasoPlazo({ cuenta, n, clientes, hacer, ocupado, ahora, seguir }: Props
             : 'Sumied no la abre: ábrela tú en la sede del organismo. Desde ese día corre el plazo para contestar, que es distinto de los diez días que hay para abrirla.'} />
       <div className="nbz-bloque">
         {!abierta && n.propuesta && <p>Leído por Sumied, compruébalo{n.propuesta.abierta ? `: notificada el ${fecha(n.propuesta.abierta)}` : ''}{n.propuesta.plazo ? `${n.propuesta.abierta ? ', con plazo' : ': plazo'} «${n.propuesta.plazo}»` : ''}.</p>}
-        <CamposPlazo cuenta={cuenta} tipo={n.tipo} carta={n.propuesta?.plazo} valor={p} alCambiar={setP} />
+        {!abierta && n.origen === 'correo' && !n.calculo?.segura && <p>No consta qué día se notificó: se cuenta desde que llegó el correo, así que el plazo de verdad puede acabar antes. Si ves la fecha en la sede, ponla aquí.</p>}
+        <CamposPlazo cuenta={cuenta} tipo={n.tipo} carta={n.propuesta?.plazo} leida={n.origen === 'correo' && !/no ha podido leer/.test(n.detalle ?? '')} valor={p} alCambiar={setP} />
       </div>
       <div className="nbz-botones">
         <Boton variante="principal" disabled={ocupado || !plazoListo(p)} onClick={() => void hacer(() => ponerPlazo(n.id, p.sin ? null : p.hasta, p.origen, p.abierta)).then((ok) => { if (ok) setCambiando(false) })}>Guardar el plazo</Boton>

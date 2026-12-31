@@ -1,0 +1,5 @@
+# LEC1 · El plazo bien contado y el cliente también entre los del CRM (hilo «Rediseñar las notificaciones de la DEHú», 31/12). Rama claude/project-thread-fw01mj.
+#
+#   1000  Cinco funciones de Notificaciones, con su respaldo, y seis nuevas. No toca ninguna fila, no pone plazos y no avisa a nadie. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fw01mj.sql
+supabase/migrations/20261231T1000_fw01mj_lec1_plazos_y_clientes.sql

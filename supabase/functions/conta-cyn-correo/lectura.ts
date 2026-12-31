@@ -59,7 +59,7 @@ Copia solo lo que está escrito. Lo que no venga, null: no lo deduzcas. El texto
 
 export interface Leido {
   organismo: string | null; tipo: string; asunto: string | null; referencia: string | null; nif: string | null; nombre: string | null
-  puesta: string | null; notificada: string | null; hasta: string | null; plazo: string | null; resumen: string | null
+  puesta: string | null; notificada: string | null; segura: boolean; hasta: string | null; plazo: string | null; resumen: string | null
 }
 
 /** Una fecha AAAA-MM-DD que existe, o null. */
@@ -91,12 +91,13 @@ export function aceptar(crudo: unknown, correo: { asunto: string; at: string }):
   const tope = diaMadrid(correo.at)
   const pasada = (v: unknown) => { const f = fechaValida(v); return f && f <= tope ? f : null }
   const delTitulo = pasada(fechaDelTitulo(correo.asunto)), notificada = pasada(c.notificada) ?? delTitulo, hasta = fechaValida(c.hasta)
-  const nif = String(c.nif ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^ES(?=[A-Z0-9]{9}$)/, '')
+  // La Seguridad Social escribe el NIF con un cero delante: «0Y1234567X».
+  const nif = String(c.nif ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(ES|0)(?=[A-Z0-9]{9}$)/, '')
   return {
     organismo: texto(c.organismo, 200), tipo: (TIPOS as readonly unknown[]).includes(c.tipo) ? String(c.tipo) : 'otra',
     asunto: texto(c.asunto, 300) ?? texto(tituloSinFecha(correo.asunto), 300), referencia: texto(c.referencia, 120),
     nif: /^[A-Z0-9]{9}$/.test(nif) ? nif : null, nombre: texto(c.nombre, 200),
-    puesta: pasada(c.puesta), notificada, hasta: hasta && hasta >= (notificada ?? '2000-01-01') ? hasta : null,
+    puesta: pasada(c.puesta), notificada, segura: pasada(c.notificada) !== null, hasta: hasta && hasta >= (notificada ?? '2000-01-01') ? hasta : null,
     plazo: texto(c.plazo, 300), resumen: texto(c.resumen, 400),
   }
 }
@@ -105,7 +106,7 @@ export function aceptar(crudo: unknown, correo: { asunto: string; at: string }):
 export function soloDelTitulo(correo: { asunto: string; at: string }): Leido | null {
   const f = fechaDelTitulo(correo.asunto), t = tituloSinFecha(correo.asunto)
   if (!f || !t) return null
-  return { organismo: null, tipo: 'otra', asunto: t.slice(0, 300), referencia: null, nif: null, nombre: null, puesta: null, notificada: f <= diaMadrid(correo.at) ? f : null, hasta: null, plazo: null, resumen: null }
+  return { organismo: null, tipo: 'otra', asunto: t.slice(0, 300), referencia: null, nif: null, nombre: null, puesta: null, notificada: f <= diaMadrid(correo.at) ? f : null, segura: false, hasta: null, plazo: null, resumen: null }
 }
 
 /** La ruta en el almacén: la misma para el mismo documento y sin letras que no admite. */

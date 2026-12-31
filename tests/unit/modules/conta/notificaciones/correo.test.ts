@@ -39,6 +39,9 @@ describe('lo que se acepta de la lectura', () => {
     const l = aceptar({ ...crudo, notificada: '2027-02-01', puesta: '2026-02-31', hasta: '2026-01-01', nif: '123', tipo: 'inventado' }, { asunto: '2026 12 29 Requerimiento', at })!
     expect(l).toMatchObject({ notificada: '2026-12-29', puesta: null, hasta: null, nif: null, tipo: 'otra' })
     expect(aceptar({ ...crudo, notificada: null }, { asunto: 'Requerimiento', at })!.notificada).toBeNull()
+    // LEC1 · El día del título es el del reenvío: no hace segura la fecha. Y la Seguridad Social escribe el NIF con un cero delante.
+    expect(aceptar(crudo, { asunto: 'x', at })!.segura).toBe(true)
+    expect(aceptar({ ...crudo, notificada: null, nif: '0B00000000' }, { asunto: '2026 12 29 REQUERIMIENTO', at })).toMatchObject({ segura: false, notificada: '2026-12-29', nif: 'B00000000' })
   })
   it('las fechas del título y la del día en Madrid', () => {
     expect(fechaDelTitulo('RV: 2026.1.9 Embargo')).toBe('2026-01-09')

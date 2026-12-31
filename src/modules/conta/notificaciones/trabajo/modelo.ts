@@ -8,9 +8,9 @@ import type { Fuera } from '@/modules/conta/crm/equipo/horarios'
 import { dia, noPideNada, ordenar, pendiente, plazo, type Notificacion, type Prisa } from '../modelo'
 
 /** Lo que le toca a la persona en esta carta, y lo que dice el botón que la lleva allí. */
-export function toca(n: Pick<Notificacion, 'party_id' | 'estado' | 'plazo_hasta'> & Partial<Pick<Notificacion, 'tipo' | 'origen' | 'detalle' | 'propuesta'>>): { que: string; boton: string } {
+export function toca(n: Pick<Notificacion, 'party_id' | 'estado' | 'plazo_hasta'> & Partial<Pick<Notificacion, 'tipo' | 'origen' | 'asunto' | 'detalle' | 'propuesta' | 'calculo'>>): { que: string; boton: string } {
   if (!n.party_id) return { que: 'Decir de qué cliente es', boton: 'Ver de quién es' }
-  if (n.estado === 'por_revisar') return noPideNada(n) ? { que: 'Comprobar que no hay que contestarla', boton: 'Comprobarla' } : { que: n.propuesta?.plazo ? `Confirmar el plazo: la carta dice «${n.propuesta.plazo}»` : 'Ponerle el plazo', boton: 'Poner el plazo' }
+  if (n.estado === 'por_revisar') return noPideNada(n) ? { que: 'Comprobar que no hay que contestarla', boton: 'Comprobarla' } : n.calculo?.que === 'recurso' ? { que: 'Decidir si se recurre. La carta no obliga a contestar', boton: 'Verla' } : { que: n.propuesta?.plazo ? `Confirmar el plazo: la carta dice «${n.propuesta.plazo}»` : 'Ponerle el plazo', boton: 'Poner el plazo' }
   if (n.estado === 'sin_abrir') return { que: 'Abrirla en la sede del organismo y apuntar su plazo', boton: 'Ver cómo abrirla' }
   if (n.estado === 'caducada') return { que: 'Abrirla y ponerle el plazo: ya está corriendo', boton: 'Poner el plazo' }
   if (n.tipo === 'embargo' && n.plazo_hasta) return { que: 'Revisar cuánto hay que retener y contestarla', boton: 'Revisarla' }
@@ -34,8 +34,10 @@ export function cola(filas: readonly Notificacion[], yo: string | null, fuera: A
 const n1 = (n: number, una: string, varias: string) => (n === 1 ? una : `${n.toLocaleString('es-ES')} ${varias}`)
 /** El titular de la página: lo que hay que saber antes de leer nada más. */
 export function titular(filas: readonly Notificacion[], ahora: Date, todo: boolean): string {
+  const vencidas = filas.filter((f) => f.estado === 'por_revisar' && f.calculo?.pasada).length
   const urgentes = filas.filter((f) => plazo(f, ahora).prisa === 'falta').length
   if (!filas.length) return todo ? 'No hay ninguna carta pendiente' : 'No llevas ninguna carta pendiente'
+  if (vencidas) return n1(vencidas, 'Hay una carta que puede estar vencida', 'cartas pueden estar vencidas')
   if (urgentes) return n1(urgentes, 'Hay una carta que no puede esperar', 'cartas no pueden esperar')
   return `${n1(filas.length, todo ? 'Hay una carta' : 'Tienes una carta', 'cartas pendientes')}${filas.length === 1 ? ' pendiente' : ''}, sin prisa hoy`
 }
