@@ -1,19 +1,12 @@
 {
- "_que": "VAR1 · Los PDF de Drive con varias facturas: una tabla y cinco funciones nuevas, un estado más en conta_drive_fichero y cuatro funciones cambiadas. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-30T14:05Z",
+ "_que": "VAR2 · Retirar una lectura que mezcla varias facturas de un PDF de Drive: una función nueva. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-31T00:10Z",
  "tanda": {
-  "supabase/migrations/20261230T1930_hiqnkj_var1_reparto_de_pdf.sql": "5c6c808f3293814b264ff8886b20a7c2"
+  "supabase/migrations/20261231T0030_hiqnkj_var2_lectura_mezclada.sql": "bec617c11ff7ce2ccbcc9e99a915f7a8"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_drive_fichero"
-  ],
-  "funciones": [
-   "public._conta_drive_avisar()",
-   "public._conta_drive_gasto(uuid)",
-   "public._conta_drive_tomar(uuid,text)",
-   "public.conta_drive_carpetas(uuid)"
-  ],
+  "tablas": [],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {

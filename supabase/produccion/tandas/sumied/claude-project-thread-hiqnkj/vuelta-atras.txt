@@ -1,3 +1,3 @@
-# VAR1 · la vuelta atrás.
-cuenta: scripts/conta/produccion/cuentas/var1-reparto-de-pdf.sql
-supabase/vuelta-atras/20261230T1930_hiqnkj_var1_reparto_de_pdf.down.sql
+# VAR2 · la vuelta atrás.
+cuenta: scripts/conta/produccion/cuentas/var2-lectura-mezclada.sql
+supabase/vuelta-atras/20261231T0030_hiqnkj_var2_lectura_mezclada.down.sql
