@@ -28,6 +28,7 @@ const R = CONTA.rutas as Record<string, string>
 /** Las rutas sin camino propio, cada una con su porqué. La clave es el patrón tal como lo monta module.tsx. */
 const EXCEPCIONES: Record<string, string> = {
   // Fichas y detalles: se abren desde la fila de su lista.
+  'despacho/cliente': 'dirección antigua de «Ficha 360»: abre la ficha del cliente de la empresa activa (crm/clientes/:cliente); el botón es «Clientes»',
   'despacho/cliente/:empresa': 'paso a la ficha del cliente (crm/clientes/:cliente): desde Hoy › Clientes que necesitan algo de ti',
   'clientes-y-proveedores/proveedor/:supplierId': 'ficha: desde Contactos › Proveedores y desde cada factura recibida',
   'clientes-y-proveedores/proveedor/:supplierId/:apartado': 'apartado de la ficha del proveedor',
