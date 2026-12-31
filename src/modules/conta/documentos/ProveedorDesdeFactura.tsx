@@ -19,7 +19,7 @@
 import { useState } from 'react'
 import { Boton } from '@/modules/conta/diseno'
 import { FormularioAltaProveedor, type DelPapel } from '@/modules/conta/proveedor/NuevoProveedorDialogo'
-import type { ProveedorExistente } from '@/modules/conta/lib/altaProveedor'
+import type { ProveedorConFicha, ProveedorExistente } from '@/modules/conta/lib/altaProveedor'
 import { deLaFactura, type Cambiado, type EstadoIban } from '@/modules/conta/lib/fichaDesdeDocumento'
 import { decidirIban, guardarIbanDeFactura } from '@/modules/conta/services/proveedorService'
 import { guardarDesdeFactura, type FacturaOrigen, type Quien } from '@/modules/conta/services/fichaDesdeFacturaService'
@@ -66,13 +66,15 @@ export function EnlacesAlta({ nombreLeido, alAbrirAlta, alAbrirLista, abierta }:
  * S01b2 · Si su lectura es de antes y hay que volver a leer el PDF, mientras lee lo dice («Leyendo la
  * factura…») y el formulario sale después, con lo releído; lo que pasó con la relectura, debajo.
  */
-export function AltaDesdeFactura({ accountId, otros, leido, factura, alCancelar, alCrear, leyendo = false, relectura = null }: {
+export function AltaDesdeFactura({ accountId, empresaId, otros, leido, factura, alCancelar, alCrear, alUsar, leyendo = false, relectura = null }: {
   accountId: string
+  empresaId: string | null
   otros: readonly ProveedorExistente[]
   leido: { nombre: string | null; nif: string | null; direccion: string | null; correo: string | null; telefono: string | null; web: string | null }
   factura: FacturaOrigen
   alCancelar: () => void
   alCrear: (proveedor: FichaProveedor) => void
+  alUsar: (proveedor: ProveedorConFicha) => void
   leyendo?: boolean
   relectura?: { texto: string; tono: 'ok' | 'falta' } | null
 }) {
@@ -88,7 +90,7 @@ export function AltaDesdeFactura({ accountId, otros, leido, factura, alCancelar,
           <p className="s-apoyo" style={{ marginTop: 0 }}>Lo que trae {factura.numero ? `la factura ${factura.numero}` : 'la factura'}, para revisarlo. Al crearlo queda elegido en esta factura; lo que ya has revisado no se pierde.</p>
           {relectura && <p className="s-aviso-lista" data-tono={relectura.tono} role="status" data-prueba="relectura">{relectura.texto}</p>}
           <FormularioAltaProveedor accountId={accountId} otros={otros} nombreInicial={leido.nombre} nifInicial={leido.nif} delPapel={delPapel}
-            textoCrear="Darlo de alta y elegirlo" alCancelar={alCancelar} alCrear={alCrear} />
+            textoCrear="Darlo de alta y elegirlo" alCancelar={alCancelar} alCrear={alCrear} alUsar={alUsar} empresaId={empresaId} />
         </>
       )}
     </div>
@@ -97,8 +99,11 @@ export function AltaDesdeFactura({ accountId, otros, leido, factura, alCancelar,
 
 // ── El NIF distinto ─────────────────────────────────────────────────────────
 
-export function NifDistinto({ accountId, ficha, documento, factura, quien, alGuardar, alElegirOtro }: {
+export function NifDistinto({ accountId, ficha, documento, factura, quien, alGuardar, alElegirOtro, elDeEseNif, alElegirlo }: {
   accountId: string
+  /** TER2 · El que ya tiene el NIF del documento (aquí o en otra empresa), para elegirlo de una vez. */
+  elDeEseNif: { id: string; nombre: string } | null
+  alElegirlo: (p: { id: string; nombre: string }) => void
   ficha: Pick<FichaProveedor, 'id' | 'name' | 'taxId' | 'dataFromInvoice'>
   documento: string
   factura: FacturaOrigen
@@ -119,6 +124,7 @@ export function NifDistinto({ accountId, ficha, documento, factura, quien, alGua
     <div className="s-aviso-lista cxf-nif-distinto" data-tono="duda" role="alert" data-prueba="nif-distinto">
       <p style={{ margin: 0 }}>Esta factura trae el NIF {documento} y su ficha tiene {ficha.taxId}: ¿es otra empresa?</p>
       <div className="cxf-botones">
+        {elDeEseNif && <Boton onClick={() => alElegirlo(elDeEseNif)} disabled={ocupado}>Es {elDeEseNif.nombre}: elegirlo</Boton>}
         <Boton onClick={() => void guardar()} disabled={ocupado}>{ocupado ? 'Guardando…' : 'Es la misma, guarda el nuevo'}</Boton>
         <Boton onClick={alElegirOtro} disabled={ocupado}>Elegir otro</Boton>
       </div>

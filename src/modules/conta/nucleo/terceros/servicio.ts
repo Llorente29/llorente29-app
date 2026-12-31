@@ -15,10 +15,12 @@
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
-import { actualizarContacto, crearContacto, crearProveedor, guardarFicha, listarContactos, obtenerFicha } from '@/modules/conta/services/proveedorService'
+import { actualizarContacto, crearContacto, crearProveedor, guardarFicha, listarContactos, NifRepetidoError, obtenerFicha } from '@/modules/conta/services/proveedorService'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
 import { leerEjercicios, localesDeLaCuenta, type EjercicioLibro } from '@/modules/conta/services/diarioService'
 import { marcasDeLaCuenta, plataformasDeLaCuenta, type Opcion } from '@/modules/conta/services/asientoGeneralService'
+import { terceroDelMismoNif } from '@/modules/conta/services/tercerosService'
+import { fichaArchivada, fichasDeEmpresa, ponerEnEmpresa, ponerProveedorEnEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { delProveedor } from '@/modules/conta/nucleo/recibida/servicio'
 import { textoDeOperacion } from '@/modules/conta/nucleo/recibida/cabecera'
 import { borradorVacio, conPunto, hojaDeAlta, porcentaje, dias as diasDe, retencionQueEncaja, type Borrador, type Movimiento, type TipoTercero } from './fichaTercero'
@@ -199,8 +201,25 @@ export async function guardarProveedor(o: {
   let falloSub: string | null = null
   if (!id) {
     const nombre = (b.comercial.trim() || b.nombre.trim())
+    // TER2 · Quien ya tiene ficha en otra empresa del despacho (aquí no sale): se usa la suya, sin tocarle los datos, y se le hace su 400 aquí.
+    let deOtra = false
     const f = await crearProveedor({ accountId: o.accountId, name: nombre, taxId: nulo(b.nif), taxIdType: b.tipoNif || null, nifComprobado: false, entityKind: null, createdBy: o.userId, createdByName: o.quien })
+      .catch(async (e: unknown) => {
+        const otro = e instanceof NifRepetidoError ? e.repetido : null
+        const suyas = otro ? await fichasDeEmpresa(o.companyId) : null
+        if (!otro || !suyas) throw e
+        if (otro.archivado) throw new Error('Ese NIF es de un proveedor archivado: recupéralo en Contactos y ponlo en esta empresa.')
+        const [papel] = await leer(tabla('party_role').select('party_id').eq('account_id', o.accountId).eq('supplier_id', otro.id), 'su ficha')
+        if (!papel || suyas.has(s(papel.party_id))) throw e
+        deOtra = true
+        return { id: otro.id }
+      })
     id = f.id
+    if (deOtra) {
+      await ponerProveedorEnEmpresa(o.companyId, id)
+      const suya = await subcuentaDelAlta(o.companyId, hojaDeAlta('proveedor', o.subcuentas.find((c) => c.id === b.gasto)?.codigo ?? null), b.nombre.trim(), 'supplier', id, o.quien)
+      return { id, tono: 'ambar', texto: conPunto(`Ese NIF ya tenía ficha: ahora también es proveedor de esta empresa, ${'fallo' in suya ? `pero sin subcuenta: ${suya.fallo}` : `con la subcuenta ${suya.code}. Sus datos no se han cambiado: repásalos`}`) }
+    }
     const hoja = hojaDeAlta('proveedor', o.subcuentas.find((c) => c.id === b.gasto)?.codigo ?? null)
     const sub = await subcuentaDelAlta(o.companyId, hoja, b.nombre.trim(), 'supplier', id, o.quien)
     if ('fallo' in sub) falloSub = sub.fallo; else alta = sub.code
@@ -233,6 +252,7 @@ export async function guardarProveedor(o: {
   await enlazar(o.companyId, 'supplier', id, 'gasto', o.id ? o.antes.gasto : '', b.gasto, o.quien)
   await enlazar(o.companyId, 'supplier', id, 'pago', o.id ? o.antes.pago : '', b.pago, o.quien)
   await enlazar(o.companyId, 'supplier', id, 'suplidos', o.id ? o.antes.suplidos : '', b.suplidos, o.quien)
+  if (!o.id) await ponerProveedorEnEmpresa(o.companyId, id)
   if (falloSub) return { id, texto: conPunto(`Dado de alta: ${b.nombre.trim()}, pero sin subcuenta: ${falloSub}`), tono: 'ambar' }
   return { id, texto: alta ? `Dado de alta: ${b.nombre.trim()}, con la subcuenta ${alta}.` : conPunto(`Guardado: ${b.nombre.trim()}`), tono: 'bien' }
 }
@@ -249,6 +269,8 @@ async function subcuentaDelAlta(companyId: string, hoja: string, nombre: string,
 /** Guarda la ficha del cliente; con `nuevo`, primero el alta y su 430. */
 export async function guardarCliente(o: { accountId: string; companyId: string; id: string | null; antes: Borrador; ahora: Borrador; quien: string | null }): Promise<Guardado> {
   const b = o.ahora
+  // TER1 · El alta de quien ya tiene ficha en otra empresa del despacho (aquí no sale): se usa la suya, sin tocarle los datos, y se le hace su 430 aquí.
+  let deOtra = false
   const r = await rpc<{ party_id: string; nuevo: boolean }>('party_save_customer', {
     p_account: o.accountId, p_party: o.id, p_nombre: b.nombre.trim(), p_nif: nulo(b.nif), p_quien_nombre: o.quien,
     p_datos: {
@@ -257,9 +279,19 @@ export async function guardarCliente(o: { accountId: string; companyId: string; 
       equivalenceSurcharge: b.recargo, withholdingRateId: b.retencion, operationScope: b.operacion || 'domestic', exclude347: b.no347,
       paymentMethod: b.forma, paymentTermsDays: b.dias.trim(), collectionTreasuryId: b.pago, iban: b.iban,
     },
+  }).catch(async (e: unknown) => {
+    const otro = o.id ? null : terceroDelMismoNif(e)
+    const suyas = otro ? await fichasDeEmpresa(o.companyId) : null
+    if (!otro || !suyas) throw e
+    if (await fichaArchivada(otro)) throw new Error('Ese NIF es de un contacto archivado: recupéralo en Contactos y ponlo en esta empresa.')
+    if (suyas.has(otro) && await esCliente(o.accountId, otro)) throw new Error('Ese NIF ya es de un cliente de esta empresa: búscalo en Contactos.')
+    deOtra = true
+    return { party_id: otro, nuevo: false }
   })
   const id = r.party_id
-  const { error } = await tabla('customer_fiscal').update({
+  // Suyo desde ya, tenga o no su 430 (si no se puede crear, no se pierde de sus listas).
+  if (!o.id) await ponerEnEmpresa(o.companyId, id)
+  const { error } = deOtra ? { error: null } : await tabla('customer_fiscal').update({
     phone: nulo(b.telefono), email: nulo(b.correo), notes: nulo(b.observaciones), trade_name: nulo(b.comercial),
     usual_tax_rate_ids: [b.iva1, b.iva2].filter(Boolean), // X27c · La web, de la 1530: solo si ha cambiado (así una base sin la tanda sigue guardando lo demás).
     ...(b.web !== o.antes.web ? { website: nulo(b.web) } : {}),
@@ -274,6 +306,7 @@ export async function guardarCliente(o: { accountId: string; companyId: string; 
       alta = sub.code
     }
   }
+  if (deOtra) return { id, texto: `Ese NIF ya tenía ficha: ahora también es cliente de esta empresa${alta ? `, con la subcuenta ${alta}` : ''}. Sus datos no se han cambiado: repásalos.`, tono: 'ambar' }
   return { id, texto: alta ? `Dado de alta: ${b.nombre.trim()}, con la subcuenta ${alta}.` : conPunto(`Guardado: ${b.nombre.trim()}`), tono: 'bien' }
 }
 

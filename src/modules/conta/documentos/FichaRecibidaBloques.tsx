@@ -10,6 +10,7 @@
 // `data-prueba` y los nombres accesibles van pensados para las e2e de la ficha.
 
 import { useId, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { paraElegir } from '@/modules/conta/nucleo/recibida/buscarProveedor'
 import { Boton, Fecha, Icono, Tecla } from '@/modules/conta/diseno'
 import { BloqueFicha, BuscarCuentaHoja, MarcaCambiado, type CambioCampo, type CuentaHoja, type TonoCampo } from '@/modules/conta/diseno/plantillas'
 import { eurosExactos } from '@/modules/conta/lib/formato'
@@ -55,7 +56,8 @@ export function BloqueProveedorFactura({ proveedorId, numero, fecha, proveedores
   proveedorId: string
   numero: string
   fecha: string
-  proveedores: readonly { id: string; nombre: string; nif: string | null }[]
+  /** Todos los de la cuenta; para elegir salen los de esta empresa y el que ya está puesto (TER2). */
+  proveedores: readonly { id: string; nombre: string; nif: string | null; deOtra?: boolean }[]
   alCambiar: (c: { proveedorId?: string; numero?: string; fecha?: string }) => void
   cambioDe: (campo: 'proveedorId' | 'numero' | 'fecha') => Cambio
   deshacer: (campo: 'proveedorId' | 'numero' | 'fecha') => void
@@ -81,6 +83,7 @@ export function BloqueProveedorFactura({ proveedorId, numero, fecha, proveedores
   }
   const alta = typeof altaProveedor === 'function' ? altaProveedor(abrirLista) : altaProveedor
   const nombre = proveedores.find((p) => p.id === proveedorId)?.nombre
+  const suyos = paraElegir(proveedores, proveedorId)
   return (
     <BloqueFicha titulo="Proveedor y factura">
       <div className="s-fila-campos cxf-fila-proveedor">
@@ -92,8 +95,8 @@ export function BloqueProveedorFactura({ proveedorId, numero, fecha, proveedores
           </>}>
           {cambiando && !soloLectura
             ? <select id={idLista} className="s-control" aria-label="Proveedor" value={proveedorId} onChange={(e) => alCambiar({ proveedorId: e.target.value })} autoFocus={!!proveedorId}>
-                <option value="">{proveedores.length ? 'Elige el proveedor…' : 'No tienes proveedores dados de alta'}</option>
-                {proveedores.map((p) => <option key={p.id} value={p.id}>{p.nombre}{p.nif ? ` · ${p.nif}` : ''}</option>)}
+                <option value="">{suyos.length ? 'Elige el proveedor…' : proveedores.length ? 'Esta empresa aún no tiene proveedores' : 'No tienes proveedores dados de alta'}</option>
+                {suyos.map((p) => <option key={p.id} value={p.id}>{p.nombre}{p.nif ? ` · ${p.nif}` : ''}</option>)}
               </select>
             : <input className="s-control" aria-label="Proveedor" value={nombre ?? 'Sin proveedor'} readOnly />}
         </CampoEditable>

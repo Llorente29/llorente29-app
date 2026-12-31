@@ -14,6 +14,7 @@
 // account_id); y las RPC de la 1530: conta_venta_se_puede_modificar, conta_venta_modificar_emitida,
 // conta_venta_erp10_ya_cambiada.
 
+import { buscarFichas } from '@/modules/conta/services/clientesDeEmpresaService'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
@@ -70,7 +71,9 @@ export type Linea = { concepto: string; cantidad: number; precio: number; descue
 export type Suplido = { concepto: string; importe: number; cuentaId: string }
 export type Cliente = { id: string; nombre: string; nif: string; calle: string; cp: string; ciudad: string; cuenta: string | null
   /** El país de su ficha: de él depende por qué puede ir una venta sin IVA. */
-  pais?: string | null }
+  pais?: string | null
+  /** TER1 · No es de esta empresa del despacho: ha salido por escribir su NIF entero. */
+  deOtra?: boolean }
 export type Emitida = {
   id: string; companyId: string; numero: string; fecha: string; vence: string | null; formaCobroId: string | null; retencionId: string | null
   cliente: Cliente; lineas: Linea[]; suplidos: Suplido[]; total: number; entryId: string | null
@@ -167,18 +170,22 @@ export async function leerCatalogos(accountId: string, companyId: string, fecha:
   }
 }
 
-/** Clientes de la cuenta que encajan con lo escrito (nombre o NIF), con los datos fiscales de su ficha. */
+/** Clientes que encajan con lo escrito (nombre o NIF), con los datos fiscales de su ficha. TER1: en un despacho, los de esta empresa. */
 export async function buscarClientes(accountId: string, companyId: string, q: string): Promise<Cliente[]> {
   const t = q.trim().replace(/[%,()*]/g, ' ').trim().replace(/\s+/g, '%')
   if (t.length < 2) return []
-  const { data, error } = await tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city, country_code)')
-    .eq('account_id', accountId).or(`name.ilike.%${t}%,tax_id.ilike.%${t}%`).order('name').limit(12)
+  const suyos = await buscarFichas(companyId, q, 12)
+  if (suyos && !suyos.length) return []
+  const fichas = tabla('party').select('id, name, tax_id, customer_fiscal(legal_name, fiscal_street, fiscal_postal_code, fiscal_city, country_code)').eq('account_id', accountId)
+  const { data, error } = await (suyos ? fichas.in('id', suyos.map((x) => x.id)) : fichas.or(`name.ilike.%${t}%,tax_id.ilike.%${t}%`).order('name').limit(12))
   if (error) throw new Error(mensaje('No he podido buscar el cliente', error))
-  const filas = (data ?? []) as Fila[]
+  const orden = new Map((suyos ?? []).map((x, i) => [x.id, i]))
+  const deOtra = new Set((suyos ?? []).filter((x) => x.de_otra).map((x) => x.id))
+  const filas = ((data ?? []) as Fila[]).sort((a, b) => (orden.get(s(a.id)) ?? 0) - (orden.get(s(b.id)) ?? 0))
   return Promise.all(filas.map(async (y) => {
     const fx = (Array.isArray(y.customer_fiscal) ? y.customer_fiscal[0] : y.customer_fiscal) as Fila | null
     return { id: s(y.id), nombre: s(fx?.legal_name) || s(y.name), nif: s(y.tax_id), calle: s(fx?.fiscal_street), cp: s(fx?.fiscal_postal_code), ciudad: s(fx?.fiscal_city),
-             pais: s(fx?.country_code) || null, cuenta: await cuentaDelCliente(companyId, s(y.id)) }
+             pais: s(fx?.country_code) || null, cuenta: await cuentaDelCliente(companyId, s(y.id)), ...(deOtra.has(s(y.id)) ? { deOtra: true } : {}) }
   }))
 }
 

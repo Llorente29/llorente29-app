@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2034-1",
+  "pr": 2034,
+  "fecha": "2026-12-31T11:11:44Z",
+  "producto": "sumied",
+  "apartado": "Facturas de venta",
+  "frase": "al elegir el cliente salen solo los de la empresa abierta. Para facturar a uno que ya tiene ficha en otra empresa, escribe su NIF entero.",
+  "ruta": "/conta/ventas/facturas/nueva"
+ },
+ {
+  "id": "2034-2",
+  "pr": 2034,
+  "fecha": "2026-12-31T11:11:44Z",
+  "producto": "sumied",
+  "apartado": "Contactos y buscador",
+  "frase": "salen los de la empresa abierta. En Contactos, «De todas las empresas» enseña los demás.",
+  "ruta": "/conta/clientes-y-proveedores"
+ }
+]

@@ -6,18 +6,13 @@
 // lo que ve en pantalla como comprobación. Nombres de la base comprobados contra pg_class y pg_proc (regla 40).
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { supabase } from '@/lib/supabase'
-import { leerClientes, type DatosClientes } from '../g04/datos'
+import { leerTarifas } from '../g04/datos'
 import { resumirMesGc, type CargoSueltoGc, type ClienteGc, type MesAnteriorGc, type Pantalla, type SuscripcionGc } from './cuotasDelMes'
 import { mesAnterior } from '../../../../../supabase/functions/_shared/cobro/recibo'
 
 type Fila = Record<string, unknown>
 
 export interface DatosCuotas { pantalla: Pantalla; susc: SuscripcionGc[]; gcClientes: ClienteGc[] }
-
-const aPantalla = (d: DatosClientes): Pantalla => ({
-  clientes: d.clientes, servicios: d.servicios, precios: d.precios, asignaciones: d.asignaciones, niveles: d.niveles, paquetes: d.paquetes,
-  lineasDePaquete: d.lineasDePaquete, ajustes: d.ajustes, fiscal: d.fiscal,
-})
 
 async function todas(consulta: (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<Fila[]> {
   const fuera: Fila[] = []
@@ -32,12 +27,12 @@ async function todas(consulta: (a: number, b: number) => PromiseLike<{ data: unk
 
 export async function leerCuotas(cuenta: string, empresa: string): Promise<DatosCuotas> {
   const [d, susc, cli] = await Promise.all([
-    leerClientes(cuenta),
+    leerTarifas(cuenta), // sin las cifras del cobro ni del banco: aquí no se usan y son lo que más tarda
     todas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, proximo_cobro_importe, proximo_cobro_fecha, estado, intervalo, cada, importe, fin').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'las suscripciones de GoCardless'),
     todas((a, b) => tabla('conta_gc_cliente').select('gc_id, nombre, party_id').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'los clientes de GoCardless'),
   ])
   return {
-    pantalla: aPantalla(d),
+    pantalla: d,
     susc: susc.map((s) => ({ gcId: String(s.gc_id), gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), importe: s.proximo_cobro_importe == null ? null : Number(s.proximo_cobro_importe),
       fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado), intervalo: (s.intervalo as string | null) ?? null,
       cada: s.cada == null ? null : Number(s.cada), importeBase: s.importe == null ? null : Number(s.importe), fin: (s.fin as string | null) ?? null })),

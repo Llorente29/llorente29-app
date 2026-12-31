@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2036-1",
+  "pr": 2036,
+  "fecha": "2026-12-31T11:53:58Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas",
+  "frase": "al elegir el proveedor salen solo los de la empresa abierta. Para uno que ya tiene ficha en otra empresa, escribe su NIF entero.",
+  "ruta": "/conta/documentos"
+ },
+ {
+  "id": "2036-2",
+  "pr": 2036,
+  "fecha": "2026-12-31T11:53:58Z",
+  "producto": "sumied",
+  "apartado": "Proveedor nuevo",
+  "frase": "si su NIF ya está dado de alta en otra empresa, «Usar su ficha» lo elige, sin crear otra.",
+  "ruta": "/conta/documentos/nueva"
+ }
+]

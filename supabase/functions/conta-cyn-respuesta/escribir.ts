@@ -3,7 +3,7 @@
 // REQ1 · Qué se le pide a la IA y qué se acepta, sin red: la lectura entera de una notificación y el borrador de su contestación.
 
 /** Sube con cada cambio de la lectura: las que fallaron con la anterior se intentan otra vez, una vez. */
-export const VERSION_LECTURA = 2
+export const VERSION_LECTURA = 3
 // Los textos van sin null (vacío si no lo dice): con más de 16 valores que admiten null, o un enum con null dentro, la API rechaza el molde entero (30/12).
 const dato = (description: string) => ({ type: 'string', description })
 const cifra = (description: string) => ({ type: ['number', 'null'], description })

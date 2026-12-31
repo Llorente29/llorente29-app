@@ -1,0 +1,3 @@
+# TER1 · en un despacho, cada empresa con sus clientes. Solo añade; se puede pasar dos veces.
+supabase/migrations/20261231T1240_yivowr_ter1_clientes_de_cada_empresa.sql
+supabase/staging/sql/20261231_yivowr_ter1_clientes_de_cada_empresa_prueba.sql

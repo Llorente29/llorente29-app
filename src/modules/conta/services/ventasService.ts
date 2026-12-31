@@ -14,6 +14,7 @@
 //     enviarADiez (conDiezService), como cualquier asiento validado.
 // Todo filtrado por cuenta y empresa (regla 9).
 
+import { fichasDeEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
@@ -257,8 +258,11 @@ export interface Catalogos {
   formas: { id: string; nombre: string; code: string }[]
 }
 
-export async function catalogosFactura(accountId: string, companyId: string): Promise<Catalogos> {
-  const [papeles, partes, fiscales, contactos, tipos, cuentas, retenciones, formas] = await Promise.all([
+/** `ademas`: el cliente que ya viene puesto (de su ficha), que sale aunque aún no sea de esta empresa. */
+export async function catalogosFactura(accountId: string, companyId: string, ademas: string | null = null): Promise<Catalogos> {
+  const [suyas, papeles, partes, fiscales, contactos, tipos, cuentas, retenciones, formas] = await Promise.all([
+    // TER1: en un despacho, solo los de esta empresa.
+    fichasDeEmpresa(companyId),
     // A25: clientes, contactos, datos fiscales y correos, enteros (pasan de 1.000 en una empresa grande).
     leerTodas((a, b) => tabla('party_role').select('party_id, role').eq('account_id', accountId).eq('role', 'customer').order('id').range(a, b), 'los clientes'),
     leerTodas((a, b) => tabla('party').select('id, name, tax_id, archived_at').eq('account_id', accountId).is('archived_at', null).order('name').order('id').range(a, b), 'los contactos'),
@@ -278,7 +282,7 @@ export async function catalogosFactura(accountId: string, companyId: string): Pr
   for (const c of contactos) if (c.party_id && c.email_to && !correo.has(String(c.party_id))) correo.set(String(c.party_id), String(c.email_to))
   const hoy = new Date().toISOString().slice(0, 10)
   return {
-    clientes: partes.filter((p) => clientesIds.has(String(p.id)) || fiscal.has(String(p.id))).map((p) => {
+    clientes: partes.filter((p) => (clientesIds.has(String(p.id)) || fiscal.has(String(p.id))) && (!suyas || suyas.has(String(p.id)) || p.id === ademas)).map((p) => {
       const f = fiscal.get(String(p.id))
       return { id: String(p.id), nombre: s(f?.legal_name) ?? String(p.name), nif: s(p.tax_id), pais: s(f?.country_code), recargo: f?.equivalence_surcharge === true,
         retencionId: s(f?.withholding_rate_id), formaCobro: s(f?.payment_method), dias: f?.payment_terms_days == null ? null : n(f.payment_terms_days), correo: correo.get(String(p.id)) ?? null }

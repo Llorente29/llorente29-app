@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2033-1",
+  "pr": 2033,
+  "fecha": "2026-12-31T10:18:57Z",
+  "producto": "sumied",
+  "apartado": "Directorio",
+  "frase": "solo salen los clientes del despacho. Los clientes de vuestros clientes ya no se mezclan: siguen en los libros de su empresa, con sus facturas.",
+  "ruta": "/conta/crm/clientes"
+ },
+ {
+  "id": "2033-2",
+  "pr": 2033,
+  "fecha": "2026-12-31T10:18:57Z",
+  "producto": "sumied",
+  "apartado": "Directorio y ficha del cliente",
+  "frase": "cuentan como activos, con lo que pagan al mes, los que tienen la cuota en Sumied y la suscripción de GoCardless en pausa.",
+  "ruta": "/conta/crm/clientes"
+ }
+]

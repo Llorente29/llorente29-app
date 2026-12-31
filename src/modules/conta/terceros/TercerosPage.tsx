@@ -43,6 +43,7 @@ import { calcularCifras } from '@/modules/conta/lib/cifras'
 import { saldoDeContacto } from '@/modules/conta/lib/cifrasLibro'
 import { leerSaldosTerceros } from '@/modules/conta/services/cifrasService'
 import { detectarRepetidas } from '@/modules/conta/lib/repetidas'
+import { fichasDeEmpresa, ponerEnEmpresa, ponerProveedorEnEmpresa, soloLasSuyas } from '@/modules/conta/services/clientesDeEmpresaService'
 import { parecido } from '@/modules/conta/lib/importarPlan'
 import { diaMesCorto, euros, hoyEnMadrid, iniciales } from '@/modules/conta/lib/formato'
 import { normalizarNif, validarNifEs } from '@/modules/conta/lib/nif'
@@ -60,6 +61,8 @@ const PILDORA: Record<Papel, string> = {
 
 function useTerceros(accountId: string | null, companyId: string | null, vuelta: number) {
   const [filas, setFilas] = useState<TerceroLista[] | null>(null)
+  // TER1 · En un despacho, las fichas de la empresa abierta; null: valen todas las de la cuenta. `de`: de qué empresa es lo leído.
+  const [suyas, setSuyas] = useState<{ de: string | null; fichas: Set<string> | null }>({ de: null, fichas: null })
   const [error, setError] = useState<string | null>(null)
   useEffect(() => {
     if (!accountId) return
@@ -70,9 +73,10 @@ function useTerceros(accountId: string | null, companyId: string | null, vuelta:
       ? leerSaldosTerceros(companyId, hoy).then((r) => (r.fuente === 'base' ? r.filas : null))
         .catch((e: unknown) => { console.warn('[contactos] no se pudo leer el saldo del libro: cuento como antes', e); return null })
       : Promise.resolve(null)
-    Promise.all([listarTercerosBase(accountId), liquidacionesDeLaCuenta(accountId), liquidacionesSocioDe(accountId, null), listarFacturasDeLaCuenta(accountId), libro])
-      .then(([{ terceros }, liqs, socio, facturas, saldos]) => {
+    Promise.all([listarTercerosBase(accountId), liquidacionesDeLaCuenta(accountId), liquidacionesSocioDe(accountId, null), listarFacturasDeLaCuenta(accountId), libro, companyId ? fichasDeEmpresa(companyId) : null])
+      .then(([{ terceros }, liqs, socio, facturas, saldos, deLaEmpresa]) => {
         if (!vivo) return
+        setSuyas({ de: companyId, fichas: deLaEmpresa }); setError(null)
         setFilas(terceros.map((t) => {
           const suyas = liqs.filter((l) => l.partyId === t.id)
           const deEl = t.supplierId ? facturas.filter((f) => f.supplierId === t.supplierId) : []
@@ -98,7 +102,9 @@ function useTerceros(accountId: string | null, companyId: string | null, vuelta:
       .catch((e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
   }, [accountId, companyId, vuelta])
-  return { filas, error }
+  // Al cambiar de empresa no se enseñan los de la anterior con el nombre de la nueva.
+  const alDia = suyas.fichas === null || suyas.de === companyId
+  return { filas: alDia ? filas : null, suyas: alDia ? suyas.fichas : null, error }
 }
 
 export default function TercerosPage() {
@@ -124,7 +130,7 @@ export default function TercerosPage() {
   const [hecho, setHecho] = useState<string | null>(llegada?.aviso ?? null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [archivar, setArchivar] = useState<TerceroLista | null>(null)
-  const { filas, error } = useTerceros(cargando ? null : accountId, activa?.id ?? null, vuelta)
+  const { filas, suyas, error } = useTerceros(cargando ? null : accountId, activa?.id ?? null, vuelta)
   const revision = useRevision430(cargando ? null : accountId, activa?.id ?? null, vuelta)
   // Regla de Julio (17/10): sin canal de plataforma, ni la palabra.
   const vende = vendePorPlataformas(revision?.canales ?? [])
@@ -135,13 +141,18 @@ export default function TercerosPage() {
     setRevisionAbierta(true)
     requestAnimationFrame(() => cajaRevision.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
   }
-  const visibles = useMemo(() => (filas ? filtrarTerceros(filas, filtro, busca) : []), [filas, filtro, busca])
-  const cuantos = useMemo(() => (filas ? cuentaPorFiltro(filas) : null), [filas])
+  // TER1 · En un despacho, los de la empresa abierta. Los de las demás, solo si se piden (regla 7: se dice cuántos hay y se ven con un clic).
+  const todas = params.get('empresas') === 'todas'
+  const deAqui = useMemo(() => (filas ? soloLasSuyas(filas, todas ? null : suyas) : null), [filas, suyas, todas])
+  const visibles = useMemo(() => (deAqui ? filtrarTerceros(deAqui, filtro, busca) : []), [deAqui, filtro, busca])
+  const enOtras = useMemo(() => (filas && suyas && !todas ? filtrarTerceros(filas, filtro, busca).length - visibles.length : 0), [filas, suyas, todas, filtro, busca, visibles])
+  const verTodas = (si: boolean) => setParams((p) => { if (si) p.set('empresas', 'todas'); else p.delete('empresas'); return p }, { replace: true })
+  const cuantos = useMemo(() => (deAqui ? cuentaPorFiltro(deAqui) : null), [deAqui])
   const tarjeta = filas ? tarjetaPorRevisar(filtro, visibles.length, busca, pendientes430, revision?.programa ?? null) : null
   const recargar = () => setVuelta((v) => v + 1)
   // El NIF repetido del alta de proveedor: el de otro proveedor para; el de un cliente u otro papel
   // se avisa (la base lo hace también proveedor, en ese mismo tercero: un NIF, un tercero).
-  const proveedoresYa = useMemo(() => (filas ?? []).filter((t) => t.papeles.includes('supplier')).map((t) => ({ id: t.supplierId ?? undefined, name: t.nombre, taxId: t.nif })), [filas])
+  const proveedoresYa = useMemo(() => (filas ?? []).filter((t) => t.papeles.includes('supplier')).map((t) => ({ id: t.supplierId ?? undefined, name: t.nombre, taxId: t.nif, deOtra: suyas ? !suyas.has(t.id) : false })), [filas, suyas])
   const notaNifProveedor = useMemo(() => (nif: string) => {
     const m = mismoNif(filas ?? [], normalizarNif(nif), 'supplier')
     return m && !m.yaLoEs ? `Ese NIF es de ${m.tercero.nombre}: al crearlo pasa a ser también proveedor (una sola ficha para las dos cosas).` : null
@@ -179,12 +190,13 @@ export default function TercerosPage() {
           placeholder="Buscar por nombre o NIF" />
         <div className="cx-tablas-filtros" role="group" aria-label="Qué contactos ver">
           {/* Los papeles son pestañas de la cabecera; aquí queda lo que no es un papel: los archivados. */}
-          {filtrosVisibles(filas ?? [], filtro).filter((f) => f.id === 'archivados' || (f.id === filtro && !PAPELES_EN_PESTANA.has(f.id))).map((f) => (
+          {filtrosVisibles(deAqui ?? [], filtro).filter((f) => f.id === 'archivados' || (f.id === filtro && !PAPELES_EN_PESTANA.has(f.id))).map((f) => (
             <button key={f.id} type="button" className="cx-pildora" aria-pressed={filtro === f.id}
-              onClick={() => setParams(f.id === filtro ? {} : { ver: f.id }, { replace: true })}>
+              onClick={() => setParams((p) => { if (f.id === filtro) p.delete('ver'); else p.set('ver', f.id); return p }, { replace: true })}>
               {f.texto}{cuantos ? ` · ${cuantos[f.id]}` : ''}
             </button>
           ))}
+          {suyas && <button type="button" className="cx-pildora" aria-pressed={todas} onClick={() => verTodas(!todas)}>De todas las empresas</button>}
         </div>
       </div>
 
@@ -203,7 +215,8 @@ export default function TercerosPage() {
       {filas && visibles.length === 0 && !tarjeta && (
         <div className="cx-tarjeta">
           {busca.trim()
-            ? <Vacio titulo={`Nadie coincide con «${busca.trim()}».`} explicacion="Prueba con otra parte del nombre o con su NIF." />
+            ? <Vacio titulo={`Nadie coincide con «${busca.trim()}».`} explicacion="Prueba con otra parte del nombre o con su NIF."
+                accion={enOtras > 0 ? <button type="button" className="cx-boton-sec" onClick={() => verTodas(true)}>{enOtras === 1 ? 'Hay 1 fuera de esta empresa: verlo' : `Hay ${enOtras} fuera de esta empresa: verlos`}</button> : undefined} />
             : filtro === 'archivados'
               ? <Vacio titulo="No hay nadie archivado." explicacion="Lo que archives sale aquí, con su histórico, y se recupera con un clic." />
               : <Vacio titulo="Aún no hay nadie aquí."
@@ -263,6 +276,7 @@ export default function TercerosPage() {
           {filtro !== 'todos' ? ` en «${FILTROS_TERCEROS.find((f) => f.id === filtro)!.texto}»` : ''}
           {busca.trim() ? ` con «${busca.trim()}»` : ''}
           {filtro !== 'archivados' && cuantos?.archivados ? ` · ${cuantos.archivados} archivado${cuantos.archivados === 1 ? '' : 's'} en su filtro` : ''}
+          {suyas && activa ? (todas ? ' · de todas las empresas' : ` · de ${activa.nombre}`) : ''}
         </p>
       )}
       {archivar && (
@@ -274,17 +288,24 @@ export default function TercerosPage() {
           </div>
         </Dialogo>
       )}
-      {nuevo === 'cliente' && accountId && <NuevoCliente accountId={accountId} terceros={filas ?? []} alCerrar={() => setNuevo(null)} />}
+      {nuevo === 'cliente' && accountId && <NuevoCliente accountId={accountId} companyId={activa?.id ?? null} suyas={suyas} terceros={filas ?? []} alCerrar={() => setNuevo(null)} />}
       {nuevo === 'proveedor' && accountId && (
         // S01d: se queda en la lista, lo dice con su nombre (regla 8) y lo enseña buscándolo.
         <NuevoProveedorDialogo accountId={accountId} otros={proveedoresYa} notaNif={notaNifProveedor} textoCrear="Dar de alta"
           alCerrar={() => setNuevo(null)}
+          alUsar={activa && suyas ? (p) => {
+            // TER2 · Ya tenía ficha en otra empresa: la misma, también en esta. Sus datos no se tocan.
+            setNuevo(null); setFallo(null)
+            void ponerProveedorEnEmpresa(activa.id, p.id).then(() => { setHecho(p.deOtra ? `${p.name} ya tenía ficha: ahora también es proveedor de esta empresa.` : `${p.name} ya estaba en esta empresa: es este.`); setBusca(p.taxId ?? p.name); recargar() },
+              (e: unknown) => { setFallo(e instanceof Error ? e.message : String(e)) })
+          } : undefined}
           alCrear={(p) => {
             setNuevo(null); setFallo(null)
             setHecho(fraseAltaProveedor(p.name))
-            if (filtro !== 'todos' && filtro !== 'proveedores') setParams({}, { replace: true })
+            if (filtro !== 'todos' && filtro !== 'proveedores') setParams((p) => { p.delete('ver'); return p }, { replace: true })
             setBusca(p.taxId ?? p.name)
-            recargar()
+            if (activa && suyas) void ponerProveedorEnEmpresa(activa.id, p.id).then(recargar, (e: unknown) => { setFallo(e instanceof Error ? e.message : String(e)); recargar() })
+            else recargar()
           }} />
       )}
     </div>
@@ -313,7 +334,7 @@ function MenuFila({ t, alArchivar, alRecuperar }: { t: TerceroLista; alArchivar:
 }
 
 /** Alta de cliente. Regla 1: con el NIF de otro tercero, propone añadirle el papel en vez de crear otro. */
-function NuevoCliente({ accountId, terceros, alCerrar }: { accountId: string; terceros: TerceroLista[]; alCerrar: () => void }) {
+function NuevoCliente({ accountId, companyId, suyas, terceros, alCerrar }: { accountId: string; companyId: string | null; suyas: ReadonlySet<string> | null; terceros: TerceroLista[]; alCerrar: () => void }) {
   const { userName } = useCuentaConta()
   const navigate = useNavigate()
   const [nombre, setNombre] = useState('')
@@ -335,6 +356,7 @@ function NuevoCliente({ accountId, terceros, alCerrar }: { accountId: string; te
     setOcupado(true); setFallo(null)
     try {
       const r = await guardarCliente(accountId, null, nombre.trim(), nif.trim() ? normalizarNif(nif) : null, nif.trim() ? { taxIdType: 'nif_es' } : {}, userName)
+      if (companyId && suyas) await ponerEnEmpresa(companyId, r.party_id)
       navigate(rutaFichaTercero(r.party_id, 'datos-fiscales'), { state: { aviso: `${nombre.trim()} dado de alta como cliente. Completa sus datos fiscales y su cobro.` } })
     } catch (e2) {
       const otro = terceroDelMismoNif(e2)
@@ -347,7 +369,9 @@ function NuevoCliente({ accountId, terceros, alCerrar }: { accountId: string; te
     if (!mismo) return
     setOcupado(true); setFallo(null)
     try {
-      await anadirPapel(mismo.tercero.id, 'customer')
+      if (!mismo.yaLoEs) await anadirPapel(mismo.tercero.id, 'customer')
+      if (companyId && suyas) await ponerEnEmpresa(companyId, mismo.tercero.id)
+      if (mismo.yaLoEs) { navigate(rutaFichaTercero(mismo.tercero.id, 'datos-fiscales'), { state: { aviso: `${mismo.tercero.nombre} ya es también cliente de esta empresa.` } }); return }
       navigate(rutaFichaTercero(mismo.tercero.id, 'datos-fiscales'), { state: { aviso: `${mismo.tercero.nombre} ya es también cliente: una sola ficha para las dos cosas.` } })
     } catch (e2) { setFallo(e2 instanceof Error ? e2.message : 'No se pudo hacerlo también cliente.'); setOcupado(false) }
   }
@@ -367,6 +391,9 @@ function NuevoCliente({ accountId, terceros, alCerrar }: { accountId: string; te
             <strong>{mismo.texto}</strong>
             {!mismo.yaLoEs && <div className="cx-pie" style={{ marginTop: 8 }}>
               <button type="button" className="cx-boton" onClick={() => void anadir()} disabled={ocupado}>Hacerlo también cliente</button>
+            </div>}
+            {mismo.yaLoEs && suyas && !suyas.has(mismo.tercero.id) && <div className="cx-pie" style={{ marginTop: 8 }}>
+              <button type="button" className="cx-boton" onClick={() => void anadir()} disabled={ocupado}>Ponerlo también en esta empresa</button>
             </div>}
             {mismo.yaLoEs && <div style={{ marginTop: 8 }}><Link to={rutaDeTercero(mismo.tercero as TerceroLista)}>Abrir su ficha</Link></div>}
           </div>

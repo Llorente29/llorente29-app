@@ -1862,6 +1862,17 @@
   "pestana": "Clientes del despacho"
  },
  {
+  "id": "cobrosDespacho",
+  "etiqueta": "Próximo cobro",
+  "icono": "cobros",
+  "ruta": "despacho/cobros",
+  "prefijos": [
+   "despacho/cobros"
+  ],
+  "solo": "gestoria",
+  "pestana": "Próximo cobro"
+ },
+ {
   "id": "inicioGestoria",
   "etiqueta": "El mes de un vistazo",
   "icono": "clientes",

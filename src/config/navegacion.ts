@@ -309,6 +309,8 @@ export const CONTA = {
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
     /** CUO1 · «Lo que se cobrará en el mes»: una fila por cuota frente a GoCardless, con Excel e «Igualar a GoCardless». */
     cuotasDelMes: 'ventas/clientes-y-cuotas/cuotas-del-mes',
+    /** PCO1 · «Próximo cobro» del despacho: qué se va a cobrar en el mes, a quién y por qué cambia. Solo lee. */
+    cobrosDespacho: 'despacho/cobros',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
     /** E9b · Facturación › «Recibos y cobros» (maqueta E9): lo que cada cliente tiene que pagar en el mes y cómo va su cobro. */
