@@ -8,7 +8,7 @@ import type { RolFicha } from '@/modules/conta/crm/clientes/ficha/secciones/regi
 
 // ── Pestañas ─────────────────────────────────────────────────────────────────
 
-export type IdPestana = 'actividad' | 'contabilidad' | 'obligaciones' | 'cobros' | 'tramites' | 'documentos' | 'renta' | 'certificados' | 'mas'
+export type IdPestana = 'actividad' | 'contabilidad' | 'obligaciones' | 'notificaciones' | 'cobros' | 'tramites' | 'documentos' | 'renta' | 'certificados' | 'mas'
 
 /**
  * Las pestañas de la ficha, en su orden. Es EL sitio donde se cambia un nombre, un orden o dónde va cada sección.
@@ -20,6 +20,8 @@ export const PESTANAS: readonly { id: IdPestana; titulo: string; secciones: read
   // 21/12 · Una sola ficha del cliente: su contabilidad de Sumied (fichaCliente/).
   { id: 'contabilidad', titulo: 'Contabilidad', secciones: ['contabilidad'] },
   { id: 'obligaciones', titulo: 'Obligaciones', secciones: ['obligaciones'] },
+  // 31/12 · Las cartas de los organismos a este cliente (notificaciones/ficha/).
+  { id: 'notificaciones', titulo: 'Notificaciones', secciones: ['notificaciones'] },
   { id: 'cobros', titulo: 'Cobros', secciones: ['cobros', 'notas_cargo'] },
   { id: 'tramites', titulo: 'Trámites', secciones: ['tramites'] },
   { id: 'documentos', titulo: 'Documentos', secciones: ['documentos'] },
@@ -41,7 +43,7 @@ export function pestanaDe(seccion: string): IdPestana {
 
 /** Las secciones de cada pestaña, en el orden que da la disposición (FD16) y solo las que se pintan. */
 export function seccionesPorPestana<T extends { id: string }>(secciones: readonly T[]): Record<IdPestana, T[]> {
-  const fuera = { actividad: [], contabilidad: [], obligaciones: [], cobros: [], tramites: [], documentos: [], renta: [], certificados: [], mas: [] } as Record<IdPestana, T[]>
+  const fuera = { actividad: [], contabilidad: [], obligaciones: [], notificaciones: [], cobros: [], tramites: [], documentos: [], renta: [], certificados: [], mas: [] } as Record<IdPestana, T[]>
   for (const s of secciones) fuera[pestanaDe(s.id)].push(s)
   return fuera
 }

@@ -430,3 +430,35 @@ button.f4-cifra:focus-visible { outline-offset: -2px; }
 .f4-atencion .fa-origen { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .f4-atencion .fa-botones { gap: 4px; flex-wrap: nowrap; }
 .f4-atencion .fa-botones > .fa-secundario { order: 2; }
+
+/* 31/12 · Cobros: el recibo antes y después de un cambio, los botones de cada servicio y las puertas a la ventana de cobros. */
+.f4-ayd { flex-basis: 100%; min-width: 0; overflow-x: auto; padding: 12px 14px; border: 1px solid var(--crm-linea); border-radius: 10px; background: var(--crm-fondo); }
+.f4-ayd-suelta { padding: 0; border: 0; }
+.f4-ayd table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.f4-ayd caption { padding-bottom: 6px; text-align: left; font-weight: 600; }
+.f4-ayd th, .f4-ayd td { padding: 5px 0 5px 14px; text-align: right; font-weight: 400; white-space: nowrap; }
+.f4-ayd th:first-child { padding-left: 0; text-align: left; white-space: normal; }
+.f4-ayd thead th { font-size: var(--s-t-s); color: var(--crm-apoyo); }
+.f4-ayd tbody tr { border-top: 1px solid var(--crm-linea); }
+.f4-ayd tbody tr[data-cambia] th, .f4-ayd tbody tr[data-cambia] td:last-child { font-weight: 600; }
+.f4-ayd tfoot tr:first-child { border-top: 1px solid var(--crm-linea); }
+.f4-ayd tfoot th, .f4-ayd tfoot td { color: var(--crm-apoyo); padding-top: 3px; padding-bottom: 3px; }
+.f4-ayd tfoot .f4-ayd-total th, .f4-ayd tfoot .f4-ayd-total td { color: var(--crm-tinta); font-weight: 700; }
+.f4-ayd p { margin: 8px 0 0; color: var(--crm-apoyo); }
+.f4-ayd p b { color: var(--crm-tinta); }
+.f4-form-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.f4-form-botones > span { color: var(--crm-apoyo); font-size: var(--s-t-s); }
+.f4-prox-lineas > li > .f4-cuota-acc { flex: none; display: flex; gap: 14px; min-width: 128px; justify-content: flex-end; }
+.f4-cuota-quitar { color: var(--crm-apoyo); }
+.f4-prox-lineas > li.f4-lineas-envuelve { flex-wrap: wrap; }
+.f4-lineas-envuelve > .f4-prox-form { flex-basis: 100%; }
+.f4-puertas { display: grid; margin: 0; padding: 0; list-style: none; }
+.f4-puertas li + li { border-top: 1px solid var(--crm-linea); }
+.f4-puertas button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px; cursor: pointer; }
+.f4-puertas button:hover { background: var(--crm-suave); }
+.f4-puertas button:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: -2px; }
+.f4-puertas b { flex: 1; min-width: 0; font-weight: 500; }
+.f4-puertas span { font-variant-numeric: tabular-nums; color: var(--crm-apoyo); text-align: right; }
+.f4-puertas span[data-mal] { color: var(--crm-mal-tinta); font-weight: 600; }
+.f4-puertas svg { flex: none; color: var(--crm-accion); }
+@media (max-width: 760px) { .f4-prox-lineas > li > .f4-cuota-acc { flex-basis: 100%; justify-content: flex-start; } .f4-cuota-acc > .cl-enlace { min-height: 32px; } }

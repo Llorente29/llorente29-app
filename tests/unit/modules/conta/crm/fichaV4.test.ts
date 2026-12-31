@@ -10,7 +10,7 @@ import type { RolFicha } from '@/modules/conta/crm/clientes/ficha/secciones/regi
 
 describe('pestañas', () => {
   it('van en el orden de la maqueta: Actividad primero y «Datos y contrato» al final', () => {
-    expect(PESTANAS.map((p) => p.titulo)).toEqual(['Actividad', 'Contabilidad', 'Obligaciones', 'Cobros', 'Trámites', 'Documentos', 'Renta', 'Certificados', 'Datos y contrato'])
+    expect(PESTANAS.map((p) => p.titulo)).toEqual(['Actividad', 'Contabilidad', 'Obligaciones', 'Notificaciones', 'Cobros', 'Trámites', 'Documentos', 'Renta', 'Certificados', 'Datos y contrato'])
   })
   it('cada sección cae en la suya; lo que no tiene pestaña propia, en «Datos y contrato»', () => {
     expect(pestanaDe('actividad')).toBe('actividad')

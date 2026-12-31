@@ -37,11 +37,15 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })).toBeVisible()
     // Ficha v4: las secciones de hoy, recolocadas en pestañas (Actividad primero) y las tareas a la derecha.
     const pestanas = page.getByRole('tablist', { name: 'Pestañas de la ficha' })
-    await expect(pestanas.getByRole('tab')).toHaveText([/^Actividad/, /^Contabilidad/, /^Obligaciones/, /^Cobros/, /^Trámites/, /^Documentos/, /^Renta/, /^Certificados/, /^Datos y contrato/])
+    await expect(pestanas.getByRole('tab')).toHaveText([/^Actividad/, /^Contabilidad/, /^Obligaciones/, /^Notificaciones/, /^Cobros/, /^Trámites/, /^Documentos/, /^Renta/, /^Certificados/, /^Datos y contrato/])
     await expect(pestanas.getByRole('tab', { name: /^Actividad/ })).toHaveAttribute('aria-selected', 'true')
     // FD5: «Contratado» (Cuotas y trabajos sueltos, en «Datos y contrato») y «Cobros y facturas» (en Cobros) en solo lectura, sin botones de cobro.
     await pestanas.getByRole('tab', { name: /^Cobros/ }).click()
-    await expect(page.getByRole('region', { name: 'Cobrado por mes', exact: true })).toBeVisible()
+    await page.getByRole('button', { name: /^Recibos y facturas/ }).click()
+    const ventana = page.getByRole('dialog', { name: /^Cobros de / })
+    await expect(ventana.getByRole('region', { name: 'Cobrado por mes', exact: true })).toBeVisible()
+    await ventana.getByRole('button', { name: 'Volver a la ficha' }).click()
+    await expect(ventana).toHaveCount(0)
     await pestanas.getByRole('tab', { name: /^Datos y contrato/ }).click()
     await expect(page.getByRole('region', { name: 'Cuotas', exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Datos del cliente', exact: true })).toBeVisible()
@@ -62,16 +66,26 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     // FD3: ninguna cifra con un «—» grande; si la banda está, «Por qué» abre el porqué y los botones de contacto salen solo con dato.
     // Revisión v4: «—» es «no se sabe», y entonces la cifra dice por qué en su tooltip.
     for (const c of await page.locator('.f4-cifra', { has: page.locator('dd', { hasText: /^—$/ }) }).all()) expect(((await c.getAttribute('title')) ?? '').length).toBeGreaterThan(5)
-    // «Próximo cobro» lleva a Cobros: ahí está lo que se le va a cobrar, su tarifa y los cobros puntuales, y nada que cobre.
+    // «Próximo cobro» lleva a Cobros: ahí está lo que se le va a cobrar y la puerta a cada parte de sus cobros, y nada que cobre.
     const cifras = page.getByLabel('Cifras del cliente')
     await expect(cifras.getByRole('button', { name: /^Próximo cobro/ })).not.toContainText('…', { timeout: 30_000 })
     await cifras.getByRole('button', { name: /^Próximo cobro/ }).click()
     await expect(pestanas.getByRole('tab', { name: /^Cobros/ })).toHaveAttribute('aria-selected', 'true')
     const cobros = page.getByRole('region', { name: 'Cobros y facturas', exact: true })
     await expect(cobros.getByRole('region', { name: 'Próximo cobro', exact: true })).not.toContainText('Calculando su próximo cobro', { timeout: 30_000 })
-    await expect(cobros.getByRole('region', { name: 'Su tarifa', exact: true })).toBeVisible()
-    await expect(cobros.getByRole('region', { name: 'Cobros puntuales', exact: true })).toBeVisible()
     await expect(cobros.getByRole('button', { name: /^(Preparar|Emitir|Cobrar|Enviar|Aprobar)/ })).toHaveCount(0)
+    // La ventana de cobros, en el centro y encima de la ficha: la cuota, los puntuales y los tres próximos recibos. Nada cobra.
+    await cobros.getByRole('button', { name: /^Cuota mensual/ }).click()
+    await expect(ventana.getByRole('region', { name: 'Su tarifa', exact: true })).toBeVisible()
+    const partes = ventana.getByRole('navigation', { name: 'Partes de los cobros' })
+    await partes.getByRole('button', { name: /^Cobros puntuales/ }).click()
+    await expect(ventana.getByRole('region', { name: 'Cobros puntuales', exact: true }).first()).toBeVisible()
+    await partes.getByRole('button', { name: /^Próximos recibos/ }).click()
+    await expect(ventana.getByRole('region', { name: 'Próximo cobro', exact: true }).first()).toBeVisible()
+    await expect(ventana.getByRole('button', { name: /^(Preparar|Emitir|Cobrar|Enviar|Aprobar)/ })).toHaveCount(0)
+    await page.screenshot({ path: `docs/conta/capturas/crm/ficha-ventana-cobros-${info.project.name}.png` })
+    await page.keyboard.press('Escape')
+    await expect(ventana).toHaveCount(0)
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-proximo-cobro-${info.project.name}.png` })
     await page.getByRole('button', { name: 'Última factura', exact: true }).click()
     const factura = page.getByRole('dialog', { name: 'Última factura emitida' })
