@@ -5,10 +5,10 @@
 // (conta_cobro_quien_prepara, conta_cobro_pedir y conta_cobro_peticion_contestar).
 import { useState } from 'react'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
+import { diaYHora } from '@/lib/fechas'
 import { cambiosTexto } from './quienPrepara'
 import type { VistaAprobacion } from './datos'
 
-const cuando = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 export function PedirAprobacion({ vista, mesTexto, alPedir, alContestar }: {
   vista: VistaAprobacion; mesTexto: string
@@ -37,15 +37,15 @@ export function PedirAprobacion({ vista, mesTexto, alPedir, alContestar }: {
         <details className="g5-apoyo">
           <summary>{cambiosTexto(q.n)} desde la última aprobación{q.mios > 0 ? ` (${q.mios === q.n ? 'todos tuyos' : `${q.mios} tuyo${q.mios === 1 ? '' : 's'}`})` : ''}</summary>
           <ul aria-label="Quién ha cambiado qué">
-            {q.cambios.map((c, i) => <li key={i}>{cuando(c.cuando)} · {c.mio ? 'Tú' : c.quien ?? 'Una persona'} · {c.cliente ?? 'todos los clientes'} · {c.que}</li>)}
+            {q.cambios.map((c, i) => <li key={i}>{diaYHora(c.cuando)} · {c.mio ? 'Tú' : c.quien ?? 'Una persona'} · {c.cliente ?? 'todos los clientes'} · {c.que}</li>)}
             {q.n > q.cambios.length && <li>…y {q.n - q.cambios.length} más, anteriores.</li>}
           </ul>
         </details>
       )}
-      {q.devuelta && !pe && <p className="g5-frase" data-tono="mal" role="status">{q.devuelta.por ?? 'Quien aprueba'} lo devolvió el {cuando(q.devuelta.cuando)}: «{q.devuelta.motivo}»</p>}
+      {q.devuelta && !pe && <p className="g5-frase" data-tono="mal" role="status">{q.devuelta.por ?? 'Quien aprueba'} lo devolvió el {diaYHora(q.devuelta.cuando)}: «{q.devuelta.motivo}»</p>}
       {pe && (
         <div className="g5-frase" data-tono="aviso" role="status">
-          <p>{pe.mia ? 'Has pedido' : `${pe.por ?? 'Una persona'} pide`} que se apruebe: {euros(pe.total_cent)}, {pe.n} cliente{pe.n === 1 ? '' : 's'}, el {cuando(pe.cuando)}.{pe.nota ? ` «${pe.nota}»` : ''}</p>
+          <p>{pe.mia ? 'Has pedido' : `${pe.por ?? 'Una persona'} pide`} que se apruebe: {euros(pe.total_cent)}, {pe.n} cliente{pe.n === 1 ? '' : 's'}, el {diaYHora(pe.cuando)}.{pe.nota ? ` «${pe.nota}»` : ''}</p>
           {yaNoEs && <p>Después ha cambiado: ahora son {euros(p.total_cent)}, {p.n} cliente{p.n === 1 ? '' : 's'}.</p>}
         </div>
       )}
