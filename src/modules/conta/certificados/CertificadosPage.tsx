@@ -7,11 +7,10 @@
 // guarda una clave ni un fichero de certificado.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta, leerDatosDeLaCuenta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/certificados/api'
 import { Dehu } from '@/modules/conta/certificados/Dehu'
+import { BarraModulo } from '@/modules/conta/notificaciones/modulo/BarraModulo'
 import { TraerLista } from '@/modules/conta/certificados/TraerLista'
 import {
   correoApoderamiento, DONDE, enlaceCorreo, ESTADOS, fecha, gruposCaducidad, ORGANISMOS_APODERAMIENTO, PARA,
@@ -64,6 +63,7 @@ export default function CertificadosPage() {
 
   return (
     <div style={{ padding: 20, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, color: TINTA, maxWidth: 1280 }}>
+      <BarraModulo />
       <header>
         <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: -.3, margin: 0 }}>Certificados y apoderamientos</h1>
         <p style={{ fontSize: 13, color: GRIS, margin: '4px 0 0' }}>
@@ -78,7 +78,6 @@ export default function CertificadosPage() {
         {pest('lista', 'Traer la lista')}
         {pest('dehu', 'DEHú')}
         {pest('ajustes', 'Ajustes')}
-        <Link to={rutaConta('despacho/notificaciones')} style={{ marginLeft: 'auto', padding: '8px 12px', fontSize: 13, color: AZUL }}>Notificaciones</Link>
       </nav>
       {aviso && <p role={aviso.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 13, color: aviso.ok ? COLOR.verde : COLOR.rojo }}>{aviso.texto}</p>}
       {vista === 'caducidades' && <Caducidades cuenta={cuenta} irACliente={irACliente} />}

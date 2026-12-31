@@ -1,7 +1,7 @@
 // tests/e2e/conta/notificaciones/respuesta.spec.ts
 //
 // REQ1 · La contestación de un requerimiento, contra staging, como la cuenta A, en ordenador y en móvil: qué pide, qué hay en los libros y el borrador,
-// que se cambia y se guarda. La notificación y lo leído van sembrados, porque en staging no se llama a la IA. Todo inventado (T11).
+// que se cambia y se guarda, paso a paso. La notificación y lo leído van sembrados, porque en staging no se llama a la IA. Todo inventado (T11).
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, enCarril, entrarComo } from '../sesion'
 
@@ -32,27 +32,38 @@ test('La contestación de un requerimiento', async ({ page }, info) => {
   })
 
   await page.goto(`/conta/despacho/notificaciones?n=${ID}`)
-  const s = page.getByRole('region', { name: 'Contestación' })
-  await expect(s.getByText('Las facturas recibidas del primer trimestre')).toBeVisible({ timeout: 45_000 })
-  await expect(page.getByText('Contando lo que dice la carta desde ese día: el 22/01/2027', { exact: false })).toBeVisible()
+  const carta = page.getByRole('article', { name: 'Cliente Inventado SL' }), pasos = page.getByRole('list', { name: 'Los pasos de esta carta' })
+  await expect(page.getByText('Contando lo que dice la carta desde ese día: el 22/01/2027', { exact: false })).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText('Lo normal en este tipo', { exact: false })).toHaveCount(0)
+
+  await pasos.getByRole('button', { name: /Comprobar$/ }).click()
+  const s = page.getByRole('region', { name: 'Qué piden' })
+  await expect(s.getByText('Las facturas recibidas del primer trimestre')).toBeVisible()
   await expect(s.getByText('En el libro, 0 emitidas y 1 recibida (1 sin documento)', { exact: false })).toBeVisible()
   await expect(s.getByText('No está: INV-9')).toBeVisible()
-  await s.getByText('Qué piden').scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `docs/conta/capturas/notificaciones/req1-expediente-${info.project.name}.png` })
-  const bajada = page.waitForEvent('download')
-  await s.getByRole('button', { name: 'Bajar las facturas en Excel' }).click()
-  expect((await bajada).suggestedFilename()).toBe('Facturas Cliente Inventado SL 2025.xlsx')
-  const caja = s.getByLabel('Borrador')
+  await page.screenshot({ path: `docs/conta/capturas/notificaciones/req1-expediente-${info.project.name}.png`, fullPage: true })
+
+  await pasos.getByRole('button', { name: /Completar$/ }).click()
+  await expect(carta.getByRole('heading', { name: 'Falta una cosa' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Lo que falta' }).getByText('Factura INV-9')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Mensaje para el cliente' }).getByRole('button', { name: 'Copiar el mensaje' })).toBeEnabled()
+
+  await pasos.getByRole('button', { name: /Contestar$/ }).click()
+  const b = page.getByRole('region', { name: 'Contestación' }), caja = b.getByRole('textbox', { name: 'Borrador' })
   await caja.fill(`${borrador}\n\nCambiado por una persona.`)
-  await s.getByRole('button', { name: 'Guardar el borrador' }).click()
-  await expect(page.getByText('No se ha enviado ni presentado', { exact: false })).toBeVisible({ timeout: 30_000 })
-  await expect(s.getByText('Cambiado por Admin Inventado.')).toBeVisible()
+  await b.getByRole('button', { name: 'Guardar el borrador' }).click()
+  await expect(page.getByText('Borrador guardado en Sumied', { exact: false })).toBeVisible({ timeout: 30_000 })
+  await expect(b.getByText('Cambiado por Admin Inventado.')).toBeVisible()
   expect(guardado).toContain('Cambiado por una persona.')
-  await s.getByRole('button', { name: 'Escribirlo de nuevo' }).click()
-  await expect(s.getByRole('button', { name: 'Sí, escribirlo de nuevo y perder este' })).toBeVisible()
-  await caja.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: `docs/conta/capturas/notificaciones/req1-borrador-${info.project.name}.png` })
+  await b.getByRole('button', { name: 'Escribirlo de nuevo' }).click()
+  await expect(b.getByRole('button', { name: 'Sí, escribirlo de nuevo y perder este' })).toBeVisible()
+  await page.screenshot({ path: `docs/conta/capturas/notificaciones/req1-borrador-${info.project.name}.png`, fullPage: true })
+
+  await pasos.getByRole('button', { name: /Presentar$/ }).click()
+  await expect(carta.getByRole('link', { name: 'Abrir la sede de la Agencia Tributaria' })).toHaveAttribute('href', 'https://sede.agenciatributaria.gob.es')
+  const bajada = page.waitForEvent('download')
+  await carta.getByRole('button', { name: 'Bajar las facturas en Excel' }).click()
+  expect((await bajada).suggestedFilename()).toBe('Facturas Cliente Inventado SL 2025.xlsx')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no se sale a lo ancho').toBe(true)
   expect(errores).toEqual([])
 })
