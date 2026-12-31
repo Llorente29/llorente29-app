@@ -13,6 +13,7 @@ import { EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { normal } from '@/modules/conta/marco/nuevo/buscar'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { borrarGrupo, guardarGrupo, leerGrupos, type EmpresaElegible, type Grupo } from './api'
+import { paraElegir } from './informeGrupo'
 import './grupos.css'
 
 type Aviso = { tono: 'bien' | 'mal'; texto: string } | null
@@ -79,8 +80,7 @@ function Editar({ grupo, elegibles, ocupado, guardar, cerrar, borrar }: {
   const [nombre, setNombre] = useState(grupo.nombre)
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set(grupo.empresas.map((e) => e.id)))
   const [busca, setBusca] = useState('')
-  const deSalida = new Set(grupo.empresas.map((e) => e.id))
-  const todas = [...grupo.empresas, ...elegibles.filter((e) => !deSalida.has(e.id))]
+  const todas = paraElegir(grupo.empresas, elegibles)
   const palabras = normal(busca).split(/\s+/).filter(Boolean)
   const lista = todas.filter((e) => palabras.every((p) => normal(`${e.nombre} ${e.nif ?? ''}`).includes(p)))
   const fijas = new Set(grupo.empresas.filter((e) => !e.ve).map((e) => e.id))

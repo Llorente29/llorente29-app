@@ -6,7 +6,7 @@ import { calcularEstado, type FilaMapeo, type LineaModelo, type Modelo } from '@
 import { aSaldoCuenta } from '@/modules/conta/lib/saldoDelEstado'
 import type { SaldoPartido } from '@/modules/conta/lib/sumasSaldos'
 import {
-  bancoDelGrupo, estadoDelGrupo, fechasDelInforme, ivaDelGrupo, loQueNoCasa, modeloComun, nombreCorto, trimestresDelInforme,
+  bancoDelGrupo, estadoDelGrupo, fechasDelInforme, ivaDelGrupo, loQueNoCasa, modeloComun, nombreCorto, paraElegir, trimestresDelInforme,
   type EmpresaConSaldos, type TablaGrupo,
 } from '@/modules/conta/grupos/informeGrupo'
 
@@ -103,6 +103,11 @@ describe('GRE1 · banco, I.V.A. y lo demás', () => {
   })
   it('el título de la columna, sin la forma jurídica', () => {
     expect(['Norte Inventada, S.L.', 'Sur Inventada SLU', 'Este Inventada S.A.', 'Pan y Sal', 'S.L.'].map(nombreCorto)).toEqual(['Norte Inventada', 'Sur Inventada', 'Este Inventada', 'Pan y Sal', 'S.L.'])
+  })
+  it('para elegir: las del grupo arriba y ninguna otra ficha con su mismo NIF', () => {
+    const f = (id: string, nif: string | null) => ({ id, nif })
+    expect(paraElegir([f('a', 'B-00000011')], [f('a', 'B-00000011'), f('copia', 'b00000011'), f('b', 'B00000022'), f('x', null), f('y', null)]).map((e) => e.id)).toEqual(['a', 'b', 'x', 'y'])
+    expect(paraElegir([f('x', null)], [f('y', null)]).map((e) => e.id)).toEqual(['x', 'y'])
   })
   it('las fechas y los trimestres, desde hoy hacia atrás y sin días que no existen', () => {
     expect(fechasDelInforme('2028-03-10')).toEqual(['2028-03-10', '2028-02-29', '2028-01-31', '2027-12-31', '2026-12-31', '2025-12-31'])

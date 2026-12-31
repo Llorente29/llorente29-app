@@ -184,6 +184,7 @@ function notasDelIva(datos: readonly { empresa: EmpresaDeGrupo; datos: IvaEmpres
 
 function notasDeCuentas(empresas: readonly EmpresaConSaldos[], estado: EstadoGrupo | null, fecha: string): string[] {
   return [
+    ...empresas.flatMap((e) => (e.saldos.length === 0 ? [`${e.nombre}: no tiene contabilidad en Sumied hasta el ${ddmm(fecha)}, y su columna sale a cero.`] : [])),
     ...empresas.flatMap((e) => (!e.ejercicio ? [`${e.nombre}: no tiene ejercicio en Sumied a ${ddmm(fecha)}.`]
       : !e.ejercicio.inicio.endsWith('-01-01') ? [`${e.nombre}: su ejercicio empieza el ${ddmm(e.ejercicio.inicio)}, y su columna va desde ese día.`] : [])),
     ...empresas.flatMap((e) => (e.mezclados > 0 ? [`${e.nombre}: ${e.mezclados === 1 ? 'un asiento lleva' : `${e.mezclados} asientos llevan`} a la vez a una empresa del grupo y a otro tercero. Sus ventas o gastos no se han quitado en «Entre ellas».`] : [])),
