@@ -22,13 +22,14 @@ test('Las notificaciones recogidas de contacto@', async ({ page }, info) => {
     abrir_hasta: '2027-01-07T08:00:00Z', estado: 'por_revisar', estado_origen: null, abierta_at: null, abierta_por: null, plazo_hasta: null, contestada_at: null, responsable_id: null, responsable: null,
     tarea_id: null, origen: 'correo', creado_at: '2026-12-30T20:40:00Z', documentos: 1, propuesta: { abierta: '2026-12-28', hasta: '2027-01-14', plazo: '10 días hábiles' } }] } }))
 
-  await page.goto('/conta/despacho/notificaciones')
+  await page.goto('/conta/despacho/notificaciones?ver=pendientes')
   await expect(page.getByText('Requerimiento inventado de IVA')).toBeVisible({ timeout: 45_000 })
   await expect(page.getByText('Falta el plazo').first()).toBeVisible()
   await foto('buzon')
 
   await page.goto(`/conta/despacho/notificaciones?n=${ID}`)
-  const panel = page.getByRole('dialog')
+  const panel = page.getByRole('article', { name: 'Cliente Inventado SL' })
+  await panel.getByText('Datos de la notificación').click({ timeout: 45_000 })
   await expect(panel.getByText('Recogida del correo de contacto@ el', { exact: false })).toBeVisible({ timeout: 45_000 })
   await expect(panel.getByText('notificada el 28/12/2026, con plazo «10 días hábiles»', { exact: false })).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Guardar el plazo' })).toBeEnabled()

@@ -51,10 +51,9 @@ test('Comprobar una carta y ver los aplazamientos', async ({ page }, info) => {
   await expect(bloque.getByText('Retener 505,80 € al mes a Persona Inventada.')).toBeVisible({ timeout: 45_000 })
   await foto('sueldo')
 
-  await page.goto('/conta/despacho/notificaciones')
-  await page.getByRole('button', { name: 'Aplazamientos · 1' }).click({ timeout: 45_000 })
-  const lado = page.getByRole('dialog', { name: 'Aplazamientos' })
-  await expect(lado.getByText('No llega el saldo')).toBeVisible()
+  await page.goto('/conta/despacho/simulacro?ver=aplazamientos')
+  const lado = page.getByRole('region', { name: 'Aplazamientos' })
+  await expect(lado.getByText('No llega el saldo')).toBeVisible({ timeout: 45_000 })
   await expect(lado.getByText('Faltan 400,00 €.', { exact: false })).toBeVisible()
   await foto('aplazamientos')
 

@@ -764,6 +764,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 6 },
     ] },
+  // NOT5 (31/12) · El informe del año de cada cliente y la radiografía para la primera reunión.
+  { id: 'servicioNotificaciones', tipo: 'pantalla', nombre: 'Informes para clientes', icono: 'certificados', ruta: 'despacho/servicio', prefijos: ['despacho/servicio'], pestanaTrabajo: 'Informes para clientes',
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 6.5 },
+    ] },
   { id: 'subvencionesDespacho', tipo: 'pantalla', nombre: 'Subvenciones', icono: 'certificados', ruta: 'despacho/subvenciones', prefijos: ['despacho/subvenciones'], pestanaTrabajo: 'Subvenciones',
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 7 },
