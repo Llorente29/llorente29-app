@@ -2,8 +2,10 @@
 #
 #   0100  Apunta las 2 que ya estaban en ERP10, enciende la salida de dos empresas solo para sus 7 ventas y las da por buenas. Pide «autorizo».
 #   0200  Da por buenas tres ventas de otra empresa que venían en un solo PDF (VAR1). Su salida ya estaba encendida.
+#   0730  Con las 7 dentro, vuelve a apagar la salida de las dos empresas y las deja «de prueba», como estaban. Pide «autorizo».
 #
 # No envía nada a ningún cliente. Nada en el camino del pedido. Con vuelta atrás.
 cuenta: scripts/conta/produccion/cuentas/ven3-la-primera.sql
 supabase/migrations/20261231T0100_vvtwk1_ven4_modulos_encender.sql
 supabase/migrations/20261231T0200_vvtwk1_ven4_tres_de_un_pdf.sql
+supabase/migrations/20261231T0730_vvtwk1_ven4_modulos_apagar.sql
