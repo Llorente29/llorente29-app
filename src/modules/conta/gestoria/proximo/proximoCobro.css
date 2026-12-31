@@ -1,0 +1,83 @@
+/* src/modules/conta/gestoria/proximo/proximoCobro.css
+ *
+ * PCO1 · «Próximo cobro»: una cifra grande, la tabla y una columna con el estado. Mide su propia caja (container), no la ventana: la pantalla va
+ * dentro del marco, con la barra abierta o plegada.
+ */
+.pco { container: pco / inline-size; box-sizing: border-box; width: 100%; min-width: 0; background: var(--s-superficie); color: var(--s-tinta); font-family: var(--s-letra); font-size: var(--s-t-m); line-height: var(--s-interlinea); }
+.pco * { box-sizing: border-box; }
+.pco p, .pco h1, .pco h2, .pco dl, .pco dd, .pco ul { margin: 0; padding: 0; }
+.pco ul { list-style: none; }
+.pco a:not(.s-boton) { color: inherit; text-decoration: none; }
+.pco a:not(.s-boton):hover { text-decoration: underline; }
+.pco :is(button, a, input, select):focus-visible { outline: none; box-shadow: var(--s-foco); }
+.pco-cabeza { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-6); align-items: end; justify-content: space-between; padding: var(--s-5) var(--s-6); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.pco-cabeza h1 { font-size: var(--s-t-titulo); font-weight: var(--s-peso-titulo); line-height: 1.2; }
+.pco-mandos { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.pco-mandos label { display: grid; gap: var(--s-1); font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.pco :is(select, input) { height: var(--s-alto-control); padding: 0 var(--s-3); border: var(--s-linea) solid var(--s-borde-control); border-radius: var(--s-radio-campo); background: var(--s-superficie); color: var(--s-tinta); font: inherit; font-size: var(--s-t-m); max-width: 100%; }
+.pco-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
+.pco-centro { display: grid; gap: var(--s-5); align-content: start; min-width: 0; padding: var(--s-6); }
+.pco-total { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: center; justify-content: space-between; }
+.pco-total p { color: var(--s-apoyo); }
+.pco-total strong { display: block; font-size: calc(var(--s-t-titulo) + var(--s-2)); font-weight: var(--s-peso-titulo); line-height: 1.25; font-variant-numeric: tabular-nums; }
+.pco-acciones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.pco-hecho { color: var(--s-ok); font-weight: var(--s-peso-fuerte); }
+.pco-puente { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); overflow: hidden; }
+.pco-puente li + li { border-left: var(--s-linea) solid var(--s-borde-decorativo); }
+.pco-puente li > * { display: grid; gap: 2px; width: 100%; height: 100%; padding: var(--s-3); border: 0; background: none; color: inherit; font: inherit; text-align: left; align-content: start; }
+.pco-puente button { cursor: pointer; }
+.pco-puente button:hover { background: var(--s-suave); }
+.pco-puente button[aria-pressed='true'] { background: var(--s-accion-suave); }
+.pco-puente span { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.pco-puente b { font-size: var(--s-t-l); font-weight: var(--s-peso-titulo); font-variant-numeric: tabular-nums; }
+.pco-filtros { display: flex; flex-wrap: wrap; gap: var(--s-3); justify-content: space-between; }
+.pco-filtros > div { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.pco-filtros button { min-height: var(--s-alto-control); padding: 0 var(--s-3); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-boton); background: var(--s-superficie); color: var(--s-tinta); font: inherit; font-weight: var(--s-peso-medio); cursor: pointer; }
+.pco-filtros button[aria-pressed='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); }
+.pco-filtros input { width: 260px; }
+.pco-caja { overflow-x: auto; min-width: 0; }
+.pco table { width: 100%; border-collapse: collapse; }
+.pco thead th { padding: var(--s-2) var(--s-2); border-bottom: var(--s-linea) solid var(--s-borde-control); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); color: var(--s-apoyo); text-align: left; white-space: nowrap; }
+.pco tbody :is(th, td) { padding: var(--s-3) var(--s-2); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); text-align: left; vertical-align: top; font-weight: var(--s-peso-normal); }
+.pco :is(thead, tbody) tr > :first-child { padding-left: 0; }
+.pco tbody th { min-width: 190px; font-weight: var(--s-peso-fuerte); }
+.pco-sub { display: block; font-size: var(--s-t-xs); font-weight: var(--s-peso-normal); color: var(--s-apoyo); }
+.pco thead .pco-num, .pco tbody .pco-num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pco tbody .pco-tenue { color: var(--s-apoyo); }
+.pco tbody .pco-fuerte { font-weight: var(--s-peso-titulo); }
+.pco-motivo { min-width: 220px; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.pco-motivo p { overflow-wrap: anywhere; }
+.pco-aviso, .pco dd[data-tono='aviso'] { color: var(--s-duda); }
+.pco dd[data-tono='bien'] { color: var(--s-ok); }
+.pco-vacio { padding: var(--s-6) 0; color: var(--s-apoyo); }
+.pco-lado { display: grid; gap: var(--s-6); align-content: start; min-width: 0; padding: var(--s-6) var(--s-5); border-left: var(--s-linea) solid var(--s-borde-decorativo); background: var(--s-suave); }
+.pco-lado h2 { margin-bottom: var(--s-3); font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
+.pco-lado dt { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.pco-lado dd { margin-bottom: var(--s-3); font-weight: var(--s-peso-medio); }
+.pco-lado li { padding: var(--s-3) 0; border-top: var(--s-linea) solid var(--s-borde-decorativo); overflow-wrap: anywhere; }
+.pco-lado li :is(a, b) { font-weight: var(--s-peso-fuerte); }
+.pco-lado li p { font-size: var(--s-t-s); color: var(--s-apoyo); }
+
+@container pco (max-width: 1240px) {
+  .pco-ancha { display: none; }
+}
+@container pco (max-width: 960px) {
+  .pco-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  .pco-lado { border-left: 0; border-top: var(--s-linea) solid var(--s-borde-decorativo); }
+}
+@container pco (max-width: 640px) {
+  .pco-cabeza, .pco-centro { padding: var(--s-4); }
+  .pco-puente { grid-template-columns: 1fr 1fr; }
+  .pco-puente li:last-child { grid-column: 1 / -1; border-bottom: 0; }
+  /* En el móvil cada cliente es una ficha corta: nombre e importe, y debajo la diferencia y el porqué. */
+  .pco thead, .pco tbody .pco-antes { display: none; }
+  .pco :is(table, tbody) { display: block; }
+  .pco tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s-1) var(--s-3); padding: var(--s-3) 0; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+  .pco tbody tr > :is(th, td) { min-width: 0; padding: 0; border: 0; }
+  .pco tbody .pco-dif { grid-area: 2 / 2; }
+  .pco tbody .pco-motivo { grid-area: 2 / 1; }
+  .pco-puente li + li { border-left: 0; }
+  .pco-puente li { border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+  .pco :is(select, input, .s-boton), .pco-filtros button { min-height: var(--s-tactil); }
+  .pco-filtros input { width: 100%; }
+}

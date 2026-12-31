@@ -84,6 +84,7 @@ const ClientesG04Page = aparte(() => import('@/modules/conta/gestoria/g04/pagina
 const FichaClienteG04Page = aparte(() => import('@/modules/conta/gestoria/g04/paginas').then((m) => ({ default: m.FichaClienteG04Page })))
 const TarifaG04Page = aparte(() => import('@/modules/conta/gestoria/g04/paginas').then((m) => ({ default: m.TarifaG04Page })))
 const CobroG05Page = aparte(() => import('@/modules/conta/gestoria/g05/pagina').then((m) => ({ default: m.CobroG05Page })))
+const ProximoCobroPage = aparte(() => import('@/modules/conta/gestoria/proximo/pagina').then((m) => ({ default: m.ProximoCobroPage })))
 const CuotasDelMesPage = aparte(() => import('@/modules/conta/gestoria/cuotas/pagina').then((m) => ({ default: m.CuotasDelMesPage })))
 const FacturasQ10Page = aparte(() => import('@/modules/conta/gestoria/q10/pagina').then((m) => ({ default: m.FacturasQ10Page })))
 const ElMesDeUnVistazo = aparte(() => import('@/modules/conta/gestoria/x35/ElMesDeUnVistazo').then((m) => ({ default: m.ElMesDeUnVistazo })))
@@ -304,6 +305,7 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.clientesCuotas, element: enMarco(<SoloGestoria><ClientesG04Page /></SoloGestoria>, '¿Quién me paga, cuánto, qué me deben y qué tengo que hacer?') },
     { path: `${CONTA.rutas.clienteGestoria}/:cliente`, element: enMarco(<SoloGestoria><FichaClienteG04Page /></SoloGestoria>, '¿Qué le cobro a este cliente y cómo va?') },
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?') },
+    { path: CONTA.rutas.cobrosDespacho, element: enMarco(<SoloGestoria><ProximoCobroPage /></SoloGestoria>, '¿Qué se va a cobrar, a quién y por qué cambia?') },
     { path: CONTA.rutas.cuotasDelMes, element: enMarco(<SoloGestoria><CuotasDelMesPage /></SoloGestoria>, '¿Qué cuota cobra GoCardless y cuál cobraría Sumied?') },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?') },
     { path: CONTA.rutas.bandejaGc, element: enMarco(<SoloGestoria><BandejaGcPage /></SoloGestoria>, '¿Qué cobra GoCardless que Sumied no cobraría, o al revés?') },
