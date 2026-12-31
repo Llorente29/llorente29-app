@@ -363,6 +363,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 20 },
     ] },
+  // MAY1 · El mayor nuevo, al lado del de siempre.
+  { id: 'mayorNuevo', tipo: 'pantalla', nombre: 'Mayor nuevo', icono: 'mayor', ruta: lib('mayor', 'mayor-nuevo'), prefijos: [lib('mayor', 'mayor-nuevo')], pestanaTrabajo: 'Mayor nuevo',
+    en: [
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 25 },
+    ] },
   { id: 'sumas', tipo: 'pantalla', nombre: 'Sumas y saldos', icono: 'sumas', ruta: lib('mayor', 'sumas-saldos'), prefijos: [lib('mayor', 'sumas-saldos')], pestanaTrabajo: 'Sumas y saldos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 30 },

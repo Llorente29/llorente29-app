@@ -633,6 +633,16 @@
   "pestana": "Mayor"
  },
  {
+  "id": "mayorNuevo",
+  "etiqueta": "Mayor nuevo",
+  "icono": "mayor",
+  "ruta": "libros/mayor/mayor-nuevo",
+  "prefijos": [
+   "libros/mayor/mayor-nuevo"
+  ],
+  "pestana": "Mayor nuevo"
+ },
+ {
   "id": "sumas",
   "etiqueta": "Sumas y saldos",
   "icono": "sumas",

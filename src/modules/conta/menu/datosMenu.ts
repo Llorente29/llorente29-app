@@ -310,6 +310,7 @@ export const AREAS: readonly Area[] = [
     ] },
     { titulo: 'Consultar', tipo: 'consultar', pantallas: [
       { id: 'mayor', nombre: 'Mayor', icono: BookMarked, ruta: 'libros/mayor/libro-mayor', solo: 'plan_general' },
+      { id: 'mayorNuevo', nombre: 'Mayor nuevo', icono: BookMarked, ruta: 'libros/mayor/mayor-nuevo', solo: 'plan_general' },
       { id: 'sumas', nombre: 'Sumas y saldos', icono: Sigma, ruta: 'libros/mayor/sumas-saldos', solo: 'plan_general', segun: true },
       { id: 'acumulados', nombre: 'Acumulados', icono: Layers, ruta: 'libros/mayor/acumulados', solo: 'plan_general', segun: true },
       { id: 'balance', nombre: 'Balance', icono: Scale, ruta: 'libros/balances/balance', salidas: 'sinPdfNiExcel', solo: 'plan_general', formas: [{ nombre: 'detallado', ruta: 'libros/balances/balance?ver=detallado' }, { nombre: 'listado', ruta: 'libros/balances/balance?ver=listado' }] },
