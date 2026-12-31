@@ -81,6 +81,9 @@ grant execute on function public._conta_descuadre_permitido_de(uuid, text, text,
 do $$
 declare r record; v_def text;
 begin
+  if to_regprocedure('public._conta_traer_marcar_descuadre(uuid)') is null then   -- staging no tiene ALT12 (20261229T1630), y estas funciones cambian lo suyo; su prueba la carga antes
+    raise notice 'ALT14: esta base no tiene ALT12: las cuatro funciones se quedan como están.'; return;
+  end if;
   for r in select * from (values
     -- La comprobación de lo leído: antes, su línea sin cuenta a la 555; y el que más descuadra, sin contar los de la lista.
     ('public.conta_alta_sociedad_comprobar(uuid,uuid)',

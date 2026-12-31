@@ -10,10 +10,11 @@ do $$ begin
     raise exception 'ALT14: una de las sociedades de la lista está entrando. Primero se acaba o se aparta.';
   end if;
 end $$;
-select public._restaurar_funcion('public.conta_alta_sociedad_comprobar(uuid,uuid)', '20261231T0130');
-select public._restaurar_funcion('public.conta_traer_cargar(uuid,text,jsonb,text)', '20261231T0130');
-select public._restaurar_funcion('public._conta_traer_marcar_descuadre(uuid)', '20261231T0130');
-select public._restaurar_funcion('public.conta_motivos_para_validar(uuid)', '20261231T0130');
+-- En una base sin ALT12 (staging) no se cambiaron.
+select public._restaurar_funcion('public.conta_alta_sociedad_comprobar(uuid,uuid)', '20261231T0130') where to_regprocedure('public._conta_traer_marcar_descuadre(uuid)') is not null;
+select public._restaurar_funcion('public.conta_traer_cargar(uuid,text,jsonb,text)', '20261231T0130') where to_regprocedure('public._conta_traer_marcar_descuadre(uuid)') is not null;
+select public._restaurar_funcion('public._conta_traer_marcar_descuadre(uuid)', '20261231T0130') where to_regprocedure('public._conta_traer_marcar_descuadre(uuid)') is not null;
+select public._restaurar_funcion('public.conta_motivos_para_validar(uuid)', '20261231T0130') where to_regprocedure('public._conta_traer_marcar_descuadre(uuid)') is not null;
 drop function if exists public._conta_alta_linea_sin_cuenta(uuid);
 drop function if exists public._conta_alta_cuenta_permitida(uuid, text, jsonb);
 drop function if exists public._conta_descuadre_permitido_de(uuid, text, text, date, numeric);
