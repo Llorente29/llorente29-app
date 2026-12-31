@@ -3,7 +3,7 @@
 // COR1 · Qué correos de contacto@ se leen, qué se acepta de lo que dice la IA y que la recogida no manda nada a nadie. Todo inventado.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { aceptar, diaMadrid, esCandidato, fechaDelTitulo, fechaValida, ruta, soloDelTitulo, tituloSinFecha } from '../../../../../supabase/functions/conta-cyn-correo/lectura'
+import { aceptar, conCalma, diaMadrid, esCandidato, fechaDelTitulo, fechaValida, ruta, soloDelTitulo, tituloSinFecha } from '../../../../../supabase/functions/conta-cyn-correo/lectura'
 import { plazoInicial, type Notificacion } from '@/modules/conta/notificaciones/modelo'
 
 const correo = (asunto: string, texto = '', ...ficheros: string[]) => ({ asunto, texto, ficheros: ficheros.length ? ficheros : ['documento.pdf'] })
@@ -70,5 +70,25 @@ describe('el plazo propuesto', () => {
     expect(plazoInicial(n({ propuesta: { abierta: '2026-12-28', hasta: '2027-01-14' } }), '2026-12-30')).toEqual({ abierta: '2026-12-28', hasta: '2027-01-14', sin: false, origen: 'leido' })
     expect(plazoInicial(n({}), '2026-12-30')).toMatchObject({ abierta: '2026-12-29', hasta: '' })
     expect(plazoInicial(n({ estado: 'abierta', abierta_at: '2026-12-20T10:00:00Z', propuesta: { hasta: '2027-01-14' } }), '2026-12-30')).toMatchObject({ abierta: '2026-12-20', hasta: '', sin: true })
+  })
+})
+
+describe('el límite de Google', () => {
+  const limite = new Error('limite'), es = (e: unknown) => e === limite
+  const probar = async (fallos: number, queda = 60_000) => {
+    const esperas: number[] = []; let n = 0
+    const r = await conCalma(async () => { if (n++ < fallos) throw limite; return 'bien' }, es, () => queda, async (ms) => { esperas.push(ms) }).catch((e: Error) => e.message)
+    return { r, esperas }
+  }
+  it('espera y repite, y se rinde a la cuarta o si no da tiempo', async () => {
+    expect(await probar(0)).toEqual({ r: 'bien', esperas: [] })
+    expect(await probar(2)).toEqual({ r: 'bien', esperas: [5_000, 12_000] })
+    expect(await probar(9)).toEqual({ r: 'limite', esperas: [5_000, 12_000, 25_000] })
+    expect(await probar(2, 6_000)).toEqual({ r: 'limite', esperas: [5_000] })
+  })
+  it('otro fallo sale a la primera', async () => {
+    let n = 0
+    await expect(conCalma(async () => { n++; throw new Error('permiso') }, es, () => 60_000, async () => {})).rejects.toThrow('permiso')
+    expect(n).toBe(1)
   })
 })
