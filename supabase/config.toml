@@ -506,6 +506,11 @@ verify_jwt = false
 [functions.conta-cobro]
 verify_jwt = false
 
+# UB1 (31/12) · El cobro del mes con un solo botón. Sin JWT en la puerta porque también la llama el cron (x-cron-secret, solo para «seguir»); «ver» y
+# «cobrar» exigen la sesión de una persona dentro de la función.
+[functions.conta-cobro-mes]
+verify_jwt = false
+
 # G01d (08/11) · Los avisos al instante del CRM y de GoCardless, sin sesión
 # (verify_jwt = false): llaman Bitrix24 y GoCardless. Solo se acepta un aviso
 # auténtico (el código de la conexión en Bitrix24; la firma con el secreto de la

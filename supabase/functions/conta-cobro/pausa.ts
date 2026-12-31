@@ -25,6 +25,11 @@ const SB = /^SB[0-9A-Z]{4,40}$/i
 const hoyEnMadrid = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
 
 export interface ConexionPausa { entorno: Entorno; lectura: string; escritura: string }
+/** UB1 · Una orden del cobro con un botón: en vez de lo confirmado de la tanda, cada suscripción por el importe del «Sí» y con su permiso justo antes. */
+export interface PausaDeOrden {
+  esperado(sub: string): number | undefined
+  permiso(sub: string, cent: number): Promise<{ porque: string; todo: boolean } | null>
+}
 export interface Respuesta { status: number; body: Fila }
 
 /** El mensaje de error de GoCardless, en una línea. */
@@ -42,7 +47,7 @@ async function leerCargosDelCliente(entorno: Entorno, token: string, cliente: st
 }
 
 // deno-lint-ignore no-explicit-any
-export async function pausarOReanudar(admin: any, empresa: string, cx: ConexionPausa, cuerpo: Fila, quien: string, quienId: string | null): Promise<Respuesta> {
+export async function pausarOReanudar(admin: any, empresa: string, cx: ConexionPausa, cuerpo: Fila, quien: string, quienId: string | null, orden?: PausaDeOrden): Promise<Respuesta> {
   const accion: AccionPausa = cuerpo.accion === 'reanudar' ? 'reanudar' : 'pausar'
   const pedidas = [...new Set((Array.isArray(cuerpo.suscripciones) ? cuerpo.suscripciones : []).map((x) => String(x).trim()))]
   if (!pedidas.length) return { status: 400, body: { error: 'Marca las suscripciones de la tanda.' } }
@@ -97,13 +102,18 @@ export async function pausarOReanudar(admin: any, empresa: string, cx: ConexionP
       }
     })))
   }
+  if (orden) for (const p of plan) {
+    if (p.que.tipo === 'hacer' && orden.esperado(p.id) !== p.importeCent) p.que = { tipo: 'saltar', porque: 'Su importe en GoCardless ya no es el que se confirmó.' }
+  }
   const resumen = resumenDePausa(accion, plan)
   const detalle = plan.map((p) => ({ id: p.id, cliente: p.nombre, importe_cent: p.importeCent, estado: p.sub?.estado ?? null,
     proximo: p.sub?.proximos[0] ?? null, hacer: p.que.tipo === 'hacer', porque: p.que.tipo === 'saltar' ? p.que.porque : null }))
   if (cuerpo.comprobar === true) return { status: 200, body: { ok: true, entorno: cx.entorno, resumen, filas: detalle, frase: `Comprobado en GoCardless: ${resumen.frase}` } }
-  if (!pausaCuadra(resumen, cuerpo.confirmar as Fila | null)) {
+  if (!orden && !pausaCuadra(resumen, cuerpo.confirmar as Fila | null)) {
     return { status: 409, body: { error: `Lo que confirmaste ya no es lo de ahora en GoCardless (${resumen.frase}): no se ha tocado nada. Vuelve a comprobar.`, resumen, filas: detalle } }
   }
+  const saltada = (p: Plan, porque: string, todo = false): Fila => ({ id: p.id, cliente: p.nombre, estado: 'saltada', estado_gc: p.sub?.estado ?? null, importe_cent: p.importeCent, porque, ...(todo ? { todo } : {}) })
+  if (orden && resumen.n === 0) return { status: 200, body: { ok: true, frase: resumen.frase, hechas: 0, fallos: 0, saltadas: resumen.saltadas, filas: plan.map((p) => saltada(p, p.que.tipo === 'saltar' ? p.que.porque : '')) } }
   if (resumen.n === 0) return { status: 400, body: { error: `No hay nada que ${accion === 'pausar' ? 'pausar' : 'reanudar'}: ${resumen.frase}`, filas: detalle } }
 
   // 2 · La tanda en el registro.
@@ -120,8 +130,16 @@ export async function pausarOReanudar(admin: any, empresa: string, cx: ConexionP
   let hechas = 0, cent = 0, fallos = 0, conCargo = 0
   const resultado: Fila[] = []
   for (const p of plan) {
-    if (p.que.tipo !== 'hacer') { resultado.push({ id: p.id, cliente: p.nombre, estado: 'saltada', porque: p.que.porque }); continue }
+    if (p.que.tipo !== 'hacer') { resultado.push(orden ? saltada(p, p.que.porque) : { id: p.id, cliente: p.nombre, estado: 'saltada', porque: p.que.porque }); continue }
     const fila = filasReg[p.id]
+    const no = orden ? await orden.permiso(p.id, p.importeCent) : null
+    if (no) {
+      const { error: eN } = await admin.rpc('conta_cobro_pausa_acabar', { p_fila: fila, p_estado: 'fallo', p_estado_gc: null, p_proximo: null, p_cargos: [], p_porque: `No se ha pausado: ${no.porque}.` })
+      if (eN) console.error(`conta-cobro · C4 · cerrar ${p.id} · ${eN.message}`)
+      fallos++
+      resultado.push(saltada(p, no.porque, no.todo))
+      continue
+    }
     let estado: 'hecha' | 'fallo' = 'fallo', estadoGc: string | null = null, proximo: string | null = null, porque: string | null = null
     let ya: CargoEnVivo[] = []
     try {

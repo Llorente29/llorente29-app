@@ -72,6 +72,10 @@ export interface ClienteAprobado {
   total_cent: number
 }
 export interface ProblemaAprobar { cliente: string | null; concepto: string | null; motivo: string }
+/** UB1 · Un cliente que no se puede cobrar tal como está, con su ficha y lo que se le cobraría: el cobro con un botón lo deja fuera a él solo. */
+export interface ClienteQueFrena { party_id: string; cliente: string; tipo: 'frena' | 'repetido'; motivo: string; cent: number }
+/** UB1 · Lo que GoCardless cobra a alguien sin ficha: no pasa por Sumied. */
+export interface SinFicha { cliente: string; gc_ids: string[]; cent: number; motivo: string }
 export interface Desglose { cuotas: Parte; sueltos: Parte; extras: Parte }
 export interface Parte { n: number; cent: number }
 export interface LoQueSeAprueba {
@@ -82,6 +86,9 @@ export interface LoQueSeAprueba {
   fuera: ProblemaAprobar[]
   /** EP1 · Se puede aprobar, pero hay que mirarlo: un cargo suelto que repite la cuota. Al enviar el cobro se para solo ese cliente. */
   avisos: ProblemaAprobar[]
+  /** UB1 · «problemas» y «avisos», cliente a cliente (uno con las dos cosas sale una vez, con todo). */
+  frenan: ClienteQueFrena[]
+  sinFicha: SinFicha[]
   pausada: boolean
   comparada: boolean
   extrasEsperan: number
@@ -109,6 +116,9 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
   const avisos: ProblemaAprobar[] = []
   const aprobados: ClienteAprobado[] = []
 
+  const frenan = new Map<string, ClienteQueFrena>()
+  const deLosSinFicha: SinFicha[] = []
+
   const partes = { n: 0, cuotas: { n: 0, cent: 0 }, sueltos: { n: 0, cent: 0 }, extras: { n: 0, cent: 0 } }
   const cuenta = (cuotas: Parte, sueltos: readonly { cent: number }[], susExtras: readonly { cent: number }[]) => {
     if (cuotas.cent + suma(sueltos) + suma(susExtras) <= 0) return
@@ -132,7 +142,11 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     const suyos = cargos.get(id) ?? []
     const susExtras = extras.get(id) ?? []
     const nombre = nombres.get(id) || suyos[0]?.cliente || susExtras[0]?.cliente || dejados.get(id)?.cliente || cerrados.get(id)?.cliente || 'Cliente sin nombre'
-    const di = (motivo: string) => problemas.push({ cliente: nombre, concepto: null, motivo })
+    const frena = (tipo: ClienteQueFrena['tipo'], motivo: string) => {
+      const ya = frenan.get(id)
+      frenan.set(id, { party_id: id, cliente: nombre, tipo: ya?.tipo === 'frena' ? 'frena' : tipo, motivo: ya ? `${ya.motivo}; ${motivo}` : motivo, cent: 0 })
+    }
+    const di = (motivo: string) => { problemas.push({ cliente: nombre, concepto: null, motivo }); frena('frena', motivo) }
     const dejado = dejados.get(id)
     if (dejado) {
       const cobra = suma(suyos.filter((g) => !g.pausada))
@@ -178,6 +192,8 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     const nSuyas = (conserva ? conserva.gc : suyos).filter((g) => g.tipo === 'cuota').length || (conserva ? conserva.lineas : r && !parada ? r.lineas : []).length
     cuenta({ n: cuotasCent ? nSuyas : 0, cent: cuotasCent }, sueltos, susExtras)
     const sueltosCent = suma(sueltos), extrasCent = suma(susExtras)
+    const suyo = frenan.get(id)
+    if (suyo) suyo.cent = Math.max(0, cuotasCent + sueltosCent + extrasCent)
     const total = cobrar + sueltosCent + extrasCent
     if (total <= 0) continue
     if (cuotasCent > 0) {
@@ -186,7 +202,11 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
       const deGc = sueltos.filter((g) => g.tipo === 'suelto').map((g) => ({ importeCent: g.cent, fecha: g.fecha, concepto: g.concepto }))
       const n = { mes, importeCent: cuotasCent, cliente: nombre, conceptos: cuotas.map((g) => g.concepto) }
       const repetido = sueltoRepetido({ ...n, lineas }, deGc) ?? sueltoRepetido({ ...n, lineas: cuotas.map((g) => ({ texto: g.concepto, importeCent: g.cent })) }, deGc)
-      if (repetido) avisos.push({ cliente: nombre, concepto: null, motivo: repetido.porque })
+      if (repetido) {
+        avisos.push({ cliente: nombre, concepto: null, motivo: repetido.porque })
+        frena('repetido', repetido.porque)
+        frenan.get(id)!.cent = cuotasCent + sueltosCent + extrasCent
+      }
     }
     aprobados.push({
       party_id: id, cliente: nombre, cobrar_cent: cobrar, gc_cent: compara && !conserva ? gcCent : null, pausada: !compara || !!conserva,
@@ -201,11 +221,15 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     const cobran = todo.comparada ? suyos : suyos.filter((g) => g.tipo !== 'cuota' || !g.pausada)
     const cobra = suma(cobran), cuotas = cobran.filter((g) => g.tipo === 'cuota')
     cuenta({ n: cuotas.length, cent: suma(cuotas) }, cobran.filter((g) => g.tipo !== 'cuota'), [])
-    if (cobra) problemas.push({ cliente: suyos[0]!.cliente || `Cliente de GoCardless ${k}`, concepto: null, motivo: `GoCardless le cobra ${euros(cobra)} y no está atado a ninguna ficha de Sumied` })
+    if (cobra) {
+      const p = { cliente: suyos[0]!.cliente || `Cliente de GoCardless ${k}`, motivo: `GoCardless le cobra ${euros(cobra)} y no está atado a ninguna ficha de Sumied` }
+      problemas.push({ cliente: p.cliente, concepto: null, motivo: p.motivo })
+      deLosSinFicha.push({ ...p, gc_ids: cobran.map((g) => g.gc_id), cent: cobra })
+    }
   }
   const orden = (a: { cliente: string | null }, b: { cliente: string | null }) => (a.cliente ?? '').localeCompare(b.cliente ?? '', 'es')
   aprobados.sort(orden); problemas.sort(orden); fuera.sort(orden); avisos.sort(orden)
   const { n, ...desglose } = partes
-  return { clientes: aprobados, problemas, fuera, avisos, pausada: todo.pausada, comparada: todo.comparada, extrasEsperan: todo.extras_esperan, desglose,
+  return { clientes: aprobados, problemas, fuera, avisos, frenan: [...frenan.values()].sort(orden), sinFicha: deLosSinFicha.sort(orden), pausada: todo.pausada, comparada: todo.comparada, extrasEsperan: todo.extras_esperan, desglose,
     n, nCuotas: desglose.cuotas.n, nCargos: desglose.cuotas.n + desglose.sueltos.n + desglose.extras.n, totalCent: desglose.cuotas.cent + desglose.sueltos.cent + desglose.extras.cent }
 }

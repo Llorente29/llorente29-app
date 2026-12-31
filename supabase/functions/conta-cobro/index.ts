@@ -73,6 +73,11 @@
 //     En real, además de los tres cerrojos del C3, solo un administrador de la
 //     plataforma (Julio): la pausa real necesita su OK.
 //
+//   · UB1 (31/12/2026) · El cobro con un solo botón: conta-cobro-mes pide aquí las pausas y los cargos de una orden, con x-cron-secret y
+//     { accion: 'pausar' | 'enviar', empresa, mes, orden, clientes }. Los cerrojos del real no cambian; en vez de la confirmación de la tanda manda el «Sí»:
+//     solo ese cliente, ese mes y ese importe, con su permiso justo antes de cada uno (_shared/cobro/permisoOrden.ts). Con una orden en marcha,
+//     a mano no se prepara, ni se aprueba, ni se pausa ni se carga nada de esa empresa.
+//
 // Cambiar la cuenta de cargo y volver a pasar un devuelto siguen solo en
 // pruebas. En el registro, nunca el token (T11).
 
@@ -80,21 +85,20 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
 import { cuentaPuedeSalir } from '../_shared/puerta.ts'
 import { salirA } from '../_shared/puertaDePruebas.ts'
-import { catalogoYAsignaciones } from '../_shared/cobro/datos.ts'
-import { claveDelRecibo, mesAnterior, prepararRecibo, type LineaDeRecibo, type Recibo, type ReciboAnterior } from '../_shared/cobro/recibo.ts'
-import { facturaDelRecibo, type Fiscal } from '../_shared/cobro/factura.ts'
-import { gocardlessEnElMes, gocardlessLoCobra, leerCancelacion, leerCargo, leerMandatoNuevo, leerReintento, leerRespuestaDeCobro, leerSimulacion, mandatoParaCobrar, mandatosACancelar, peticionDeCobro, peticionDeReintento, peticionDeSimulacion, type Simulacion, type SuscripcionGuardada } from '../_shared/cobro/gocardless.ts'
+import { calcularDelMes, todoLoQueSeAprueba } from '../_shared/cobro/calculoDelMes.ts'
+import { conexionDeCobro } from '../_shared/cobro/conexion.ts'
+import type { LineaDeRecibo, Recibo } from '../_shared/cobro/recibo.ts'
+import { leerCancelacion, leerCargo, leerMandatoNuevo, leerReintento, leerRespuestaDeCobro, leerSimulacion, mandatosACancelar, peticionDeCobro, peticionDeReintento, peticionDeSimulacion, type Simulacion } from '../_shared/cobro/gocardless.ts'
 import { correoAviso, PLANTILLA_AVISO, type Pendiente } from '../_shared/portal/avisos.ts'
 import { mandar, marcaDe, portalBase } from '../_shared/portal/enviar.ts'
 import { conceptoDelCargo, LETRAS_DEL_CARGO } from '../_shared/cobro/conceptoDelCargo.ts'
-import { euros, type Mes } from '../_shared/tarifa/precio.ts'
-import type { Situacion } from '../_shared/tarifa/lista.ts'
+import { euros } from '../_shared/tarifa/precio.ts'
 import { BASES, cabeceras, type Entorno } from '../conta-gocardless-leer/lector.ts'
-import { confirmacionCuadra, empresaEnLista, frenoDeLaNota, leerCargos, leerSuscripciones, limitesDelMes, resumenDeFrenos, type Veredicto } from '../_shared/cobro/frenos.ts'
+import { confirmacionCuadra, frenoDeLaNota, leerCargos, leerSuscripciones, limitesDelMes, resumenDeFrenos, type Veredicto } from '../_shared/cobro/frenos.ts'
 import { despuesDeContestar, pedirSiguiente } from '../_shared/cadena.ts'
+import { apuntar as apuntarEnOrden, comoQuedaLaPausa, ordenQueImpide, ordenQueManda, permiso, type OrdenEnMarcha } from '../_shared/cobro/permisoOrden.ts'
 import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
 import { volverACobrar } from './reabrir.ts'
-import { loQueSeAprueba, type ReciboCalculado, type SinRecibo, type TodoDelMes } from '../_shared/cobro/aprobacion.ts'
 import { diaDeReintento, reintentoConfirmado } from '../_shared/cobro/reintento.ts'
 import { cargoDeLaNotaExtra } from './extra.ts'
 
@@ -107,115 +111,6 @@ type Fila = Record<string, unknown>
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 const UUID = /^[0-9a-f-]{36}$/i
 const MES = /^\d{4}-(0[1-9]|1[0-2])$/
-const cent = (v: unknown) => Math.round(Number(v ?? 0) * 100)
-const filas = (x: unknown): Fila[] => (Array.isArray(x) ? (x as Fila[]) : [])
-
-/** Los recibos de un mes de una empresa, calculados aquí con los datos que ve la persona. */
-function calcular(d: Fila, empresa: string, mes: Mes, anteriores: Map<string, ReciboAnterior>, fiscal: Fiscal, suscripciones: Map<string, SuscripcionGuardada[]>) {
-  const { catalogo, asignaciones } = catalogoYAsignaciones({
-    servicios: filas(d.servicios), precios: filas(d.precios), asignaciones: filas(d.asignaciones), niveles: filas(d.niveles),
-    paquetes: filas(d.paquetes), lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes).filter((a) => a.company_id === empresa),
-    fiscal: d.fiscal,
-  }, { conSueltos: true })
-  const recibos: Fila[] = []
-  const sinRecibo: Fila[] = []
-  for (const c of filas(d.clientes)) {
-    if (c.empresa_id !== empresa) continue
-    // Solo los que pagan por domiciliación en GoCardless: es lo que se cobra aquí.
-    if (c.forma_de_cobro !== 'gocardless' && !c.cliente_en_gocardless) continue
-    const clienteId = String(c.cliente_id)
-    const guardado = anteriores.get(clienteId) ?? null
-    // nº 70 · Lo que GoCardless le cobra EN este mes: las mensuales, y la anual solo en su mes (no entre doce).
-    const gcCliente = c.cliente_en_gocardless ? String(c.cliente_en_gocardless) : null
-    const alMesGc = gcCliente ? gocardlessEnElMes(suscripciones.get(gcCliente) ?? [], mes) : null
-    const anterior: ReciboAnterior | null = guardado ?? (alMesGc ? { mes: mesAnterior(mes), totalCent: alMesGc, lineas: [], deGoCardless: true } : null)
-    // Regla de Julio (19/12/2026): si GoCardless le cobra este mes, se cobra aunque el CRM diga baja, «solo renta» o nada.
-    const loCobraGc = gcCliente ? gocardlessLoCobra(suscripciones.get(gcCliente) ?? [], mes) : false
-    const r = prepararRecibo({ catalogo, asignaciones, clienteId, empresaId: empresa, mes, situacionElDia1: (c.situacion as Situacion) ?? null, anterior, gocardlessLoCobra: loCobraGc })
-    if (!r.hay) {
-      // «No entran»: solo los que importan este mes (se cobraban o deberían cobrarse), no todas las bajas de siempre.
-      const seCobraba = !!guardado || !!alMesGc
-      const sinCuota = r.porque.startsWith('No tiene nada que cobrar')
-      if (seCobraba || sinCuota) sinRecibo.push({ cliente_id: clienteId, cliente: String(c.cliente ?? ''), porque: sinCuota ? 'Activa en el CRM, pero sin cuota en Sumied.' : `${r.porque}.`, boton: sinCuota ? 'Ponerle la cuota' : 'Ver la ficha' })
-      continue
-    }
-    const recibo: Recibo = r.recibo
-    const mandato = mandatoParaCobrar((c.mandato as string | null) ?? null)
-    if (!mandato.vale) recibo.parado.push(mandato.porque)
-    let factura = null
-    let cobrar: number | null = null
-    if (!recibo.parado.length) {
-      // C0 · Un recibo que no se puede facturar (p. ej. con la retención de la ficha, hasta el C5) se queda parado con su porqué.
-      try {
-        const fa = facturaDelRecibo(recibo, fiscal)
-        factura = fa
-        cobrar = fa.totalCent
-      } catch (e) {
-        recibo.parado.push(e instanceof Error ? e.message : String(e))
-      }
-      // nº 62 · Una cuota ajustada en un céntimo no es un cambio: el cliente paga lo mismo.
-    }
-    recibos.push({
-      clave: claveDelRecibo(empresa, clienteId, mes), party_id: clienteId, lineas: recibo.lineas, total_cent: recibo.totalCent,
-      anterior_cent: recibo.anteriorCent, anterior_de_gocardless: !!anterior?.deGoCardless, cambios: recibo.cambios, pide_clic: recibo.pideClic,
-      parado: recibo.parado, factura, cobrar_cent: cobrar,
-    })
-  }
-  return { recibos, sinRecibo }
-}
-
-/**
- * Los recibos del mes de una empresa con los datos que ve la persona: lo que prepara la nota y, con CUO2, lo que se aprueba. Una sola vara.
- */
-// deno-lint-ignore no-explicit-any
-async function calcularDelMes(admin: any, persona: any, empresa: string, cuenta: string, mes: Mes) {
-  const { data: d, error: e1 } = await persona.rpc('conta_pantalla_clientes', { p_cuenta: cuenta })
-  if (e1) throw new Error(`No se han podido leer los clientes: ${e1.message}`)
-  const { data: aj, error: e2 } = await admin.rpc('_conta_cobro_ajustes', { p_company: empresa })
-  if (e2) throw new Error(`No se han podido leer los ajustes del cobro: ${e2.message}`)
-  const a = aj as Fila
-  const fiscal: Fiscal = { ivaPct: Number(a.iva_pct), retencionPct: Number(a.retencion_pct), preciosConIva: a.precios_con_iva !== false }
-  const { data: antes, error: e3 } = await admin.from('conta_recibo').select('party_id, mes, total_cent, lineas').eq('company_id', empresa).eq('mes', mesAnterior(mes))
-  if (e3) throw new Error(`No se han podido leer los recibos del mes anterior: ${e3.message}`)
-  const anteriores = new Map<string, ReciboAnterior>((antes ?? []).map((r: Fila): [string, ReciboAnterior] => [String(r.party_id), { mes: String(r.mes), totalCent: Number(r.total_cent), lineas: (r.lineas as LineaDeRecibo[]) ?? [] }]))
-  // GC1 · También las pausadas: si la pausa la puso Sumied (C4), GoCardless sigue siendo quien cobra a ese cliente.
-  const { data: subs, error: e4 } = await admin.from('conta_gc_suscripcion').select('gc_id, gc_cliente_id, importe, intervalo, cada, estado, inicio, proximo_cobro_fecha')
-    .eq('company_id', empresa).eq('account_id', cuenta).in('estado', ['active', 'paused'])
-  if (e4) throw new Error(`No se han podido leer las suscripciones de GoCardless: ${e4.message}`)
-  const pausadas = ((subs ?? []) as Fila[]).filter((x) => x.estado === 'paused' && x.gc_id).map((x) => String(x.gc_id))
-  let porSumied: Record<string, { accion?: string; estado?: string }> = {}
-  if (pausadas.length) {
-    const { data: u, error: eU } = await admin.rpc('conta_cobro_pausa_ultimo', { p_company: empresa, p_subs: pausadas })
-    if (eU) throw new Error(`No se ha podido leer qué pausó Sumied: ${eU.message}`)
-    porSumied = (u ?? {}) as typeof porSumied
-  }
-  const suscripciones = new Map<string, SuscripcionGuardada[]>()
-  for (const x of (subs ?? []) as Fila[]) {
-    if (!x.gc_cliente_id) continue
-    const k = String(x.gc_cliente_id)
-    suscripciones.set(k, [...(suscripciones.get(k) ?? []), { importeCent: cent(x.importe), intervalo: String(x.intervalo ?? ''), cada: Number(x.cada ?? 1), estado: String(x.estado ?? ''), proximoCobro: (x.proximo_cobro_fecha as string | null) ?? null, inicio: (x.inicio as string | null) ?? null,
-      pausadaPorSumied: x.estado === 'paused' && porSumied[String(x.gc_id)]?.accion === 'pausar' && porSumied[String(x.gc_id)]?.estado === 'hecha' }])
-  }
-  // C0 · Lo fiscal del cobro (tarifas sin IVA: base + IVA − la retención de la ficha), el mismo que ve la pantalla.
-  const { data: fis, error: e5 } = await admin.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
-  if (e5) throw new Error(`No se ha podido leer lo fiscal del cobro: ${e5.message}`)
-  const { recibos, sinRecibo } = calcular({ ...((d ?? {}) as Fila), fiscal: fis }, empresa, mes, anteriores, fiscal, suscripciones)
-  const clientes = filas((d as Fila | null)?.clientes).filter((c) => c.empresa_id === empresa)
-    .map((c) => ({ id: String(c.cliente_id), nombre: String(c.cliente ?? '') }))
-  return { recibos, sinRecibo, clientes }
-}
-
-/**
- * CUO4 · Todo lo que se cobra en el mes (cuotas, cargos sueltos de GoCardless y trabajos extra), por cliente: los recibos con la vara de la nota
- * y los cargos con la de la base (conta_cobro_todo_del_mes), que es la misma con la que _conta_cuota_aprobar lo vuelve a comprobar.
- */
-// deno-lint-ignore no-explicit-any
-async function todoLoQueSeAprueba(admin: any, persona: any, empresa: string, cuenta: string, mes: Mes) {
-  const { recibos, sinRecibo, clientes } = await calcularDelMes(admin, persona, empresa, cuenta, mes)
-  const { data, error } = await admin.rpc('conta_cobro_todo_del_mes', { p_company: empresa, p_mes: mes })
-  if (error) throw new Error(`No se ha podido leer todo lo que se cobra en el mes: ${error.message}`)
-  return loQueSeAprueba(mes, recibos as unknown as ReciboCalculado[], sinRecibo as unknown as SinRecibo[], clientes, data as TodoDelMes)
-}
 
 /**
  * nº 55 · Cambiar de cuenta: la domiciliación nueva tiene que estar activa en
@@ -367,27 +262,6 @@ const paraEnviar = (x: Fila): ParaEnviar => ({ id: String(x.id), clave: String(x
   cobrarCent: Number(x.cobrar_cent), cargoEl: x.cargo_el ? String(x.cargo_el) : null, mandato: x.mandato_gc_id ? String(x.mandato_gc_id) : null,
   gcCliente: x.gc_cliente_id ? String(x.gc_cliente_id) : null, intento: Number(x.intento ?? 0), fila: x })
 
-/**
- * C3 · La conexión con la que se crean cargos. En pruebas, la de siempre. En real, tres cosas a la vez: el interruptor de la
- * empresa encendido (lo enciende Julio), su clave de cobro guardada y la empresa en el secreto COBRO_GC_REAL. Si falta
- * alguna, dice cuál.
- */
-// deno-lint-ignore no-explicit-any
-async function conexionDeCobro(admin: any, empresa: string): Promise<{ entorno: Entorno; lectura: string; cobro: string } | { porque: string }> {
-  const { data: sec, error: e1 } = await admin.rpc('conta_gocardless_secreto', { p_company: empresa })
-  if (e1) throw new Error(`No se ha podido leer la conexión: ${e1.message}`)
-  const s = (sec as { entorno: Entorno; token: string }[] | null)?.[0]
-  if (!s?.token) return { porque: 'Esta empresa no tiene conectada su cuenta de GoCardless.' }
-  if (s.entorno === 'pruebas') return { entorno: 'pruebas', lectura: s.token, cobro: s.token }
-  const { data: sc, error: e2 } = await admin.rpc('conta_gocardless_secreto_cobro', { p_company: empresa })
-  if (e2) throw new Error(`No se ha podido leer la clave de cobro: ${e2.message}`)
-  const c = (sc as { cobro_real: boolean; token: string | null }[] | null)?.[0]
-  if (!c?.cobro_real) return { porque: 'El cobro real de esta empresa está apagado: Sumied no crea cargos en su GoCardless de verdad. Lo enciende Julio en Ajustes › Cobros.' }
-  if (!c.token) return { porque: 'Falta la clave de cobro de GoCardless de esta empresa (Ajustes › Cobros): sin ella no se crea ningún cargo.' }
-  if (!empresaEnLista(Deno.env.get('COBRO_GC_REAL'), empresa)) return { porque: 'Esta empresa aún no está en la lista del cobro real del servidor (COBRO_GC_REAL, la pone Julio en Supabase): no se crea ningún cargo.' }
-  return { entorno: 'real', lectura: s.token, cobro: c.token }
-}
-
 /** C3 · Lee en vivo de GoCardless lo de un cliente en el mes: sus suscripciones y sus cargos. */
 async function leerEnVivo(entorno: Entorno, token: string, gcCliente: string, mes: string) {
   const { desde, hasta } = limitesDelMes(mes)
@@ -408,10 +282,13 @@ async function comoEsta(entorno: Entorno, token: string, cobro: string) {
   } catch { return null }
 }
 
+/** `sinLeer`: parada solo porque GoCardless no ha contestado; se puede volver a mirar. */
+interface Frenada { n: ParaEnviar; veredicto: Veredicto; sinLeer?: boolean }
+
 /** C3 · Los frenos de cada nota del mes, de cinco en cinco. Si no se puede leer a un cliente, su nota se para (nunca «sale» a ciegas). */
-async function frenosDelMes(entorno: Entorno, token: string, lista: ParaEnviar[], mes: string, lineas: Map<string, LineaDeRecibo[]>): Promise<{ n: ParaEnviar; veredicto: Veredicto }[]> {
+async function frenosDelMes(entorno: Entorno, token: string, lista: ParaEnviar[], mes: string, lineas: Map<string, LineaDeRecibo[]>): Promise<Frenada[]> {
   const hoy = hoyEnMadrid()
-  const out: { n: ParaEnviar; veredicto: Veredicto }[] = []
+  const out: Frenada[] = []
   for (let i = 0; i < lista.length; i += 5) {
     out.push(...await Promise.all(lista.slice(i, i + 5).map(async (n) => {
       if (!n.mandato || !n.gcCliente) return { n, veredicto: { tipo: 'parado', porque: 'Sin mandato SEPA que cobre en GoCardless.' } as Veredicto }
@@ -419,11 +296,48 @@ async function frenosDelMes(entorno: Entorno, token: string, lista: ParaEnviar[]
         const v = await leerEnVivo(entorno, token, n.gcCliente, mes)
         return { n, veredicto: frenoDeLaNota({ clave: n.clave, numero: n.numero, mes, importeCent: n.cobrarCent, cargoEl: n.cargoEl, cliente: n.cliente, lineas: lineas.get(n.id) ?? [] }, v.subs, v.cargos, hoy, entorno === 'pruebas') }
       } catch (e) {
-        return { n, veredicto: { tipo: 'parado', porque: `${e instanceof Error ? e.message : String(e)}: no se crea el cargo sin mirar antes.` } as Veredicto }
+        return { n, veredicto: { tipo: 'parado', porque: `${e instanceof Error ? e.message : String(e)}: no se crea el cargo sin mirar antes.` } as Veredicto, sinLeer: true }
       }
     })))
   }
   return out
+}
+
+// deno-lint-ignore no-explicit-any
+async function filasDe(q: any, que: string): Promise<Fila[]> {
+  const { data, error } = await q
+  if (error) throw new Error(`No se han podido leer ${que}: ${error.message}`)
+  return (data ?? []) as Fila[]
+}
+
+/**
+ * UB1 · Las pausas de los clientes que toca: sus suscripciones salen del «Sí» (no de quien llama), por su importe de entonces. A quien el candado
+ * del cargo ya no dejaría cobrar no se le pausa: se quedaría sin que le cobrara nadie. Un cliente se da por pausado cuando lo están todas las suyas.
+ */
+// deno-lint-ignore no-explicit-any
+async function pausarDeLaOrden(admin: any, orden: OrdenEnMarcha, clientes: string[], cx: ConexionPausa): Promise<Response> {
+  const suyos = (await filasDe(admin.from('conta_cobro_orden_cliente').select('party_id, pausas').eq('orden_id', orden.id).in('party_id', clientes), 'las pausas de la orden'))
+    .map((x) => ({ party: String(x.party_id), pausas: (x.pausas ?? []) as { gc_id: string; cent: number }[] })).filter((x) => x.pausas.length)
+  const notas = new Map((await filasDe(admin.from('conta_recibo').select('id, party_id').eq('company_id', orden.empresa).eq('mes', orden.mes).in('party_id', clientes), 'las notas de la orden')).map((x) => [String(x.party_id), String(x.id)]))
+  const candado = new Map((await filasDe(admin.rpc('conta_cobro_candado', { p_company: orden.empresa, p_mes: orden.mes }), 'el candado del cargo')).map((x) => [String(x.recibo_id), x]))
+  // Cortado entre dos suscripciones del mismo cliente: el candado compara con lo que GoCardless aún cobra, que ya es solo una parte. Se acaba de pausar.
+  const yaNoCobran = new Set((await filasDe(admin.from('conta_gc_suscripcion').select('gc_id').eq('company_id', orden.empresa).in('gc_id', suyos.flatMap((c) => c.pausas.map((p) => p.gc_id))).neq('estado', 'active'), 'las suscripciones de la orden')).map((x) => String(x.gc_id)))
+  const van: typeof suyos = []
+  for (const c of suyos) {
+    const k = candado.get(notas.get(c.party) ?? '')
+    if (k?.ok === true || c.pausas.some((p) => yaNoCobran.has(p.gc_id))) van.push(c)
+    else await apuntarEnOrden(admin, orden, c.party, 'pausa', 'fuera', `no se le puede cargar: ${String(k?.motivo ?? 'su nota no tiene su aviso de cargo.')}`)
+  }
+  if (!van.length) return json(200, { ok: true, frase: 'Nada que pausar.' })
+  const de = new Map(van.flatMap((c) => c.pausas.map((p) => [p.gc_id, { party: c.party, cent: p.cent }] as const)))
+  const r = await pausarOReanudar(admin, orden.empresa, cx, { accion: 'pausar', suscripciones: [...de.keys()] }, orden.porNombre, orden.porId,
+    { esperado: (sub) => de.get(sub)?.cent, permiso: (sub, cent) => permiso(admin, orden, de.get(sub)!.party, 'pausa', cent, sub) })
+  if (r.status !== 200) return json(r.status, r.body)
+  for (const c of van) {
+    const q = comoQuedaLaPausa(c.pausas, r.body.filas as Parameters<typeof comoQuedaLaPausa>[1])
+    if (q) await apuntarEnOrden(admin, orden, c.party, 'pausa', q.que, q.porque)
+  }
+  return json(200, r.body)
 }
 
 /**
@@ -497,7 +411,16 @@ Deno.serve(async (req) => {
   const persona = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } })
   let quien = 'Sumied'
   let quienId: string | null = null
-  if (!esCron) {
+  // UB1 · Una orden del cobro con un botón: la pide el servidor en nombre de quien dijo el «Sí», y solo para pausar y cargar.
+  let orden: OrdenEnMarcha | null = null
+  if (cuerpo.orden !== undefined && (!esCron || (accion !== 'pausar' && accion !== 'enviar'))) return json(403, { error: 'Un cobro confirmado lo sigue el servidor, y solo para pausar y cargar.' })
+  if (cuerpo.orden !== undefined) {
+    try {
+      const o = await ordenQueManda(admin, cuerpo.orden, empresa, cuenta, mes)
+      if ('porque' in o) return json(409, { error: o.porque })
+      orden = o; quien = o.porNombre; quienId = o.porId
+    } catch (e) { return json(500, { error: e instanceof Error ? e.message : String(e) }) }
+  } else if (!esCron) {
     const { data: u } = await persona.auth.getUser()
     if (!u?.user) return json(401, { error: 'Hay que entrar para preparar o enviar el cobro.' })
     const { data: puede } = await persona.rpc('current_user_is_admin_or_manager_of', { p_account_id: cuenta })
@@ -509,7 +432,14 @@ Deno.serve(async (req) => {
     return json(403, { error: 'Preparar y enviar el cobro lo hace una persona.' })
   }
 
+  const clientesPedidos = orden && Array.isArray(cuerpo.clientes) ? (cuerpo.clientes as unknown[]).map(String).filter((x) => UUID.test(x)) : []
+  if (orden && !clientesPedidos.length) return json(400, { error: 'Falta a qué clientes les toca.' })
+
   try {
+    if (!orden && cuerpo.comprobar !== true && ['preparar', 'aprobar', 'pausar', 'reanudar', 'enviar'].includes(accion)) {
+      const enMarcha = await ordenQueImpide(admin, empresa)
+      if (enMarcha) return json(409, { error: enMarcha })
+    }
     if (accion === 'seguir') {
       const { data, error } = await admin.rpc('conta_cobro_seguir', { p_company: empresa })
       if (error) throw new Error(error.message)
@@ -568,6 +498,7 @@ Deno.serve(async (req) => {
         if (!pa) return json(403, { error: 'Pausar o reanudar las suscripciones de verdad lo hace Julio (un administrador de la plataforma). Puedes comprobar la tanda.' })
         conexion = { entorno: 'real', lectura: cx.lectura, escritura: cx.cobro }
       }
+      if (orden) return await pausarDeLaOrden(admin, orden, clientesPedidos, conexion)
       const r = await pausarOReanudar(admin, empresa, conexion, cuerpo, quien, quienId)
       return json(r.status, r.body)
     }
@@ -633,7 +564,8 @@ Deno.serve(async (req) => {
       if (!puerta.sale) return json(400, { error: puerta.porque })
       // SEL2 · La selección manda: con «ids» (los recibos marcados en pantalla) solo esas notas se comprueban y se cargan, y no se numera
       // nada aquí (las notas se emiten antes, con su lista y su total). Sin «ids» (llamadas de antes), como siempre.
-      const ids = Array.isArray(cuerpo.ids) ? new Set((cuerpo.ids as unknown[]).map(String)) : null
+      const deOrden = orden ? new Map(((await filasDe(admin.from('conta_recibo').select('id, party_id').eq('company_id', empresa).eq('mes', mes).in('party_id', clientesPedidos), 'las notas de la orden'))).map((x) => [String(x.id), String(x.party_id)])) : null
+      const ids = deOrden ? new Set(deOrden.keys()) : Array.isArray(cuerpo.ids) ? new Set((cuerpo.ids as unknown[]).map(String)) : null
       // La emisión de las notas se hace antes, con su lista y su total (conta_notas_emitir); aquí no se numera nada.
       if (accion === 'enviar' && !ids) return json(400, { error: 'Falta la lista de notas marcadas: actualiza la página y vuelve a intentarlo. No se ha creado ningún cargo.' })
       const { data: lista, error: e2 } = await admin.rpc('conta_cobro_para_enviar', { p_company: empresa, p_mes: mes })
@@ -654,6 +586,8 @@ Deno.serve(async (req) => {
         if (f.veredicto.tipo === 'sale' && (!c || c.ok !== true)) return { n: f.n, veredicto: { tipo: 'parado', porque: String(c?.motivo ?? 'La nota no tiene su aviso de cargo.') } as Veredicto }
         return f
       })
+      // UB1 · En una orden, lo que pasa con cada cargo queda apuntado en su cliente.
+      const enOrden = async (n: ParaEnviar, que: 'reintentar' | 'esperar' | 'fuera', porque: string) => { if (orden) await apuntarEnOrden(admin, orden, deOrden!.get(n.id)!, 'cargo', que, `su cargo no se ha creado: ${porque}`) }
       const resumen = resumenDeFrenos(frenos.map((f) => ({ veredicto: f.veredicto, importeCent: f.n.cobrarCent })))
       const detalle = frenos.map((f) => ({ id: f.n.id, numero: f.n.numero, cliente: f.n.cliente, importe_cent: f.n.cobrarCent, cargo_el: f.n.cargoEl, veredicto: f.veredicto.tipo,
         porque: f.veredicto.tipo === 'parado' ? f.veredicto.porque : f.veredicto.tipo === 'sale' ? null : `Ya está en GoCardless (${f.veredicto.cargo.id}): se une a la nota, no se crea otro.`,
@@ -663,8 +597,8 @@ Deno.serve(async (req) => {
         return json(200, { ok: true, entorno: lectura.entorno, cobro_real: !('porque' in cx), falta: 'porque' in cx ? cx.porque : null, resumen, notas: detalle, frase: `Comprobado: ${resumen.frase}` })
       }
       if ('porque' in cx) return json(400, { error: cx.porque })
-      // En real, lo que confirmó la persona tiene que ser lo que sale ahora: si algo cambió, no se crea nada.
-      if (cx.entorno === 'real' && !confirmacionCuadra(resumen, cuerpo.confirmar as Fila | null)) {
+      // En real, lo que confirmó la persona tiene que ser lo que sale ahora: si algo cambió, no se crea nada. Con una orden, se mira cliente a cliente (permiso).
+      if (!orden && cx.entorno === 'real' && !confirmacionCuadra(resumen, cuerpo.confirmar as Fila | null)) {
         return json(409, { error: `Desde que comprobaste ha cambiado algo: ahora serían ${resumen.frase} No se ha creado ningún cargo: vuelve a comprobar y confirma.`, resumen })
       }
       // Los trabajos sueltos sumados a la nota no llevan marca en la línea: se reconocen por su conta_linea. Se lee antes de crear ningún cargo.
@@ -683,10 +617,15 @@ Deno.serve(async (req) => {
         if (error) { fallos.push(error.message); return false }
         return true
       }
-      for (const { n, veredicto: v } of frenos) {
-        if (v.tipo === 'parado') { await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: v.porque, p_por_name: quien }); fallos.push(v.porque); continue }
+      for (const { n, veredicto: v, sinLeer } of frenos) {
+        if (v.tipo === 'parado') { await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: v.porque, p_por_name: quien }); fallos.push(v.porque); await enOrden(n, sinLeer ? 'reintentar' : 'fuera', v.porque); continue }
+        if (orden) {
+          // UB1 · El último cerrojo: este cliente, este mes y este importe están en el «Sí», ya avisado y con sus suscripciones pausadas.
+          const no = await permiso(admin, orden, deOrden!.get(n.id)!, 'cargo', n.cobrarCent)
+          if (no) { fallos.push(no.porque); if (no.todo) break; await enOrden(n, 'fuera', no.porque); continue }
+        }
         if (v.tipo === 'ya_esta' || v.tipo === 'se_une') {
-          if (await apuntar(v.tipo === 'ya_esta' ? 'conta_cobro_enviado' : 'conta_cobro_unido', n, v.cargo.id, v.cargo.estado, v.cargo.fecha)) { unidos++; euroCent += n.cobrarCent }
+          if (await apuntar(v.tipo === 'ya_esta' ? 'conta_cobro_enviado' : 'conta_cobro_unido', n, v.cargo.id, v.cargo.estado, v.cargo.fecha)) { unidos++; euroCent += n.cobrarCent } else await enOrden(n, 'reintentar', fallos.at(-1)!)
           continue
         }
         const recibo = { clave: n.clave, mes, totalCent: Number(n.fila.total_cent), parado: [] as string[] } as unknown as Recibo
@@ -697,7 +636,7 @@ Deno.serve(async (req) => {
           const concepto = conceptoDelCargo(lineas.get(n.id) ?? [], sueltos, mes, LETRAS_DEL_CARGO - `${n.numero} · `.length)
           p = peticionDeCobro(recibo, n.cobrarCent, String(n.mandato), cx.entorno === 'pruebas' ? null : n.cargoEl, concepto, n.numero, n.intento)
         } catch (e) {
-          await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: e instanceof Error ? e.message : String(e), p_por_name: quien }); fallos.push('no cuadra'); continue
+          await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: e instanceof Error ? e.message : String(e), p_por_name: quien }); fallos.push('no cuadra'); await enOrden(n, 'fuera', 'su nota no cuadra'); continue
         }
         let respuesta = null
         for (let intento = 0; intento < 2; intento++) {
@@ -714,11 +653,12 @@ Deno.serve(async (req) => {
           const hecho = await apuntar('conta_cobro_enviado', n, respuesta.cobroId, respuesta.tipo === 'creado' ? respuesta.estado : ya?.estado ?? null, respuesta.tipo === 'creado' ? respuesta.cargoEl : ya?.cargoEl ?? null)
           if (hecho && ya?.estado === 'cancelled') {
             const porque = 'Su cargo está cancelado en GoCardless: no se cobra. Para cobrarla, pulsa «Volver a cobrar» en «Cómo va cada recibo».'
-            await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: porque, p_por_name: quien }); fallos.push(porque)
-          } else if (hecho) { enviados++; euroCent += n.cobrarCent }
+            await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: porque, p_por_name: quien }); fallos.push(porque); await enOrden(n, 'fuera', porque)
+          } else if (hecho) { enviados++; euroCent += n.cobrarCent } else await enOrden(n, 'reintentar', fallos.at(-1)!)
         } else if (respuesta) {
           await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: respuesta.frase, p_por_name: quien })
           fallos.push(respuesta.frase)
+          await enOrden(n, respuesta.tipo === 'reintentar' ? 'reintentar' : respuesta.tipo === 'solo_lectura' ? 'esperar' : 'fuera', respuesta.frase)
           if (respuesta.tipo === 'solo_lectura') break
         }
       }
