@@ -1,0 +1,3 @@
+# LEC1 · el plazo bien contado y el cliente también entre los del CRM. Se puede pasar dos veces.
+supabase/migrations/20261231T1000_fw01mj_lec1_plazos_y_clientes.sql
+supabase/staging/sql/20261231_lec1_plazos_y_clientes_prueba.sql
