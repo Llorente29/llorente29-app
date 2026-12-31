@@ -102,7 +102,7 @@ export default function FacturaVentaPage() {
   const [vuelta, setVuelta] = useState(0)
   const companyId = activa?.id ?? null
 
-  const catalogos = useLeer(accountId && companyId ? () => catalogosFactura(accountId, companyId, query.get('cliente')) : null, `${accountId}:${companyId}:catalogos-venta:${vuelta}`)
+  const catalogos = useLeer(accountId && companyId ? () => catalogosFactura(accountId, companyId, query.get('cliente')) : null, `${accountId}:${companyId}:catalogos-venta:${vuelta}:${query.get('cliente') ?? ''}`)
   const leida = useLeer(accountId && facturaId ? () => leerFactura(accountId, facturaId) : null, `${accountId}:${facturaId}:factura-venta:${vuelta}`)
   // «Hacer una nueva bien hecha» (después de anular): la nueva sale con lo de la anulada.
   const copia = query.get('copia')

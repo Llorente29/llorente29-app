@@ -5,8 +5,8 @@
 // nuevo, emitir, registrar cobro, corregir). La página los junta en
 // FacturaVentaPage.tsx; lo que se decide sin React, en lib/facturasVenta.ts.
 
-import { ponerEnEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
-import { useState } from 'react'
+import { buscarFichas, ponerEnEmpresa, type FichaHallada } from '@/modules/conta/services/clientesDeEmpresaService'
+import { useEffect, useState } from 'react'
 import { BloqueFicha, CampoFicha, FilaCampos } from '@/modules/conta/diseno/plantillas'
 import { Boton, Campo, Dialogo, Fecha, Selector, Texto } from '@/modules/conta/diseno'
 import { eurosExactos } from '@/modules/conta/lib/formato'
@@ -149,36 +149,44 @@ export function DialogoClienteNuevo({ accountId, companyId, quien, alCerrar, alG
   const [fallo, setFallo] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const nif = d.nif.trim() ? validarNifEs(d.nif) : null
-  const listo = d.nombre.trim().length > 1 && (!nif || nif.ok)
+  // TER1 · Ese NIF (también uno de fuera de España) ya tiene ficha en el despacho, quizá de otra empresa: se ofrece usarla, sin tocarle los datos.
+  const [hallado, setHallado] = useState<FichaHallada | null>(null)
+  const buscado = normalizarNif(d.nif)
+  useEffect(() => {
+    if (!companyId || buscado.length < 5) return
+    let vivo = true
+    const t = setTimeout(() => { buscarFichas(companyId, buscado, 12).then((r) => { if (vivo) setHallado(r?.find((x) => x.nif === buscado) ?? null) }, () => { if (vivo) setHallado(null) }) }, 300)
+    return () => { vivo = false; clearTimeout(t) }
+  }, [companyId, buscado])
+  const ya = hallado && hallado.nif === buscado ? hallado : null
+  const listo = ya ? !ya.archivado : d.nombre.trim().length > 1 && (!nif || nif.ok)
   const guardar = async () => {
     setOcupado(true); setFallo(null)
     try {
+      if (ya) {
+        await anadirPapel(ya.id, 'customer'); await ponerEnEmpresa(companyId, ya.id)
+        alGuardar(ya.id); return
+      }
       const n = nif && nif.ok ? nif.normalizado : null
       const r = await guardarCliente(accountId, null, d.nombre.trim(), n, {
         legalName: d.nombre.trim(), countryCode: 'ES', taxIdType: n ? 'nif_es' : null, entityKind: n ? tipoEntidadPorNif(normalizarNif(n)) : null,
         fiscalStreet: d.calle.trim() || null, fiscalPostalCode: d.cp.trim() || null, fiscalCity: d.ciudad.trim() || null, fiscalProvince: d.provincia.trim() || null,
-      }, quien).catch((e: unknown) => {
-        // TER1 · Ese NIF ya tiene ficha (quizá de otra empresa del despacho, que aquí no sale): se usa la suya, sin tocarle los datos.
-        const otro = terceroDelMismoNif(e)
-        if (!otro) throw e
-        await anadirPapel(otro, 'customer')
-        return { party_id: otro }
-      })
+      }, quien)
       if (companyId) await ponerEnEmpresa(companyId, r.party_id)
       alGuardar(r.party_id)
     } catch (e) {
-      setFallo(e instanceof Error ? e.message : String(e))
+      setFallo(terceroDelMismoNif(e) ? 'Ese NIF ya es de otro contacto: búscalo en la lista de clientes o, si está archivado, recupéralo en Contactos.' : e instanceof Error ? e.message : String(e))
     } finally { setOcupado(false) }
   }
   return (
     <Dialogo titulo="Cliente nuevo" alCerrar={alCerrar}
-      explicacion="Queda en Contactos como cliente. Sin NIF se puede guardar, pero la factura no se puede emitir hasta que lo tenga. Si su NIF ya tiene ficha, se usa esa."
+      explicacion="Queda en Contactos como cliente. Sin NIF se puede guardar, pero la factura no se puede emitir hasta que lo tenga."
       acciones={<>
         <Boton variante="secundario" onClick={alCerrar}>Cancelar</Boton>
-        <Boton variante="principal" disabled={!listo || ocupado} onClick={() => void guardar()}>{ocupado ? 'Guardando…' : 'Guardar el cliente'}</Boton>
+        <Boton variante="principal" disabled={!listo || ocupado} onClick={() => void guardar()}>{ocupado ? 'Guardando…' : ya ? 'Usar su ficha' : 'Guardar el cliente'}</Boton>
       </>}>
       <Campo etiqueta="Nombre o razón social">{(p) => <Texto {...p} valor={d.nombre} alCambiar={(v) => setD({ ...d, nombre: v })} maxLength={200} />}</Campo>
-      <Campo etiqueta="NIF" error={nif && !nif.ok ? nif.motivo : null} ayuda={nif?.ok ? `Comprobado: ${nif.tipo === 'cif' ? 'CIF de empresa' : nif.tipo === 'nie' ? 'NIE' : 'NIF'} con su letra de control correcta.` : 'El de la empresa o la persona a la que facturas.'}>
+      <Campo etiqueta="NIF" error={nif && !nif.ok && !ya ? nif.motivo : null} ayuda={nif?.ok ? `Comprobado: ${nif.tipo === 'cif' ? 'CIF de empresa' : nif.tipo === 'nie' ? 'NIE' : 'NIF'} con su letra de control correcta.` : 'El de la empresa o la persona a la que facturas.'}>
         {(p) => <Texto {...p} valor={d.nif} alCambiar={(v) => setD({ ...d, nif: v })} maxLength={20} autoComplete="off" />}
       </Campo>
       <Campo etiqueta="Dirección">{(p) => <Texto {...p} valor={d.calle} alCambiar={(v) => setD({ ...d, calle: v })} maxLength={200} placeholder="Calle y número" />}</Campo>
@@ -187,6 +195,7 @@ export function DialogoClienteNuevo({ accountId, companyId, quien, alCerrar, alG
         <Campo etiqueta="Población">{(p) => <Texto {...p} valor={d.ciudad} alCambiar={(v) => setD({ ...d, ciudad: v })} maxLength={100} />}</Campo>
         <Campo etiqueta="Provincia">{(p) => <Texto {...p} valor={d.provincia} alCambiar={(v) => setD({ ...d, provincia: v })} maxLength={100} />}</Campo>
       </div>
+      {ya && <p className="s-aviso-lista" role="status">{ya.archivado ? `Ese NIF es de ${ya.nombre}, que está archivado: recupéralo en Contactos para facturarle.` : `Ese NIF ya tiene ficha: ${ya.nombre}. Se usa la suya, con sus datos.`}</p>}
       {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
     </Dialogo>
   )

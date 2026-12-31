@@ -7,7 +7,8 @@
 --      cargo, cuota o contrato en ella, y el dado de alta desde ella. En las empresas con las que factura el despacho, además, su Directorio (DIR1), salvo
 --      quien ya es solo de otra de ellas.
 --   3. conta_venta_clientes_de_empresa (los ids, o null si la cuenta no es de un despacho: ahí no cambia nada), conta_venta_cliente_buscar (busca entre
---      los suyos; con el NIF entero encuentra también al que está en otra empresa, y lo dice: nadie se queda sin poder facturar) y
+--      los suyos; con el NIF entero, o el nombre entero si no tiene NIF, encuentra también al que no es de esta empresa, y lo dice: nadie se queda
+--      sin poder facturar) y
 --      conta_venta_cliente_en_empresa (lo apunta).
 --
 -- Solo añade: no cambia ni borra ninguna ficha, factura ni asiento, y no avisa a nadie. Nada en el camino del pedido.
@@ -59,8 +60,8 @@ begin
       -- La plataforma y el socio de marca son de la cuenta.
       union select r.party_id from public.party_role r where r.account_id = v_cuenta and r.role in ('platform', 'brand_partner')
       -- El Directorio, en las empresas del despacho. El que ya es de otra de ellas, solo en la suya.
-      union select d.party_id from public.conta_crm_cliente_estado d
-             where p_company = any (v_suyas) and d.account_id = v_cuenta
+      union select d.party_id from public._conta_clientes_del_despacho(case when p_company = any (v_suyas) then v_cuenta end) d(party_id)
+             where p_company = any (v_suyas)
                and not exists (select 1 from public.customer_invoice i where i.party_id = d.party_id and i.company_id = any (v_suyas) and i.company_id <> p_company)
                and not exists (select 1 from public.conta_linea l where l.party_id = d.party_id and l.company_id = any (v_suyas) and l.company_id <> p_company))
     select p.id from x join public.party p on p.id = x.id and p.account_id = v_cuenta;
@@ -87,7 +88,7 @@ end $$;
 
 create or replace function public.conta_venta_cliente_buscar(p_company uuid, p_texto text, p_limite integer default 12) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
-declare v record; v_nif text := nullif(public.party_nif(p_texto), ''); v_t text;
+declare v record; v_nif text := public.party_nif(p_texto); v_t text; v_nombre text := lower(regexp_replace(btrim(coalesce(p_texto, '')), '\s+', ' ', 'g'));
 begin
   select * into v from public._conta_venta_cliente_puede(p_company);
   if not v.despacho then return null; end if;
@@ -101,8 +102,9 @@ begin
       c as (
         select p.id, p.name, p.tax_id, p.archived_at, not exists (select 1 from suyos s where s.id = p.id) as de_otra
           from public.party p
-         where p.account_id = v.cuenta and (p.name ilike '%' || v_t || '%' or p.tax_id ilike '%' || v_t || '%' or p.tax_id = v_nif)
-           and (p.id in (select s.id from suyos s) or (length(v_nif) >= 8 and p.tax_id = v_nif and p.archived_at is null)))
+         where p.account_id = v.cuenta and (p.name ilike '%' || v_t || '%' or p.tax_id ilike '%' || v_t || '%' or (length(v_nif) >= 3 and p.tax_id like '%' || v_nif || '%'))
+           and (p.id in (select s.id from suyos s)
+                or (p.archived_at is null and ((length(v_nif) >= 5 and p.tax_id = v_nif) or (nullif(p.tax_id, '') is null and lower(regexp_replace(btrim(p.name), '\s+', ' ', 'g')) = v_nombre)))))
       select c.id, c.name, c.tax_id, c.archived_at, c.de_otra, r.papeles, r.proveedor_id,
              (case when c.tax_id = v_nif then 0 when c.archived_at is not null then 3 when 'customer' = any (r.papeles) then 1 else 2 end) as orden
         from c cross join lateral (

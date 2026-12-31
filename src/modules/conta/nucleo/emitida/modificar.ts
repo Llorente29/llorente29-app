@@ -72,7 +72,7 @@ export type Suplido = { concepto: string; importe: number; cuentaId: string }
 export type Cliente = { id: string; nombre: string; nif: string; calle: string; cp: string; ciudad: string; cuenta: string | null
   /** El país de su ficha: de él depende por qué puede ir una venta sin IVA. */
   pais?: string | null
-  /** TER1 · Solo está en otra empresa del despacho: ha salido por escribir su NIF entero. */
+  /** TER1 · No es de esta empresa del despacho: ha salido por escribir su NIF entero. */
   deOtra?: boolean }
 export type Emitida = {
   id: string; companyId: string; numero: string; fecha: string; vence: string | null; formaCobroId: string | null; retencionId: string | null

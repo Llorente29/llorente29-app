@@ -114,7 +114,7 @@ function resultadoTercero(f: { id: string; nombre: string; nif: string; papeles:
     ruta: rutaDeTercero({ id: f.id, papeles, supplierId: f.supplierId }),
     titulo: f.nombre,
     // Un umbral ordena, no esconde (regla 7): el archivado sale, y lo dice.
-    apoyo: [papeles.map((p) => PAPEL[p]).join(', ') || null, f.deOtra ? 'de otra empresa' : null, f.archivado ? 'archivado' : null].filter(Boolean).join(' · '),
+    apoyo: [papeles.map((p) => PAPEL[p]).join(', ') || null, f.deOtra ? 'fuera de esta empresa' : null, f.archivado ? 'archivado' : null].filter(Boolean).join(' · '),
     cifra: f.nif || undefined,
     apagado: f.archivado,
   }

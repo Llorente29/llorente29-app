@@ -24,6 +24,7 @@ import { buscarFichas, fichasDeEmpresa, soloLasSuyas } from '@/modules/conta/ser
 import { catalogosFactura } from '@/modules/conta/services/ventasService'
 import { tercerosDeLaCuenta } from '@/modules/conta/services/asientoGeneralService'
 import { buscarTerceros } from '@/modules/conta/services/buscadorService'
+import { clientesQueEncajan, type ClienteEmitida } from '@/modules/conta/nucleo/emitida/servicio'
 import { buscarClientes } from '@/modules/conta/nucleo/emitida/modificar'
 
 const consulta = (texto: string) => ({ texto, entero: null, importe: null }) as Parameters<typeof buscarTerceros>[2]
@@ -71,9 +72,15 @@ describe('TER1 · cada empresa con sus clientes', () => {
   it('el buscador de arriba: con empresa, los suyos; sin empresa, los de la cuenta', async () => {
     base.rpc.conta_venta_cliente_buscar = { data: [{ id: 'p1', nombre: 'Cliente del bar', nif: 'X0000000T', archivado: false, de_otra: true, papeles: ['customer'], proveedor_id: null }], error: null }
     const r = await buscarTerceros('c', 'e', consulta('bar'))
-    expect(r.map((x) => [x.titulo, x.apoyo, x.cifra])).toEqual([['Cliente del bar', 'cliente · de otra empresa', 'X0000000T']])
+    expect(r.map((x) => [x.titulo, x.apoyo, x.cifra])).toEqual([['Cliente del bar', 'cliente · fuera de esta empresa', 'X0000000T']])
     base.pedidas.length = 0
     expect(await buscarTerceros('c', null, consulta('cliente'))).toHaveLength(2)
     expect(base.pedidas).toEqual([])
+  })
+  it('la emitida a mano: el de otra empresa sale solo con su NIF entero, o con su nombre entero si no tiene', () => {
+    const c = (id: string, nombre: string, nif: string | null, deOtra: boolean) => ({ id, nombre, nif, deOtra, subcuenta: null }) as ClienteEmitida
+    const todos = [c('a', 'Bar Uno', 'A00000000', false), c('b', 'Bar Dos', 'X0000000T', true), c('d', 'Bar Tres', null, true)]
+    const ids = (t: string) => clientesQueEncajan(todos, t).map((x) => x.id).join()
+    expect([ids(''), ids('bar'), ids('X00000'), ids('x-0000000-t'), ids('bar tres'), ids('a000')]).toEqual(['a', 'a', '', 'b', 'd', 'a'])
   })
 })

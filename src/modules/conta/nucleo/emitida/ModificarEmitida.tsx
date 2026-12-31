@@ -536,7 +536,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
               {mod && buscando !== null && (
                 <ul id="e8-clientes" className="e8-lista" role="listbox" aria-label="Clientes" data-prueba="e8-clientes">
                   {buscando.trim().length < 2 ? <li className="e8-gris">Escribe dos letras del nombre o del NIF.</li>
-                    : candidatos.length === 0 ? <li className="e8-gris">Ningún cliente de esta empresa encaja con lo que buscas. Si es nuevo aquí, escribe su NIF entero o dalo de alta.</li>
+                    : candidatos.length === 0 ? <li className="e8-gris">Ningún cliente encaja con lo que buscas. Si es nuevo aquí, escribe su NIF entero o dalo de alta.</li>
                     : candidatos.map((k, i) => (
                       <li key={k.id} id={`e8-cliente-${i}`} role="option" aria-selected={marcado >= 0 ? i === marcado : k.id === e.cliente.id} data-marcado={i === marcado ? '' : undefined}
                         ref={i === marcado ? (li) => li?.scrollIntoView({ block: 'nearest' }) : undefined}

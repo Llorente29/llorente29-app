@@ -46,7 +46,7 @@ export async function marcasDeLaCuenta(accountId: string): Promise<Opcion[]> {
     .map((b, i) => ({ id: String(b.id), codigo: String(i + 1), descripcion: String(b.name) }))
 }
 
-/** Los terceros (clientes, proveedores y acreedores) de la cuenta, para «Otros datos». TER1: en un despacho, los de la empresa del asiento, y el que ya tiene puesto. */
+/** Los terceros (clientes, proveedores y acreedores) de la cuenta, para «Otros datos». TER1: en un despacho, los de la empresa del asiento (el que ya tiene puesto lo es por eso mismo). */
 export async function tercerosDeLaCuenta(accountId: string, companyId: string): Promise<Opcion[]> {
   const suyas = await fichasDeEmpresa(companyId)
   // A25: todos. El `.limit(5000)` de antes no servía: la base devuelve como mucho 1.000 por petición.

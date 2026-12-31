@@ -5,9 +5,9 @@
 // Quién es de una empresa lo dice la base (conta_venta_clientes_de_empresa), en un solo sitio. En una cuenta que no es de un despacho devuelve null,
 // y ahí todo sigue como estaba: sus empresas comparten sus contactos.
 // Nombres dentro de cadenas (regla 40), de la 20261231T1240: conta_venta_clientes_de_empresa(p_company), conta_venta_cliente_buscar(p_company, p_texto,
-// p_limite) y conta_venta_cliente_en_empresa(p_company, p_party, p_cliente); party_role (supplier_id, party_id).
+// p_limite) y conta_venta_cliente_en_empresa(p_company, p_party, p_cliente); party_role (supplier_id, party_id); party (id, archived_at).
 
-import { mensaje, rpc, rpcFilas, tabla } from '@/modules/conta/services/bd'
+import { mensaje, rpcFilas, tabla } from '@/modules/conta/services/bd'
 import type { ErrorDeBase } from '@/modules/conta/lib/errorBase'
 
 /** Una base que aún no tiene la función: todo como estaba. */
@@ -26,7 +26,7 @@ export const soloLasSuyas = <T extends { id: string }>(filas: readonly T[], suya
 
 export interface FichaHallada {
   id: string; nombre: string; nif: string | null; archivado: boolean
-  /** Se ha escrito su NIF entero y está en otra empresa del despacho, no en esta. */
+  /** No es de esta empresa: ha salido por escribir su NIF entero, o su nombre entero si no tiene NIF. */
   de_otra: boolean
   papeles: string[]; proveedor_id: string | null
 }
@@ -40,12 +40,21 @@ export async function buscarFichas(companyId: string, texto: string, limite: num
 
 /** La pone en esta empresa: el alta hecha desde ella, o el cliente que solo estaba en otra. En una cuenta que no es de un despacho no apunta nada. */
 export async function ponerEnEmpresa(companyId: string, partyId: string, esCliente = true): Promise<void> {
-  await rpc<boolean>('conta_venta_cliente_en_empresa', { p_company: companyId, p_party: partyId, p_cliente: esCliente })
+  const { error } = await (rpcFilas('conta_venta_cliente_en_empresa', { p_company: companyId, p_party: partyId, p_cliente: esCliente }) as unknown as PromiseLike<{ error: ErrorDeBase | null }>)
+  if (error && !sinFuncion(error)) throw new Error(mensaje('La ficha está hecha, pero no he podido ponerla en esta empresa', error))
+}
+
+/** ¿Está archivada? (con ella no se factura: antes se recupera en Contactos). */
+export async function fichaArchivada(partyId: string): Promise<boolean> {
+  const { data, error } = await tabla('party').select('archived_at').eq('id', partyId).maybeSingle()
+  if (error) throw new Error(mensaje('No se ha podido leer su ficha', error))
+  return Boolean((data as { archived_at?: unknown } | null)?.archived_at)
 }
 
 /** Lo mismo, para un proveedor recién creado (su ficha se busca por su papel). */
 export async function ponerProveedorEnEmpresa(companyId: string, supplierId: string): Promise<void> {
-  const { data } = await tabla('party_role').select('party_id').eq('supplier_id', supplierId).maybeSingle()
+  const { data, error } = await tabla('party_role').select('party_id').eq('supplier_id', supplierId).maybeSingle()
+  if (error) throw new Error(mensaje('El proveedor está dado de alta, pero no he podido ponerlo en esta empresa', error))
   const id = (data as { party_id?: unknown } | null)?.party_id
   if (id) await ponerEnEmpresa(companyId, String(id), false)
 }

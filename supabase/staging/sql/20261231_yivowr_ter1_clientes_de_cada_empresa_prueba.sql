@@ -8,7 +8,8 @@
 -- La cuenta A de la semilla, convertida en despacho, con su empresa (Mia) y la de un cliente suyo (Bar). Todo inventado.
 --   1 · Cada empresa, con los suyos: por factura (también en borrador), cuota y compra. Ni los de la otra ni los que no son de nadie.
 --   2 · La empresa del despacho ve además su Directorio; la del Bar, no.
---   3 · Buscar: por nombre, solo los suyos; con el NIF entero, también el de otra empresa, marcado. «%» no es un comodín.
+--   3 · Buscar: por nombre, solo los suyos; con el NIF entero, o el nombre entero de quien no tiene NIF, también el de fuera, marcado. «%» no es
+--       un comodín.
 --   4 · Elegir el de otra empresa lo pone en esta, una sola vez, y sin quitarlo de la otra. El proveedor nuevo entra sin papel de cliente.
 --   5 · Una cuenta que no es de un despacho: null, como hasta ahora, y no se apunta nada. Otra cuenta y sin sesión: no.
 --   6 · La vuelta atrás no toca ninguna ficha, y vuelve a entrar.
@@ -35,7 +36,7 @@ begin
   insert into public.conta_servicio (account_id, company_id, clave, nombre, forma) values (a, mia, 'ter1_cuota', 'Cuota TER1', 'fijo_mes') returning id into sv;
   insert into _t values ('mia', mia), ('bar', bar);
   foreach v_k in array array['de mia', 'del bar', 'del directorio', 'de nadie', 'nuevo'] loop
-    insert into public.party (account_id, name, source, tax_id) values (a, 'Terprueba ' || v_k, 'migrated', case v_k when 'del bar' then 'X0000000T' end) returning id into v;
+    insert into public.party (account_id, name, source, tax_id) values (a, 'Terprueba ' || v_k, case v_k when 'del directorio' then 'crm' else 'migrated' end, case v_k when 'del bar' then 'X0000000T' end) returning id into v;
     insert into public.party_role (account_id, party_id, role) values (a, v, 'customer');
     insert into _t values (v_k, v);
   end loop;
@@ -52,8 +53,6 @@ begin
   -- Mia factura y tiene una cuota (así es empresa del despacho); el Bar tiene un borrador.
   insert into public.customer_invoice (account_id, company_id, party_id) values (a, mia, (select ref from _t where k = 'de mia')), (a, bar, (select ref from _t where k = 'del bar'));
   insert into public.conta_linea (account_id, company_id, party_id, servicio_id, origen, desde, suscripcion_gc_id) values (a, mia, (select ref from _t where k = 'de mia'), sv, 'gocardless', m, 'SB_TER1');
-  insert into public.conta_crm_cliente_estado (party_id, account_id, estado, porque) values ((select ref from _t where k = 'del directorio'), a, 'inactivo', 'Sin cobro activo en GoCardless')
-    on conflict (party_id) do nothing;
   insert into public.party (account_id, name, source, tax_id) values (b, 'Terprueba de la otra cuenta', 'migrated', 'X0000000T') returning id into v; insert into _t values ('otra', v);
 end $$;
 
@@ -74,8 +73,9 @@ begin
   if v <> 'de mia, del directorio' then raise exception 'PRUEBA TER1 · 1-2 FALLA (Mia): %', v; end if;
   raise notice 'PRUEBA TER1 · 1-2 bien: cada empresa, con los suyos, y la del despacho, con su Directorio';
 
-  v := pg_temp.busca('bar', 'terprueba') || ' | ' || pg_temp.busca('mia', 'x0000000-t') || ' | ' || pg_temp.busca('mia', 'X00000') || ' | ' || pg_temp.busca('mia', 'terprueba del bar') || ' | ' || pg_temp.busca('mia', '%%') || ' | ' || pg_temp.busca('bar', 'x0000000t');
-  if v <> 'Terprueba del bar, Terprueba proveedor | Terprueba del bar (de otra) | — | — | — | Terprueba del bar' then raise exception 'PRUEBA TER1 · 3 FALLA: %', v; end if;
+  v := pg_temp.busca('bar', 'terprueba') || ' | ' || pg_temp.busca('mia', 'x0000000-t') || ' | ' || pg_temp.busca('mia', 'X00000') || ' | ' || pg_temp.busca('mia', 'terprueba del bar') || ' | ' || pg_temp.busca('mia', '%%') || ' | ' || pg_temp.busca('bar', 'x0000000t')
+    || ' | ' || pg_temp.busca('bar', 'x-0000') || ' | ' || pg_temp.busca('bar', 'terprueba de  NADIE');
+  if v <> 'Terprueba del bar, Terprueba proveedor | Terprueba del bar (de otra) | — | — | — | Terprueba del bar | Terprueba del bar | Terprueba de nadie (de otra)' then raise exception 'PRUEBA TER1 · 3 FALLA: %', v; end if;
   raise notice 'PRUEBA TER1 · 3 bien: por nombre, los suyos; con el NIF entero, también el de otra empresa';
 
   for n in 1..2 loop
