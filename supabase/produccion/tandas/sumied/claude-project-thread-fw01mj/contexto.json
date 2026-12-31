@@ -1,17 +1,14 @@
 {
- "_que": "LEC2 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-31T09:12Z",
+ "_que": "LEC3 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-31T09:45Z",
  "tanda": {
-  "supabase/migrations/20261231T1015_fw01mj_lec2_repaso_y_fecha.sql": "47ccefa1471a7dbc0d7f6c841aef300e"
+  "supabase/migrations/20261231T1050_fw01mj_lec3_limite_ia.sql": "0f7ecfaf9e12a53f76713d95ad817893"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_cyn_notificacion"
-  ],
+  "tablas": [],
   "funciones": [
-   "public._conta_cyn_calculo(jsonb,timestamptz)",
-   "public.conta_cyn_correo_sin_cliente(uuid,integer)",
-   "public.conta_cyn_correo_poner_cliente(uuid,text,text)"
+   "public.conta_cyn_correo_mirados(uuid,text[])",
+   "public.conta_cyn_correo_sin_cliente(uuid,integer)"
   ],
   "filas": {},
   "otras": {},
