@@ -9,6 +9,7 @@
 import { cuentaEnmascarada, QUE_INCLUYE_POR_DEFECTO, type DatosFacturaSumied } from '../facturaSumiedPdf.ts'
 import { lineaAparte } from './avisoDeCargo.ts'
 import { cuotaEnFactura, PRIMER_MES_CON_FRASE } from './periodoServicios.ts'
+import { mesAnterior } from './recibo.ts'
 
 type Fila = Record<string, unknown>
 const s = (v: unknown): string | null => (v === null || v === undefined || v === '' ? null : String(v))
@@ -89,7 +90,6 @@ export function montarDatosSumied(e: EntradaSumied): DatosFacturaSumied {
   const direccionEmisor = [calle, [s(emp.fiscal_postal_code), s(emp.fiscal_city)].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
   const contacto = [s(emp.email), s(emp.phone)].filter(Boolean).join(' · ')
   const pagada = s(e.recibo.confirmado_el)
-  const [anio, m] = mes.split('-')
   // C5 · Con la retención de cada línea (la de la ficha; 0 en la vigilancia), el % es el de las líneas que la llevan, no
   // el de la base entera (15 %, no 13,5 %).
   const pctLineas = lineasRecibo.map((l) => Number(l.retencionPct ?? 0)).filter((x) => x > 0)
@@ -100,10 +100,15 @@ export function montarDatosSumied(e: EntradaSumied): DatosFacturaSumied {
   const delRecibo = Array.isArray(e.recibo.lineas) ? (e.recibo.lineas as Fila[]) : []
   const esCuota = !!s(e.recibo.numero) && !s(e.recibo.periodo) && mes.slice(0, 7) >= PRIMER_MES_CON_FRASE
     && lineasRecibo.length > 0 && delRecibo.length > 0 && ![...lineasRecibo, ...delRecibo].some((l) => lineaAparte(l, sueltos))
+  // Julio, 31/12 · Un cobro de enero o posterior es por los servicios del mes anterior aunque lleve un extra: la factura lo dice igual.
+  const delCobroMensual = !!s(e.recibo.numero) && !s(e.recibo.periodo) && mes.slice(0, 7) >= PRIMER_MES_CON_FRASE
+  const mesServicios = delCobroMensual ? mesAnterior(mes.slice(0, 7)) : null
+  const [anioS, mS] = (mesServicios ?? mes).split('-')
   return {
+    mesServicios,
     cuota: esCuota ? cuotaEnFactura(mes.slice(0, 7), s(e.recibo.cargo_el)) : null,
     emisor: { nombre: String(s(emp.trade_name) ?? s(emp.legal_name) ?? ''), nif: String(emp.tax_id ?? ''), lineas: [direccionEmisor, contacto].filter(Boolean), logo: e.logo },
-    numero: f.numero ?? '', fecha: f.fecha, pagadaEl: pagada, periodo: s(e.recibo.periodo) ?? `Servicios de ${MESES[Number(m) - 1]} de ${anio}`,
+    numero: f.numero ?? '', fecha: f.fecha, pagadaEl: pagada, periodo: s(e.recibo.periodo) ?? `Servicios de ${MESES[Number(mS) - 1]} de ${anioS}`,
     cliente: { nombre: cli.nombre ?? '', nif: cli.nif ?? '', codigo: e.codigoCliente,
       direccion: [[cli.calle].filter(Boolean).join(''), [cli.cp, cli.ciudad].filter(Boolean).join(' ') + (cli.provincia && cli.provincia !== cli.ciudad ? ` (${cli.provincia})` : '')].filter(Boolean).join(' · ') || null },
     pago: e.recibo.formaPago ? { forma: e.recibo.formaPago, cuenta: null, texto: `${pagada ? `Pagada el ${fechaLargaSumied(pagada, false)}` : 'Pagada'} por enlace de pago${s(e.recibo.numero) ? ` · nota de cargo ${s(e.recibo.numero)}` : ''}` }

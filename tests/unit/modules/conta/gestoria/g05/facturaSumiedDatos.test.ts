@@ -58,7 +58,7 @@ describe('Julio, 22/12 · la factura de una cuota mensual dice por qué mes es',
     const antes = montarDatosSumied({ ...base, recibo: { ...nota, numero: null } })
     const d = montarDatosSumied({ ...base, recibo: nota })
     expect(d.cuota?.frases).toEqual(['Cuota mensual por los servicios de diciembre de 2026,', 'vencimiento 4 de enero de 2027'])
-    expect([d.fecha, d.periodo, d.baseCent, d.totalCent]).toEqual([antes.fecha, antes.periodo, antes.baseCent, antes.totalCent])
+    expect([d.fecha, d.periodo, d.baseCent, d.totalCent]).toEqual([antes.fecha, 'Servicios de diciembre de 2026', antes.baseCent, antes.totalCent])
     const q = datosQboDeRecibo(d, emisor, nota.mes)
     expect(q.frasePeriodo).toEqual(d.cuota?.frases)
     expect(q.periodo).toBe('diciembre 2026')
@@ -77,5 +77,16 @@ describe('Julio, 22/12 · la factura de una cuota mensual dice por qué mes es',
     const id = '00000000-0000-0000-0000-0000000000a1'
     const recibo = { ...nota, factura: { lineas: [{ concepto: 'Alta', cantidad: 1, baseCent: 13000, asignacionId: `linea:${id}` }] } }
     expect(montarDatosSumied({ ...base, recibo, sueltos: [id] }).cuota).toBeNull()
+  })
+  it('con una línea suelta (extra) sigue sin frase de cuota, pero el periodo y las líneas dicen diciembre', () => {
+    const id = '00000000-0000-0000-0000-0000000000a1'
+    const recibo = { ...nota, factura: { lineas: [{ concepto: 'Alta', cantidad: 1, baseCent: 13000, asignacionId: `linea:${id}` }] } }
+    const d = montarDatosSumied({ ...base, recibo, sueltos: [id] })
+    expect([d.cuota, d.periodo, d.mesServicios]).toEqual([null, 'Servicios de diciembre de 2026', '2026-12'])
+    expect(datosQboDeRecibo(d, emisor, nota.mes).periodo).toBe('diciembre 2026')
+  })
+  it('un cobro anterior a enero de 2027 o con periodo propio no cambia de mes', () => {
+    expect(montarDatosSumied({ ...base, recibo: { ...nota, mes: '2026-12' } }).mesServicios).toBeNull()
+    expect(montarDatosSumied({ ...base, recibo: { ...nota, periodo: 'Trabajo extra · certificado' } }).mesServicios).toBeNull()
   })
 })

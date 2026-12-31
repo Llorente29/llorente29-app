@@ -15,6 +15,9 @@
 import { cuotaPorServicios } from './cobro/periodoServicios.ts'
 import { BUZON_FACTURAS, correoValido, remitenteFactura } from './facturaVentaCorreo.ts'
 
+/** El mes anterior de «AAAA-MM». */
+function mesAnteriorDe(m: string): string { const a = Number(m.slice(0, 4)), n = Number(m.slice(5, 7)); return n === 1 ? `${a - 1}-12` : `${a}-${String(n - 1).padStart(2, '0')}` }
+
 export const MARCAS_TEXTO = ['cliente', 'numero', 'mes', 'empresa', 'emisor', 'marca', 'servicios', 'cobro'] as const
 
 export const ASUNTO_BORRADOR = 'Factura {numero} · {mes}'
@@ -62,6 +65,8 @@ export interface DatosTexto {
    * Null: no es una cuota (suelto, extra, anual) o no se sabe: no se habla de «servicios de tal mes». Sin decir (vista previa): el de la factura.
    */
   mesDeCuota?: string | null
+  /** Julio, 31/12 · «AAAA-MM» del cobro (recibo) de enero 2027 en adelante: el {mes} del asunto es el de los servicios (el anterior), con o sin extra. */
+  mesDelCobro?: string | null
   /** Julio, 22/12 · A un autónomo o una persona, de tú; a una sociedad, de vosotros (como el aviso de cargo). Sin decir, de tú. */
   trato?: 'tu' | 'vosotros' | null
 }
@@ -93,7 +98,7 @@ const OPCIONALES = ['servicios', 'cobro'] as const
 /** Rellena las marcas. Si una marca opcional (servicios, cobro) no tiene dato, se quita su párrafo (o su frase, si va dentro de una). */
 export function rellenar(plantilla: string, d: DatosTexto): string {
   const v: Record<string, string> = {
-    cliente: d.cliente, numero: d.numero, mes: mesEnPalabras(d.mes), empresa: d.empresa,
+    cliente: d.cliente, numero: d.numero, mes: mesEnPalabras(d.mesDelCobro && /^\d{4}-\d{2}/.test(d.mesDelCobro) && d.mesDelCobro.slice(0, 7) >= '2027-01' ? mesAnteriorDe(d.mesDelCobro.slice(0, 7)) : d.mes), empresa: d.empresa,
     emisor: d.emisor?.trim() || d.empresa, marca: d.marca?.trim() || d.empresa,
     servicios: d.servicios?.trim() ?? '', cobro: d.cobro?.trim() ?? '',
   }

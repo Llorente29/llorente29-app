@@ -186,3 +186,15 @@ describe('Julio, 22/12 · texto de serie sin mes ni conceptos', () => {
     expect(t).toContain('que Emisor Inventado emite a su nombre.')
   })
 })
+
+describe('Julio, 31/12 · el asunto dice el mes de los servicios', () => {
+  const d = { cliente: 'Cliente Inventado', numero: '2027/1/1', mes: '2027-01', empresa: 'Empresa Inventada' }
+  it('cobro de enero de 2027: diciembre de 2026, sea o no cuota pura', () => {
+    expect(rellenar(ASUNTO_BORRADOR, { ...d, mesDelCobro: '2027-01' })).toBe('Factura 2027/1/1 · diciembre de 2026')
+    expect(rellenar(ASUNTO_BORRADOR, { ...d, mesDelCobro: '2027-01', mesDeCuota: null })).toBe('Factura 2027/1/1 · diciembre de 2026')
+  })
+  it('sin cobro o anterior a 2027, como siempre', () => {
+    expect(rellenar(ASUNTO_BORRADOR, d)).toBe('Factura 2027/1/1 · enero de 2027')
+    expect(rellenar(ASUNTO_BORRADOR, { ...d, mes: '2026-12', mesDelCobro: '2026-12' })).toBe('Factura 2027/1/1 · diciembre de 2026')
+  })
+})

@@ -16,7 +16,7 @@ export function datosQboDeRecibo(d: DatosFacturaSumied, emisor: DatosFacturaQbo[
   // Ninguna factura de QBO ni de Anny lleva QR de VERI*FACTU (21/12); si alguna lo lleva, el modelo no lo pinta: no se hace en silencio.
   if (d.verifactu && d.verifactu !== 'no') throw new Error(`La ${d.numero} lleva el QR de VERI*FACTU y el modelo de factura de la empresa aún no lo pinta: su PDF no se hace.`)
   // En una cuota mensual nueva, el mes de las líneas es el de los servicios, no el del cobro.
-  const delMes = d.cuota ? mesDeLinea(d.cuota.mesServicios) : /^\d{4}-\d{2}/.test(mes) ? mesDeLinea(mes) : null
+  const delMes = d.cuota ? mesDeLinea(d.cuota.mesServicios) : d.mesServicios ? mesDeLinea(d.mesServicios) : /^\d{4}-\d{2}/.test(mes) ? mesDeLinea(mes) : null
   const notas: string[] = []
   const filas: FilaQbo[] = d.lineas.map((l) => {
     const nombres = (l.trabajadores ?? []).map((t) => t.nombre).filter(Boolean)
