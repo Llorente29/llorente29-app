@@ -158,6 +158,7 @@ const RentaInicioPage = aparte(() => import('@/modules/conta/renta/inicio/Inicio
 const CertificadosPage = aparte(() => import('@/modules/conta/certificados/CertificadosPage'))
 const NotificacionesPage = aparte(() => import('@/modules/conta/notificaciones/NotificacionesPage'))
 const SimulacroPage = aparte(() => import('@/modules/conta/prevenir/SimulacroPage'))
+const ServicioPage = aparte(() => import('@/modules/conta/notificaciones/servicio/ServicioPage'))
 const SubvencionesPage = aparte(() => import('@/modules/conta/prevenir/SubvencionesPage'))
 const SemaforoPage = aparte(() => import('@/modules/conta/despacho/SemaforoPage'))
 const GruposPage = aparte(() => import('@/modules/conta/grupos/GruposPage'))
@@ -459,6 +460,8 @@ export const contaModule: ModuleDefinition = {
     // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
     { path: 'despacho/notificaciones', element: enMarco(<NotificacionesPage />, '') },
     { path: 'despacho/simulacro', element: enMarco(<SimulacroPage />, '') },
+    // NOT5 (31/12) · Lo que se le enseña al cliente: el informe del año y la radiografía.
+    { path: 'despacho/servicio', element: enMarco(<ServicioPage />, '') },
     { path: 'despacho/subvenciones', element: enMarco(<SubvencionesPage />, '') },
     { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },
     // GRE1 (26/12) · Los grupos de empresas y sus informes juntos: de todos (Clientes) y el de la empresa abierta (Contabilidad).

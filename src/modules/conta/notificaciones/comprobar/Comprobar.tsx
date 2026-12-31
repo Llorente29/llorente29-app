@@ -10,6 +10,7 @@ import type { Hacer } from '../api'
 import type { Notificacion } from '../modelo'
 import { apuntarTarea, guardarDatos, leerComprobacion } from './api'
 import { claseDe, compararLiquidacion, datosDe, euros, presentadas, repartirProveedor, resumenLiquidacion, retenerSueldo, VEREDICTO, type Clase, type Comprobacion, type DatosCarta, type Pagas } from './modelo'
+import { DibujoFacturas, DibujoSueldo } from './Dibujo'
 import { DatosDeLaCarta } from './DatosDeLaCarta'
 import './comprobar.css'
 
@@ -55,7 +56,7 @@ function Liquidacion({ c, d, cliente, apuntar, ocupado }: Bloque) {
   const distintas = filas.filter((f) => f.veredicto === 'cambia' || f.veredicto === 'no_es_lo_presentado')
   return (
     <>
-      <p><strong>{resumenLiquidacion(filas)}</strong></p>
+      <p className="cmp-frase"><strong>{resumenLiquidacion(filas)}</strong></p>
       {c.empresa && (suyas.length > 0
         ? <p>{suyas.map((x) => `${d.modelo} ${x.periodo} ${d.ejercicio}, presentado${x.presentada_el ? ` el ${fecha(x.presentada_el)}` : ''}${x.secuencia > 1 ? ` (declaración ${x.secuencia})` : ''}${x.importe !== null ? `: ${x.resultado === 'to_refund' ? 'a devolver' : x.resultado === 'to_offset' ? 'a compensar' : x.resultado === 'to_pay' ? 'a ingresar' : 'resultado'} ${euros(x.importe)}` : ''}${x.csv ? `, CSV ${x.csv}` : ''}`).join('\n')}</p>
         : <p>{d.modelo && d.ejercicio ? `En Sumied no consta presentado el ${quePeriodo(d)}.` : 'Falta saber de qué modelo y ejercicio es.'}</p>)}
@@ -80,7 +81,8 @@ function Proveedor({ c, d, cliente, apuntar, ocupado }: Bloque) {
   if (!e?.deudor_nif) return <p>Falta el NIF de a quién embargan. Ponlo en los datos de la carta.</p>
   return (
     <>
-      <p><strong>{r.debe === 0 ? `Hoy no consta nada pendiente de pagar a ${quien}. Hay que contestar igualmente.` : `Retener ${euros(r.retener)} de lo que se le debe a ${quien}.`}</strong></p>
+      <p className="cmp-frase"><strong>{r.debe === 0 ? `Hoy no consta nada pendiente de pagar a ${quien}. Hay que contestar igualmente.` : `Retener ${euros(r.retener)} de lo que se le debe a ${quien}.`}</strong></p>
+      <DibujoFacturas r={r} />
       <dl className="cmp-cifras">
         <div><dt>Se le debe hoy</dt><dd>{euros(r.debe)}</dd></div>
         <div><dt>Embargan</dt><dd>{euros(e.importe)}</dd></div>
@@ -109,7 +111,7 @@ function Sueldo({ c, d, cliente, apuntar, ocupado, guardar }: Bloque & { guardar
   const r = liquido !== null && c.smi ? retenerSueldo(liquido, c.smi.valor, pagas, e?.importe ?? null) : null
   return (
     <>
-      {r && <p><strong>{r.total === 0 ? `No se puede retener nada: ${quien} no pasa de lo protegido.` : `Retener ${euros(r.total)} al mes a ${quien}.`}</strong></p>}
+      {r && <p className="cmp-frase"><strong>{r.total === 0 ? `No se puede retener nada: ${quien} no pasa de lo protegido.` : `Retener ${euros(r.total)} al mes a ${quien}.`}</strong></p>}
       {t?.baja && t.baja <= c.hoy && <AvisoHecho tono="falta">{quien} dejó la empresa el {fecha(t.baja)}. Hay que contestarlo así.</AvisoHecho>}
       {!t && c.empresa && <p>{e?.deudor_nif ? `No veo a nadie con el NIF ${e.deudor_nif} en su personal. Puede que no trabaje allí, o que no tengas permiso para ver sus nóminas.` : 'Falta el NIF de a quién embargan.'}</p>}
       {liquido === null ? <p>No veo su nómina. Pon el líquido del mes en los datos de la carta y sale la cuenta.</p> : (
@@ -119,6 +121,7 @@ function Sueldo({ c, d, cliente, apuntar, ocupado, guardar }: Bloque & { guardar
         <Selector {...p} valor={pagas} disabled={ocupado} alCambiar={(v) => guardar({ ...d, clase: 'sueldo', pagas: v as Pagas })}
           opciones={[{ valor: 'aparte', texto: 'Aparte, y este mes no cobra ninguna' }, { valor: 'con_extra', texto: 'Este mes cobra una' }, { valor: 'prorrateadas', texto: 'Repartidas en cada mes' }]} />)}</Campo>
       {r && c.smi && <>
+        {liquido !== null && <DibujoSueldo liquido={liquido} r={r} />}
         <ul className="cmp-lista">
           <li><span className="cmp-linea"><span>Protegido, no se toca</span><span className="cmp-num">{euros(r.protegido)}</span></span></li>
           {r.tramos.map((x) => <li key={x.pct}><span className="cmp-linea"><span>{x.pct} % de {euros(x.base)}</span><span className="cmp-num">{euros(x.retener)}</span></span></li>)}

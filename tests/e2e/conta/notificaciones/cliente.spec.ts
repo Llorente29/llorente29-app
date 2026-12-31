@@ -51,6 +51,7 @@ test('Los textos para el cliente: petición de firma, carta en sencillo y ¿es d
     // CAR1 · La carta en sencillo, dentro de la notificación.
     const { id } = await pedir<{ id: string }>('POST', 'rpc/conta_cyn_apuntar', { p_cuenta: CUENTA_A.id, p_datos: { party_id: CLIENTE, organismo: 'Agencia inventada', via: 'dehu', tipo: 'requerimiento', asunto, referencia: marca, puesta_el: new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' }), responsable_id: '' } })
     await page.goto(`/conta/despacho/notificaciones?n=${id}`)
+    await page.getByRole('button', { name: 'Contárselo al cliente' }).click({ timeout: 45_000 })
     const carta = page.getByRole('region', { name: 'Explicada al cliente' })
     await carta.getByRole('button', { name: 'Preparar la carta' }).click({ timeout: 45_000 })
     await expect(carta.getByLabel('Carta para el cliente')).toHaveValue(/Es un requerimiento/)
@@ -60,7 +61,7 @@ test('Los textos para el cliente: petición de firma, carta en sencillo y ¿es d
 
     // VER1 · Un correo que imita a la DEHú.
     await page.goto('/conta/despacho/notificaciones')
-    await page.getByRole('button', { name: '¿Es de verdad?' }).click()
+    await page.getByRole('link', { name: '¿Es de verdad?' }).click()
     const verdad = page.getByRole('dialog', { name: '¿Es de verdad?' })
     const opcion = verdad.locator(`datalist option[value^="${cliente.name}"]`).first()
     await expect(opcion).toBeAttached({ timeout: 30_000 })
