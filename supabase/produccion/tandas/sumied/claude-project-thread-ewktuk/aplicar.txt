@@ -1,6 +1,6 @@
-# «Hoy» del despacho · el índice que falta para que conta_documentos_recibidos no recorra todas las facturas de la cuenta por cada empresa. Rama claude/project-thread-ewktuk (28/12/2026).
+# «Hoy» del despacho · _conta_hoy_facturas cuenta solo lo que decide el estado (la ligera), en vez de armar toda la pantalla de documentos por cada empresa. Rama claude/project-thread-ewktuk (31/12/2026).
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1300  SOLO AÑADE: un índice parcial (company_id is null) de una fila. No cambia ninguna tabla, función ni dato.
-supabase/migrations/20261228T1300_ewktuk_hoy_indices_recibidas.sql
-cuenta: scripts/conta/produccion/cuentas/hoy-indices-recibidas.sql
+#   0100  AÑADE _conta_hoy_facturas_estado y CAMBIA _conta_hoy_facturas (misma firma, mismo resultado; con respaldo). Solo funciones que leen. Ninguna fila cambia.
+cuenta: scripts/conta/produccion/cuentas/hoy-facturas-ligera.sql
+supabase/migrations/20261231T0100_ewktuk_hoy_facturas_ligera.sql

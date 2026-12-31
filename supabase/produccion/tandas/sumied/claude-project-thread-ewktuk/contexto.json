@@ -1,8 +1,21 @@
 {
- "_que": "«Hoy» del despacho · la tanda AÑADE un índice parcial. Medido en SOLO LECTURA el 28/12: el índice no existe.",
- "medido": "2026-12-28T13:00Z",
+ "_que": "«Hoy» del despacho · la tanda AÑADE una función que lee y CAMBIA otra (_conta_hoy_facturas) que solo lee, con respaldo. Ninguna fila cambia. Nada en el camino del pedido ni del cobro.",
+ "medido": "2026-12-31T10:00Z",
  "tanda": {
-  "supabase/migrations/20261228T1300_ewktuk_hoy_indices_recibidas.sql": "6a6e9a9049f70b22e58e18d861020475"
+  "supabase/migrations/20261231T0100_ewktuk_hoy_facturas_ligera.sql": "30228ee8f4c5e0cfd9e35a17a8865ca4"
  },
- "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_hoy_facturas(uuid,uuid[],timestamptz)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
 }
