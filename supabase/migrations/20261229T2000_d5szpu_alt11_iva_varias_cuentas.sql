@@ -12,6 +12,7 @@
 --   3 · La cadena de huellas, vuelta a encadenar desde el primer asiento que cambia de cada sociedad. Antes tiene que cuadrar entera, y después también.
 --   4 · Las compras cuyo asiento lleva la retención (4751) y su factura no. Con el importe solo no se sabe de qué es (alquiler y capital son los dos del 19 %): se pone
 --       únicamente el alquiler, y si la sociedad tiene otro igual (misma cuenta 4751, base y retención) en la 621 y el total ya la descuenta. Las demás se quedan como están y se dicen.
+--   Una compra con un tipo que Sumied no tiene (el 5 %) se queda como está, y se dice.
 -- Ni un asiento, ni una fecha, ni un importe, ni el saldo de una cuenta cambia: se comprueba al final. PARA, sin tocar nada, si queda alguna del I.V.A. que no case.
 -- Fuera de producción (sin sociedades dadas de alta) no hace nada. Se puede pasar dos veces. Ni nombres ni N.I.F. aquí (T11).
 --
@@ -50,6 +51,13 @@ begin
    where s.estado = 'dentro'
      and case when x.libro = 'received' then exists (select 1 from public.supplier_invoice i where i.journal_entry_id = j.id and i.company_id = j.company_id and i.discarded_at is null)
               else exists (select 1 from public.customer_invoice i where i.entry_id = j.id and i.company_id = j.company_id) end;
+  -- Una compra con un tipo que Sumied no tiene (el 5 % de 2024, tecleado en 2025) se queda como está, y se dice: ni se inventa el tipo ni se lleva al libro a medias.
+  with q as (delete from _a11 d where d.libro = 'received' and exists (
+      select 1 from public.supplier_invoice i join public.supplier_invoice_tax t on t.supplier_invoice_id = i.id and t.vat_amount <> 0
+       where i.journal_entry_id = d.asiento and i.company_id = d.c and i.discarded_at is null
+         and not exists (select 1 from public.tax_rate z where z.is_system and z.treatment = 'taxed' and z.tax_system = 'iva' and z.territory = 'peninsula_baleares' and z.rate = t.vat_pct)) returning d.codigo)
+  select string_agg(codigo, ', ' order by codigo) into v_mal from q;
+  if v_mal is not null then raise notice 'ALT11: compras con un tipo de I.V.A. que Sumied no tiene, que se quedan fuera del libro: %.', v_mal; end if;
   -- Las compras con la retención en su asiento y sin ella en la factura: solo si la que llevan las demás de esa misma cuenta da ese importe con la base de la factura.
   create temp table _w11 on commit drop as
   select s.codigo, j.company_id c, j.id asiento, j.chain_seq, l.id linea, i.id factura, i.tax_base_total::numeric(14,2) base, l.credit - l.debit importe, w.id tipo_id, w.filed_in modelo

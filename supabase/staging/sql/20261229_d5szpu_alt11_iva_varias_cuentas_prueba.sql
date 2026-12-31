@@ -79,6 +79,8 @@ begin
     pg_temp.asiento('2', '4', '2026-10-06', jsonb_build_array(pg_temp.ap('60000000', 0, 3000), pg_temp.ap('47200021', 0, 420), pg_temp.ap('47200010', 0, 100), pg_temp.ap('40000001', 3520, 0))),
     -- La misma cuota al 4 y al 10: lo dice la cuenta.
     pg_temp.asiento('2', '5', '2026-10-07', jsonb_build_array(pg_temp.ap('60000000', 175, 0), pg_temp.ap('47200010', 5, 0), pg_temp.ap('47200004', 5, 0), pg_temp.ap('40000001', 0, 185))),
+    -- Con un tipo que Sumied no tiene (el 5 %): fuera del libro, y el resto sigue.
+    pg_temp.asiento('2', '6', '2026-10-07', jsonb_build_array(pg_temp.ap('60000000', 5489, 0), pg_temp.ap('47200021', 1041, 0), pg_temp.ap('47200005', 27, 0), pg_temp.ap('40000001', 0, 6557))),
     pg_temp.asiento('1', '7', '2026-10-31', jsonb_build_array(pg_temp.ap('70000000', 0, 20909), pg_temp.ap('47700021', 0, 3515), pg_temp.ap('47700004', 0, 167), pg_temp.ap('43000001', 24591, 0))),
     -- Una venta que ya tiene en el libro su parte sin I.V.A., pero no sus dos cuotas.
     pg_temp.asiento('1', '8', '2026-11-02', jsonb_build_array(pg_temp.ap('70000000', 0, 3000), pg_temp.ap('70000000', 0, 500, 'x', '{"tipo":0,"base":500,"libro":"issued","exento":true}'), pg_temp.ap('47700021', 0, 420), pg_temp.ap('47700004', 0, 40), pg_temp.ap('43000001', 3960, 0))),
@@ -92,7 +94,7 @@ begin
     pg_temp.asiento('2', '13', '2026-12-10', jsonb_build_array(pg_temp.ap('60000000', 100000, 0), pg_temp.ap('47200021', 21000, 0, 'x', '{"tipo":21,"base":100000,"libro":"received"}'), pg_temp.ap('47510019', 0, 19000), pg_temp.ap('40000001', 0, 102000)))),
     jsonb_build_array(pg_temp.factura('recibidas', '1', '2026-09-15', 'B00000000', '[{"tipo":7.5,"base":2000,"cuota":150},{"tipo":2,"base":1000,"cuota":20}]'::jsonb, 3000, 170, 3170), pg_temp.factura('recibidas', '2', '2026-10-02', 'B00000000', pg_temp.t(21, 1000, 210), 1000, 210, 1210),
       pg_temp.factura('recibidas', '3', '2026-10-05', 'B00000000', pg_temp.t(21, 2000, 420, 10, 1000, 100), 3000, 520, 3520), pg_temp.factura('recibidas', '4', '2026-10-06', 'B00000000', pg_temp.t(21, -2000, -420, 10, -1000, -100), -3000, -520, -3520),
-      pg_temp.factura('recibidas', '5', '2026-10-07', 'B00000000', pg_temp.t(4, 125, 5, 10, 50, 5), 175, 10, 185), pg_temp.factura('expedidas', '7', '2026-10-31', 'A00000000', pg_temp.t(21, 16738, 3515, 4, 4171, 167), 20909, 3682, 24591),
+      pg_temp.factura('recibidas', '5', '2026-10-07', 'B00000000', pg_temp.t(4, 125, 5, 10, 50, 5), 175, 10, 185), pg_temp.factura('recibidas', '6', '2026-10-07', 'B00000000', pg_temp.t(5, 530, 27, 21, 4959, 1041), 5489, 1068, 6557), pg_temp.factura('expedidas', '7', '2026-10-31', 'A00000000', pg_temp.t(21, 16738, 3515, 4, 4171, 167), 20909, 3682, 24591),
       pg_temp.factura('expedidas', '8', '2026-11-02', 'A00000000', pg_temp.t(21, 2000, 420, 4, 1000, 40, 0, 500, 0), 3500, 460, 3960),
       pg_temp.factura('expedidas', '14', '2026-11-03', 'A00000000', pg_temp.t(21, 29339, 6161, 10, 26166, 2617), 55505, 8778, 64283),
       pg_temp.factura('recibidas', '9', '2026-10-08', 'B00000000', pg_temp.t(21, 165000, 34650), 165000, 34650, 168300) || '{"retencion":{"tipo":19,"importe":31350}}'::jsonb,
@@ -206,6 +208,8 @@ do $$ declare v text; begin
   raise notice 'PRUEBA alt11 · 3: %', v;
   if v is distinct from '1/7:issued 21=167.38/35.15,issued 4=41.71/1.67 1/8:issued 21=20.00/4.20,issued 4=10.00/0.40,issued 0=5.00/0.00 2/1:received 7.5=20.00/1.50,received 2=10.00/0.20 2/2:received 21=10.00/2.10 2/3:received 21=20.00/4.20,received 10=10.00/1.00 2/4:received 21=-20.00/-4.20,received 10=-10.00/-1.00 2/5:received 10=0.50/0.05,received 4=1.25/0.05' then
     raise exception 'PRUEBA alt11 · 3: el libro no queda bien.'; end if;
+  if (select count(*) from public.journal_line l join public.journal_entry j on j.id = l.entry_id where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5' and j.external_series = '2' and j.external_number = '6'
+       and l.vat_book is null and l.tax_rate_id is null) <> 4 then raise exception 'PRUEBA alt11 · 3: la compra con un tipo que Sumied no tiene no se queda como estaba.'; end if;
   -- La «distinta»: el 10 % que ERP10 suma, repartido entre sus dos apuntes, y la base entera.
   select string_agg(trim_scale(v2.tax_rate) || '=' || v2.tax_base || '/' || v2.tax_amount, ' ' order by v2.tax_amount desc) into v
     from public.vat_book_entry v2 join public.journal_entry j on j.id = v2.entry_id where j.company_id = 'c0e20000-0000-4000-8000-0000000000e5' and j.external_number = '14' and v2.book = 'issued';
