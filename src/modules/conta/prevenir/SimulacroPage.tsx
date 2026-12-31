@@ -1,14 +1,13 @@
 // src/modules/conta/prevenir/SimulacroPage.tsx
 //
 // SIM2 · Simulacro de inspección (/conta/despacho/simulacro): qué pediría hoy un inspector a cada cliente y qué le falta, y las cartas que
-// están llegando a varios clientes con quién más está igual. Todos los clientes salen siempre, también los que no se han podido mirar (regla 7).
+// están llegando a varios clientes con quién más está igual. NOT5 · También los aplazamientos (?ver=aplazamientos). Todos los clientes salen siempre, también los que no se han podido mirar (regla 7).
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { rutaConta } from '@/config/navegacion'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
-import { AvisoHecho, Boton, BotonEnlace, Chip } from '@/modules/conta/diseno'
+import { AvisoHecho, Boton, Chip } from '@/modules/conta/diseno'
 import { FiltroBuscar, FiltroSelector, FiltrosLista, PestanasEstado, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
 import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { fecha } from '@/modules/conta/certificados/modelo'
@@ -17,6 +16,9 @@ import { leerSimulacro, pasar } from './api'
 import { COMPROBACIONES, faltan, graves, pestanaDe, pestanas, salen, situacion, type Simulacro } from './comprobaciones'
 import { PanelSimulacro } from './PanelSimulacro'
 import { CartasParecidas } from './CartasParecidas'
+import { BarraModulo } from '@/modules/conta/notificaciones/modulo/BarraModulo'
+import { Aplazamientos } from '@/modules/conta/notificaciones/comprobar/Aplazamientos'
+import '@/modules/conta/notificaciones/buzon.css'
 import './prevenir.css'
 
 export default function SimulacroPage() {
@@ -44,7 +46,7 @@ function Simulacros({ cuenta }: { cuenta: string }) {
   const [ocupado, setOcupado] = useState(false)
   const q = useQuery({ queryKey: ['cyn-simulacro', cuenta], queryFn: () => leerSimulacro(cuenta) })
   const filas = useMemo(() => q.data ?? [], [q.data])
-  const cartas = params.get('ver') === 'cartas'
+  const cartas = params.get('ver') === 'cartas', cuotas = params.get('ver') === 'aplazamientos'
   const pestana = pestanaDe(params.get('ver')), texto = params.get('q') ?? '', quien = params.get('de') ?? '', clave = params.get('que') ?? ''
   const lista = useMemo(() => salen(filas, { pestana, texto, quien, clave }), [filas, pestana, texto, quien, clave])
   const abierto = filas.find((f) => f.party_id === params.get('c')) ?? null
@@ -73,18 +75,20 @@ function Simulacros({ cuenta }: { cuenta: string }) {
     { id: 'mirado', titulo: 'Mirado', prioridad: 4, minimo: 100, celda: (s) => (s.hecho_at ? fecha(s.hecho_at) : 'Nunca') },
   ]
   const boton = (
-    <Boton variante="principal" disabled={ocupado || !lista.length || cartas} onClick={() => void pasarA(lista)}>
-      {avance ? `Pasando… ${avance.hechos} de ${avance.de}` : `Pasar el simulacro${lista.length && !cartas ? ` a ${lista.length === 1 ? '1 cliente' : `${lista.length.toLocaleString('es-ES')} clientes`}` : ''}`}
+    <Boton variante="principal" disabled={ocupado || !lista.length} onClick={() => void pasarA(lista)}>
+      {avance ? `Pasando… ${avance.hechos} de ${avance.de}` : `Pasar el simulacro${lista.length ? ` a ${lista.length === 1 ? '1 cliente' : `${lista.length.toLocaleString('es-ES')} clientes`}` : ''}`}
     </Boton>
   )
   return (
     <div className="s-pagina">
-      <EncabezadoPagina titulo="Simulacro de inspección" frase="Lo que pediría hoy un inspector a cada cliente y lo que le falta. Se repasa solo cada semana, y no se avisa a nadie."
-        principal={cartas ? undefined : boton} secundarios={<><Boton onClick={() => poner('ver', cartas ? null : 'cartas')}>{cartas ? 'Ver los clientes' : 'Cartas parecidas'}</Boton><BotonEnlace a={rutaConta('despacho/notificaciones')}>Notificaciones</BotonEnlace></>} />
+      <BarraModulo />
+      <EncabezadoPagina titulo={cartas ? 'Cartas parecidas' : cuotas ? 'Aplazamientos' : 'Simulacro de inspección'} principal={cartas || cuotas ? undefined : boton}
+        frase={cartas ? 'Lo que un organismo está preguntando a varios clientes a la vez, y quién más está igual.' : cuotas ? 'Las cuotas que tienen que pagar tus clientes, con el saldo de su banco. No se mueve dinero y no se avisa a nadie.'
+          : 'Lo que pediría hoy un inspector a cada cliente y lo que le falta. Se repasa solo cada semana, y no se avisa a nadie.'} />
       {hecho && <div className="prv-aviso"><AvisoHecho tono={hecho.ok ? 'ok' : 'falta'} cerrar={() => setHecho(null)}>{hecho.texto}</AvisoHecho></div>}
       {q.isError && <div className="prv-aviso"><AvisoHecho tono="falta">{(q.error as Error).message}</AvisoHecho></div>}
-      <PestanasEstado etiqueta="Qué clientes ver" pestanas={pestanas(filas)} actual={cartas ? '' : pestana} alCambiar={(v) => poner('ver', v === 'todos' ? null : v)} sinNumeros={!q.data} />
-      {cartas ? <CartasParecidas cuenta={cuenta} simulacros={filas} alAbrir={(party) => poner('c', party)} /> : <>
+      {cartas ? <CartasParecidas cuenta={cuenta} simulacros={filas} alAbrir={(party) => poner('c', party)} /> : cuotas ? <Aplazamientos cuenta={cuenta} hacer={hacer} ocupado={ocupado} /> : <>
+        <PestanasEstado etiqueta="Qué clientes ver" pestanas={pestanas(filas)} actual={pestana} alCambiar={(v) => poner('ver', v === 'todos' ? null : v)} sinNumeros={!q.data} />
         <FiltrosLista>
           <FiltroBuscar etiqueta="Buscar un cliente" placeholder="Cliente o NIF" valor={texto} alCambiar={(v) => poner('q', v || null)} />
           <FiltroSelector etiqueta="Le falta" valor={clave} alCambiar={(v) => poner('que', v || null)} opciones={[{ valor: '', texto: 'Cualquier cosa' }, ...COMPROBACIONES.map((c) => ({ valor: c.clave, texto: c.titulo }))]} />
@@ -95,7 +99,7 @@ function Simulacros({ cuenta }: { cuenta: string }) {
           tarjeta={(s) => <span className="prv-tarjeta"><strong>{s.cliente}</strong><QueFalta s={s} /><span className="prv-tarjeta-pie"><small>{s.hecho_at ? `Mirado el ${fecha(s.hecho_at)}` : ''}</small><Estado s={s} /></span></span>}
           vacio={q.isLoading ? 'Leyendo los clientes…' : q.isError ? 'No se han podido leer los clientes.' : filas.length ? 'Ninguno con lo que has elegido.' : 'El despacho no tiene clientes activos.'} />
       </>}
-      {!abierto && !cartas && <BotonPulgar>{boton}</BotonPulgar>}
+      {!abierto && !cartas && !cuotas && <BotonPulgar>{boton}</BotonPulgar>}
       {abierto && <PanelSimulacro key={abierto.party_id} cuenta={cuenta} s={abierto} hacer={hacer} ocupado={ocupado} pasar={() => void pasarA([abierto])} aviso={hecho} cerrar={() => poner('c', null)} />}
     </div>
   )

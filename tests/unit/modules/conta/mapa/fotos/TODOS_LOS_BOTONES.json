@@ -1821,6 +1821,16 @@
   "pestana": "Simulacro de inspección"
  },
  {
+  "id": "servicioNotificaciones",
+  "etiqueta": "Informes para clientes",
+  "icono": "certificados",
+  "ruta": "despacho/servicio",
+  "prefijos": [
+   "despacho/servicio"
+  ],
+  "pestana": "Informes para clientes"
+ },
+ {
   "id": "subvencionesDespacho",
   "etiqueta": "Subvenciones",
   "icono": "certificados",

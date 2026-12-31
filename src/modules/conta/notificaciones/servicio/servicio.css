@@ -1,0 +1,47 @@
+/* src/modules/conta/notificaciones/servicio/servicio.css · NOT5 · Las hojas que se le dan al cliente, en pantalla, a pantalla completa y en papel. Solo tokens --s-*. */
+.nts-pagina { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); }
+.nts-dos { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s-8); }
+.nts-fondo { flex: 999 1 560px; box-sizing: border-box; min-width: 0; padding: clamp(12px, 3vw, 40px); border-radius: 16px; background: var(--s-suave); }
+.nts-lado { display: grid; gap: var(--s-4); flex: 1 1 300px; min-width: 0; }
+.nts-nota { margin: 0; color: var(--s-apoyo); font-size: var(--s-t-s); line-height: 1.45; }
+.nts-marcas { display: grid; gap: var(--s-1); margin: 0; padding: 0; border: 0; font-size: var(--s-t-m); }
+.nts-marcas legend { padding: 0 0 var(--s-1); color: var(--s-apoyo); font-size: var(--s-t-s); }
+.nts-marcas label { display: flex; align-items: center; gap: var(--s-2); min-height: 36px; }
+.nts-ojo { display: grid; gap: var(--s-2); padding: var(--s-4); border-radius: 12px; background: var(--s-duda-fondo); font-size: var(--s-t-s); line-height: 1.45; }
+.nts-ojo ul { display: grid; gap: var(--s-1); margin: 0; padding-left: var(--s-4); }
+.nts-ojo p { margin: 0; }
+.nts-hoja { display: grid; align-content: start; gap: var(--s-6); box-sizing: border-box; max-width: 780px; margin: 0 auto; padding: clamp(20px, 5vw, 56px); border-radius: 4px; background: var(--s-superficie); color: var(--s-tinta); box-shadow: var(--s-sombra); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.nts-hoja header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-6); padding-bottom: var(--s-4); border-bottom: 1px solid var(--s-borde-decorativo); }
+.nts-hoja header img { max-width: 200px; max-height: 44px; object-fit: contain; }
+.nts-hoja header span { color: var(--s-apoyo); font-size: var(--s-t-m); }
+.nts-hoja h2 { margin: 0; max-width: 18em; font-size: clamp(26px, 4vw, 38px); font-weight: var(--s-peso-fuerte); line-height: 1.12; letter-spacing: -0.025em; text-wrap: balance; }
+.nts-hoja h3 { margin: 0 0 var(--s-3); font-size: 16px; font-weight: var(--s-peso-fuerte); }
+.nts-hoja p { margin: 0; }
+.nts-hoja ul, .nts-hoja ol { margin: 0; }
+.nts-cifras { display: flex; flex-wrap: wrap; gap: var(--s-5) var(--s-12, 48px); }
+.nts-cifras > div { display: grid; gap: 2px; }
+.nts-cifras span, .nts-cifras small, .nts-hitos p, .nts-luces p { color: var(--s-apoyo); font-size: 14px; }
+.nts-cifras b { font-size: 34px; font-weight: var(--s-peso-fuerte); line-height: 1.15; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nts-hoja .nts-hitos, .nts-hoja .nts-luces { display: grid; padding: 0; list-style: none; }
+.nts-hitos li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--s-borde-decorativo); break-inside: avoid; }
+.nts-hitos li > span { color: var(--s-apoyo); font-size: 14px; }
+.nts-luces li { display: grid; grid-template-columns: minmax(150px, .8fr) minmax(0, 1.6fr); gap: var(--s-4); padding: var(--s-4) 0; border-top: 1px solid var(--s-borde-decorativo); break-inside: avoid; }
+.nts-luces li > div { display: grid; align-content: start; justify-items: start; gap: var(--s-2); }
+.nts-hoja .nts-luces p { color: var(--s-tinta); font-size: 15px; }
+.nts-plan { display: grid; gap: var(--s-2); padding-left: 1.4em; }
+.nts-destaca { padding: var(--s-5); border-radius: 12px; background: var(--s-suave); break-inside: avoid; }
+.nts-cuota { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-2) var(--s-6); }
+.nts-cuota h3 { margin: 0; }
+.nts-cuota b { font-size: 26px; font-weight: var(--s-peso-fuerte); letter-spacing: -0.02em; }
+.nts-hoja:fullscreen { max-width: none; overflow: auto; padding: 6vh max(6vw, calc(50vw - 480px)); border-radius: 0; font-size: 18px; }
+.nts-hoja:fullscreen::backdrop { background: var(--s-superficie); }
+.nts-impreso { display: none; }
+@media screen and (max-width: 760px) {
+  .nts-hitos li, .nts-luces li { grid-template-columns: minmax(0, 1fr); gap: var(--s-1); }
+}
+@media print {
+  body:has(> .nts-impreso) > *:not(.nts-impreso) { display: none !important; }
+  body > .nts-impreso { display: block; min-height: 0; height: auto; padding: 0; background: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .nts-impreso .nts-hoja { max-width: none; padding: 0; border-radius: 0; box-shadow: none; }
+  .nts-impreso .nts-hoja + .nts-hoja { break-before: page; }
+}

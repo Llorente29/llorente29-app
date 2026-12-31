@@ -21,7 +21,7 @@ import {
   ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser, ClipboardCheck, ClipboardList,
   Contact, Copy, CreditCard, DatabaseBackup, Download, EqualApproximately, Eye, FileBadge, FileClock, FileCode,
   FileDown, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter, Folder, FolderMinus, FolderOpen,
-  FolderPlus, Gauge, GitCompare, Globe, Hand, HandCoins, HandHelping, Handshake, Hash, House, IdCard, Inbox, KeyRound,
+  FolderPlus, Gauge, GitCompare, Globe, Hand, FileText, HandCoins, HandHelping, Handshake, Hash, House, IdCard, Inbox, KeyRound,
   Landmark, Layers, LayoutDashboard, LayoutTemplate, ListChecks, ListTodo, ListTree, Lock, Mail, MailCheck, MessageCircle,
   MessagesSquare, Network, Package, PackageCheck, Palette, Pencil, Percent, PiggyBank, QrCode, Receipt, ReceiptText,
   Repeat, Scale, ScanEye, Scissors, Settings, Settings2, Shield, ShieldCheck, ShoppingBag, Sigma, Signpost,
@@ -191,7 +191,6 @@ export const AREAS: readonly Area[] = [
       { id: 'empresas', nombre: 'Empresas', icono: Building2, ruta: 'despacho/empresas' },
       { id: 'ficha', nombre: 'Ficha 360', icono: Contact, ruta: 'despacho/cliente' },
       { id: 'semaforo', nombre: 'Semáforo de autónomos', icono: TrafficCone, ruta: 'despacho/semaforo-autonomos' },
-      { id: 'certificados', nombre: 'Certificados de clientes', icono: BadgeCheck, ruta: 'despacho/certificados' },
     ] },
     { titulo: 'Grupos', tipo: 'consultar', soloDespacho: true, pantallas: [
       { id: 'grupos', nombre: 'Grupos de empresas', icono: Network, ruta: 'despacho/grupos', segun: true },
@@ -204,8 +203,12 @@ export const AREAS: readonly Area[] = [
     ] },
     { titulo: 'Impuestos de todos', tipo: 'impuestos', soloDespacho: true, pantallas: [
       { id: 'impuestosClientes', nombre: 'Impuestos de todos', icono: Stamp, ruta: 'impuestos/clientes', segun: true },
+    ] },
+    { titulo: 'Notificaciones oficiales', tipo: 'impuestos', soloDespacho: true, pantallas: [
       { id: 'notificaciones', nombre: 'Notificaciones', icono: Bell, ruta: 'despacho/notificaciones' },
       { id: 'simulacro', nombre: 'Simulacro de inspección', icono: ClipboardCheck, ruta: 'despacho/simulacro' },
+      { id: 'certificados', nombre: 'Certificados de clientes', icono: BadgeCheck, ruta: 'despacho/certificados' },
+      { id: 'servicio', nombre: 'Informes para clientes', icono: FileText, ruta: 'despacho/servicio' },
       { id: 'subvenciones', nombre: 'Subvenciones', icono: HandCoins, ruta: 'despacho/subvenciones' },
     ] },
     { titulo: 'Renta', tipo: 'impuestos', conserva: ['ano'], pantallas: [

@@ -1,4 +1,4 @@
-# ALT13 · Una subcuenta de ERP10 bajo una cuenta con hijas (28100000, 43011111) entra también en el alta de sociedades. Rama claude/project-thread-d5szpu. Antes de fusionar.
-#   1730  CAMBIA tres funciones, cada una en su trozo. No escribe filas. Nada en el camino del pedido.
+# ALT14 · Un asiento mal hecho en ERP10 entra tal cual si Julio lo ha dicho, uno a uno. Rama claude/project-thread-d5szpu.
+#   0130  CREA la lista de asientos con permiso (6 filas) y cuatro funciones, y cambia un trozo de cuatro funciones del alta de sociedades. Ninguna fila que ya hubiera cambia.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261229T1730_d5szpu_alt13_cuentas_bajo_una_con_hijas.sql
+supabase/migrations/20261231T0130_d5szpu_alt14_asientos_permitidos.sql

@@ -1,8 +1,8 @@
 {
- "_que": "ALT13 · tres funciones de traer de ERP10. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-29T16:30Z",
+ "_que": "ALT14 · lista de asientos con permiso y cuatro funciones del alta. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-31T00:50Z",
  "tanda": {
-  "supabase/migrations/20261229T1730_d5szpu_alt13_cuentas_bajo_una_con_hijas.sql": "028c37e8ae5b85c64607b83763ead4b1"
+  "supabase/migrations/20261231T0130_d5szpu_alt14_asientos_permitidos.sql": "8db349713238495708cfc5019c01bb9e"
  },
  "contexto": {
   "tablas": [],

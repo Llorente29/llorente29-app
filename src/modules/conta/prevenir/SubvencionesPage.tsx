@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { rutaConta } from '@/config/navegacion'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
-import { AvisoHecho, Boton, BotonEnlace, Dialogo } from '@/modules/conta/diseno'
+import { AvisoHecho, Boton, Dialogo } from '@/modules/conta/diseno'
 import { FiltroBuscar, FiltroSelector, FiltrosLista, PestanasEstado, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
 import { EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { fecha } from '@/modules/conta/certificados/modelo'
@@ -17,6 +17,7 @@ import { leerClientes } from '@/modules/conta/certificados/api'
 import { leerDeCliente, leerSubvenciones } from './api'
 import { paraCuantos, pestanaDe, pestanas, plazo, salen, type Fila, type SinDato } from './subvenciones'
 import { PanelSubvencion } from './PanelSubvencion'
+import { BarraModulo } from '@/modules/conta/notificaciones/modulo/BarraModulo'
 import './prevenir.css'
 
 export default function SubvencionesPage() {
@@ -62,8 +63,8 @@ function Subvenciones({ cuenta }: { cuenta: string }) {
   const leida = d?.leida_at ? `leído el ${fecha(d.leida_at)}` : 'todavía sin leer'
   return (
     <div className="s-pagina">
-      <EncabezadoPagina titulo="Subvenciones" frase="Las convocatorias públicas abiertas y a qué clientes encajan. No se avisa a nadie: lo decides tú."
-        secundarios={<BotonEnlace a={rutaConta('despacho/simulacro')}>Simulacro de inspección</BotonEnlace>} />
+      <BarraModulo />
+      <EncabezadoPagina titulo="Subvenciones" frase="Las convocatorias públicas abiertas y a qué clientes encajan. No se avisa a nadie: lo decides tú." />
       {hecho && <div className="prv-aviso"><AvisoHecho tono={hecho.ok ? 'ok' : 'falta'} cerrar={() => setHecho(null)}>{hecho.texto}</AvisoHecho></div>}
       {(mira.isError || clientes.isError) && <div className="prv-aviso"><AvisoHecho tono="falta">{((mira.error ?? clientes.error) as Error).message}</AvisoHecho></div>}
       <PestanasEstado etiqueta="Qué convocatorias ver" pestanas={pestanas(filas)} actual={pestana} alCambiar={(v) => poner('ver', v === 'abiertas' ? null : v)} sinNumeros={!mira.data} />
