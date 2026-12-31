@@ -8,3 +8,5 @@ import '@/modules/conta/renta/fichaCliente'
 import '@/modules/conta/certificados/fichaCliente'
 // 21/12 · Sección «Contabilidad»: la de su empresa en Sumied (una sola ficha del cliente).
 import '@/modules/conta/fichaCliente/fichaCliente'
+// 31/12 · Sección «Notificaciones»: las cartas de Hacienda, la Seguridad Social y demás a este cliente.
+import '@/modules/conta/notificaciones/fichaCliente'

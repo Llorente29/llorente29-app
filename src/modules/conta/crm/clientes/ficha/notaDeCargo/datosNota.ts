@@ -26,6 +26,7 @@ import { mensaje, tabla } from '@/modules/conta/services/bd'
 import { leerClientes, type DatosClientes } from '@/modules/conta/gestoria/g04/datos'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { mesAnterior, mesSiguiente } from '../../../../../../../supabase/functions/_shared/cobro/recibo'
+import type { Fiscal } from '../../../../../../../supabase/functions/_shared/cobro/factura'
 import { vistaPrevia, fiscalDeLosAjustes } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/vistaPrevia'
 import { avisoDeCargoYNota, avisosDeGocardless, conLoDeGocardless, proximoDeGocardless, type CargoGc, type QueEs } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/cobroDeGocardless'
 import {
@@ -46,7 +47,13 @@ export const leerPantallaCompartida = (qc: QueryClient, cuenta: string): Promise
 
 const COLUMNAS_NOTA = 'company_id, mes, numero, estado, lineas, total_cent, cobrar_cent, anterior_cent, anterior_de_gocardless, factura, cambios, pide_clic, parado, cargo_el, motivo_devolucion, invoice_id, gc_cobro_id, preparado_at, emitida_at, decision'
 
-export interface NotaDeEmpresa { empresaId: string; empresa: string | null; /** El mes del próximo cobro según su día de cargo: desde él se cambian los precios. */ mesDeTarifa: string; proximo: ProximoCobro; avisos: AvisoNota[]; vivas: SuscripcionViva[] }
+export interface NotaDeEmpresa { empresaId: string; empresa: string | null; proximo: ProximoCobro; avisos: AvisoNota[]; vivas: SuscripcionViva[]
+  /** El IVA y la retención con los que cobra esa empresa: con ellos se calcula el «antes y después» de un cambio (cobrar/antesDespues.ts). */
+  fiscal: Fiscal
+  /** El mes del próximo cobro según su día de cargo: desde él se cambian los precios. */
+  mesDeTarifa: string
+  /** Los cargos de esta empresa los hace GoCardless: lo que se cambia en Sumied no los toca. */
+  cobraGc: boolean }
 export interface DatosNota {
   /** Una por empresa que le cobra; la primera es la principal (la que tiene nota, si alguna la tiene). */
   porEmpresa: NotaDeEmpresa[]
@@ -110,6 +117,7 @@ export async function leerNotaDeCargo(qc: QueryClient, cuenta: string, partyId: 
 
   const porEmpresa: NotaDeEmpresa[] = empresas.map((empresaId) => {
     const aj = ajustes.get(empresaId) ?? null
+    const fiscal = fiscalDeLosAjustes(aj as never)
     const diaCargo = dias.get(empresaId) ?? Number(aj?.dia_cargo ?? 4)
     const notasEmp = notas.filter((n) => n.company_id === empresaId)
     const mesDeTarifa = mesDelProximoCobro(hoy, diaCargo)
@@ -132,7 +140,7 @@ export async function leerNotaDeCargo(qc: QueryClient, cuenta: string, partyId: 
     const calcular = (conSueltos: boolean) => vistaPrevia({ ...pantalla, fiscal: pantalla.fiscal }, empresaId, partyId, mes, anteriorDe(anteriorNota),
       [...suscripcionesGuardadas(vivas.filter((s) => s.gc_cliente_id === gcCliente)),
         ...suscripcionesGuardadas(pausadasPorSumied.filter((s) => s.company_id === empresaId && s.gc_cliente_id === gcCliente)).map((x) => ({ ...x, pausadaPorSumied: true }))],
-      fiscalDeLosAjustes(aj as never), conSueltos)
+      fiscal, conSueltos)
     const previa = guardada && !cobraGc ? null : calcular(true)
     const empresa = nombres.get(empresaId) ?? null
     if (cobraGc) {
@@ -141,10 +149,10 @@ export async function leerNotaDeCargo(qc: QueryClient, cuenta: string, partyId: 
       const cuotas = calcular(false)
       const sumiedCent = cuotas.hay ? cuotas.recibo.cobrar_cent : 0
       const fuera = fueraDe.find((x) => x.company_id === empresaId && x.mes === mes)?.motivo ?? null
-      return { empresaId, empresa, mesDeTarifa, proximo, vivas, avisos: [...avisosDeGocardless({ ...entradaGc, proximo, notas: notasEmp, sumiedCent, fuera }), ...avisosDelCobro([], null, notasEmp, otraVia)] }
+      return { empresaId, empresa, fiscal, mesDeTarifa, cobraGc, proximo, vivas, avisos: [...avisosDeGocardless({ ...entradaGc, proximo, notas: notasEmp, sumiedCent, fuera }), ...avisosDelCobro([], null, notasEmp, otraVia)] }
     }
     const nota = proximoCobro({ hoy, empresaId, mes, guardada, anteriorNota, previa, diaCargo, avisoEl, sueltos })
-    return { empresaId, empresa, mesDeTarifa, proximo: conLoDeGocardless(nota, entradaGc), avisos: [...avisoDeCargoYNota(nota, suyosGc), ...avisosDelCobro(vivas, nota, notasEmp, otraVia)], vivas }
+    return { empresaId, empresa, fiscal, mesDeTarifa, cobraGc, proximo: conLoDeGocardless(nota, entradaGc), avisos: [...avisoDeCargoYNota(nota, suyosGc), ...avisosDelCobro(vivas, nota, notasEmp, otraVia)], vivas }
   }).sort((a, b) => Number(b.proximo.hay) - Number(a.proximo.hay))
 
   const vivas = subs
