@@ -33,10 +33,12 @@ const redondear = (n: number) => Math.round(n * 100) / 100
 
 /**
  * DIR1 · Las suscripciones que el cliente está pagando: la que cobra GoCardless y la que está en pausa con su cuota en vigor en
- * Sumied (la cobra Sumied, como en Anny). La misma regla que el Directorio (conta_crm_identidad_calcular).
+ * Sumied (la cobra Sumied, como en Anny). La misma regla que el Directorio (conta_crm_identidad_calcular): `hasta` es el día 1 del
+ * último mes y ese mes cuenta entero, así que se compara con el día 1 de hoy.
  */
 export function enMarcha(d: DatosCobros, hoy: string = hoyMadrid()): FilaSuscripcion[] {
-  const vale = (f: string | null | undefined) => !f || f.slice(0, 10) >= hoy
+  const mes = `${hoy.slice(0, 7)}-01`
+  const vale = (f: string | null | undefined) => !f || f.slice(0, 10) >= mes
   const conCuota = new Set(d.lineas.filter((l) => vale(l.baja_el) && vale(l.hasta)).map((l) => l.suscripcion_gc_id))
   return d.suscripciones.filter((s) => s.estado === 'active' || (s.estado === 'paused' && conCuota.has(s.gc_id)))
 }

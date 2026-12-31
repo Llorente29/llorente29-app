@@ -7,7 +7,8 @@
 --   2. El motor (cada 10 minutos) calcula el estado solo de esos. A los demás les quita la fila calculada del Directorio y la de la lista de
 --      empresas que nació de ella. NO se borra ninguna ficha, factura ni asiento: siguen en los libros de su empresa.
 --   3. Es activo también quien tiene su cuota en vigor en Sumied con la suscripción de GoCardless en pausa (Anny desde el 29/12), y quien
---      tiene la cuota en Sumied aunque su cliente de GoCardless no esté unido a la ficha.
+--      tiene la cuota en Sumied aunque su cliente de GoCardless no esté unido a la ficha. Los trabajos automáticos del CRM, que saltan a los
+--      inactivos, vuelven a contar con ellos (hoy no hay ninguno encendido).
 --   4. Los agentes del CRM y su buscador miran esa misma lista.
 --
 -- Una cuenta que no es despacho, o que no tiene con qué facturar, se queda como estaba. No toca cuotas, cargos ni facturas, y no avisa a nadie.
@@ -60,8 +61,20 @@ begin
       union select c.party_id from public.conta_crm_cartera_cliente c where c.account_id = p_cuenta
       union select y.quien from public.conta_crm_relacion z cross join lateral (values (z.party_id), (z.con_party)) y(quien)
              where z.account_id = p_cuenta and z.estado = 'confirmada' and z.borrado_at is null and y.quien is not null
+      -- Le hace la renta, o le lleva el certificado o las notificaciones.
+      union select t.titular_party_id from public.conta_renta_declaracion t where t.account_id = p_cuenta
+      union select h.party_id from public.conta_cyn_certificado h where h.account_id = p_cuenta
+      union select h.party_id from public.conta_cyn_apoderamiento h where h.account_id = p_cuenta
+      union select h.party_id from public.conta_cyn_dehu h where h.account_id = p_cuenta
+      union select h.party_id from public.conta_cyn_notificacion h where h.account_id = p_cuenta
       -- Su lista de empresas (con código de Cegid o con su empresa en Sumied).
       union select e.party_id from public.conta_despacho_empresa e where e.account_id = p_cuenta and e.party_id is not null and (e.codigo is not null or e.company_id is not null)
+      -- Con el NIF de una empresa que lleva el despacho, aunque su fila esté sin unir a la ficha.
+      union select p.id from public.party p where p.account_id = p_cuenta and p.tax_id in (
+              select public.party_nif(c.tax_id) from public.company c where c.account_id = p_cuenta and nullif(btrim(c.tax_id), '') is not null
+              union all
+              select public.party_nif(e.erp10 ->> 'nif') from public.conta_despacho_empresa e
+               where e.account_id = p_cuenta and (e.codigo is not null or e.company_id is not null) and nullif(btrim(e.erp10 ->> 'nif'), '') is not null)
       -- A quien facturan o cobran las empresas del despacho.
       union select i.party_id from public.customer_invoice i where i.company_id = any (v_suyas) and i.party_id is not null
       union select l.party_id from public.conta_linea l where l.company_id = any (v_suyas) and l.party_id is not null
@@ -86,7 +99,7 @@ AS $function$
 declare
   v_t0 timestamptz := clock_timestamp();
   v_fuentes_nuevas int := 0; v_fuentes_cambiadas int := 0; v_dup_nuevos int := 0; v_dup_ya_no int := 0; v_estados int := 0; v_relaciones int := 0; v_terceros int := 0;
-  v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+  v_mes date := date_trunc('month', now() at time zone 'Europe/Madrid')::date;
   v_cifras jsonb;
 begin
   if p_cuenta is null then raise exception 'CRM21: falta la cuenta.'; end if;
@@ -271,14 +284,15 @@ begin
   with base as (
     select id from _dir1_b
   ), cuota as (
-    -- DIR1 · Las cuotas en vigor de Sumied, con la suscripción que las cobraba (una por suscripción: conta_linea_suscripcion_idx).
+    -- DIR1 · Las cuotas en vigor de Sumied, con la suscripción que las cobraba (una por suscripción: conta_linea_suscripcion_idx). «hasta» es su
+    -- último mes, entero, como en _conta_cuota_viva; la que empieza el mes que viene ya cuenta: es el paso de GoCardless a Sumied.
     select l.company_id, l.suscripcion_gc_id as gc_id, l.party_id from public.conta_linea l
      where l.account_id = p_cuenta and l.party_id is not null and l.suscripcion_gc_id is not null
-       and (l.hasta is null or l.hasta >= v_hoy) and (l.baja_el is null or l.baja_el >= v_hoy)
+       and (l.hasta is null or l.hasta >= v_mes) and (l.baja_el is null or l.baja_el >= v_mes)
   ), cobra as (
     -- La que cobra GoCardless, y la que está en pausa con su cuota en vigor (la cobra Sumied). Cada una, de un solo cliente:
-    -- el de su ficha de GoCardless o, si no tiene, el de la cuota.
-    select coalesce(k.party_id, q.party_id) as party_id, s.company_id, s.al_mes, s.estado = 'paused' as sumied
+    -- el de la cuota, como en su ficha, o el de GoCardless si no tiene cuota (el que paga puede ser otro).
+    select coalesce(q.party_id, k.party_id) as party_id, s.company_id, s.al_mes, s.estado = 'paused' as sumied
       from public.conta_gc_suscripcion s
       join public.conta_gc_cliente k on k.company_id = s.company_id and k.gc_id = s.gc_cliente_id and k.account_id = p_cuenta
       left join cuota q on q.company_id = s.company_id and q.gc_id = s.gc_id
@@ -326,8 +340,8 @@ begin
   select count(*) into v_estados from ins;
 
   -- DIR1 · Quien no es cliente del despacho sale del Directorio y de la lista de empresas del despacho. Su ficha, sus facturas y sus asientos,
-  -- en los libros de la empresa a la que compra, no se tocan. Con la lista vacía no se quita a nadie.
-  if exists (select 1 from _dir1_b) then
+  -- en los libros de la empresa a la que compra, no se tocan. En una cuenta que no es un despacho, o con la lista vacía, no se quita a nadie.
+  if cardinality(public._conta_despacho_empresas_que_facturan(p_cuenta)) > 0 and exists (select 1 from _dir1_b) then
     delete from public.conta_crm_cliente_estado s
      where s.account_id = p_cuenta and not exists (select 1 from _dir1_b b where b.id = s.party_id);
     get diagnostics v_terceros = row_count;

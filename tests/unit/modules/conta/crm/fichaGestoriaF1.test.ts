@@ -31,6 +31,9 @@ describe('resumenCobros', () => {
     expect(enMarcha(d, '2026-12-31').map((s) => s.gc_id)).toEqual(['A', 'P'])
     const r = resumenCobros(d)
     expect([r.pagaAlMes, r.activas]).toEqual([70, 2])
+    // En su último mes sigue en marcha hasta el final.
+    expect(enMarcha({ ...d, lineas: [linea('Q', { hasta: '2026-12-01' })] }, '2026-12-31').map((s) => s.gc_id)).toEqual(['A', 'Q'])
+    expect(enMarcha({ ...d, lineas: [linea('Q', { hasta: '2026-12-01' })] }, '2027-01-01').map((s) => s.gc_id)).toEqual(['A'])
     // Lo que va a cargar GoCardless sigue siendo solo de las suyas.
     expect(r.cargos.map((c) => c.gcId)).toEqual(['A'])
     expect(cuotasDe(d, null, []).totalCent).toBe(7000)

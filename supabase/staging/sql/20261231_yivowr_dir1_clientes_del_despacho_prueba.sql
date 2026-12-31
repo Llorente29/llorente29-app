@@ -6,13 +6,14 @@
 -- public.conta_crm_conector_buscar(uuid,text).
 --
 -- La cuenta A de la semilla, convertida en despacho, con su empresa (Mia) y la de un cliente suyo (Bar). Todo inventado.
---   1 · Quién es cliente del despacho: el que factura Mia, el de la lista de Cegid, el de la nota, el de la cuota y el dado de alta a mano. No, el
+--   1 · Quién es cliente del despacho: el que factura Mia, el de la lista de Cegid, el de la nota, el de la cuota, el de la renta, el que lleva los libros y el dado de alta a mano. No, el
 --       cliente del Bar ni el que solo tiene el papel de cliente.
 --   2 · El tercero que ya estaba en el Directorio y en la lista de empresas sale de los dos; su ficha y su factura se quedan. La fila con código, también.
 --   3 · Activo: la suscripción activa, la de pausa con cuota en vigor y la que solo está unida por la cuota. No, la de pausa sin cuota ni con la cuota
---       acabada. Cada suscripción se cuenta una vez.
+--       acabada. En su último mes, sí. Si paga otro, es del que tiene la cuota.
 --   4 · La segunda pasada no cambia nada. Los agentes y el buscador ven los mismos clientes que el Directorio.
 --   5 · Una cuenta que no es despacho se queda como estaba. Nadie llama a las funciones de dentro.
+--   6 · La vuelta atrás repone lo quitado en la siguiente pasada.
 
 \set ON_ERROR_STOP on
 begin;
@@ -36,8 +37,8 @@ begin
   insert into public.conta_servicio (account_id, company_id, clave, nombre, forma) values (a, mia, 'dir1_cuota', 'Cuota DIR1', 'fijo_mes') returning id into sv;
   insert into _d values ('mia', mia), ('bar', bar);
 
-  foreach v_k in array array['facturado', 'cegid', 'nota', 'linea', 'acabada', 'activa', 'pausada', 'pausada_sin', 'papel', 'responsable', 'tercero', 'tercero_codigo'] loop
-    insert into public.party (account_id, name, source, tax_id) values (a, 'Dirprueba ' || v_k, 'migrated', case v_k when 'tercero' then 'B00000000' end) returning id into v;
+  foreach v_k in array array['facturado', 'cegid', 'nota', 'linea', 'acabada', 'activa', 'pausada', 'pausada_sin', 'papel', 'responsable', 'renta', 'empresa', 'ultimo_mes', 'pagador', 'tercero', 'tercero_codigo'] loop
+    insert into public.party (account_id, name, source, tax_id) values (a, 'Dirprueba ' || v_k, 'migrated', case v_k when 'tercero' then 'X0000000T' when 'empresa' then 'A00000000' end) returning id into v;
     insert into public.party_role (account_id, party_id, role) values (a, v, 'customer');
     insert into _d values (v_k, v);
   end loop;
@@ -50,12 +51,19 @@ begin
   insert into public.party (account_id, name, source) values (b, 'Dirprueba de la otra cuenta', 'migrated') returning id into v;
   insert into public.party_role (account_id, party_id, role) values (b, v, 'customer');
   insert into _d values ('otra', v);
+  insert into public.party (account_id, name, source) values (b, 'Dirprueba sin papel de la otra cuenta', 'crm') returning id into v;
+  insert into public.conta_crm_cliente_estado (party_id, account_id, estado, porque) values (v, b, 'inactivo', 'Sin cobro activo en GoCardless');
+  insert into _d values ('otra_sin_papel', v);
+  -- «empresa»: el despacho le lleva los libros y su fila quedó sin unir.
+  insert into public.company (account_id, legal_name, tax_id) values (a, 'Dirprueba empresa', 'A00000000');
 
   insert into public.customer_invoice (account_id, company_id, party_id)
   select a, case when d.k = 'facturado' then mia else bar end, d.ref from _d d where d.k in ('facturado', 'tercero', 'tercero_codigo', 'manual_bar');
   insert into public.conta_crm_cliente_nota (account_id, party_id, texto) select a, d.ref, 'Llamó para preguntar.' from _d d where d.k = 'nota';
 
   insert into public.conta_crm_cliente_responsable (account_id, party_id, user_id, area, estado, origen) select a, ref, 'c01a0000-0000-4000-8000-0000000000a1', 'fiscal', 'vigente', 'sumied' from _d where k = 'responsable';
+
+  insert into public.conta_renta_declaracion (account_id, titular_party_id, ejercicio) select a, ref, 2026 from _d where k = 'renta';
 
   -- La lista de empresas del despacho: una con código de Cegid (cliente) y lo que dejaba el motor de antes por cada tercero.
   delete from public.conta_despacho_empresa where party_id in (select ref from _d);
@@ -65,15 +73,17 @@ begin
 
   -- Cobros. «linea»: el cliente de GoCardless sin ficha, unido solo por la cuota.
   insert into public.conta_gc_cliente (company_id, gc_id, account_id, party_id, mandatos_vivos, suscripciones_activas)
-  select mia, 'CU_DIR1_' || d.k, a, case when d.k <> 'linea' then d.ref end, 1, 0 from _d d where d.k in ('linea', 'acabada', 'activa', 'pausada', 'pausada_sin');
+  select mia, 'CU_DIR1_' || d.k, a, case when d.k <> 'linea' then d.ref end, 1, 0 from _d d where d.k in ('linea', 'acabada', 'activa', 'pausada', 'pausada_sin', 'ultimo_mes', 'pagador');
   insert into public.conta_gc_suscripcion (company_id, gc_id, account_id, gc_cliente_id, estado, al_mes) values
     (mia, 'SB_DIR1_linea', a, 'CU_DIR1_linea', 'active', 10), (mia, 'SB_DIR1_acabada', a, 'CU_DIR1_acabada', 'paused', 20),
     (mia, 'SB_DIR1_activa', a, 'CU_DIR1_activa', 'active', 40), (mia, 'SB_DIR1_pausada', a, 'CU_DIR1_pausada', 'paused', 63.60),
-    (mia, 'SB_DIR1_pausada2', a, 'CU_DIR1_pausada', 'active', 6.40), (mia, 'SB_DIR1_sin', a, 'CU_DIR1_pausada_sin', 'paused', 80);
+    (mia, 'SB_DIR1_pausada2', a, 'CU_DIR1_pausada', 'active', 6.40), (mia, 'SB_DIR1_sin', a, 'CU_DIR1_pausada_sin', 'paused', 80),
+    (mia, 'SB_DIR1_ultimo', a, 'CU_DIR1_ultimo_mes', 'paused', 15), (mia, 'SB_DIR1_pagador', a, 'CU_DIR1_pagador', 'active', 5);
+  -- «pagador» paga la cuota de «linea»: la cuota es de «linea».
   insert into public.conta_linea (account_id, company_id, party_id, servicio_id, origen, desde, hasta, suscripcion_gc_id)
   select a, mia, d.ref, sv, 'gocardless', (m - interval '6 months')::date, x.hasta, x.gc
     from (values ('linea', 'SB_DIR1_linea', null::date), ('acabada', 'SB_DIR1_acabada', (m - interval '1 month')::date),
-                 ('pausada', 'SB_DIR1_pausada', null)) x(k, gc, hasta) join _d d on d.k = x.k;
+                 ('pausada', 'SB_DIR1_pausada', null), ('ultimo_mes', 'SB_DIR1_ultimo', m), ('linea', 'SB_DIR1_pagador', null)) x(k, gc, hasta) join _d d on d.k = x.k;
 end $$;
 
 -- ── 1 · Quién es cliente del despacho ────────────────────────────────────────────────────────────────────────────────
@@ -83,7 +93,7 @@ begin
   if public._conta_despacho_empresas_que_facturan(a) @> array[(select ref from _d where k = 'bar')] then raise exception 'PRUEBA DIR1 · 1: el Bar factura por el despacho'; end if;
   if not public._conta_despacho_empresas_que_facturan(a) @> array[(select ref from _d where k = 'mia')] then raise exception 'PRUEBA DIR1 · 1: falta Mia'; end if;
   select string_agg(d.k, ' ' order by d.k) into v from _d d join public._conta_clientes_del_despacho(a) c on c = d.ref;
-  if v is distinct from 'acabada activa cegid facturado linea manual nota pausada pausada_sin responsable tercero_codigo' then raise exception 'PRUEBA DIR1 · 1: %', v; end if;
+  if v is distinct from 'acabada activa cegid empresa facturado linea manual nota pagador pausada pausada_sin renta responsable tercero_codigo ultimo_mes' then raise exception 'PRUEBA DIR1 · 1: %', v; end if;
 end $$;
 
 -- ── 2, 3 y 4 · El motor, dos veces ───────────────────────────────────────────────────────────────────────────────────
@@ -99,7 +109,7 @@ begin
   if (select count(*) from public.party) <> v_p or (select count(*) from public.customer_invoice) <> v_f then raise exception 'PRUEBA DIR1 · 2: se ha borrado una ficha o una factura'; end if;
 
   select string_agg(d.k || '=' || e.cobro_al_mes, ' ' order by d.k) into v from public.conta_crm_cliente_estado e join _d d on d.ref = e.party_id where e.estado = 'activo';
-  if v is distinct from 'activa=40.00 linea=10.00 pausada=70.00' then raise exception 'PRUEBA DIR1 · 3: %', v; end if;
+  if v is distinct from 'activa=40.00 linea=15.00 pausada=70.00 ultimo_mes=15.00' then raise exception 'PRUEBA DIR1 · 3: %', v; end if;
   if (select porque from public.conta_crm_cliente_estado where party_id = (select ref from _d where k = 'pausada')) <> 'Cuota en marcha de Asesoría Inventada DIR1 SL (70,00 €/mes)' then raise exception 'PRUEBA DIR1 · 3: el porqué de la pausada'; end if;
   if (select porque from public.conta_crm_cliente_estado where party_id = (select ref from _d where k = 'activa')) <> 'Cobro activo en GoCardless de Asesoría Inventada DIR1 SL (40,00 €/mes)' then raise exception 'PRUEBA DIR1 · 3: el porqué de la activa'; end if;
 
@@ -117,7 +127,7 @@ do $$
 declare a uuid := 'c01a0000-0000-4000-8000-00000000000a'; j jsonb;
 begin
   j := public.conta_crm_conector_buscar(a, 'Dirprueba');
-  if (j ->> 'total')::int <> 11 then raise exception 'PRUEBA DIR1 · 4: el buscador ve % en vez de 11', j ->> 'total'; end if;
+  if (j ->> 'total')::int <> 15 then raise exception 'PRUEBA DIR1 · 4: el buscador ve % en vez de 15', j ->> 'total'; end if;
   if (public.conta_crm_conector_buscar(a, 'Dirprueba papel') ->> 'total')::int <> 0 then raise exception 'PRUEBA DIR1 · 4: el buscador saca un tercero'; end if;
   j := public.conta_crm_agente_fiscal_base(a);
   if j -> 'sin_modelos' @> jsonb_build_array(jsonb_build_object('party_id', (select ref from _d where k = 'tercero'))) then raise exception 'PRUEBA DIR1 · 4: el agente fiscal cuenta un tercero'; end if;
@@ -135,6 +145,16 @@ begin
   if cardinality(public._conta_despacho_empresas_que_facturan(b)) <> 0 then raise exception 'PRUEBA DIR1 · 5: B no es un despacho'; end if;
   perform public.conta_crm_identidad_calcular(b);
   if not exists (select 1 from public.conta_crm_cliente_estado where party_id = (select ref from _d where k = 'otra')) then raise exception 'PRUEBA DIR1 · 5: un cliente de B desaparece'; end if;
+  if not exists (select 1 from public.conta_crm_cliente_estado where party_id = (select ref from _d where k = 'otra_sin_papel')) then raise exception 'PRUEBA DIR1 · 5: a B se le quita una fila que tenía'; end if;
+end $$;
+
+-- ── 6 · La vuelta atrás: el motor de antes vuelve a poner a los terceros ─────────────────────────────────────────────
+\i supabase/vuelta-atras/20261231T1130_yivowr_dir1_clientes_del_despacho.down.sql
+do $$ begin
+  if to_regprocedure('public._conta_clientes_del_despacho(uuid)') is not null then raise exception 'PRUEBA DIR1 · 6: quedan las nuevas'; end if;
+  perform public.conta_crm_identidad_calcular('c01a0000-0000-4000-8000-00000000000a');
+  if not exists (select 1 from public.conta_crm_cliente_estado where party_id = (select ref from _d where k = 'tercero'))
+     or not exists (select 1 from public.conta_despacho_empresa where party_id = (select ref from _d where k = 'tercero')) then raise exception 'PRUEBA DIR1 · 6: la vuelta atrás no repone al tercero'; end if;
 end $$;
 rollback;
 \echo 'PRUEBA DIR1 · los clientes del despacho: OK'
