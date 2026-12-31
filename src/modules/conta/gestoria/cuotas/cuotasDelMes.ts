@@ -47,8 +47,12 @@ export interface CargoSueltoGc { gcId: string; gcClienteId: string | null; fecha
 
 /** PREV1 · 'sin_ficha': GoCardless cobra a alguien que no tiene ficha en Sumied (no se puede facturar solo). */
 /** PREV3 · 'suelto': un cargo suelto de GoCardless del mes (no es una cuota; suma en lo previsto, no en las diferencias). */
-export type EstadoCuota = 'cuadra' | 'no_cuadra' | 'solo_sumied' | 'solo_gc' | 'sin_atar' | 'sin_ficha' | 'suelto'
-export const ESTADOS: readonly EstadoCuota[] = ['no_cuadra', 'sin_ficha', 'solo_sumied', 'solo_gc', 'sin_atar', 'suelto', 'cuadra']
+/** PREV5 · Cuando cobra Sumied (trasPausa.ts): 'por_sumied' (cuota que va en su nota), 'extra' (trabajo extra) y 'no_se_cobra' (con su motivo). */
+export type EstadoCuota = 'cuadra' | 'no_cuadra' | 'solo_sumied' | 'solo_gc' | 'sin_atar' | 'sin_ficha' | 'suelto' | 'por_sumied' | 'extra' | 'no_se_cobra'
+export const ESTADOS: readonly EstadoCuota[] = ['no_cuadra', 'sin_ficha', 'solo_sumied', 'solo_gc', 'sin_atar', 'suelto', 'extra', 'no_se_cobra', 'cuadra', 'por_sumied']
+/** Lo que se cobra y no es una cuota. */
+export const fueraDeCuota = (e: EstadoCuota) => e === 'suelto' || e === 'extra'
+const SIN_DIFERENCIA = new Set<EstadoCuota>(['cuadra', 'suelto', 'por_sumied', 'extra', 'no_se_cobra'])
 
 export interface Igualar {
   puede: boolean
@@ -91,7 +95,7 @@ export interface FilaCuota {
 
 export const ESTADO_EN_PALABRAS: Record<EstadoCuota, string> = {
   cuadra: 'Cuadra', no_cuadra: 'No cuadra', solo_sumied: 'Solo en Sumied', solo_gc: 'Solo en GoCardless', sin_atar: 'Sin atar', sin_ficha: 'Sin ficha',
-  suelto: 'Cargo suelto',
+  suelto: 'Cargo suelto', por_sumied: 'Se cobra', extra: 'Trabajo extra', no_se_cobra: 'No se cobra este mes',
 }
 
 /**
@@ -297,17 +301,17 @@ export interface Resumen {
 }
 
 export function resumirCuotas(f: readonly FilaCuota[]): Resumen {
-  const porEstado = { cuadra: 0, no_cuadra: 0, solo_sumied: 0, solo_gc: 0, sin_atar: 0, sin_ficha: 0, suelto: 0 } as Record<EstadoCuota, number>
+  const porEstado = { cuadra: 0, no_cuadra: 0, solo_sumied: 0, solo_gc: 0, sin_atar: 0, sin_ficha: 0, suelto: 0, por_sumied: 0, extra: 0, no_se_cobra: 0 } as Record<EstadoCuota, number>
   for (const r of f) porEstado[r.estado]++
   const gcCent = f.reduce((s, r) => s + (r.gcCent ?? 0), 0)
   const sumiedCent = f.reduce((s, r) => s + (r.sumiedCent ?? 0), 0)
-  const distintas = f.filter((r) => r.estado !== 'cuadra' && r.estado !== 'suelto')
+  const distintas = f.filter((r) => !SIN_DIFERENCIA.has(r.estado))
   const fechas = f.map((r) => r.fecha).filter((x): x is string => !!x).sort()
   return {
     cuotas: f.length, gcCent, sumiedCent, difCent: f.reduce((t, r) => t + r.difCent, 0), distintas: distintas.length, distintasCent: distintas.reduce((s, r) => s + Math.abs(r.difCent), 0), porEstado,
     cobros: f.reduce((t, r) => t + (r.gcCent === null ? 0 : r.cobrosGc ?? 1), 0), primera: fechas[0] ?? null, ultima: fechas[fechas.length - 1] ?? null,
     sinFicha: porEstado.sin_ficha, sinFichaCent: f.filter((r) => r.estado === 'sin_ficha').reduce((s, r) => s + (r.gcCent ?? 0), 0),
-    sueltos: porEstado.suelto, sueltosCent: f.filter((r) => r.estado === 'suelto').reduce((s, r) => s + (r.gcCent ?? 0), 0),
+    sueltos: porEstado.suelto + porEstado.extra, sueltosCent: f.filter((r) => fueraDeCuota(r.estado)).reduce((s, r) => s + (r.gcCent ?? 0), 0),
   }
 }
 

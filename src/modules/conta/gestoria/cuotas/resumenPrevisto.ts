@@ -7,10 +7,11 @@
 //   · el DETALLE POR CLIENTE (una fila por cliente, con sus cuotas, sus sueltos y su estado);
 //   · el DETALLE POR CUOTA (las filas de la pantalla, con el motivo si el cliente está fuera).
 // Siempre sobre el mes entero, sin los filtros de la pantalla: es lo que se va a hacer.
-import { ESTADO_EN_PALABRAS, resumirCuotas, type EstadoCuota, type FilaCuota, type MesAnteriorGc } from './cuotasDelMes'
+import { ESTADO_EN_PALABRAS, fueraDeCuota, resumirCuotas, type EstadoCuota, type FilaCuota, type MesAnteriorGc } from './cuotasDelMes'
+import type { ComoVa } from './trasPausa'
 
 export interface Casilla {
-  clave: 'cuotas' | 'sueltos' | 'previsto' | 'fuera' | 'a_cobrar' | 'sin_ficha' | 'diferencias' | 'solo_sumied' | 'anterior' | 'variacion'
+  clave: 'cuotas' | 'sueltos' | 'previsto' | 'fuera' | 'a_cobrar' | 'sin_ficha' | 'diferencias' | 'solo_sumied' | 'anterior' | 'variacion' | 'cargado' | 'faltan' | 'sobran'
   titulo: string
   n: number | null
   /** Clientes distintos con algún cargo en la casilla (solo en la cuenta principal). */
@@ -45,14 +46,16 @@ export interface InformePrevisto {
   frases: string[]
 }
 
-const ORDEN: EstadoCuota[] = ['sin_ficha', 'no_cuadra', 'solo_gc', 'sin_atar', 'solo_sumied', 'cuadra', 'suelto']
+const ORDEN: EstadoCuota[] = ['sin_ficha', 'no_cuadra', 'solo_gc', 'sin_atar', 'solo_sumied', 'cuadra', 'por_sumied', 'extra', 'suelto', 'no_se_cobra']
 const eur = (c: number) => {
   // Con punto de miles también en 4 cifras (es-ES no lo pone por defecto: «1200,00»).
   const [e, d] = (Math.abs(c) / 100).toFixed(2).split('.')
   return `${c < 0 ? '-' : ''}${e!.replace(/\B(?=(\d{3})+(?!\d))/g, '.')},${d} €`
 }
 
-export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { partyId: string; motivo: string }[], anterior: (MesAnteriorGc & { mes: string }) | null, mesTexto: string): InformePrevisto {
+const suma = (x: readonly { cent: number }[]) => x.reduce((t, y) => t + y.cent, 0)
+
+export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { partyId: string; motivo: string }[], anterior: (MesAnteriorGc & { mes: string }) | null, mesTexto: string, va: ComoVa | null = null): InformePrevisto {
   const r = resumirCuotas(filas)
   const motivoDe = new Map(fuera.map((x) => [x.partyId, x.motivo]))
   const estaFuera = (x: FilaCuota) => !!x.clienteId && motivoDe.has(x.clienteId)
@@ -68,8 +71,8 @@ export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { p
   const quien = (x: FilaCuota) => x.clienteId ?? `gc:${x.gcClienteId ?? x.cliente}`
   const clientesDe = (fs: readonly FilaCuota[]) => new Set(fs.filter((x) => x.gcCent !== null).map(quien)).size
   const conCargo = filas.filter((x) => x.gcCent !== null)
-  const deCuotas = conCargo.filter((x) => x.estado !== 'suelto')
-  const deSueltos = conCargo.filter((x) => x.estado === 'suelto')
+  const deCuotas = conCargo.filter((x) => !fueraDeCuota(x.estado))
+  const deSueltos = conCargo.filter((x) => fueraDeCuota(x.estado))
   const casillas: Casilla[] = [
     { clave: 'cuotas', titulo: 'Cuotas del mes', n: cuotasN, clientes: clientesDe(deCuotas), cent: cuotasCent, principal: true, texto: `Cargos de las suscripciones de GoCardless en ${mesTexto}.` },
     { clave: 'sueltos', titulo: 'Fuera de cuota (cargos sueltos y trabajos extra)', n: r.sueltos, clientes: clientesDe(deSueltos), cent: r.sueltosCent, principal: true, texto: 'Cargos puntuales ya creados en GoCardless para este mes.' },
@@ -80,6 +83,17 @@ export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { p
     { clave: 'diferencias', titulo: 'Diferencias con GoCardless', n: r.distintas, cent: r.distintasCent, principal: false, texto: r.distintas ? 'Cuotas en las que Sumied y GoCardless no dicen lo mismo: se arreglan antes de aprobar.' : 'Sumied y GoCardless coinciden al céntimo.' },
     { clave: 'solo_sumied', titulo: 'Cuotas que GoCardless no cobra este mes', n: soloSumied.length, cent: soloSumied.reduce((t, x) => t + (x.sumiedCent ?? 0), 0), principal: false, texto: 'Están en Sumied pero no tienen cargo este mes (anuales de otro mes, pausadas o canceladas).' },
   ]
+  // PREV5 · Si cobra Sumied, no se compara con las suscripciones: se dice cuánto está ya cargado, a quién le falta y qué cargo sobra.
+  if (va) {
+    const textos: Partial<Record<Casilla['clave'], Partial<Casilla>>> = {
+      cuotas: { texto: 'Lo que cobra Sumied por las cuotas, tal como se aprueba.' }, sueltos: { texto: 'Cargos sueltos de GoCardless y trabajos extra de Sumied.' }, previsto: { titulo: 'Total previsto' },
+    }
+    for (const c of casillas) Object.assign(c, textos[c.clave])
+    casillas.splice(casillas.findIndex((c) => c.clave === 'diferencias'), 2,
+      { clave: 'cargado', titulo: 'Ya cargado en GoCardless', n: va.cargadoClientes, cent: va.cargadoCent, principal: false, texto: 'Clientes con su cargo ya creado para este mes.' },
+      { clave: 'faltan', titulo: 'Falta por cargar', n: va.faltan.length, cent: suma(va.faltan), principal: false, texto: va.faltan.length ? va.faltan.map((x) => x.cliente).join(', ') : 'Todos tienen su cargo.' },
+      ...(va.sobran.length ? [{ clave: 'sobran' as const, titulo: 'Cargos creados que no entran en el total', n: va.sobran.length, cent: suma(va.sobran), principal: false, texto: va.sobran.map((x) => x.cliente).join(', ') }] : []))
+  }
   if (anterior) {
     casillas.push(
       { clave: 'anterior', titulo: `GoCardless en ${anterior.mes}`, n: anterior.cargos, cent: anterior.cent, principal: false, texto: `${anterior.deCuotas} cargos de cuotas (${eur(anterior.deCuotasCent)}) y ${anterior.cargos - anterior.deCuotas} sueltos.` },
@@ -93,8 +107,8 @@ export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { p
     porCliente.set(k, [...(porCliente.get(k) ?? []), x])
   }
   const clientes: ClientePrevisto[] = [...porCliente.values()].map((fs) => {
-    const c = fs.filter((x) => x.estado !== 'suelto')
-    const s = fs.filter((x) => x.estado === 'suelto')
+    const c = fs.filter((x) => !fueraDeCuota(x.estado))
+    const s = fs.filter((x) => fueraDeCuota(x.estado))
     const peor = ORDEN.find((e) => fs.some((x) => x.estado === e)) ?? 'cuadra'
     const fechas = fs.map((x) => x.fecha).filter((x): x is string => !!x).sort()
     const p = fs[0]
@@ -110,7 +124,11 @@ export function informePrevisto(filas: readonly FilaCuota[], fuera: readonly { p
   const frases = [
     `Se cobrarán ${eur(aCobrar)} por GoCardless en ${mesTexto}: ${eur(cuotasCent)} de cuotas y ${eur(r.sueltosCent)} fuera de cuota${fueraCent ? `, sin ${eur(fueraCent)} de ${fueraClientes} ${fueraClientes === 1 ? 'cliente dejado' : 'clientes dejados'} fuera` : ''}.`,
     'Cada cobro confirmado se factura por el mismo importe.',
-    r.distintas ? `OJO: ${r.distintas} ${r.distintas === 1 ? 'cuota no cuadra' : 'cuotas no cuadran'} con GoCardless (${eur(r.distintasCent)}).` : 'Sumied y GoCardless coinciden al céntimo.',
+    ...(va ? [
+      va.faltan.length ? `Ya hay ${eur(va.cargadoCent)} cargados en GoCardless; faltan ${eur(suma(va.faltan))}: ${va.faltan.map((x) => `${x.cliente} (${eur(x.cent)}, ${x.porque})`).join('; ')}.` : 'Todo está ya cargado en GoCardless.',
+      ...(va.sobran.length ? [`OJO: hay cargos creados que no entran en el total: ${va.sobran.map((x) => `${x.cliente} (${eur(x.cent)}, ${x.porque})`).join('; ')}.`] : []),
+      ...(r.distintas ? [`OJO: ${r.distintas} ${r.distintas === 1 ? 'cuota no cuadra' : 'cuotas no cuadran'} con GoCardless (${eur(r.distintasCent)}).`] : []),
+    ] : [r.distintas ? `OJO: ${r.distintas} ${r.distintas === 1 ? 'cuota no cuadra' : 'cuotas no cuadran'} con GoCardless (${eur(r.distintasCent)}).` : 'Sumied y GoCardless coinciden al céntimo.']),
     ...(r.sinFicha ? [`OJO: ${r.sinFicha} ${r.sinFicha === 1 ? 'cobro sin ficha' : 'cobros sin ficha'} en Sumied (${eur(r.sinFichaCent)}): no se pueden facturar hasta crearla.`] : []),
   ]
   return { casillas, clientes, frases }
