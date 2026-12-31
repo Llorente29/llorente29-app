@@ -48,7 +48,7 @@ export function CuotasDelMesPage() {
   // PREV5 · Con las suscripciones pausadas y algo ya aprobado, cobra Sumied: la cifra es la que se aprueba, no la de las suscripciones.
   const para = ap.datos.para
   const filas = cobraSumied(para) ? filasDeSumied(comparadas, para, notas.datos, fu.datos) : comparadas
-  const va = cobraSumied(para) ? comoVaElCobro(para, notas.datos, gc.datos.sueltos) : null
+  const va = cobraSumied(para) ? comoVaElCobro(para, notas.datos, gc.datos.sueltos, comparadas) : null
   // PREV4 · El informe, siempre del mes entero (lo que se va a hacer), con las mismas cifras en el Excel y en el PDF.
   const descargar = (formato: 'excel' | 'pdf') => {
     const mesTexto = mesEnPalabras(mes)

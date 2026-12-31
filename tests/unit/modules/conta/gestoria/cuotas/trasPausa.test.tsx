@@ -85,9 +85,19 @@ it('cobra Sumied solo con la pausa hecha y algo aprobado', () => {
 })
 
 const fuera = [{ cliente: 'Delta Inventada', concepto: null, motivo: 'dejado fuera de enero de 2027: su nota NC-2027-90004 está anulada' }]
+it('una orden dada y cancelada después sale como no cobrada, no como pendiente', () => {
+  expect(notasAnuladas({ fuera: [{ cliente: 'Delta Inventada', concepto: null, motivo: 'dejado fuera de enero de 2027: su cargo de la nota NC-2027-90004 está cancelado' }] })).toEqual([{ cliente: 'Delta Inventada', motivo: 'su cargo de la nota NC-2027-90004 está cancelado' }])
+})
+it('lo ordenado es la cifra que manda: con órdenes por dar y con una que sobra', () => {
+  const va = comoVaElCobro(conjunto([alfa, gama, delta]), notas, cargos)
+  expect(va.ordenadoCent).toBe(6000 + 4840 + 5300 + 9100)
+  expect(va.ordenados.map((x) => x.cliente)).toEqual(['Alfa Inventada', 'Beta Inventada', 'Gama Inventada'])
+  expect(va.totalCent - 6360 + 9100).toBe(va.ordenadoCent)
+})
+
 describe('la pantalla, el Excel y el PDF', () => {
   const para = conjunto([alfa, beta, gama], { fuera })
-  const f = filasDeSumied(filas, para, notas), va = comoVaElCobro(para, notas, cargos)
+  const f = filasDeSumied(filas, para, notas), va = comoVaElCobro(para, notas, cargos, filas)
   const vista: VistaAprobacion = { mes: '2027-01', exige: true, hay_aprobadores: true, soy_aprobador: true, aprobadores: ['Persona Inventada'], estados: {}, frenan: 0, cambios: [], para, paraError: null,
     aprobacion: { id: 'a', aprobada_at: '2026-12-29T11:39:00Z', por: 'Persona Inventada', n: 4, n_cuotas: 2, total_cent: 31600, desglose: null } }
   const h = renderToStaticMarkup(<MemoryRouter><CuotasDelMes filas={f} va={va} mes="2027-01" empresa="Emisora Inventada" puedeCambiar rutaFicha={(c) => `/ficha/${c}`} rutaVolver="/v" rutaRevisar="/r" rutaNuevoCliente="/n" empresas={[]} empresaId="e" alCambiarEmpresa={() => {}}
@@ -95,13 +105,18 @@ describe('la pantalla, el Excel y el PDF', () => {
     alCambiarMes={() => {}} fuera={[]} alDejarFuera={async () => ''} alVolverAIncluir={async () => ''} /></MemoryRouter>)
   it('un solo total, el mismo arriba y al aprobar, sin comparar con GoCardless ni «Igualar»', () => {
     expect(h).toContain('data-prueba="cuotas-total">252,40 €')
-    expect(h).toContain('Se cobra en enero de 2027: 252,40 €')
-    expect(h).toContain('Todo está ya cargado en GoCardless.')
+    expect(h).toContain('Sumied ha ordenado cobrar el 04/01')
+    expect(h).toContain('>a 3 clientes<')
+    expect(h).toContain('No queda ninguna orden por dar.')
+    expect(h).toContain('data-prueba="cuotas-suma">252,40 €')
+    expect(h).toContain('Beta Inventada</a></td><td>Gestión inventada + Gestión extra (trabajo extra)</td>')
+    expect(h).toContain('El cobro de enero de 2027 está aprobado')
+    expect(h).toContain('No tienes que hacer nada.')
     for (const no of ['no cuadran', 'Igualar a GoCardless', 'la cifra a cobrar es la de GoCardless', 'data-tono="mal"']) expect(h).not.toContain(no)
   })
   it('la nota anulada se da por buena: se dice sin pedir que se arregle', () => {
     expect(notasAnuladas(para)).toEqual([{ cliente: 'Delta Inventada', motivo: 'su nota NC-2027-90004 está anulada' }])
-    expect(h).toContain('No se cobra a Delta Inventada (su nota NC-2027-90004 está anulada).')
+    expect(h).toContain('Delta Inventada (63,60 €): ya no tiene cuota y su nota de cargo se anuló.')
     expect(h).toContain('Ahora son 252,40 € por las bajas de después; no hace falta volver a aprobar.')
     expect(h).not.toContain('hasta arreglarlo')
   })
@@ -110,7 +125,7 @@ describe('la pantalla, el Excel y el PDF', () => {
     const c = Object.fromEntries(inf.casillas.map((x) => [x.clave, x.cent]))
     expect(c).toMatchObject({ a_cobrar: 25240, cargado: 25240, faltan: 0 })
     expect(c).not.toHaveProperty('diferencias')
-    expect(inf.frases.join(' ')).toContain('Todo está ya cargado en GoCardless.')
+    expect(inf.frases.join(' ')).toContain('Sumied ha ordenado cobrar 252,40 € a 3 clientes. No queda ninguna orden por dar.')
     expect(inf.frases.join(' ')).not.toContain('OJO')
     const hoja = hojasExcelPrevisto(inf, f, [], 'Emisora Inventada', 'enero de 2027')[1]!
     expect(hoja.filas.at(-1)![8]).toBe(252.4)
