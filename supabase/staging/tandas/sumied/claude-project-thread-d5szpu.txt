@@ -1,2 +1,2 @@
-# ALT14 · Los asientos mal hechos en ERP10 que entran con permiso. En ROLLBACK.
-supabase/staging/sql/20261231_d5szpu_alt14_asientos_permitidos_prueba.sql
+# ALT15 · El índice del libro del I.V.A. por documento. En ROLLBACK.
+supabase/staging/sql/20261231_d5szpu_alt15_libro_iva_por_origen_prueba.sql

@@ -1,4 +1,4 @@
-# ALT14 · Un asiento mal hecho en ERP10 entra tal cual si Julio lo ha dicho, uno a uno. Rama claude/project-thread-d5szpu.
-#   0130  CREA la lista de asientos con permiso (6 filas) y cuatro funciones, y cambia un trozo de cuatro funciones del alta de sociedades. Ninguna fila que ya hubiera cambia.
+# ALT15 · Un índice en el libro del I.V.A. por su documento de origen: el 303 de los autónomos deja de leer el libro entero por cada compra. Rama claude/project-thread-d5szpu.
+#   0500  CREA un índice. Ninguna fila, función ni cifra cambia.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261231T0130_d5szpu_alt14_asientos_permitidos.sql
+supabase/migrations/20261231T0500_d5szpu_alt15_libro_iva_por_origen.sql

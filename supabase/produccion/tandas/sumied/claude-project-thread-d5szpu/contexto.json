@@ -1,8 +1,8 @@
 {
- "_que": "ALT14 · lista de asientos con permiso y cuatro funciones del alta. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-31T00:50Z",
+ "_que": "ALT15 · un índice en vat_book_entry. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-31T03:50Z",
  "tanda": {
-  "supabase/migrations/20261231T0130_d5szpu_alt14_asientos_permitidos.sql": "8db349713238495708cfc5019c01bb9e"
+  "supabase/migrations/20261231T0500_d5szpu_alt15_libro_iva_por_origen.sql": "dbe1de5e65eed412f064264c1c6848a2"
  },
  "contexto": {
   "tablas": [],
