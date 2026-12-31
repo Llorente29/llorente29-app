@@ -1,20 +1,12 @@
 {
- "_que": "DIR1 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-31T11:30Z",
+ "_que": "TER1 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-31T12:40Z",
  "tanda": {
-  "supabase/migrations/20261231T1130_yivowr_dir1_clientes_del_despacho.sql": "d8d793430448e3740930068a8f6284e6"
+  "supabase/migrations/20261231T1240_yivowr_ter1_clientes_de_cada_empresa.sql": "2cee8033ca0a8ef4719fc411cc0f4a50"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_crm_cliente_estado",
-   "public.conta_despacho_empresa"
-  ],
-  "funciones": [
-   "public.conta_crm_identidad_calcular(uuid)",
-   "public.conta_crm_agente_clientes(uuid)",
-   "public.conta_crm_agente_fiscal_base(uuid)",
-   "public.conta_crm_conector_buscar(uuid,text)"
-  ],
+  "tablas": [],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {

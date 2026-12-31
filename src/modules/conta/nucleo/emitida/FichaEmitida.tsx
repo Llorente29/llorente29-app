@@ -68,7 +68,7 @@ import {
   queHaceElCobro, textoAsientoDelCobro, textoOperacionCliente, vaciasEmitida, type BorradorEmitida, type CuentasEmitida, type ModoEmitida,
 } from './asiento'
 import {
-  apuntarCobro, asientoDeFacturacion, cobroDeLaFactura, colaEmitidas, deLaEmpresa, documentoDeLaEmitida, emitidaRepetida, guardarEmitida, mayorDelCliente, repartoDeVentas, ultimaCuentaDeCobro,
+  apuntarCobro, asientoDeFacturacion, clientesQueEncajan, cobroDeLaFactura, colaEmitidas, deLaEmpresa, documentoDeLaEmitida, emitidaRepetida, guardarEmitida, mayorDelCliente, repartoDeVentas, ultimaCuentaDeCobro,
 } from './servicio'
 
 type Aviso = { tono: 'ok' | 'falta' | 'mal'; texto: string; campo?: string }
@@ -491,8 +491,8 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                     {soloLeer ? <input id="kf-cliente" className="pl-codigo" readOnly tabIndex={-1} value={sub?.codigo ?? cliente?.nombre ?? ''} data-cuenta={sub?.codigo} />
                       : <Buscador id="kf-cliente" lupa etiqueta="Cliente" cargando={!emp} valor={textoCliente ?? (b.clienteId ? sub?.codigo || cliente?.nombre || '' : '')} cuenta={sub?.codigo ?? null}
                           placeholder="Código o NIF"
-                          ponerTexto={setTextoCliente} lista={(t) => { const q = t.toLowerCase(); return (emp?.clientes ?? []).filter((c) => !q || c.nombre.toLowerCase().includes(q) || (c.nif ?? '').toLowerCase().includes(q) || (c.subcuenta?.codigo ?? '').startsWith(q)) }}
-                          texto={(c) => `${c.subcuenta ? `${c.subcuenta.codigo} · ` : ''}${c.nombre}${c.nif ? ` · ${c.nif}` : ''}`} elegir={(c) => elegirCliente(c.id)} />}
+                          ponerTexto={setTextoCliente} lista={(t) => clientesQueEncajan(emp?.clientes ?? [], t)}
+                          texto={(c) => `${c.subcuenta ? `${c.subcuenta.codigo} · ` : ''}${c.nombre}${c.nif ? ` · ${c.nif}` : ''}${c.deOtra ? ' · nuevo en esta empresa' : ''}`} elegir={(c) => elegirCliente(c.id)} />}
                   </CampoPl>
                   <CampoPl rotulo="Nombre" para="kf-nombre" gris title={cliente?.nombre}><input id="kf-nombre" readOnly tabIndex={-1} value={cliente?.nombre ?? ''} /></CampoPl>
                   <CampoPl rotulo="N.I.F." para="kf-nif" gris ambar={!!comprobacion('nif')} title={comprobacion('nif')?.texto} datos={marcaComprobacion('nif').datos}>
