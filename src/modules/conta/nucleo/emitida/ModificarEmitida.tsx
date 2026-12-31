@@ -536,12 +536,12 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
               {mod && buscando !== null && (
                 <ul id="e8-clientes" className="e8-lista" role="listbox" aria-label="Clientes" data-prueba="e8-clientes">
                   {buscando.trim().length < 2 ? <li className="e8-gris">Escribe dos letras del nombre o del NIF.</li>
-                    : candidatos.length === 0 ? <li className="e8-gris">Ningún cliente encaja con lo que buscas.</li>
+                    : candidatos.length === 0 ? <li className="e8-gris">Ningún cliente de esta empresa encaja con lo que buscas. Si es nuevo aquí, escribe su NIF entero o dalo de alta.</li>
                     : candidatos.map((k, i) => (
                       <li key={k.id} id={`e8-cliente-${i}`} role="option" aria-selected={marcado >= 0 ? i === marcado : k.id === e.cliente.id} data-marcado={i === marcado ? '' : undefined}
                         ref={i === marcado ? (li) => li?.scrollIntoView({ block: 'nearest' }) : undefined}
                         onMouseDown={(x) => { x.preventDefault(); elegirCliente(k) }}>
-                        <b className="pl-codigo">{k.cuenta ?? 'sin 430'}</b> · {k.nombre} · <span className="pl-codigo">{k.nif || 'sin NIF'}</span></li>))}
+                        <b className="pl-codigo">{k.cuenta ?? 'sin 430'}</b> · {k.nombre} · <span className="pl-codigo">{k.nif || 'sin NIF'}</span>{k.deOtra ? ' · nuevo en esta empresa' : ''}</li>))}
                 </ul>
               )}
               <Fila columnas="minmax(0,1.3fr) 80px minmax(0,0.8fr) minmax(0,1.6fr)">
@@ -817,7 +817,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
           }} />
       )}
       {dialogo === 'cliente' && (
-        <DialogoClienteNuevo accountId={accountId} quien={quien} alCerrar={() => setDialogo(null)}
+        <DialogoClienteNuevo accountId={accountId} companyId={antes.companyId || datosNueva?.companyId || ''} quien={quien} alCerrar={() => setDialogo(null)}
           alGuardar={(id) => { setDialogo(null); void clientePorId(accountId, antes.companyId || datosNueva?.companyId || '', id).then((k) => { setE({ ...e, cliente: k }); conLoSuyo(k) }, (x: unknown) => setFallo(x instanceof Error ? x.message : String(x))) }} />
       )}
       {dialogo === 'borrar' && datosNueva?.borradorId && (

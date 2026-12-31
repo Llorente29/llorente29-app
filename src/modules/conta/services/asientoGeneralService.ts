@@ -12,6 +12,7 @@
 //   · El justificante, como la expedida: se sube a conta-documentos y se enlaza (conta_documento_justificante_guardar).
 //   · El ancho del documento de cada persona, en la base (conta_user_pref.reparto_documento).
 
+import { fichasDeEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { tabla, rpc, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { supabase } from '@/lib/supabase'
@@ -45,12 +46,13 @@ export async function marcasDeLaCuenta(accountId: string): Promise<Opcion[]> {
     .map((b, i) => ({ id: String(b.id), codigo: String(i + 1), descripcion: String(b.name) }))
 }
 
-/** Los terceros (clientes, proveedores y acreedores) de la cuenta, para «Otros datos». */
-export async function tercerosDeLaCuenta(accountId: string): Promise<Opcion[]> {
+/** Los terceros (clientes, proveedores y acreedores) de la cuenta, para «Otros datos». TER1: en un despacho, los de la empresa del asiento, y el que ya tiene puesto. */
+export async function tercerosDeLaCuenta(accountId: string, companyId: string): Promise<Opcion[]> {
+  const suyas = await fichasDeEmpresa(companyId)
   // A25: todos. El `.limit(5000)` de antes no servía: la base devuelve como mucho 1.000 por petición.
   const filas = await leerTodas<Fila>((a, b) => tabla('party').select('id, name, tax_id, archived_at').eq('account_id', accountId).is('archived_at', null)
     .order('name').order('id').range(a, b), 'los terceros')
-  return filas.map((f) => ({ id: String(f.id), codigo: String(f.tax_id ?? ''), descripcion: String(f.name), nif: s(f.tax_id) }))
+  return filas.filter((f) => !suyas || suyas.has(String(f.id))).map((f) => ({ id: String(f.id), codigo: String(f.tax_id ?? ''), descripcion: String(f.name), nif: s(f.tax_id) }))
 }
 
 /** El saldo de una cuenta a una fecha (debe − haber de lo validado y los borradores, como el mayor de la ficha). */

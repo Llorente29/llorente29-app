@@ -19,6 +19,7 @@
 // party, party_role, customer_fiscal, tax_rate, withholding_rate,
 // treasury_account, vat_book_entry, customer_invoice).
 
+import { fichasDeEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
@@ -70,7 +71,9 @@ export interface DeLaEmpresa {
 
 /** Lo que la ficha necesita de la empresa, una vez por empresa. */
 export async function deLaEmpresa(accountId: string, companyId: string, hoy: string): Promise<DeLaEmpresa> {
-  const [roles, partes, fiscales, enlaces, plan, tasas, rets, tesos] = await Promise.all([
+  const [suyas, roles, partes, fiscales, enlaces, plan, tasas, rets, tesos] = await Promise.all([
+    // TER1: en un despacho, solo los clientes de esta empresa.
+    fichasDeEmpresa(companyId),
     // A25: clientes, contactos, datos fiscales, enlaces y plan, enteros (pasan de 1.000 en una empresa grande).
     leerTodas((a, b) => tabla('party_role').select('party_id').eq('account_id', accountId).eq('role', 'customer').order('id').range(a, b), 'los clientes'),
     leerTodas((a, b) => tabla('party').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null).order('id').range(a, b), 'los contactos'),
@@ -93,7 +96,7 @@ export async function deLaEmpresa(accountId: string, companyId: string, hoy: str
   const esCliente = new Set(roles.map((r) => String(r.party_id)))
   const fiscal = new Map(fiscales.map((f) => [String(f.party_id), f]))
   const tasaRet = new Map(rets.map((r) => [String(r.id), n(r.rate)]))
-  const clientes = partes.filter((p) => esCliente.has(String(p.id))).map((p): ClienteEmitida => {
+  const clientes = partes.filter((p) => esCliente.has(String(p.id)) && (!suyas || suyas.has(String(p.id)))).map((p): ClienteEmitida => {
     const f = fiscal.get(String(p.id))
     const sub = enlace('customer', String(p.id), 'principal')
     const teso = f?.collection_treasury_id ? deTeso.get(String(f.collection_treasury_id)) ?? null : null

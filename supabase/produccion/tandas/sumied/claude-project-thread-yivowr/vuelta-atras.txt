@@ -1,3 +1,3 @@
-# DIR1 · la vuelta atrás: las cuatro funciones, como estaban, y fuera las dos nuevas. El motor de antes vuelve a poner las filas en su siguiente pasada.
+# TER1 · la vuelta atrás: fuera la tabla y las cinco funciones. Las pantallas vuelven a la lista de toda la cuenta.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-yivowr.sql
-supabase/vuelta-atras/20261231T1130_yivowr_dir1_clientes_del_despacho.down.sql
+supabase/vuelta-atras/20261231T1240_yivowr_ter1_clientes_de_cada_empresa.down.sql

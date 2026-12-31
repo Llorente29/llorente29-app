@@ -13,6 +13,7 @@
 // Cada grupo es una consulta suelta: si una falla, las demás salen y la que
 // falla lo dice en su grupo (regla 8).
 
+import { buscarFichas } from '@/modules/conta/services/clientesDeEmpresaService'
 import { tabla, mensaje } from '@/modules/conta/services/bd'
 import { rutaAsiento, rutaMayor, rutaRevisarFactura } from '@/config/navegacion'
 import { NOMBRE_SERIE, type Serie } from '@/modules/conta/lib/libro'
@@ -88,7 +89,10 @@ export async function buscarFacturas(accountId: string, companyId: string, c: Co
 
 const PAPEL: Record<Papel, string> = { supplier: 'proveedor', customer: 'cliente', platform: 'plataforma', brand_partner: 'socio de marca' }
 
-export async function buscarTerceros(accountId: string, c: Consulta): Promise<Resultado[]> {
+/** TER1 · Con una empresa de un despacho abierta, los suyos; si no, los de la cuenta. */
+export async function buscarTerceros(accountId: string, companyId: string | null, c: Consulta): Promise<Resultado[]> {
+  const suyos = companyId ? await buscarFichas(companyId, c.texto, POR_GRUPO) : null
+  if (suyos) return vivoPrimero(suyos.map((f) => resultadoTercero({ id: f.id, nombre: f.nombre, nif: f.nif ?? '', papeles: f.papeles, supplierId: f.proveedor_id, archivado: f.archivado, deOtra: f.de_otra })))
   const t = paraIlike(c.texto)
   const nif = c.texto.toUpperCase().replace(/[^A-Z0-9]/g, '')
   const o = [`name.ilike."*${t}*"`]
@@ -97,18 +101,23 @@ export async function buscarTerceros(accountId: string, c: Consulta): Promise<Re
     .eq('account_id', accountId).or(o.join(',')).order('name').limit(POR_GRUPO), 'en clientes y proveedores')
   return vivoPrimero(r.map((f) => {
     const roles = Array.isArray(f.party_role) ? (f.party_role as Fila[]) : []
-    const papeles = roles.map((x) => txt(x.role)).filter((x): x is Papel => x in PAPEL)
     const supplierId = roles.find((x) => x.role === 'supplier')?.supplier_id
-    return {
-      clave: `tercero:${txt(f.id)}`, tipo: 'tercero' as const,
-      ruta: rutaDeTercero({ id: txt(f.id), papeles, supplierId: typeof supplierId === 'string' ? supplierId : null }),
-      titulo: txt(f.name),
-      // Un umbral ordena, no esconde (regla 7): el archivado sale, y lo dice.
-      apoyo: [papeles.map((p) => PAPEL[p]).join(', ') || null, f.archived_at ? 'archivado' : null].filter(Boolean).join(' · '),
-      cifra: txt(f.tax_id) || undefined,
-      apagado: Boolean(f.archived_at),
-    }
+    return resultadoTercero({ id: txt(f.id), nombre: txt(f.name), nif: txt(f.tax_id), papeles: roles.map((x) => txt(x.role)),
+      supplierId: typeof supplierId === 'string' ? supplierId : null, archivado: Boolean(f.archived_at), deOtra: false })
   }))
+}
+
+function resultadoTercero(f: { id: string; nombre: string; nif: string; papeles: string[]; supplierId: string | null; archivado: boolean; deOtra: boolean }): Resultado {
+  const papeles = f.papeles.filter((x): x is Papel => x in PAPEL)
+  return {
+    clave: `tercero:${f.id}`, tipo: 'tercero' as const,
+    ruta: rutaDeTercero({ id: f.id, papeles, supplierId: f.supplierId }),
+    titulo: f.nombre,
+    // Un umbral ordena, no esconde (regla 7): el archivado sale, y lo dice.
+    apoyo: [papeles.map((p) => PAPEL[p]).join(', ') || null, f.deOtra ? 'de otra empresa' : null, f.archivado ? 'archivado' : null].filter(Boolean).join(' · '),
+    cifra: f.nif || undefined,
+    apagado: f.archivado,
+  }
 }
 
 export async function buscarSubcuentas(accountId: string, companyId: string, c: Consulta): Promise<Resultado[]> {
@@ -132,7 +141,7 @@ export function busquedas(accountId: string, companyId: string | null, c: Consul
     lista.push({ tipo: 'asiento', buscar: () => buscarAsientos(accountId, companyId, c) })
     lista.push({ tipo: 'factura', buscar: () => buscarFacturas(accountId, companyId, c) })
   }
-  lista.push({ tipo: 'tercero', buscar: () => buscarTerceros(accountId, c) })
+  lista.push({ tipo: 'tercero', buscar: () => buscarTerceros(accountId, companyId, c) })
   if (companyId) lista.push({ tipo: 'subcuenta', buscar: () => buscarSubcuentas(accountId, companyId, c) })
   return lista
 }

@@ -99,7 +99,7 @@ export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCo
     let vivo = true
     Promise.all([
       cuentasDeApunte(accountId, activa.id), leerEjercicios(accountId, activa.id), localesDeLaCuenta(accountId),
-      marcasDeLaCuenta(accountId), plataformasDeLaCuenta(accountId), tercerosDeLaCuenta(accountId),
+      marcasDeLaCuenta(accountId), plataformasDeLaCuenta(accountId), tercerosDeLaCuenta(accountId, activa.id),
       entryId ? leerAsientoGeneral(accountId, activa.id, entryId) : Promise.resolve(null),
     ]).then(([cuentas, ejercicios, locales, marcas, plataformas, terceros, a]) => {
       if (!vivo) return

@@ -5,12 +5,13 @@
 // nuevo, emitir, registrar cobro, corregir). La página los junta en
 // FacturaVentaPage.tsx; lo que se decide sin React, en lib/facturasVenta.ts.
 
+import { ponerEnEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { useState } from 'react'
 import { BloqueFicha, CampoFicha, FilaCampos } from '@/modules/conta/diseno/plantillas'
 import { Boton, Campo, Dialogo, Fecha, Selector, Texto } from '@/modules/conta/diseno'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { normalizarNif, tipoEntidadPorNif, validarNifEs } from '@/modules/conta/lib/nif'
-import { guardarCliente, terceroDelMismoNif } from '@/modules/conta/services/tercerosService'
+import { anadirPapel, guardarCliente, terceroDelMismoNif } from '@/modules/conta/services/tercerosService'
 import type { Catalogos, CobroFactura } from '@/modules/conta/services/ventasService'
 import { MENCION_SIN_IVA, opcionesSinIva, type PorqueSinIva as PorqueSinIvaCodigo, type Zona } from '@/modules/conta/lib/ventasSinIva'
 import {
@@ -141,8 +142,8 @@ export function BloqueCobro({ total, cobros, alRegistrar, anulada }: { total: nu
 // ── Diálogos ────────────────────────────────────────────────────────────────
 
 /** Un cliente nuevo, sin salir de la factura: nombre, NIF comprobado y dirección. */
-export function DialogoClienteNuevo({ accountId, quien, alCerrar, alGuardar }: {
-  accountId: string; quien: string | null; alCerrar: () => void; alGuardar: (partyId: string) => void
+export function DialogoClienteNuevo({ accountId, companyId, quien, alCerrar, alGuardar }: {
+  accountId: string; companyId: string; quien: string | null; alCerrar: () => void; alGuardar: (partyId: string) => void
 }) {
   const [d, setD] = useState({ nombre: '', nif: '', calle: '', cp: '', ciudad: '', provincia: '' })
   const [fallo, setFallo] = useState<string | null>(null)
@@ -156,16 +157,22 @@ export function DialogoClienteNuevo({ accountId, quien, alCerrar, alGuardar }: {
       const r = await guardarCliente(accountId, null, d.nombre.trim(), n, {
         legalName: d.nombre.trim(), countryCode: 'ES', taxIdType: n ? 'nif_es' : null, entityKind: n ? tipoEntidadPorNif(normalizarNif(n)) : null,
         fiscalStreet: d.calle.trim() || null, fiscalPostalCode: d.cp.trim() || null, fiscalCity: d.ciudad.trim() || null, fiscalProvince: d.provincia.trim() || null,
-      }, quien)
+      }, quien).catch((e: unknown) => {
+        // TER1 · Ese NIF ya tiene ficha (quizá de otra empresa del despacho, que aquí no sale): se usa la suya, sin tocarle los datos.
+        const otro = terceroDelMismoNif(e)
+        if (!otro) throw e
+        await anadirPapel(otro, 'customer')
+        return { party_id: otro }
+      })
+      if (companyId) await ponerEnEmpresa(companyId, r.party_id)
       alGuardar(r.party_id)
     } catch (e) {
-      const otro = terceroDelMismoNif(e)
-      setFallo(otro ? 'Ese NIF ya es de otro contacto: búscalo en la lista de clientes.' : e instanceof Error ? e.message : String(e))
+      setFallo(e instanceof Error ? e.message : String(e))
     } finally { setOcupado(false) }
   }
   return (
     <Dialogo titulo="Cliente nuevo" alCerrar={alCerrar}
-      explicacion="Queda en Contactos como cliente. Sin NIF se puede guardar, pero la factura no se puede emitir hasta que lo tenga."
+      explicacion="Queda en Contactos como cliente. Sin NIF se puede guardar, pero la factura no se puede emitir hasta que lo tenga. Si su NIF ya tiene ficha, se usa esa."
       acciones={<>
         <Boton variante="secundario" onClick={alCerrar}>Cancelar</Boton>
         <Boton variante="principal" disabled={!listo || ocupado} onClick={() => void guardar()}>{ocupado ? 'Guardando…' : 'Guardar el cliente'}</Boton>
