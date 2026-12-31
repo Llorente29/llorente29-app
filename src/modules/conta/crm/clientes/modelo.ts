@@ -191,7 +191,7 @@ export function euros(n: number): string {
 export function resumenClientes(n: Record<Filtro, number>, cobroAlMes: number): string {
   if (n.todos === 0) return 'Aún no hay clientes en esta cuenta.'
   const s = (k: number, uno: string, varios: string) => `${k.toLocaleString('es-ES', { useGrouping: 'always' })} ${k === 1 ? uno : varios}`
-  return `${s(n.todos, 'cliente', 'clientes')}: ${s(n.activos, 'activo', 'activos')} (${euros(cobroAlMes)} al mes en cobros activos) y ${s(n.inactivos, 'inactivo', 'inactivos')}. El estado es una estimación.`
+  return `${s(n.todos, 'cliente', 'clientes')}: ${s(n.activos, 'activo', 'activos')} (${euros(cobroAlMes)} al mes en cuotas) y ${s(n.inactivos, 'inactivo', 'inactivos')}. El estado es una estimación.`
 }
 
 /** SUS1 · Marca los clientes suspendidos (los que están en el conjunto). No quita ni añade filas. */

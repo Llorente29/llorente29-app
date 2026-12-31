@@ -7,7 +7,7 @@
 // las que son `timestamptz` (leído_at) se pasan a Europe/Madrid antes de mostrarse (regla 4).
 import { euros, eurosExactos } from '@/modules/conta/lib/formato'
 import type { ModeloFicha } from '@/modules/conta/gestoria/g04/modelo'
-import { cobradoPorMes, resumenCobros, type DatosCobros, type MesCobrado } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import { cobradoPorMes, enMarcha, resumenCobros, type DatosCobros, type MesCobrado } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { origenDelPrecio } from '@/modules/conta/crm/clientes/ficha/cobros'
 
 const num = (v: number | string | null | undefined): number => {
@@ -68,7 +68,7 @@ export function comoSeCobra(p: PeriodoSuscripcion | undefined, proximoCobro: str
 }
 
 /**
- * Las cuotas de la tarjeta «Cuotas»: UNA FILA POR SUSCRIPCIÓN ACTIVA de GoCardless, que es exactamente el conjunto que
+ * Las cuotas de la tarjeta «Cuotas»: UNA FILA POR SUSCRIPCIÓN EN MARCHA (`enMarcha`), que es exactamente el conjunto que
  * suma `resumenCobros().pagaAlMes` (la cifra «Paga al mes»). Por eso el Total de la tarjeta y esa cifra no pueden diferir:
  * se prueba en fichaGestoriaFD5.test.ts con los mismos datos inventados.
  */
@@ -80,8 +80,7 @@ export function cuotasDe(d: DatosCobros, m: ModeloFicha | null, periodos: Period
     if (n && !servicioDe.has(l.suscripcion_gc_id)) servicioDe.set(l.suscripcion_gc_id, n)
   }
   const per = new Map(periodos.map((p) => [p.gcId, p]))
-  const filas: CuotaFila[] = d.suscripciones
-    .filter((s) => s.estado === 'active')
+  const filas: CuotaFila[] = enMarcha(d)
     .map((s): CuotaFila => {
       const servicio = servicioDe.get(s.gc_id) ?? (s.nombre?.trim() || 'Suscripción')
       const g4 = m?.servicios.find((x) => x.texto === servicio)

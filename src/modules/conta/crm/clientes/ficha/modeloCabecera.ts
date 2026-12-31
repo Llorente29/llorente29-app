@@ -15,7 +15,7 @@ export function formaJuridica(entityKind: string | null | undefined): string | n
 export interface Comprobacion { id: string; ok: boolean; texto: string }
 
 export interface EntradaBanda {
-  /** Suscripciones de GoCardless activas; null si aún no se ha leído. */
+  /** Cuotas en marcha; null si aún no se ha leído. */
   activas: number | null
   /** Recibos devueltos; null si aún no se ha leído. */
   devueltos: number | null
@@ -29,8 +29,8 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 export function comprobacionesBanda(e: EntradaBanda): Comprobacion[] {
   const r: Comprobacion[] = []
   if (e.activas != null) r.push(e.activas > 0
-    ? { id: 'cobro', ok: true, texto: `Cobro activo en GoCardless (${plural(e.activas, 'suscripción', 'suscripciones')})` }
-    : { id: 'cobro', ok: false, texto: 'Sin cobro activo en GoCardless' })
+    ? { id: 'cobro', ok: true, texto: `Cuota en marcha (${plural(e.activas, 'cuota', 'cuotas')})` }
+    : { id: 'cobro', ok: false, texto: 'Sin cuota en marcha' })
   if (e.devueltos != null) r.push(e.devueltos === 0
     ? { id: 'devueltos', ok: true, texto: 'Sin recibos devueltos' }
     : { id: 'devueltos', ok: false, texto: plural(e.devueltos, 'recibo devuelto', 'recibos devueltos') })

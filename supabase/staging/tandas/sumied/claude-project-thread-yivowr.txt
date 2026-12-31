@@ -1,0 +1,3 @@
+# DIR1 · el Directorio, solo con los clientes del despacho. Se puede pasar dos veces.
+supabase/migrations/20261231T1130_yivowr_dir1_clientes_del_despacho.sql
+supabase/staging/sql/20261231_yivowr_dir1_clientes_del_despacho_prueba.sql

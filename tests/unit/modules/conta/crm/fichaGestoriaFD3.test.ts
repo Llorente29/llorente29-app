@@ -15,11 +15,11 @@ describe('comprobaciones de la banda', () => {
   it('todo en orden: tres ✓', () => {
     const c = comprobacionesBanda({ activas: 2, devueltos: 0, responsable: 'Ana Prueba' })
     expect(c.map((x) => x.ok)).toEqual([true, true, true])
-    expect(c[0].texto).toBe('Cobro activo en GoCardless (2 suscripciones)')
+    expect(c[0].texto).toBe('Cuota en marcha (2 cuotas)')
   })
   it('sin cobro, con devueltos y sin responsable: tres ✗', () => {
     const c = comprobacionesBanda({ activas: 0, devueltos: 1, responsable: null })
-    expect(c.map((x) => [x.ok, x.texto])).toEqual([[false, 'Sin cobro activo en GoCardless'], [false, '1 recibo devuelto'], [false, 'Sin responsable asignado']])
+    expect(c.map((x) => [x.ok, x.texto])).toEqual([[false, 'Sin cuota en marcha'], [false, '1 recibo devuelto'], [false, 'Sin responsable asignado']])
   })
   it('lo que aún no se ha leído no se afirma', () => {
     expect(comprobacionesBanda({ activas: null, devueltos: null, responsable: 'Ana Prueba' }).map((x) => x.id)).toEqual(['responsable'])

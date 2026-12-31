@@ -1,0 +1,6 @@
+# DIR1 · El Directorio, solo con los clientes del despacho (hilo «Separar clientes de QBO de los ajenos», 31/12). Rama claude/project-thread-yivowr.
+#
+#   1130  Cuatro funciones del CRM, con su respaldo, y dos nuevas. No borra fichas, facturas ni asientos, no toca cuotas ni cargos y no avisa a nadie.
+#         En su siguiente pasada, el motor del CRM quita del Directorio las filas calculadas de quien no es cliente del despacho. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-yivowr.sql
+supabase/migrations/20261231T1130_yivowr_dir1_clientes_del_despacho.sql
