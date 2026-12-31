@@ -61,10 +61,11 @@ import { chipComision, estadoPagoComision } from '@/modules/conta/documentos/com
 import { leerComision } from '@/modules/conta/services/comisionService'
 import { completarFicha, deLaFactura, enUnaFrase } from '@/modules/conta/lib/fichaDesdeDocumento'
 import { altaEnFactura, fraseRelectura, hayQueReleer, type ProveedorLeido } from '@/modules/conta/lib/proveedorDesdeFactura'
-import { fraseAltaEnFactura } from '@/modules/conta/lib/altaProveedor'
+import { comoExistentes, fraseAltaEnFactura, fraseUsadoEnFactura } from '@/modules/conta/lib/altaProveedor'
 import { contactosDeLaFicha, guardarDesdeFactura } from '@/modules/conta/services/fichaDesdeFacturaService'
 import { AltaDesdeFactura, AvisoIbanDistinto, EnlacesAlta, IbanNuevo, LoQueHaCambiado, NifDistinto, NombreEntero } from '@/modules/conta/documentos/ProveedorDesdeFactura'
 import { NifDeLaFicha } from './NifDeLaFicha'
+import { nifClave } from '@/modules/conta/lib/nif'
 import { decisionIbanDeFactura, obtenerFicha } from '@/modules/conta/services/proveedorService'
 import {
   apuntarFactura, cuentasDeGasto, descartarFactura, guardarCambiosRecibida, leerDescarte, ponerPapelRecibida, sinPapelRecibida, leerExtrasFacturas, leerFactura, leerFichaRecibida,
@@ -137,7 +138,7 @@ export default function RevisarFacturaPage() {
   const { search } = useLocation()
   const navegar = useNavigate()
   const { accountId, userId, userName } = useCuentaConta()
-  const { activa, empresas } = useEmpresas()
+  const { activa, empresas, cargando: cargandoEmpresas } = useEmpresas()
   const movil = useIsMobile()
   const estadoDeAntes = useLocation().state as { aviso?: string; arriba?: boolean } | null
   const avisoDeAntes = estadoDeAntes?.aviso ?? null
@@ -160,6 +161,8 @@ export default function RevisarFacturaPage() {
   const vaEnElTraspaso = envioDiez?.mensual === true
   const hoy = hoyEnMadrid()
   const empresa = activa?.id ?? fac?.company_id ?? null
+  // TER2 · Los proveedores, los de la empresa de la factura.
+  const empresaProv = fac?.company_id ?? empresa
 
   // La cola: la de la lista de la que se vino, con sus filtros y su orden, y de la empresa activa (como la lista y la barra).
   const filtros = filtrosDe(query)
@@ -196,7 +199,7 @@ export default function RevisarFacturaPage() {
     ? () => verPropuestaFactura(accountId, fac.company_id!, fac.id, fac.fecha!, localPropuesto) : null,
   `${accountId}:${invoiceId}:${fac?.company_id}:${fac?.fecha}:${fac?.asiento ? 'con' : 'sin'}-asiento:${fac?.estado}:${fac?.proveedor?.id}:${localPropuesto}:${vuelta}`)
   const extra = useLeer(accountId && invoiceId ? () => leerExtrasFacturas(accountId, [invoiceId]).then((m) => m.get(invoiceId) ?? null) : null, `${accountId}:${invoiceId}:extra:${vuelta}`)
-  const proveedores = useLeer(accountId ? () => proveedoresDeLaCuenta(accountId) : null, `${accountId}:proveedores`)
+  const proveedores = useLeer(accountId && (empresaProv || !cargandoEmpresas) ? () => proveedoresDeLaCuenta(accountId, empresaProv) : null, `${accountId}:${empresaProv}:${cargandoEmpresas}:proveedores`)
   const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   const cuentas = useLeer(accountId && fac?.company_id ? () => cuentasDeGasto(accountId, fac.company_id!) : null, `${accountId}:${fac?.company_id}:gastos`)
   // X21 · Lo que no está en el buscador de cuentas se crea aquí (código y nombre), en la empresa de la factura, y queda elegido.
@@ -698,6 +701,8 @@ export default function RevisarFacturaPage() {
   const nombreLeido = leidoProv?.nombre ?? fac.propuesto?.nombre ?? null
   const alta = altaEnFactura({ proveedorId: b.proveedorId, soloLectura, nifLeido: leidoProv?.nif ?? fac.propuesto?.nif ?? null, proveedores: proveedores.datos ?? [] })
 
+  const nifDelPapel = nifClave(desdeDocumento?.nifDistinto?.documento)
+  const elDeEseNif = nifDelPapel ? (proveedores.datos ?? []).find((p) => p.id !== b.proveedorId && nifClave(p.nif) === nifDelPapel) ?? null : null
   const datos = (
     <>
       {/* S01b · El único aviso en rojo de la pantalla, arriba del todo (al lado de «Validar»): el IBAN de esta factura no es el de su ficha. */}
@@ -741,15 +746,17 @@ export default function RevisarFacturaPage() {
             <span className="cxf-alta-enlaces"><button type="button" className="s-boton s-boton-enlace" onClick={() => void elegirYGuardar(alta.proveedorId, alta.nombre, `Elegido ${alta.nombre}: el NIF de la factura es el suyo.`)}><NombreEntero texto={`Es ${alta.nombre}: elegirlo`} nombre={alta.nombre} /></button></span>
           )}
           {altaAbierta && alta.que === 'alta' && accountId && (
-            <AltaDesdeFactura accountId={accountId} otros={(proveedores.datos ?? []).map((p) => ({ id: p.id, name: p.nombre, taxId: p.nif }))}
+            <AltaDesdeFactura accountId={accountId} empresaId={empresaProv} otros={comoExistentes(proveedores.datos ?? [])}
               leido={{ nombre: nombreLeido, nif: leidoProv?.nif ?? fac.propuesto?.nif ?? null, direccion: leidoProv?.direccion ?? null, correo: leidoProv?.email ?? null, telefono: leidoProv?.telefono ?? null, web: leidoProv?.web ?? null }}
               factura={facturaOrigen} alCancelar={() => setAltaAbierta(false)} leyendo={leyendo}
               relectura={releido?.id === invoiceId ? { texto: releido.texto, tono: releido.tono } : null}
-              alCrear={(p) => { setAltaAbierta(false); void elegirYGuardar(p.id, p.name, fraseAltaEnFactura(p.name)) }} />
+              alCrear={(p) => { setAltaAbierta(false); void elegirYGuardar(p.id, p.name, fraseAltaEnFactura(p.name)) }}
+              alUsar={(p) => { setAltaAbierta(false); void elegirYGuardar(p.id, p.name, fraseUsadoEnFactura(p.name)) }} />
           )}
           {!soloLectura && desdeDocumento?.nifDistinto && fichaProv.datos && accountId && (
             <NifDistinto key={fichaProv.datos.id} accountId={accountId} ficha={fichaProv.datos} documento={desdeDocumento.nifDistinto.documento} factura={facturaOrigen} quien={quien}
-              alGuardar={(t) => decir(t)} alElegirOtro={abrirLista} />
+              alGuardar={(t) => decir(t)} alElegirOtro={abrirLista}
+              elDeEseNif={elDeEseNif} alElegirlo={(p) => void elegirYGuardar(p.id, p.nombre, `Elegido ${p.nombre}: el NIF de la factura es el suyo.`)} />
           )}
           {avisoProv?.id === invoiceId && <p className="s-aviso-lista" data-tono={avisoProv.tono} role="status" data-prueba="aviso-proveedor">{avisoProv.texto}</p>}
         </>} />

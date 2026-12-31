@@ -5,7 +5,8 @@
 // Quién es de una empresa lo dice la base (conta_venta_clientes_de_empresa), en un solo sitio. En una cuenta que no es de un despacho devuelve null,
 // y ahí todo sigue como estaba: sus empresas comparten sus contactos.
 // Nombres dentro de cadenas (regla 40), de la 20261231T1240: conta_venta_clientes_de_empresa(p_company), conta_venta_cliente_buscar(p_company, p_texto,
-// p_limite) y conta_venta_cliente_en_empresa(p_company, p_party, p_cliente); party_role (supplier_id, party_id); party (id, archived_at).
+// p_limite) y conta_venta_cliente_en_empresa(p_company, p_party, p_cliente); party_role (supplier_id, party_id; party_role_supplier_id_fkey, party_role_supplier_id_key);
+// party (id, archived_at).
 
 import { mensaje, rpcFilas, tabla } from '@/modules/conta/services/bd'
 import type { ErrorDeBase } from '@/modules/conta/lib/errorBase'
@@ -23,6 +24,16 @@ export async function fichasDeEmpresa(companyId: string): Promise<Set<string> | 
 /** Solo las de la empresa, y las que ya están puestas en lo que se está viendo. */
 export const soloLasSuyas = <T extends { id: string }>(filas: readonly T[], suyas: ReadonlySet<string> | null, ademas: readonly (string | null | undefined)[] = []): T[] =>
   suyas ? filas.filter((f) => suyas.has(f.id) || ademas.includes(f.id)) : [...filas]
+
+/** TER2 · En una lectura de `supplier`, la ficha (party) de cada proveedor: `.select(`id, name, ${CON_SU_FICHA}`)`. Una por proveedor (party_role_supplier_id_key). */
+export const CON_SU_FICHA = 'party_role!party_role_supplier_id_fkey(party_id)'
+
+/** TER2 · ¿Este proveedor es de otra empresa? Uno sin ficha no se sabe de quién es: sale en todas, no se pierde. */
+export function esDeOtra(fila: { party_role?: unknown }, suyas: ReadonlySet<string> | null): boolean {
+  if (!suyas) return false
+  const r = (Array.isArray(fila.party_role) ? fila.party_role[0] : fila.party_role) as { party_id?: unknown } | null | undefined
+  return !!r?.party_id && !suyas.has(String(r.party_id))
+}
 
 export interface FichaHallada {
   id: string; nombre: string; nif: string | null; archivado: boolean

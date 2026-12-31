@@ -41,7 +41,7 @@ import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
 import { borradorDe, cambiosParaLaBase, comprobarAMano, noSeGuardaAMano, totalesDe, type BorradorFicha } from '@/modules/conta/documentos/fichaRecibida'
 import { BloqueGasto, BloqueImportesIva, BloquePago, BloqueProveedorFactura, HuecoPapel } from '@/modules/conta/documentos/FichaRecibidaBloques'
 import { FormularioAltaProveedor } from '@/modules/conta/proveedor/NuevoProveedorDialogo'
-import { fraseAltaEnFactura } from '@/modules/conta/lib/altaProveedor'
+import { comoExistentes, fraseAltaEnFactura, fraseUsadoEnFactura } from '@/modules/conta/lib/altaProveedor'
 
 const GUARDADO = 'conta.recibidaAMano.ficha'
 const sinCambio = () => undefined
@@ -67,10 +67,10 @@ export default function RecibidaAMano({ enLibros = false }: { enLibros?: boolean
   const navegar = useNavigate()
   const movil = useIsMobile()
   const { accountId, userId, userName } = useCuentaConta()
-  const { activa } = useEmpresas()
+  const { activa, cargando: cargandoEmpresas } = useEmpresas()
   const hoy = hoyEnMadrid()
 
-  const proveedores = useLeer(accountId ? () => proveedoresDeLaCuenta(accountId) : null, `${accountId}:proveedores-a-mano`)
+  const proveedores = useLeer(accountId && !cargandoEmpresas ? () => proveedoresDeLaCuenta(accountId, activa?.id) : null, `${accountId}:${activa?.id}:${cargandoEmpresas}:proveedores-a-mano`)
   const tipos = useLeer(accountId ? () => tiposDeIvaRecibida(accountId) : null, `${accountId}:tipos-iva-recibida`)
   const { local: ejeLocal } = useAnalitica()
   const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales-a-mano`)
@@ -147,9 +147,10 @@ export default function RecibidaAMano({ enLibros = false }: { enLibros?: boolean
   const altaDebajo = <>
     {altaAbierta && accountId && (
       <div className="cxf-alta" data-prueba="formulario-alta-a-mano">
-        <FormularioAltaProveedor accountId={accountId} otros={proveedores.datos.map((p) => ({ id: p.id, name: p.nombre, taxId: p.nif }))} sinForm
+        <FormularioAltaProveedor accountId={accountId} empresaId={activa?.id ?? null} otros={comoExistentes(proveedores.datos)} sinForm
           textoCrear="Darlo de alta y elegirlo" alCancelar={() => setAltaAbierta(false)}
-          alCrear={(p) => { setAltaAbierta(false); poner({ proveedorId: p.id }); setAvisoAlta(fraseAltaEnFactura(p.name)); proveedores.recargar() }} />
+          alCrear={(p) => { setAltaAbierta(false); poner({ proveedorId: p.id }); setAvisoAlta(fraseAltaEnFactura(p.name)); proveedores.recargar() }}
+          alUsar={(p) => { setAltaAbierta(false); poner({ proveedorId: p.id }); setAvisoAlta(fraseUsadoEnFactura(p.name)) }} />
       </div>
     )}
     {avisoAlta && <p className="s-aviso-lista" data-tono="ok" role="status">{avisoAlta}</p>}

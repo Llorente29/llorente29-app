@@ -20,17 +20,18 @@ import { rutaComoTeFactura } from '@/config/navegacion'
 import { tabla } from '@/modules/conta/services/bd'
 import { cambiarCuandoLlegan, cambiarFormaFacturar, contactosQueFacturan, loFacturaOtro, ultimosPapeles, type LlegadaFacturas } from '@/modules/conta/services/comprasService'
 import { FORMAS, FORMA_OTRO, chocaConLaFicha, fraseUltimosPapeles, tituloForma, type FormaFacturar, type PapelLeido } from '@/modules/conta/lib/compras'
+import { paraElegir } from '@/modules/conta/nucleo/recibida/buscarProveedor'
 import { Guardado } from '@/modules/conta/ui/piezas'
 
 /** La forma elegida: una de las tres de la ficha, o «Me lo factura otro» (S01p·20·2). */
 type Modo = FormaFacturar | typeof FORMA_OTRO.valor
 interface Costumbre { modo: Modo | null; porLocal: boolean | null; frecuencia: string | null; otro: string | null }
 
-export default function ComoTeFactura({ proveedor: id, nombre, alGuardar }: { proveedor: string; nombre: string; alGuardar?: () => void }) {
+export default function ComoTeFactura({ proveedor: id, nombre, empresaId = null, alGuardar }: { proveedor: string; nombre: string; empresaId?: string | null; alGuardar?: () => void }) {
   const [guardada, setGuardada] = useState<Costumbre | null>(null)
   const [elegida, setElegida] = useState<Costumbre | null>(null)
   const [papeles, setPapeles] = useState<PapelLeido[] | null>(null)
-  const [contactos, setContactos] = useState<{ id: string; nombre: string }[] | null>(null)
+  const [contactos, setContactos] = useState<{ id: string; nombre: string; deOtra: boolean }[] | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -48,14 +49,14 @@ export default function ComoTeFactura({ proveedor: id, nombre, alGuardar }: { pr
         ? { modo: FORMA_OTRO.valor, porLocal: null, frecuencia: null, otro: r.invoiced_by_supplier_id }
         : { modo: r.invoicing_mode, porLocal: r.invoicing_per_location, frecuencia: r.invoicing_frequency, otro: null }
       // Los contactos de Compras que pueden facturárselo: para elegir y para decir el nombre del guardado.
-      const cs = await contactosQueFacturan(r.account_id, id).catch((e: unknown) => {
-        console.error('[cómo te factura] los contactos que pueden facturar', e); return [] as { id: string; nombre: string }[]
+      const cs = await contactosQueFacturan(r.account_id, id, empresaId).catch((e: unknown) => {
+        console.error('[cómo te factura] los contactos que pueden facturar', e); return [] as { id: string; nombre: string; deOtra: boolean }[]
       })
       if (!vivo) return
       setGuardada(c); setElegida(c); setPapeles(ps); setContactos(cs)
     })
     return () => { vivo = false }
-  }, [id])
+  }, [id, empresaId])
 
   if (!guardada || !elegida) {
     return fallo ? <div className="cx-error" role="alert">{fallo}</div> : null
@@ -126,7 +127,7 @@ export default function ComoTeFactura({ proveedor: id, nombre, alGuardar }: { pr
               <select id="cxc-lo-factura" className="cx-campo" data-prueba="lo-factura-quien" value={elegida.otro ?? ''}
                 onChange={(e) => setElegida({ ...elegida, otro: e.target.value || null })}>
                 <option value="">Elige un contacto de Compras…</option>
-                {(contactos ?? []).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+                {paraElegir(contactos ?? [], elegida.otro, guardada.otro).map((c) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
               </select>
             </div>
           ), 'forma-lo-factura-otro')}

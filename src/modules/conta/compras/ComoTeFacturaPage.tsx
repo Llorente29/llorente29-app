@@ -10,11 +10,13 @@ import { useParams } from 'react-router-dom'
 import { rutaFichaProveedor, rutaTerceros } from '@/config/navegacion'
 import { Migas } from '@/modules/conta/proveedor/piezas'
 import ComoTeFactura from '@/modules/conta/proveedor/ComoTeFactura'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { tabla } from '@/modules/conta/services/bd'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 
 export default function ComoTeFacturaPage() {
   const { supplierId = '' } = useParams()
+  const { activa, cargando } = useEmpresas()
   const [nombre, setNombre] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [vuelta, setVuelta] = useState(0)
@@ -40,8 +42,8 @@ export default function ComoTeFacturaPage() {
         </div>
       </header>
       {fallo && <ErrorConReintento mensaje={fallo} reintentar={() => setVuelta((v) => v + 1)} />}
-      {!fallo && !nombre && <TarjetaCargando />}
-      {nombre && <ComoTeFactura proveedor={supplierId} nombre={nombre} />}
+      {!fallo && (!nombre || cargando) && <TarjetaCargando />}
+      {nombre && !cargando && <ComoTeFactura proveedor={supplierId} nombre={nombre} empresaId={activa?.id ?? null} />}
     </div>
   )
 }

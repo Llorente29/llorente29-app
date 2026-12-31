@@ -15,7 +15,7 @@
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
-import { actualizarContacto, crearContacto, crearProveedor, guardarFicha, listarContactos, obtenerFicha } from '@/modules/conta/services/proveedorService'
+import { actualizarContacto, crearContacto, crearProveedor, guardarFicha, listarContactos, NifRepetidoError, obtenerFicha } from '@/modules/conta/services/proveedorService'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
 import { leerEjercicios, localesDeLaCuenta, type EjercicioLibro } from '@/modules/conta/services/diarioService'
 import { marcasDeLaCuenta, plataformasDeLaCuenta, type Opcion } from '@/modules/conta/services/asientoGeneralService'
@@ -201,8 +201,25 @@ export async function guardarProveedor(o: {
   let falloSub: string | null = null
   if (!id) {
     const nombre = (b.comercial.trim() || b.nombre.trim())
+    // TER2 · Quien ya tiene ficha en otra empresa del despacho (aquí no sale): se usa la suya, sin tocarle los datos, y se le hace su 400 aquí.
+    let deOtra = false
     const f = await crearProveedor({ accountId: o.accountId, name: nombre, taxId: nulo(b.nif), taxIdType: b.tipoNif || null, nifComprobado: false, entityKind: null, createdBy: o.userId, createdByName: o.quien })
+      .catch(async (e: unknown) => {
+        const otro = e instanceof NifRepetidoError ? e.repetido : null
+        const suyas = otro ? await fichasDeEmpresa(o.companyId) : null
+        if (!otro || !suyas) throw e
+        if (otro.archivado) throw new Error('Ese NIF es de un proveedor archivado: recupéralo en Contactos y ponlo en esta empresa.')
+        const [papel] = await leer(tabla('party_role').select('party_id').eq('account_id', o.accountId).eq('supplier_id', otro.id), 'su ficha')
+        if (!papel || suyas.has(s(papel.party_id))) throw e
+        deOtra = true
+        return { id: otro.id }
+      })
     id = f.id
+    if (deOtra) {
+      await ponerProveedorEnEmpresa(o.companyId, id)
+      const suya = await subcuentaDelAlta(o.companyId, hojaDeAlta('proveedor', o.subcuentas.find((c) => c.id === b.gasto)?.codigo ?? null), b.nombre.trim(), 'supplier', id, o.quien)
+      return { id, tono: 'ambar', texto: conPunto(`Ese NIF ya tenía ficha: ahora también es proveedor de esta empresa, ${'fallo' in suya ? `pero sin subcuenta: ${suya.fallo}` : `con la subcuenta ${suya.code}. Sus datos no se han cambiado: repásalos`}`) }
+    }
     const hoja = hojaDeAlta('proveedor', o.subcuentas.find((c) => c.id === b.gasto)?.codigo ?? null)
     const sub = await subcuentaDelAlta(o.companyId, hoja, b.nombre.trim(), 'supplier', id, o.quien)
     if ('fallo' in sub) falloSub = sub.fallo; else alta = sub.code

@@ -10,6 +10,7 @@
 import { supabase, isSupabaseEnabled } from '../../../lib/supabase'
 import type { OcrDocument, OcrLine } from '@/modules/supply/services/goodsReceiptService'
 import { calcularVencimiento } from '@/modules/conta/lib/cifras'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { rpcSinTipar } from '@/lib/rpcSinTipar'
 
 function requireSupabase(): void {
@@ -330,11 +331,11 @@ export async function resolveInvoiceHeader(
   const commercialNif = doc.supplier_tax_id ?? null
 
   // Proveedor por NIF, luego por nombre normalizado (mismo criterio que recepción).
-  const { data: sups } = await from('supplier')
+  // Todos, por páginas: la base da 1.000 filas por petición y, sin ver al que ya existe, se daba por nuevo.
+  const suppliers = await leerTodas<Row>((a, b) => from('supplier')
     .select('id, name, tax_id')
     .eq('account_id', accountId)
-    .eq('is_active', true)
-  const suppliers = (sups as Row[] | null) ?? []
+    .eq('is_active', true).order('name').order('id').range(a, b), 'los proveedores')
   let supplierId = ''
   const nif = normNifLocal(commercialNif)
   if (nif.length > 0) {
