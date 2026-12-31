@@ -57,6 +57,7 @@ do $$ begin
 end $$;
 
 -- 2 · En un grupo, solo una ──────────────────────────────────────────────────────────────────────────────────────────────
+set local role authenticated;
 do $$ declare r jsonb; begin
   begin perform public.conta_grupo_guardar(null, 'Repetida', array[pg_temp.i('c1'), pg_temp.i('c3'), pg_temp.i('c5')]); raise exception 'SIN FRENO';
   exception when others then if sqlerrm not ilike 'Este Inventada, S.L. está dos veces en el grupo%' then raise; end if; end;
@@ -66,6 +67,7 @@ do $$ declare r jsonb; begin
   if r ->> 'texto' <> 'Guardado: Grupo, con 2 empresas.' then raise exception 'PRUEBA NIF1 · 2: cambiar una por la otra: %', r; end if;
   raise notice 'PRUEBA NIF1 · 2: las dos juntas no; cambiar una por la otra, sí.';
 end $$;
+reset role;
 
 -- 3 · No se crea otra ficha ─────────────────────────────────────────────────────────────────────────────────────────────
 do $$ declare v uuid; begin
