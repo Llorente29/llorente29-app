@@ -21,6 +21,7 @@ import { eurosExactos } from '@/modules/conta/lib/formato'
 import { extracto } from '@/modules/conta/lib/extractos'
 import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { excelTabla, pdfTabla, type FilaTabla } from '@/modules/conta/libros/exportar'
+import { cuentaDeListado } from '@/modules/conta/nucleo/ficha/teclas'
 import { cuentasConSaldo, movimientos } from '@/modules/conta/services/librosService'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { EncabezadoLibro } from '@/modules/conta/libros/EncabezadoLibro'
@@ -80,7 +81,9 @@ export function LibroMayor() {
       <div className="cxl-opciones">
         <label>Cuenta
           <input className="cx-input" list="cxl-cuentas" value={cuenta} placeholder="57200001 o 400" inputMode="numeric"
-            onChange={(e) => elegir(e.target.value.replace(/\D/g, ''))} aria-describedby="cxl-cuenta-ayuda" />
+            onChange={(e) => elegir(e.target.value.replace(/\D/g, ''))}
+            onBlur={(e) => { const c = cuentaDeListado(e.target.value, cuentas.datos?.[0]?.code.length ?? 8); if (c && c !== e.target.value) elegir(c) }}
+            onKeyDown={(e) => { if (e.key === 'Enter') { const c = cuentaDeListado(e.currentTarget.value, cuentas.datos?.[0]?.code.length ?? 8); if (c) elegir(c) } }} aria-describedby="cxl-cuenta-ayuda" />
           <datalist id="cxl-cuentas">{cuentas.datos?.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</datalist>
         </label>
         <label>Desde<input type="date" className="cx-input" value={desde} min={L.ejercicio.inicio} max={hasta} onChange={(e) => setDesde(e.target.value || L.ejercicio.inicio)} /></label>
