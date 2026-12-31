@@ -59,11 +59,34 @@ with libro as (
 sumas as (
   select l.entry_id, sum(l.debit) debe, sum(l.credit) haber, count(*) n from public.journal_line l group by l.entry_id
 ),
+-- Lo canónico de cada asiento se arma de una vez, por conjunto (31/12): antes se llamaba a
+-- journal_entry_canonico(id) por cada asiento (261.000 llamadas, ~175 µs cada una, la mayor parte
+-- de los 18 s del agente). El texto es EXACTAMENTE el de esa función (el test de
+-- tests/conta/agenteLibroCadena.test.ts los compara) y la cobertura es la misma: todos los asientos.
+lineas_canonicas as (
+  select l.entry_id,
+         string_agg(concat_ws(':',
+           l.position, a.code, l.debit, l.credit, coalesce(l.location_id::text, ''), l.is_common,
+           coalesce(l.brand_id::text, ''), coalesce(l.party_id::text, ''), coalesce(l.document_ref, ''),
+           coalesce(l.tax_rate_id::text, ''), coalesce(l.tax_base::text, ''), coalesce(l.vat_book, ''),
+           coalesce(l.vat_deductible, ''), l.tax_documents, coalesce(l.withholding_rate_id::text, ''),
+           coalesce(l.withholding_base::text, ''), coalesce(l.withholding_model, '')), ';' order by l.position) as t
+    from public.journal_line l join public.company_account a on a.id = l.company_account_id
+   where l.entry_id in (select id from libro where chain_seq is not null)
+   group by l.entry_id
+),
 cadena as (
   select e.account_id, e.company_id, e.id, e.series, e.number, e.chain_seq, e.prev_hash, e.hash,
          lag(e.hash) over (partition by e.company_id order by e.chain_seq) as anterior,
-         public.journal_huella(e.prev_hash, public.journal_entry_canonico(e.id)) as esperada
-    from libro e where e.chain_seq is not null
+         public.journal_huella(e.prev_hash,
+           concat_ws('|',
+             e.id, e.company_id, e.fiscal_year_id, e.series, e.number, e.entry_date, e.concept, e.source_type,
+             coalesce(e.source_id::text, ''), coalesce(e.party_id::text, ''), coalesce(e.document_ref, ''),
+             coalesce(e.document_date::text, ''), coalesce(e.external_program, ''), coalesce(e.external_series, ''),
+             coalesce(e.external_number, ''), coalesce(e.reverses_entry_id::text, ''))
+           || '#' || coalesce(lc.t, '')) as esperada
+    from libro e left join lineas_canonicas lc on lc.entry_id = e.id
+   where e.chain_seq is not null
 )
 
 select json_build_object(
