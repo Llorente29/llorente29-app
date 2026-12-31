@@ -1,10 +1,7 @@
-# VEN3 · Las ventas de los clientes que llegan en papel (Drive), a sus libros: la primera y las demás (Julio, 30/12: «en el resto de clientes veo facturas sin procesar»).
-# Rama claude/project-thread-vvtwk1. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# VEN4 · Las ventas en papel de los clientes de módulos (Julio, 31/12: «Sí, solo esas 9 ventas»). Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   2000  Da por buena UNA de las 40 propuestas y propone una más. La cola mira en ERP10 que no esté, la escribe y la vuelve a leer. Las demás esperan. (Aplicada.)
-#   2100  Con esa ya vista en ERP10 y en Sumied: da por buenas las otras 31 de las empresas con la salida encendida, y pide a la cola que compruebe 16 que ya estaban.
+#   0100  Apunta las 2 que ya estaban en ERP10, enciende la salida de dos empresas solo para sus 7 ventas y las da por buenas. Pide «autorizo».
 #
 # No envía nada a ningún cliente. Nada en el camino del pedido. Con vuelta atrás.
 cuenta: scripts/conta/produccion/cuentas/ven3-la-primera.sql
-supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql
-supabase/migrations/20261230T2100_vvtwk1_ven3_las_demas.sql
+supabase/migrations/20261231T0100_vvtwk1_ven4_modulos_encender.sql
