@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { paraElegir } from '@/modules/conta/nucleo/recibida/buscarProveedor'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { Boton, Dialogo } from '@/modules/conta/diseno'
@@ -156,7 +157,7 @@ export default function QueEsperasPage() {
       <BotonPulgar>{botonGuardar}</BotonPulgar>
 
       {anadir && activa && accountId && (
-        <AnadirEsperado accountId={accountId} locales={locales.length > 1 ? locales : []} alCerrar={() => setAnadir(false)}
+        <AnadirEsperado accountId={accountId} companyId={activa.id} locales={locales.length > 1 ? locales : []} alCerrar={() => setAnadir(false)}
           alGuardar={async (x) => {
             const texto = await anadirEsperado(activa.id, x, quien)
             setAnadir(false); setAviso({ texto: `${texto.replace(/ se espera \w+\.$/, '')}: ${ritmo({ cadencia: x.cadencia, dia: x.dia, dia_semana: x.diaSemana, cada: x.cada, tipo: 'proveedor' })}. Te aviso si se retrasa.` })
@@ -179,8 +180,8 @@ function Interruptor({ on, etiqueta, alCambiar }: { on: boolean; etiqueta: strin
 
 const DIAS_SEMANA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo']
 
-function AnadirEsperado({ accountId, locales, alCerrar, alGuardar }: {
-  accountId: string; locales: readonly Local[]; alCerrar: () => void
+function AnadirEsperado({ accountId, companyId, locales, alCerrar, alGuardar }: {
+  accountId: string; companyId: string; locales: readonly Local[]; alCerrar: () => void
   alGuardar: (x: Parameters<typeof anadirEsperado>[1]) => Promise<void>
 }) {
   const [proveedores, setProveedores] = useState<{ id: string; nombre: string }[] | null>(null)
@@ -194,7 +195,7 @@ function AnadirEsperado({ accountId, locales, alCerrar, alGuardar }: {
   const [localId, setLocalId] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [guardando, setGuardando] = useState(false)
-  useEffect(() => { proveedoresDeLaCuenta(accountId).then(setProveedores, () => setProveedores([])) }, [accountId])
+  useEffect(() => { proveedoresDeLaCuenta(accountId, companyId).then((ps) => setProveedores(paraElegir(ps)), () => setProveedores([])) }, [accountId, companyId])
   const nombre = proveedorId ? proveedores?.find((p) => p.id === proveedorId)?.nombre ?? '' : otro.trim()
   const vale = nombre.length > 1
   return (

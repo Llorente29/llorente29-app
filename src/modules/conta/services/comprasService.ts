@@ -6,6 +6,7 @@
 
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { CON_SU_FICHA, esDeOtra, fichasDeEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { ivaDelPapel } from '@/modules/conta/lib/compras'
 import type {
@@ -180,11 +181,12 @@ export async function quienLesFactura(accountId: string, proveedores: string[]):
 }
 
 /** S01p·20·2 · Los contactos de Compras que pueden facturar lo de otro: vivos, de la cuenta, y que no tengan a su vez quien les facture. */
-export async function contactosQueFacturan(accountId: string, salvo: string): Promise<{ id: string; nombre: string }[]> {
+export async function contactosQueFacturan(accountId: string, salvo: string, companyId?: string | null): Promise<{ id: string; nombre: string; deOtra: boolean }[]> {
+  const suyas = companyId ? await fichasDeEmpresa(companyId) : null
   // Por páginas: QBO tiene 5.185 proveedores y la base corta en 1.000 sin avisar.
-  const filas = await leerTodas<{ id: string; name: string }>((a, z) => tabla('supplier').select('id, name')
+  const filas = await leerTodas<{ id: string; name: string; party_role?: unknown }>((a, z) => tabla('supplier').select(suyas ? `id, name, ${CON_SU_FICHA}` : 'id, name')
     .eq('account_id', accountId).is('archived_at', null).is('invoiced_by_supplier_id', null).neq('id', salvo).order('name').order('id').range(a, z), 'los contactos')
-  return filas.map((x) => ({ id: x.id, nombre: x.name }))
+  return filas.map((x) => ({ id: x.id, nombre: x.name, deOtra: esDeOtra(x, suyas) }))
 }
 
 /** S01p·20·2 · «Me lo factura otro»: guarda quién lo factura y vuelve a mirar sus recepciones; devuelve lo que dice (regla 8). */

@@ -17,12 +17,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Dialogo } from '@/modules/conta/proveedor/piezas'
 import { FormularioAltaProveedor } from '@/modules/conta/proveedor/NuevoProveedorDialogo'
-import { fraseAltaEnFactura, textoBotonAlta } from '@/modules/conta/lib/altaProveedor'
+import { comoExistentes, fraseAltaEnFactura, fraseUsadoEnFactura, textoBotonAlta } from '@/modules/conta/lib/altaProveedor'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { diaCorto, elDocumento, mayuscula, papelConArticulo } from '@/modules/conta/lib/compras'
 import { scanReceipt } from '@/modules/supply/services/goodsReceiptService'
 import { resolveInvoiceHeader } from '@/modules/supply/services/supplierInvoiceService'
-import { listarLocales, listarProveedores } from '@/modules/conta/services/proveedorService'
+import { paraElegir } from '@/modules/conta/nucleo/recibida/buscarProveedor'
+import { proveedoresDeLaCuenta, type ProveedorDeLaCuenta } from '@/modules/conta/services/documentosService'
+import { listarLocales } from '@/modules/conta/services/proveedorService'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import {
   candidatasDeFactura, casarFactura, facturaDesdePapel, type Candidata, type ResultadoFactura,
@@ -62,7 +64,7 @@ export default function SubirFactura({ accountId, empresaId, ficheros, alCerrar,
 }) {
   const [paso, setPaso] = useState<Paso>(ficheros && ficheros.length > 0 ? { que: 'leyendo' } : { que: 'elegir' })
   const [fallo, setFallo] = useState<string | null>(null)
-  const [proveedores, setProveedores] = useState<{ id: string; name: string; taxId: string | null }[]>([])
+  const [proveedores, setProveedores] = useState<ProveedorDeLaCuenta[]>([])
   const [locales, setLocales] = useState<{ id: string; name: string }[]>([])
   const [proveedor, setProveedor] = useState('')
   const [local, setLocal] = useState('')
@@ -78,10 +80,9 @@ export default function SubirFactura({ accountId, empresaId, ficheros, alCerrar,
     setAlta(false); setFallo(null)
     // La lista otra vez, de la base; si no contesta, el nuevo se añade a mano: ya existe.
     try {
-      const ps = await listarProveedores(accountId)
-      setProveedores(ps.map((x) => ({ id: x.id, name: x.name, taxId: x.taxId })))
+      setProveedores(await proveedoresDeLaCuenta(accountId, empresaId))
     } catch {
-      setProveedores((ps) => [...ps.filter((x) => x.id !== p.id), { id: p.id, name: p.name, taxId: p.taxId }].sort((a, b) => a.name.localeCompare(b.name)))
+      setProveedores((ps) => [...ps.filter((x) => x.id !== p.id), { id: p.id, nombre: p.name, nif: p.taxId, deOtra: false }].sort((a, b) => a.nombre.localeCompare(b.nombre)))
     }
     setProveedor(p.id)
     setAltaHecha(fraseAltaEnFactura(p.name))
@@ -89,14 +90,14 @@ export default function SubirFactura({ accountId, empresaId, ficheros, alCerrar,
 
   useEffect(() => {
     let vivo = true
-    Promise.all([listarProveedores(accountId), listarLocales(accountId)]).then(([ps, ls]) => {
+    Promise.all([proveedoresDeLaCuenta(accountId, empresaId), listarLocales(accountId)]).then(([ps, ls]) => {
       if (!vivo) return
-      setProveedores(ps.map((p) => ({ id: p.id, name: p.name, taxId: p.taxId })))
+      setProveedores(ps)
       setLocales(ls)
       if (ls.length === 1) setLocal(ls[0].id)
     }).catch((e: unknown) => { if (vivo) setFallo(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
-  }, [accountId])
+  }, [accountId, empresaId])
 
   function aplicar(l: Leido) {
     if (l.proveedor) setProveedor(l.proveedor)
@@ -166,16 +167,18 @@ export default function SubirFactura({ accountId, empresaId, ficheros, alCerrar,
             {alta ? (
               <div role="group" aria-label="Nuevo proveedor" className="cx-campo">
                 <span className="cx-etiqueta">Nuevo proveedor</span>
-                <FormularioAltaProveedor accountId={accountId} otros={proveedores} nombreInicial={paso.proveedorLeido} nifInicial={paso.nifLeido}
-                  textoCrear="Dar de alta y elegirlo" alCancelar={() => setAlta(false)} alCrear={(p) => void dadoDeAlta(p)} />
+                <FormularioAltaProveedor accountId={accountId} empresaId={empresaId} otros={comoExistentes(proveedores)} nombreInicial={paso.proveedorLeido} nifInicial={paso.nifLeido}
+                  textoCrear="Dar de alta y elegirlo" alCancelar={() => setAlta(false)} alCrear={(p) => void dadoDeAlta(p)}
+                  alUsar={(p) => { setAlta(false); setFallo(null); setProveedor(p.id); setAltaHecha(fraseUsadoEnFactura(p.name)) }} />
               </div>
             ) : (
               <>
                 <label className="cx-campo">
                   <span className="cx-etiqueta">Proveedor</span>
-                  <select className="cx-input" value={proveedor} onChange={(e) => setProveedor(e.target.value)}>
+                  <select className="cx-input" value={proveedor} onChange={(e) => { setProveedor(e.target.value); setAltaHecha(null) }}>
                     <option value="">Elige uno</option>
-                    {proveedores.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    {/* TER2 · Los de esta empresa, y el que se ha reconocido en el papel aunque sea de otra. */}
+                    {paraElegir(proveedores, proveedor).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                   </select>
                 </label>
                 {!altaHecha && (

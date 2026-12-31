@@ -152,7 +152,7 @@ export default function TercerosPage() {
   const recargar = () => setVuelta((v) => v + 1)
   // El NIF repetido del alta de proveedor: el de otro proveedor para; el de un cliente u otro papel
   // se avisa (la base lo hace también proveedor, en ese mismo tercero: un NIF, un tercero).
-  const proveedoresYa = useMemo(() => (filas ?? []).filter((t) => t.papeles.includes('supplier')).map((t) => ({ id: t.supplierId ?? undefined, name: t.nombre, taxId: t.nif })), [filas])
+  const proveedoresYa = useMemo(() => (filas ?? []).filter((t) => t.papeles.includes('supplier')).map((t) => ({ id: t.supplierId ?? undefined, name: t.nombre, taxId: t.nif, deOtra: suyas ? !suyas.has(t.id) : false })), [filas, suyas])
   const notaNifProveedor = useMemo(() => (nif: string) => {
     const m = mismoNif(filas ?? [], normalizarNif(nif), 'supplier')
     return m && !m.yaLoEs ? `Ese NIF es de ${m.tercero.nombre}: al crearlo pasa a ser también proveedor (una sola ficha para las dos cosas).` : null
@@ -293,6 +293,12 @@ export default function TercerosPage() {
         // S01d: se queda en la lista, lo dice con su nombre (regla 8) y lo enseña buscándolo.
         <NuevoProveedorDialogo accountId={accountId} otros={proveedoresYa} notaNif={notaNifProveedor} textoCrear="Dar de alta"
           alCerrar={() => setNuevo(null)}
+          alUsar={activa && suyas ? (p) => {
+            // TER2 · Ya tenía ficha en otra empresa: la misma, también en esta. Sus datos no se tocan.
+            setNuevo(null); setFallo(null)
+            void ponerProveedorEnEmpresa(activa.id, p.id).then(() => { setHecho(p.deOtra ? `${p.name} ya tenía ficha: ahora también es proveedor de esta empresa.` : `${p.name} ya estaba en esta empresa: es este.`); setBusca(p.taxId ?? p.name); recargar() },
+              (e: unknown) => { setFallo(e instanceof Error ? e.message : String(e)) })
+          } : undefined}
           alCrear={(p) => {
             setNuevo(null); setFallo(null)
             setHecho(fraseAltaProveedor(p.name))

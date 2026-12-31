@@ -16,7 +16,7 @@ import { BloqueImportesIva, BloqueProveedorFactura } from '@/modules/conta/docum
 import { borradorDe, cambiosParaLaBase, totalesDe, type BorradorFicha } from '@/modules/conta/documentos/fichaRecibida'
 import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
 import { NoEsFactura } from '@/modules/conta/documentos/RevisarFacturaPage'
-import { fraseAltaEnFactura } from '@/modules/conta/lib/altaProveedor'
+import { comoExistentes, fraseAltaEnFactura, fraseUsadoEnFactura } from '@/modules/conta/lib/altaProveedor'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
@@ -35,7 +35,8 @@ export default function CorregirRecibida({ id }: { id: string }) {
   const navegar = useNavigate()
   const { accountId, userId, userName } = useCuentaConta()
   const leido = useLeer(accountId ? async () => {
-    const [cruda, ficha, proveedores, tipos] = await Promise.all([leerFactura(id), leerFichaRecibida(accountId, id), proveedoresDeLaCuenta(accountId), tiposDeIvaRecibida(accountId)])
+    const laFactura = leerFactura(id)
+    const [cruda, ficha, proveedores, tipos] = await Promise.all([laFactura, leerFichaRecibida(accountId, id), laFactura.then((c) => proveedoresDeLaCuenta(accountId, c.company_id)), tiposDeIvaRecibida(accountId)])
     const [papel, puestos] = await Promise.all([urlDelPapel(cruda, ficha.lectura?.ruta ?? null).catch(() => null),
       cruda.company_id ? leerGruposPuestos(accountId, cruda.company_id, 'recibida', [id]) : Promise.resolve(new Map())])
     return { cruda, ficha, proveedores, tipos, papel, guardada: puestos.has(id) }
@@ -109,9 +110,10 @@ export default function CorregirRecibida({ id }: { id: string }) {
         debajo={<>
           {alta && (
             <div className="cxf-alta">
-              <FormularioAltaProveedor accountId={accountId} otros={d.proveedores.map((p) => ({ id: p.id, name: p.nombre, taxId: p.nif }))} nombreInicial={f.propuesto?.nombre} nifInicial={f.propuesto?.nif} sinForm
+              <FormularioAltaProveedor accountId={accountId} empresaId={d.cruda.company_id ?? null} otros={comoExistentes(d.proveedores)} nombreInicial={f.propuesto?.nombre} nifInicial={f.propuesto?.nif} sinForm
                 textoCrear="Darlo de alta y elegirlo" alCancelar={() => setAlta(false)}
-                alCrear={(p) => { setAlta(false); poner({ proveedorId: p.id }); setAvisoAlta(fraseAltaEnFactura(p.name)); leido.recargar() }} />
+                alCrear={(p) => { setAlta(false); poner({ proveedorId: p.id }); setAvisoAlta(fraseAltaEnFactura(p.name)); leido.recargar() }}
+                alUsar={(p) => { setAlta(false); poner({ proveedorId: p.id }); setAvisoAlta(fraseUsadoEnFactura(p.name)) }} />
             </div>
           )}
           {avisoAlta && <p className="s-aviso-lista" data-tono="ok" role="status">{avisoAlta}</p>}

@@ -18,6 +18,7 @@
 import { fraseDe, falloDeLlamada, FRASE_DOCUMENTO, type ClaseFallo } from '../../../../supabase/functions/_shared/lecturaFallo'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla, hayBase, mensaje } from '@/modules/conta/services/bd'
+import { CON_SU_FICHA, esDeOtra, fichasDeEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { signoRecibida } from '@/modules/conta/lib/signoRecibida'
 import { validar } from '@/modules/conta/services/diarioService'
@@ -420,12 +421,23 @@ export async function decirProveedor(invoiceId: string, supplierId: string): Pro
   if (error) throw new Error(`No se ha podido guardar el proveedor: ${error.message}`)
 }
 
-export async function proveedoresDeLaCuenta(accountId: string): Promise<{ id: string; nombre: string; nif: string | null }[]> {
+export interface ProveedorDeLaCuenta {
+  id: string; nombre: string; nif: string | null
+  /** TER2 · En un despacho, es de otra empresa: no se ofrece, salvo con su NIF entero (o su nombre entero, si no tiene NIF). */
+  deOtra: boolean
+}
+
+/**
+ * Todos los de la cuenta: hacen falta enteros para no dar dos veces el mismo NIF y para reconocer al que emite. Con la
+ * empresa, cada uno dice si es de otra (`deOtra`): las listas para elegir enseñan solo los suyos.
+ */
+export async function proveedoresDeLaCuenta(accountId: string, companyId?: string | null): Promise<ProveedorDeLaCuenta[]> {
   // La base devuelve como mucho 1.000 filas por petición: QBO tiene 5.185 proveedores y DEH (el 1.283.º) no salía,
   // así que la ficha decía «Sin proveedor» y el alta no veía su NIF. Se leen todos, por páginas.
-  const filas = await leerTodas<Fila>((a, b) => tabla('supplier').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null)
+  const suyas = companyId ? await fichasDeEmpresa(companyId) : null
+  const filas = await leerTodas<Fila>((a, b) => tabla('supplier').select(suyas ? `id, name, tax_id, ${CON_SU_FICHA}` : 'id, name, tax_id').eq('account_id', accountId).is('archived_at', null)
     .order('name').order('id').range(a, b), 'los proveedores')
-  return filas.map((x) => ({ id: String(x.id), nombre: String(x.name), nif: typeof x.tax_id === 'string' ? x.tax_id : null }))
+  return filas.map((x) => ({ id: String(x.id), nombre: String(x.name), nif: typeof x.tax_id === 'string' ? x.tax_id : null, deOtra: esDeOtra(x, suyas) }))
 }
 
 export { urlDocumento }

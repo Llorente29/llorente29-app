@@ -21,7 +21,9 @@ import {
 import {
   cambiarFormaFacturar, cerrarPregunta, decidirDestinatario, rehacerCamino, sinIva,
 } from '@/modules/conta/services/comprasService'
-import { guardarFicha, listarProveedores, listarTiposGasto, type TipoGasto } from '@/modules/conta/services/proveedorService'
+import { esElDeOtra } from '@/modules/conta/nucleo/recibida/buscarProveedor'
+import { proveedoresDeLaCuenta, type ProveedorDeLaCuenta } from '@/modules/conta/services/documentosService'
+import { guardarFicha, listarTiposGasto, type TipoGasto } from '@/modules/conta/services/proveedorService'
 import { VerPapel } from '@/modules/conta/compras/VerPapel'
 import { MARCA } from '../cuenta/marca'
 
@@ -136,21 +138,29 @@ function FilaNombre({ f, accountId, hecho }: { f: Extract<FilaAMirar, { tipo: 'n
 function BuscarDueno({ accountId, nombre, alCerrar, alElegir }: {
   accountId: string; nombre: string; alCerrar: () => void; alElegir: (a: { empresa?: string; proveedor?: string }, quien: string) => void
 }) {
-  const { empresas } = useEmpresas()
-  const [proveedores, setProveedores] = useState<{ id: string; name: string }[]>([])
+  const { empresas, activa } = useEmpresas()
+  const empresaId = activa?.id ?? null
+  const [proveedores, setProveedores] = useState<ProveedorDeLaCuenta[]>([])
   const [texto, setTexto] = useState('')
-  useEffect(() => { void listarProveedores(accountId).then((ps) => setProveedores(ps.map((p) => ({ id: p.id, name: p.name })))) }, [accountId])
+  const [fallo, setFallo] = useState<string | null>(null)
+  useEffect(() => {
+    let vivo = true
+    proveedoresDeLaCuenta(accountId, empresaId).then((ps) => { if (vivo) { setProveedores(ps); setFallo(null) } }, (e: unknown) => { if (vivo) setFallo(e instanceof Error ? e.message : String(e)) })
+    return () => { vivo = false }
+  }, [accountId, empresaId])
   const q = normaNombre(texto)
   const opciones = [
-    ...empresas.map((e) => ({ tipo: 'empresa' as const, id: e.id, nombre: e.razonSocial ?? e.nombre, apoyo: 'tu empresa' })),
-    ...proveedores.map((p) => ({ tipo: 'proveedor' as const, id: p.id, nombre: p.name, apoyo: 'proveedor' })),
-  ].filter((o) => !q || normaNombre(o.nombre).includes(q)).slice(0, 12)
+    ...empresas.map((e) => ({ tipo: 'empresa' as const, id: e.id, nombre: e.razonSocial ?? e.nombre, apoyo: 'tu empresa' })).filter((o) => !q || normaNombre(o.nombre).includes(q)),
+    // TER2 · Los proveedores de esta empresa; el de otra, con su NIF o su nombre entero.
+    ...proveedores.filter((p) => (p.deOtra ? esElDeOtra(texto, p) : !q || normaNombre(p.nombre).includes(q))).map((p) => ({ tipo: 'proveedor' as const, id: p.id, nombre: p.nombre, apoyo: 'proveedor' })),
+  ].slice(0, 12)
   return (
     <Dialogo titulo={`¿De quién es «${nombre}»?`} alCerrar={alCerrar}>
       <label className="cx-campo">
         <span className="cx-etiqueta">Busca tu empresa o un proveedor</span>
         <input className="cx-input" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe parte del nombre" />
       </label>
+      {fallo && <p className="cx-error" role="alert">{fallo}</p>}
       <div className="cxc-buscar" role="listbox" aria-label="Resultados">
         {opciones.map((o) => (
           <button key={`${o.tipo}-${o.id}`} type="button" role="option" aria-selected={false} className="cxc-buscar-op"
@@ -158,7 +168,7 @@ function BuscarDueno({ accountId, nombre, alCerrar, alElegir }: {
             <span>{o.nombre}</span><span className="cx-ayuda">{o.apoyo}</span>
           </button>
         ))}
-        {opciones.length === 0 && <p className="cx-ayuda" style={{ margin: 0 }}>Nada con ese nombre. Si es un proveedor nuevo, dalo de alta en Clientes y proveedores.</p>}
+        {opciones.length === 0 && <p className="cx-ayuda" style={{ margin: 0 }}>{proveedores.some((p) => p.deOtra) ? 'Nada con ese nombre en esta empresa. Si es un proveedor de otra, escribe su NIF entero; si es nuevo, dalo de alta en Clientes y proveedores.' : 'Nada con ese nombre. Si es un proveedor nuevo, dalo de alta en Clientes y proveedores.'}</p>}
       </div>
       <div className="cx-pie"><button type="button" className="cx-boton-sec" onClick={alCerrar}>Cancelar</button></div>
     </Dialogo>
