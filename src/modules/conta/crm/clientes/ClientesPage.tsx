@@ -1,7 +1,8 @@
 // src/modules/conta/crm/clientes/ClientesPage.tsx
 //
-// CRM22 · «Clientes»: la lista de clientes del despacho (módulo 3 del mapa, PR 2 de 5). Un cliente = una fila, con su
-// estado ESTIMADO (cobro activo en GoCardless) y por qué, lo que paga al mes, cómo localizarlo, y si es «solo renta»,
+// CRM22 · «Clientes»: la lista de clientes del despacho (módulo 3 del mapa, PR 2 de 5). DIR1: los clientes de sus clientes no
+// entran aquí (lo decide la base, _conta_clientes_del_despacho). Un cliente = una fila, con su
+// estado ESTIMADO (cuota en marcha) y por qué, lo que paga al mes, cómo localizarlo, y si es «solo renta»,
 // «por revisar» o un posible duplicado. Lo nuevo de Bitrix24 que aún no tiene cliente sale aparte, sin esconderse
 // (regla 7), con «Dar de alta» en cada uno (CRM24, NuevasDeBitrix.tsx). Bitrix24 nunca cambia desde aquí. El nombre abre
 // la ficha 360 (CRM23). En /conta/crm/clientes.
@@ -96,7 +97,7 @@ export default function ClientesPage() {
         {!q.isLoading && clientes.length > 0 && (
           <section className="crm-totales" aria-label="Resumen de clientes">
             <Total icono={CircleCheck} color="verde" etiqueta="Activos" cifra={cuantos.activos} sub={`${euros(cobro)} al mes · estimado`} alAbrir={() => setFiltro('activos')} />
-            <Total icono={Users} color="gris" etiqueta="Inactivos" cifra={cuantos.inactivos} sub="Sin cobro activo" alAbrir={() => setFiltro('inactivos')} />
+            <Total icono={Users} color="gris" etiqueta="Inactivos" cifra={cuantos.inactivos} sub="Sin cuota en marcha" alAbrir={() => setFiltro('inactivos')} />
             <Total icono={AlertTriangle} color="ambar" etiqueta="Por revisar" cifra={cuantos.revisar} sub="Sumied y tu CRM anterior no coinciden" alAbrir={() => setFiltro('revisar')} />
             <Total icono={FileText} color="turquesa" etiqueta="Solo renta" cifra={cuantos.solo_renta} sub="Les hacemos la renta y nada más" alAbrir={() => setFiltro('solo_renta')} />
             {cuantos.suspendidos > 0 && <Total icono={Ban} color="rosa" etiqueta="Suspendidos" cifra={cuantos.suspendidos} sub="Por impago: se levanta al pagar" alAbrir={() => setFiltro('suspendidos')} />}

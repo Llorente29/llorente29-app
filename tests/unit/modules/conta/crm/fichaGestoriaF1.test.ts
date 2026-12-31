@@ -1,6 +1,7 @@
 // CRM27 · Ficha de gestoría F1: cifras de dinero (modeloCobros) y registro de secciones. Datos inventados.
 import { describe, expect, it } from 'vitest'
-import { aEuros, clienteDesdeTexto, cobradoPorMes, diaCorto, resumenCobros, type DatosCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import { aEuros, clienteDesdeTexto, cobradoPorMes, diaCorto, enMarcha, resumenCobros, type DatosCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import { cuotasDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { registrarCifra, registrarSeccion, seccionesDe, cifrasRegistradas, vaciarRegistro, type ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
 const susc = (o: Partial<DatosCobros['suscripciones'][number]>) => ({ gc_id: 'S1', nombre: 'Cuota', estado: 'active', al_mes: 100, inicio: '2022-02-10', proximo_cobro_fecha: '2027-01-04', proximo_cobro_importe: 50, ...o })
@@ -18,6 +19,21 @@ describe('resumenCobros', () => {
     expect(r.proximo).toEqual({ fecha: '2027-01-04', importe: 375.2, cuantos: 2, siguiente: { fecha: '2027-01-08', importe: 233.2 } })
     expect(r.clienteDesde).toBe('2021-05-01')
     expect(r.servicios).toEqual(['Laboral'])
+  })
+  it('DIR1 · la que está en pausa con su cuota en vigor también se paga (la cobra Sumied); sin cuota, o acabada, no', () => {
+    const linea = (gc: string, o: Partial<DatosCobros['lineas'][number]> = {}) => ({ servicio_id: 'x', suscripcion_gc_id: gc, baja_el: null, ...o })
+    const d: DatosCobros = {
+      suscripciones: [susc({ gc_id: 'A', al_mes: 6.4 }), susc({ gc_id: 'P', estado: 'paused', al_mes: '63.60' }), susc({ gc_id: 'Q', estado: 'paused' }),
+        susc({ gc_id: 'R', estado: 'paused' }), susc({ gc_id: 'S', estado: 'paused' }), susc({ gc_id: 'T', estado: 'cancelled' })],
+      lineas: [linea('P', { hasta: '2099-01-01' }), linea('R', { hasta: '2026-01-01' }), linea('S', { baja_el: '2026-01-01' }), linea('T')],
+      servicios: new Map([['x', 'Autónomos']]),
+    }
+    expect(enMarcha(d, '2026-12-31').map((s) => s.gc_id)).toEqual(['A', 'P'])
+    const r = resumenCobros(d)
+    expect([r.pagaAlMes, r.activas]).toEqual([70, 2])
+    // Lo que va a cargar GoCardless sigue siendo solo de las suyas.
+    expect(r.cargos.map((c) => c.gcId)).toEqual(['A'])
+    expect(cuotasDe(d, null, []).totalCent).toBe(7000)
   })
   it('sin suscripciones activas no inventa nada', () => {
     const r = resumenCobros({ suscripciones: [susc({ estado: 'cancelled' })], lineas: [], servicios: new Map() })

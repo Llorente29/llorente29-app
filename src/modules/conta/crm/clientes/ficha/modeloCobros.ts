@@ -3,6 +3,7 @@
 // CRM27 · Ficha de gestoría F1. Lógica PURA de las cifras de dinero de la ficha: lo que paga al mes, su próximo cobro,
 // desde cuándo es cliente, sus servicios y lo cobrado por mes. Sin red: la lectura está en api.ts (leerCobrosCliente).
 import type { ModeloFicha } from '@/modules/conta/gestoria/g04/modelo'
+import { hoyMadrid } from '@/modules/conta/crm/clientes/ficha/modeloRejilla'
 
 export interface FilaSuscripcion {
   gc_id: string
@@ -15,6 +16,8 @@ export interface FilaSuscripcion {
 }
 export interface FilaLineaCobro {
   servicio_id: string | null; suscripcion_gc_id: string | null; baja_el: string | null
+  /** Hasta cuándo vale la cuota (AAAA-MM-DD); sin fecha, sigue. */
+  hasta?: string | null
   /** Datos reales (19/12): para contar los trabajadores de una cuota por trabajador («6 trabajadores», en gris). */
   employee_id?: string | null; empleado_nombre?: string | null
 }
@@ -28,10 +31,21 @@ const num = (v: number | string | null | undefined): number => {
 }
 const redondear = (n: number) => Math.round(n * 100) / 100
 
+/**
+ * DIR1 · Las suscripciones que el cliente está pagando: la que cobra GoCardless y la que está en pausa con su cuota en vigor en
+ * Sumied (la cobra Sumied, como en Anny). La misma regla que el Directorio (conta_crm_identidad_calcular).
+ */
+export function enMarcha(d: DatosCobros, hoy: string = hoyMadrid()): FilaSuscripcion[] {
+  const vale = (f: string | null | undefined) => !f || f.slice(0, 10) >= hoy
+  const conCuota = new Set(d.lineas.filter((l) => vale(l.baja_el) && vale(l.hasta)).map((l) => l.suscripcion_gc_id))
+  return d.suscripciones.filter((s) => s.estado === 'active' || (s.estado === 'paused' && conCuota.has(s.gc_id)))
+}
+
 export interface ProximoCobro { fecha: string; importe: number; siguiente: { fecha: string; importe: number } | null; cuantos: number }
 
 export interface ResumenCobros {
   pagaAlMes: number | null
+  /** Cuotas en marcha (las que suman `pagaAlMes`). */
   activas: number
   proximo: ProximoCobro | null
   /** Fecha (AAAA-MM-DD) de la suscripción más antigua. */
@@ -43,10 +57,10 @@ export interface ResumenCobros {
 }
 
 export function resumenCobros(d: DatosCobros): ResumenCobros {
-  const activas = d.suscripciones.filter((s) => s.estado === 'active')
+  const activas = enMarcha(d)
   const inicios = d.suscripciones.map((s) => s.inicio).filter((x): x is string => !!x).sort()
   const cargos = activas
-    .filter((s) => !!s.proximo_cobro_fecha)
+    .filter((s) => s.estado === 'active' && !!s.proximo_cobro_fecha)
     .map((s) => ({ gcId: s.gc_id, nombre: s.nombre?.trim() || 'Suscripción', fecha: s.proximo_cobro_fecha as string, importe: num(s.proximo_cobro_importe) }))
     .sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : a.nombre.localeCompare(b.nombre, 'es')))
   const dias = [...new Set(cargos.map((c) => c.fecha))]

@@ -18,6 +18,8 @@ declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; ua constant u
 begin
   insert into public.party (id, account_id, name, source) values (p1, a, 'Inventada JUS1 con modelos', 'manual'), (p2, a, 'Inventada JUS1 sin modelos', 'manual');
   insert into public.party_role (party_id, account_id, role) values (p1, a, 'customer'), (p2, a, 'customer') on conflict do nothing;
+  -- DIR1 (31/12): el agente mira el Directorio, que calcula el motor cada 10 minutos. Aquí se pone a mano.
+  insert into public.conta_crm_cliente_estado (party_id, account_id, estado, porque) values (p1, a, 'activo', 'Prueba JUS1'), (p2, a, 'activo', 'Prueba JUS1') on conflict (party_id) do nothing;
   insert into public.conta_crm_cliente_responsable (account_id, party_id, user_id, area, estado, origen) values (a, p1, ua, 'fiscal', 'vigente', 'sumied');
   insert into public.conta_crm_cliente_modelo (account_id, party_id, form_code, cadence, valid_from, origen, creado_por_nombre) values (a, p1, '303', 'quarterly', make_date(y, 1, 1), 'manual', 'Prueba JUS1');
   -- Dos plazos puestos a mano, para que la prueba valga cualquier día del año.
