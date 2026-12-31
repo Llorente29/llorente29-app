@@ -12,6 +12,8 @@ import './proximoCobro.css'
 
 const clientes = (n: number) => `${n} ${n === 1 ? 'cliente' : 'clientes'}`
 const conSigno = (c: number) => (c > 0 ? `+${euros(c)}` : euros(c))
+/** El importe no se separa de su símbolo al partir la línea. */
+const junto = (t: string) => t.replace(/ €/g, '\u00a0€')
 const mayus = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 const momento = (iso: string) => new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
 
@@ -48,8 +50,8 @@ function Fila({ f, ruta, mixto }: { f: FilaCobro; ruta: string | null; mixto: bo
       <td className="pco-num pco-fuerte">{euros(f.ahoraCent)}</td>
       <td className="pco-num pco-dif">{f.difCent ? conSigno(f.difCent) : '—'}</td>
       <td className="pco-motivo">
-        {f.avisos.map((a) => <p key={a.tipo} className="pco-aviso">{a.texto}</p>)}
-        {(!aviso || f.difCent !== 0) && <p>{f.motivo}</p>}
+        {f.avisos.map((a) => <p key={a.tipo} className="pco-aviso">{junto(a.texto)}</p>)}
+        {(!aviso || f.difCent !== 0) && <p>{junto(f.motivo)}</p>}
       </td>
     </tr>
   )
@@ -133,13 +135,13 @@ export function ProximoCobro({ modelo: p, empresaId, empresas, aprobacion, leido
           {p.porResolver.length > 0 && (
             <section>
               <h2>Por resolver</h2>
-              <ul>{p.porResolver.map((f) => <li key={f.clave}>{f.partyId ? <Link to={rutaFicha(f.partyId)}>{f.cliente}</Link> : <b>{f.cliente}</b>}{f.avisos.map((x) => <p key={x.tipo}>{x.texto}</p>)}</li>)}</ul>
+              <ul>{p.porResolver.map((f) => <li key={f.clave}>{f.partyId ? <Link to={rutaFicha(f.partyId)}>{f.cliente}</Link> : <b>{f.cliente}</b>}{f.avisos.map((x) => <p key={x.tipo}>{junto(x.texto)}</p>)}</li>)}</ul>
             </section>
           )}
           {p.noSeCobran.length > 0 && (
             <section>
               <h2>No entran en este cobro</h2>
-              <ul>{p.noSeCobran.map((f) => <li key={f.partyId}><Link to={rutaFicha(f.partyId)}>{f.cliente}</Link><p>{f.texto}</p></li>)}</ul>
+              <ul>{p.noSeCobran.map((f) => <li key={f.partyId}><Link to={rutaFicha(f.partyId)}>{f.cliente}</Link><p>{junto(f.texto)}</p></li>)}</ul>
             </section>
           )}
         </aside>
