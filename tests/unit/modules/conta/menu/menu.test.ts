@@ -89,6 +89,7 @@ describe('Menú nuevo · dónde estás', () => {
   }
   it('la pantalla abierta, una de sus formas o una ficha de más adentro', () => {
     expect(en('libros/mayor/libro-mayor')).toEqual(['contabilidad', 'mayor', true])
+    expect(en('libros/mayor/mayor-nuevo')).toEqual(['contabilidad', 'mayorNuevo', true])
     expect(en('libros/balances/balance', '?ver=detallado')).toEqual(['contabilidad', 'balance', true])
     expect(en('ventas/facturas/123')).toEqual(['facturas', 'emitidas', false])
   })
