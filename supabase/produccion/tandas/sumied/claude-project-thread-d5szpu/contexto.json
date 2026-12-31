@@ -2,7 +2,7 @@
  "_que": "ALT14 · lista de asientos con permiso y cuatro funciones del alta. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-31T00:50Z",
  "tanda": {
-  "supabase/migrations/20261231T0130_d5szpu_alt14_asientos_permitidos.sql": "260a25685c99b69c8a5268562d1c3ad2"
+  "supabase/migrations/20261231T0130_d5szpu_alt14_asientos_permitidos.sql": "441caa100d7ed17a5dcdf5bdbbbdcdbd"
  },
  "contexto": {
   "tablas": [],

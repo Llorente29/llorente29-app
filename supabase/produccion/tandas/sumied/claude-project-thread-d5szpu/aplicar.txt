@@ -1,4 +1,4 @@
 # ALT14 · Un asiento mal hecho en ERP10 entra tal cual si Julio lo ha dicho, uno a uno. Rama claude/project-thread-d5szpu.
-#   0130  CREA la lista de asientos con permiso (6 filas) y tres funciones, y cambia un trozo de cuatro funciones del alta de sociedades. Ninguna fila que ya hubiera cambia.
+#   0130  CREA la lista de asientos con permiso (6 filas) y cuatro funciones, y cambia un trozo de cuatro funciones del alta de sociedades. Ninguna fila que ya hubiera cambia.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
 supabase/migrations/20261231T0130_d5szpu_alt14_asientos_permitidos.sql

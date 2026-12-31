@@ -4,7 +4,7 @@
 --   1 · se aplica dos veces: respaldos, permisos y la lista, que en una base sin esas sociedades queda vacía
 --   2 · un asiento descuadrado por 2,00 € y otro con una línea sin cuenta, los dos sin permiso: paran en la comprobación
 --   3 · con permiso, la sociedad entra entera: el descuadrado, tal cual y marcado; la línea sin cuenta, en la 555 y dicho en su concepto. Con otra diferencia, vuelve a parar
---   4 · un asiento que no es de la lista, con la marca y el permiso de otra diferencia, no se puede validar
+--   4 · un asiento que no es de la lista no se puede validar aunque alguien le ponga la marca con su diferencia; ni el de la lista, con otra diferencia
 --   5 · la vuelta atrás
 --
 -- sin usuario: lo del servidor se llama como service_role, dentro del bloque.
@@ -39,7 +39,8 @@ do $$ begin
   if (select count(*) from public.funcion_respaldo r join _f on r.firma::regprocedure = _f.f::regprocedure and r.huella = _f.antes where r.migracion = '20261231T0130') <> 4 then
     raise exception 'PRUEBA ALT14 · 1: los respaldos no son las funciones de antes.'; end if;
   if has_table_privilege('authenticated', 'public.conta_alta_asiento_permitido', 'select') or has_table_privilege('service_role', 'public.conta_alta_asiento_permitido', 'insert')
-     or has_function_privilege('authenticated', 'public._conta_alta_linea_sin_cuenta(uuid)', 'execute') or has_function_privilege('authenticated', 'public._conta_descuadre_permitido_de(uuid,text,text,date,numeric)', 'execute') then
+     or has_function_privilege('authenticated', 'public._conta_alta_linea_sin_cuenta(uuid)', 'execute') or has_function_privilege('authenticated', 'public._conta_alta_cuenta_permitida(uuid,text,jsonb)', 'execute')
+     or has_function_privilege('anon', 'public._conta_descuadre_permitido_de(uuid,text,text,date,numeric)', 'execute') or not has_function_privilege('authenticated', 'public._conta_descuadre_permitido_de(uuid,text,text,date,numeric)', 'execute') then
     raise exception 'PRUEBA ALT14 · 1: la lista la puede tocar o leer quien no debe.'; end if;
   if exists (select 1 from public.conta_alta_asiento_permitido) then raise exception 'PRUEBA ALT14 · 1: la lista no está vacía.'; end if;
   raise notice 'PRUEBA ALT14 · 1: dos veces, respaldos y permisos. OK';
@@ -107,8 +108,13 @@ begin
   if (r->>'ok')::boolean or r->>'causa' <> 'sin_cuenta' then raise exception 'PRUEBA ALT14 · 2: con una línea sin cuenta y sin permiso no para: %', r; end if;
   raise notice 'PRUEBA ALT14 · 2: sin permiso, para. OK';
   -- 3 · Con permiso para -2,00 € en el 2/2 y para la línea del 9/3. Con -2,01 €, para.
-  insert into public.conta_alta_asiento_permitido (account_id, codigo, serie, documento, fecha, descuadre, cuenta, permiso)
-  values (a, '99401', '2', '2', '2026-01-10', -200, null, 'Prueba'), (a, '99401', '9', '3', '2026-01-10', null, '55500000', 'Prueba');
+  insert into public.conta_alta_asiento_permitido (account_id, codigo, serie, documento, fecha, descuadre, cuenta, importe, permiso)
+  values (a, '99401', '2', '2', '2026-01-10', -200, null, null, 'Prueba'), (a, '99401', '9', '3', '2026-01-10', null, '55500000', 402, 'Prueba');
+  r := pg_temp.leida(i, t, 200, true);
+  if (r->>'ok')::boolean or r->>'causa' <> 'sin_cuenta' then raise exception 'PRUEBA ALT14 · 3: con otro importe en la línea sin cuenta no para: %', r; end if;
+  if public._conta_alta_cuenta_permitida(a, '99401', '{"serie":"9","documento":3,"fecha":20260110,"lineas":[{"cuenta":"","debe":201,"haber":0},{"cuenta":"","debe":201,"haber":0}]}') is not null then
+    raise exception 'PRUEBA ALT14 · 3: valen dos líneas sin cuenta.'; end if;
+  update public.conta_alta_asiento_permitido set importe = 403 where serie = '9';
   r := pg_temp.leida(i, t, 201, true);
   if (r->>'ok')::boolean or r->>'causa' <> 'descuadrada' then raise exception 'PRUEBA ALT14 · 3: con otra diferencia que la permitida no para: %', r; end if;
   set local role service_role;
@@ -118,7 +124,7 @@ begin
   select string_agg(concat_ws('/', l->>'cuenta', l->>'debe', l->>'concepto'), ' ' order by n) into v from public.conta_alta_sociedad_pagina g, jsonb_array_elements(g.filas) f, jsonb_array_elements(f->'lineas') with ordinality x(l, n)
    where g.item_id = i and g.que = 'apuntes' and f->>'serie' = '9';
   if v is distinct from '62900000/1000/x 55500000/403/Recargo (en ERP10, sin cuenta) 41000911/0/x /0/x' then raise exception 'PRUEBA ALT14 · 3: la línea sin cuenta queda así: %', v; end if;
-  if public._conta_alta_linea_sin_cuenta(i) <> 1 or v is distinct from (select string_agg(concat_ws('/', l->>'cuenta', l->>'debe', l->>'concepto'), ' ' order by n) from public.conta_alta_sociedad_pagina g, jsonb_array_elements(g.filas) f, jsonb_array_elements(f->'lineas') with ordinality x(l, n)
+  if public._conta_alta_linea_sin_cuenta(i) <> 0 or v is distinct from (select string_agg(concat_ws('/', l->>'cuenta', l->>'debe', l->>'concepto'), ' ' order by n) from public.conta_alta_sociedad_pagina g, jsonb_array_elements(g.filas) f, jsonb_array_elements(f->'lineas') with ordinality x(l, n)
    where g.item_id = i and g.que = 'apuntes' and f->>'serie' = '9') then raise exception 'PRUEBA ALT14 · 3: la segunda vez cambia la línea.'; end if;
   set local role service_role;
   v_empresa := (public.conta_alta_sociedad_empresa(i, t)->>'company_id')::uuid;
@@ -144,9 +150,10 @@ begin
   reset role;
   select string_agg(concat_ws(':', external_series || '/' || external_number, status, (select sum(l.debit) || '/' || sum(l.credit) from public.journal_line l where l.entry_id = j.id),
            (select x->>'diferencia' || '/' || (x->>'permitido') from jsonb_array_elements(j.reasons) x where x->>'decision' = 'descuadre-de-diez'),
+           (select x->>'porque' from jsonb_array_elements(j.reasons) x where x->>'decision' = 'linea-sin-cuenta-de-diez'),
            (select l.concept from public.journal_line l join public.company_account c on c.id = l.company_account_id and c.code = '55500000' where l.entry_id = j.id)), ' ' order by external_series, external_number) into v
     from public.journal_entry j where j.company_id = v_empresa;
-  if v is distinct from '2/1:validado:121.00/121.00 2/2:validado:121.00/123.00:-2.00/true 2/3:validado:121.00/121.00 9/3:validado:14.03/14.03:Recargo (en ERP10, sin cuenta)' then raise exception 'PRUEBA ALT14 · 3: los asientos: %', v; end if;
+  if v is distinct from '2/1:validado:121.00/121.00 2/2:validado:121.00/123.00:-2.00/true 2/3:validado:121.00/121.00 9/3:validado:14.03/14.03:En ERP10 tiene una línea de 4.03 € sin cuenta; aquí está en la 55500000:Recargo (en ERP10, sin cuenta)' then raise exception 'PRUEBA ALT14 · 3: los asientos: %', v; end if;
   raise notice 'PRUEBA ALT14 · 3: con permiso entran tal cual y marcados: %. OK', v;
 end $$;
 
@@ -158,10 +165,16 @@ do $$ declare e uuid := (select empresa from _e); x uuid; begin
   if exists (select 1 from public.journal_entry j, public.conta_motivos_para_validar(j.id) m where j.company_id = e and j.source_type = 'migrated' and m.codigo = 'no_cuadra') then raise exception 'PRUEBA ALT14 · 4: el permitido no vale.'; end if;
   set constraints all immediate;
   alter table public.journal_entry disable trigger user;
-  update public.journal_entry set reasons = '[{"decision":"descuadre-de-diez","permitido":true,"diferencia":-1.99}]' where company_id = e and external_series = '2' and external_number = '2';
+  alter table public.journal_line disable trigger user;
+  -- La marca puesta a mano, con su diferencia y todo, en uno que no está en la lista.
+  update public.journal_entry set reasons = '[{"decision":"descuadre-de-diez","permitido":true,"diferencia":-500}]' where company_id = e and external_series = '2' and external_number = '1';
+  update public.journal_line l set credit = credit + 500 from public.journal_entry j where j.id = l.entry_id and j.company_id = e and j.external_series = '2' and j.external_number = '1' and l.credit > 0;
+  -- Y el de la lista, con un céntimo más.
+  update public.journal_line l set credit = credit + 0.01 from public.journal_entry j where j.id = l.entry_id and j.company_id = e and j.external_series = '2' and j.external_number = '2' and l.credit > 0;
+  alter table public.journal_line enable trigger user;
   alter table public.journal_entry enable trigger user;
-  if not exists (select 1 from public.journal_entry j, public.conta_motivos_para_validar(j.id) m where j.company_id = e and j.external_series = '2' and j.external_number = '2' and m.codigo = 'no_cuadra') then
-    raise exception 'PRUEBA ALT14 · 4: vale un permiso de otra diferencia.'; end if;
+  if (select count(*) from public.journal_entry j, public.conta_motivos_para_validar(j.id) m where j.company_id = e and j.external_series = '2' and j.external_number in ('1', '2') and m.codigo = 'no_cuadra') <> 2 then
+    raise exception 'PRUEBA ALT14 · 4: vale una marca puesta a mano o un permiso de otra diferencia.'; end if;
   raise notice 'PRUEBA ALT14 · 4: solo lo traído y solo por su diferencia. OK';
 end $$;
 
@@ -169,7 +182,7 @@ end $$;
 \i supabase/vuelta-atras/20261231T0130_d5szpu_alt14_asientos_permitidos.down.sql
 do $$ begin
   if exists (select 1 from _f where antes <> md5(pg_get_functiondef(f::regprocedure))) or to_regprocedure('public._conta_descuadre_permitido(uuid,text,text,text,date,numeric)') is not null
-     or to_regprocedure('public._conta_alta_linea_sin_cuenta(uuid)') is not null or to_regclass('public.conta_alta_asiento_permitido') is not null then
+     or to_regprocedure('public._conta_alta_linea_sin_cuenta(uuid)') is not null or to_regprocedure('public._conta_alta_cuenta_permitida(uuid,text,jsonb)') is not null or to_regclass('public.conta_alta_asiento_permitido') is not null then
     raise exception 'PRUEBA ALT14 · 5: la vuelta atrás no lo deja como estaba.'; end if;
   raise notice 'PRUEBA ALT14 · 5: la vuelta atrás. OK';
 end $$;
