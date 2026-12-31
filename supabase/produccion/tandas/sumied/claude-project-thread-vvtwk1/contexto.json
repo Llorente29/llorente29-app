@@ -1,8 +1,9 @@
 {
  "_que": "VEN4 · Las ventas en papel de los clientes de módulos.",
- "medido": "2026-12-31T00:10Z",
+ "medido": "2026-12-31T01:41Z",
  "tanda": {
-  "supabase/migrations/20261231T0100_vvtwk1_ven4_modulos_encender.sql": "afa71753cd23ac069c392e5a7d9cfc1f"
+  "supabase/migrations/20261231T0100_vvtwk1_ven4_modulos_encender.sql": "afa71753cd23ac069c392e5a7d9cfc1f",
+  "supabase/migrations/20261231T0200_vvtwk1_ven4_tres_de_un_pdf.sql": "0bd0397e1bb434473ba68f046ff29df2"
  },
  "contexto": {
   "tablas": [

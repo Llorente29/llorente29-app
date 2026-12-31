@@ -1,2 +1,3 @@
 # VEN4 · las ventas en papel de los clientes de módulos. Desde la rama, solo en ROLLBACK.
 supabase/migrations/20261231T0100_vvtwk1_ven4_modulos_encender.sql
+supabase/migrations/20261231T0200_vvtwk1_ven4_tres_de_un_pdf.sql

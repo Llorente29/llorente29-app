@@ -1,3 +1,4 @@
 # VEN4 · en orden inverso.
 cuenta: scripts/conta/produccion/cuentas/ven3-la-primera.sql
+supabase/vuelta-atras/20261231T0200_vvtwk1_ven4_tres_de_un_pdf.down.sql
 supabase/vuelta-atras/20261231T0100_vvtwk1_ven4_modulos_encender.down.sql
