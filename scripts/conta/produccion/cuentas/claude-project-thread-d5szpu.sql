@@ -1,6 +1,6 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
 --
--- ALT14 · LO QUE CUENTA LA TANDA, antes y después, en las sociedades dadas de alta. SOLO LEE: ni un asiento, ni un apunte, ni un saldo cambia.
+-- ALT15 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE: es un índice, y nada cambia.
 select clave, valor from (
   select 1 o, 'sociedades dentro · asientos' clave, count(*)::text valor from public.journal_entry j join public.conta_alta_sociedad s on s.company_id = j.company_id and s.estado = 'dentro' where j.created_at < timestamptz '2026-12-31 00:00:00+01'
   union all
