@@ -21,6 +21,8 @@ export const leerBuzon = (cuenta: string, todo: boolean) => rpc<Buzon>('conta_cy
 export const apuntar = (cuenta: string, datos: DatosNueva) => rpc<{ id: string; texto: string }>('conta_cyn_apuntar', { p_cuenta: cuenta, p_datos: datos })
 export const plazoDesde = (cuenta: string, tipo: string, desde: string) =>
   rpc<{ dias: number; habiles: boolean; hasta: string | null }>('conta_cyn_plazo_desde', { p_cuenta: cuenta, p_tipo: tipo, p_desde: desde })
+/** Hasta cuándo, contando las palabras de la carta desde el día en que se abrió. Null si no se entiende seguro. */
+export const plazoDeLaCarta = (texto: string, desde: string) => rpc<{ hasta: string } | null>('conta_cyn_plazo_carta', { p_texto: texto, p_desde: desde })
 export const ponerPlazo = (id: string, hasta: string | null, origen: 'leido' | 'tabla' | 'persona', abierta: string | null) =>
   rpc<string>('conta_cyn_poner_plazo', { p_notificacion: id, p_plazo_hasta: hasta, p_plazo_origen: origen, p_abierta_el: abierta })
 export const asignar = (id: string, v: { party?: string; responsable?: string }) =>
@@ -52,6 +54,14 @@ export async function guardarAjuste(cuenta: string, a: AjusteBuzon): Promise<voi
   const { error } = await tabla('conta_cyn_ajuste').upsert({ account_id: cuenta, ...a, updated_at: new Date().toISOString() })
   if (error) throw new Error(mensaje('No se ha podido guardar', error))
 }
+
+/** COR1 · La recogida del correo de contacto@: si está, cómo fue la última pasada y qué no se ha podido leer. */
+export interface RecogidaCorreo {
+  puede: boolean; conectado: boolean; activa: boolean; pasada_at: string | null; fallo: string | null; traidas: number; mirados: number
+  sin_leer: { asunto: string | null; enviado_at: string | null }[]
+}
+export const leerRecogida = (cuenta: string) => rpc<RecogidaCorreo>('conta_cyn_correo_estado', { p_cuenta: cuenta })
+export const encenderRecogida = (cuenta: string, activa: boolean) => rpc<boolean>('conta_cyn_correo_encender', { p_cuenta: cuenta, p_activa: activa })
 
 export const leerMsNotifica = (cuenta: string) => rpc<MsNotifica>('conta_msnotifica_estado', { p_cuenta: cuenta })
 export const crearDireccion = (cuenta: string) => rpc<string>('conta_msnotifica_direccion_crear', { p_cuenta: cuenta })

@@ -14,7 +14,9 @@ export interface Notificacion {
   puesta_at: string; abrir_hasta: string; estado: Estado; estado_origen: string | null
   abierta_at: string | null; abierta_por: string | null; plazo_hasta: string | null; contestada_at: string | null
   responsable_id: string | null; responsable: string | null; tarea_id: string | null
-  origen: 'manual' | 'agente' | 'msnotifica'; creado_at: string; documentos: number
+  origen: 'manual' | 'agente' | 'msnotifica' | 'correo'; creado_at: string; documentos: number
+  /** COR1 · Lo leído en el documento, sin comprobar: qué día se notificó, hasta cuándo se contesta y cómo lo dice. */
+  propuesta?: { abierta?: string; hasta?: string; plazo?: string } | null
 }
 export interface Buzon { anteriores: number; filas: Notificacion[] }
 
@@ -27,7 +29,7 @@ export const ESTADO: Record<Estado, { nombre: string; tono: TonoChip }> = {
   archivada: { nombre: 'Archivada', tono: 'neutro' },
 }
 export const VIAS: Record<string, string> = { dehu: 'DEHú', seg_social: 'Seguridad Social', otra: 'Otra sede o por correo postal' }
-export const ORIGEN: Record<Notificacion['origen'], string> = { manual: 'Apuntada a mano', agente: 'Recogida por Sumied', msnotifica: 'Recibida de MsNotifica' }
+export const ORIGEN: Record<Notificacion['origen'], string> = { manual: 'Apuntada a mano', agente: 'Recogida por Sumied', msnotifica: 'Recibida de MsNotifica', correo: 'Recogida del correo de contacto@' }
 export const ORGANISMOS = ['Agencia Tributaria', 'Seguridad Social (TGSS)', 'INSS', 'Inspección de Trabajo', 'SEPE', 'Ayuntamiento', 'Comunidad autónoma', 'Dirección General de Tráfico', 'Registro Mercantil']
 /** Los organismos cuyas notificaciones llegan por la sede de la Seguridad Social. */
 export const viaDe = (organismo: string): string => (/seguridad social|tgss|inss/i.test(organismo) ? 'seg_social' : 'dehu')
@@ -40,9 +42,14 @@ export function dia(f: Pick<Notificacion, 'estado' | 'plazo_hasta' | 'abrir_hast
   return f.estado === 'sin_abrir' || f.estado === 'caducada' ? diaMadrid(new Date(f.abrir_hasta)) : null
 }
 
+/** Recogida del correo, leída entera y sin plazo: tarjetas de NIF, concesiones… Nunca un requerimiento, una sanción o un embargo. */
+export const noPideNada = (f: Partial<Pick<Notificacion, 'tipo' | 'origen' | 'detalle' | 'propuesta'>>): boolean =>
+  f.origen === 'correo' && f.tipo === 'otra' && !f.propuesta?.plazo && !f.propuesta?.hasta && !/no ha podido leer/.test(f.detalle ?? '')
+
 export type Prisa = 'falta' | 'duda' | 'normal' | 'nada'
 /** Lo que queda, en palabras, y para qué. */
-export function plazo(f: Pick<Notificacion, 'estado' | 'plazo_hasta' | 'abrir_hasta' | 'contestada_at'>, ahora: Date): { texto: string; detalle: string; prisa: Prisa } {
+export function plazo(f: Pick<Notificacion, 'estado' | 'plazo_hasta' | 'abrir_hasta' | 'contestada_at'> & Partial<Pick<Notificacion, 'tipo' | 'origen' | 'detalle' | 'propuesta'>>, ahora: Date): { texto: string; detalle: string; prisa: Prisa } {
+  if (f.estado === 'por_revisar' && noPideNada(f)) return { texto: 'Compruébala', detalle: 'la carta no da ningún plazo', prisa: 'duda' }
   if (f.estado === 'por_revisar') return { texto: 'Pon el plazo', detalle: 'puede estar ya corriendo', prisa: 'falta' }
   if (f.estado === 'contestada') return { texto: `Contestada el ${fecha(f.contestada_at)}`, detalle: f.plazo_hasta ? `el plazo era el ${fecha(f.plazo_hasta)}` : '', prisa: 'nada' }
   if (f.estado === 'archivada') return { texto: 'Archivada', detalle: 'ya no avisa', prisa: 'nada' }
@@ -56,7 +63,7 @@ export function plazo(f: Pick<Notificacion, 'estado' | 'plazo_hasta' | 'abrir_ha
 
 /** Primero lo que ya está mal o puede estarlo, después por el día que manda, y al final lo que no tiene plazo y lo cerrado (lo último, arriba). */
 export function ordenar(filas: readonly Notificacion[]): Notificacion[] {
-  const grupo = (f: Notificacion) => (f.estado === 'caducada' || f.estado === 'por_revisar' ? 0 : !pendiente(f.estado) ? 3 : dia(f) ? 1 : 2)
+  const grupo = (f: Notificacion) => (f.estado === 'caducada' || f.estado === 'por_revisar' ? (noPideNada(f) ? 0.5 : 0) : !pendiente(f.estado) ? 3 : dia(f) ? 1 : 2)
   return [...filas].sort((a, b) => grupo(a) - grupo(b) || (grupo(a) === 1 ? dia(a)!.localeCompare(dia(b)!) : b.puesta_at.localeCompare(a.puesta_at)))
 }
 
@@ -86,6 +93,27 @@ export function salen(filas: readonly Notificacion[], p: Pestana, texto: string,
 /** Lo que se escribe al poner el plazo. */
 export interface Plazo { abierta: string; hasta: string; sin: boolean; origen: 'leido' | 'tabla' | 'persona' }
 export const plazoListo = (p: Plazo): boolean => !!p.abierta && (p.sin || !!p.hasta)
+
+/** ¿El plazo de la carta se cuenta desde que se recibe? «Tres meses desde que terminó la fase» no: contarlo desde ese día daría una fecha falsa y tardía. */
+export function desdeQueSeRecibe(plazo: string): boolean {
+  const t = plazo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const cuentas = [...t.matchAll(/\b(?:desde|a partir de[l]?|a contar|contad[oa]s?|tras|despues de[l]?)\b([^.;]*)/g)]
+  if (!cuentas.length) return !/\b(antes de|previ[oa]s?|anterior(es)? a)\b/.test(t)
+  return /notific|recep|recib|comunicacion|quincena/.test(cuentas[0][1]) || /quincena/.test(t)
+}
+
+/** «30/12/2026, 21:40», en hora de Madrid. */
+export const diaYHora = (iso: string): string =>
+  new Date(iso).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+/** Con qué se abre el formulario del plazo: lo que ya tiene; si no, lo leído en el documento; si no, hoy (o el último de los diez días si se pasó). La que ya llegó recogida, el día en que llegó: contar desde hoy alargaría el plazo. */
+export function plazoInicial(n: Notificacion, hoy: string): Plazo {
+  const abierta = n.estado === 'abierta', p = n.propuesta
+  return {
+    abierta: n.abierta_at ? diaMadrid(new Date(n.abierta_at)) : p?.abierta ? p.abierta : n.estado === 'caducada' ? diaMadrid(new Date(n.abrir_hasta)) : n.estado === 'por_revisar' ? diaMadrid(new Date(n.puesta_at)) : hoy,
+    hasta: n.plazo_hasta ?? (abierta ? '' : p?.hasta ?? ''), sin: (abierta && !n.plazo_hasta) || (n.estado === 'por_revisar' && noPideNada(n)), origen: 'leido',
+  }
+}
 
 /** «5, 2, 1» → [5, 2, 1]. Nulo si no se entiende. */
 export function diasDeAviso(texto: string): number[] | null {

@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2010-1",
+  "pr": 2010,
+  "fecha": "2026-12-30T21:24:55Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones",
+  "frase": "Las notificaciones que reenvías a tus clientes desde contacto@ entran solas en el buzón, con su documento, su cliente y el plazo leído para que lo confirmes. No avisan ni escriben a nadie.",
+  "ruta": "/conta/despacho/notificaciones"
+ }
+]

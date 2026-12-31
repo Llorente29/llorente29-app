@@ -1,0 +1,29 @@
+[
+ {
+  "id": "2013-1",
+  "pr": 2013,
+  "fecha": "2026-12-30T22:31:52Z",
+  "producto": "sumied",
+  "apartado": "DEHú",
+  "frase": "Prepara de una vez la petición de firma de todos tus clientes, revísala y mira en qué punto está cada uno.",
+  "ruta": "/conta/despacho/certificados"
+ },
+ {
+  "id": "2013-2",
+  "pr": 2013,
+  "fecha": "2026-12-30T22:31:52Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones",
+  "frase": "Cada notificación puede explicarse al cliente en sencillo: Sumied escribe la carta y tú la revisas.",
+  "ruta": "/conta/despacho/notificaciones"
+ },
+ {
+  "id": "2013-3",
+  "pr": 2013,
+  "fecha": "2026-12-30T22:31:52Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones",
+  "frase": "«¿Es de verdad?»: pega un correo o un SMS sospechoso y Sumied señala lo que no cuadra y lo busca en el buzón.",
+  "ruta": "/conta/despacho/notificaciones"
+ }
+]

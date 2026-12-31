@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2012-1",
+  "pr": 2012,
+  "fecha": "2026-12-30T21:53:17Z",
+  "producto": "sumied",
+  "apartado": "Contestar un requerimiento",
+  "frase": "Al abrir una notificación, Sumied te dice qué pide, qué facturas de esos periodos hay en los libros del cliente y cuáles faltan, y te deja un borrador de contestación para revisarlo. No envía ni presenta nada.",
+  "ruta": "/conta/despacho/notificaciones"
+ }
+]

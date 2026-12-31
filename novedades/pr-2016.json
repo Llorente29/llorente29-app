@@ -1,0 +1,29 @@
+[
+ {
+  "id": "2016-1",
+  "pr": 2016,
+  "fecha": "2026-12-30T22:49:26Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones, comprobar la carta",
+  "frase": "compara lo que liquida la Administración con lo que se presentó, importe a importe.",
+  "ruta": null
+ },
+ {
+  "id": "2016-2",
+  "pr": 2016,
+  "fecha": "2026-12-30T22:49:26Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones, embargos",
+  "frase": "con un embargo de un proveedor o de un trabajador, propone a quién y cuánto retener. Es solo una propuesta: la retención la decide y la hace una persona.",
+  "ruta": null
+ },
+ {
+  "id": "2016-3",
+  "pr": 2016,
+  "fecha": "2026-12-30T22:49:26Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones, aplazamientos",
+  "frase": "compara las próximas cuotas con el saldo del banco y avisa en pantalla de las que no caben.",
+  "ruta": null
+ }
+]

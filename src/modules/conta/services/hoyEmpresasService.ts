@@ -24,6 +24,8 @@ const FUNCION = 'conta_hoy_empresas'
  * por proveedor y lo hecho): el límite es por llamada, así que se hacen más pequeñas. Con 8, unos 0,9 s de media y la punta, a menos de la mitad del corte.
  * Es el mismo trabajo en más llamadas: las cifras no cambian.
  */
+/** Pausa antes de repetir una vez un grupo que falló. */
+export const PAUSA_REINTENTO_MS = 1500
 export const POR_LLAMADA = 8
 const A_LA_VEZ = 3
 
@@ -81,13 +83,17 @@ export async function leerHoyEmpresas(cuenta: string, ids: readonly string[], de
   const obrero = async () => {
     while (siguiente < pendientes.length) {
       const { grupo, resolver } = pendientes[siguiente++]
-      let r: Respuesta
-      try {
-        const { data, error } = await cliente.rpc(FUNCION, { p_account: cuenta, p_empresas: grupo, p_desde: desde })
-        if (faltaLaFuncion(error)) r = { estado: 'falta' }
-        else if (error) { console.error(`[hoy] ${mensaje('no se ha podido leer un grupo de empresas', error)}`); r = { estado: 'error' } }
-        else r = { estado: 'ok', filas: (data ?? {}) as Record<string, FilaHoy> }
-      } catch (e) { console.error('[hoy] no se ha podido leer un grupo de empresas', e); r = { estado: 'error' } }
+      let r: Respuesta = { estado: 'error' }
+      // Un grupo que falla (corte de 8 s por carga puntual de la base) se pide una vez más tras una pausa: casi siempre pasa.
+      for (let intento = 0; intento < 2 && r.estado === 'error'; intento++) {
+        if (intento > 0) await new Promise<void>((ok) => setTimeout(ok, PAUSA_REINTENTO_MS))
+        try {
+          const { data, error } = await cliente.rpc(FUNCION, { p_account: cuenta, p_empresas: grupo, p_desde: desde })
+          if (faltaLaFuncion(error)) r = { estado: 'falta' }
+          else if (error) { console.error(`[hoy] ${mensaje('no se ha podido leer un grupo de empresas', error)}`); r = { estado: 'error' } }
+          else r = { estado: 'ok', filas: (data ?? {}) as Record<string, FilaHoy> }
+        } catch (e) { console.error('[hoy] no se ha podido leer un grupo de empresas', e); r = { estado: 'error' } }
+      }
       if (r.estado !== 'ok') for (const id of grupo) memoria.delete(clave(id))   // lo que falló no se comparte: la próxima lectura lo vuelve a pedir
       resolver(r)
       if (r.estado === 'falta') { falta = true; for (const resto of pendientes.slice(siguiente)) resto.resolver({ estado: 'falta' }); return }

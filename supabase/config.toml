@@ -526,6 +526,16 @@ verify_jwt = false
 [functions.conta-dehu]
 verify_jwt = false
 
+# (31/12) SUB1 · conta-bdns: lee la web pública de convocatorias de subvenciones. Solo la llama su cron, con su llave.
+[functions.conta-bdns]
+verify_jwt = false
+
+[functions.conta-cyn-correo]
+verify_jwt = false
+
+[functions.conta-cyn-respuesta]
+verify_jwt = false
+
 # (25/12) REN22 · conta-renta-hacienda: trae los datos fiscales de una renta. verify_jwt = true: con la sesión de quien lo pide. APAGADA sin sus secretos.
 [functions.conta-renta-hacienda]
 verify_jwt = true
