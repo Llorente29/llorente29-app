@@ -258,6 +258,7 @@ export const AREAS: readonly Area[] = [
   { id: 'despacho', nombre: 'Despacho', nombreSinDespacho: 'Administración', icono: UserCog, de: 'todos', tarjetas: [
     { titulo: 'El mes', tipo: 'trabajar', soloDespacho: true, pantallas: [
       { id: 'resumenDespacho', nombre: 'Resumen del despacho', corto: 'Resumen', icono: LayoutDashboard, ruta: 'inicio/resumen/despacho' },
+      { id: 'cobrosDespacho', nombre: 'Próximo cobro', icono: Wallet, ruta: 'despacho/cobros' },
       { id: 'elMes', nombre: 'El mes de un vistazo', icono: CalendarDays, ruta: 'ventas/clientes-y-cuotas/inicio' },
       { id: 'cuotasMes', nombre: 'Lo previsto del mes', icono: CalendarClock, ruta: 'ventas/clientes-y-cuotas/cuotas-del-mes' },
       { id: 'cobroMes', nombre: 'Revisar el cobro', icono: Wallet, ruta: 'ventas/clientes-y-cuotas/cobro' },

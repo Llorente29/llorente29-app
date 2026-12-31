@@ -795,6 +795,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 40 },
     ] },
+  // PCO1 (31/12) · «Próximo cobro»: qué se va a cobrar, a quién y por qué cambia. Solo lee.
+  { id: 'cobrosDespacho', tipo: 'pantalla', nombre: 'Próximo cobro', icono: 'cobros', ruta: R.cobrosDespacho, prefijos: [R.cobrosDespacho], pestanaTrabajo: 'Próximo cobro', ve: { solo: 'gestoria' },
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 5 },
+    ] },
   // CUO1 (19/12) · «Cuotas del mes»: cada cuota frente a GoCardless, con Excel e «Igualar a GoCardless».
   { id: 'cuotasMes', tipo: 'pantalla', nombre: 'Lo previsto del mes', icono: 'facturacion', ruta: R.cuotasDelMes, prefijos: [R.cuotasDelMes], pestanaTrabajo: 'Lo previsto del mes', ve: { solo: 'gestoria' },
     en: [
