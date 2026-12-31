@@ -30,6 +30,7 @@ alter table public.conta_respaldo_d5szpu_iva_cuentas enable row level security;
 revoke all on public.conta_respaldo_d5szpu_iva_cuentas from public, anon, authenticated;
 
 set local lock_timeout = '20s';
+set local statement_timeout = '800s';   -- son unos 174.000 asientos a encadenar: con los 2 minutos de siempre se corta (57014 en el ensayo del 31/12)
 set constraints public.trg_journal_entry_valida_con_pdf immediate;
 alter table public.journal_entry disable trigger trg_journal_entry_inalterable;
 alter table public.journal_line disable trigger trg_journal_line_inalterable;
@@ -37,7 +38,7 @@ alter table public.journal_line disable trigger trg_journal_line_inalterable;
 do $$
 declare
   v_desde constant date := date '2025-01-01';
-  v_n integer; v_mal text; v_antes text; v_despues text; v_prev text; r record; e record;
+  v_n integer; v_mal text; v_antes text; v_despues text; v_prev text; v_ids uuid[]; v_prevs text[]; v_hashes text[]; r record; e record;
 begin
   drop table if exists pg_temp._a11, pg_temp._t11, pg_temp._l11, pg_temp._w11, pg_temp._c11;
   -- Los asientos traídos con dos o más cuotas del mismo libro y ninguna línea en él, con su factura.
@@ -82,6 +83,7 @@ begin
       join public.journal_line l on l.entry_id = j.id and l.withholding_rate_id is null and l.credit <> l.debit join public.company_account a on a.id = l.company_account_id and a.code like '4751%'
      where s.estado = 'dentro' and not exists (select 1 from _w11 w where w.factura = i.id) group by 1) q;
   if v_mal is not null then raise notice 'ALT11: compras con la 4751 en su asiento que se quedan sin retención en la factura, por no saber de qué es: %.', v_mal; end if;
+  analyze _a11; analyze _w11;
   create temp table _c11 on commit drop as select c, codigo, min(chain_seq) s, count(*) = count(chain_seq) en_cadena from (select c, codigo, chain_seq from _a11 union all select c, codigo, chain_seq from _w11) x group by 1, 2;
   if not exists (select 1 from _c11) then raise notice 'ALT11: no hay ninguna factura así. No se hace nada.'; return; end if;
   if exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas) then raise exception 'ALT11: ya se aplicó y hay facturas nuevas. Con dos pasadas no se podría volver atrás: hace falta otra migración.'; end if;
@@ -130,6 +132,7 @@ begin
                    where d.libro = 'issued' and z.total <> 0) y
            where y.suma = y.total or y.suma is null) x;   -- un tipo de ERP10 sin apunte en el asiento queda como tramo de más, y para
 
+  analyze _c11; analyze _t11;
   -- Cada apunte con su tramo: la misma cuota, uno a uno. El tipo, el vigente o el que lo fue (el 2 y el 7,5 % de 2024, en facturas llegadas en enero de 2025).
   -- Dos cuotas iguales de tipos distintos, por cómo acaba la cuenta (…04, …10, …21); si no lo dice, para.
   create temp table _l11 on commit drop as
@@ -145,6 +148,7 @@ begin
   select ap.*, tr.tipo, tr.base, tr.n tramos, tr.claro, (select z.id from public.tax_rate z where z.is_system and z.treatment = 'taxed' and z.tax_system = 'iva' and z.territory = 'peninsula_baleares' and z.rate = tr.tipo
            order by z.valid_to desc nulls first limit 1) tipo_id
     from ap left join tr on tr.asiento = ap.asiento and tr.cuota = ap.cuota and tr.k = ap.k;
+  analyze _l11;
   select string_agg(codigo || ': ' || n, ', ' order by codigo) into v_mal from (
     select codigo, count(distinct asiento) n from _l11 where tipo_id is null or tramos <> n or (not claro and acaba not in ('21', '10', '04')) or (acaba in ('21', '10', '04') and acaba::integer <> tipo) group by 1) q;
   if v_mal is not null then raise exception 'ALT11: hay facturas que no casan con sus tramos (%). No se toca nada.', v_mal; end if;
@@ -179,9 +183,11 @@ begin
   -- La cadena de cada sociedad, desde el primero que cambia hasta el último.
   for e in select c, codigo, s from _c11 loop
     select hash into v_prev from public.journal_entry where company_id = e.c and chain_seq < e.s order by chain_seq desc limit 1;
-    for r in select id from public.journal_entry where company_id = e.c and chain_seq >= e.s order by chain_seq loop
-      update public.journal_entry set prev_hash = v_prev, hash = public.journal_huella(v_prev, public.journal_entry_canonico(r.id)) where id = r.id returning hash into v_prev;
+    v_ids := '{}'; v_prevs := '{}'; v_hashes := '{}';
+    for r in select id, public.journal_entry_canonico(id) canonico from public.journal_entry where company_id = e.c and chain_seq >= e.s order by chain_seq loop
+      v_ids := array_append(v_ids, r.id); v_prevs := array_append(v_prevs, v_prev); v_prev := public.journal_huella(v_prev, r.canonico); v_hashes := array_append(v_hashes, v_prev);
     end loop;
+    update public.journal_entry j set prev_hash = h.p, hash = h.h from unnest(v_ids, v_prevs, v_hashes) h(id, p, h) where j.id = h.id;
     if public._conta_cadena_rota(e.c) <> 0 then raise exception 'ALT11: la cadena de la % no cuadra después.', e.codigo; end if;
   end loop;
 

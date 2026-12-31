@@ -2,11 +2,12 @@
 -- ALT11 · Los apuntes de I.V.A. de esas facturas otra vez sin tipo, fuera del libro, y las cadenas vueltas a encadenar.
 -- Su prueba: supabase/staging/sql/20261229_d5szpu_alt11_iva_varias_cuentas_prueba.sql
 set local lock_timeout = '20s';
+set local statement_timeout = '800s';   -- son unos 174.000 asientos a encadenar: con los 2 minutos de siempre se corta (57014 en el ensayo del 31/12)
 set constraints public.trg_journal_entry_valida_con_pdf immediate;
 alter table public.journal_entry disable trigger trg_journal_entry_inalterable;
 alter table public.journal_line disable trigger trg_journal_line_inalterable;
 do $$
-declare v_prev text; r record; e record;
+declare v_prev text; v_ids uuid[]; v_prevs text[]; v_hashes text[]; r record; e record;
 begin
   if to_regclass('public.conta_respaldo_d5szpu_iva_cuentas') is null or not exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas) then return; end if;
   -- Si alguien ha cambiado después una de esas retenciones, para: quitarla dejaría la factura descuadrada.
@@ -23,9 +24,11 @@ begin
   -- La cadena se vuelve a encadenar entera desde el primero: después han podido entrar asientos nuevos.
   for e in select j.company_id c, min(j.chain_seq) s from public.journal_entry j join public.conta_respaldo_d5szpu_iva_cuentas b on b.tabla = 'journal_entry' and j.id = b.fila group by 1 loop
     select hash into v_prev from public.journal_entry where company_id = e.c and chain_seq < e.s order by chain_seq desc limit 1;
-    for r in select id from public.journal_entry where company_id = e.c and chain_seq >= e.s order by chain_seq loop
-      update public.journal_entry set prev_hash = v_prev, hash = public.journal_huella(v_prev, public.journal_entry_canonico(r.id)) where id = r.id returning hash into v_prev;
+    v_ids := '{}'; v_prevs := '{}'; v_hashes := '{}';
+    for r in select id, public.journal_entry_canonico(id) canonico from public.journal_entry where company_id = e.c and chain_seq >= e.s order by chain_seq loop
+      v_ids := array_append(v_ids, r.id); v_prevs := array_append(v_prevs, v_prev); v_prev := public.journal_huella(v_prev, r.canonico); v_hashes := array_append(v_hashes, v_prev);
     end loop;
+    update public.journal_entry j set prev_hash = h.p, hash = h.h from unnest(v_ids, v_prevs, v_hashes) h(id, p, h) where j.id = h.id;
     if public._conta_cadena_rota(e.c) <> 0 then raise exception 'ALT11: una cadena no cuadra al volver.'; end if;
   end loop;
   if exists (select 1 from public.conta_respaldo_d5szpu_iva_cuentas b join public.journal_entry j on j.id = b.fila where b.tabla = 'journal_entry' and j.hash is distinct from b.antes->>'hash') then
