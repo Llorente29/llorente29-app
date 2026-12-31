@@ -16,6 +16,11 @@
 -- asiento validado, propuesto o borrador y enlace de Diez): 0 diferencias en las 387 (14.015 para mirar y 1.738 por aclarar) y de 19,6 s a 5,7 s.
 -- Vuelta atrás: supabase/vuelta-atras/20261231T0100_ewktuk_hoy_facturas_ligera.down.sql
 
+set local lock_timeout = '10s';
+
+-- Respaldo de la función que se cambia (byte a byte): la vuelta atrás la deja como estaba (_restaurar_funcion).
+select public._respaldar_funcion('public._conta_hoy_facturas(uuid,uuid[],timestamptz)', '20261231T0100_ewktuk_hoy_facturas_ligera');
+
 create or replace function public._conta_hoy_facturas_estado(p_account uuid, p_company uuid, p_desde date, p_hasta date)
 returns table (mirar int, aclarar int)
 language plpgsql stable security definer set search_path = public as $$

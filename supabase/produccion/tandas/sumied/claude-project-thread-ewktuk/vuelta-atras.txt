@@ -1,3 +1,3 @@
-# Vuelta atrás: quita el índice. No hay datos que perder.
-supabase/vuelta-atras/20261228T1300_ewktuk_hoy_indices_recibidas.down.sql
-cuenta: scripts/conta/produccion/cuentas/hoy-indices-recibidas.sql
+# Vuelta atrás: _conta_hoy_facturas vuelve de su respaldo (byte a byte) y se quita la ligera. No hay datos que perder.
+cuenta: scripts/conta/produccion/cuentas/hoy-facturas-ligera.sql
+supabase/vuelta-atras/20261231T0100_ewktuk_hoy_facturas_ligera.down.sql
