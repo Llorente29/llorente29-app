@@ -1,4 +1,4 @@
-# ALT11 · Al libro del I.V.A., las facturas con cada tipo en su cuenta de las sociedades ya dentro. Rama claude/project-thread-d5szpu. De noche: bloquea escribir asientos unos minutos.
-#   2000  ESCRIBE el tipo, la base y el libro en apuntes de I.V.A., añade sus líneas del libro, pone en 5 compras la retención que ya está en su asiento y vuelve a encadenar las huellas. Ningún importe, fecha ni saldo cambia.
+# ALT14 · Un asiento mal hecho en ERP10 entra tal cual si Julio lo ha dicho, uno a uno. Rama claude/project-thread-d5szpu.
+#   0130  CREA la lista de asientos con permiso (6 filas) y tres funciones, y cambia un trozo de cuatro funciones del alta de sociedades. Ninguna fila que ya hubiera cambia.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261229T2000_d5szpu_alt11_iva_varias_cuentas.sql
+supabase/migrations/20261231T0130_d5szpu_alt14_asientos_permitidos.sql
