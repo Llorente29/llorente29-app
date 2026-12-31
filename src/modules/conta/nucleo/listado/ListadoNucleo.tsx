@@ -53,13 +53,13 @@ import {
 } from '@/modules/conta/services/librosService'
 import { EstadoFicha, CasillaFecha } from '../ficha/piezas'
 import { PanelDocumento } from '../ficha/PanelDocumento'
-import { cuentaDeListado, cuentasQueEncajan } from '../ficha/teclas'
+import { alPonerDesde, cuentaDeListado, cuentasQueEncajan } from '../ficha/teclas'
 import {
   abrirHasta, camino, colgar, filasDeMovimientos, periodosDe, queMirar, subtituloHoja, visibles,
   type ApunteIva, type Arbol, type Celda, type Columna, type Hasta, type QueListado,
 } from './arbol'
 import { arbolDetallado, arbolDiarioCon, arbolEstado, arbolIvaCon, arbolMayorCon, arbolSumasComparado, arbolSumasCon, filtrarIva, ocultar } from './arbolOpciones'
-import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, textoPagina, textoSigue, type Hoja } from './hoja'
+import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, type Hoja } from './hoja'
 import {
   AUN, OPCIONES, TITULO_POR_DEFECTO, borrarConfiguracion, columnasDeComparar, guardarConfiguracion, leerConfiguraciones, marcada, texto, valoresPorDefecto,
   type ColumnaPeriodo, type ConfiguracionGuardada, type Opcion, type ValoresOpciones,
@@ -67,6 +67,7 @@ import {
 import { apuntesIva, documentoDelAsiento, documentosGuardados, lineasDeLosAsientos, tiposDeRetencion, type DocumentoGuardado } from './servicio'
 import { arbolAcumulados, arbolRetenciones, arbolSuplidos, mesesDe, terceroDe, type ApRetencion, type ApSuplido, type TipoRet } from './arbolLibros'
 import { bajarDocumentos } from './documentos'
+import { HojaEnPantalla, Orientacion } from './HojaEnPantalla'
 import { BarraSalidas } from './salidas'
 import { mandarPorCorreo, useSalidasPropias, type Salidas } from './salidasNucleo'
 import './listado.css'
@@ -381,7 +382,8 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
 
   // ── La hoja (maqueta 8), con la configuración del informe de ERP10.
   const [imprimiendo, setImprimiendo] = useState(false)
-  const [pagina, setPagina] = useState(0)
+  // «Vertical» o «Apaisado»; sin elegir, lo que traiga cada listado.
+  const [apaisado, setApaisado] = useState<boolean | undefined>(undefined)
   const [hecho, setHecho] = useState<string | null>(null)
   const fiscal = useLeer(activa ? () => datosFiscales(activa.id) : null, `fiscal:${activa?.id}`)
   const fechaListado = texto(vals, 'fechaListado') || hoy
@@ -390,11 +392,10 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
     subtitulo: subtituloHoja(desde, hasta, rango, ef), hoy: fechaListado,
   }, {
     titulo: texto(vals, 'titulo'), primeraPagina: Number(texto(vals, 'primeraPagina')) || 1, letra: Number(texto(vals, 'tamano')) || undefined,
-    repetirCabecera: vals.repetirCabecera !== false, porCuenta: marcada(vals, 'paginaPorSubcuenta'), porMes: marcada(vals, 'paginaPorMes') || marcada(vals, 'paginaPorPeriodo'),
+    repetirCabecera: vals.repetirCabecera !== false, porCuenta: marcada(vals, 'paginaPorSubcuenta'), porMes: marcada(vals, 'paginaPorMes') || marcada(vals, 'paginaPorPeriodo'), apaisada: apaisado,
   }) : null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const hoja = useMemo(() => (imprimiendo ? hacerHoja() : null), [a, imprimiendo, ef, fiscal.datos, activa, desde, hasta, rango, vals, hoy])
-  const pag = hoja ? hoja.paginas[Math.min(pagina, hoja.paginas.length - 1)] : null
+  const hoja = useMemo(() => (imprimiendo ? hacerHoja() : null), [a, imprimiendo, ef, fiscal.datos, activa, desde, hasta, rango, vals, hoy, apaisado])
   useEffect(() => { if (!hecho) return; const t = window.setTimeout(() => setHecho(null), 8000); return () => window.clearTimeout(t) }, [hecho])
   const paginas = (n: number) => `${n} ${n === 1 ? 'página' : 'páginas'}`
   const nombreDe = (h: Hoja) => nombreDeFichero(h.titulo, desde, hasta)
@@ -444,7 +445,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       setHecho(`No se ha podido hacer el ZIP: ${e instanceof Error ? e.message : String(e)}`)
     } finally { setBajando(false) }
   }
-  const salidas: Salidas = { listo: !!a, enPantalla: imprimiendo, pantalla: () => { setPagina(0); setImprimiendo((x) => !x) }, imprimir, pdf: bajarPdf, xls: bajarExcel, correo,
+  const salidas: Salidas = { listo: !!a, enPantalla: imprimiendo, pantalla: () => setImprimiendo((x) => !x), imprimir, pdf: bajarPdf, xls: bajarExcel, correo,
     ...(que === 'emitidas' || que === 'recibidas' ? { documentos } : {}) }
   const enVentana = useSalidasPropias(salidas)
 
@@ -502,7 +503,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
               ...(ejercicio ? { ejercicio: ejercicio.code } : {}),
             })}`}>Abrir en el mayor nuevo</Link>
           )}
-          <button type="button" className="kf-boton-hueco" title="Pantalla" disabled={!a} onClick={() => { setPagina(0); setImprimiendo(!imprimiendo) }}>
+          <button type="button" className="kf-boton-hueco" title="Pantalla" disabled={!a} onClick={() => setImprimiendo(!imprimiendo)}>
             {imprimiendo ? 'Volver al listado' : 'Ver como se imprime'}
           </button>
           <select className="kl-guardadas" aria-label="Configuración guardada" value="" onChange={(e) => {
@@ -528,33 +529,15 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       {hecho && !imprimiendo && <p className="kl-hecho" role="status">{hecho}</p>}
       <div className="kl-cuerpo">
         <div className="kl-izquierda">
-          {imprimiendo && hoja && pag ? (
+          {imprimiendo && hoja ? (
             <>
               <div className="kl-datos kl-barra-hoja">
                 <span className="kl-apoyo" role="status">{hecho ?? 'Así sale en papel y en PDF'}</span>
-                <button type="button" className="kf-flecha" aria-label="Página anterior" disabled={pag.numero <= 1} onClick={() => setPagina(pag.numero - 2)}>‹</button>
-                <span data-prueba="pagina">Página {pag.numero + hoja.primera - 1} de {hoja.paginas.length + hoja.primera - 1}</span>
-                <button type="button" className="kf-flecha" aria-label="Página siguiente" disabled={pag.numero >= hoja.paginas.length} onClick={() => setPagina(pag.numero)}>›</button>
+                <span data-prueba="pagina">{paginas(hoja.paginas.length)}</span>
+                <Orientacion apaisada={hoja.apaisada} poner={setApaisado} clase="kf-boton-hueco" />
                 <span className="kl-hueco" />
               </div>
-              <div className="kl-mesa">
-                <article className="kl-hoja" data-apaisada={hoja.apaisada || undefined} data-compacta={hoja.columnas.length > 8 || undefined} style={{ fontSize: `${(12 * hoja.letra) / 8}px` }} aria-label={`${hoja.titulo}, página ${pag.numero}`}>
-                  <header className="kl-hoja-cabecera">
-                    <div><strong>{hoja.cabecera.empresa}</strong>{hoja.cabecera.nif && <span>N.I.F. {hoja.cabecera.nif}</span>}</div>
-                    <div className="kl-der"><strong>{hoja.titulo}</strong><span>{hoja.cabecera.subtitulo}</span></div>
-                  </header>
-                  <table className="kl-hoja-tabla">
-                    <colgroup>{hoja.anchos.map((w, i, t) => <col key={i} style={{ width: `${(100 * w) / t.reduce((x, y) => x + y, 0)}%` }} />)}</colgroup>
-                    {(hoja.repetirCabecera || pag.numero === 1) && <thead><tr>{hoja.columnas.map((c, i) => <th key={`${c.titulo}${i}`} className={c.cifra ? 'kl-der' : undefined}>{c.titulo}</th>)}</tr></thead>}
-                    <tbody>
-                      {pag.lineas.map((l, i) => (
-                        <tr key={i} data-clase={l.clase}>{l.celdas.map((v, k) => <td key={k} className={hoja.columnas[k]?.cifra ? 'kl-der' : undefined}>{hoja.columnas[k] ? textoCelda(v, hoja.columnas[k]) : ''}</td>)}</tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <footer className="kl-hoja-pie"><span>{textoSigue(pag)}</span><span>{textoPagina(hoja, pag)}</span></footer>
-                </article>
-              </div>
+              <HojaEnPantalla hoja={hoja} />
             </>
           ) : (
             <>
@@ -580,7 +563,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                 {conCuentas(que) && (
                   <span className="kl-rango">
                     <span className="kl-apoyo">{que === 'acumulados' ? 'Subcuenta inicial' : 'De la cuenta'}</span>
-                    <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rangoPuesto.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, desde: v }))} />
+                    <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rangoPuesto.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => alPonerDesde(r, v))} />
                     <span className="kl-apoyo">{que === 'acumulados' ? 'final' : 'a la'}</span>
                     <CasillaCuenta id="kl-cuenta-hasta" etiqueta="A la cuenta" valor={rangoPuesto.hasta} marca="última" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, hasta: v }))} />
                   </span>

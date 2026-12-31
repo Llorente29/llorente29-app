@@ -96,7 +96,6 @@
 
 /* ── La hoja (maqueta 8) ────────────────────────────────────────────── */
 .kl-barra-hoja { gap: 8px; }
-.kl-barra-hoja .kf-flecha { height: 26px; width: 26px; }
 .kl-barra-hoja .kf-boton-hueco { height: 28px; }
 .kl-mesa { flex: 1; min-height: 0; overflow: auto; padding: 14px 38px; background: #e4e7eb; border: 1px solid var(--k-borde); border-radius: 4px; }
 .kl-hoja {
@@ -104,6 +103,11 @@
   font-size: 12px;
 }
 .kl-hoja[data-apaisada] { max-width: 860px; }
+.kl-orientacion { display: inline-flex; gap: 4px; }
+.kl-orientacion button[aria-pressed='true'] { background: var(--k-azul); border-color: var(--k-azul); color: var(--k-blanco); }
+/* Con muchas páginas, el navegador solo pinta las que están cerca. */
+.kl-hoja { content-visibility: auto; contain-intrinsic-size: auto 800px; }
+.kl-hoja + .kl-hoja { margin-top: 14px; }
 .kl-hoja-cabecera { display: flex; justify-content: space-between; gap: 16px; padding-bottom: 8px; border-bottom: 2px solid var(--k-tinta); }
 .kl-hoja-cabecera > div { display: flex; flex-direction: column; gap: 2px; }
 .kl-hoja-cabecera strong { font-size: 14px; }
@@ -112,6 +116,9 @@
 .kl-hoja-tabla th { padding: 4px 4px; border-bottom: 1px solid var(--k-tinta); font-weight: 700; text-align: left; white-space: nowrap; }
 .kl-hoja-tabla td { padding: 4px 4px; border-bottom: 1px solid #e5e8ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kl-hoja-tabla tr[data-clase='cabecera'] td, .kl-hoja-tabla tr[data-clase='suma'] td { font-weight: 700; }
+/* El número de la cuenta se lee entero (la casilla de al lado va vacía), y un título largo pasa a dos líneas. */
+.kl-hoja-tabla tr[data-clase='cabecera'] td:first-child { overflow: visible; }
+.kl-hoja-tabla th { white-space: normal; vertical-align: bottom; }
 .kl-hoja-pie { display: flex; justify-content: space-between; margin-top: 14px; color: var(--k-apoyo); font-size: 11px; }
 
 /* A 1366 × 768 (cinta plegada): un poco más prieto. */

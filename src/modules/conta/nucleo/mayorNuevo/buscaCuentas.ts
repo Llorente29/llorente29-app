@@ -1,6 +1,6 @@
 // src/modules/conta/nucleo/mayorNuevo/buscaCuentas.ts
 //
-// MAY1 · La caja «¿Qué cuenta quieres ver?»: por número, por rango, por nombre o por una palabra de la calle. Puro.
+// MAY1 · Las cajas «Desde la cuenta» y «Hasta la cuenta»: por número, por rango, por nombre o por una palabra de la calle. Puro.
 // No es cuentasQueEncajan (ficha/teclas.ts), que con un código completo devuelve solo esa y la usan otras pantallas.
 
 import { codigoEscrito, type CuentaDelPlan } from '../ficha/teclas'

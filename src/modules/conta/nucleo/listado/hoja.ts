@@ -50,7 +50,7 @@ export interface CabeceraHoja { empresa: string; nif: string | null; subtitulo: 
  * (la primera página lleva ese número), Tamaño letra (y con ella, cuántas líneas caben), Repetir cabecera (los títulos
  * de las columnas en cada página o solo en la primera), Página por subcuenta (mayor) y Nueva página cada mes (diarios).
  */
-export interface ImpresionHoja { titulo?: string; primeraPagina?: number; letra?: number; repetirCabecera?: boolean; porCuenta?: boolean; porMes?: boolean }
+export interface ImpresionHoja { titulo?: string; primeraPagina?: number; letra?: number; repetirCabecera?: boolean; porCuenta?: boolean; porMes?: boolean; apaisada?: boolean }
 
 export interface Hoja {
   que: QueListado; columnas: Columna[]; paginas: Pagina[]; cabecera: CabeceraHoja; titulo: string
@@ -64,7 +64,7 @@ export function hojaDe(a: Arbol, que: QueListado, cabecera: CabeceraHoja, imp: I
   const quitar = <T,>(xs: readonly T[]) => xs.filter((_, i) => !ocultas.has(i))
   const columnas = a.hoja || !COLUMNAS_FIJAS.has(que) ? a.columnas : columnasHoja(que)
   const anchos = a.hoja?.anchos ?? ANCHOS[que]
-  const apaisada = a.hoja?.apaisada ?? APAISADA[que]
+  const apaisada = imp.apaisada ?? a.hoja?.apaisada ?? APAISADA[que]
   const sumar = (a.hoja?.sumar ?? SUMA_Y_SIGUE[que]).filter((i) => !ocultas.has(i)).map((i) => i - [...ocultas].filter((k) => k < i).length)
   // Con muchas columnas, la letra del árbol si es más pequeña que la pedida (si no, las cifras no caben).
   const letra = Math.min(imp.letra ?? 8, a.hoja?.letra ?? 99)
@@ -129,7 +129,9 @@ export function pdfDeLaHoja(h: Hoja): jsPDF {
         const col = h.columnas[j]
         if (!col) return
         const t = textoCelda(v, col)
-        const corto = col.cifra ? t : (doc.splitTextToSize(t, anchos[j] - 2)[0] ?? '')
+        // El número que encabeza una cuenta se escribe entero: la casilla de al lado va vacía.
+        const entero = col.cifra || (j === 0 && l.clase === 'cabecera' && (l.celdas[1] ?? '') === '')
+        const corto = entero ? t : (doc.splitTextToSize(t, anchos[j] - 2)[0] ?? '')
         doc.text(corto, col.cifra ? x + anchos[j] - 1 : x, y, { align: col.cifra ? 'right' : 'left' })
         x += anchos[j]
       })

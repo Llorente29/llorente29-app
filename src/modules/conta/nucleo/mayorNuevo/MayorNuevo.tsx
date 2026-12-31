@@ -1,6 +1,6 @@
 // src/modules/conta/nucleo/mayorNuevo/MayorNuevo.tsx
 //
-// MAY1 · El mayor nuevo, al lado del de siempre (31/12). Lo nuevo es cómo se pide (una caja, por número o por nombre);
+// MAY1 · El mayor nuevo, al lado del de siempre (31/12). Lo nuevo es cómo se pide (desde y hasta qué cuenta, por número o por nombre);
 // el informe es el de siempre: las mismas funciones (saldosCuentas, movimientos, arbolMayorCon, hojaDe, pdfDeLaHoja,
 // excelDeLaHoja), las mismas columnas y el mismo orden. La dirección lleva todo: ?ejercicio=&cuenta=&desde=&hasta=.
 
@@ -15,17 +15,18 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { datosFiscales, leerEjerciciosLibros, movimientos, nombresPgc, planDeEmpresa, saldosCuentas } from '@/modules/conta/services/librosService'
 import { CasillaFecha } from '../ficha/piezas'
 import { PanelDocumento } from '../ficha/PanelDocumento'
-import { cuentaDeListado } from '../ficha/teclas'
+import { alPonerDesde, cuentaDeListado } from '../ficha/teclas'
 import { subtituloHoja, type Arbol, type Fila } from '../listado/arbol'
 import { arbolMayorCon, ocultar } from '../listado/arbolOpciones'
 import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, type Hoja } from '../listado/hoja'
 import { OPCIONES, marcada, texto, valoresPorDefecto, type Opcion, type ValoresOpciones } from '../listado/opciones'
+import { HojaEnPantalla, Orientacion } from '../listado/HojaEnPantalla'
 import { documentoDelAsiento } from '../listado/servicio'
 import { mandarPorCorreo, useSalidasPropias, type Salidas } from '../listado/salidasNucleo'
 import { cifra } from '../ficha/textos'
-import { buscaCuentas, loEscrito } from './buscaCuentas'
-import { cifrasDelMayor, cuentasDeLaLista, frasesDelSaldo, type CuentaConSaldo } from './cifras'
-import { botonesDeFechas, fechasDe, rangoDeCuenta } from './fechas'
+import { CajaCuenta } from './CajaCuenta'
+import { cifrasDelMayor, cuentasDeLaLista, frasesDelSaldo } from './cifras'
+import { botonesDeFechas, cuentaDeRango, fechasDe, rangoDeCuenta } from './fechas'
 import './mayorNuevo.css'
 
 /** Hasta cuántas cuentas juntas salen abiertas. */
@@ -86,32 +87,22 @@ export default function MayorNuevo() {
   const av = useMemo(() => (a ? ocultar(a) : null), [a])
   const una = !!av && av.raiz.length === 1 && av.filas.get(av.raiz[0])?.cuenta === cuenta
 
-  // ── La caja.
-  const [escrito, setEscrito] = useState<string | null>(null)
-  const [abierta, setAbierta] = useState(false)
-  const [i, setI] = useState(0)
+  // ── Las cajas: desde qué cuenta y hasta cuál. Al poner la primera, la segunda se rellena con ella.
   const caja = useRef<HTMLInputElement>(null)
-  const elegida = cuentas.find((c) => c.codigo === cuenta)
-  const mostrado = elegida ? `${elegida.codigo} · ${elegida.nombre}` : cuenta
-  const enLaCaja = escrito ?? mostrado
-  const encontrado = useMemo(() => buscaCuentas(escrito ?? '', cuentas, digitos), [escrito, cuentas, digitos])
-  const opciones: { valor: string; texto: string; saldo: number | null }[] = [
-    ...(encontrado.grupo ? [{ valor: encontrado.grupo.valor, texto: `${encontrado.grupo.texto} (${encontrado.grupo.cuantas})`, saldo: null }] : []),
-    ...(encontrado.cuentas as CuentaConSaldo[]).map((c) => ({ valor: c.codigo, texto: `${c.codigo} · ${c.nombre}`, saldo: c.saldo })),
-  ]
+  const [de = '', ha = de] = cuenta ? cuenta.split('-') : []
   const [sel, setSel] = useState<string | null>(null)
   const [abiertas, setAbiertas] = useState<{ cuenta: string; ids: Set<string> } | null>(null)
   const elegir = (valor: string) => {
-    setEscrito(null); setAbierta(false); setSel(null); setAbiertas(null)
+    setSel(null); setAbiertas(null)
     ir({ cuenta: valor, ejercicio: ejercicio?.code ?? null })
-    caja.current?.blur()
   }
+  const elegirDesde = (v: string) => { if (v.includes('-')) elegir(v); else { const r = alPonerDesde({ desde: de, hasta: ha }, v); elegir(cuentaDeRango(r.desde, r.hasta)) } }
+  const elegirHasta = (v: string) => elegir(v.includes('-') ? v : cuentaDeRango(de, v))
   // El cursor, en la caja al entrar sin cuenta (con una abierta, en el móvil taparía el mayor con el teclado).
   useEffect(() => { if (!cuenta) caja.current?.focus() // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
-  // Atrás o un enlace: la caja enseña la cuenta de la dirección, no lo que se quedó escrito.
   const [deCuenta, setDeCuenta] = useState(cuenta)
-  if (deCuenta !== cuenta) { setDeCuenta(cuenta); setEscrito(null); setAbierta(false); setSel(null) }
+  if (deCuenta !== cuenta) { setDeCuenta(cuenta); setSel(null) }
 
   const ids = useMemo(() => {
     if (abiertas?.cuenta === cuenta) return abiertas.ids
@@ -132,13 +123,14 @@ export default function MayorNuevo() {
   // ── Las salidas: la misma hoja que el mayor de siempre.
   const fiscal = useLeer(activa ? () => datosFiscales(activa.id) : null, `fiscal:${activa?.id}`)
   const [hecho, setHecho] = useState<string | null>(null)
+  const [apaisado, setApaisado] = useState<boolean | undefined>(undefined)
   useEffect(() => { if (!hecho) return; const t = window.setTimeout(() => setHecho(null), 8000); return () => window.clearTimeout(t) }, [hecho])
   const hacerHoja = (): Hoja | null => (a ? hojaDe(a, 'mayor', {
     empresa: fiscal.datos?.razon || activa?.razonSocial || activa?.nombre || '', nif: fiscal.datos?.nif ?? activa?.nif ?? null,
     subtitulo: subtituloHoja(desde, hasta, rango, 'mayor'), hoy: texto(vals, 'fechaListado') || hoy,
   }, {
     titulo: texto(vals, 'titulo'), primeraPagina: Number(texto(vals, 'primeraPagina')) || 1, letra: Number(texto(vals, 'tamano')) || undefined,
-    repetirCabecera: vals.repetirCabecera !== false, porCuenta: marcada(vals, 'paginaPorSubcuenta'),
+    repetirCabecera: vals.repetirCabecera !== false, porCuenta: marcada(vals, 'paginaPorSubcuenta'), apaisada: apaisado,
   }) : null)
   const paginas = (n: number) => `${n} ${n === 1 ? 'página' : 'páginas'}`
   const nombreDe = (h: Hoja) => nombreDeFichero(h.titulo, desde, hasta)
@@ -167,7 +159,10 @@ export default function MayorNuevo() {
     setHecho(await mandarPorCorreo(pdfDeLaHoja(h).output('blob'), `${nombreDe(h)}.pdf`, h.titulo, h.cabecera.empresa, h.cabecera.subtitulo))
   }
   const hayMayor = !!av && av.raiz.length > 0
-  const salidas: Salidas = { listo: hayMayor, pantalla: imprimir, imprimir, pdf: bajarPdf, xls: bajarExcel, correo: enviar }
+  // «Ver en pantalla» (Julio, 31/12): el informe como sale en papel, sin bajar nada.
+  const [enPantalla, setEnPantalla] = useState(false)
+  const hoja = enPantalla && hayMayor ? hacerHoja() : null
+  const salidas: Salidas = { listo: hayMayor, enPantalla, pantalla: () => setEnPantalla((x) => !x), imprimir, pdf: bajarPdf, xls: bajarExcel, correo: enviar }
   useSalidasPropias(salidas)
 
   // ── Fechas.
@@ -206,31 +201,8 @@ export default function MayorNuevo() {
       </header>
 
       <div className="kmn-pedir">
-        <label htmlFor="kmn-caja">¿Qué cuenta quieres ver?</label>
-        <span className="kmn-caja">
-          <input id="kmn-caja" ref={caja} value={enLaCaja} autoComplete="off" role="combobox" aria-expanded={abierta && !!escrito} aria-controls="kmn-opciones"
-            placeholder="Número o nombre: 4301, 43, luz, alquiler…"
-            onPointerDown={() => { setEscrito(''); setAbierta(true); setI(0) }}
-            onChange={(e) => { setEscrito(loEscrito(escrito === null ? mostrado : null, e.target.value)); setAbierta(true); setI(0) }}
-            onBlur={() => { setAbierta(false); setEscrito(null) }}
-            onKeyDown={(e) => {
-              if (e.key === 'ArrowDown') { e.preventDefault(); setAbierta(true); setI((x) => Math.max(0, Math.min(opciones.length - 1, x + 1))) }
-              else if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(0, x - 1)) }
-              else if (e.key === 'Enter') { e.preventDefault(); if (escrito && opciones[i]) elegir(opciones[i].valor) }
-              else if (e.key === 'Escape') { e.preventDefault(); setEscrito(''); setAbierta(false) }
-            }} />
-          {abierta && !!escrito?.trim() && lista.datos && (
-            <ul className="kmn-opciones" id="kmn-opciones" role="listbox">
-              {opciones.map((o, k) => (
-                <li key={o.valor} role="option" aria-selected={k === i} ref={k === i ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
-                  onMouseDown={(e) => { e.preventDefault(); elegir(o.valor) }}>
-                  <span>{o.texto}</span>{o.saldo !== null && <span className="kmn-der">{cifra(o.saldo)}</span>}
-                </li>
-              ))}
-              {!opciones.length && <li className="kmn-nada">No hay ninguna cuenta con «{escrito.trim()}» en {ejercicio?.code}.</li>}
-            </ul>
-          )}
-        </span>
+        <CajaCuenta id="kmn-caja" caja={caja} etiqueta="Desde la cuenta" valor={de} cuentas={cuentas} digitos={digitos} leidas={!!lista.datos} donde={ejercicio?.code} elegir={elegirDesde} />
+        <CajaCuenta id="kmn-caja-hasta" etiqueta="Hasta la cuenta" valor={ha} cuentas={cuentas} digitos={digitos} leidas={!!lista.datos} donde={ejercicio?.code} elegir={elegirHasta} />
         {cuenta && <button type="button" className="kf-enlace" onClick={() => { ir({ cuenta: null }); requestAnimationFrame(() => caja.current?.focus()) }}>Todas las cuentas</button>}
       </div>
 
@@ -296,6 +268,7 @@ export default function MayorNuevo() {
               </>
             )}
             <span className="kmn-hueco" />
+            <button type="button" className="kmn-boton" disabled={!hayMayor} aria-pressed={enPantalla && hayMayor} onClick={() => setEnPantalla(!enPantalla)}>{enPantalla && hayMayor ? 'Volver al mayor' : 'Ver en pantalla'}</button>
             <button type="button" className="kmn-boton" disabled={!hayMayor} onClick={imprimir}>Imprimir</button>
             <button type="button" className="kmn-boton" disabled={!hayMayor} onClick={bajarPdf}>PDF</button>
             <button type="button" className="kmn-boton" disabled={!hayMayor} onClick={bajarExcel}>Excel</button>
@@ -307,7 +280,17 @@ export default function MayorNuevo() {
             <MasOpciones vals={vals} poner={poner} digitos={digitos} />
           </details>
 
-          {av && hayMayor && saldo && (
+          {hoja && (
+            <div className="kmn-hoja" data-prueba="mayor-nuevo-hoja">
+              <div className="kmn-hoja-barra">
+                <Orientacion apaisada={hoja.apaisada} poner={setApaisado} clase="kmn-boton" />
+                <span className="kmn-apoyo" data-prueba="pagina">{paginas(hoja.paginas.length)}, como se imprime</span>
+              </div>
+              <HojaEnPantalla hoja={hoja} />
+            </div>
+          )}
+
+          {!hoja && av && hayMayor && saldo && (
             <div className="kmn-resultado">
               <section className="kmn-izquierda" aria-label="El mayor">
                 <h2 className="kmn-cuenta" data-prueba="mayor-nuevo-titulo">{tituloCuenta}</h2>

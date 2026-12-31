@@ -4,6 +4,8 @@
 // Todo inventado (T11).
 
 import { describe, expect, it } from 'vitest'
+import { cuentaDeRango } from '@/modules/conta/nucleo/mayorNuevo/fechas'
+import { alPonerDesde } from '@/modules/conta/nucleo/ficha/teclas'
 import { buscaCuentas, loEscrito } from '@/modules/conta/nucleo/mayorNuevo/buscaCuentas'
 import { cifrasDelMayor, cuentasDeLaLista, frasesDelSaldo } from '@/modules/conta/nucleo/mayorNuevo/cifras'
 import { botonesDeFechas, fechasDe, rangoDeCuenta } from '@/modules/conta/nucleo/mayorNuevo/fechas'
@@ -116,5 +118,27 @@ describe('MAY1 · fechas y dirección', () => {
   it('una cuenta o un rango', () => {
     expect(rangoDeCuenta('43')).toEqual({ desde: '43', hasta: '43', prefijo: '43' })
     expect(rangoDeCuenta('4300-4309')).toEqual({ desde: '4300', hasta: '4309', prefijo: undefined })
+  })
+})
+
+describe('«De la cuenta … a la …»', () => {
+  it('la segunda se rellena con la primera, y sigue a la primera si no se ha tocado', () => {
+    expect(alPonerDesde({ desde: '', hasta: '' }, '43090000')).toEqual({ desde: '43090000', hasta: '43090000' })
+    expect(alPonerDesde({ desde: '43090000', hasta: '43090000' }, '43000001')).toEqual({ desde: '43000001', hasta: '43000001' })
+    expect(alPonerDesde({ desde: '43090000', hasta: '43090000' }, '')).toEqual({ desde: '', hasta: '' })
+  })
+  it('una segunda puesta a mano se respeta mientras no quede por debajo', () => {
+    expect(alPonerDesde({ desde: '43000001', hasta: '43999999' }, '43090000')).toEqual({ desde: '43090000', hasta: '43999999' })
+    expect(alPonerDesde({ desde: '43000001', hasta: '43999999' }, '57200001')).toEqual({ desde: '57200001', hasta: '57200001' })
+  })
+})
+
+describe('mayor nuevo: desde y hasta', () => {
+  it('la misma cuenta es una sola; dos, el rango; un «hasta» anterior manda él solo', () => {
+    expect(cuentaDeRango('43000001', '43000001')).toBe('43000001')
+    expect(cuentaDeRango('43000001', '43999999')).toBe('43000001-43999999')
+    expect(cuentaDeRango('43000001', '430')).toBe('43000001-430')
+    expect(cuentaDeRango('57200001', '43000001')).toBe('43000001')
+    expect(cuentaDeRango('', '43000001')).toBe('43000001')
   })
 })
