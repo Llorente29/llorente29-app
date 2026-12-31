@@ -9,7 +9,8 @@
 // conta_mapeo_volver_al_estandar, conta_cierre_enlazar, conta_cierre_cerrar,
 // conta_cierre_reabrir, journal_entry_proponer, conta_resultado_por_local.
 
-import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { rpc, rpcFilas, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { Estado, FilaMapeo, LineaModelo, Modelo } from '@/modules/conta/lib/cuentasAnuales'
 import type { SaldoPartido } from '@/modules/conta/lib/sumasSaldos'
 import type { AnotacionLibro, Libro } from '@/modules/conta/lib/libroRegistro'
@@ -77,8 +78,14 @@ export async function historialMapeo(accountId: string, companyId: string): Prom
 
 export interface SaldoConLocal extends SaldoPartido { companyAccountId: string; locationId: string | null; brandId: string | null }
 
+/**
+ * Los saldos de TODAS las cuentas de la empresa. SAL2 (31/12): por páginas, porque la base da como mucho 1.000 filas de
+ * una vez y no avisa: con 1.090 cuentas en 2025, a un autónomo le faltaban las 90 últimas, ventas y gastos incluidos. El
+ * orden es único (una fila por cuenta, local y marca), para que ninguna página repita ni se salte filas.
+ */
 export async function saldosCuentas(companyId: string, desde: string, hasta: string, porLocal = false): Promise<SaldoConLocal[]> {
-  const filas = (await rpc<Fila[] | null>('conta_saldos_cuentas', { p_company: companyId, p_desde: desde, p_hasta: hasta, p_por_local: porLocal })) ?? []
+  const filas = await leerTodas<Fila>((a, b) => rpcFilas('conta_saldos_cuentas', { p_company: companyId, p_desde: desde, p_hasta: hasta, p_por_local: porLocal })
+    .select('*').order('code').order('company_account_id').order('location_id').order('brand_id').range(a, b), 'los saldos de las cuentas')
   return filas.map((f) => ({
     companyAccountId: String(f.company_account_id), code: String(f.code), name: String(f.name), templateCode: txt(f.template_code),
     locationId: txt(f.location_id), brandId: txt(f.brand_id),

@@ -66,4 +66,17 @@ describe('lecturas cortadas en 1.000', () => {
     }
     expect(malos).toEqual([])
   })
+
+  // SAL2 (31/12) · Una fila por cuenta: un cliente tiene 1.090 en 2025. Con `rpc` a secas llegan 1.000 y Sumas y saldos no cuadra.
+  it('los saldos por cuenta se leen por páginas', () => {
+    const malos: string[] = []
+    for (const f of todos) {
+      const s = readFileSync(f, 'utf8')
+      for (const m of s.matchAll(/(?:rpc|rpcFilas|rpcSinTipar)(?:<[^(]*>)?\((?:'conta_saldos_(?:cuentas|terceros)'|FUNCIONES_CIFRAS\.saldosTerceros)/g)) {
+        const trozo = s.slice(Math.max(0, m.index! - 60), m.index! + 320)
+        if (!/leerTodas|paginas/.test(trozo) || !/\.range\(/.test(trozo)) malos.push(`${f.slice(raiz.length + 1)}:${s.slice(0, m.index).split('\n').length}`)
+      }
+    }
+    expect(malos, 'Usa saldosCuentas o leerSaldosTerceros').toEqual([])
+  })
 })
