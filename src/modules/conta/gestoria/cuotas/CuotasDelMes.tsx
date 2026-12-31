@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { mesEnPalabras } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { BloqueAprobar, PersonasQueAprueban } from './AprobarCuotas'
+import { PedirAprobacion } from './PedirAprobacion'
 import type { Aprobadores, CambioCuota, FueraDelMes, VistaAprobacion } from './datos'
 import { informePrevisto } from './resumenPrevisto'
 import {
@@ -22,7 +23,7 @@ const fechasDe = (a: string | null, b: string | null) => (!a ? 'sin fecha' : a =
 const TONO_APROBACION = { aprobada: 'bien', cambiada: 'mal', sin_aprobar: 'neutro' } as const
 const TEXTO_APROBACION = { aprobada: 'Aprobada', cambiada: 'Cambiada tras aprobar', sin_aprobar: 'Sin aprobar' } as const
 
-export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rutaVolver, rutaRevisar, rutaNuevoCliente, empresas, empresaId, alCambiarEmpresa, alDescargar, alIgualar, aprobacion, alAprobar, aprobadores, alPonerAprobador, alQuitarAprobador, alVerHistorial, alCambiarMes, mesAnterior, fuera, alDejarFuera, alVolverAIncluir }: {
+export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rutaVolver, rutaRevisar, rutaNuevoCliente, empresas, empresaId, alCambiarEmpresa, alDescargar, alIgualar, aprobacion, alAprobar, alPedir, alContestar, aprobadores, alPonerAprobador, alQuitarAprobador, alVerHistorial, alCambiarMes, mesAnterior, fuera, alDejarFuera, alVolverAIncluir }: {
   filas: readonly FilaCuota[]
   mes: string
   empresa: string
@@ -43,6 +44,9 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
   /** CUO2 · lo aprobado, quién aprueba y el historial de cada cuota. */
   aprobacion: VistaAprobacion
   alAprobar: (n: number, totalCent: number) => Promise<string>
+  /** PAP1 · Pedir la aprobación a quien pueda darla, y devolverla o retirarla. */
+  alPedir?: (n: number, totalCent: number, nota: string) => Promise<string>
+  alContestar?: (id: string, que: 'devolver' | 'retirar', motivo: string) => Promise<string>
   aprobadores: Aprobadores
   alPonerAprobador: (usuario: string) => Promise<string>
   alQuitarAprobador: (usuario: string) => Promise<string>
@@ -157,7 +161,9 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
 
       {aviso && <p className="g5-frase" data-tono={aviso.tono} role="status">{aviso.texto}</p>}
 
-      <BloqueAprobar vista={aprobacion} mesTexto={mesEnPalabras(mes)} alAprobar={alAprobar} />
+      <BloqueAprobar vista={aprobacion} mesTexto={mesEnPalabras(mes)} alAprobar={alAprobar}>
+        {alPedir && alContestar && <PedirAprobacion key={`${empresaId}:${mes}`} vista={aprobacion} mesTexto={mesEnPalabras(mes)} alPedir={alPedir} alContestar={alContestar} />}
+      </BloqueAprobar>
 
       <section className="g4-bloque" aria-label="Filtros">
         <div className="g4-cabecera-acciones" role="search">

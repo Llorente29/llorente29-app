@@ -1,0 +1,19 @@
+{
+ "_que": "PAP1 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-31T15:30Z",
+ "tanda": {
+  "supabase/migrations/20261231T1530_dj47ip_pap1_pedir_aprobacion.sql": "5868cd8876445bc206e9eaf802a556cd"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
