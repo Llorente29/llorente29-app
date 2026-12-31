@@ -2,7 +2,7 @@
  "_que": "VEN4 · Las ventas en papel de los clientes de módulos.",
  "medido": "2026-12-31T00:10Z",
  "tanda": {
-  "supabase/migrations/20261231T0100_vvtwk1_ven4_modulos_encender.sql": "b7311ba3b906583b5532e992f7bca7f1"
+  "supabase/migrations/20261231T0100_vvtwk1_ven4_modulos_encender.sql": "afa71753cd23ac069c392e5a7d9cfc1f"
  },
  "contexto": {
   "tablas": [
@@ -12,7 +12,8 @@
    "public.conta_erp10_salida_empresa",
    "public.conta_estimacion_emitida",
    "public.journal_entry",
-   "public.customer_invoice"
+   "public.customer_invoice",
+   "public.conta_alta_bloque_item"
   ],
   "funciones": [],
   "filas": {},

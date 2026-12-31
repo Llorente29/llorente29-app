@@ -6,6 +6,8 @@
 --   2. Enciende la salida de las otras dos empresas (308 y 1463), solo para sus 7 ventas, y las da por buenas. Con ella no sale nada más: sus demás llaves
 --      (libro, recibidas, cobros, abonos) siguen apagadas y no tienen ni un asiento. PARA, sin tocar nada, si no es así.
 -- Las escribe la cola, de una en una y después de mirar en ERP10. Al acabar se vuelve a apagar, en su propia tanda. No se envía nada a ningún cliente.
+-- OJO: se aplica después de las 07:10 de Madrid y se apaga el mismo día. A esa hora conta_alta_bloque_revisar_cuadre saca «de prueba» a la que ve encendida, y al apagarla
+-- después dejaría de traer sus libros. Si aun así pasa, la vuelta atrás (y la tanda de apagar) la devuelve a prueba.
 --
 -- autorizo: 20261231T0100_vvtwk1_ven4_modulos_encender.sql (Julio, 31/12 00:02 UTC).
 -- destruye: update en conta_erp10_salida_empresa, dos filas (encendida, cambiado_en y cambiado_por_nombre). Por eso pide autorizo.
