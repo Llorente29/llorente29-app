@@ -7,7 +7,7 @@
 // sale cada dato.
 
 import { describe, expect, it } from 'vitest'
-import { codigoEscrito, cuentasQueEncajan, fechaEscrita, fechaVista, queHaceIntro } from '@/modules/conta/nucleo/ficha/teclas'
+import { codigoEscrito, cuentaDeListado, cuentasQueEncajan, fechaEscrita, fechaVista, queHaceIntro } from '@/modules/conta/nucleo/ficha/teclas'
 import { comprobacionesDe, dondeVaElFoco, dudaDelGasto, estadoDeLaFicha, etiquetaDelAsiento, periodoAbierto, puedeGuardar, trimestreDe } from '@/modules/conta/nucleo/recibida/estado'
 import { origenes, type DatosOrigen } from '@/modules/conta/nucleo/recibida/origen'
 
@@ -186,5 +186,20 @@ describe('K04 · dónde va el foco al abrir (la duda, solo con el teclado)', () 
   it('una vez por factura, y nunca encima de lo que ya se ha empezado a escribir en ella', () => {
     expect(dondeVaElFoco({ ...o, yaPuesto: true })).toBeNull()
     expect(dondeVaElFoco({ ...o, tocada: true })).toBeNull()
+  })
+})
+
+describe('Mayor · cuenta escrita en «De la cuenta» (31/12)', () => {
+  it('4301 pasa a 43000001, como en los asientos', () => {
+    expect(cuentaDeListado('4301', 8)).toBe('43000001')
+    expect(cuentaDeListado('430.12', 8)).toBe('43000012')
+    expect(cuentaDeListado('43000001', 8)).toBe('43000001')
+  })
+  it('un grupo (430, 43) se queda para ver todo lo que cuelga', () => {
+    expect(cuentaDeListado('430', 8)).toBe('430')
+    expect(cuentaDeListado('43', 8)).toBe('43')
+  })
+  it('lo que no es número no es cuenta', () => {
+    expect(cuentaDeListado('clientes', 8)).toBeNull()
   })
 })

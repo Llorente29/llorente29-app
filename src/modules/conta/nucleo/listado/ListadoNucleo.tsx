@@ -53,7 +53,7 @@ import {
 } from '@/modules/conta/services/librosService'
 import { EstadoFicha, CasillaFecha } from '../ficha/piezas'
 import { PanelDocumento } from '../ficha/PanelDocumento'
-import { cuentasQueEncajan } from '../ficha/teclas'
+import { cuentaDeListado, cuentasQueEncajan } from '../ficha/teclas'
 import {
   abrirHasta, camino, colgar, filasDeMovimientos, periodosDe, queMirar, subtituloHoja, visibles,
   type ApunteIva, type Arbol, type Celda, type Columna, type Hasta, type QueListado,
@@ -175,7 +175,9 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const hasta = vigentes?.hasta ?? ''
   const elegido = periodos.find((p) => p.desde === desde && p.hasta === hasta)?.id ?? 'otras'
   const deLaDireccion = cuentaDada ?? params.get('cuenta') ?? ''
-  const [rango, setRango] = useState({ desde: deLaDireccion, hasta: deLaDireccion })
+  const [rangoPuesto, setRango] = useState({ desde: deLaDireccion, hasta: deLaDireccion })
+  // Con una sola cuenta escrita en el mayor (la «a la» vacía), sale solo su mayor, no «hasta el final».
+  const rango = que === 'mayor' && rangoPuesto.desde && !rangoPuesto.hasta ? { desde: rangoPuesto.desde, hasta: rangoPuesto.desde } : rangoPuesto
   // E4 · El mayor, como ERP10, se pide para una cuenta o un rango: sin ninguno no lista las 842 cuentas de golpe (parecía
   // sumas y saldos). «Todas las cuentas» lo pide entero, como antes.
   const [todas, setTodas] = useState(false)
@@ -571,9 +573,9 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                 {conCuentas(que) && (
                   <span className="kl-rango">
                     <span className="kl-apoyo">{que === 'acumulados' ? 'Subcuenta inicial' : 'De la cuenta'}</span>
-                    <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rango.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, desde: v }))} />
+                    <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rangoPuesto.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, desde: v }))} />
                     <span className="kl-apoyo">{que === 'acumulados' ? 'final' : 'a la'}</span>
-                    <CasillaCuenta id="kl-cuenta-hasta" etiqueta="A la cuenta" valor={rango.hasta} marca="última" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, hasta: v }))} />
+                    <CasillaCuenta id="kl-cuenta-hasta" etiqueta="A la cuenta" valor={rangoPuesto.hasta} marca="última" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, hasta: v }))} />
                   </span>
                 )}
               </div>
@@ -741,7 +743,7 @@ function CasillaCuenta({ id, etiqueta, valor, marca, cuentas, poner }: { id: str
   const plan = useMemo(() => cuentas.map((c) => ({ codigo: c.code, nombre: c.name })), [cuentas])
   const t = texto ?? valor
   const encajan = lupa && t ? cuentasQueEncajan(t, plan, digitos).slice(0, 8) : lupa ? plan.slice(0, 8) : []
-  const fijar = (v: string) => { poner(v); setTexto(null); setLupa(false) }
+  const fijar = (v: string) => { poner(cuentaDeListado(v, digitos) ?? v); setTexto(null); setLupa(false) }
   return (
     <span className="kf-con-sugerencias">
       <input id={id} aria-label={etiqueta} className="kl-cuenta" placeholder={marca} value={t} inputMode="numeric" autoComplete="off"
@@ -752,7 +754,7 @@ function CasillaCuenta({ id, etiqueta, valor, marca, cuentas, poner }: { id: str
           if (e.key === 'F4') { e.preventDefault(); setLupa(true); setI(0); return }
           if (e.key === 'ArrowDown' && encajan.length) { e.preventDefault(); setI((x) => Math.min(encajan.length - 1, x + 1)) }
           if (e.key === 'ArrowUp' && encajan.length) { e.preventDefault(); setI((x) => Math.max(0, x - 1)) }
-          if (e.key === 'Enter') { e.preventDefault(); fijar(encajan[i]?.codigo ?? (texto ?? valor).trim()) }
+          if (e.key === 'Enter') { e.preventDefault(); const e0 = (texto ?? valor).trim(); fijar(i === 0 && cuentaDeListado(e0, digitos) ? e0 : encajan[i]?.codigo ?? e0) }
           if (e.key === 'Escape' && lupa) { e.preventDefault(); setLupa(false) }
         }} />
       {encajan.length > 0 && (
