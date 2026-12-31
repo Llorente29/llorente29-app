@@ -1,13 +1,12 @@
 {
- "_que": "VEX3 · la operación de una emitida traída y las ventas del 4T de cuatro sociedades. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-29T09:00Z",
+ "_que": "VEX4 · las partes sin I.V.A. del 4T de tres sociedades. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-31T06:40Z",
  "tanda": {
-  "supabase/migrations/20261229T1000_7methj_vex3_operacion_de_la_emitida.sql": "b41fb2bf3d3db503d0417cbfb62c6cfd",
-  "supabase/migrations/20261229T1010_7methj_vex3_emitidas_de_fuera_4t.sql": "f32d545def71222bf3aef9684f748d7f"
+  "supabase/migrations/20261231T0740_7methj_vex4_partes_sin_iva_4t.sql": "535ac607f0826764cd562009a50fc1f6"
  },
  "contexto": {
-  "tablas": ["public.company", "public.conta_alta_sociedad", "public.customer_invoice", "public.import_run", "public.journal_entry", "public.journal_line", "public.vat_book_entry", "public.verifactu_operacion", "public.tax_rate"],
-  "funciones": ["public._respaldar_funcion(text,text)", "public._conta_traer_seguir(uuid,timestamp with time zone)", "public.conta_traer_dar_por_bueno(uuid,text)", "public._conta_traer_lo_nuevo(uuid,date,date,jsonb,text,boolean)", "public.conta_vat_book_desde_asiento(uuid)", "public.conta_erp10_cambio_igualar(uuid,text,jsonb,text)", "public.conta_erp10_cuadre_sociedad_emitidas(uuid,date,date)", "public._conta_cadena_rota(uuid)"],
+  "tablas": ["public.company", "public.customer_invoice", "public.journal_entry", "public.journal_line", "public.vat_book_entry", "public.verifactu_operacion", "public.tax_rate"],
+  "funciones": ["public._conta_traer_operacion(uuid,text)", "public.conta_vat_book_desde_asiento(uuid)", "public._conta_cadena_rota(uuid)"],
   "filas": {},
   "otras": {},
   "camino": { "tablas": [], "funciones": [] },
