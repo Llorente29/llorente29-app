@@ -156,5 +156,5 @@ do $$ begin
   if not exists (select 1 from public.conta_crm_cliente_estado where party_id = (select ref from _d where k = 'tercero'))
      or not exists (select 1 from public.conta_despacho_empresa where party_id = (select ref from _d where k = 'tercero')) then raise exception 'PRUEBA DIR1 · 6: la vuelta atrás no repone al tercero'; end if;
 end $$;
+do $$ begin raise notice 'PRUEBA DIR1: bien.'; end $$;
 rollback;
-\echo 'PRUEBA DIR1 · los clientes del despacho: OK'
