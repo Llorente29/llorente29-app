@@ -2,10 +2,14 @@
 //
 // Lo que lee la parte de cobrar de la ficha, sin repetir lecturas: la tarifa sale de la pantalla de Clientes que la ficha ya
 // tiene (leerPantallaCompartida) y «fuera de este mes», de conta_cobro_fuera_mes (cuotas/datos.ts).
+import { useMemo } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { catalogoYAsignaciones } from '@/modules/conta/gestoria/g04/modelo'
 import { preciosDeMeses } from '../../../../../../../supabase/functions/_shared/cobro/datos'
+import type { PantallaDelCobro } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/vistaPrevia'
 import { leerPantallaCompartida } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
+import type { DeQuien } from '@/modules/conta/crm/clientes/ficha/cobrar/antesDespues'
+import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { leerFueraDelMes, type FueraDelMes } from '@/modules/conta/gestoria/cuotas/datos'
 
 export function useCatalogoFicha(cuenta: string) {
@@ -15,6 +19,8 @@ export function useCatalogoFicha(cuenta: string) {
     queryFn: async () => {
       const d = await leerPantallaCompartida(qc, cuenta)
       return {
+        /** Las filas tal cual, para calcular un recibo con un cambio puesto (antesDespues.ts). */
+        pantalla: d as PantallaDelCobro,
         precios: catalogoYAsignaciones(d).catalogo.precios,
         // Con precios «IVA incluido», lo que se escribe ya lo lleva dentro (conta_fiscal_del_cobro).
         conIva: new Set((Array.isArray(d.fiscal?.empresas) ? (d.fiscal.empresas as Record<string, unknown>[]) : []).filter((x) => x.precios_con_iva !== false).map((x) => String(x.company_id))),
@@ -25,6 +31,17 @@ export function useCatalogoFicha(cuenta: string) {
       }
     },
   })
+}
+
+/** La empresa que le cobra, el mes de su próximo cobro y lo que hace falta para calcular sus recibos. `quien` es null mientras se lee. */
+export function useQuienCobra(ctx: ContextoFicha): { empresa: string | null; mes: string | null; quien: DeQuien | null; catalogo: ReturnType<typeof useCatalogoFicha> } {
+  const catalogo = useCatalogoFicha(ctx.cuenta)
+  const empresa = ctx.paga.data?.fila.empresaId ?? null
+  const e = ctx.nota?.data?.porEmpresa.find((x) => x.empresaId === empresa)
+  const mes = e ? (e.proximo.hay ? e.proximo.nota.mes : e.proximo.mes) : null
+  const pantalla = catalogo.data?.pantalla
+  const quien = useMemo(() => (pantalla && empresa && e ? { pantalla, empresa, partyId: ctx.partyId, fiscal: e.fiscal, cobraGoCardless: e.vivas.length > 0 } : null), [pantalla, empresa, e, ctx.partyId])
+  return { empresa, mes, quien, catalogo }
 }
 
 /** Si este cliente está fuera del cobro de ese mes, por qué y quién lo dijo; null si no. */

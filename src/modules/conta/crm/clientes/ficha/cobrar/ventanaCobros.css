@@ -1,0 +1,44 @@
+/* src/modules/conta/crm/clientes/ficha/cobrar/ventanaCobros.css · La ventana de cobros, en el centro y encima de la ficha. Solo tokens de la piel. */
+.vc-velo { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(16, 24, 40, 0.45); animation: vc-velo 140ms ease-out; }
+.vc-caja.f4 { display: flex; flex-direction: column; width: min(1080px, 100%); height: min(780px, 100%); min-height: 0; border-radius: 14px; overflow: hidden; background: var(--crm-fondo);
+  border: 1px solid var(--crm-linea); box-shadow: var(--crm-sombra-alta); outline: none; animation: vc-entra 180ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes vc-velo { from { opacity: 0 } to { opacity: 1 } }
+@keyframes vc-entra { from { transform: translateY(8px); opacity: .5 } to { transform: none; opacity: 1 } }
+@media (prefers-reduced-motion: reduce) { .vc-velo, .vc-caja.f4 { animation: none; } }
+
+.vc-cab { flex: none; display: flex; align-items: center; gap: 12px 32px; padding: 16px 16px 16px 24px; border-bottom: 1px solid var(--crm-linea); }
+.vc-quien { flex: 1; min-width: 0; }
+.vc-quien span { font-size: var(--s-t-s); color: var(--crm-apoyo); }
+.vc-quien h2 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vc-cifras { display: flex; gap: 28px; margin: 0; }
+.vc-cifras dt { font-size: var(--s-t-s); color: var(--crm-apoyo); white-space: nowrap; }
+.vc-cifras dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vc-cifras [data-mal] dd { color: var(--crm-mal-tinta); }
+.vc-cerrar { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 8px; cursor: pointer; color: var(--crm-tinta-2); }
+.vc-cerrar:hover { background: var(--crm-suave); }
+.vc-cerrar:focus-visible, .vc-nav button:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: -2px; }
+
+.vc-dentro { flex: 1; min-height: 0; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
+.vc-nav { display: grid; align-content: start; gap: 2px; padding: 12px; border-right: 1px solid var(--crm-linea); background: var(--crm-lado); overflow-y: auto; }
+.vc-nav button { all: unset; box-sizing: border-box; display: grid; gap: 1px; padding: 9px 12px; border-radius: 8px; cursor: pointer; }
+.vc-nav button:hover { background: var(--crm-suave); }
+.vc-nav button[aria-current] { background: var(--crm-accion-suave); }
+.vc-nav b { font-weight: 500; }
+.vc-nav button[aria-current] b { font-weight: 600; color: var(--crm-accion); }
+.vc-nav span { font-size: var(--s-t-s); color: var(--crm-apoyo); font-variant-numeric: tabular-nums; }
+.vc-nav span[data-mal] { color: var(--crm-mal-tinta); }
+.vc-cuerpo.fc-cobros { min-height: 0; overflow-y: auto; padding: 20px 24px 28px; align-content: start; }
+.vc-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-width: 760px) {
+  .vc-velo { padding: 0; }
+  .vc-caja.f4 { height: 100%; border: 0; border-radius: 0; }
+  .vc-cab { flex-wrap: wrap; padding: 10px 8px 10px 16px; }
+  .vc-cifras { order: 3; flex-basis: 100%; gap: 20px; overflow-x: auto; }
+  .vc-dentro { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .vc-nav { display: flex; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--crm-linea); }
+  .vc-nav button { flex: none; min-height: 40px; align-content: center; white-space: nowrap; }
+  .vc-nav span { display: none; }
+  .vc-cuerpo.fc-cobros { padding: 14px 16px 24px; }
+}
+.vc-cuerpo .fc-tarjeta-cuerpo > .eq-boton { justify-self: start; }

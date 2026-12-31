@@ -20,12 +20,6 @@ import { ORIGEN_EN_PALABRAS, type AvisoNota, type NotaPanel, type OrigenLinea, t
 const TONO: Record<Tono, TonoChip> = { bien: 'verde', aviso: 'ambar', mal: 'rojo', neutro: 'gris' }
 const TONO_ORIGEN: Record<OrigenLinea, TonoChip> = { cuota: 'azul', suelto: 'cielo', laboral: 'violeta' }
 const soloMes = (mesTexto: string) => mesTexto.replace(/ de \d{4}$/, '')
-/** «Cambiar» está en cada servicio de «Su tarifa», en la misma pestaña: se lleva allí y se deja listo el primero. */
-const irASuTarifa = () => {
-  const t = document.getElementById('su-tarifa')
-  t?.scrollIntoView({ block: 'center' })
-  t?.querySelector<HTMLButtonElement>('.f4-prox-lineas button')?.focus()
-}
 const conMayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 function Avisos({ avisos }: { avisos: readonly AvisoNota[] }) {
@@ -67,7 +61,7 @@ function Lineas({ n }: { n: NotaPanel }) {
   )
 }
 
-function DeEmpresa({ e, ctx, varias, alAnadir }: { e: NotaDeEmpresa; ctx: ContextoFicha; varias: boolean; alAnadir: () => void }) {
+function DeEmpresa({ e, ctx, varias, alAnadir, alCambiarPrecio }: { e: NotaDeEmpresa; ctx: ContextoFicha; varias: boolean; alAnadir: () => void; alCambiarPrecio: () => void }) {
   const avisar = useAviso()
   const refrescar = useRefrescarCobro(ctx.cuenta)
   const mes = e.proximo.hay ? e.proximo.nota.mes : e.proximo.mes
@@ -104,7 +98,7 @@ function DeEmpresa({ e, ctx, varias, alAnadir }: { e: NotaDeEmpresa; ctx: Contex
             <CuotaAprobada cuenta={ctx.cuenta} partyId={ctx.partyId} empresaId={e.empresaId} mes={mes} />
             <div className="f4-prox-botones">
               <button type="button" className="eq-boton eq-boton-accion" onClick={alAnadir}><Plus size={14} aria-hidden />Añadir cobro puntual</button>
-              {n && !n.numero && <button type="button" className="eq-boton" onClick={irASuTarifa}>Cambiar un precio</button>}
+              {n && !n.numero && <button type="button" className="eq-boton" onClick={alCambiarPrecio}>Cambiar un precio</button>}
               {n && !n.numero && <button type="button" className="eq-boton" aria-expanded={porque !== null} onClick={() => { setPorque(porque === null ? '' : null); setFallo(null) }}>No cobrar {mesTexto}</button>}
               <Link className="eq-boton" to={rutaConta(CONTA.rutas.cuotasDelMes)}>Facturar el mes</Link>
               <Link className="eq-boton" to={rutaCobroGestoria(e.empresaId, mes)}>Revisar el cobro</Link>
@@ -127,11 +121,11 @@ function DeEmpresa({ e, ctx, varias, alAnadir }: { e: NotaDeEmpresa; ctx: Contex
   )
 }
 
-export default function ProximoCobro({ ctx, alAnadir }: { ctx: ContextoFicha; alAnadir: () => void }) {
+export default function ProximoCobro({ ctx, alAnadir, alCambiarPrecio }: { ctx: ContextoFicha; alAnadir: () => void; alCambiarPrecio: () => void }) {
   const q = ctx.nota
   if (!q || q.isLoading) return <Tarjeta titulo="Próximo cobro"><Esqueleto filas={4} etiqueta="Calculando su próximo cobro…" /></Tarjeta>
   if (q.isError) return <Tarjeta titulo="Próximo cobro"><p className="eq-error" role="alert">No se ha podido leer: {(q.error as Error).message}</p></Tarjeta>
   const empresas = q.data?.porEmpresa ?? []
   if (empresas.length === 0) return <Tarjeta titulo="Próximo cobro"><p>No le cobra ninguna empresa del despacho.</p></Tarjeta>
-  return <>{empresas.map((e) => <DeEmpresa key={e.empresaId} e={e} ctx={ctx} varias={empresas.length > 1} alAnadir={alAnadir} />)}</>
+  return <>{empresas.map((e) => <DeEmpresa key={e.empresaId} e={e} ctx={ctx} varias={empresas.length > 1} alAnadir={alAnadir} alCambiarPrecio={alCambiarPrecio} />)}</>
 }

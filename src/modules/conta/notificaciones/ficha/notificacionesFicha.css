@@ -1,0 +1,19 @@
+/* src/modules/conta/notificaciones/ficha/notificacionesFicha.css · Las notificaciones en la ficha del cliente. Solo tokens de la piel del CRM. */
+.nfi-lista { list-style: none; margin: 0; padding: 0; }
+.nfi-lista > li + li { border-top: 1px solid var(--crm-linea); }
+.nfi-lista > li > button { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px 20px; min-height: 56px; padding: 10px 14px; cursor: pointer; }
+.nfi-lista > li > button:hover { background: var(--crm-suave); }
+.nfi-lista > li > button:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: -2px; }
+.nfi-lista svg { flex: none; }
+.nfi-lista > li > button > svg { color: var(--crm-apoyo); transition: transform 120ms; }
+.nfi-lista > li > button[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.nfi-que { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.nfi-que b { font-weight: 500; overflow-wrap: anywhere; }
+.nfi-lista small { font-size: var(--s-t-s); color: var(--crm-apoyo); }
+.nfi-plazo { flex: 0 1 240px; display: grid; gap: 2px; justify-items: start; }
+.nfi-detalle { padding: 0 14px 16px; }
+.nfi-detalle p { margin: 0 0 10px; max-width: 72ch; white-space: pre-line; }
+.nfi-detalle dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 20px; margin: 0; }
+.nfi-detalle dt { font-size: var(--s-t-s); color: var(--crm-apoyo); }
+.nfi-detalle dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .nfi-lista > li > button { flex-wrap: wrap; } .nfi-que { flex-basis: calc(100% - 40px); } .nfi-plazo { flex-basis: 100%; order: 3; } }

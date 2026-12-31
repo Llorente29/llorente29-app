@@ -21,6 +21,7 @@ import { mensaje, tabla } from '@/modules/conta/services/bd'
 import { leerClientes, type DatosClientes } from '@/modules/conta/gestoria/g04/datos'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { mesAnterior, mesSiguiente } from '../../../../../../../supabase/functions/_shared/cobro/recibo'
+import type { Fiscal } from '../../../../../../../supabase/functions/_shared/cobro/factura'
 import { vistaPrevia, fiscalDeLosAjustes } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/vistaPrevia'
 import {
   anteriorDe, avisosDelCobro, cifraPaga, cifraProximo, fechaDelDia, mesDelProximoCobro, proximoCobro, suscripcionesGuardadas,
@@ -40,7 +41,9 @@ export const leerPantallaCompartida = (qc: QueryClient, cuenta: string): Promise
 
 const COLUMNAS_NOTA = 'company_id, mes, numero, estado, lineas, total_cent, cobrar_cent, anterior_cent, anterior_de_gocardless, factura, cambios, pide_clic, parado, cargo_el, motivo_devolucion, invoice_id, gc_cobro_id, preparado_at, emitida_at'
 
-export interface NotaDeEmpresa { empresaId: string; empresa: string | null; proximo: ProximoCobro; avisos: AvisoNota[]; vivas: SuscripcionViva[] }
+export interface NotaDeEmpresa { empresaId: string; empresa: string | null; proximo: ProximoCobro; avisos: AvisoNota[]; vivas: SuscripcionViva[]
+  /** El IVA y la retención con los que cobra esa empresa: con ellos se calcula el «antes y después» de un cambio (cobrar/antesDespues.ts). */
+  fiscal: Fiscal }
 export interface DatosNota {
   /** Una por empresa que le cobra; la primera es la principal (la que tiene nota, si alguna la tiene). */
   porEmpresa: NotaDeEmpresa[]
@@ -86,6 +89,7 @@ export async function leerNotaDeCargo(qc: QueryClient, cuenta: string, partyId: 
 
   const porEmpresa: NotaDeEmpresa[] = empresas.map((empresaId) => {
     const aj = ajustes.get(empresaId) ?? null
+    const fiscal = fiscalDeLosAjustes(aj as never)
     const diaCargo = dias.get(empresaId) ?? Number(aj?.dia_cargo ?? 4)
     const mes = mesDelProximoCobro(hoy, diaCargo)
     const delMes = meses.find((m) => m.company_id === empresaId && m.mes === mes)
@@ -100,9 +104,9 @@ export async function leerNotaDeCargo(qc: QueryClient, cuenta: string, partyId: 
     const previa = guardada ? null : vistaPrevia({ ...pantalla, fiscal: pantalla.fiscal }, empresaId, partyId, mes, anteriorDe(anteriorNota),
       [...suscripcionesGuardadas(vivas.filter((s) => s.gc_cliente_id === gcCliente)),
         ...suscripcionesGuardadas(pausadasPorSumied.filter((s) => s.company_id === empresaId && s.gc_cliente_id === gcCliente)).map((x) => ({ ...x, pausadaPorSumied: true }))],
-      fiscalDeLosAjustes(aj as never))
+      fiscal)
     const proximo = proximoCobro({ hoy, empresaId, mes, guardada, anteriorNota, previa, diaCargo, avisoEl, sueltos })
-    return { empresaId, empresa: nombres.get(empresaId) ?? null, proximo, avisos: avisosDelCobro(vivas, proximo, notasEmp, otraVia), vivas }
+    return { empresaId, empresa: nombres.get(empresaId) ?? null, proximo, avisos: avisosDelCobro(vivas, proximo, notasEmp, otraVia), vivas, fiscal }
   }).sort((a, b) => Number(b.proximo.hay) - Number(a.proximo.hay))
 
   const vivas = subs
