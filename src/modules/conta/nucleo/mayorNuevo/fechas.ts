@@ -32,6 +32,13 @@ export function fechasDe(e: Ejercicio, hoy: string, desde: string | null, hasta:
 }
 
 /** Lo que dice `?cuenta=`: una cuenta o un principio («43»), o un rango («4300-4309»). */
+/** Lo que va en la dirección con un «desde» y un «hasta»: una sola cuenta, o el rango. Un «hasta» anterior manda él solo. Puro. */
+export function cuentaDeRango(desde: string, hasta: string): string {
+  if (!desde || !hasta) return desde || hasta
+  if (desde === hasta || desde.slice(0, hasta.length) > hasta) return hasta
+  return `${desde}-${hasta}`
+}
+
 export function rangoDeCuenta(cuenta: string): { desde: string; hasta: string; prefijo: string | undefined } {
   const [a, b] = cuenta.split('-')
   return b ? { desde: a, hasta: b, prefijo: undefined } : { desde: a, hasta: a, prefijo: a }

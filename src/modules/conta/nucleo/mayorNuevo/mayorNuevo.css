@@ -19,8 +19,9 @@
 .kmn-titulo { margin: 0; font-size: 16px; font-weight: 700; }
 
 .kmn-pedir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 8px; }
-.kmn-pedir label { font-size: 15px; font-weight: 600; }
-.kmn-caja { position: relative; flex: 1 1 260px; max-width: 560px; }
+.kmn-pedir label { font-size: 15px; font-weight: 600; white-space: nowrap; }
+.kmn-cuenta-pedida { display: flex; flex: 1 1 340px; max-width: 520px; align-items: center; gap: 8px; }
+.kmn-caja { position: relative; flex: 1; min-width: 0; }
 .kmn-caja input { width: 100%; box-sizing: border-box; height: 36px; padding: 0 10px; font: inherit; font-size: 15px; border: 1px solid var(--kf-casilla-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); }
 .kmn-opciones { position: absolute; z-index: 20; top: 38px; left: 0; right: 0; max-height: 320px; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--k-blanco); border: 1px solid var(--k-borde); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
 .kmn-opciones li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; cursor: pointer; }
@@ -45,6 +46,9 @@
 .kmn-grupos li button { width: 100%; display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 10px; text-align: left; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--k-borde); background: none; color: var(--k-tinta); cursor: pointer; }
 .kmn-grupos li button:hover { background: var(--k-azul-claro); }
 
+.kmn-hoja-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0; }
+.kmn-hoja-barra .kmn-apoyo { margin: 0; }
+.kmn-hoja .kl-mesa { padding: 14px clamp(6px, 3cqw, 38px); }
 .kmn-resultado { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin-top: 10px; }
 .kmn-cuenta { margin: 0; font-size: 15px; font-weight: 700; }
 .kmn-saldo { margin: 4px 0 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
