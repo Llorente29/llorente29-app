@@ -24,7 +24,7 @@ const c = (n: number) => Math.round(n * 100)
 describe('E4c · las opciones, con los nombres y grupos de su ventana de ERP10', () => {
   it('Listado de acumulados mensuales: Nivel del listado, Tipo de listado, Mes (las fechas: el periodo contable y las subcuentas, arriba)', () => {
     expect(grupos('acumulados')).toEqual(['Datos del informe', 'Configuración del informe'])
-    expect(nombres('acumulados')).toEqual(['Nivel del listado', 'Tipo de listado', 'Mes', 'Comparar', 'Columna de total', 'Título', 'Fecha listado'])
+    expect(nombres('acumulados')).toEqual(['Nivel del listado', 'Tipo de listado', 'Mes', 'Comparar', 'Columna de total', 'Ocultar cuentas en blanco', 'Título', 'Fecha listado'])
     const tipo = OPCIONES.acumulados[0].opciones.find((o) => o.id === 'tipoListado')!
     expect(tipo.elecciones![0].texto).toBe('Saldos acumulados')
     expect(valoresPorDefecto('acumulados', HOY)).toMatchObject({ mes: '12', tipoListado: 'acumulados', nivel: 'subcuenta', titulo: 'Listado de acumulados mensuales' })
@@ -96,6 +96,21 @@ describe('E4c · Acumulados: las cifras de siempre', () => {
     expect(a.filas.has('a:43000002')).toBe(true)
     // Todas las cuentas: el total de cada mes es 0 (lo deudor y lo acreedor se compensan).
     expect(a.total.slice(2).every((x) => x === 0)).toBe(true)
+  })
+  it('«Ocultar cuentas en blanco» quita las que no tienen importe en ninguna columna y no cambia los totales', () => {
+    const base = valoresPorDefecto('acumulados', HOY)
+    expect(base.sinBlancas).toBe(false)
+    const todas = arbolAcumulados(MOVS, MESES, base, TODAS, new Map(), null)
+    const a = arbolAcumulados(MOVS, MESES, { ...base, sinBlancas: true }, TODAS, new Map(), null)
+    // La 43000002 tiene apuntes que se compensan en el mes: toda su fila está en blanco. La 43000001, no (enero).
+    expect(a.filas.has('a:43000002')).toBe(false)
+    expect(a.filas.has('a:43000001')).toBe(true)
+    expect(a.raiz.length).toBe(todas.raiz.length - 1)
+    expect(a.total).toEqual(todas.total)
+    // Con el año anterior, si ese año sí tuvo saldo, se queda.
+    const ant = [ap('43000002', '2025-03-01', 10, 0)]
+    const c2 = arbolAcumulados(MOVS, MESES, { ...base, sinBlancas: true, comparar: 'anio' }, TODAS, new Map(), { ms: ant, meses: mesesDe('2025-01-01', '2025-12-31') })
+    expect(c2.filas.has('a:43000002')).toBe(true)
   })
   it('Mes 3: las columnas hasta marzo; Movimiento de cada mes, con su total', () => {
     const v = { ...valoresPorDefecto('acumulados', HOY), mes: '3', tipoListado: 'mes', conTotal: true }

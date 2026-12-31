@@ -115,6 +115,8 @@ export function arbolAcumulados(ms: readonly ApAcum[], meses: readonly string[],
     // con algo que comparar.
     const ultimo = ver[ver.length - 1] ?? ''
     if (![...(datos.get(code)?.mov.keys() ?? [])].some((m) => m <= ultimo) && !antes?.has(code)) continue
+    // «Ocultar cuentas en blanco»: sin importe en ninguna de las columnas que se ven (por eso los totales no cambian).
+    if (marcada(v, 'sinBlancas') && !celdas.some((x) => typeof x === 'number' && x !== 0)) continue
     const id = `a:${code}`
     filas.set(id, { id, padre: null, nivel: 0, clase: 'cuenta', celdas, hijos: [], ...(nivel === 'subcuenta' ? { cuenta: code } : {}) })
     raiz.push(id)
