@@ -52,6 +52,16 @@ export interface DatosClientes {
 
 const filas = (x: unknown): Fila[] => (Array.isArray(x) ? (x as Fila[]) : [])
 
+/** Solo la tarifa y las cuotas de la cuenta, con su fiscal: sin las cifras del cobro ni las del banco, que son lo que más tarda en leerse. */
+export async function leerTarifas(accountId: string): Promise<Pick<DatosClientes, 'clientes' | 'servicios' | 'precios' | 'asignaciones' | 'niveles' | 'paquetes' | 'lineasDePaquete' | 'ajustes' | 'fiscal'>> {
+  const [pantalla, fiscal] = await Promise.all([rpc<Fila | null>('conta_pantalla_clientes', { p_cuenta: accountId }), rpc<Fila | null>('conta_fiscal_del_cobro', { p_cuenta: accountId })])
+  const d = pantalla ?? {}
+  return {
+    clientes: filas(d.clientes), servicios: filas(d.servicios), precios: filas(d.precios), asignaciones: filas(d.asignaciones), niveles: filas(d.niveles), paquetes: filas(d.paquetes),
+    lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes), fiscal: fiscal ?? {},
+  }
+}
+
 /** Todo lo de Clientes, el panel y la tarifa, de toda la cuenta (cada empresa lo filtra en la pantalla), y lo que GoCardless cobrará en el mes de su próximo cobro, a la vez. */
 export async function leerClientes(accountId: string): Promise<DatosClientes> {
   const [pantalla, delCobro, delBanco, fiscal] = await Promise.all([

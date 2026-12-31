@@ -21,7 +21,9 @@ export interface Props {
   modelo: Modelo
   empresaId: string
   empresas: readonly { id: string; nombre: string }[]
-  aprobacion: Pick<EstadoDeLaAprobacion, 'aprobacion' | 'cambios'>
+  /** null: todavía se está leyendo (llega después de las cifras). */
+  aprobacion: Pick<EstadoDeLaAprobacion, 'aprobacion' | 'cambios'> | null
+  errorAprobacion?: string | null
   /** Cuándo se leyó GoCardless por última vez. */
   leidoAt: string | null
   alCambiarEmpresa: (id: string) => void
@@ -57,13 +59,14 @@ function Fila({ f, ruta, mixto }: { f: FilaCobro; ruta: string | null; mixto: bo
   )
 }
 
-export function ProximoCobro({ modelo: p, empresaId, empresas, aprobacion, leidoAt, alCambiarEmpresa, alCambiarMes, alDescargar, rutaFicha, rutaAprobar }: Props) {
+export function ProximoCobro({ modelo: p, empresaId, empresas, aprobacion, errorAprobacion, leidoAt, alCambiarEmpresa, alCambiarMes, alDescargar, rutaFicha, rutaAprobar }: Props) {
   const [ver, setVer] = useState<Ver>('todos')
   const [q, setQ] = useState('')
   const [hecho, setHecho] = useState<string | null>(null)
   const filas = filasVistas(p, ver, q)
   const cambian = p.filas.filter((f) => f.difCent !== 0).length
-  const a = aprobacion.aprobacion
+  const a = aprobacion?.aprobacion ?? null
+  const despues = a ? aprobacion?.cambios.length ?? 0 : 0
   const mes = nombreDelMes(p.mes)
   const elegir = (v: Ver) => setVer(ver === v ? 'todos' : v)
   const filtro = (v: Ver, t: string, n: number) => <button type="button" aria-pressed={ver === v} onClick={() => setVer(v)}>{t} {n}</button>
@@ -125,8 +128,8 @@ export function ProximoCobro({ modelo: p, empresaId, empresas, aprobacion, leido
             <h2>Estado del cobro</h2>
             <dl>
               <dt>Por resolver</dt><dd data-tono={p.porResolver.length ? 'aviso' : 'bien'}>{p.porResolver.length ? clientes(p.porResolver.length) : 'Nada pendiente'}</dd>
-              <dt>Aprobación</dt><dd>{a ? `${euros(a.total_cent)}, ${a.por ?? 'alguien del despacho'}, ${momento(a.aprobada_at)}` : 'Sin aprobar'}</dd>
-              {a && aprobacion.cambios.length > 0 && <><dt>Después de aprobar</dt><dd data-tono="aviso">{aprobacion.cambios.length === 1 ? 'Hay 1 cambio' : `Hay ${aprobacion.cambios.length} cambios`}</dd></>}
+              <dt>Aprobación</dt><dd>{a ? `${euros(a.total_cent)}, ${a.por ?? 'alguien del despacho'}, ${momento(a.aprobada_at)}` : errorAprobacion ? `No se ha podido leer: ${errorAprobacion}` : aprobacion ? 'Sin aprobar' : 'Leyendo…'}</dd>
+              {despues > 0 && <><dt>Después de aprobar</dt><dd data-tono="aviso">{despues === 1 ? 'Hay 1 cambio' : `Hay ${despues} cambios`}</dd></>}
               <dt>Lo cobra GoCardless</dt><dd>{euros(p.gocardlessCent)}</dd>
               <dt>Lo cobra Sumied</dt><dd>{euros(p.sumiedCent)}</dd>
               <dt>Datos de GoCardless</dt><dd>{leidoAt ? `Leídos el ${momento(leidoAt)}` : 'Sin leer todavía'}</dd>
