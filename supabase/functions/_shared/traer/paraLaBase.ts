@@ -132,9 +132,14 @@ function ventaSinIva(a: Asiento, f: Factura, dudosa: boolean): Map<number, numbe
   const justas = ventas.filter((x) => x.v === exenta)
   if (justas.length === 1) return new Map([[justas[0].i, exenta]])
   const caben = ventas.filter((x) => Math.sign(x.v) === Math.sign(exenta) && Math.abs(x.v) > Math.abs(exenta))
-  // VEX4 · La parte sin I.V.A. puede restar (un descuento sin I.V.A. en una factura con él): con una sola línea de venta que suma justo todas las bases, es la suya.
-  const todo = f.tramos.reduce((s, t) => s + t.base, 0)
-  return !justas.length && ventas.length === 1 && (caben.length === 1 || ventas[0].v === todo) ? new Map([[ventas[0].i, exenta]]) : nada
+  if (justas.length || ventas.length !== 1) return nada
+  if (caben.length === 1) return new Map([[ventas[0].i, exenta]])
+  // VEX4 · La parte sin I.V.A. puede restar (un descuento sin I.V.A. en una factura con él): es la suya si la única línea de venta suma justo todas las bases y la
+  // parte con I.V.A. va a entrar también (un solo apunte en la 477, con toda la cuota). Si no, nada: en el libro entraría solo la que resta.
+  const cuotas = a.apuntes.filter((x) => x.subcuenta.startsWith('477'))
+  const conIva = f.cuota !== 0 && cuotas.length === 1 && cuotas[0].haber - cuotas[0].debe === f.cuota
+    && f.tramos.every((t) => t.tipo !== null && (t.cuota === 0 || Math.sign(t.cuota) === Math.sign(f.cuota)))
+  return conIva && ventas[0].v === f.tramos.reduce((s, t) => s + t.base, 0) ? new Map([[ventas[0].i, exenta]]) : nada
 }
 
 /**

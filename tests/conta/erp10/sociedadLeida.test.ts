@@ -92,7 +92,12 @@ describe('las emitidas sin I.V.A. van al libro en su línea de venta', () => {
     // El abono de esa factura, en el debe.
     expect(lineas([['43000001', 0, 13520], ['70500000', 11000, 0], ['47700021', 2520, 0]], [{ base: -12000, tipo: 21, cuota: -2520 }, sin(1000)]).slice(0, 2)).toEqual([
       ['70500000', 12000, 0, '-'], ['70500000', -1000, 0, '0% de 1000 exento']])
-    expect(lineas([['43000001', 13620, 0], ['70500000', 0, 11100], ['47700021', 0, 2520]], [t21, sin(-1000)]).filter((y) => String(y[3]).includes('exento'))).toEqual([])
+    // Si la venta no suma las bases, o la parte con I.V.A. no va a entrar en el libro, tampoco entra sola la que resta.
+    const exentas = (ls: L[], tramos: T[]) => lineas(ls, tramos).filter((y) => String(y[3]).includes('exento'))
+    expect(exentas([['43000001', 13620, 0], ['70500000', 0, 11100], ['47700021', 0, 2520]], [t21, sin(-1000)])).toEqual([])
+    expect(exentas([['43000001', 14020, 0], ['70500000', 0, 11500], ['47700021', 0, 2520]], [t21, sin(-1000), { base: 500, tipo: null, cuota: 0 }])).toEqual([])
+    expect(exentas([['43000001', 13519, 0], ['70500000', 0, 11000], ['47700021', 0, 2519]], [t21, sin(-1000)])).toEqual([])
+    expect(exentas([['43000001', 13520, 0], ['70500000', 0, 11000], ['47700021', 0, 2000], ['47700010', 0, 520]], [t21, sin(-1000)])).toEqual([])
   })
   it('cada parte en su cuenta: la que coincide', () => {
     expect(lineas([['43000001', 11420, 0], ['70000000', 0, 2000], ['75000000', 0, 9000], ['47700000', 0, 420]], [{ base: 2000, tipo: 21, cuota: 420 }, sin(9000)])).toEqual([
