@@ -1,15 +1,21 @@
 {
- "_que": "VEN3 · Las ventas en papel: la primera y las demás.",
- "medido": "2026-12-30T13:35Z",
+ "_que": "VEN4 · Las ventas en papel de los clientes de módulos.",
+ "medido": "2026-12-31T06:26Z",
  "tanda": {
-  "supabase/migrations/20261230T2000_vvtwk1_ven3_la_primera.sql": "f67536a750690527133b81ced773b42d",
-  "supabase/migrations/20261230T2100_vvtwk1_ven3_las_demas.sql": "b71adba8fe1d17ed307c27c637d23976"
+  "supabase/migrations/20261231T0100_vvtwk1_ven4_modulos_encender.sql": "afa71753cd23ac069c392e5a7d9cfc1f",
+  "supabase/migrations/20261231T0200_vvtwk1_ven4_tres_de_un_pdf.sql": "0bd0397e1bb434473ba68f046ff29df2",
+  "supabase/migrations/20261231T0730_vvtwk1_ven4_modulos_apagar.sql": "eddc94516263822df14d420a04a65231"
  },
  "contexto": {
   "tablas": [
+   "public.company",
    "public.conta_drive_fichero",
    "public.conta_venta_papel",
-   "public.conta_erp10_salida_empresa"
+   "public.conta_erp10_salida_empresa",
+   "public.conta_estimacion_emitida",
+   "public.journal_entry",
+   "public.customer_invoice",
+   "public.conta_alta_bloque_item"
   ],
   "funciones": [],
   "filas": {},
