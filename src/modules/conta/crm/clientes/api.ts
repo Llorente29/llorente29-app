@@ -46,3 +46,14 @@ export interface ResumenIdentidad { calculado_at: string | null; sin_cliente: Si
 export function leerResumenIdentidad(cuenta: string): Promise<ResumenIdentidad> {
   return rpc<ResumenIdentidad>('conta_crm_identidad_resumen', { p_cuenta: cuenta })
 }
+
+/**
+ * Ficha única, paso 1 · Qué empresa de contabilidad tiene cada cliente del despacho (conta_despacho_empresa, unidos en UC2).
+ * party_id → company_id. Sin fila o sin company_id: no le llevamos la contabilidad en Sumied.
+ */
+export async function leerEmpresaDeCadaCliente(cuenta: string): Promise<Map<string, string>> {
+  const filas = await todas<{ party_id: string | null; company_id: string | null }>((d, h) => tabla('conta_despacho_empresa')
+    .select('party_id, company_id')
+    .eq('account_id', cuenta).not('party_id', 'is', null).not('company_id', 'is', null).order('party_id').range(d, h))
+  return new Map(filas.map((f) => [f.party_id!, f.company_id!]))
+}
