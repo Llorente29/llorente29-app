@@ -44,7 +44,7 @@ async function llamar<T>(fn: string, args: Record<string, unknown>): Promise<T> 
   return data as T
 }
 
-async function leerPdf(ia: Anthropic, bytes: Uint8Array, correo: { asunto: string; at: string }): Promise<Leido | null> {
+async function leerPdf(ia: Anthropic, bytes: Uint8Array, correo: { asunto: string; at: string }, yaEsUna = false): Promise<Leido | null> {
   let r: Anthropic.Message
   try {
     r = await ia.messages.create({
@@ -64,7 +64,8 @@ async function leerPdf(ia: Anthropic, bytes: Uint8Array, correo: { asunto: strin
   }
   const bloque = r.content.find((b) => b.type === 'text')
   if (r.stop_reason === 'refusal' || r.stop_reason === 'max_tokens' || bloque?.type !== 'text') throw new Error('la IA no ha dado una lectura entera')
-  return aceptar(JSON.parse(bloque.text), correo)
+  const crudo = JSON.parse(bloque.text)
+  return aceptar(yaEsUna ? { ...crudo, es_notificacion: true } : crudo, correo)
 }
 
 interface Cuenta { mirados: number; no_son: number; traidas: number; sin_cliente: number; repetidas: number; sin_leer: number; quedan: number; repasadas: number }
@@ -120,20 +121,24 @@ async function unCorreo(ia: Anthropic, token: string, cuenta: string, buzon: str
   await hecho(resultado)
 }
 
-/** LEC1 · Las que siguen sin cliente: se vuelve a leer su PDF, ya guardado, una vez, para saber de quién son. Solo pone el cliente si nadie lo ha puesto. */
+/** LEC1 · Las que siguen sin cliente: se vuelve a leer su PDF, ya guardado, para saber de quién son. Solo pone el cliente si nadie lo ha puesto. Un fallo se apunta y se reintenta. */
 async function repasar(ia: Anthropic, cuenta: string, hasta: number): Promise<number> {
   let puestos = 0
   for (const x of await llamar<{ id: string; ruta: string; asunto: string; correo_at: string }[]>('conta_cyn_correo_sin_cliente', { p_cuenta: cuenta })) {
     if (Date.now() > hasta - MARGEN_MS) break
-    let leido: Leido | null = null
+    let leido: Leido | null
     try {
       const { data, error } = await db.storage.from(BUCKET).download(x.ruta)
       if (error) throw new Error('no se ha podido abrir un documento guardado')
       const bytes = new Uint8Array(await data.arrayBuffer())
-      if (bytes.length <= MAX_PDF) leido = await leerPdf(ia, bytes, { asunto: x.asunto, at: x.correo_at })
+      if (bytes.length > MAX_PDF) throw new Error('el documento es demasiado grande')
+      leido = await leerPdf(ia, bytes, { asunto: x.asunto, at: x.correo_at }, true)
     } catch (e) {
       if (e instanceof Parada) throw e
-      console.error('[conta-cyn-correo] una carta sin cliente no se ha podido repasar')
+      const motivo = e instanceof SyntaxError ? 'lectura ilegible' : e instanceof Error ? e.message.slice(0, 160) : 'sin motivo'
+      console.error(`[conta-cyn-correo] una carta sin cliente no se ha podido repasar: ${motivo}`)
+      await llamar('conta_cyn_correo_repaso_fallo', { p_notificacion: x.id, p_fallo: motivo })
+      continue
     }
     if (await llamar<boolean>('conta_cyn_correo_poner_cliente', { p_notificacion: x.id, p_nif: leido?.nif ?? null, p_nombre: leido?.nombre ?? null })) puestos++
   }
