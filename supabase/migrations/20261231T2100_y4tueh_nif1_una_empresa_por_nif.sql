@@ -1,5 +1,6 @@
 -- cambia: public.conta_grupos() · prueba: supabase/staging/sql/20261231_y4tueh_nif1_una_empresa_por_nif_prueba.sql
 -- cambia: public.conta_grupo_guardar(uuid,text,uuid[]) · prueba: supabase/staging/sql/20261231_y4tueh_nif1_una_empresa_por_nif_prueba.sql
+-- cambia: public.company · prueba: supabase/staging/sql/20261231_y4tueh_nif1_una_empresa_por_nif_prueba.sql
 --
 -- supabase/migrations/20261231T2100_y4tueh_nif1_una_empresa_por_nif.sql
 --

@@ -2,7 +2,7 @@
  "_que": "NIF1 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-31T20:15Z",
  "tanda": {
-  "supabase/migrations/20261231T2100_y4tueh_nif1_una_empresa_por_nif.sql": "b1d961f67a7a9f8f6ca7dffa8b05bbaa"
+  "supabase/migrations/20261231T2100_y4tueh_nif1_una_empresa_por_nif.sql": "4fbb5dbd2dc09e8e797eb8f931f5e9b4"
  },
  "contexto": {
   "tablas": [],
