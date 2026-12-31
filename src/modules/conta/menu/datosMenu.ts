@@ -187,9 +187,15 @@ export const FAVORITAS_DE_SERIE: readonly string[] = ['mayor', 'casar', 'trimest
 
 export const AREAS: readonly Area[] = [
   { id: 'clientes', nombre: 'Clientes', nombreSinDespacho: 'Renta', icono: Users, de: 'todos', tarjetas: [
+    // 31/12 (Julio) · «Clientes» es lo primero y abre la ficha central. Ficha 360 ya no es un camino distinto
+    // (su dirección sigue abriendo la ficha, y sus favoritas pasan a «clientes»: ALIAS_DE_PANTALLAS).
+    { titulo: 'Clientes', tipo: 'consultar', soloDespacho: true, pantallas: [
+      { id: 'clientes', nombre: 'Clientes', icono: Users, ruta: 'crm/clientes' },
+      { id: 'importar', nombre: 'Importar contactos', icono: Upload, ruta: 'crm/clientes/importar' },
+      { id: 'duplicados', nombre: 'Duplicados', icono: Copy, ruta: 'crm/clientes/duplicados' },
+      { id: 'campos', nombre: 'Campos del contacto', icono: SlidersHorizontal, ruta: 'crm/clientes/campos' },
+    ] },
     { titulo: 'Cartera', tipo: 'consultar', soloDespacho: true, pantallas: [
-      { id: 'empresas', nombre: 'Empresas', icono: Building2, ruta: 'despacho/empresas' },
-      { id: 'ficha', nombre: 'Ficha 360', icono: Contact, ruta: 'despacho/cliente' },
       { id: 'semaforo', nombre: 'Semáforo de autónomos', icono: TrafficCone, ruta: 'despacho/semaforo-autonomos' },
     ] },
     { titulo: 'Grupos', tipo: 'consultar', soloDespacho: true, pantallas: [
@@ -213,7 +219,7 @@ export const AREAS: readonly Area[] = [
     ] },
     { titulo: 'Renta', tipo: 'impuestos', conserva: ['ano'], pantallas: [
       { id: 'renta', nombre: 'Campaña de Renta', icono: PiggyBank, ruta: 'renta', segun: true },
-      { id: 'rentaClientes', nombre: 'Clientes de Renta', icono: Users, ruta: 'renta/clientes', segun: true },
+      { id: 'rentaClientes', nombre: 'Quién hace la renta', icono: Users, ruta: 'renta/clientes', segun: true },
       { id: 'rentaDeclaraciones', nombre: 'Declaraciones', icono: FileBadge, ruta: 'renta/declaraciones', segun: true },
       { id: 'rentaTarifas', nombre: 'Tarifas de Renta', icono: Tags, ruta: 'renta/tarifas', segun: true },
       { id: 'rentaRecordatorios', nombre: 'Recordatorios de Renta', icono: AlarmClock, ruta: 'renta/recordatorios', segun: true },
@@ -237,12 +243,6 @@ export const AREAS: readonly Area[] = [
       { id: 'embudos', nombre: 'Todos los embudos', icono: Filter, ruta: 'crm/embudos' },
       { id: 'constituciones', nombre: 'Constituciones', icono: Building2, ruta: 'crm/embudos?embudo=constituciones' },
       { id: 'cobros', nombre: 'Impagos', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros' },
-    ] },
-    { titulo: 'Contactos', tipo: 'consultar', pantallas: [
-      { id: 'clientes', nombre: 'Directorio', icono: Users, ruta: 'crm/clientes' },
-      { id: 'importar', nombre: 'Importar contactos', icono: Upload, ruta: 'crm/clientes/importar' },
-      { id: 'duplicados', nombre: 'Duplicados', icono: Copy, ruta: 'crm/clientes/duplicados' },
-      { id: 'campos', nombre: 'Campos del contacto', icono: SlidersHorizontal, ruta: 'crm/clientes/campos' },
     ] },
     { titulo: 'Análisis', tipo: 'consultar', pantallas: [
       { id: 'indicadores', nombre: 'Indicadores', icono: Gauge, ruta: 'crm/indicadores' },
@@ -284,6 +284,8 @@ export const AREAS: readonly Area[] = [
     ] },
     { titulo: 'El programa', tipo: 'configurar', pantallas: [
       { id: 'conexionCegid', nombre: 'Conexión con Cegid', icono: KeyRound, ruta: 'despacho/conexion-cegid', segun: true },
+      // 31/12 · «Empresas» sale de Clientes (la lista de clientes es «Clientes»); esta pantalla queda aquí por lo que solo ella hace: leer la lista de ERP10 y su conexión. Mismo id: las favoritas siguen.
+      { id: 'empresas', nombre: 'Lista de empresas de ERP10', icono: Building2, ruta: 'despacho/empresas' },
       { id: 'configuracion', nombre: 'Configuración', icono: Settings2, ruta: 'administracion/configuracion' },
       { id: 'novedades', nombre: 'Novedades', icono: Sparkles, ruta: 'ayuda/novedades' },
       { id: 'cuenta', nombre: 'Tu cuenta', icono: CircleUser, ruta: 'ajustes/cuenta', segun: true },
@@ -490,3 +492,6 @@ export const ZONAS: Readonly<Record<string, string>> = {
   ventas: 'facturas', compras: 'facturas', facturacion: 'facturas', documentos: 'facturas', 'clientes-y-proveedores': 'facturas',
   bancos: 'bancos', impuestos: 'impuestos', laboral: 'personal', 'inicio/documentos': 'documentos', ajustes: 'ajustes',
 }
+
+/** Pantallas que ya no están en el menú y a qué otra pasan las favoritas que las guardaban (31/12, Julio). */
+export const ALIAS_DE_PANTALLAS: Readonly<Record<string, string>> = { ficha: 'clientes' }

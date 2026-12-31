@@ -11,7 +11,7 @@
 import { useSyncExternalStore } from 'react'
 import { supabase } from '@/lib/supabase'
 import { CLAVE_COLOR, gamaGuardada, type Gama } from '@/modules/conta/cinta360/colores'
-import { FAVORITAS_DE_SERIE } from './datosMenu'
+import { ALIAS_DE_PANTALLAS, FAVORITAS_DE_SERIE } from './datosMenu'
 
 /** Las favoritas viajan en el perfil, que va en cada petición: con tope. */
 export const TOPE_FAVORITAS = 24
@@ -23,7 +23,7 @@ export interface PreferenciasMenu { color: string | null; favoritas: readonly st
 
 /** Las favoritas guardadas («a,b,c»), o las de serie si nunca ha elegido. Vacío es una elección: ninguna. */
 export const leerFavoritas = (v: unknown): readonly string[] =>
-  typeof v === 'string' ? v.split(',').filter(Boolean).slice(0, TOPE_FAVORITAS) : FAVORITAS_DE_SERIE
+  typeof v === 'string' ? [...new Set(v.split(',').filter(Boolean).map((id) => ALIAS_DE_PANTALLAS[id] ?? id))].slice(0, TOPE_FAVORITAS) : FAVORITAS_DE_SERIE
 
 /** Lo que vale al leer el perfil: el perfil manda; el color, si no dice nada, el de aquí. */
 export function delPerfil(perfil: Record<string, unknown>, aqui: PreferenciasMenu): PreferenciasMenu {
