@@ -132,7 +132,9 @@ function ventaSinIva(a: Asiento, f: Factura, dudosa: boolean): Map<number, numbe
   const justas = ventas.filter((x) => x.v === exenta)
   if (justas.length === 1) return new Map([[justas[0].i, exenta]])
   const caben = ventas.filter((x) => Math.sign(x.v) === Math.sign(exenta) && Math.abs(x.v) > Math.abs(exenta))
-  return !justas.length && ventas.length === 1 && caben.length === 1 ? new Map([[caben[0].i, exenta]]) : nada
+  // VEX4 · La parte sin I.V.A. puede restar (un descuento sin I.V.A. en una factura con él): con una sola línea de venta que suma justo todas las bases, es la suya.
+  const todo = f.tramos.reduce((s, t) => s + t.base, 0)
+  return !justas.length && ventas.length === 1 && (caben.length === 1 || ventas[0].v === todo) ? new Map([[ventas[0].i, exenta]]) : nada
 }
 
 /**
