@@ -20,6 +20,7 @@ import { Bajar, Borrador, QuePiden } from '../respuesta/Respuesta'
 import { useRespuesta } from '../respuesta/useRespuesta'
 import { guardarBorrador } from '../respuesta/api'
 import { trabajando } from '../respuesta/modelo'
+import type { Ausencias } from '../trabajo/modelo'
 import { Documentos, Papel, Subir } from './Papel'
 import { PASOS, pasoInicial, pedirAlCliente, queFalta, sede, type Paso } from './pasos'
 import './carta.css'
@@ -29,12 +30,12 @@ interface Props {
   /** De dónde se viene («Mi trabajo», «Cartas»). */
   de: string; cerrar: () => void
   /** La que va después, para seguir sin volver a la lista. */
-  siguiente: Notificacion | null; abrir: (id: string) => void
+  siguiente: Notificacion | null; fuera: Ausencias; abrir: (id: string) => void
 }
 
 export function CartaAbierta(p: Props) {
   const { cuenta, n, personas, hacer, ocupado, ahora, de, cerrar } = p
-  const qc = useQueryClient(), r = useRespuesta(n)
+  const qc = useQueryClient(), r = useRespuesta(n), ausente = n.responsable_id ? p.fuera.get(n.responsable_id) : undefined
   const [elegido, setPaso] = useState<Paso | null>(null)
   const [contar, setContar] = useState(false)
   const [texto, setTexto] = useState<string | null>(null)
@@ -86,7 +87,7 @@ export function CartaAbierta(p: Props) {
             {paso === 5 && <Presentar {...comun} />}
             {paso === 6 && <Hecha {...p} ver={() => ir(2)} />}
           </>}
-          <Campo etiqueta="Quién la lleva" ayuda={n.origen === 'correo' ? 'Las recogidas del correo no avisan a nadie por ahora.' : 'Recibe los avisos antes de que venza.'}>
+          <Campo etiqueta="Quién la lleva" ayuda={ausente ? `${ausente.texto}. ${ausente.cubre ? `Le cubre ${personas.find((x) => x.user_id === ausente.cubre)?.nombre ?? 'su suplente'}, que también la ve en su trabajo.` : 'Nadie le cubre: cámbiala de persona o ponle suplente en Equipo.'}` : n.origen === 'correo' ? 'Las recogidas del correo no avisan a nadie por ahora.' : 'Recibe los avisos antes de que venza.'}>
             {(c) => <Selector {...c} valor={n.responsable_id ?? ''} textoGuardado={n.responsable ?? undefined} disabled={ocupado}
               opciones={[...(n.responsable_id ? [] : [{ valor: '', texto: 'Nadie todavía' }]), ...personas.map((x) => ({ valor: x.user_id, texto: x.nombre }))]}
               alCambiar={(v) => { if (v) void hacer(() => asignar(n.id, { responsable: v })) }} />}

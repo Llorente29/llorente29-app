@@ -7,7 +7,7 @@ import { Link } from 'react-router-dom'
 import type { Persona } from '@/modules/conta/crm/canal'
 import { diaMadrid } from '@/modules/conta/certificados/modelo'
 import { plazo, type Notificacion } from '../modelo'
-import { diaCorto, esFinde, porPersona, semanas } from '../trabajo/modelo'
+import { diaCorto, esFinde, porPersona, semanas, type Ausencias } from '../trabajo/modelo'
 
 interface Comun { filas: readonly Notificacion[]; ahora: Date; abrir: (id: string) => void }
 
@@ -33,7 +33,8 @@ export function Semanas({ filas, ahora, abrir }: Comun) {
   )
 }
 
-export function Personas({ filas, ahora, abrir, personas }: Comun & { personas: readonly Persona[] }) {
+export function Personas({ filas, ahora, abrir, personas, fuera }: Comun & { personas: readonly Persona[]; fuera: Ausencias }) {
+  const falta = (id: string | null) => { const a = id ? fuera.get(id) : undefined; return a ? <small className={a.cubre ? undefined : 'nbz-falta'}>{a.texto}. {a.cubre ? `Le cubre ${personas.find((x) => x.user_id === a.cubre)?.nombre ?? 'su suplente'}.` : 'Nadie le cubre.'}</small> : null }
   const todas = porPersona(filas, personas, ahora), libres = todas.filter((p) => !p.total)
   const columna = (titulo: string, l: Notificacion[]) => <div data-vacio={l.length ? undefined : ''}><h3 className="ntv-solo-movil">{titulo}</h3>{l.map((n) => <Carta key={n.id} n={n} ahora={ahora} abrir={abrir} conPlazo />)}</div>
   return (
@@ -41,9 +42,10 @@ export function Personas({ filas, ahora, abrir, personas }: Comun & { personas: 
       <div className="ntv-fila ntv-cabeza"><h3>Quién</h3><h3>Ya, o esta semana</h3><h3>La semana que viene</h3><h3>Más adelante</h3></div>
       {todas.filter((p) => p.total).map((p) => (
         <section key={p.id ?? 'nadie'} className="ntv-fila" aria-label={p.nombre}>
-          <div><span className="nbz-dos"><strong className={p.id ? undefined : 'nbz-falta'}>{p.nombre}</strong><small><Link to={rutaConta(`despacho/notificaciones?ver=pendientes&de=${p.id ?? 'nadie'}`)}>{p.total === 1 ? '1 carta' : `${p.total.toLocaleString('es-ES')} cartas`}</Link></small></span></div>
+          <div><span className="nbz-dos"><strong className={p.id ? undefined : 'nbz-falta'}>{p.nombre}</strong><small><Link to={rutaConta(`despacho/notificaciones?ver=pendientes&de=${p.id ?? 'nadie'}`)}>{p.total === 1 ? '1 carta' : `${p.total.toLocaleString('es-ES')} cartas`}</Link></small>{falta(p.id)}</span></div>
           {columna('Ya, o esta semana', p.ya)}{columna('La semana que viene', p.esta)}{columna('Más adelante', p.despues)}
         </section>))}
+      <p className="nbz-nota">¿Se va alguien? Pon su ausencia y su suplente, y sus cartas y sus avisos le llegarán también a quien le cubra. <Link to={rutaConta('crm/equipo?pestana=horarios')}>Poner una ausencia</Link></p>
       {libres.length > 0 && <p className="nbz-nota">No llevan ninguna: {libres.map((p) => p.nombre).join(', ')}.</p>}
     </div>
   )

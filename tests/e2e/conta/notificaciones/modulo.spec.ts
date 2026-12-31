@@ -25,10 +25,14 @@ test('Mi trabajo, las cartas por semanas y por persona, y los apartados', async 
   const filas = [
     fila(1, 'Panadería Supuesta SL', 'Embargo de un sueldo inventado', { tipo: 'embargo', plazo_hasta: dia(dentro(1)), responsable_id: yo, responsable: 'Eva Inventada' }),
     fila(2, 'Taller Inventado SL', 'Requerimiento del IVA inventado', { plazo_hasta: dia(dentro(9)), responsable_id: yo, responsable: 'Eva Inventada' }),
+    fila(4, 'Hostal Inventado SL', 'Requerimiento de quien está de vacaciones', { plazo_hasta: dia(dentro(12)), responsable_id: id(8), responsable: 'Luis Inventado' }),
     fila(3, null, 'Requerimiento sin cliente', { estado: 'por_revisar', abierta_at: null, propuesta: { plazo: '10 días hábiles' } })]
   await page.route('**/rest/v1/rpc/conta_cyn_buzon*', (r) => r.fulfill({ json: { anteriores: 0, filas } }))
   await page.route('**/rest/v1/rpc/conta_crm_canal_personas*', (r) => r.fulfill({ json: [{ user_id: yo, nombre: 'Eva Inventada', correo: 'eva@ejemplo.test' }, { user_id: id(8), nombre: 'Luis Inventado', correo: 'luis@ejemplo.test' }] }))
-  await page.route('**/rest/v1/rpc/conta_cyn_asignar', (r) => { asignadas.push(r.request().postDataJSON()); Object.assign(filas[2], { responsable_id: yo, responsable: 'Eva Inventada' }); return r.fulfill({ json: 'La lleva Eva Inventada.' }) })
+  // AUS1 · Luis está de vacaciones y le cubre quien mira.
+  await page.route('**/rest/v1/rpc/conta_crm_horarios*', (r) => r.fulfill({ json: { puede_cambiar: true, yo, zona: 'Europe/Madrid', hoy: dia(new Date()), despacho: [], propios: {}, ausencias: [],
+    fuera: [{ user_id: id(8), motivo: 'ausencia', tipo: 'vacaciones', texto: 'De vacaciones hasta el 08/01', hasta: dia(dentro(8)), suplente: yo, cubre: yo, ausencia_id: id(7) }] } }))
+  await page.route('**/rest/v1/rpc/conta_cyn_asignar', (r) => { asignadas.push(r.request().postDataJSON()); Object.assign(filas[3], { responsable_id: yo, responsable: 'Eva Inventada' }); return r.fulfill({ json: 'La lleva Eva Inventada.' }) })
   await page.route('**/rest/v1/rpc/conta_cyn_respuesta_ver', (r) => r.fulfill({ json: { lectura: null, respuesta: null, expediente: { empresa: null } } }))
   await page.route('**/rest/v1/rpc/conta_cyn_comprobar', (r) => r.fulfill({ json: { hoy: dia(new Date()), corregido: null, corregido_at: null, corregido_por: null, empresa: { id: id(9), nombre: 'Panadería Supuesta SL' }, declaraciones: [], proveedores: [], facturas: [],
     lectura: { estado: 'lista', datos: { embargo: { deudor: 'Persona Inventada', deudor_nif: '00000000T', que: 'sueldo', importe: 3204.75 } } },
@@ -41,6 +45,7 @@ test('Mi trabajo, las cartas por semanas y por persona, y los apartados', async 
   await expect(primera.getByText('535,30 €')).toBeVisible()
   await expect(primera.getByText('Revisar cuánto hay que retener y contestarla')).toBeVisible()
   await expect(page.getByRole('region', { name: 'Después' }).getByText('Taller Inventado SL')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Después' }).getByText('La lleva Luis Inventado. De vacaciones hasta el 08/01')).toBeVisible()
   await foto('mi-trabajo')
   await page.getByRole('region', { name: 'Sin nadie que las lleve' }).getByRole('button', { name: /^Me la quedo/ }).click()
   await expect(page.getByText('La lleva Eva Inventada.')).toBeVisible()
@@ -57,7 +62,8 @@ test('Mi trabajo, las cartas por semanas y por persona, y los apartados', async 
   await foto('semanas')
   await como.getByRole('button', { name: 'Personas' }).click()
   await expect(page.getByRole('region', { name: 'Eva Inventada' }).getByText('3 cartas')).toBeVisible()
-  await expect(page.getByText('No llevan ninguna: Luis Inventado.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Luis Inventado' }).getByText('De vacaciones hasta el 08/01. Le cubre Eva Inventada.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Poner una ausencia' })).toHaveAttribute('href', /crm\/equipo\?pestana=horarios$/)
   await foto('personas')
   await page.getByRole('region', { name: 'Eva Inventada' }).getByRole('button', { name: /Taller Inventado SL/ }).click()
   await expect(page.getByRole('article', { name: 'Taller Inventado SL' })).toBeVisible()

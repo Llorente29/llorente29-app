@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest'
 import { apartadoDe, subapartadoDe } from '@/modules/conta/notificaciones/modulo/apartados'
 import type { Comprobacion } from '@/modules/conta/notificaciones/comprobar/modelo'
 import type { Estado, Notificacion } from '@/modules/conta/notificaciones/modelo'
-import { cifra, cola, lunes, porPersona, proximos, recientes, semanas, titular, toca } from '@/modules/conta/notificaciones/trabajo/modelo'
+import type { Fuera } from '@/modules/conta/crm/equipo/horarios'
+import { ausentes, cifra, cola, lunes, porPersona, proximos, recientes, semanas, titular, toca } from '@/modules/conta/notificaciones/trabajo/modelo'
 
 // Miércoles 30/12/2026, 23:30 en Madrid.
 const AHORA = new Date('2026-12-30T22:30:00Z')
@@ -17,6 +18,18 @@ const filas = [
   n('hecha', 'contestada', { responsable_id: 'eva' }), n('lejos', 'abierta', { plazo_hasta: '2027-02-20', responsable_id: 'eva' }), n('manana', 'abierta', { plazo_hasta: '2026-12-31', responsable_id: 'eva' }),
   n('sabado', 'abierta', { plazo_hasta: '2027-01-02', responsable_id: 'luis', responsable: 'Luis Inventado' }), n('abrir', 'sin_abrir'), n('revisar', 'por_revisar', { party_id: null, cliente: null, creado_at: '2026-12-30T10:00:00Z' }),
   n('vencida', 'abierta', { plazo_hasta: '2026-12-28', responsable_id: 'eva' }), n('sinplazo', 'abierta')]
+
+describe('las ausencias', () => {
+  const f = (user_id: string, x: Partial<Fuera> = {}): Fuera => ({ user_id, motivo: 'ausencia', texto: 'De vacaciones hasta el 08/01', hasta: '2027-01-08', suplente: null, cubre: null, ausencia_id: 'a', ...x })
+  it('quien cubre a alguien ve lo suyo y lo de esa persona, por orden; quien no tiene suplente sale aparte', () => {
+    const eva = cola(filas, 'eva', ausentes([f('luis', { cubre: 'eva' })]))
+    expect(eva.mias.map((x) => x.id)).toEqual(expect.arrayContaining(['sabado', 'manana', 'vencida', 'lejos'])); expect(eva.mias).toHaveLength(4); expect(eva.sinSuplente).toEqual([])
+    const solo = cola(filas, 'eva', ausentes([f('luis')]))
+    expect(solo.mias).toHaveLength(3); expect(solo.sinSuplente.map((x) => x.id)).toEqual(['sabado'])
+    expect(cola(filas, 'luis', ausentes([f('luis')])).sinSuplente).toEqual([])
+  })
+  it('estar fuera de horario o el despacho cerrado no es una ausencia', () => { expect(ausentes([f('luis', { motivo: 'horario' }), f('eva', { motivo: 'cerrado' })]).size).toBe(0); expect(ausentes(undefined).size).toBe(0) })
+})
 
 describe('qué toca', () => {
   it('sin cliente, lo primero es de quién es; después, según cómo esté', () => {

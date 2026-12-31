@@ -14,6 +14,7 @@ import { EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 import { leerClientes } from '@/modules/conta/certificados/api'
 import { fecha, TIPOS_NOTIFICACION } from '@/modules/conta/certificados/modelo'
 import { personas as leerPersonas, yo as leerYo } from '@/modules/conta/crm/canal'
+import { leerHorarios } from '@/modules/conta/crm/equipo/api'
 import { leerBuzon } from './api'
 import { cuantosDocumentos, ESTADO, pestanaDe, pestanas, plazo, salen, type Notificacion } from './modelo'
 import { CartaAbierta } from './carta/CartaAbierta'
@@ -24,7 +25,7 @@ import { EsDeVerdad } from './cliente/EsDeVerdad'
 import { BarraModulo } from './modulo/BarraModulo'
 import { enCartas } from './modulo/apartados'
 import { MiTrabajo } from './trabajo/MiTrabajo'
-import { cola as colaDe, titular } from './trabajo/modelo'
+import { ausentes, cola as colaDe, titular } from './trabajo/modelo'
 import { Personas, Semanas } from './cartas/Vistas'
 import './buzon.css'
 
@@ -54,6 +55,10 @@ function Buzon({ cuenta }: { cuenta: string }) {
   const personas = useQuery({ queryKey: ['cyn-personas', cuenta], queryFn: () => leerPersonas(cuenta), staleTime: 60_000 })
   const yo = useQuery({ queryKey: ['cyn-yo'], queryFn: leerYo, staleTime: Infinity })
 
+  // AUS1 · Las ausencias son las de Equipo › Horarios: aquí solo se leen, para que las cartas de quien está fuera las vea quien le cubre.
+  const horarios = useQuery({ queryKey: ['cyn-ausencias', cuenta], queryFn: () => leerHorarios(cuenta), staleTime: 60_000 })
+  const fuera = useMemo(() => ausentes(horarios.data?.fuera), [horarios.data])
+
   const filas = useMemo(() => q.data?.filas ?? [], [q.data])
   // Los días que quedan se cuentan con la hora de la última lectura.
   const ahora = useMemo(() => (q.dataUpdatedAt ? new Date(q.dataUpdatedAt) : new Date()), [q.dataUpdatedAt])
@@ -65,10 +70,10 @@ function Buzon({ cuenta }: { cuenta: string }) {
   if (perdida && !todo) setTodo(true)
 
   const pedido = params.get('hacer'), lado = pedido === 'nueva' || pedido === 'verdad' || pedido === 'ajustes' ? pedido : null
-  const cartas = enCartas(params), vista = VISTAS.find((v) => v.id === params.get('vista'))?.id ?? 'lista', cola = useMemo(() => colaDe(filas, yo.data ?? null), [filas, yo.data])
+  const cartas = enCartas(params), vista = VISTAS.find((v) => v.id === params.get('vista'))?.id ?? 'lista', cola = useMemo(() => colaDe(filas, yo.data ?? null, fuera), [filas, yo.data, fuera])
   const [elegido, setElegido] = useState<boolean | null>(null)
   // Quien no lleva ninguna y no tiene ninguna suelta que coger ve de entrada lo de todos: una página vacía no le dice nada.
-  const todas = elegido ?? (!cola.mias.length && !cola.sinDueno.length)
+  const todas = elegido ?? (!cola.mias.length && !cola.sinDueno.length && !cola.sinSuplente.length)
   const saludo = personas.data?.find((p) => p.user_id === yo.data)?.nombre.trim().split(/\s+/)[0]
 
   const poner = (k: string, v: string | null) => setParams((p) => { const x = new URLSearchParams(p); if (v) x.set(k, v); else x.delete(k); return x }, { replace: true })
@@ -108,14 +113,14 @@ function Buzon({ cuenta }: { cuenta: string }) {
           derecha={<div className="s-pestanas-estado" role="group" aria-label="De quién">{([[false, 'Lo mío', cola.mias.length], [true, 'Todo el despacho', cola.todas.length]] as const).map(([v, t, n]) => (
             <Boton key={t} variante={v === todas ? 'secundario' : 'fantasma'} aria-pressed={v === todas} contador={q.data ? n : undefined} onClick={() => setElegido(v)}>{t}</Boton>))}</div>} />}
       {aviso}
-      {(q.error || clientes.error || personas.error) && <div className="nbz-aviso"><AvisoHecho tono="falta">{((q.error ?? clientes.error ?? personas.error) as Error).message}</AvisoHecho></div>}
+      {(q.error || clientes.error || personas.error || horarios.error) && <div className="nbz-aviso"><AvisoHecho tono="falta">{((q.error ?? clientes.error ?? personas.error ?? horarios.error) as Error).message}</AvisoHecho></div>}
       {perdida && todo && !q.isFetching && <div className="nbz-aviso"><AvisoHecho tono="falta" cerrar={() => poner('n', null)}>Esa notificación ya no está en el buzón, o es de otra cuenta.</AvisoHecho></div>}
-      {abierta && <CartaAbierta key={abierta.id} {...comun} n={abierta} ahora={ahora} de={cartas ? 'Cartas' : 'Mi trabajo'} cerrar={() => poner('n', null)} abrir={abrir}
+      {abierta && <CartaAbierta key={abierta.id} {...comun} n={abierta} fuera={fuera} ahora={ahora} de={cartas ? 'Cartas' : 'Mi trabajo'} cerrar={() => poner('n', null)} abrir={abrir}
         siguiente={(cola.mias.length ? cola.mias : cola.todas).find((f) => f.id !== abierta.id) ?? null} />}
-      {!abierta && !cartas && (q.data && !yo.isPending ? <MiTrabajo filas={filas} cola={cola} todo={todas} yo={yo.data ?? null} ahora={ahora} abrir={abrir} hacer={hacer} ocupado={ocupado} />
+      {!abierta && !cartas && (q.data && !yo.isPending ? <MiTrabajo filas={filas} cola={cola} todo={todas} fuera={fuera} yo={yo.data ?? null} ahora={ahora} abrir={abrir} hacer={hacer} ocupado={ocupado} />
         : <p className="s-lista-vacia">{q.isError ? 'No se ha podido leer el buzón.' : 'Leyendo el buzón…'}</p>)}
       {!abierta && cartas && vista === 'semanas' && <Semanas filas={filas} ahora={ahora} abrir={abrir} />}
-      {!abierta && cartas && vista === 'personas' && <Personas filas={filas} ahora={ahora} abrir={abrir} personas={personas.data ?? []} />}
+      {!abierta && cartas && vista === 'personas' && <Personas filas={filas} ahora={ahora} abrir={abrir} personas={personas.data ?? []} fuera={fuera} />}
       {!abierta && cartas && vista === 'lista' && <>
         <PestanasEstado etiqueta="Qué notificaciones ver" pestanas={pestanas(filas)} actual={pestana} alCambiar={(v) => poner('ver', v)} sinNumeros={!q.data} />
         <FiltrosLista>
