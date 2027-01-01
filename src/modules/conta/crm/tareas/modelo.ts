@@ -44,6 +44,7 @@ export interface TareaFila {
   sin_leer: number
   minutos: number
   estimado_min: number | null
+  siguiente_paso?: string | null
 }
 
 export interface FiltroTareas {
@@ -434,6 +435,7 @@ export function opcionesDeFecha(ahora: Date = new Date()): { nombre: string; dia
 
 /** La fecha de una fila: «Ayer», «Hoy», «Mañana», «mar 12 ene» o «Sin fecha». */
 export function fechaDeFila(vence: string | null, ahora: Date = new Date()): string {
+  if (vence && ahora.getTime() - Date.parse(vence) > 180 * 864e5) return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(vence))
   if (!vence) return 'Sin fecha'
   const rel = relativoDias(vence, ahora)
   return rel === 'hoy' || rel === 'mañana' || rel === 'ayer' ? rel[0].toUpperCase() + rel.slice(1) : diaCorto(vence)
@@ -464,7 +466,7 @@ export interface GrupoTareas { clave: string; nombre: string; tareas: TareaFila[
 
 /** Los grupos de la lista, en su orden: por plazo, por cliente (alfabético, «Sin cliente» al final) o por persona («Sin responsable» primero). */
 export function gruposDe(tareas: TareaFila[], agrupar: Agrupar, nombreDe: (u: string | null) => string): GrupoTareas[] {
-  if (agrupar === 'plazo') return agruparPorColumna(tareas)
+  if (agrupar === 'plazo') return gruposPorTramo(tareas)
   const grupos = new Map<string, GrupoTareas>()
   for (const t of tareas) {
     const clave = (agrupar === 'cliente' ? t.registro_id : t.responsable_id) ?? ''
@@ -646,4 +648,38 @@ export function capacidadDe(userId: string, dias: readonly string[], h: Pick<Hor
     const semana = new Date(`${d}T12:00:00Z`).getUTCDay() || 7
     return tramos.filter((t) => t.dia === semana).reduce((s, t) => s + minutos(t.hasta) - minutos(t.desde), 0)
   })
+}
+
+
+// ── Tramos: lo que se elige arriba de la lista. Cada tarea abierta está en UNO; sumados dan el número de la pestaña (regla 9) ──
+export type Tramo = 'hoy' | 'siete' | 'despues' | 'sin_fecha' | 'antiguas' | 'todas'
+export const TRAMOS: { clave: Tramo; nombre: string }[] = [
+  { clave: 'hoy', nombre: 'Para hoy' }, { clave: 'siete', nombre: 'Próximos 7 días' }, { clave: 'despues', nombre: 'Más adelante' },
+  { clave: 'sin_fecha', nombre: 'Sin fecha' }, { clave: 'antiguas', nombre: 'Antiguas' }, { clave: 'todas', nombre: 'Todas' },
+]
+const DIAS_ANTIGUA = 60
+const retraso = (t: Pick<TareaFila, 'vence_at'>, hoy: string) => Math.round((Date.parse(hoy) - Date.parse(diaMadrid(new Date(t.vence_at!)))) / 864e5)
+/** Antigua: nadie la ha empezado y venció (o, sin fecha, se creó) hace más de 60 días. */
+export function tramoDe(t: TareaFila, ahora: Date = new Date()): Exclude<Tramo, 'todas'> {
+  const hoy = diaMadrid(ahora)
+  const edad = retraso({ vence_at: t.vence_at ?? t.creado_at }, hoy)
+  if (t.estado === 'pendiente' && edad > DIAS_ANTIGUA) return 'antiguas'
+  if (!t.vence_at) return 'sin_fecha'
+  return edad >= 0 ? 'hoy' : edad >= -7 ? 'siete' : 'despues'
+}
+const porFecha = (a: TareaFila, b: TareaFila) => (a.vence_at ?? '9').localeCompare(b.vence_at ?? '9') || a.titulo.localeCompare(b.titulo, 'es')
+function gruposPorTramo(tareas: TareaFila[], ahora: Date = new Date()): GrupoTareas[] {
+  const hoy = diaMadrid(ahora)
+  const veces = new Map<string, number>()
+  for (const t of tareas) if (tramoDe(t, ahora) === 'antiguas') veces.set(t.titulo, (veces.get(t.titulo) ?? 0) + 1)
+  const de = (t: TareaFila): [string, string, number] => {
+    if (!estaAbierta(t.estado)) return ['cerradas', 'Cerradas', 99]
+    const tr = tramoDe(t, ahora)
+    if (tr === 'hoy') { const r = retraso(t, hoy); return r === 0 ? ['hoy', 'Vencen hoy', 0] : r <= 7 ? ['tarde', 'De 1 a 7 días de retraso', 1] : ['muy', 'Más de 7 días de retraso', 2] }
+    if (tr === 'antiguas') return (veces.get(t.titulo) ?? 0) >= 5 ? [`r-${t.titulo}`, `«${t.titulo}», repetida`, 20 - veces.get(t.titulo)! / 1000] : ['antiguas', 'Antiguas', 30]
+    return tr === 'siete' ? ['siete', 'Próximos 7 días', 3] : tr === 'despues' ? ['despues', 'Más adelante', 4] : ['sin_fecha', 'Sin fecha', 5]
+  }
+  const g = new Map<string, GrupoTareas & { n: number }>()
+  for (const t of tareas) { const [clave, nombre, n] = de(t); const x = g.get(clave) ?? { clave, nombre, n, tareas: [] }; x.tareas.push(t); g.set(clave, x) }
+  return [...g.values()].sort((a, b) => a.n - b.n).map((x) => ({ clave: x.clave, nombre: x.nombre, tareas: [...x.tareas].sort(porFecha) }))
 }
