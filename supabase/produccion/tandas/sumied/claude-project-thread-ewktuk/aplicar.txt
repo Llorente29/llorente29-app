@@ -1,6 +1,6 @@
-# «Hoy» del despacho · _conta_hoy_facturas cuenta solo lo que decide el estado (la ligera), en vez de armar toda la pantalla de documentos por cada empresa. Rama claude/project-thread-ewktuk (31/12/2026).
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# Correo del CRM · turno por buzón y cursor de lectura (conta-crm-correo-gmail). Rama claude/project-thread-ewktuk (1/01/2027).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar (la edge function nueva se publica al fusionar y necesita estas columnas).
 #
-#   0100  AÑADE _conta_hoy_facturas_estado y CAMBIA _conta_hoy_facturas (misma firma, mismo resultado; con respaldo). Solo funciones que leen. Ninguna fila cambia.
-cuenta: scripts/conta/produccion/cuentas/hoy-facturas-ligera.sql
-supabase/migrations/20261231T0100_ewktuk_hoy_facturas_ligera.sql
+#   0100  AÑADE dos columnas nulas a conta_crm_canal_buzon y dos funciones que solo llama el servidor. Ninguna fila ni función existente cambia.
+cuenta: scripts/conta/produccion/cuentas/correo-turno-cursor.sql
+supabase/migrations/20270101T0100_ewktuk_correo_turno_cursor.sql

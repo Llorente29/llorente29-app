@@ -32,8 +32,8 @@ import { MARCAS } from '../_shared/marcas.ts'
 import { cuentaPuedeSalir, EN_LA_DEMO } from '../_shared/puerta.ts'
 import { revocar } from '../_shared/gmail/gmail.ts'
 import {
-  abrirMensaje, acceso, base64url, CABECERAS, cambiarCodigo, correoEntero, credenciales, DIAS_PRIMERA_VEZ, direcciones, FALTA_ALTA_CRM, FalloCorreo,
-  gmail, leerMensaje, MENSAJES_POR_VUELTA, MINUTOS_AUTORIZAR, otraCuenta, paginaDeGoogle, proponerReglas, proximoIntento, sePuedeRepetir, type MensajeCrm,
+  abrirMensaje, acceso, base64url, CABECERAS, cambiarCodigo, correoEntero, credenciales, direcciones, FALTA_ALTA_CRM, FalloCorreo,
+  gmail, idsNuevos, leerMensaje, SEGUNDOS_DE_TURNO, segundoLeido, MINUTOS_AUTORIZAR, otraCuenta, paginaDeGoogle, proponerReglas, proximoIntento, sePuedeRepetir, type MensajeCrm,
   type MensajeGmail, type Muestra,
 } from './correo.ts'
 import { correoDelBorrador, crearBorrador, htmlDeTexto, leerPeticion } from './borrador.ts'
@@ -72,8 +72,10 @@ function aSumied(origen: string | null, resultado: string, texto?: string): Resp
 interface Buzon {
   id: string; account_id: string; user_id: string; correo: string | null; estado: string; history_id: string | null
   estado_oauth_at: string | null; vuelta: string | null; compartido: boolean | null
+  /** Hasta qué segundo (época) está leído lo que pasa de una vuelta: solo mientras se pone al día sin historyId. */
+  sincro_cursor: number | null
 }
-const COLUMNAS = 'id, account_id, user_id, correo, estado, history_id, estado_oauth_at, vuelta, compartido'
+const COLUMNAS = 'id, account_id, user_id, correo, estado, history_id, estado_oauth_at, vuelta, compartido, sincro_cursor'
 
 async function esAdmin(db: SupabaseClient, cuenta: string, yo: string): Promise<boolean> {
   const { data } = await db.rpc('conta_crm_canal_es_admin', { p_cuenta: cuenta, p_user: yo })
@@ -325,36 +327,6 @@ async function quitarPorPermiso(db: SupabaseClient, buzon: string, motivo: strin
   await db.rpc('conta_crm_canal_buzon_quitar', { p_buzon: buzon, p_estado: 'reconectar', p_motivo: motivo })
 }
 
-/** Los ids de lo nuevo: desde su historyId o, la primera vez (o si Gmail ya no lo guarda), los últimos días. */
-async function idsNuevos(token: string, historyId: string | null): Promise<{ ids: string[]; hasta: string | null }> {
-  const perfil = await gmail<{ historyId?: string }>(fetch, token, '/profile')
-  const ids = new Set<string>()
-  if (historyId) {
-    try {
-      let pagina: string | undefined
-      do {
-        const q = new URLSearchParams({ startHistoryId: historyId, historyTypes: 'messageAdded', maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) })
-        const r = await gmail<{ history?: { messagesAdded?: { message: { id: string } }[] }[]; nextPageToken?: string }>(fetch, token, `/history?${q}`)
-        for (const h of r.history ?? []) for (const a of h.messagesAdded ?? []) ids.add(a.message.id)
-        pagina = r.nextPageToken
-      } while (pagina && ids.size < MENSAJES_POR_VUELTA * 5)
-      return { ids: [...ids], hasta: perfil.historyId ?? historyId }
-    } catch (e) {
-      // 404: Gmail ya no guarda ese punto (más de una semana sin leer). Se vuelve a leer la última semana.
-      if (!(e instanceof FalloCorreo && (e as FalloCorreo & { estado?: number }).estado === 404)) throw e
-    }
-  }
-  const dias = historyId ? 7 : DIAS_PRIMERA_VEZ
-  let pagina: string | undefined
-  do {
-    const q = new URLSearchParams({ q: `newer_than:${dias}d -in:chats -in:drafts`, maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) })
-    const r = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(fetch, token, `/messages?${q}`)
-    for (const m of r.messages ?? []) ids.add(m.id)
-    pagina = r.nextPageToken
-  } while (pagina && ids.size < 2000)
-  return { ids: [...ids], hasta: perfil.historyId ?? null }
-}
-
 /** Las direcciones del despacho (reglas de ese buzón y los demás buzones de la cuenta): no son contactos. */
 async function delDespacho(db: SupabaseClient, bz: Buzon): Promise<string[]> {
   const [reglas, buzones] = await Promise.all([
@@ -367,7 +339,15 @@ async function delDespacho(db: SupabaseClient, bz: Buzon): Promise<string[]> {
 async function leerBuzon(db: SupabaseClient, bz: Buzon) {
   const token = await accesoDe(db, bz)
   const otros = await delDespacho(db, bz)
-  const { ids, hasta } = await idsNuevos(token, bz.history_id)
+  // Un buzón que ya tiene correo guardado no vuelve a traer lo de antes de conectarlo: se pone al día desde su primer correo (menos un día).
+  let piso: number | null = null
+  if (bz.sincro_cursor == null) {
+    const { data: primero } = await db.from('conta_crm_canal_mensaje').select('momento_at').eq('buzon_id', bz.id).order('momento_at', { ascending: true }).limit(1).maybeSingle()
+    const ms = primero?.momento_at ? Date.parse(String(primero.momento_at)) : NaN
+    if (Number.isFinite(ms) && ms > 0) piso = Math.floor(ms / 1000) - 86_400
+  }
+  const tanda = await idsNuevos(fetch, token, bz.history_id, bz.sincro_cursor, piso)
+  const { ids } = tanda
   // CW6 · Los nombres de las etiquetas del usuario (Label_12 → «altas@»), una vez por vuelta.
   const etiquetas = new Map<string, string>()
   if (ids.length) {
@@ -376,14 +356,16 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon) {
       for (const l of labels ?? []) if (l.type === 'user') etiquetas.set(l.id, l.name)
     } catch { /* sin nombres: el correo entra igual */ }
   }
-  // Se trabaja en tandas, y el historyId solo avanza si se ha leído todo (lo que queda, en la siguiente vuelta).
-  const tanda = ids.slice(0, MENSAJES_POR_VUELTA)
+  // Se trabaja en tandas, de lo más viejo a lo más nuevo. El punto del buzón (historyId, o el cursor mientras se pone al día)
+  // solo se guarda cuando TODO lo anterior está apuntado: si algo falla antes, la vuelta siguiente empieza donde esta.
   const mensajes: MensajeCrm[] = []
-  for (const id of tanda) {
+  const fechas: number[] = []
+  for (const id of ids) {
     const q = new URLSearchParams({ format: 'metadata' })
     for (const h of CABECERAS) q.append('metadataHeaders', h)
     try {
       const m = await gmail<MensajeGmail>(fetch, token, `/messages/${id}?${q}`)
+      fechas.push(Number(m.internalDate))
       const leido = leerMensaje(m, bz.correo ?? '', otros, etiquetas)
       if (leido && leido.contactos.length) mensajes.push(leido)
     } catch (e) {
@@ -406,12 +388,16 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon) {
     })
     if (error) console.error('[conta-crm-correo-gmail] no se han podido apuntar los detalles:', error.message)
   }
-  const todo = ids.length <= MENSAJES_POR_VUELTA
-  await db.from('conta_crm_canal_buzon').update({
-    sincro_at: new Date().toISOString(), sincro_error: null,
-    ...(todo ? { history_id: hasta } : {}),
-  }).eq('id', bz.id)
-  return { ...r, leidos: tanda.length, quedan: ids.length - tanda.length }
+  // El punto: completo → el historyId de antes de listar y se borra el cursor; a medias → el último registro leído (con historial)
+  // o el segundo del último correo (sin él), y se sigue en la vuelta siguiente.
+  const cursor = segundoLeido(fechas)
+  const punto = tanda.completo
+    ? { history_id: tanda.hasta, sincro_cursor: null }
+    : bz.history_id
+      ? (tanda.siguiente ? { history_id: tanda.siguiente } : {})
+      : (cursor != null && cursor > (bz.sincro_cursor ?? 0) ? { sincro_cursor: cursor } : {})
+  await db.from('conta_crm_canal_buzon').update({ sincro_at: new Date().toISOString(), sincro_error: null, ...punto }).eq('id', bz.id)
+  return { ...r, leidos: ids.length, quedan: tanda.quedan }
 }
 
 interface PorEnviar {
@@ -496,6 +482,9 @@ async function repasar(db: SupabaseClient) {
     .eq('estado', 'conectada').or(`sincro_at.is.null,sincro_at.lt.${desde}`).order('sincro_at', { ascending: true, nullsFirst: true }).limit(10)
   const buzones = []
   for (const bz of (data ?? []) as Buzon[]) {
+    // Un turno por buzón: si otra ejecución lo está leyendo, esta lo deja (dos a la vez se pisan al apuntar). El turno caduca solo.
+    const { data: turno } = await db.rpc('conta_crm_canal_buzon_turno', { p_buzon: bz.id, p_segundos: SEGUNDOS_DE_TURNO })
+    if (turno !== true) { buzones.push({ buzon: bz.id, omitido: 'lo está leyendo otra ejecución' }); continue }
     try {
       buzones.push({ buzon: bz.id, ...(await leerBuzon(db, bz)) })
     } catch (e) {
@@ -503,6 +492,8 @@ async function repasar(db: SupabaseClient) {
       if (f.tipo === 'permiso') await quitarPorPermiso(db, bz.id, f.message)
       else await db.from('conta_crm_canal_buzon').update({ sincro_at: new Date().toISOString(), sincro_error: f.message.slice(0, 500) }).eq('id', bz.id)
       buzones.push({ buzon: bz.id, error: f.tipo })
+    } finally {
+      await db.rpc('conta_crm_canal_buzon_soltar', { p_buzon: bz.id })
     }
   }
   return { buzones, envio: await enviar(db) }

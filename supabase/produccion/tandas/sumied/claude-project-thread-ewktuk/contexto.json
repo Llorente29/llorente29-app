@@ -1,14 +1,14 @@
 {
- "_que": "«Hoy» del despacho · la tanda AÑADE una función que lee y CAMBIA otra (_conta_hoy_facturas) que solo lee, con respaldo. Ninguna fila cambia. Nada en el camino del pedido ni del cobro.",
- "medido": "2026-12-31T10:00Z",
+ "_que": "Correo del CRM · la tanda AÑADE dos columnas nulas a conta_crm_canal_buzon y dos funciones que solo llama el servidor. Ninguna fila cambia. Nada en el camino del pedido ni del cobro.",
+ "medido": "2027-01-01T01:00Z",
  "tanda": {
-  "supabase/migrations/20261231T0100_ewktuk_hoy_facturas_ligera.sql": "30228ee8f4c5e0cfd9e35a17a8865ca4"
+  "supabase/migrations/20270101T0100_ewktuk_correo_turno_cursor.sql": "02a2ff60e9555bbc8dd69a721ac458e2"
  },
  "contexto": {
-  "tablas": [],
-  "funciones": [
-   "public._conta_hoy_facturas(uuid,uuid[],timestamptz)"
+  "tablas": [
+   "public.conta_crm_canal_buzon"
   ],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {

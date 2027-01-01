@@ -35,6 +35,30 @@ export const MINUTOS_AUTORIZAR = 20
 export const DIAS_PRIMERA_VEZ = 30
 /** Cuántos mensajes nuevos se leen de un buzón en una vuelta; el resto, en la siguiente. */
 export const MENSAJES_POR_VUELTA = 200
+/** Sin historyId se listan los ids de los últimos DIAS_PRIMERA_VEZ días; por encima de esto no se pone al día (dejaría huecos). */
+export const TOPE_LISTADO = 6000
+/** Cuánto vale el turno de un buzón (lo suelta solo si una ejecución se cae). */
+export const SEGUNDOS_DE_TURNO = 150
+
+/**
+ * De los registros del historial de Gmail (de más viejo a más nuevo), los que caben en una vuelta: siempre el primero
+ * y, mientras no pasen del tope, los siguientes. `completo`: se han cogido todos.
+ */
+export function elegirRegistros<T extends { ids: string[] }>(registros: T[], tope: number): { registros: T[]; completo: boolean } {
+  const cogidos: T[] = []
+  let n = 0
+  for (const r of registros) {
+    if (cogidos.length && n + r.ids.length > tope) return { registros: cogidos, completo: false }
+    cogidos.push(r); n += r.ids.length
+  }
+  return { registros: cogidos, completo: true }
+}
+
+/** El segundo (época) hasta el que está leída una tanda: el del correo más nuevo, menos uno (repetir uno no hace daño). Null si no hay fecha. */
+export function segundoLeido(internalDatesMs: number[]): number | null {
+  const fechas = internalDatesMs.filter((x) => Number.isFinite(x) && x > 0)
+  return fechas.length ? Math.floor(Math.max(...fechas) / 1000) - 1 : null
+}
 
 export interface Credenciales { clientId: string; clave: string }
 
@@ -357,3 +381,61 @@ export function proximoIntento(intentos: number, ahora: Date): Date | null {
 }
 
 export { base64url }
+
+/**
+ * Lo que toca leer en esta vuelta, de lo más viejo a lo más nuevo, y con qué se marca lo leído.
+ *  · `hasta`: el historyId de ANTES de empezar a listar (lo que llegue mientras tanto entra en la vuelta siguiente).
+ *  · `completo`: lo que se lista cabe en esta vuelta. Solo entonces se guarda `hasta` como punto del buzón.
+ *  · `piso`: desde qué segundo se pone al día un buzón sin cursor (el de su primer correo guardado, menos un día): no se trae lo de antes de conectarlo.
+ *  · Si no cabe, se trabaja de lo más viejo a lo más nuevo y se deja un punto: `siguiente` (historyId del último
+ *    registro leído) o, sin historyId, el cursor (el segundo del último correo leído, en la vuelta).
+ */
+export interface Tanda { ids: string[]; quedan: number; hasta: string | null; completo: boolean; siguiente: string | null }
+
+export async function idsNuevos(fetchFn: typeof fetch, token: string, historyId: string | null, cursor: number | null = null, piso: number | null = null): Promise<Tanda> {
+  const perfil = await gmail<{ historyId?: string }>(fetchFn, token, '/profile')
+  const hasta = perfil.historyId ?? null
+  if (historyId) {
+    try {
+      const registros: { id: string; ids: string[] }[] = []
+      let pagina: string | undefined
+      let total = 0
+      do {
+        const q = new URLSearchParams({ startHistoryId: historyId, historyTypes: 'messageAdded', maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) })
+        const r = await gmail<{ history?: { id?: string; messagesAdded?: { message: { id: string } }[] }[]; nextPageToken?: string }>(fetchFn, token, `/history?${q}`)
+        for (const h of r.history ?? []) {
+          const ids = (h.messagesAdded ?? []).map((a) => a.message.id)
+          registros.push({ id: h.id ?? '', ids }); total += ids.length
+        }
+        pagina = r.nextPageToken
+      } while (pagina && total < MENSAJES_POR_VUELTA * 5)
+      const elegidos = elegirRegistros(registros, MENSAJES_POR_VUELTA)
+      const ids = [...new Set(elegidos.registros.flatMap((x) => x.ids))]
+      // Si se han leído todos los registros y no había más páginas, el punto es el de antes de empezar; si no, el del último leído.
+      const completo = elegidos.completo && !pagina
+      const siguiente = completo ? null : (elegidos.registros.at(-1)?.id || null)
+      return { ids, quedan: completo ? 0 : Math.max(1, total - ids.length), hasta, completo, siguiente }
+    } catch (e) {
+      // 404: Gmail ya no guarda ese punto (más de una semana sin leer). Se vuelve a la lectura de 30 días, con su cursor.
+      if (!(e instanceof FalloCorreo && (e as FalloCorreo & { estado?: number }).estado === 404)) throw e
+    }
+    cursor = null
+  }
+  // `piso`: el segundo desde el que un buzón que ya tiene correo guardado se pone al día (no se trae lo de antes de conectarlo).
+  if (cursor == null) cursor = piso
+  // Sin historyId (la primera vez o si caducó): los últimos DIAS_PRIMERA_VEZ días, de lo más viejo a lo más nuevo, de 200 en 200.
+  const todos = new Set<string>()
+  let pagina: string | undefined
+  do {
+    const q = new URLSearchParams({ q: `newer_than:${DIAS_PRIMERA_VEZ}d -in:chats -in:drafts${cursor ? ` after:${cursor}` : ''}`, maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) })
+    const r = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(fetchFn, token, `/messages?${q}`)
+    for (const m of r.messages ?? []) todos.add(m.id)
+    pagina = r.nextPageToken
+  } while (pagina && todos.size < TOPE_LISTADO)
+  if (pagina) throw new FalloCorreo('otro', `Hay más de ${TOPE_LISTADO} correos en ${DIAS_PRIMERA_VEZ} días: no se puede poner al día sin dejar huecos.`)
+  const viejoAlNuevo = [...todos].reverse() // Gmail los da del más nuevo al más viejo
+  const ids = viejoAlNuevo.slice(0, MENSAJES_POR_VUELTA)
+  const completo = viejoAlNuevo.length <= MENSAJES_POR_VUELTA
+  return { ids, quedan: viejoAlNuevo.length - ids.length, hasta, completo, siguiente: null }
+}
+
