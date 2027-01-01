@@ -1,0 +1,5 @@
+# El fichero oficial del 111 y del 115. Rama claude/project-thread-173p4y.
+#
+#   1400  Una función nueva de solo lectura, para el servidor. No cambia ninguna función ni toca ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-173p4y.sql
+supabase/migrations/20270101T1400_173p4y_fichero_111_115.sql

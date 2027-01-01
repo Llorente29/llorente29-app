@@ -21,7 +21,7 @@ import { useNivel } from '@/modules/conta/marco/nuevo/contexto'
 import { diaMesCorto, eurosExactos, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { enCurso, fechasPeriodo } from './trimestre'
 import {
-  aceptarAviso, calcular303, cargosPosibles, casarCargo, confirmarCertificado, contabilizar303, hacienda, leerDeclaracion, leerPuerta,
+  aceptarAviso, bajarFicheroOficial, calcular303, cargosPosibles, casarCargo, confirmarCertificado, contabilizar303, hacienda, leerDeclaracion, leerPuerta,
   ponerCasillas, ponerPago, revisarDeclaracion, type CargoPosible,
 } from '@/modules/conta/services/impuestosService'
 import { CASILLAS_303 } from './casillas303'
@@ -318,14 +318,7 @@ function PanelPresentar({ d, puerta, hacer }: { d: DeclaracionVer; puerta: Puert
   const bajar = () => hacer(async () => {
     const s = await hacienda('fichero_303', { declaracion: r!.id })
     if (!s.ok) throw new Error(`No se ha descargado: ${s.mensaje}`)
-    const texto = String(s.fichero ?? '')
-    const bytes = Uint8Array.from(texto, (ch) => ch.charCodeAt(0) & 0xff) // ISO-8859-1, como lo lee Hacienda
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/plain;charset=iso-8859-1' }))
-    a.download = String(s.nombre ?? '303.txt')
-    a.click()
-    URL.revokeObjectURL(a.href)
-    return `Descargado ${a.download}: ${s.mensaje}`
+    return `Descargado ${bajarFicheroOficial(s, '303.txt')}: ${s.mensaje}`
   })
 
   return (

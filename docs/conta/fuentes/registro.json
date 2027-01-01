@@ -1,5 +1,5 @@
 {
-  "descargado": "2027-01-01T11:57:32.791Z",
+  "descargado": "2027-01-01T12:53:05.501Z",
   "fuentes": {
     "ley-37-1992": {
       "nombre": "Ley 37/1992, del Impuesto sobre el Valor Añadido",
@@ -1247,6 +1247,40 @@
       "error": null,
       "idBoe": null,
       "nota": null
+    },
+    "aeat-diseno-111": {
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 111",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/dr111e16v18.xls",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "Agencia Tributaria: diseño de registro del modelo 111 · «111 - Orden EHA/3127/2009 (Ejercicios 2019 y siguientes, actualizado Mayo 2021)(179 KB - xls)»",
+      "actualizadoEnFuente": "Wed, 15 Jul 2026 12:24:50 GMT",
+      "fecha": "2027-01-01T12:53:05.501Z",
+      "comprobado": "2027-01-01T12:53:05.501Z",
+      "sha256": "976b5c5a9362bd81fa869bdb95b87549397f8fe5fa3bcd195d0ef8bd15da49a4",
+      "bytes": 6527,
+      "contieneLoEsperado": true,
+      "fichero": "textos/aeat-diseno-111.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": "enlace de https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html"
+    },
+    "aeat-diseno-115": {
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 115",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/DR115e15v13.xls",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "Agencia Tributaria: diseño de registro del modelo 115 · «115 - Orden EHA/3435/2007 (Ejercicios 2019 y siguientes, actualizado Febrero 2019)(172 KB - xls)»",
+      "actualizadoEnFuente": "Tue, 13 Jul 2021 11:37:16 GMT",
+      "fecha": "2027-01-01T12:53:05.501Z",
+      "comprobado": "2027-01-01T12:53:05.501Z",
+      "sha256": "dc4d5f43f051a926530702b91bcc303a23195566f4ce67761550a53f0e18531c",
+      "bytes": 4242,
+      "contieneLoEsperado": true,
+      "fichero": "textos/aeat-diseno-115.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": "enlace de https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html"
     }
   }
 }

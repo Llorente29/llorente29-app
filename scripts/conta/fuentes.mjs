@@ -228,14 +228,18 @@ export function xlsxATexto(fichero) {
  * Un fichero que solo se conoce por el texto de su enlace en una página oficial
  * (la AEAT cambia el nombre del fichero con cada versión, la página no): se
  * baja la página, se busca el enlace cuyo texto contiene `textoEnlace` y se baja
- * lo que apunta. Si es un .xlsx, se guarda su texto (xlsxATexto).
+ * lo que apunta. Si es un .xlsx, se guarda su texto (xlsxATexto); si es un .xls
+ * antiguo, también (xlsATexto). Con `ficheroEnlace` se busca por el nombre del
+ * fichero en vez de por el texto: si la AEAT saca otra versión, el fichero deja
+ * de estar en la página y «Normativa al día» avisa. Con `guardarOriginal` se
+ * guarda además el fichero tal cual en aeat/ (su huella, en aeat/huellas.json).
  */
 async function descargarEnlace(f) {
   const pagina = await pedir(f.pagina, { headers: { Accept: 'text/html' } })
   if (pagina.http !== 200) return { url: f.pagina, http: pagina.http, titulo: f.nombre, texto: '', ext: 'txt', error: pagina.error ?? `la página contesta HTTP ${pagina.http}` }
   const enlaces = [...pagina.cuerpo.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => ({ href: entidades(m[1]), texto: sinEtiquetas(m[2]) }))
-  const e = enlaces.find((x) => x.texto.includes(f.textoEnlace))
-  if (!e) return { url: f.pagina, http: 404, titulo: f.nombre, texto: '', ext: 'txt', error: `no hay ningún enlace con «${f.textoEnlace}» en la página (${enlaces.length} enlaces)` }
+  const e = enlaces.find((x) => (f.ficheroEnlace ? x.href.toLowerCase().endsWith(`/${f.ficheroEnlace.toLowerCase()}`) : x.texto.includes(f.textoEnlace)))
+  if (!e) return { url: f.pagina, http: 404, titulo: f.nombre, texto: '', ext: 'txt', error: `no hay ningún enlace con «${f.ficheroEnlace ?? f.textoEnlace}» en la página (${enlaces.length} enlaces${f.ficheroEnlace ? `; los .xls que hay: ${enlaces.map((x) => x.href.split('/').pop()).filter((x) => /\.xlsx?$/i.test(x)).slice(0, 60).join(', ')}` : ''})` }
   const url = new URL(e.href, f.pagina).toString()
   let http = 0
   for (let intento = 0; intento < 3; intento++) {
@@ -245,14 +249,39 @@ async function descargarEnlace(f) {
       if (r.status === 200) {
         const dir = await mkdtemp(join(tmpdir(), 'fuente-'))
         const fichero = join(dir, 'f.xlsx')
-        await writeFile(fichero, Buffer.from(await r.arrayBuffer()))
-        return { url, http, titulo: `${f.nombre} · «${e.texto}»`, actualizadoEnFuente: r.headers.get('last-modified'), texto: xlsxATexto(fichero), ext: 'txt', nota: `enlace de ${f.pagina}` }
+        const bytes = Buffer.from(await r.arrayBuffer())
+        await writeFile(fichero, bytes)
+        const antiguo = bytes.subarray(0, 4).toString('hex') === 'd0cf11e0'
+        return { url, http, titulo: `${f.nombre} · «${e.texto}»`, actualizadoEnFuente: r.headers.get('last-modified'), texto: antiguo ? xlsATexto(fichero) : xlsxATexto(fichero), ext: 'txt', nota: `enlace de ${f.pagina}`, binario: f.guardarOriginal ? { nombre: f.ficheroEnlace, bytes } : null }
       }
       if (r.status < 500) break
     } catch (err) { if (intento === 2) return { url, http, titulo: f.nombre, texto: '', ext: 'txt', error: String(err) } }
     await espera(3000 * (intento + 1))
   }
   return { url, http, titulo: f.nombre, texto: '', ext: 'txt', error: `HTTP ${http}` }
+}
+
+/**
+ * Un .xls de los antiguos (binario, no un zip): los diseños del 111 y del 115
+ * siguen así. Mismo texto que xlsxATexto. Lo lee `xlrd` (python), que se instala
+ * si falta, igual que pdftotext en los workflows.
+ */
+export function xlsATexto(fichero) {
+  const guion = [
+    'import sys, xlrd',
+    'for h in xlrd.open_workbook(sys.argv[1]).sheets():',
+    '    print(); print("## Hoja: " + h.name)',
+    '    for f in range(h.nrows):',
+    '        c = [(str(int(v)) if isinstance(v, float) and v == int(v) else " ".join(str(v).split())) for v in h.row_values(f)]',
+    '        l = "\\t".join(c).rstrip("\\t")',
+    '        if l.strip(): print(l)',
+  ].join('\n')
+  const leer = () => execFileSync('python3', ['-I', '-X', 'utf8', '-c', guion, fichero], { maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }).toString('utf8').trim() + '\n'
+  try { return leer() } catch (e) {
+    if (!/No module named/.test(String(e.stderr))) throw e
+    execFileSync('sudo', ['python3', '-m', 'pip', 'install', '--quiet', '--break-system-packages', 'xlrd==2.0.1'], { stdio: 'ignore' })
+    return leer()
+  }
 }
 
 async function descargarUna(f) {
@@ -374,6 +403,7 @@ async function main() {
     if (ok && antes && antes !== huella) cambios.push(`- **${f.nombre}** (${d.url}): la huella pasa de \`${antes.slice(0, 12)}…\` a \`${huella.slice(0, 12)}…\`. Actualizada en la fuente: ${d.actualizadoEnFuente ?? 'no lo dice'}.`)
     if (!ok) cambios.push(`- **${f.nombre}**: NO se ha podido comprobar (HTTP ${d.http}${contiene ? '' : ', no contiene «' + f.debeContener + '»'}${d.error ? ', ' + d.error : ''})${conservar ? '; se queda la copia anterior' : ''}.`)
     if (modo === 'descargar' && ok) await writeFile(join(DIR, fichero), d.texto)
+    if (modo === 'descargar' && ok && d.binario) await writeFile(join(DIR, 'aeat', d.binario.nombre), d.binario.bytes)
     if (modo === 'descargar' && ok && d.leido) await writeFile(join(DIR, `textos/${f.clave}.ocr.txt`), d.leido)
     console.log(`${ok ? 'OK ' : 'MAL'} ${f.clave.padEnd(18)} HTTP ${d.http} · ${d.texto.length} car. · ${d.titulo?.slice(0, 80) ?? ''}`)
   }
