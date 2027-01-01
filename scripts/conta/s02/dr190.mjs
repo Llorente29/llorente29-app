@@ -4,15 +4,20 @@
 // S02 · EL DISEÑO DE REGISTRO DEL 190, sacado del texto oficial del BOE que
 // guarda el repositorio y nunca escrito a mano: la Orden EHA/3127/2009,
 // consolidada (docs/conta/fuentes/textos/orden-modelo-190.txt), en su «Anexo»
-// vigente desde el 13/12/2025 (Orden HAC/1431/2025, BOE-A-2025-25390), que el
-// propio texto dice «aplicable por primera vez para la presentación del modelo
-// 190 correspondiente al ejercicio 2025 y siguientes».
+// vigente desde el 5/12/2026 (Orden HAC/1310/2026, BOE-A-2026-25479), que el
+// propio texto dice «aplicable, por primera vez, a las declaraciones
+// informativas correspondientes al ejercicio 2026». El de 2025 era otro: no
+// tenía el campo 395-407.
+//
+// Ese texto se salta las posiciones 323-387 del registro 2 (las retenciones de
+// los administradores, por Administración). Salen del diseño que publica la
+// Agencia Tributaria para 2026 (docs/conta/fuentes/textos/aeat-diseno-190-2026.txt).
 //
 // De cada tipo de registro (1, declarante; 2, perceptor) se leen, en orden,
 // los campos: posiciones, naturaleza, nombre y descripción, y sus partes
 // («82-94 PERCEPCIÓN ÍNTEGRA…», «82-92 Parte entera…»). Se comprueba que los
 // campos cubren las 500 posiciones sin pisarse; lo que el texto no describe se
-// apunta en «sinDescribir» y va en blanco (no se inventa).
+// apunta en «sinDescribir» y va en blanco (no se inventa). Hoy no queda nada.
 //
 // Escribe:
 //   · docs/conta/referencia/dr190.json — el diseño, con la huella del texto
@@ -27,25 +32,29 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 
 export const TEXTO = 'docs/conta/fuentes/textos/orden-modelo-190.txt'
+export const TEXTO_AEAT = 'docs/conta/fuentes/textos/aeat-diseno-190-2026.txt'
 export const REFERENCIA = 'docs/conta/referencia/dr190.json'
 export const MODULO = 'supabase/functions/_shared/impuestos/dr190.ts'
 export const SECCION = '## [an]'
-export const VERSION = '### versión · vigente desde 2025-12-13 · BOE-A-2025-25390'
+export const VERSION = '### versión · vigente desde 2026-12-05 · BOE-A-2026-25479'
 export const LONGITUD = 500
 
 const NATURALEZA = new Set(['Numérico', 'Alfanumérico', 'Alfabético'])
 const RANGO = /^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?$/
 const RANGO_EN_LINEA = /^(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s+(.+)$/
 
-/** El trozo del texto con el anexo vigente: de su cabecera de versión hasta la siguiente sección. */
+/** El trozo del texto con el anexo vigente: de su cabecera de versión hasta la siguiente versión o sección. */
 export function anexo(texto) {
   const lineas = texto.split('\n')
   const i = lineas.findIndex((l) => l.trim() === SECCION)
   if (i < 0) throw new Error(`No está la sección «${SECCION}» en ${TEXTO}.`)
-  const fin = lineas.findIndex((l, k) => k > i && /^## /.test(l))
-  const trozo = lineas.slice(i, fin < 0 ? undefined : fin)
-  if (!trozo.some((l) => l.trim() === VERSION)) throw new Error(`La sección «${SECCION}» no es la versión «${VERSION}».`)
-  return trozo
+  const seccion = lineas.findIndex((l, k) => k > i && /^## /.test(l))
+  const v = lineas.findIndex((l, k) => k > i && l.trim() === VERSION)
+  if (v < 0 || (seccion >= 0 && v > seccion)) throw new Error(`La sección «${SECCION}» no tiene la versión «${VERSION}».`)
+  const fin = lineas.findIndex((l, k) => k > v && /^##/.test(l))
+  // Si detrás viene otra versión, esta ya no es la vigente.
+  if (fin >= 0 && /^### versión/.test(lineas[fin])) throw new Error(`Hay una versión posterior a «${VERSION}»: ${lineas[fin].trim()}.`)
+  return lineas.slice(v, fin < 0 ? undefined : fin)
 }
 
 const rango = (a, b) => ({ desde: Number(a), hasta: Number(b ?? a) })
@@ -104,6 +113,34 @@ export function cobertura(campos, longitud = LONGITUD) {
   return { huecos, pisan: [...new Set(pisan)] }
 }
 
+/**
+ * Un campo que el BOE se salta, del diseño de la Agencia Tributaria (texto de un
+ * PDF: el título puede empezar antes que la línea de las posiciones). Del campo,
+ * su naturaleza y su título (las líneas seguidas en mayúsculas); de sus partes
+ * («323-335 HACIENDA ESTATAL…»), las posiciones y la línea que las nombra.
+ */
+export function campoDeLaAeat(textoAeat, { desde, hasta }) {
+  const ls = textoAeat.split('\n')
+  const k = ls.findIndex((l) => new RegExp(`^${desde}-${hasta}\\s+(Numérico|Alfanumérico|Alfabético)\\s*$`).test(l))
+  if (k < 0) throw new Error(`El diseño de la Agencia Tributaria no describe ${desde}-${hasta} en ${TEXTO_AEAT}.`)
+  const titulo = (l) => l.trim() !== '' && l === l.toUpperCase() && !/\d/.test(l)
+  const nombre = []
+  for (let i = k - 1; i >= 0 && titulo(ls[i]); i--) nombre.unshift(ls[i].trim())
+  for (let i = k + 1; i < ls.length && titulo(ls[i]); i++) nombre.push(ls[i].trim())
+  const fin = ls.findIndex((l, i) => i > k && /^\d{1,3}(-\d{1,3})?\s/.test(l))
+  const partes = []
+  const cuerpo = ls.slice(k + 1, fin < 0 ? undefined : fin).filter((l) => l.trim() !== '')
+  cuerpo.forEach((l, i) => {
+    const m = l.trim().match(RANGO_EN_LINEA)
+    if (!m || !m[2]) return
+    const r = rango(m[1], m[2])
+    // «DIPUTACIÓN FORAL DE / ARABA/ÁLAVA»: un título partido en dos líneas.
+    const sigue = titulo(m[3]) && !m[3].trim().endsWith('.') && titulo(cuerpo[i + 1] ?? '') ? ` ${cuerpo[i + 1].trim()}` : ''
+    if (r.desde >= desde && r.hasta <= hasta) partes.push({ ...r, texto: `${m[3]}${sigue}`.replace(/\s+/g, ' ') })
+  })
+  return { desde, hasta, tipo: ls[k].trim().split(/\s+/)[1], nombre: nombre.join(' '), lon: hasta - desde + 1, descripcion: `Del diseño de la Agencia Tributaria (${TEXTO_AEAT}).`, partes }
+}
+
 /** Pares «PROVINCIA / código» de una tabla del anexo (un nombre y, en la línea siguiente, sus dos cifras). */
 export function paresDeProvincias(lineas) {
   const ini = lineas.findIndex((l) => l.trim() === 'CÓDIGO PROVINCIA.')
@@ -153,12 +190,13 @@ export function provincias(texto, lineasVigente) {
   return vigente.sort((a, b) => a.codigo.localeCompare(b.codigo))
 }
 
-export function leer(texto) {
+export function leer(texto, textoAeat) {
   const lineas = anexo(texto)
   const registros = {}
   const sinDescribir = {}
   for (const tipo of ['1', '2']) {
-    const campos = camposDe(lineas, tipo)
+    const delBoe = camposDe(lineas, tipo)
+    const campos = [...delBoe, ...cobertura(delBoe).huecos.map((h) => campoDeLaAeat(textoAeat, h))].sort((a, b) => a.desde - b.desde)
     const c = cobertura(campos)
     if (c.pisan.length) throw new Error(`Registro ${tipo}: hay campos que se pisan en ${c.pisan.slice(0, 10).join(', ')}.`)
     registros[tipo] = campos
@@ -166,10 +204,11 @@ export function leer(texto) {
   }
   return {
     fuente: TEXTO,
-    boe: 'BOE-A-2025-25390',
-    norma: 'Orden EHA/3127/2009 (anexo modificado por la Orden HAC/1431/2025, de 3 de diciembre)',
-    vigenteDesde: '2025-12-13',
-    aplicaDesde: 'Modelo 190 del ejercicio 2025 y siguientes (lo dice el propio texto)',
+    fuenteAeat: TEXTO_AEAT,
+    boe: 'BOE-A-2026-25479',
+    norma: 'Orden EHA/3127/2009 (anexo modificado por la Orden HAC/1310/2026, de 27 de noviembre)',
+    vigenteDesde: '2026-12-05',
+    aplicaDesde: 'Modelo 190 del ejercicio 2026 y siguientes (lo dice el propio texto)',
     sha256: createHash('sha256').update(lineas.join('\n')).digest('hex'),
     longitud: LONGITUD,
     registros,
@@ -199,7 +238,7 @@ export const DR190 = ${JSON.stringify({ boe: ref.boe, vigenteDesde: ref.vigenteD
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const ref = leer(readFileSync(TEXTO, 'utf8'))
+  const ref = leer(readFileSync(TEXTO, 'utf8'), readFileSync(TEXTO_AEAT, 'utf8'))
   const json = JSON.stringify(ref, null, 2) + '\n'
   const ts = moduloTs(ref)
   if (process.argv[2] === 'comprobar') {
@@ -212,7 +251,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     for (const t of ['1', '2']) {
       console.log(`Registro ${t}: ${ref.registros[t].length} campos; sin describir: ${ref.sinDescribir[t].map((h) => `${h.desde}-${h.hasta}`).join(', ') || 'nada'}.`)
     }
-    const fuera = ref.provincias.filter((p) => !p.fuente.startsWith('versión · vigente desde 2025'))
+    const fuera = ref.provincias.filter((p) => !p.fuente.startsWith('versión · vigente desde 2026'))
     console.log(`Provincias: ${ref.provincias.length}${fuera.length ? `; de una versión anterior: ${fuera.map((p) => `${p.nombre} ${p.codigo} (${p.fuente})`).join(', ')}` : ''}.`)
   }
 }

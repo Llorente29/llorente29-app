@@ -16,7 +16,7 @@
 //     por ahora, solo el 303 se presenta desde Sumied. Antes de presentar, la
 //     confirmación con la lista; si la conexión con Hacienda está cerrada, el
 //     botón dice por qué (regla 8). Por detrás, de uno en uno, con lo que ya
-//     existe: conta_cert_confirmar y conta-hacienda «presentar_303».
+//     existe: conta_cert_confirmar y conta-hacienda «presentar».
 //   · Cada cosa importante dice en pantalla qué ha pasado (regla 8).
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -25,7 +25,7 @@ import { Boton, Chip, Dialogo, Selector, Tarjeta, TarjetaCifra } from '@/modules
 import { rutaAjustes, rutaTrimestre } from '@/config/navegacion'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { baseDeDatos } from '@/services/versionApp'
-import { confirmarCertificado, hacienda, leerPuerta } from '@/modules/conta/services/impuestosService'
+import { bajarFicheroOficial, confirmarCertificado, hacienda, leerPuerta } from '@/modules/conta/services/impuestosService'
 import { enviarResumen, leerEquipo, leerSoyAsesoria, leerTrimestre, leerVistos, ponerResponsable } from '@/modules/conta/services/despachoService'
 import type { Puerta } from '@/modules/conta/impuestos/declaracion'
 import { empresasDelDespacho, type EmpresaDelDespacho } from '@/modules/conta/services/verifactuService'
@@ -36,8 +36,8 @@ import { usePideAlCliente } from '@/modules/conta/crm/useCrmEnElMenu'
 import { LineaVisto, MandarResultado, RespuestaCliente } from './VistoCliente'
 import { faltaSuRespuesta, lineaVisto, type Vistos } from './vistoCliente'
 import {
-  SIN_FILTROS, chipDeCertificado, chipDeModelo, filtrar, hayFiltros, hoyDeLaPantalla, lineaDelTrimestre, loteDe, modelosDelTrimestre, nombreTrimestre,
-  porQueNoPresenta, resumenLote, textoPresentar, tipoDeCliente, trimestreDe, trimestresParaElegir,
+  SIN_FILTROS, chipDeCertificado, chipDeModelo, conFichero, filtrar, hayFiltros, hoyDeLaPantalla, lineaDelTrimestre, loteDe, modelosDelTrimestre, nombreTrimestre,
+  porQueNoPresenta, resumenLote, textoDescargados, textoPresentar, tipoDeCliente, trimestreDe, trimestresParaElegir,
   type ClienteDespacho, type EnLote, type Filtros, type PersonaEquipo, type TrimestreDespacho,
 } from './despacho'
 
@@ -106,6 +106,7 @@ export function Despacho({ accountId }: { accountId: string }) {
     <LineaVisto c={c} v={suyos[c.empresa]} hoy={datos.hoy} alPulsar={() => (suyos[c.empresa] ? setRespuestaDe(c) : setMandar([c]))} />
   ) : null
   const lote = useMemo(() => loteDe(clientes.filter((c) => elegidos.has(c.empresa))), [clientes, elegidos])
+  const ficheros = useMemo(() => conFichero(clientes.filter((c) => elegidos.has(c.empresa))), [clientes, elegidos])
   const modelos = useMemo(() => modelosDelTrimestre(clientes), [clientes])
   const r = datos?.resumen
 
@@ -129,24 +130,13 @@ export function Despacho({ accountId }: { accountId: string }) {
   }
 
   const descargar = async () => {
-    const lista = lote.aPresentar
-    if (lista.length === 0) { setAviso({ tono: 'falta', texto: 'No hay ningún 303 revisado entre lo elegido: no hay fichero que descargar.' }); return }
     const fallos: string[] = []
-    for (const x of lista) {
-      const s = await hacienda('fichero_303', { declaracion: x.modelo.declaracion })
-      if (!s.ok) { fallos.push(`${x.cliente.nombre}: ${s.mensaje}`); continue }
-      const texto = String(s.fichero ?? '')
-      const bytes = Uint8Array.from(texto, (ch) => ch.charCodeAt(0) & 0xff)   // ISO-8859-1, como lo lee Hacienda
-      const a = document.createElement('a')
-      a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/plain;charset=iso-8859-1' }))
-      a.download = String(s.nombre ?? `303-${x.cliente.nombre}.txt`)
-      a.click()
-      URL.revokeObjectURL(a.href)
+    for (const x of ficheros) {
+      const s = await hacienda(x.accion, { declaracion: x.declaracion })
+      if (s.ok) bajarFicheroOficial(s, `${x.cliente.nombre}.${x.modelo.modelo}`)
+      else fallos.push(`${x.cliente.nombre}, ${x.modelo.modelo}: ${s.mensaje}`)
     }
-    const bien = lista.length - fallos.length
-    setAviso(fallos.length === 0
-      ? { tono: 'ok', texto: `Descargados ${bien} ${bien === 1 ? 'fichero' : 'ficheros'} del 303.` }
-      : { tono: 'falta', texto: `Descargados ${bien} de ${lista.length}. No se han podido: ${fallos.join(' · ')}` })
+    setAviso({ tono: fallos.length === 0 ? 'ok' : 'falta', texto: textoDescargados(ficheros.length - fallos.length, fallos) })
   }
 
   return (
@@ -246,7 +236,7 @@ export function Despacho({ accountId }: { accountId: string }) {
           </section>
 
           {elegidos.size > 0 && (
-            <BarraLote resumen={resumenLote(lote)} hayAlgo={lote.aPresentar.length > 0} texto={textoPresentar(lote)}
+            <BarraLote resumen={resumenLote(lote)} ficheros={ficheros.length} texto={textoPresentar(lote)}
               alDescargar={descargar} alResumen={() => setResumen(true)} alPresentar={() => setConfirmar(true)}
               alMandar={suyos ? () => setMandar(clientes.filter((c) => elegidos.has(c.empresa))) : null}
               alQuitar={() => setElegidos(new Set())} />
@@ -395,8 +385,8 @@ function TarjetasClientes({ clientes, elegidos, elegir, alResponsable, enlace, v
   )
 }
 
-function BarraLote({ resumen, hayAlgo, texto, alDescargar, alResumen, alMandar, alPresentar, alQuitar }: {
-  resumen: string; hayAlgo: boolean; texto: string
+function BarraLote({ resumen, ficheros, texto, alDescargar, alResumen, alMandar, alPresentar, alQuitar }: {
+  resumen: string; ficheros: number; texto: string
   alDescargar: () => void; alResumen: () => void; alPresentar: () => void; alQuitar: () => void
   /** Con Nexo, el resultado sale por él y se sabe quién contesta; sin Nexo, el resumen de siempre. */
   alMandar: (() => void) | null
@@ -406,7 +396,8 @@ function BarraLote({ resumen, hayAlgo, texto, alDescargar, alResumen, alMandar, 
       <p className="s-despacho-lote-resumen" aria-live="polite">{resumen}</p>
       <div className="s-despacho-lote-acciones">
         <button type="button" className="s-despacho-lote-quitar" onClick={alQuitar}>Quitar la elección</button>
-        <Boton variante="secundario" onClick={alDescargar} disabled={!hayAlgo}>Descargar ficheros</Boton>
+        <Boton variante="secundario" onClick={alDescargar} disabled={ficheros === 0}
+          title={ficheros === 0 ? 'No hay ningún 303, 111 o 115 revisado entre lo elegido' : undefined}>{ficheros === 0 ? 'Descargar ficheros' : ficheros === 1 ? 'Descargar 1 fichero' : `Descargar ${ficheros} ficheros`}</Boton>
         {alMandar
           ? <Boton variante="secundario" data-prueba="visto-mandar-varios" onClick={alMandar}>Mandar el resultado y pedir su visto bueno</Boton>
           : <Boton variante="secundario" onClick={alResumen}>Enviar resumen a los clientes</Boton>}
@@ -455,7 +446,7 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
       try {
         if (!x.cliente.certificado.id || !x.modelo.declaracion) throw new Error('falta el certificado o la declaración')
         const token = await confirmarCertificado(x.cliente.certificado.id, 'file', x.modelo.declaracion, x.cliente.empresa)
-        const s = await hacienda('presentar_303', { declaracion: x.modelo.declaracion, confirmacion: token })
+        const s = await hacienda('presentar', { declaracion: x.modelo.declaracion, confirmacion: token })
         if (!s.ok) throw new Error(s.mensaje)
         hechos.push(x.cliente.nombre)
         const sus = suspendidos.filter((y) => y.empresa_cliente === x.cliente.empresa).map((y) => y.suspension_id)
@@ -470,7 +461,7 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
     setEnviando(null)
     alTerminar(fallos.length === 0
       ? { tono: 'ok', texto: `Presentados ${hechos.length} ${hechos.length === 1 ? 'modelo' : 'modelos'} a Hacienda: ${hechos.join(', ')}.${apuntados ? ` El motivo queda en la línea de tiempo de ${apuntados === 1 ? 'su cliente suspendido' : `sus ${apuntados} clientes suspendidos`}.` : ''}` }
-      : { tono: 'falta', texto: `Presentados ${hechos.length} de ${lote.aPresentar.length}. No se han presentado: ${fallos.join(' · ')}` })
+      : { tono: 'falta', texto: `Presentados ${hechos.length} de ${lote.aPresentar.length}. Mira estos antes de repetir: ${fallos.join(' · ')}` })
   }
 
   return (
@@ -485,7 +476,7 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
       )}
       {lote.fuera.length > 0 && (
         <>
-          <p className="s-despacho-confirmar-nota">El 111 y el 115 se presentan todavía fuera de Sumied. Estos están revisados, pero no se mandan desde aquí:</p>
+          <p className="s-despacho-confirmar-nota">Estos están revisados y se presentan todavía fuera de Sumied. Del 111 y del 115 puedes descargar su fichero y subirlo en la web de Hacienda:</p>
           <ul className="s-despacho-confirmar s-despacho-confirmar-fuera" aria-label="Lo que se presenta fuera">{lote.fuera.map((x) => <LineaLote key={x.modelo.declaracion ?? x.modelo.modelo} x={x} />)}</ul>
         </>
       )}

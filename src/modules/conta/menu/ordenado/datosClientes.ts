@@ -3,12 +3,15 @@
 // «Ordenar Sumied», paso 1 · Lo que el menú ordenado necesita saber de los clientes de un despacho: qué empresa tiene cada uno,
 // cuáles son las del propio despacho y cómo se llama el que se abre. Solo se lee.
 
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { rutaConta } from '@/config/navegacion'
 import { leerEmpresaDeCadaCliente } from '@/modules/conta/crm/clientes/api'
 import { paraIlike, type Resultado } from '@/modules/conta/marco/nuevo/buscar'
+import { EVENTO_CONTEXTO } from '@/modules/conta/esqueleto/useEsqueleto'
+import { COLORES_DE_SERIE } from '@/modules/conta/marco/colorEmpresa'
 import { mensaje, tabla } from '@/modules/conta/services/bd'
+import type { ColorElegido } from './clientesAbiertos'
 
 /** Las empresas del despacho: las que cobran sus cuotas (conta_gestoria_ajustes, una fila por empresa que factura). */
 async function leerPropias(cuenta: string): Promise<string[]> {
@@ -43,6 +46,31 @@ export function useClientesDelDespacho(cuenta: string | null, encendido: boolean
     const m = empresaDe ?? new Map<string, string>()
     return { listo, empresaDe: m, fichaDe: new Map([...m].map(([ficha, empresa]) => [empresa, ficha])), propias: propias ?? [] }
   }, [listo, empresaDe, propias])
+}
+
+async function leerColores(cuenta: string): Promise<{ id: string; color: string }[]> {
+  const { data, error } = await tabla('company').select('id, color').eq('account_id', cuenta).not('color', 'is', null).limit(1000)
+  if (error) throw new Error(mensaje('No se han podido leer los colores de las empresas', error))
+  return data as { id: string; color: string }[]
+}
+
+const SIN_ELEGIR: ReadonlyMap<string, ColorElegido> = new Map()
+/** Los colores elegidos en «Tu empresa» (company.color), por empresa. Al guardar uno allí, se vuelven a leer. */
+export function useColoresElegidos(cuenta: string | null, encendido: boolean): ReadonlyMap<string, ColorElegido> {
+  const enabled = encendido && !!cuenta
+  const { data, refetch } = useQuery({ queryKey: ['conta', 'colores-de-empresas', cuenta], enabled, staleTime: 600_000, queryFn: () => leerColores(cuenta!) })
+  useEffect(() => {
+    if (!enabled) return
+    const otraVez = () => { void refetch() }
+    window.addEventListener(EVENTO_CONTEXTO, otraVez)
+    return () => window.removeEventListener(EVENTO_CONTEXTO, otraVez)
+  }, [enabled, refetch])
+  return useMemo(() => {
+    if (!data?.length) return SIN_ELEGIR
+    const estilo = getComputedStyle(document.querySelector('.m-marco') ?? document.documentElement) // los ocho viven en .cx, no en la raíz
+    const serie = new Map(Array.from({ length: COLORES_DE_SERIE }, (_, i) => [estilo.getPropertyValue(`--s-empresa-${i + 1}`).trim().toUpperCase(), i + 1]))
+    return new Map(data.map((f) => [f.id, { color: f.color, serie: serie.get(f.color.toUpperCase()) ?? null }]))
+  }, [data])
 }
 
 /** Cómo se llama el cliente de la ficha abierta. */

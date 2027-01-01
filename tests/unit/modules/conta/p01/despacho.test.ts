@@ -9,8 +9,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  SIN_FILTROS, chipDeCertificado, chipDeModelo, ddmm, filtrar, hayFiltros, hoyDeLaPantalla, lineaDelTrimestre, loteDe, modelosDelTrimestre,
-  nombreTrimestre, periodoCorto, porQueNoPresenta, resumenLote, textoPresentar, tipoDeCliente, trimestreDe, trimestresParaElegir,
+  SIN_FILTROS, chipDeCertificado, chipDeModelo, conFichero, ddmm, filtrar, hayFiltros, hoyDeLaPantalla, lineaDelTrimestre, loteDe, modelosDelTrimestre,
+  nombreTrimestre, periodoCorto, porQueNoPresenta, resumenLote, textoDescargados, textoPresentar, tipoDeCliente, trimestreDe, trimestresParaElegir,
   type ClienteDespacho, type TrimestreDespacho,
 } from '@/modules/conta/impuestos/despacho/despacho'
 
@@ -116,13 +116,24 @@ describe('P01 · el lote: solo lo revisado, y por ahora solo el 303', () => {
     expect(l.sinCertificado.map((c) => c.nombre)).toEqual(['Luis Prueba Martín'])
     expect(l.fuera.map((x) => x.modelo.modelo)).toEqual(['130'])
   })
+  it('los ficheros: el 303, el 111 y el 115 revisados, también sin certificado; el 130 y lo sin revisar, no', () => {
+    expect(conFichero([de('Talleres de Prueba Ruiz')]).map((x) => x.accion)).toEqual(['fichero_303', 'fichero_111', 'fichero_115'])
+    expect(conFichero([de('Hostal de Prueba Mayor')])).toEqual([])
+    expect(conFichero([de('Luis Prueba Martín')]).map((x) => x.accion)).toEqual(['fichero_303'])
+    expect(textoDescargados(1, [])).toMatch(/^Descargado 1 fichero\. Súbelo/)
+    expect(textoDescargados(3, [])).toMatch(/^Descargados 3 ficheros\. Súbelos/)
+    expect(textoDescargados(2, ['Uno, 111: falta algo'])).toBe('Descargados 2 de 3. No se han podido: Uno, 111: falta algo')
+  })
   it('por qué no presenta: nunca en silencio (regla 8)', () => {
     const l = loteDe([de('Talleres de Prueba Ruiz')])
-    expect(porQueNoPresenta(l, { abierta: false, mensaje: 'La conexión con Hacienda está cerrada.' }, true)).toBe('La conexión con Hacienda está cerrada.')
-    expect(porQueNoPresenta(l, null, true)).toMatch(/Mirando/)
-    expect(porQueNoPresenta(l, { abierta: true, mensaje: '' }, true)).toBeNull()
-    expect(porQueNoPresenta(l, { abierta: true, mensaje: '' }, false)).toMatch(/Solo la administración/)
-    expect(porQueNoPresenta(loteDe([de('Hostal de Prueba Mayor')]), { abierta: true, mensaje: '' }, true)).toMatch(/solo se presenta lo revisado/)
+    const abierta = { abierta: true, entorno: 'produccion' as const, mensaje: '', modelos: ['303'] }
+    expect(porQueNoPresenta(l, { abierta: false, entorno: 'cerrada', mensaje: 'La conexión con Hacienda está cerrada.' }, true)).toBe('La conexión con Hacienda está cerrada.')
+    expect(porQueNoPresenta(l, null, true)).toMatch(/Comprobando/)
+    expect(porQueNoPresenta(l, abierta, true)).toBeNull()
+    expect(porQueNoPresenta(l, { ...abierta, modelos: ['111'] }, true)).toBe('El 303 todavía no se presenta desde Sumied.')
+    expect(porQueNoPresenta(l, { abierta: true, entorno: 'pruebas', mensaje: 'Es una prueba.' }, true)).toMatch(/En lote no se manda nada/)
+    expect(porQueNoPresenta(l, abierta, false)).toMatch(/Solo la administración/)
+    expect(porQueNoPresenta(loteDe([de('Hostal de Prueba Mayor')]), abierta, true)).toMatch(/solo se presenta lo revisado/)
   })
   it('ddmm', () => {
     expect(ddmm('2026-10-15')).toBe('15/10')

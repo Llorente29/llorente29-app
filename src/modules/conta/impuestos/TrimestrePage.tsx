@@ -35,7 +35,7 @@ import { diaMesCorto, eurosExactos, fechaLarga } from '@/modules/conta/lib/forma
 import { esCasillaDePersonas } from '@/modules/conta/lib/justificanteAeat'
 import { pdfjs } from '@/modules/conta/plan/leerFicheros'
 import {
-  asientosDeDeclaracion, calcular303, calcularRetenciones, comprobacionesDeDeclaracion, enlaceJustificante, leerTrimestre, libroIvaDelTrimestre,
+  asientosDeDeclaracion, calcular303, calcularRetenciones, comprobacionesConAviso, comprobacionesDeDeclaracion, enlaceJustificante, leerTrimestre, libroIvaDelTrimestre,
   ponerPerceptores, retencionesDelDiario, revisarDeclaracion,
 } from '@/modules/conta/services/impuestosService'
 import { esCasillaDePorcentaje, queEsLaCasilla } from './casillasModelos'
@@ -51,6 +51,7 @@ import { TraerPorCsv } from './TraerPorCsv'
 import { useIvaPresentado } from '@/modules/conta/hooks/useIvaPresentado'
 import { diaPresentado, mesReabierto, textoReabierto, textosCandado, trimestrePresentado } from '@/modules/conta/lib/ivaPresentado'
 import { ReabrirTrimestre } from './ReabrirTrimestre'
+import { AvisosRetenciones, RetencionesFichero } from './RetencionesFichero'
 import { LiquidacionRepetida } from './LiquidacionRepetida'
 import { ProrrataDelAnio } from './ProrrataDelAnio'
 import { CandadoIva } from '@/modules/conta/diseno/CandadoIva'
@@ -320,7 +321,7 @@ function Ficha({ m, d: datos, ejercicio, trimestre, deRuta, hoy, alHacer, alPega
           presentada={presentada} deRuta={deRuta} quien={null} alHacer={alHacer} />
       )}
       {(m.modelo === '111' || m.modelo === '115') && !presentada && !m.no_toca && datos.puede_gestionar && (
-        <Preparar m={m} d={datos} ejercicio={ejercicio} trimestre={trimestre} deRuta={deRuta} alHacer={alHacer} />
+        <Preparar m={m} d={datos} ejercicio={ejercicio} trimestre={trimestre} hoy={hoy} deRuta={deRuta} alHacer={alHacer} />
       )}
       {enVivo && vivo && m.periodo && <p className="s-apoyo s-trimestre-en-curso" data-prueba="en-curso">{fraseEnCurso(m.periodo, hoy, vivo.hasta)}</p>}
       {m.modelo === '303' && casillas.length > 0 && <Liquidacion casillas={casillas} periodo={m.periodo ?? ''} />}
@@ -530,19 +531,20 @@ type Check = { clave: string; resultado: 'ok' | 'warning' | 'error'; titulo: str
 /**
  * Lo que se hace con un 111 o un 115 sin presentar: calcular (o volver a
  * calcular) desde el diario, escribir la [01] del 111 con su motivo, y
- * «Revisado: pasar a presentar». Presentar sigue cerrado hasta que se abra la
- * conexión con Hacienda: se dice, y se ofrece traer lo presentado fuera.
+ * «Revisado: pasar a presentar». Ya revisado, su fichero oficial, para subirlo en
+ * la web de Hacienda. Presentar desde Sumied, solo con la conexión con
+ * Hacienda: se dice, y se ofrece traer lo presentado fuera.
  */
-function Preparar({ m, d: datos, ejercicio, trimestre, deRuta, alHacer }: {
-  m: ModeloTrimestre; d: Trimestre; ejercicio: number; trimestre: string; deRuta: boolean; alHacer: (h: Hecho) => void
+function Preparar({ m, d: datos, ejercicio, trimestre, hoy: dia, deRuta, alHacer }: {
+  m: ModeloTrimestre; hoy: string; d: Trimestre; ejercicio: number; trimestre: string; deRuta: boolean; alHacer: (h: Hecho) => void
 }) {
   const d = m.declaracion
   const modelo = m.modelo as '111' | '115'
-  const [checks, setChecks] = useState<{ id: string; lista: Check[] } | null>(null)
+  const [checks, setChecks] = useState<{ id: string; lista: Awaited<ReturnType<typeof comprobacionesConAviso>> } | null>(null)
   useEffect(() => {
     if (!d) return
     let vivo = true
-    comprobacionesDeDeclaracion(d.id, d.cuenta).then((c) => { if (vivo) setChecks({ id: d.id, lista: c }) }, () => { if (vivo) setChecks({ id: d.id, lista: [] }) })
+    comprobacionesConAviso(d.id, d.cuenta).then((c) => { if (vivo) setChecks({ id: d.id, lista: c }) }, () => { if (vivo) setChecks({ id: d.id, lista: [] }) })
     return () => { vivo = false }
   }, [d])
   const lista = checks && d && checks.id === d.id ? checks.lista : null
@@ -558,6 +560,7 @@ function Preparar({ m, d: datos, ejercicio, trimestre, deRuta, alHacer }: {
       {modelo === '111' && d.estado === 'draft' && perceptores && (perceptores.resultado === 'error' || aMano) && (
         <Perceptores key={`${d.id}/${aMano?.valor ?? ''}`} declaracion={d.id} trimestre={trimestre} propuesta={propuesta} aMano={aMano} alHacer={alHacer} />
       )}
+      {lista && <AvisosRetenciones avisos={lista} alHacer={alHacer} />}
       {d.estado === 'draft' && (
         <div className="s-impuestos-fila-botones">
           {d.resultado !== null && errores.length === 0 && lista && (
@@ -577,8 +580,11 @@ function Preparar({ m, d: datos, ejercicio, trimestre, deRuta, alHacer }: {
       {d.estado === 'reviewed' && (
         <div className="s-trimestre-listo">
           <p className="s-trimestre-ok">✓ Revisado: listo para presentar.</p>
-          <Boton variante="principal" disabled title="La conexión con Hacienda está cerrada">Presentar el {modelo}</Boton>
-          <p className="s-apoyo">Presentar desde Sumied sigue cerrado hasta que se abra la conexión con Hacienda. Mientras, preséntalo fuera y trae el justificante: aquí se verá entero.</p>
+          {modelo === '115' && d.resultado === 'no_activity'
+            ? <p className="s-apoyo">En el {trimestre} no se pagó ningún alquiler con retención: el 115 no se presenta.</p>
+            : <RetencionesFichero key={d.id} modelo={modelo} declaracion={d.id} cuenta={d.cuenta} empresa={datos.empresa.id} nombre={datos.empresa.razon_social || datos.empresa.nombre}
+                ejercicio={ejercicio} periodo={trimestre} resultado={d.resultado} importe={d.importe}
+                domiciliacion={m.domiciliacion} presentacion={m.presentacion} hoy={dia} avisos={lista} alHacer={alHacer} />}
           <div className="s-impuestos-fila-botones">
             {!deRuta && <BotonEnlace a={`${rutaImpuestos('presentados')}?fuera=1`}>Ya lo presenté fuera</BotonEnlace>}
             <BotonCalcular variante="enlace" texto="Volver a calcular (vuelve a borrador)" alCalcular={calcular} />

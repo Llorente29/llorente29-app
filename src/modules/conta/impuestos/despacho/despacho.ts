@@ -10,9 +10,12 @@
 //   · Solo entra en un lote lo revisado (estado «listo») y, por ahora, solo el
 //     303: es lo único que Sumied presenta. El 111 y el 115 listos se cuentan
 //     aparte y la confirmación dice que se presentan fuera (decisión 3, 19/10).
+//     Su fichero oficial sí se descarga, con el del 303 (conFichero).
 
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import type { TonoChip } from '@/modules/conta/diseno/valores'
+import type { Puerta } from '../declaracion'
+import { porQueNoConecta } from '../envio'
 
 export type EstadoModelo = 'presentado' | 'listo' | 'revisar' | 'avisos' | 'por_calcular' | 'no_hace_falta'
 export type EstadoCertificado = 'ok' | 'caduca' | 'caducado' | 'quitado' | 'sin_certificado' | 'sin_permiso'
@@ -292,6 +295,25 @@ export function loteDe(elegidos: ClienteDespacho[]): Lote {
   return { clientes: elegidos.length, aPresentar, fuera, sinRevisar, sinCertificado, aIngresar: suma('to_pay'), aCompensar: suma('to_offset') }
 }
 
+/** Los modelos revisados de los que Sumied prepara el fichero oficial. Para bajarlo no hace falta el certificado del cliente. */
+const CON_FICHERO = ['303', '111', '115'] as const
+export type ConFichero = { cliente: ClienteDespacho; modelo: ModeloCliente; declaracion: string; accion: `fichero_${typeof CON_FICHERO[number]}` }
+export function conFichero(elegidos: ClienteDespacho[]): ConFichero[] {
+  return elegidos.flatMap((cliente) => cliente.modelos.flatMap((modelo) => {
+    const k = CON_FICHERO.find((x) => x === modelo.modelo)
+    return k && modelo.estado === 'listo' && modelo.declaracion ? [{ cliente, modelo, declaracion: modelo.declaracion, accion: `fichero_${k}` as const }] : []
+  }))
+}
+
+/** Lo que dice el lote al bajar: cuántos ficheros, y cada uno que no ha salido con su porqué. */
+export function textoDescargados(bien: number, fallos: string[]): string {
+  const todos = bien + fallos.length
+  if (fallos.length === 0) return bien === 1
+    ? 'Descargado 1 fichero. Súbelo en la web de Hacienda y luego trae su justificante.'
+    : `Descargados ${bien} ficheros. Súbelos en la web de Hacienda y luego trae sus justificantes.`
+  return `Descargados ${bien} de ${todos}. No se han podido: ${fallos.join(' · ')}`
+}
+
 /** «1 cliente elegido · 3 modelos listos · 4.902,10 € a ingresar». */
 export function resumenLote(l: Lote): string {
   const n = l.aPresentar.length + l.fuera.length
@@ -311,14 +333,15 @@ export function textoPresentar(l: Lote): string {
  * Por qué el botón de presentar no presenta (regla 8: nunca en silencio).
  * null = puede presentar.
  */
-export function porQueNoPresenta(l: Lote, puerta: { abierta: boolean; mensaje: string } | null, puedeGestionar: boolean): string | null {
+export function porQueNoPresenta(l: Lote, puerta: Puerta | null, puedeGestionar: boolean): string | null {
   if (!puedeGestionar) return 'Solo la administración o una encargada de la asesoría presenta.'
   if (l.aPresentar.length === 0) {
     if (l.fuera.length > 0) return 'Lo elegido que está listo se presenta todavía fuera de Sumied (111, 115…).'
     return 'No hay nada revisado entre lo elegido: solo se presenta lo revisado.'
   }
-  if (!puerta) return 'Mirando si la conexión con Hacienda está abierta…'
-  if (!puerta.abierta) return puerta.mensaje || 'La conexión con Hacienda está cerrada: no se presenta nada todavía.'
+  const no = l.aPresentar.map((x) => porQueNoConecta(puerta, x.modelo.modelo)).find((x) => x !== null)
+  if (no) return no
+  if (puerta?.entorno === 'pruebas') return 'Hoy la conexión es la de PRUEBAS de Hacienda: se manda de una en una, desde la ficha de cada empresa. En lote no se manda nada.'
   return null
 }
 

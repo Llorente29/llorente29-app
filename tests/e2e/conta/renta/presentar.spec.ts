@@ -70,7 +70,7 @@ test('las aprobadas: se comprueban y se presentan de una vez', async ({ page }, 
   await expect(cuadro).toContainText('Ahora sale otra cosa')
   await expect(cuadro.getByRole('button', { name: /en Hacienda$/ })).toHaveCount(0)
   const [bajado] = await Promise.all([page.waitForEvent('download'), cuadro.getByRole('button', { name: `Bajar el fichero de ${lista}` }).click()])
-  expect(leerXml(await readFile((await bajado.path())!, 'utf8'))).toEqual({ nif: NIF, ejercicio: ANO, resultadoCents: aprobado, modalidad: 'individual' })
+  expect(leerXml(await readFile((await bajado.path())!, 'utf8'))).toEqual({ nif: NIF, nombre: expect.any(String), ejercicio: ANO, resultadoCents: aprobado, modalidad: 'individual' })
 
   // Encendido: un clic, y solo la que está lista.
   presenta = true

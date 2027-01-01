@@ -29,7 +29,7 @@ describe('las aprobadas', () => {
   it('completa y con lo que aprobó: lista, y el servidor lee en su fichero lo mismo', () => {
     const x = mirar()
     expect(x.faltan).toEqual([])
-    expect(leerXml(x.xml!)).toEqual({ nif: '12345678Z', ejercicio: 2025, resultadoCents: r.resultado, modalidad: 'individual' })
+    expect(leerXml(x.xml!)).toEqual({ nif: '12345678Z', nombre: 'PERSONA DE PRUEBA', ejercicio: 2025, resultadoCents: r.resultado, modalidad: 'individual' })
   })
   it('la que no, con su porqué', () => {
     const porque = (o: Parameters<typeof mirar>[0]) => { const x = mirar(o); expect(x.xml).toBeNull(); return x.faltan.join(' ') }

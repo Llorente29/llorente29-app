@@ -5,7 +5,7 @@
 // Recibe { accion, … } con la sesión de quien lo pide (la persona sale de su
 // JWT, nunca del cuerpo):
 //   · «probar»               { confirmacion }                    Probar con Hacienda.
-//   · «presentar_303»        { declaracion, confirmacion }        Presentar el 303.
+//   · «presentar»            { declaracion, confirmacion }        Presentar el 303, el 111 o el 115 («presentar_303», su nombre de antes).
 //   · «ya_presentado_fuera»  { declaracion, csv, confirmacion? }  Ya lo presenté fuera.
 //   · «puerta»               {}                                   I01b: ¿está abierta? (no llama a Hacienda).
 //   · «fichero_303»          { declaracion }                      I01b: el fichero oficial (no llama a Hacienda).
@@ -14,14 +14,15 @@
 //   · «fichero_390»          { declaracion }                      ANU1b: el del 390 (no llama a Hacienda).
 //   · «fichero_347»          { declaracion }                      ANU1d: el del 347 (no llama a Hacienda).
 //   · «fichero_349»          { declaracion }                      349a2: el del 349 (no llama a Hacienda).
+//   · «fichero_111» y «fichero_115»  { declaracion }              El del 111 y el del 115 (no llaman a Hacienda).
 // La confirmación es el token de un solo uso que da conta_cert_confirmar a
 // quien «puede presentar», al confirmar ESA acción.
 //
 // Todo pasa por la puerta (_shared/hacienda/puerta.ts), que está CERRADA si
 // no se dice otra cosa:
 //   CONTA_HACIENDA            «doble» (staging) · «pruebas» · «produccion»
-//   CONTA_HACIENDA_AUTORIZA   «pruebas:AAAA-MM-DD» (ese día, laborable de 8 a 15)
-//                             o «produccion»
+//   CONTA_HACIENDA_AUTORIZA   «pruebas:AAAA-MM-DD:<usuario>» (ese día, laborable de 8 a 15, y solo
+//                             esa persona) o «produccion:<modelos>» («produccion:111,115»)
 // Los dos los pone Julio a mano: ninguna llamada de verdad sin él. El doble
 // nunca contra la base de producción.
 //
@@ -35,9 +36,9 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { AlmacenVault } from "../_shared/certificados/almacen.ts";
 import { HaciendaDoble } from "../_shared/hacienda/doble.ts";
-import { CERRADA, comprobarPuerta, type Hacienda, HaciendaAeat, HaciendaCerrada, PuertaCerrada } from "../_shared/hacienda/puerta.ts";
+import { CERRADA, comprobarPuerta, type Hacienda, HaciendaAeat, HaciendaCerrada, modelosAutorizados, PuertaCerrada } from "../_shared/hacienda/puerta.ts";
 import { cuentaPuedeSalir, EN_LA_DEMO } from "../_shared/puerta.ts";
-import { contabilizarTrasPresentar, type Dependencias, fichero180, fichero347, fichero349, fichero390, fichero190, fichero303, presentar303, probar, type Salida, yaPresentadoFuera } from "../_shared/hacienda/acciones.ts";
+import { contabilizarTrasPresentar, type Dependencias, fichero180, fichero347, fichero349, fichero390, fichero190, fichero303, ficheroRetenciones, presentar, probar, type Salida, yaPresentadoFuera } from "../_shared/hacienda/acciones.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -54,12 +55,13 @@ async function sha256(datos: Uint8Array | string): Promise<string> {
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-function laPuerta(): Hacienda {
+function laPuerta(usuario: string): Hacienda {
   const entorno = comprobarPuerta({
     entorno: Deno.env.get("CONTA_HACIENDA"),
     autorizacion: Deno.env.get("CONTA_HACIENDA_AUTORIZA"),
     ahora: new Date(),
     esProduccion: SUPABASE_URL.includes(PRODUCCION_REF),
+    usuario,
   });
   if (entorno === "cerrada") return new HaciendaCerrada();
   if (entorno === "doble") return new HaciendaDoble();
@@ -162,9 +164,21 @@ Deno.serve(async (req) => {
     return json(salida, salida.ok ? 200 : 422);
   }
 
+  // El fichero del 111 y del 115, igual: sin Hacienda ni certificado.
+  if (accion === "fichero_111" || accion === "fichero_115") {
+    const declaracion = uuid(cuerpo.declaracion);
+    if (!declaracion) return json({ ok: false, mensaje: "Falta la declaración." }, 400);
+    const servicio = createClient(SUPABASE_URL, SERVICIO);
+    const { data: r } = await servicio.from("tax_return").select("company_id, form_code").eq("id", declaracion).maybeSingle();
+    if (!r || `fichero_${r.form_code}` !== accion) return json({ ok: false, mensaje: "Esa declaración no está." }, 404);
+    const salida = await ficheroRetenciones(servicio, programa, { usuario, declaracion, empresa: r.company_id });
+    console.log(JSON.stringify({ hacienda: accion, resultado: salida.ok ? "ok" : salida.motivo }));
+    return json(salida, salida.ok ? 200 : 422);
+  }
+
   let hacienda: Hacienda;
   try {
-    hacienda = laPuerta();
+    hacienda = laPuerta(usuario);
   } catch (e) {
     const mensaje = e instanceof PuertaCerrada ? e.message : "La conexión con Hacienda está mal configurada. No se ha enviado nada.";
     console.log(JSON.stringify({ hacienda: accion, entorno: "error", resultado: "cerrada" }));
@@ -176,15 +190,20 @@ Deno.serve(async (req) => {
     return json({
       ok: true, entorno: hacienda.entorno, abierta: hacienda.entorno !== "cerrada",
       mensaje: hacienda.entorno === "cerrada" ? CERRADA
-        : hacienda.entorno === "doble" ? "Estás en pruebas: Sumied habla con un Hacienda de mentira. No llega nada a Hacienda." : "",
+        : hacienda.entorno === "doble" ? "Estás en pruebas: Sumied habla con un Hacienda de mentira. No llega nada a Hacienda."
+        : hacienda.entorno === "pruebas" ? "Es el entorno de PRUEBAS de Hacienda: lo que envíes no es una presentación y no queda presentado." : "",
+      modelos: hacienda.entorno === "produccion" ? modelosAutorizados(Deno.env.get("CONTA_HACIENDA_AUTORIZA")) : null,
     });
   }
 
   const servicio = createClient(SUPABASE_URL, SERVICIO);
+  const presenta = accion === "presentar" || accion === "presentar_303";
   const d: Dependencias = {
     base: servicio,
     almacen: new AlmacenVault(servicio),
-    hacienda,
+    // Lo presentado de verdad no está en el entorno de pruebas: ese día, «Ya lo presenté fuera» se apunta sin comprobar.
+    hacienda: accion === "ya_presentado_fuera" && hacienda.entorno === "pruebas" ? new HaciendaCerrada() : hacienda,
+    modelos: hacienda.entorno === "produccion" ? modelosAutorizados(Deno.env.get("CONTA_HACIENDA_AUTORIZA")) : undefined,
     forge,
     sha256,
     programa,
@@ -198,7 +217,7 @@ Deno.serve(async (req) => {
   // DM1 · PR 2a · La puerta: una cuenta de demo no habla con Hacienda (ni
   // prueba la conexión, ni presenta, ni consulta un CSV). La cuenta, la de la
   // declaración; para probar, la que tiene abierta quien prueba.
-  if (accion === "probar" || accion === "presentar_303" || accion === "ya_presentado_fuera") {
+  if (accion === "probar" || presenta || accion === "ya_presentado_fuera") {
     const declaracion = uuid(cuerpo.declaracion);
     let cuenta: string | null = null;
     if (declaracion) {
@@ -215,16 +234,18 @@ Deno.serve(async (req) => {
   }
 
   let salida: Salida;
+  let modelo: string | null = null;
   try {
     if (accion === "probar") {
       const confirmacion = uuid(cuerpo.confirmacion);
       if (!confirmacion) return json({ ok: false, mensaje: "Falta la confirmación: vuelve a pulsar y confirmar." }, 400);
       salida = await probar(d, { usuario, confirmacion });
-    } else if (accion === "presentar_303") {
+    } else if (presenta) {
       const confirmacion = uuid(cuerpo.confirmacion);
       const declaracion = uuid(cuerpo.declaracion);
       if (!confirmacion || !declaracion) return json({ ok: false, mensaje: "Falta la declaración o la confirmación: vuelve a pulsar y confirmar." }, 400);
-      salida = await presentar303(d, { usuario, confirmacion, declaracion });
+      salida = await presentar(d, { usuario, confirmacion, declaracion });
+      modelo = salida.ok && !salida.prueba ? String(salida.modelo) : null;
     } else if (accion === "ya_presentado_fuera") {
       const declaracion = uuid(cuerpo.declaracion);
       const csv = typeof cuerpo.csv === "string" ? cuerpo.csv : "";
@@ -233,11 +254,12 @@ Deno.serve(async (req) => {
       if (!r) return json({ ok: false, mensaje: "Esa declaración no está." }, 404);
       const { data: puede } = await servicio.rpc("conta_impuesto_gestiona", { p_user: usuario, p_company: r.company_id });
       if (puede !== true) return json({ ok: false, mensaje: "No puedes apuntar los impuestos de esta empresa." }, 403);
-      const { data: c } = await servicio.from("company").select("tax_id").eq("id", r.company_id).maybeSingle();
+      const { data: c } = await servicio.from("company").select("tax_id, legal_name").eq("id", r.company_id).maybeSingle();
       salida = await yaPresentadoFuera(d, {
         usuario, declaracion, csv, confirmacion: uuid(cuerpo.confirmacion),
-        nif: String(c?.tax_id ?? ""), modelo: r.form_code, ejercicio: r.fiscal_year, periodo: r.period, cuenta: r.account_id,
+        nif: String(c?.tax_id ?? ""), nombre: String(c?.legal_name ?? ""), modelo: r.form_code, ejercicio: r.fiscal_year, periodo: r.period, cuenta: r.account_id,
       });
+      modelo = salida.ok ? r.form_code : null;
     } else {
       return json({ ok: false, mensaje: "Esa acción no existe." }, 400);
     }
@@ -246,8 +268,9 @@ Deno.serve(async (req) => {
     return json({ ok: false, motivo: "fallo", mensaje: "No se ha podido terminar. Mira el registro de la declaración antes de repetir." }, 500);
   }
   // I01b: presentada (aquí o fuera), el asiento de liquidación con la sesión de la persona.
-  // Si no sale, la presentación se queda como está y la pantalla dice por qué.
-  if (salida.ok && (accion === "presentar_303" || accion === "ya_presentado_fuera")) {
+  // Si no sale, la presentación se queda como está y la pantalla dice por qué. El 111 y el 115 no
+  // llevan liquidación: lo retenido ya está en la 4751 desde cada factura o nómina.
+  if (salida.ok && modelo === "303") {
     const contabilizado = await contabilizarTrasPresentar(comoPersona, String(cuerpo.declaracion));
     salida = { ...salida, contabilizado, mensaje: `${salida.mensaje} ${contabilizado.mensaje}` };
   }

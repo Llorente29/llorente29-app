@@ -1,5 +1,5 @@
 {
-  "descargado": "2026-12-28T08:48:09.042Z",
+  "descargado": "2027-01-01T12:53:05.501Z",
   "fuentes": {
     "ley-37-1992": {
       "nombre": "Ley 37/1992, del Impuesto sobre el Valor Añadido",
@@ -449,11 +449,11 @@
       "urlDatos": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2009-18567/texto",
       "http": 200,
       "titulo": "Orden EHA/3127/2009, de 10 de noviembre, por la que se aprueba el modelo 190 para la declaración del resumen anual de retenciones e ingresos a cuenta del Impuesto sobre la Renta de las Personas Físicas sobre rendimientos del trabajo y de actividades económicas, premios y determinadas ganancias patrimoniales e imputaciones de renta y se modifican las condiciones para la presentación por vía telemática de los modelos 111 y 117 por los obligados tributarios que tengan la consideración de grandes empresas, así como la hoja interior de relación de socios, herederos, comuneros o partícipes del modelo 184 y los diseños lógicos de los modelos 184 y 193.",
-      "actualizadoEnFuente": "20251219T120456Z",
-      "fecha": "2026-10-03T19:03:31.840Z",
-      "comprobado": "2026-10-13T15:45:54.305Z",
-      "sha256": "5f1e9bd065b52344c46b8f991f69a533da87e231b7e1a68d5bf835ce4592fa87",
-      "bytes": 964239,
+      "actualizadoEnFuente": "20261204T105547Z",
+      "fecha": "2027-01-01T11:55:58.408Z",
+      "comprobado": "2027-01-01T11:55:58.408Z",
+      "sha256": "8edc55a427c2cd41a4dbdda3594311ddd29c40d9a391f9ef954257d0c8f53b50",
+      "bytes": 1051079,
       "contieneLoEsperado": true,
       "fichero": "textos/orden-modelo-190.txt",
       "error": null,
@@ -1230,6 +1230,57 @@
       "error": null,
       "idBoe": null,
       "nota": null
+    },
+    "aeat-diseno-190-2026": {
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 190, ejercicio 2026",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos_26/DISENOS_LOGICOS_190_2026.pdf",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "Agencia Tributaria: diseño de registro del modelo 190, ejercicio 2026",
+      "actualizadoEnFuente": "Tue, 15 Dec 2026 13:02:52 GMT",
+      "fecha": "2027-01-01T11:57:32.791Z",
+      "comprobado": "2027-01-01T11:57:32.791Z",
+      "sha256": "92f20d068633c64f356f54b2263f64f88fa5e64bc85c207d1e9048ceb91e8c20",
+      "bytes": 189398,
+      "contieneLoEsperado": true,
+      "fichero": "textos/aeat-diseno-190-2026.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": null
+    },
+    "aeat-diseno-111": {
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 111",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/dr111e16v18.xls",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "Agencia Tributaria: diseño de registro del modelo 111 · «111 - Orden EHA/3127/2009 (Ejercicios 2019 y siguientes, actualizado Mayo 2021)(179 KB - xls)»",
+      "actualizadoEnFuente": "Wed, 15 Jul 2026 12:24:50 GMT",
+      "fecha": "2027-01-01T12:53:05.501Z",
+      "comprobado": "2027-01-01T12:53:05.501Z",
+      "sha256": "976b5c5a9362bd81fa869bdb95b87549397f8fe5fa3bcd195d0ef8bd15da49a4",
+      "bytes": 6527,
+      "contieneLoEsperado": true,
+      "fichero": "textos/aeat-diseno-111.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": "enlace de https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html"
+    },
+    "aeat-diseno-115": {
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 115",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/DR115e15v13.xls",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "Agencia Tributaria: diseño de registro del modelo 115 · «115 - Orden EHA/3435/2007 (Ejercicios 2019 y siguientes, actualizado Febrero 2019)(172 KB - xls)»",
+      "actualizadoEnFuente": "Tue, 13 Jul 2021 11:37:16 GMT",
+      "fecha": "2027-01-01T12:53:05.501Z",
+      "comprobado": "2027-01-01T12:53:05.501Z",
+      "sha256": "dc4d5f43f051a926530702b91bcc303a23195566f4ce67761550a53f0e18531c",
+      "bytes": 4242,
+      "contieneLoEsperado": true,
+      "fichero": "textos/aeat-diseno-115.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": "enlace de https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html"
     }
   }
 }

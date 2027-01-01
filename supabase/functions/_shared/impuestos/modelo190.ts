@@ -18,9 +18,17 @@
 //   · los NIF, ajustados a la derecha y con ceros a la izquierda;
 //   · todos los importes, positivos (el signo «N» es para los reintegros).
 //
+// Las posiciones 323-387 del registro 2 (retenciones por Administración) se las
+// salta el texto del BOE: salen del diseño de la Agencia Tributaria. Son
+// numéricas: a ceros en todas las claves menos la E (administradores), que lleva
+// en HACIENDA ESTATAL lo retenido. Hasta el 01/01/2027 iban en blanco, y Hacienda
+// rechaza un numérico en blanco.
+//
+// Del campo 389 (stock options de empresa emergente) y su importe (395-407,
+// nuevo en 2026) Sumied no pregunta: van a cero. En el 190 de 2025 (Orden
+// HAC/1431/2025) el 395-407 no existía y va en blanco: es lo único que cambia.
+//
 // Lo que el anexo NO dice, y se decide aquí a la vista:
-//   · las posiciones 323-387 del registro 2 no las describe el texto
-//     (DR190.sinDescribir): van en blanco;
 //   · el separador entre registros: el texto no lo nombra. Se usa CRLF, uno
 //     detrás de cada registro;
 //   · la tabla de provincias del anexo vigente no trae «JAÉN 23» (el
@@ -86,6 +94,10 @@ export class FicheroNoVale extends Error {
 type Tipo = '1' | '2'
 const campos = (t: Tipo) => DR190.registros[t] as readonly CampoDr190[]
 
+/** El campo que nació en 2026: antes, esas posiciones eran blancos. */
+const PRIMER_ANO_395 = 2026
+const noExistia = (t: Tipo, c: CampoDr190, ejercicio: number) => t === '2' && c.desde === 395 && ejercicio < PRIMER_ANO_395
+
 /** El campo por su nombre en el diseño (el comienzo basta). Si no está, el diseño ha cambiado: falla. */
 export function campo(t: Tipo, nombre: string): CampoDr190 {
   const c = campos(t).find((x) => x.nombre.startsWith(nombre))
@@ -134,9 +146,10 @@ export function importe(euros: number, lon: number): string {
 }
 
 // ── Construcción de un registro: lo que no se pone, como manda el anexo ────
-function vacio(t: Tipo): string[] {
+function vacio(t: Tipo, ejercicio: number): string[] {
   const r = new Array<string>(LONGITUD).fill(' ')
   for (const c of campos(t)) {
+    if (noExistia(t, c, ejercicio)) continue
     // Los campos numéricos se rellenan a ceros; dentro de un campo alfanumérico
     // con partes (los importes), las partes numéricas también, y el signo en blanco.
     if (c.tipo === 'Numérico') for (let p = c.desde; p <= c.hasta; p++) r[p - 1] = '0'
@@ -159,7 +172,7 @@ function poner(r: string[], pos: { desde: number; hasta: number }, v: string) {
 }
 
 function registro1(d: Datos190): string {
-  const r = vacio('1')
+  const r = vacio('1', d.ejercicio)
   const total = d.perceptores.reduce((s, p) => s + Math.round(p.integra * 100), 0) / 100
   const retenido = d.perceptores.reduce((s, p) => s + Math.round(p.retenciones * 100), 0) / 100
   const c = (n: string) => campo('1', n)
@@ -192,7 +205,7 @@ function registro1(d: Datos190): string {
 }
 
 function registro2(d: Datos190, p: Perceptor190): string {
-  const r = vacio('2')
+  const r = vacio('2', d.ejercicio)
   const c = (n: string) => campo('2', n)
   poner(r, c('TIPO DE REGISTRO'), '2')
   poner(r, c('MODELO DECLARACIÓN'), '190')
@@ -215,6 +228,11 @@ function registro2(d: Datos190, p: Perceptor190): string {
     poner(r, c('SITUACIÓN FAMILIAR'), p.situacionFamiliar ?? '3')
     const gastos = c('GASTOS DEDUCIBLES')
     poner(r, gastos, importe(p.gastos ?? 0, gastos.lon))
+  }
+  // Los administradores: lo retenido, todo a la Hacienda estatal (Sumied no reparte con las forales).
+  if (p.clave === 'E') {
+    const estado = parte(c('RETENCIONES E INGRESOS A CUENTA INGRESADOS EN EL ESTADO'), 'HACIENDA ESTATAL')
+    poner(r, estado, importe(p.retenciones, estado.hasta - estado.desde + 1))
   }
   if (p.clave === 'A') poner(r, c('CONTRATO O RELACIÓN'), p.contrato ?? '1')
   return r.join('')
@@ -292,11 +310,13 @@ const en = (r: string, pos: { desde: number; hasta: number }) => r.slice(pos.des
 // eslint-disable-next-line no-restricted-syntax
 const euros = (cent: string | number) => (Number(cent) / 100).toFixed(2)
 
-function leerCampos(t: Tipo, r: string, n: number, fallos: string[]) {
+function leerCampos(t: Tipo, r: string, n: number, fallos: string[], ejercicio: number) {
   const donde = (c: CampoDr190) => `Registro ${n} (tipo ${t}), ${c.desde}-${c.hasta} «${c.nombre.slice(0, 40)}»`
   for (const c of campos(t)) {
     const v = en(r, c)
-    if (c.tipo === 'Numérico' && !/^[0-9]+$/.test(v)) fallos.push(`${donde(c)}: solo admite cifras («${v}»).`)
+    if (noExistia(t, c, ejercicio)) {
+      if (v.trim() !== '') fallos.push(`${donde(c)}: en ${ejercicio} tiene que ir en blanco.`)
+    } else if (c.tipo === 'Numérico' && !/^[0-9]+$/.test(v)) fallos.push(`${donde(c)}: solo admite cifras («${v}»).`)
     else if (c.tipo === 'Blancos' && v.trim() !== '') fallos.push(`${donde(c)}: tiene que ir en blanco.`)
     else if (c.tipo === 'Alfabético' && !/^[A-ZÑÇ ]+$/.test(v)) fallos.push(`${donde(c)}: solo admite letras y blancos.`)
     else if (c.tipo === 'Alfanumérico' && !/^[0-9A-ZÑÇ ]+$/.test(v) && !c.nombre.startsWith('CORREO')) fallos.push(`${donde(c)}: solo admite letras, cifras y blancos.`)
@@ -313,11 +333,11 @@ export function comprobar190(fichero: string, d?: Pick<Datos190, 'ejercicio' | '
   if (regs.some((r) => r.length !== LONGITUD)) return malo(`Todos los registros miden ${LONGITUD} posiciones: ${regs.map((r, i) => `el ${i + 1} mide ${r.length}`).filter((_, i) => regs[i].length !== LONGITUD).join(', ')}.`)
   if (regs[0]?.[0] !== '1') return malo('El primer registro tiene que ser el del declarante (tipo 1).')
   if (regs.slice(1).some((r) => r[0] !== '2')) return malo('Después del registro 1 solo van registros de perceptor (tipo 2).')
-  regs.forEach((r, i) => leerCampos(i === 0 ? '1' : '2', r, i + 1, fallos))
-
   const r1 = regs[0]
   const c1 = (n: string) => campo('1', n)
   const ejercicio = en(r1, c1('EJERCICIO'))
+  regs.forEach((r, i) => leerCampos(i === 0 ? '1' : '2', r, i + 1, fallos, Number(ejercicio)))
+
   const nifDecl = en(r1, c1('NIF DEL DECLARANTE'))
   if (d && ejercicio !== String(d.ejercicio)) fallos.push(`El fichero es del ${ejercicio} y la declaración del ${d.ejercicio}.`)
   if (d && nifDecl !== nif(d.nif)) fallos.push('El NIF del declarante del fichero no es el de la empresa.')

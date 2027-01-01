@@ -9,14 +9,17 @@ import { Link } from 'react-router-dom'
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Plus, X, type LucideIcon } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { letrasDeEmpresa } from '../modeloMenu'
-import { colorDe, type ClienteAbierto } from './clientesAbiertos'
+import type { ClienteAbierto } from './clientesAbiertos'
 import type { AreaOrdenada } from './ordenar'
 import { NUESTRA } from './reparto'
 
 const DESPACHO_Y = 'Despacho'
 
-export function PestanasClientes({ clientes, actual, enElDespacho, irAlDespacho, ir, cerrar, abrirOtro }: {
-  clientes: readonly ClienteAbierto[]; actual: ClienteAbierto | null; enElDespacho: boolean
+export function PestanasClientes({ clientes, colores, actual, enElDespacho, irAlDespacho, ir, cerrar, abrirOtro }: {
+  clientes: readonly ClienteAbierto[]
+  /** El de cada uno, en el mismo orden. */
+  colores: readonly string[]
+  actual: ClienteAbierto | null; enElDespacho: boolean
   irAlDespacho: () => void; ir: (c: ClienteAbierto) => void; cerrar: (c: ClienteAbierto) => void; abrirOtro: string
 }) {
   return (
@@ -24,10 +27,10 @@ export function PestanasClientes({ clientes, actual, enElDespacho, irAlDespacho,
       <span className="mo-pestana" data-actual={enElDespacho || undefined}>
         <button type="button" aria-current={enElDespacho ? 'true' : undefined} data-prueba="menu-pestana-despacho" onClick={irAlDespacho}><b>{DESPACHO_Y}</b></button>
       </span>
-      {clientes.map((c) => {
+      {clientes.map((c, i) => {
         const mirando = c === actual
         return (
-          <span key={`${c.ficha ?? ''}|${c.empresa ?? ''}`} className="mo-pestana" data-actual={mirando || undefined} style={{ '--mo-color': colorDe(c.color) } as CSSProperties}>
+          <span key={`${c.ficha ?? ''}|${c.empresa ?? ''}`} className="mo-pestana" data-actual={mirando || undefined} style={{ '--mo-color': colores[i] } as CSSProperties}>
             <button type="button" aria-current={mirando ? 'true' : undefined} title={c.nif ? `${c.nombre} · ${c.nif}` : c.nombre} data-prueba="menu-pestana-cliente" onClick={() => ir(c)}>
               <i aria-hidden="true">{letrasDeEmpresa(c.nombre)}</i><b>{c.nombre}</b>
             </button>

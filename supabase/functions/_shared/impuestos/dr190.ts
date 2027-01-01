@@ -1,18 +1,18 @@
 // supabase/functions/_shared/impuestos/dr190.ts
 //
 // NO SE TOCA A MANO: lo escribe scripts/conta/s02/dr190.mjs desde
-// docs/conta/referencia/dr190.json (y este, del anexo de la Orden EHA/3127/2009 (anexo modificado por la Orden HAC/1431/2025, de 3 de diciembre),
-// BOE-A-2025-25390, vigente desde 2025-12-13, en docs/conta/fuentes/textos/orden-modelo-190.txt;
-// sha256 del anexo 6d0c53c4060210931311c0023b10455bf44a1ba7b81202faf25dd4b682097b88).
+// docs/conta/referencia/dr190.json (y este, del anexo de la Orden EHA/3127/2009 (anexo modificado por la Orden HAC/1310/2026, de 27 de noviembre),
+// BOE-A-2026-25479, vigente desde 2026-12-05, en docs/conta/fuentes/textos/orden-modelo-190.txt;
+// sha256 del anexo 99ffd1fc79d3e91ad67095dc7a9a6886f997f51744ec08f80408b3f590f46291).
 
 export interface ParteDr190 { desde: number; hasta: number; texto: string }
 export interface CampoDr190 { desde: number; hasta: number; lon: number; tipo: string; nombre: string; descripcion: string; partes: ParteDr190[] }
 export interface ProvinciaDr190 { codigo: string; nombre: string; fuente: string }
 
 export const DR190 = {
-  "boe": "BOE-A-2025-25390",
-  "vigenteDesde": "2025-12-13",
-  "sha256": "6d0c53c4060210931311c0023b10455bf44a1ba7b81202faf25dd4b682097b88",
+  "boe": "BOE-A-2026-25479",
+  "vigenteDesde": "2026-12-05",
+  "sha256": "99ffd1fc79d3e91ad67095dc7a9a6886f997f51744ec08f80408b3f590f46291",
   "longitud": 500,
   "registros": {
     "1": [
@@ -851,6 +851,91 @@ export const DR190 = {
         "lon": 1
       },
       {
+        "desde": 323,
+        "hasta": 387,
+        "tipo": "Numérico",
+        "nombre": "RETENCIONES E INGRESOS A CUENTA INGRESADOS EN EL ESTADO, EN LAS DIPUTACIONES FORALES DEL PAIS VASCO Y EN LA COMUNIDAD FORAL DE NAVARRA",
+        "lon": 65,
+        "descripcion": "Del diseño de la Agencia Tributaria (docs/conta/fuentes/textos/aeat-diseno-190-2026.txt).",
+        "partes": [
+          {
+            "desde": 323,
+            "hasta": 335,
+            "texto": "HACIENDA ESTATAL. Campo numérico"
+          },
+          {
+            "desde": 323,
+            "hasta": 333,
+            "texto": "Parte entera del importe de las"
+          },
+          {
+            "desde": 334,
+            "hasta": 335,
+            "texto": "Parte decimal del importe de las"
+          },
+          {
+            "desde": 336,
+            "hasta": 348,
+            "texto": "COMUNIDAD FORAL DE NAVARRA."
+          },
+          {
+            "desde": 336,
+            "hasta": 346,
+            "texto": "Parte entera del importe de las"
+          },
+          {
+            "desde": 347,
+            "hasta": 348,
+            "texto": "Parte decimal del importe de las"
+          },
+          {
+            "desde": 349,
+            "hasta": 361,
+            "texto": "DIPUTACIÓN FORAL DE ARABA/ÁLAVA."
+          },
+          {
+            "desde": 349,
+            "hasta": 359,
+            "texto": "Parte entera del importe de las"
+          },
+          {
+            "desde": 360,
+            "hasta": 361,
+            "texto": "Parte decimal del importe de las"
+          },
+          {
+            "desde": 362,
+            "hasta": 374,
+            "texto": "DIPUTACIÓN FORAL DE GIPUZKOA."
+          },
+          {
+            "desde": 362,
+            "hasta": 372,
+            "texto": "Parte entera del importe de las"
+          },
+          {
+            "desde": 373,
+            "hasta": 374,
+            "texto": "Parte decimal del importe de las"
+          },
+          {
+            "desde": 375,
+            "hasta": 387,
+            "texto": "DIPUTACIÓN FORAL DE BIZKAIA."
+          },
+          {
+            "desde": 375,
+            "hasta": 385,
+            "texto": "Parte entera del importe de las"
+          },
+          {
+            "desde": 386,
+            "hasta": 387,
+            "texto": "Parte decimal del importe de las"
+          }
+        ]
+      },
+      {
         "desde": 388,
         "hasta": 388,
         "tipo": "Numérico",
@@ -863,8 +948,8 @@ export const DR190 = {
         "desde": 389,
         "hasta": 389,
         "tipo": "Numérico",
-        "nombre": "Solo para percepciones correspondientes a la clave \"A\"",
-        "descripcion": "Este campo solamente se deberá cumplimentar en caso de que el campo «Percepciones dinerarias no derivadas de incapacidad laboral» (posiciones 81 – 107) y/o en el campo \"Percepciones en especie no derivadas de incapacidad laboral\" (posiciones 108 – 147) incluyan, aunque sea de forma parcial, rendimientos del trabajo derivados directa o indirectamente de participaciones, acciones u otros derechos, incluidas comisiones de éxito, que otorguen derechos económicos especiales a los que se haya aplicado lo dispuesto en el apartado 3 de la disposición adicional quincuagésima tercera de la Ley 35/2006, de 28 de noviembre.\nEn este caso se hará constar en este campo el código numérico que corresponda de acuerdo con la siguiente relación:\n1. Si la cuantía total de la percepción dineraria o la cuantía total de la valoración de la percepción en especie incluye, aunque sea de forma parcial, rendimientos del trabajo derivados directa o indirectamente de participaciones, acciones u otros derechos, incluidas comisiones de éxito, que otorguen derechos económicos especiales a los que se haya aplicado lo dispuesto en el apartado 3 de la disposición adicional quincuagésima tercera a las que se refiere la Ley 35/2006, de 28 de noviembre, y\n0. En el resto de supuestos.",
+        "nombre": "Solo para percepciones correspondientes a la clave “A” y “E”",
+        "descripcion": "Este campo solamente se deberá cumplimentar en caso de que el campo “Percepciones dinerarias no derivadas de incapacidad laboral” (posiciones 81-107) y/o en el campo “Percepciones en especie no derivadas de incapacidad laboral” (posiciones 108-147) incluyan, aunque sea de forma parcial, rendimientos del trabajo derivados directa o indirectamente de participaciones, acciones u otros derechos, incluidas comisiones de éxito, que otorguen derechos económicos especiales a los que se haya aplicado lo dispuesto en el apartado 3 de la disposición adicional quincuagésima tercera de la Ley 35/2006, de 28 de noviembre.\nEn este caso se hará constar en este campo el código numérico que corresponda de acuerdo con la siguiente relación:\n1. Si la cuantía total de la percepción dineraria o la cuantía total de la valoración de la percepción en especie incluye, aunque sea de forma parcial, rendimientos del trabajo derivados directa o indirectamente de participaciones, acciones u otros derechos, incluidas comisiones de éxito, que otorguen derechos económicos especiales a los que se haya aplicado lo dispuesto en el apartado 3 de la disposición adicional quincuagésima tercera a las que se refiere la Ley 35/2006, de 28 de noviembre, y\n0. En el resto de supuestos.",
         "partes": [],
         "lon": 1
       },
@@ -879,134 +964,149 @@ export const DR190 = {
       },
       {
         "desde": 395,
+        "hasta": 407,
+        "tipo": "Numérico",
+        "nombre": "Solo para percepciones correspondientes a la clave “A” y “E”. Obligatorio si en el campo 389, se ha consignado “1”",
+        "descripcion": "Campo numérico. Este campo solo se cumplimentará en caso de que el campo “Percepciones dinerarias no derivadas de incapacidad laboral” (posiciones 81-107) y/o en el campo “Percepciones en especie no derivadas de incapacidad laboral” (posiciones 108-147) incluyan, aunque sea de forma parcial, rendimientos del trabajo derivados directa o indirectamente de participaciones, acciones u otros derechos, incluidas comisiones de éxito, que otorguen derechos económicos especiales a los que se haya aplicado lo dispuesto en el apartado 3 de la disposición adicional quincuagésima tercera de la Ley 35/2006, de 28 de noviembre.\nSe hará constar, sin signo y sin coma decimal, el importe de las retribuciones efectivamente satisfechas por este concepto al perceptor que, por aplicación de lo dispuesto en la disposición adicional quincuagésima tercera de la Ley 35/2006, de 28 de noviembre, hayan quedado sujetas a retención o ingreso a cuenta en el ejercicio.\nLos importes deben consignarse en euros. Este campo se subdivide en dos:",
+        "partes": [
+          {
+            "desde": 395,
+            "hasta": 405,
+            "texto": "Parte entera del importe de la percepción, si no tiene contenido se consignará a ceros."
+          },
+          {
+            "desde": 406,
+            "hasta": 407,
+            "texto": "Parte decimal del importe de la percepción íntegra, si no tiene contenido se consignará a ceros."
+          }
+        ],
+        "lon": 13
+      },
+      {
+        "desde": 408,
         "hasta": 500,
         "tipo": "Blancos",
         "nombre": "BLANCOS",
-        "descripcion": "* Todos los importes serán positivos.\n* Los campos numéricos que no tengan contenido se rellenarán a ceros.\n* Los campos alfanuméricos/alfabéticos que no tengan contenido se rellenarán a blancos.\n* Todos los campos numéricos ajustados a la derecha y rellenos de ceros por la izquierda.\n* Todos los campos alfanuméricos/alfabéticos ajustados a la izquierda y rellenos de blancos por la derecha, en mayúsculas, sin caracteres especiales y sin vocales acentuadas, excepto que se especifique lo contrario en la descripción del campo.\nSe modifica y pasa a denominarse Anexo por el art. 2.2 a 9 de la Orden HAC/1431/2025, de 3 de diciembre. Ref. BOE-A-2025-25390\nSu anterior denominación era Anexo II.\nEsta modificación será aplicable por primera vez para la presentación del modelo 190 correspondiente al ejercicio 2025 y siguientes.\n",
+        "descripcion": "* Todos los importes serán positivos.\n* Los campos numéricos que no tengan contenido se rellenarán a ceros.\n* Los campos alfanuméricos/alfabéticos que no tengan contenido se rellenarán a blancos.\n* Todos los campos numéricos ajustados a la derecha y rellenos de ceros por la izquierda.\n* Todos los campos alfanuméricos/alfabéticos ajustados a la izquierda y rellenos de blancos por la derecha, en mayúsculas, sin caracteres especiales y sin vocales acentuadas, excepto que se especifique lo contrario en la descripción del campo.\nSe modifica por el art. 3.1 y 2 de la Orden HAC/1310/2026, de 27 de noviembre. Ref. BOE-A-2026-25479\nEsta modificación será aplicable, por primera vez, a las declaraciones informativas correspondientes al ejercicio 2026 para el modelo 190 que se deba presentar a partir del 1 de enero de 2027, según establece la disposición final única de la citada Orden.\nSe modifica y pasa a denominarse Anexo por el art. 2.2 a 9 de la Orden HAC/1431/2025, de 3 de diciembre. Ref. BOE-A-2025-25390\nSu anterior denominación era Anexo II.\nEsta modificación será aplicable por primera vez para la presentación del modelo 190 correspondiente al ejercicio 2025 y siguientes.\n",
         "partes": [],
-        "lon": 106
+        "lon": 93
       }
     ]
   },
   "sinDescribir": {
     "1": [],
-    "2": [
-      {
-        "desde": 323,
-        "hasta": 387
-      }
-    ]
+    "2": []
   },
   "provincias": [
     {
       "codigo": "01",
       "nombre": "ÁLAVA/ARABA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "02",
       "nombre": "ALBACETE",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "03",
       "nombre": "ALICANTE/ALACANT",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "04",
       "nombre": "ALMERÍA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "05",
       "nombre": "ÁVILA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "06",
       "nombre": "BADAJOZ",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "07",
       "nombre": "ILLES BALEARS",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "08",
       "nombre": "BARCELONA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "09",
       "nombre": "BURGOS",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "10",
       "nombre": "CÁCERES",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "11",
       "nombre": "CÁDIZ",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "12",
       "nombre": "CASTELLÓN/CASTELLÓ",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "13",
       "nombre": "CIUDAD REAL",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "14",
       "nombre": "CÓRDOBA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "15",
       "nombre": "CORUÑA, A",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "16",
       "nombre": "CUENCA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "17",
       "nombre": "GIRONA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "18",
       "nombre": "GRANADA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "19",
       "nombre": "GUADALAJARA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "20",
       "nombre": "GUIPÚZCOA/GIPUZKOA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "21",
       "nombre": "HUELVA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "22",
       "nombre": "HUESCA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "23",
@@ -1016,157 +1116,157 @@ export const DR190 = {
     {
       "codigo": "24",
       "nombre": "LEÓN",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "25",
       "nombre": "LLEIDA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "26",
       "nombre": "RIOJA, LA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "27",
       "nombre": "LUGO",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "28",
       "nombre": "MADRID",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "29",
       "nombre": "MÁLAGA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "30",
       "nombre": "MURCIA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "31",
       "nombre": "NAVARRA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "32",
       "nombre": "OURENSE",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "33",
       "nombre": "ASTURIAS",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "34",
       "nombre": "PALENCIA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "35",
       "nombre": "PALMAS, LAS",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "36",
       "nombre": "PONTEVEDRA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "37",
       "nombre": "SALAMANCA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "38",
       "nombre": "S.C. DE TENERIFE (a excepción de isla de la Palma)",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "39",
       "nombre": "CANTABRIA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "40",
       "nombre": "SEGOVIA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "41",
       "nombre": "SEVILLA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "42",
       "nombre": "SORIA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "43",
       "nombre": "TARRAGONA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "44",
       "nombre": "TERUEL",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "45",
       "nombre": "TOLEDO",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "46",
       "nombre": "VALENCIA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "47",
       "nombre": "VALLADOLID",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "48",
       "nombre": "VIZCAYA/BIZKAIA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "49",
       "nombre": "ZAMORA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "50",
       "nombre": "ZARAGOZA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "51",
       "nombre": "CEUTA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "52",
       "nombre": "MELILLA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "53",
       "nombre": "ISLA DE LA PALMA",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     },
     {
       "codigo": "98",
       "nombre": "RESIDENTES EN EL EXTRANJERO (artículos 8.2 y 10 de la Ley)",
-      "fuente": "versión · vigente desde 2025-12-13 · BOE-A-2025-25390"
+      "fuente": "versión · vigente desde 2026-12-05 · BOE-A-2026-25479"
     }
   ]
 } as const satisfies {

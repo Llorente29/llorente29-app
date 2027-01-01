@@ -21,14 +21,15 @@ import { useNivel } from '@/modules/conta/marco/nuevo/contexto'
 import { diaMesCorto, eurosExactos, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { enCurso, fechasPeriodo } from './trimestre'
 import {
-  aceptarAviso, calcular303, cargosPosibles, casarCargo, confirmarCertificado, contabilizar303, hacienda, leerDeclaracion, leerPuerta,
+  aceptarAviso, bajarFicheroOficial, calcular303, cargosPosibles, casarCargo, confirmarCertificado, contabilizar303, hacienda, leerDeclaracion, leerPuerta,
   ponerCasillas, ponerPago, revisarDeclaracion, type CargoPosible,
 } from '@/modules/conta/services/impuestosService'
 import { CASILLAS_303 } from './casillas303'
+import { ConfirmarEnvio } from './ConfirmarEnvio'
 import { textoResultado, type Resultado } from './calendario'
 import {
   botonPresentar, casillasJustificante, comparacion, cuadranCasillas, deDondeSale, fraseCalculo, lineaPlazos, migaIva, noSeCalcula, pasos, lineasAjuste,
-  pideJustificante, pideLa110, porQueNoFichero, sePuedeDomiciliar, siguientePaso, textoConfirmar, textoPago, tituloIva, vistaComprobacion,
+  pideJustificante, pideLa110, porQueNoFichero, sePuedeDomiciliar, siguientePaso, textoPago, tituloIva, vistaComprobacion,
   type CasillaJustificante, type DeclaracionVer, type Puerta,
 } from './declaracion'
 import { casillasAMano, ETIQUETA_A_MANO, esSimplificado, faltanDatosBase, type CasillaAMano } from './simplificado303'
@@ -112,7 +113,7 @@ export default function IvaPeriodoPage() {
             {datos.declaracion && pestana === 'casillas' && <Casillas d={datos} />}
           </div>
           <aside className="s-impuestos-lado">
-            <PanelPresentar d={datos} puerta={puerta} hacer={hacer} />
+            <PanelPresentar d={datos} empresa={activa.razonSocial ?? activa.nombre} puerta={puerta} hacer={hacer} />
           </aside>
         </div>
       )}
@@ -295,7 +296,7 @@ function Casillas({ d }: { d: DeclaracionVer }) {
   )
 }
 
-function PanelPresentar({ d, puerta, hacer }: { d: DeclaracionVer; puerta: Puerta | null; hacer: Hacer }) {
+function PanelPresentar({ d, empresa, puerta, hacer }: { d: DeclaracionVer; empresa: string; puerta: Puerta | null; hacer: Hacer }) {
   const r = d.declaracion
   const boton = botonPresentar(d, puerta)
   const [confirmar, setConfirmar] = useState(false)
@@ -309,7 +310,7 @@ function PanelPresentar({ d, puerta, hacer }: { d: DeclaracionVer; puerta: Puert
     try {
       if (r!.estado === 'draft') await revisarDeclaracion(r!.id)
       const token = await confirmarCertificado(ce!.id, 'file', r!.id)
-      const s = await hacienda('presentar_303', { declaracion: r!.id, confirmacion: token })
+      const s = await hacienda('presentar', { declaracion: r!.id, confirmacion: token })
       if (!s.ok) throw new Error(s.mensaje)
       return s.mensaje
     } finally { setEnviando(false); setConfirmar(false) }
@@ -318,14 +319,7 @@ function PanelPresentar({ d, puerta, hacer }: { d: DeclaracionVer; puerta: Puert
   const bajar = () => hacer(async () => {
     const s = await hacienda('fichero_303', { declaracion: r!.id })
     if (!s.ok) throw new Error(`No se ha descargado: ${s.mensaje}`)
-    const texto = String(s.fichero ?? '')
-    const bytes = Uint8Array.from(texto, (ch) => ch.charCodeAt(0) & 0xff) // ISO-8859-1, como lo lee Hacienda
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/plain;charset=iso-8859-1' }))
-    a.download = String(s.nombre ?? '303.txt')
-    a.click()
-    URL.revokeObjectURL(a.href)
-    return `Descargado ${a.download}: ${s.mensaje}`
+    return `Descargado ${bajarFicheroOficial(s, '303.txt')}: ${s.mensaje}`
   })
 
   return (
@@ -364,10 +358,8 @@ function PanelPresentar({ d, puerta, hacer }: { d: DeclaracionVer; puerta: Puert
         </>
       )}
       {confirmar && r && (
-        <Dialogo titulo="¿Presentar a Hacienda?" alCerrar={() => setConfirmar(false)} explicacion={textoConfirmar(d)}
-          acciones={<><Boton onClick={() => setConfirmar(false)}>Cancelar</Boton><Boton variante="principal" disabled={enviando} onClick={presentar}>{enviando ? 'Presentando…' : `Sí, ${boton.texto.charAt(0).toLowerCase()}${boton.texto.slice(1)}`}</Boton></>}>
-          <p className="s-apoyo">Hacienda revisa el modelo al recibirlo. Si encuentra un error, no se presenta nada y te dice qué falla.</p>
-        </Dialogo>
+        <ConfirmarEnvio puerta={puerta} enviando={enviando} alCerrar={() => setConfirmar(false)} alConfirmar={() => void presentar()}
+          envio={{ empresa, modelo: '303', ejercicio: d.ejercicio, periodo: d.periodo, resultado: r.resultado, importe: r.importe, pago: textoPago(d), certificado: ce?.nombre ?? '' }} />
       )}
       {fuera && r && <DialogoFuera d={d} puerta={puerta} alCerrar={() => setFuera(false)} hacer={hacer} />}
     </section>

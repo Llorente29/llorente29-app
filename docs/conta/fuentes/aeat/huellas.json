@@ -7,6 +7,18 @@
       "origen": "Diseño de registro oficial del modelo 390 de 2026 (AEAT), aportado por Julio el 28/10/2026: la sede de la AEAT no responde desde el entorno de trabajo.",
       "sha256": "5ce047995347c2b5ad6e5d4e407f126eeb9bd214602ed7c99e9f85175176ec15",
       "bytes": 556940
+    },
+    "dr111e16v18.xls": {
+      "modelo": "111",
+      "origen": "Diseño de registro oficial del modelo 111 (AEAT), bajado de la sede el 01/01/2027 por fuentes-oficiales-conta.yml (fuente aeat-diseno-111).",
+      "sha256": "5f65e85078360f576b3a80a8b4dda54eaa752b410f1e2ea00b52ec5a84d5edff",
+      "bytes": 182784
+    },
+    "DR115e15v13.xls": {
+      "modelo": "115",
+      "origen": "Diseño de registro oficial del modelo 115 (AEAT), bajado de la sede el 01/01/2027 por fuentes-oficiales-conta.yml (fuente aeat-diseno-115).",
+      "sha256": "d0b4c2cb344fe2d4b91a082bc85cc7906e383be792134504ddaedd0dc8bb2694",
+      "bytes": 176640
     }
   }
 }
