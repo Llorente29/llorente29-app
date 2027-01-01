@@ -1,7 +1,7 @@
 // CRML1 · Las columnas de la lista de tareas y su Excel.
 import type { CeldaExcel, ListaExcel } from '@/modules/conta/crm/listas/excel'
 import type { Columna, ColumnaElegida } from '@/modules/conta/crm/listas/columnas'
-import { nombreEstado, nombrePrioridad, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
+import { nombreEstado, nombrePrioridad, quienTarea, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 export type ColTarea = 'vence' | 'estado' | 'persona' | 'hecho' | 'tiempo' | 'mensajes' | 'etiquetas' | 'cliente' | 'paso' | 'prioridad' | 'empieza' | 'creador' | 'creada'
 export const CLAVE_COLUMNAS_TAREAS = 'sumied.tareas.columnas'
@@ -36,7 +36,7 @@ function celdas(t: TareaFila, c: ColTarea, nombreDe: (u: string | null) => strin
   switch (c) {
     case 'vence': return [fecha(t.vence_at)]
     case 'estado': return [nombreEstado(t.estado)]
-    case 'persona': return [t.responsable_id ? nombreDe(t.responsable_id) : null]
+    case 'persona': return [quienTarea(t) ? nombreDe(quienTarea(t)) : null]
     case 'hecho': return [t.puntos_total > 0 ? `${t.puntos_hechos} de ${t.puntos_total} pasos` : t.subtareas_total > 0 ? `${t.subtareas_hechas} de ${t.subtareas_total} subtareas` : null]
     case 'tiempo': return [t.minutos || null, t.estimado_min]
     case 'mensajes': return [t.sin_leer || null, t.archivos || null]

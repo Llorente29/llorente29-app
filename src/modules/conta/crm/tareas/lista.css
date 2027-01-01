@@ -364,8 +364,10 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 .tn27 .tl-fila :is(.tl-celda, .tl-celda > span, .tl-hecho, .tl-tiempo, .tl-etiquetas > i) { font-size: 13px; } .tn27 .tl-nombre, .tn27 .tl-dato { font-size: 13px; }
 .tar-tabla { min-width: 0; }
 .tn27 .tl-plazo { white-space: nowrap; }
-.m-marco:has(.tn27) .m-empresa { display: none; }
+.tn27 .tl-persona[data-cartera] { color: var(--s-apoyo); } .tn27 .tl-persona[data-cartera] > :first-child { opacity: .7; }
+.tar3-principal, .tn27 .crm-cuerpo, .tn27 .tar-herramientas, .tar-tramos { min-width: 0; }
 @container tareas (max-width: 860px) {
   .tn27 .tar-herramientas .tar-tramos { display: flex !important; order: -3; flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; } .tn27 .tar-tramos button { height: 40px; }
   .tn27 .tar-herramientas .tar-filtros { display: block !important; } .tn27 .tar-hueco { display: none; }
 }
+@container tareas (min-width: 861px) and (max-width: 1380px) { .tn27 .tar-tramos { flex: 1 1 100%; } .tn27 .tar-hueco { display: none; } }

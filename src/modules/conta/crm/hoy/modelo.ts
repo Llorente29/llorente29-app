@@ -14,7 +14,7 @@
 import { espera, quienLleva, enVista } from '@/modules/conta/crm/bandejaModelo'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
-import { diaMadrid, estaAbierta, instanteMadrid, plazo, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
+import { diaMadrid, estaAbierta, instanteMadrid, plazo, quienTarea, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 export type Quien = 'yo' | 'todos'
 export type Clase = 'tarea' | 'mensaje' | 'parado'
@@ -64,8 +64,8 @@ export function diasDesde(iso: string, ahora: Date = new Date()): number {
   return Math.max(0, Math.floor((ahora.getTime() - Date.parse(iso)) / DIA))
 }
 
-/** HOY3 · De quién es una tarea: su responsable; si no, quien lleva a ese cliente en su cartera. */
-export const quienTarea = (t: Pick<TareaFila, 'responsable_id' | 'cartera_responsable'>): string | null => t.responsable_id ?? t.cartera_responsable ?? null
+/** HOY3 · De quién es una tarea. Vive con las tareas, para que «Tareas» y «Hoy» la cuenten igual. */
+export { quienTarea }
 
 /** ¿Es de esta persona? Las tareas por su responsable; los mensajes por el de la conversación o, si no, el de su ficha. */
 export function esMia(f: Pick<FilaHoy, 'clase' | 'tarea' | 'conversacion' | 'ficha'>, yo: string | null): boolean {

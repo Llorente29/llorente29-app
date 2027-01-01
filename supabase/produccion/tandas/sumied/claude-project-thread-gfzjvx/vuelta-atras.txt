@@ -1,0 +1,3 @@
+# «Tareas», siguiente paso · la vuelta atrás: fuera la función nueva.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-gfzjvx.sql
+supabase/vuelta-atras/20270101T2130_gfzjvx_tareas_siguiente_paso.down.sql

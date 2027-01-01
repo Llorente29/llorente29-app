@@ -7,9 +7,9 @@ import { limpia } from '@/modules/conta/crm/web/canales'
 import { supabase } from '@/lib/supabase'
 import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
-import type { Conversacion, Mensaje } from '@/modules/conta/crm/canal'
+import { porCartera, type Conversacion, type Mensaje } from '@/modules/conta/crm/canal'
 import {
-  rutaArchivo, type ArchivoAdjunto, type Comentario, type EstadoTarea, type FiltroTareas, type NuevaTarea, type Objeto, type Repetir, type TareaFila, type Vista,
+  deLaVista, rutaArchivo, type ArchivoAdjunto, type Comentario, type EstadoTarea, type FiltroTareas, type NuevaTarea, type Objeto, type Repetir, type TareaFila, type Vista,
 } from '@/modules/conta/crm/tareas/modelo'
 
 export const BUCKET = 'conta-crm'
@@ -53,6 +53,30 @@ export const leerTareas = async (cuenta: string, vista: Vista, filtro: FiltroTar
     return (filas ?? []).filter((t) => enCola.has(t.id))
   }
   return rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: vista, p_filtro: filtro, p_limite: limite })
+}
+
+/** Las de una pestaña de «Tareas», contando también lo que es de alguien por su cartera (deLaVista), como «Hoy». */
+export async function leerVista(cuenta: string, yo: string | null, vista: Vista, filtro: FiltroTareas, limite: number): Promise<TareaFila[]> {
+  const [filas, sueltas, cartera] = await Promise.all([
+    leerTareas(cuenta, vista, filtro, limite),
+    vista === 'hago' ? leerTareas(cuenta, 'sin_asignar', filtro, limite) : Promise.resolve([]),
+    porCartera(cuenta),
+  ])
+  return deLaVista(vista, filas ?? [], sueltas ?? [], cartera.tarea, yo)
+}
+
+/** TAR6 · El siguiente paso de cada tarea abierta que tiene alguno sin hacer. Una base sin la función deja la columna vacía. */
+export async function siguientesPasos(cuenta: string): Promise<Record<string, string>> {
+  hayBase()
+  const cliente = supabase as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: Record<string, string> | null; error: { code?: string; message: string } | null }>
+  }
+  const { data, error } = await cliente.rpc('conta_crm_tareas_siguiente_paso', { p_cuenta: cuenta })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return {}
+    throw new Error(mensaje('No se ha podido leer el siguiente paso de las tareas', error))
+  }
+  return data ?? {}
 }
 
 /** SUS2: si la ficha es de un cliente suspendido y su empresa lo pide, avisa y pide el motivo antes (no bloquea). */
