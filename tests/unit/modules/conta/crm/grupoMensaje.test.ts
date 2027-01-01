@@ -2,7 +2,7 @@
 //
 // MSJ1 · A qué grupo va un mensaje: lo que se sabe sin IA, lo que se le manda y lo que se acepta de ella. Ejemplos inventados.
 import { describe, expect, it } from 'vitest'
-import { decidir, material, porRegla, SIN_CABECERAS, soloNuevo, textoDeHtml, type Cabeceras, type Entrada } from '../../../../../supabase/functions/_shared/crm/grupoMensaje'
+import { decidir, instrucciones, material, porRegla, SIN_CABECERAS, soloNuevo, textoDeHtml, type Cabeceras, type Entrada } from '../../../../../supabase/functions/_shared/crm/grupoMensaje'
 
 const e = (p: Partial<Omit<Entrada, 'cabeceras'>> & { cabeceras?: Partial<Cabeceras> } = {}): Entrada => ({
   canal: 'correo', cliente: true, de: 'Cliente Inventado <cliente@example.com>', asunto: 'Consulta', texto: 'Hola', cortado: false, adjuntos: [], nuestro: null,
@@ -89,3 +89,5 @@ describe('lo que encontró la revisión: nada de esto esconde a quien espera', (
     expect(porRegla(e({ canal: 'whatsapp', texto: '[Documento]', adjuntos: ['documento'] }))).toBeNull()
   })
 })
+
+it('quien acepta un servicio espera un trabajo: lo dicen las instrucciones', () => expect(instrucciones()).toMatch(/espera:.*acepta o encarga un servicio/))
