@@ -4,9 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 import { enVista, quienLleva } from '@/modules/conta/crm/bandejaModelo'
-import { esMia, quienTarea } from '@/modules/conta/crm/hoy/modelo'
-import { porPersona } from '@/modules/conta/crm/hoy/secciones'
-import type { TareaFila } from '@/modules/conta/crm/tareas/modelo'
+import { carga, pendientes } from '@/modules/conta/crm/hoy/pendiente'
+import { quienTarea, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 const ahora = new Date('2027-01-04T10:00:00Z')
 const mensaje = (x: Partial<FilaBandeja>) => ({
@@ -24,18 +23,15 @@ describe('Hoy · lo de cada cartera', () => {
     expect(quienTarea(tarea({ cartera_responsable: 'c' }))).toBe('c')
   })
 
-  it('es mío en Hoy y en Mensajes, y deja de estar sin asignar', () => {
+  it('es mío en Mensajes, y deja de estar sin asignar', () => {
     const m = mensaje({ cartera_responsable: 'yo' })
-    expect(esMia({ clase: 'mensaje', conversacion: m }, 'yo')).toBe(true)
     expect(enVista(m, 'mias', 'yo')).toBe(true)
     expect(enVista(m, 'sin_asignar', 'yo')).toBe(false)
     expect(enVista(mensaje({}), 'sin_asignar', 'yo')).toBe(true)
-    expect(esMia({ clase: 'tarea', tarea: tarea({ cartera_responsable: 'yo' }) }, 'yo')).toBe(true)
   })
 
   it('el equipo cuenta cada cosa a su cartera y deja sin nadie solo lo que no tiene', () => {
-    const r = porPersona({ tareas: [tarea({ cartera_responsable: 'a' }), tarea({ id: 't2' })], mensajes: [mensaje({ cartera_responsable: 'a' }), mensaje({ id: 'c2' })] }, ahora)
-    expect(r.personas.map((p) => [p.usuario, p.hoy])).toEqual([['a', 2]])
-    expect(r.sinNadie).toMatchObject({ tareas: 1, mensajes: 1 })
+    const filas = pendientes({ tareas: [tarea({ cartera_responsable: 'a' }), tarea({ id: 't2' })], mensajes: [mensaje({ cartera_responsable: 'a' }), mensaje({ id: 'c2' })], grupos: null, notificaciones: [] }, ahora)
+    expect(carga(filas).map((c) => [c.usuario, c.mensaje, c.tarea])).toEqual([[null, 1, 1], ['a', 1, 1]])
   })
 })

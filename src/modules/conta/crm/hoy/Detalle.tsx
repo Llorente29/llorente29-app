@@ -1,10 +1,9 @@
 // src/modules/conta/crm/hoy/Detalle.tsx
 //
-// CRM12 · Lo que hay que hacer con una fila de Hoy, sin salir: marcar la tarea, contestar el mensaje o poner el siguiente paso.
-// HOY2 · Se abre debajo de su fila (antes, en un panel a la derecha que en el móvil quedaba al final). Una tarea nacida de un mensaje que
-// espera lleva las dos cosas.
+// CRM12 · Lo que hay que hacer con una fila de Hoy, sin salir: contestar el mensaje o poner el siguiente paso.
+// HOY2 · Se abre debajo de su fila (antes, en un panel a la derecha que en el móvil quedaba al final).
 import { useState } from 'react'
-import { ArrowRight, CalendarClock, CheckCircle2, ExternalLink, Kanban, MessageCircle, Send, User, Wallet } from 'lucide-react'
+import { ArrowRight, ExternalLink, Kanban, MessageCircle, Send, User, Wallet } from 'lucide-react'
 import { guardarBorrador, leerBorradorEntero, type Almacen } from '@/modules/conta/crm/borradorModelo'
 import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
@@ -12,10 +11,10 @@ import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { Atributo } from '@/modules/conta/crm/piel/Piel'
 import { euros, type FilaHoy } from '@/modules/conta/crm/hoy/modelo'
 
-export function Detalle({ almacen, cuenta, fila, responsable, ocupado, pasoRef, respuestaRef, alHecha, alAbrir, alAbrirConversacion, alPoner, alContestar }: {
+export function Detalle({ almacen, cuenta, fila, responsable, ocupado, pasoRef, respuestaRef, alAbrirConversacion, alPoner, alContestar }: {
   fila: FilaHoy; responsable: { persona: PersonaEquipo | null; nombre: string | null }; ocupado: boolean
   pasoRef: React.RefObject<HTMLInputElement | null>; respuestaRef: React.RefObject<HTMLTextAreaElement | null>
-  alHecha: () => void; alAbrir: () => void; alAbrirConversacion: () => void; alPoner: (t: string) => Promise<boolean>; alContestar: (t: string) => Promise<boolean>
+  alAbrirConversacion: () => void; alPoner: (t: string) => Promise<boolean>; alContestar: (t: string) => Promise<boolean>
   almacen: Almacen | null; cuenta: string
 }) {
   // CRM P4 · El mismo borrador que en la bandeja: lo escrito aquí se guarda y vuelve (también tras «Deshacer»).
@@ -34,18 +33,10 @@ export function Detalle({ almacen, cuenta, fila, responsable, ocupado, pasoRef, 
         <Atributo icono={User} nombre="Quién lo lleva">
           {responsable.nombre ? <><Cara persona={responsable.persona} nombre={responsable.nombre} tam={18} titulo={false} />{responsable.nombre}{f.responsableBitrix && !f.responsableId ? ' (en Bitrix24)' : ''}</> : <span className="hoy-tenue">Sin responsable</span>}
         </Atributo>
-        {f.tarea && <Atributo icono={CalendarClock} nombre="Vence">{f.meta}</Atributo>}
         {c && <Atributo icono={MessageCircle} nombre="Canal">{NOMBRE_CANAL[c.canal]} · {c.contacto}{f.clase === 'mensaje' ? ` · ${f.meta.toLowerCase()}` : ''}</Atributo>}
         {ficha && <Atributo icono={Kanban} nombre="Dónde está">{[ficha.embudo, ficha.paso].filter(Boolean).join(' › ') || ficha.objeto} · {f.meta}</Atributo>}
         {f.importe != null && <Atributo icono={Wallet} nombre="Importe">{euros(f.importe)}</Atributo>}
       </div>
-
-      {f.clase === 'tarea' && (
-        <div className="hoy-acciones">
-          <button type="button" className="hoy-boton hoy-boton-accion" disabled={ocupado} onClick={alHecha}><CheckCircle2 size={16} aria-hidden />Marcar como hecha<kbd>E</kbd></button>
-          <button type="button" className="hoy-boton" onClick={alAbrir}>Abrir la tarea<ArrowRight size={14} aria-hidden /></button>
-        </div>
-      )}
 
       {c && (
         <div className="hoy-acciones">

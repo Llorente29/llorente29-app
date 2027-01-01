@@ -1,20 +1,11 @@
 // src/modules/conta/crm/hoy/modelo.ts
 //
-// CRM12 · «Hoy» (mapa del CRM, módulo 1, PR 2; maqueta «Definitiva ronda 2»): todo lo que hay que hacer hoy en UNA sola
-// cola, por urgencia, con lo que ya existe:
-//   1. tareas vencidas (lo que ya llega tarde),
-//   2. mensajes sin contestar, del que más espera al que menos,
-//   3. tareas de hoy,
-//   4. fichas paradas sin siguiente paso (también las copiadas de Bitrix24), de la que menos lleva parada a la que más:
-//      la que aún se puede salvar, arriba.
-// HOY2 (26/12) · La pantalla parte esta cola en lo de hoy, lo atrasado y lo que no tiene siguiente paso: secciones.ts.
-// Nunca se esconde una fila (regla 7): lo que no cabe en la primera página se ve con «Ver más», con su cifra.
-//
-// Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/crm/hoy.test.ts).
-import { espera, quienLleva, enVista } from '@/modules/conta/crm/bandejaModelo'
+// CRM12 · Las filas de «Hoy»: lo que se lee de una tarea, de un mensaje que espera y de una ficha sin siguiente paso. Qué entra en la tabla y
+// cuánto suma lo decide pendiente.ts. Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/crm/hoy.test.ts).
+import { espera, quienLleva } from '@/modules/conta/crm/bandejaModelo'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
-import { diaMadrid, estaAbierta, instanteMadrid, plazo, quienTarea, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
+import { diaMadrid, instanteMadrid, quienTarea, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 export type Quien = 'yo' | 'todos'
 export type Clase = 'tarea' | 'mensaje' | 'parado'
@@ -67,35 +58,6 @@ export function diasDesde(iso: string, ahora: Date = new Date()): number {
 /** HOY3 · De quién es una tarea. Vive con las tareas, para que «Tareas» y «Hoy» la cuenten igual. */
 export { quienTarea }
 
-/** ¿Es de esta persona? Las tareas por su responsable; los mensajes por el de la conversación o, si no, el de su ficha. */
-export function esMia(f: Pick<FilaHoy, 'clase' | 'tarea' | 'conversacion' | 'ficha'>, yo: string | null): boolean {
-  if (!yo) return false
-  if (f.clase === 'tarea') return !!f.tarea && quienTarea(f.tarea) === yo
-  if (f.clase === 'mensaje') return !!f.conversacion && quienLleva(f.conversacion) === yo
-  return f.ficha?.responsable_id === yo
-}
-
-/** Las tareas que entran en Hoy: abiertas, vencidas o de hoy (las de «esperando» también: llegan tarde igual). */
-export function tareasDeHoy(tareas: readonly TareaFila[], ahora: Date = new Date()): { vencidas: TareaFila[]; hoy: TareaFila[] } {
-  const vencidas: TareaFila[] = []
-  const hoy: TareaFila[] = []
-  for (const t of tareas) {
-    if (!estaAbierta(t.estado)) continue
-    const p = plazo(t, ahora)
-    if (p === 'vencidas') vencidas.push(t)
-    else if (p === 'hoy') hoy.push(t)
-  }
-  const porVence = (a: TareaFila, b: TareaFila) => Date.parse(a.vence_at ?? '') - Date.parse(b.vence_at ?? '') || b.prioridad - a.prioridad
-  return { vencidas: vencidas.sort(porVence), hoy: hoy.sort(porVence) }
-}
-
-/** Los mensajes que esperan respuesta EN SUMIED. El criterio es el de la vista «Sin contestar» de Mensajes (bandejaModelo): se cambia allí. */
-export function mensajesSinContestar(lista: readonly FilaBandeja[], ahora: Date = new Date()): FilaBandeja[] {
-  return lista
-    .filter((c) => enVista(c, 'sin_contestar', null) && espera(c, ahora))
-    .sort((a, b) => Date.parse(a.ultima_entrada_at ?? '') - Date.parse(b.ultima_entrada_at ?? ''))
-}
-
 const nombreConversacion = (c: FilaBandeja) => c.ficha_titulo ?? c.nombre ?? c.cliente_nombre ?? c.contacto
 
 /** Quita «Prospecto - » y parecidos que pone Bitrix24 delante del nombre. */
@@ -103,74 +65,30 @@ export function nombreLimpio(titulo: string): string {
   return titulo.replace(/^\s*(prospecto|negociaci[oó]n|lead|deal)\s*[-–:·]\s*/i, '').trim() || titulo
 }
 
-/** La cola entera, en orden. `fichas` ya viene ordenada por la base (la que menos lleva parada, arriba). */
-export function cola(entrada: { tareas: readonly TareaFila[]; mensajes: readonly FilaBandeja[]; fichas: readonly FichaParada[] }, ahora: Date = new Date()): FilaHoy[] {
-  const { vencidas, hoy } = tareasDeHoy(entrada.tareas, ahora)
-  const filaTarea = (t: TareaFila, vencida: boolean): FilaHoy => {
-    const d = t.vence_at ? diasDesde(t.vence_at, ahora) : 0
-    return {
-      clave: `t:${t.id}`, clase: 'tarea', id: t.id, titulo: t.titulo, detalle: t.registro_titulo, importe: null,
-      meta: vencida ? (d >= 1 ? `Vencida hace ${dias(d)}` : 'Vencida') : 'Hoy', urgente: vencida,
-      responsableId: quienTarea(t), responsableBitrix: null, nombre: t.registro_titulo ?? t.titulo, tarea: t,
-    }
-  }
-  const filas: FilaHoy[] = vencidas.map((t) => filaTarea(t, true))
-  for (const c of mensajesSinContestar(entrada.mensajes, ahora)) {
-    const e = espera(c, ahora)!
-    filas.push({
-      clave: `c:${c.id}`, clase: 'mensaje', id: c.id, titulo: `Contestar a ${nombreLimpio(nombreConversacion(c))}`,
-      detalle: [NOMBRE_CANAL[c.canal], c.ficha_paso].filter(Boolean).join(' · '),
-      importe: c.ficha_importe, meta: `Espera ${e.texto}`, urgente: e.urgente,
-      responsableId: quienLleva(c), responsableBitrix: null, nombre: nombreConversacion(c), conversacion: c,
-    })
-  }
-  filas.push(...hoy.map((t) => filaTarea(t, false)))
-  for (const f of entrada.fichas) {
-    const d = diasDesde(f.parada_desde, ahora)
-    const nombre = nombreLimpio(f.titulo)
-    filas.push({
-      clave: `f:${f.id}`, clase: 'parado', id: f.id, titulo: `Poner siguiente paso a ${nombre}`,
-      detalle: [f.embudo, f.paso].filter(Boolean).join(' · ') || f.objeto, importe: f.importe,
-      meta: `${dias(d)} parada`, urgente: d > 7, responsableId: f.responsable_id, responsableBitrix: f.responsable_bitrix,
-      nombre, ficha: f,
-    })
-  }
-  return filas
-}
-
-/** Las cifras de arriba. `parados` es el total de la base (no solo las filas cargadas). */
-export function totales(entrada: { tareas: readonly TareaFila[]; mensajes: readonly FilaBandeja[]; fichas: FichasHoy | null }, ahora: Date = new Date()) {
-  const { vencidas, hoy } = tareasDeHoy(entrada.tareas, ahora)
-  const mensajes = mensajesSinContestar(entrada.mensajes, ahora)
-  const hoyDia = diaMadrid(ahora)
-  const manana = diaSiguiente(hoyDia)
-  const parados = entrada.fichas?.parados ?? 0
-  const urgentes = vencidas.length + mensajes.filter((c) => espera(c, ahora)?.urgente).length
-    + (entrada.fichas?.filas.filter((f) => diasDesde(f.parada_desde, ahora) > 7).length ?? 0)
+export function filaDeTarea(t: TareaFila, ahora: Date = new Date()): FilaHoy {
+  const d = t.vence_at ? diasDesde(t.vence_at, ahora) : 0, vencida = !!t.vence_at && diaMadrid(new Date(t.vence_at)) < diaMadrid(ahora)
   return {
-    paraHoy: vencidas.length + mensajes.length + hoy.length + parados,
-    urgentes,
-    mensajes: mensajes.length,
-    porCanal: { whatsapp: mensajes.filter((c) => c.canal === 'whatsapp').length, correo: mensajes.filter((c) => c.canal === 'correo').length, web: mensajes.filter((c) => c.canal === 'web').length },
-    hechasHoy: entrada.tareas.filter((t) => t.estado === 'hecha' && t.hecha_at && diaMadrid(new Date(t.hecha_at)) === hoyDia).length,
-    manana: entrada.tareas.filter((t) => estaAbierta(t.estado) && t.vence_at && diaMadrid(new Date(t.vence_at)) === manana).length,
-    enJuego: entrada.fichas?.importe ?? 0,
-    abiertas: entrada.fichas?.abiertas ?? 0,
+    clave: `t:${t.id}`, clase: 'tarea', id: t.id, titulo: t.titulo, detalle: t.registro_titulo, importe: null,
+    meta: vencida ? (d >= 1 ? `Vencida hace ${dias(d)}` : 'Vencida') : 'Hoy', urgente: vencida,
+    responsableId: quienTarea(t), responsableBitrix: null, nombre: t.registro_titulo ?? t.titulo, tarea: t,
   }
 }
-
-/** «Buenos días», «Buenas tardes» o «Buenas noches», con la hora de Madrid. */
-export function saludo(ahora: Date = new Date()): string {
-  const h = Number(new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', hourCycle: 'h23' }).format(ahora))
-  return h >= 6 && h < 14 ? 'Buenos días' : h >= 14 && h < 21 ? 'Buenas tardes' : 'Buenas noches'
+export function filaDeMensaje(c: FilaBandeja, ahora: Date = new Date()): FilaHoy {
+  const e = espera(c, ahora)
+  return {
+    clave: `c:${c.id}`, clase: 'mensaje', id: c.id, titulo: `Contestar a ${nombreLimpio(nombreConversacion(c))}`,
+    detalle: [NOMBRE_CANAL[c.canal], c.ficha_paso].filter(Boolean).join(' · '),
+    importe: c.ficha_importe, meta: e ? `Espera ${e.texto}` : 'Espera respuesta', urgente: !!e?.urgente,
+    responsableId: quienLleva(c), responsableBitrix: null, nombre: nombreConversacion(c), conversacion: c,
+  }
 }
-
-/** El nombre de pila para el saludo («Julio Gómez» → «Julio»; un correo, su parte de delante). */
-export function nombreDePila(nombre: string | null | undefined): string | null {
-  const t = (nombre ?? '').trim()
-  if (!t) return null
-  const p = t.includes('@') && !t.includes(' ') ? t.split('@')[0].split(/[._-]/)[0] : t.split(/\s+/)[0]
-  return p ? p.charAt(0).toLocaleUpperCase('es-ES') + p.slice(1) : null
+export function filaDeFicha(f: FichaParada, ahora: Date = new Date()): FilaHoy {
+  const d = diasDesde(f.parada_desde, ahora), nombre = nombreLimpio(f.titulo)
+  return {
+    clave: `f:${f.id}`, clase: 'parado', id: f.id, titulo: `Poner siguiente paso a ${nombre}`,
+    detalle: [f.embudo, f.paso].filter(Boolean).join(' · ') || f.objeto, importe: f.importe,
+    meta: `${dias(d)} parada`, urgente: d > 7, responsableId: f.responsable_id, responsableBitrix: f.responsable_bitrix, nombre, ficha: f,
+  }
 }
 
 /** Euros a la española: «1.465,85 €». */
