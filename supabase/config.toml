@@ -772,3 +772,8 @@ verify_jwt = false
 # x-cron-secret, que se comprueba dentro. No manda nada a nadie.
 [functions.conta-banco-respuestas]
 verify_jwt = false
+
+# T130 (1/01) conta-presentados-correo · Los 130 ya presentados, desde los «Resumen de declaraciones» del correo del despacho. La despierta la base con x-cron-secret,
+# que se comprueba dentro. Solo lee el correo: no manda nada a nadie.
+[functions.conta-presentados-correo]
+verify_jwt = false

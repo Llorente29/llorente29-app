@@ -200,7 +200,8 @@ export async function borrarBloqueo(id: string): Promise<string> {
 
 /** Las abiertas y las cerradas de los últimos 30 días, con su último mensaje y su ficha (con la RLS de quien llama). */
 export async function bandeja(cuenta: string): Promise<FilaBandeja[]> {
-  const [filas, cartera] = await Promise.all([rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta }), porCartera(cuenta)])
+  // La entera, en un solo JSON: la lista en filas la corta la API en 1.000 y se perdían mensajes sin contestar.
+  const [filas, cartera] = await Promise.all([rpc<FilaBandeja[]>('conta_crm_canal_bandeja_entera', { p_cuenta: cuenta }), porCartera(cuenta)])
   return filas.map((c) => ({ ...limpia(c), cartera_responsable: cartera.mensaje.get(c.id) ?? null }))
 }
 
