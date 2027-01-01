@@ -23,7 +23,7 @@ export function loMandaElDespacho(de: string | null, buzon: string): boolean {
 /** Las búsquedas en Gmail: el resumen que el despacho manda cada trimestre, y los sueltos que llevan el 130 en el nombre del fichero o en el correo. */
 export function busquedas(desde: string, buzon: string): string[] {
   const fin = `from:${remitenteDelDespacho(buzon)} after:${desde.replace(/-/g, '/')}`
-  return [`subject:"Resumen de declaraciones" has:attachment ${fin}`, `filename:130 ${fin}`, `"modelo 130" has:attachment ${fin}`]
+  return [`subject:"Resumen de declaraciones" has:attachment ${fin}`, `filename:130 ${fin}`, `filename:M130 ${fin}`, `"modelo 130" has:attachment ${fin}`]
 }
 
 export interface AdjuntoMin { id: string; nombre: string; tipo: string; tamano: number }
