@@ -1,9 +1,9 @@
 // tests/unit/modules/conta/crm/bandejaModelo.test.ts
 //
-// CW6 · Lo que decide la bandeja: vistas y cuentas, búsqueda, horas, espera, iniciales y el documento del correo.
+// CW6 · Lo que decide la bandeja: vistas, búsqueda, horas, espera, iniciales y el documento del correo.
 import { describe, expect, it } from 'vitest'
 import {
-  colorAvatar, cuentas, documentoCorreo, enVista, espera, filtrar, horaCorta, iniciales, seLlevaFuera, sinCitar, tamano,
+  colorAvatar, documentoCorreo, encaja, enVista, espera, horaCorta, iniciales, seLlevaFuera, sinCitar, tamano,
 } from '@/modules/conta/crm/bandejaModelo'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 
@@ -38,15 +38,10 @@ describe('vistas', () => {
     expect(ids('clientes')).toBe('5')
     expect(ids('cerradas')).toBe('6')
   })
-  it('las cuentas, también por canal', () => {
-    expect(cuentas(lista, YO, 'todo').abiertas).toBe(6)
-    expect(cuentas(lista, YO, 'whatsapp')).toMatchObject({ abiertas: 1, mias: 0, sin_contestar: 1 })
-  })
   it('buscar sin tildes, todas las palabras, también en etiquetas', () => {
     const l = [fila({ id: 'a' }), fila({ id: 'b', ultimo_asunto: 'Renta', etiquetas: ['altas@'] })]
-    expect(filtrar(l, 'abiertas', YO, 'todo', 'autonomo alta', null).map((c) => c.id)).toEqual(['a'])
-    expect(filtrar(l, 'abiertas', YO, 'todo', 'altas@', null).map((c) => c.id)).toEqual(['b'])
-    expect(filtrar(l, 'abiertas', YO, 'todo', '', 'altas@').map((c) => c.id)).toEqual(['b'])
+    expect(l.filter((c) => encaja(c, 'autonomo alta')).map((c) => c.id)).toEqual(['a'])
+    expect(l.filter((c) => encaja(c, 'altas@')).map((c) => c.id)).toEqual(['b'])
   })
 })
 
