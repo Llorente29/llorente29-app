@@ -12,7 +12,7 @@
 // unitarias (tests/unit/modules/conta/gb). La captura dentro del Bitrix24 de
 // pruebas se saca a mano, después del real.
 //
-//   1. Con acceso: el cliente y su situación, el recibo de diciembre línea a
+//   1. Con acceso: el cliente y su situación, el recibo del mes que viene línea a
 //      línea con su porqué, los cobros con el devuelto, los servicios, los
 //      trabajadores, lo pendiente de revisar y «Abrir en Sumied ↗». Pintada en
 //      menos de 1 s. El token sale de la dirección. Ningún código interno.
@@ -71,7 +71,10 @@ test('con acceso: el cliente, el recibo línea a línea, los cobros, los servici
   // nº 29 · En Resumen, una sola vez: «Cliente desde» en los datos, no «Cobra desde» junto al nombre.
   await expect(pestana.locator('.cliente')).not.toContainText('Cobra desde')
   // El recibo del mes que viene, línea a línea, con el porqué.
-  const recibo = pestana.getByRole('region', { name: 'Recibo de diciembre de 2026' })
+  // El mes es el siguiente al de hoy en Madrid, como lo calcula la pestaña: escrito a mano caducó el 1/01/2027.
+  const [anio, mes] = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit' }).format(new Date()).split('-').map(Number)
+  const queViene = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(Date.UTC(anio!, mes!, 1)))
+  const recibo = pestana.getByRole('region', { name: `Recibo de ${queViene}` })
   await expect(recibo.locator('.total')).toHaveText('496,10 €')
   await expect(recibo.locator('.linea')).toHaveCount(2)
   await expect(recibo.locator('.linea').nth(0)).toContainText('Gestoría mensual')
