@@ -61,7 +61,7 @@ export function queFaltaAnual(m: ModeloTrimestre): { titulo: string; texto: stri
   }
 }
 
-type Check = { resultado: 'ok' | 'warning' | 'error'; aceptado: boolean }
+type Check = { clave?: string; resultado: 'ok' | 'warning' | 'error'; aceptado: boolean }
 
 /** Por qué no se puede bajar el fichero todavía; null si se puede. */
 export function porQueNoFichero(m: ModeloTrimestre, checks: readonly Check[] | null): string | null {
@@ -69,7 +69,8 @@ export function porQueNoFichero(m: ModeloTrimestre, checks: readonly Check[] | n
   if (!d || d.estado === 'pending' || d.resultado === null) return 'Primero hay que calcularlo.'
   if (estaPresentada(d.estado)) return null
   if (!checks) return 'Leyendo lo comprobado…'
-  const errores = checks.filter((c) => c.resultado === 'error').length
+  // El fallo del último fichero no cuenta: se vuelve a comprobar al hacerlo otra vez.
+  const errores = checks.filter((c) => c.resultado === 'error' && c.clave !== 'file_layout').length
   if (errores > 0) return `Para bajar el fichero falta resolver ${errores === 1 ? 'una cosa' : `${errores} cosas`} de «Lo comprobado».`
   const avisos = checks.filter((c) => c.resultado === 'warning' && !c.aceptado).length
   if (avisos > 0) return `Antes, mira ${avisos === 1 ? 'el aviso' : `los ${avisos} avisos`} de «Lo comprobado» y dalo por bueno si lo está.`

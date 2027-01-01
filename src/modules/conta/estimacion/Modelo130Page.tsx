@@ -11,17 +11,19 @@
 //     cuadra con los libros, la tabla con lo presentado al lado de lo de hoy; la propuesta de bloquear los meses; y las
 //     comprobaciones.
 // El cálculo es modelo130.ts (un solo sitio); los libros, los mismos apuntes que «Libro de ingresos / gastos». Lo
-// presentado se enseña como se guardó al presentarlo. Presentar en la AEAT no está aquí: se baja el fichero oficial y se
-// marca presentado a mano (fecha, justificante y CSV), como dice la regla 10 del encargo.
+// presentado se enseña como se guardó al presentarlo. Se presenta de dos maneras: lo manda Sumied (PresentarDirecto, si la
+// conexión con Hacienda está abierta) o se baja el fichero oficial y se marca presentado a mano (fecha, justificante y CSV).
 
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, Paperclip, RefreshCw, Save, Send, Trash2 } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { validarIban } from '@/modules/conta/lib/iban'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { PresentarDirecto } from '@/modules/conta/impuestos/PresentarDirecto'
 import {
-  bajarDocumentoModelo, bloquearHasta, desbloquearUltimo, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerRentaReferencia, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe, subirDocumentoModelo,
+  bajarDocumentoModelo, bloquearHasta, declaracionParaEnviar, desbloquearUltimo, deshacerPresentado, guardarPresentadoFuera, leerAjustes130, leerIbanEmpresa, leerRentaReferencia, leerBloqueadoHasta, leerContadorBanco, leerLibros130, leerModelos, marcarEstado, marcarPresentado, presentadosDe, subirDocumentoModelo,
   type ModeloGuardado,
 } from '@/modules/conta/services/modelo130Service'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
@@ -29,8 +31,10 @@ import { leerBienes } from '@/modules/conta/services/bienesService'
 import { amortizacionFichas } from './bienes'
 import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
 import {
-  TEXTO_TIPO, bytesLatin1, calcular130, rendimientoAnterior130, diferencias, fichero130, tipoDeclaracion, type Casilla, type Casillas, type FormaPago,
+  TEXTO_TIPO, bytesLatin1, calcular130, casillasAEuros, rendimientoAnterior130, diferencias, tipoDeclaracion, type Casilla, type Casillas, type FormaPago,
 } from './modelo130'
+import { faltaDomiciliar, faltanPresentados, pagoDelEnvio, plazoFraccionado, textoFaltan } from './envioFraccionado'
+import { fallos130, generar130 } from './ficheroFraccionado'
 import { ejercicioDeReferencia, exoneracion130, porcentaje130, type Porcentaje130 } from './pagoFraccionado130'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
@@ -42,7 +46,6 @@ import './banco.css'
 import './modelo130.css'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
-const PLAZO: Record<Trimestre, string> = { 1: 'del 1 al 20 de abril', 2: 'del 1 al 20 de julio', 3: 'del 1 al 20 de octubre', 4: 'del 1 al 30 de enero' }
 
 type Comp = ['ok' | 'av' | 'mal', string]
 
@@ -160,13 +163,20 @@ export default function Modelo130Page() {
     } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) }
   }
 
+  // El tipo guardado es el de lo presentado: en uno revisado manda la forma de pago que se ve en la pantalla.
+  // Uno presentado fuera no dice cómo se pagó: sin cuenta, su fichero sale como ingreso.
+  const tipoFichero = presentado && guardado?.tipo ? guardado.tipo as typeof tipo : presentado && tipo === 'U' && !guardado?.iban ? 'I' : tipo
+  const sinPresentar = !presentado && calc && e.datos ? faltanPresentados(calc.r.desglose.faltanAnteriores, anio, e.datos.actividades.map((x) => x.inicio ?? null)) : []
   const bajarFichero = () => {
     if (!v) return
-    const texto = fichero130({ ejercicio: anio, trimestre: t, nif, nombre, casillas: v, tipo: (guardado?.tipo as typeof tipo | null) ?? tipo, iban: iban || null })
+    const d130 = { ejercicio: anio, trimestre: t, nif, nombre, casillas: v, tipo: tipoFichero, iban: iban || null }
+    const malo = [...fallos130(d130), ...(tipoFichero === 'U' && iban ? [validarIban(iban)].flatMap((x) => (x.ok ? [] : [`La cuenta no vale: ${x.motivo}`])) : [])]
+    if (malo.length) { setAviso({ tono: 'mal', texto: `No se ha descargado: Hacienda no aceptaría este 130. ${malo.join(' ')}` }); return }
+    const texto = generar130(d130)
     const blob = new Blob([bytesLatin1(texto) as BlobPart], { type: 'text/plain;charset=iso-8859-1' })
     const nombreF = `130_${nif || 'sin-nif'}_${anio}_${t}T.txt`
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombreF; a.click(); URL.revokeObjectURL(a.href)
-    setAviso({ tono: 'ok', texto: `Descargado ${nombreF}: el fichero oficial del 130 del ${t}T de ${anio} (formato de la AEAT), ${TEXTO_TIPO[tipo].toLowerCase()}, casilla 19 ${eur(v['19'])} €. Se importa en el formulario del 130 de la Sede de la AEAT.` })
+    setAviso({ tono: 'ok', texto: `Descargado ${nombreF}: el fichero oficial del 130 del ${t}T de ${anio} (comprobado contra el diseño de la AEAT), ${TEXTO_TIPO[tipoFichero].toLowerCase()}, casilla 19 ${eur(v['19'])} €. Se importa en el formulario del 130 de la Sede de la AEAT.${sinPresentar.length ? ` OJO: ${textoFaltan(sinPresentar, anio)}` : ''}` })
   }
 
   // ── Las comprobaciones ──
@@ -310,7 +320,7 @@ export default function Modelo130Page() {
               </div>
               {presentado && guardado
                 ? <div className="m1-banda" data-prueba="banda-130"><b>DECLARADA</b><span>Fecha de presentación: <b>{fechaEs(guardado.presentadoEl ?? '')}</b></span><span>N.º justificante: <b>{guardado.justificante ?? '—'}</b></span><span>CSV: <b>{guardado.csv ?? '—'}</b></span></div>
-                : <div className="m1-banda" data-borr="si" data-prueba="banda-130"><b>{estado === 'revisado' ? 'REVISADA' : 'BORRADOR'}</b><span>Sin presentar · plazo {PLAZO[t]} de {t === 4 ? anio + 1 : anio}</span><span /><span /></div>}
+                : <div className="m1-banda" data-borr="si" data-prueba="banda-130"><b>{estado === 'revisado' ? 'REVISADA' : 'BORRADOR'}</b><span>Sin presentar · plazo {plazoFraccionado(anio, t)}</span><span /><span /></div>}
             </div>
           </div>
 
@@ -370,6 +380,13 @@ export default function Modelo130Page() {
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || difs.length > 0} onClick={() => setPanel({ que: 'presentar' })}><Send aria-hidden /> Marcar como presentado…</button>
                     <button type="button" className="au-hb" onClick={bajarFichero}><Download aria-hidden /> Fichero para la AEAT</button>
                     <button type="button" className="au-hb" disabled={ocupado} onClick={() => void hacer(() => marcarEstado(e.companyId!, anio, t, 'borrador', null))}>Volver a borrador</button>
+                    {v && e.companyId && (
+                      <PresentarDirecto modelo="130" empresa={e.companyId} nombre={nombre} ejercicio={anio} periodo={`${t}T`} hoy={hoyEnMadrid()} domiciliado={null} {...pagoDelEnvio(v['19'], tipo, iban)}
+                        declaracion={() => declaracionParaEnviar(e.companyId!, '130', anio, t, casillasAEuros(v), tipo, iban)}
+                        falta={difs.length ? 'Los libros han cambiado desde que se revisó: vuelve a borrador y revísalo otra vez.' : faltaDomiciliar('130', v['19'], tipo)
+                          ?? (sinPresentar.length ? textoFaltan(sinPresentar, anio) : null) ?? fallos130({ ejercicio: anio, trimestre: t, nif, nombre, casillas: v, tipo, iban })[0] ?? null}
+                        alHacer={(h) => { setAviso({ tono: h.tono === 'ok' ? 'ok' : 'mal', texto: h.texto }); setVuelta((x) => x + 1) }} />
+                    )}
                   </>) : (<>
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !hoyC || !!d.datos?.mods.sinBase} onClick={() => void hacer(() => marcarEstado(e.companyId!, anio, t, 'revisado', hoyC))}>Marcar como revisado</button>
                     <button type="button" className="au-hb" disabled><Send aria-hidden /> Presentar · primero revisado</button>
@@ -528,7 +545,7 @@ function Presentar({ t, anio, v, tipo, ocupado, revisado, alCerrar, alPresentar 
         <label className="au-campo"><span>CSV (16 letras y cifras)</span><input className="au-control" aria-label="CSV" value={csv} onChange={(x) => setCsv(x.target.value.toUpperCase())} style={{ width: 220 }} />
           {csv && !csvOk && <span className="au-nota" style={{ color: 'var(--au-mal)' }}>Son 16 letras y cifras.</span>}</label>
       </div>
-      <p className="au-nota">El envío directo a la AEAT llega con el módulo de impuestos. Al marcarlo, Sumied guarda las casillas tal como están y, si así está puesto en la ficha o en el despacho, propone bloquear los meses del trimestre.</p>
+      <p className="au-nota">Al marcarlo, Sumied guarda las casillas tal como están y, si así está puesto en la ficha o en el despacho, propone bloquear los meses del trimestre.</p>
     </Panel>
   )
 }

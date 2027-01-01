@@ -29,6 +29,7 @@ import {
   porQueNoFichero, queFaltaAnual, sinTrabajadorEnPalabras, tarjetaAnual,
 } from './anual'
 import { estaPresentada, presentadorEnPalabras, type ModeloTrimestre, type Trimestre } from './trimestre'
+import { PresentarDirecto } from './PresentarDirecto'
 import { BotonCalcular, TablaCasillas, VisorJustificante } from './TrimestrePage'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -265,7 +266,10 @@ function Preparar({ m, d: datos, ejercicio, checks, alHacer }: { m: ModeloTrimes
       {calcula && d && d.estado === 'reviewed' && (
         <div className="s-trimestre-listo">
           <p className="s-trimestre-ok">✓ Revisado: listo para presentar.</p>
-          <p className="s-apoyo">Presentar desde Sumied sigue cerrado hasta que se abra la conexión con Hacienda. Baja el fichero, preséntalo fuera y apúntalo aquí con su CSV.</p>
+          {m.modelo === '390'
+            ? <PresentarDirecto modelo="390" declaracion={d.id} empresa={datos.empresa.id} nombre={datos.empresa.nombre} ejercicio={ejercicio} periodo="0A" resultado={d.resultado} importe={d.importe}
+                textoImporte={`${eurosExactos(d.casillas.find((c) => c.casilla === '86')?.valor ?? 0)} de resultado del año: es un resumen, no se paga`} hoy={hoy()} domiciliado={null} falta={noFichero} pago="No se paga: es el resumen de los 303 del año." alHacer={alHacer} />
+            : <p className="s-apoyo">Presentar el {m.modelo} desde Sumied todavía no se puede. Baja el fichero, preséntalo fuera y apúntalo aquí con su CSV.</p>}
           <BotonCalcular variante="enlace" texto="Volver a calcular (vuelve a borrador)" alCalcular={calcular} />
         </div>
       )}

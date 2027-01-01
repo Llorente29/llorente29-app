@@ -286,6 +286,16 @@ export async function leerIbanEmpresa(accountId: string, companyId: string): Pro
   return txt(((data ?? []) as Fila[])[0]?.iban)?.replace(/\s/g, '').toUpperCase() ?? null
 }
 
+/**
+ * El 130 o el 131 revisado, listo para mandarlo a Hacienda desde Sumied: deja su declaración con lo revisado y devuelve cuál es. No manda nada. La
+ * base se niega, diciendo por qué, si falta algo (una cuenta que no es de la empresa, los 130 anteriores del año…).
+ */
+export function declaracionParaEnviar(companyId: string, modelo: '130' | '131', ejercicio: number, trimestre: Trimestre, casillas: Record<string, number>, tipo: string, iban: string, detalle: unknown = null): Promise<string> {
+  return rpc<string>('conta_modelo_envio_declaracion', {
+    p_company: companyId, p_modelo: modelo, p_ejercicio: ejercicio, p_trimestre: trimestre, p_casillas: casillas, p_tipo: tipo, p_iban: tipo === 'U' ? iban : null, p_detalle: detalle,
+  })
+}
+
 /** El último mes bloqueado del año (null: ninguno). */
 export async function leerBloqueadoHasta(accountId: string, companyId: string, ejercicio: number): Promise<string | null> {
   const { data, error } = await tabla('fiscal_period_lock').select('month').eq('account_id', accountId).eq('company_id', companyId).is('reopened_at', null)

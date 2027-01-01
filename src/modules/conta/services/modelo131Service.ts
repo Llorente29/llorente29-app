@@ -115,10 +115,10 @@ export async function marcarEstado131(companyId: string, ejercicio: number, trim
   return String(r.texto)
 }
 
-export async function marcarPresentado131(companyId: string, ejercicio: number, trimestre: Trimestre131, casillas: Casillas131, d: { fecha: string; justificante: string; csv: string }): Promise<string> {
+export async function marcarPresentado131(companyId: string, ejercicio: number, trimestre: Trimestre131, casillas: Casillas131, d: { fecha: string; justificante: string; csv: string; tipo: string; iban: string | null }): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_modelo_presentar', {
     p_company: companyId, p_modelo: '131', p_ejercicio: ejercicio, p_trimestre: trimestre, p_casillas: casillas131AEuros(casillas),
-    p_fecha: d.fecha, p_justificante: d.justificante, p_csv: d.csv, p_tipo: null, p_iban: null,
+    p_fecha: d.fecha, p_justificante: d.justificante, p_csv: d.csv, p_tipo: d.tipo, p_iban: d.iban,
   })
   return String(r.texto)
 }

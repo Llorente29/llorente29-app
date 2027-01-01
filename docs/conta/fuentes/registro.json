@@ -1,5 +1,5 @@
 {
-  "descargado": "2027-01-01T12:53:05.501Z",
+  "descargado": "2027-01-01T16:41:39.318Z",
   "fuentes": {
     "ley-37-1992": {
       "nombre": "Ley 37/1992, del Impuesto sobre el Valor Añadido",
@@ -1278,6 +1278,40 @@
       "bytes": 4242,
       "contieneLoEsperado": true,
       "fichero": "textos/aeat-diseno-115.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": "enlace de https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html"
+    },
+    "aeat-diseno-130": {
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 130",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos/DR130e15v12.xls",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "Agencia Tributaria: diseño de registro del modelo 130 · «130 - Orden HAP/258/2015 (Ejercicios 2019 y siguientes, actualizado Marzo 2019)(176 KB - xls)»",
+      "actualizadoEnFuente": "Tue, 13 Jul 2021 11:37:16 GMT",
+      "fecha": "2027-01-01T16:41:39.318Z",
+      "comprobado": "2027-01-01T16:41:39.318Z",
+      "sha256": "5be8375d53c8a132f4d9493736d3e515867eeb8125ded50f8605377916e1320d",
+      "bytes": 6205,
+      "contieneLoEsperado": true,
+      "fichero": "textos/aeat-diseno-130.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": "enlace de https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html"
+    },
+    "aeat-diseno-131": {
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 131",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos_26/DR131_2026.xlsx",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "Agencia Tributaria: diseño de registro del modelo 131 · «131 - Ejercicios 2026 (actualizado 01/12/26) (181 KB - xlsx)»",
+      "actualizadoEnFuente": "Tue, 01 Dec 2026 12:46:03 GMT",
+      "fecha": "2027-01-01T16:41:39.318Z",
+      "comprobado": "2027-01-01T16:41:39.318Z",
+      "sha256": "699887ed4d11c43844be0e2a1e4194b264e311927520d6e3281402232a340fea",
+      "bytes": 29552,
+      "contieneLoEsperado": true,
+      "fichero": "textos/aeat-diseno-131.txt",
       "error": null,
       "idBoe": null,
       "nota": "enlace de https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html"
