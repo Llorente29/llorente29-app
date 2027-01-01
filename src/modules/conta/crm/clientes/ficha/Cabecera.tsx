@@ -20,6 +20,7 @@ import { useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { CifrasCliente, IdentidadCliente, type CifraCabecera } from '@/modules/conta/crm/clientes/ficha/v4/PiezasCabecera'
 import { correoDe, destinosWhatsApp, formaRedundante, telefonoDe, type DestinoWhatsApp, type EstadoUnico, type PersonaContacto } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { EntrarEnSuContabilidad } from '@/modules/conta/fichaCliente/EntrarEnSuContabilidad'
 import { conversacionDe } from '@/modules/conta/crm/whatsapp/api'
 import { conversacionWhatsApp } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 
@@ -139,6 +140,7 @@ export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas
           {telefono
             ? <a className="f4-acceso" href={telefonoParaLlamar(telefono)} title={telefonoBonito(telefono)}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>
             : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado"><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></span>}
+          <EntrarEnSuContabilidad cuenta={ctx.cuenta} partyId={ctx.partyId} />
           <div className="fc-menu f4-acceso-caja">
             <button type="button" className="f4-acceso" aria-expanded={nuevo} onClick={() => { setNuevo(!nuevo); setAQuien(false) }} title="Nota · N"><Plus size={16} aria-hidden /><span className="f4-acceso-et">Nuevo</span></button>
             {nuevo && (
