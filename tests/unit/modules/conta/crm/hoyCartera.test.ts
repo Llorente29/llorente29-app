@@ -1,4 +1,4 @@
-// tests/unit/conta/hoyCartera.test.ts
+// tests/unit/modules/conta/crm/hoyCartera.test.ts
 //
 // HOY3 · Lo que no tiene responsable propio y es de un cliente de una cartera, es de quien la lleva: en Hoy, en su número y en Mensajes.
 import { describe, expect, it } from 'vitest'
