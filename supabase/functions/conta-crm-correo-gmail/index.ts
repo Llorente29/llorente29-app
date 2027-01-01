@@ -365,13 +365,11 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon, marca: string) {
   // Se trabaja en tandas, de lo más viejo a lo más nuevo. El punto del buzón (historyId, o el cursor mientras se pone al día)
   // solo se guarda cuando TODO lo anterior está apuntado: si algo falla antes, la vuelta siguiente empieza donde esta.
   const mensajes: MensajeCrm[] = []
-  const fechas: number[] = []
   for (const id of ids) {
     const q = new URLSearchParams({ format: 'metadata' })
     for (const h of CABECERAS) q.append('metadataHeaders', h)
     try {
       const m = await gmail<MensajeGmail>(fetch, token, `/messages/${id}?${q}`)
-      fechas.push(Number(m.internalDate))
       const leido = leerMensaje(m, bz.correo ?? '', otros, etiquetas)
       if (leido && leido.contactos.length) mensajes.push(leido)
     } catch (e) {
@@ -395,7 +393,7 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon, marca: string) {
     if (error) console.error('[conta-crm-correo-gmail] no se han podido apuntar los detalles:', error.message)
   }
   // El punto del buzón, solo si el turno sigue siendo de esta ejecución y el buzón sigue conectado. Si falla, se lanza: no se pierde en silencio.
-  const { campos, atascado } = siguientePunto(bz, tanda, fechas)
+  const { campos, atascado } = siguientePunto(bz, tanda)
   // Y solo si no se ha reconectado (otra cuenta, o la misma) mientras se leía: conectado_at y correo siguen siendo los de la lectura.
   let guardar = db.from('conta_crm_canal_buzon')
     .update({ sincro_at: new Date().toISOString(), sincro_error: atascado ? ATASCO : null, ...campos })
