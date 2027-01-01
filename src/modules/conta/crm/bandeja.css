@@ -284,3 +284,53 @@ a.bdj-marca { text-decoration: none; }
 .bdj-web .bdj-enlace { display: inline-flex; align-items: center; gap: 4px; }
 .bdj-canales:has(> :nth-child(4)) { flex-wrap: wrap; } .bdj-canales:has(> :nth-child(4)) .bdj-canal { flex-basis: 40%; }
 @media (max-width: 640px) { .bdj-responder-pie { flex-wrap: wrap; } .bdj-responder-pie > span { order: -1; flex: 1 0 100%; } }
+
+/* ── MSJ2 · «Mensajes» como bandeja de CRM: secciones, lista y conversación, con las mismas piezas que «Tareas» ── */
+.bdj { grid-template-columns: 276px minmax(340px, 400px) minmax(0, 1fr) 270px; }
+.bdj.sin-ficha { grid-template-columns: 276px minmax(340px, 400px) minmax(0, 1fr); }
+.bdj-vistas h2 { font-size: 20px; padding: 14px var(--s-4) 6px; }
+.bdj-grupo { gap: 0; padding: 6px var(--s-2); }
+.bdj-grupo-titulo { display: flex; justify-content: space-between; text-transform: none; letter-spacing: 0; font-weight: var(--s-peso-fuerte); padding: 4px var(--s-2); }
+.bdj-grupo-titulo > span { font-variant-numeric: tabular-nums; }
+.bdj-vista { min-height: 30px; font-size: var(--s-t-s); }
+.bdj-vista .bdj-num[data-tono='duda'] { background: none; padding: 0; color: var(--s-duda); }
+.bdj-vista[aria-current='true'] .bdj-num { color: inherit; }
+.bdj-pie { padding: var(--s-2) var(--s-3); } .bdj-pie .bdj-boton { justify-self: start; }
+.bdj-buscar { padding: 10px var(--s-3); border-bottom: 0; }
+.bdj-buscar-caja { border-color: var(--s-borde-decorativo); } .bdj-buscar-caja:focus-within { border-color: var(--s-accion); }
+.bdj-buscar-caja input { font-size: var(--s-t-s); padding: 6px 0; }
+.bdj-lista-canales { display: flex; gap: 6px; align-items: center; } .bdj-lista-canales .bdj-canales { flex: 1; flex-wrap: nowrap; gap: 0; padding: 0; border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-boton); overflow: hidden; }
+.bdj-lista-canales .bdj-canal { display: inline-flex; gap: 6px; align-items: center; justify-content: center; min-height: 30px; border: 0; border-radius: 0; font-size: var(--s-t-s); }
+.bdj-lista-canales .bdj-canal + .bdj-canal { border-left: 1px solid var(--s-borde-decorativo); } .bdj-canal b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.bdj-por { display: inline-grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 4px; background: color-mix(in srgb, var(--s-tinta) 11%, var(--s-superficie)); color: var(--s-tinta); }
+.bdj-por[data-canal='whatsapp'] { border-radius: 50%; background: var(--s-ok); color: var(--s-sobre-accion); }
+.bdj-por.grande { width: 28px; height: 28px; border-radius: 6px; } .bdj-por.grande[data-canal='whatsapp'] { border-radius: 50%; }
+.bdj-boton.bdj-icono { padding: 0 8px; min-height: 30px; } .bdj-boton[data-puesto='true'] { border-color: var(--s-accion-borde); background: var(--s-accion-suave); color: var(--s-accion-encima); }
+.bdj-filtros { position: relative; } .bdj-filtros .lst-panel { display: grid; gap: 4px; padding: 10px; } .bdj-filtros .lst-panel label { min-height: 30px; }
+.bdj-lista-cabecera { justify-content: flex-start; gap: 10px; min-height: 36px; padding: 0 var(--s-3) 0 20px; font-size: var(--s-t-s); background: var(--s-suave); border-block: 1px solid var(--s-borde-decorativo); }
+.bdj-lista-cabecera strong { color: var(--s-tinta); font-weight: var(--s-peso-fuerte); } .bdj-lista-cabecera > .bdj-lista-acciones { margin-left: auto; }
+.bdj-lista-cabecera .bdj-boton, .bdj-lista-cabecera .bdj-select { min-height: 28px; padding-block: 2px; } .bdj-lista-cabecera .bdj-select { max-width: 120px; }
+.bdj-tramo { position: sticky; top: 0; z-index: 1; display: flex; gap: 6px; padding: 6px var(--s-3) 5px 20px; background: var(--s-superficie); border-bottom: 1px solid var(--s-borde-decorativo); font-size: var(--s-t-xs); font-weight: var(--s-peso-fuerte); } .bdj-tramo span { color: var(--s-apoyo); font-weight: 400; }
+.bdj-fila { grid-template-columns: 52px minmax(0, 1fr); gap: 0; padding: 0; cursor: default; border-left: 0; }
+.bdj-fila[data-activa='true'], .bdj-fila[data-marcada='true'] { background: var(--s-accion-suave); } .bdj-fila[data-activa='true'] { box-shadow: inset 3px 0 0 var(--s-accion); }
+.bdj-fila-marcar { display: grid; place-items: start center; padding-top: 10px; cursor: pointer; } .bdj-fila-marcar > * { grid-area: 1 / 1; }
+.bdj-fila-marcar input { opacity: 0; width: 15px; height: 15px; margin: 7px 0 0; cursor: pointer; }
+.bdj-fila-marcar:is(:hover, :focus-within) input, .bdj-fila[data-marcada='true'] input { opacity: 1; } .bdj-fila-marcar:is(:hover, :focus-within) .bdj-por, .bdj-fila[data-marcada='true'] .bdj-fila-marcar .bdj-por { visibility: hidden; }
+.bdj-fila-abrir { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; min-width: 0; padding: 8px var(--s-3) 8px 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.bdj-fila .bdj-quien { font-weight: var(--s-peso-medio); } .bdj-fila[data-sin-leer='true'] .bdj-hora { font-weight: 400; color: var(--s-apoyo); }
+.bdj-fila .bdj-hora[data-larga='true'] { color: var(--s-falta); } .bdj-fila .bdj-asunto { color: var(--s-tinta); } .bdj-fila[data-sin-leer='false'] .bdj-asunto { color: var(--s-tinta); } .bdj-fila[data-sin-leer='true'] .bdj-resumen { color: var(--s-apoyo); }
+.bdj-fila .bdj-punto-nuevo { position: static; align-self: center; flex: none; }
+.bdj-fila-3 { display: flex; gap: 6px; align-items: center; min-height: 20px; color: var(--s-apoyo); } .bdj-fila-3 > svg { flex: none; } .bdj-fila-3 .bdj-resumen { flex: 1; min-width: 0; }
+.bdj-aparte { display: inline-flex; gap: 3px; align-items: center; flex: none; font-size: var(--s-t-xs); color: var(--s-apoyo); } .bdj-aparte[data-tono='falta'] { color: var(--s-falta); } .bdj-aparte[data-tono='duda'], .bdj-nadie { color: var(--s-duda); } .bdj-lleva { flex: none; display: inline-flex; }
+.bdj-mas { width: 100%; min-height: 40px; border: 0; background: none; color: var(--s-accion-encima); font-size: var(--s-t-s); cursor: pointer; }
+.bdj-conv-titulo h3 { font-size: var(--s-t-l); } .bdj-conv-quien { flex-basis: 260px; }
+.bdj-solo-movil, .bdj-boton.bdj-solo-movil { display: none; }
+@media (max-width: 1600px) { .bdj { grid-template-columns: 256px 330px minmax(0, 1fr) 230px; } .bdj.sin-ficha { grid-template-columns: 256px 330px minmax(0, 1fr); } .bdj-lista-canales .bdj-canal { gap: 4px; padding-inline: 4px; } }
+@media (max-width: 1280px) { .bdj, .bdj.sin-ficha { grid-template-columns: 212px minmax(290px, 340px) minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .bdj, .bdj.sin-ficha { grid-template-columns: minmax(0, 1fr); } .bdj-reparto, .bdj-vistas .bdj-reparto { display: none !important; } .bdj-lista-cabecera > .bdj-solo-movil { display: block; flex: 1; max-width: none; min-height: 40px; }
+  .bdj-conv-titulo > .bdj-solo-movil { display: inline-flex; align-items: center; } .bdj-conv-titulo .bdj-conv-quien { flex-basis: 200px; }
+  .bdj-lista-cabecera { padding-block: 4px; } .bdj-lista-cabecera[data-eligiendo='false'] > :is(strong, span) { display: none; }
+  .bdj-vistas .bdj-vista .bdj-num { margin-left: 2px; } .bdj-vistas .bdj-pie { display: none; }
+  .bdj-lista-canales .bdj-canal, .bdj-boton.bdj-icono { min-height: 40px; } .bdj-fila-marcar input { width: 20px; height: 20px; }
+}

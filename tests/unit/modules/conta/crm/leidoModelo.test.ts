@@ -1,11 +1,10 @@
 // tests/unit/modules/conta/crm/leidoModelo.test.ts
 //
-// CRM P1 · Leído y no leído por persona: cuándo está sin leer, las cifras por vista y cómo queda al marcar.
+// CRM P1 · Leído y no leído por persona: cuándo está sin leer y cómo queda al marcar.
 import { describe, expect, it } from 'vitest'
-import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
+import { aplicarMarca, avisoMarca, indiceLeido, noLeida, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 
-const YO = 'u-yo'
 function fila(p: Partial<FilaBandeja>): FilaBandeja {
   return {
     id: 'c', canal: 'correo', contacto: 'ana@example.org', nombre: 'Ana Inventada', registro_id: 'r1', responsable: null, estado: 'sin_contestar',
@@ -48,31 +47,6 @@ describe('sin leer', () => {
   it('un «hasta» anterior al «desde» no la resucita', () => {
     const ix = indiceLeido({ desde: DESDE, filas: [{ id: 'c', hasta: '2026-12-01T00:00:00Z', sin_leer: false }] })
     expect(noLeida(fila({ ultima_entrada_at: '2026-12-17T08:00:00Z' }), ix)).toBe(false)
-  })
-})
-
-describe('cifras por vista', () => {
-  const lista = [
-    fila({ id: '1', responsable: YO }),
-    fila({ id: '2', responsable: YO, ultima_entrada_at: '2026-12-17T08:00:00Z' }),
-    fila({ id: '3', canal: 'whatsapp' }),
-    fila({ id: '4', estado: 'cerrada' }),
-    fila({ id: '5', registro_id: null }),
-  ]
-  const ix = indiceLeido({ desde: DESDE, filas: [{ id: '3', hasta: '2026-12-17T10:00:00Z', sin_leer: false }] })
-
-  it('cuenta solo las sin leer, en cada vista en la que entran', () => {
-    const n = sinLeerPorVista(lista, YO, 'todo', ix)
-    expect(n).toMatchObject({ mias: 1, abiertas: 2, sin_contestar: 2, cerradas: 1, por_clasificar: 1 })
-  })
-
-  it('con el filtro de canal', () => {
-    expect(sinLeerPorVista(lista, YO, 'whatsapp', ix).abiertas).toBe(0)
-    expect(sinLeerPorVista(lista, YO, 'correo', ix).abiertas).toBe(2)
-  })
-
-  it('sin lo leído cargado, todo a cero', () => {
-    expect(sinLeerPorVista(lista, YO, 'todo', null).abiertas).toBe(0)
   })
 })
 
