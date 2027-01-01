@@ -357,7 +357,7 @@ export default function Modelo130Page() {
                 <div className="au-lr" style={{ marginTop: 8 }}><span>Presentado</span><b>{fechaEs(guardado.presentadoEl ?? '')}</b></div>
                 <div className="au-lr"><span>N.º justificante</span><b>{guardado.justificante ?? '—'}</b></div>
                 <div className="au-lr"><span>CSV</span><b style={{ fontSize: 12 }}>{guardado.csv ?? '—'}</b></div>
-                {guardado.origen === 'erp10' && <p className="au-nota" style={{ margin: '6px 0 0' }}>Presentado desde ERP10: traído de sus modelos.</p>}
+                {guardado.origen === 'erp10' && <p className="au-nota" style={{ margin: '6px 0 0' }}>Presentado fuera de Sumied: estas son las cifras que se presentaron.</p>}
                 <input ref={selector} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF oficial" data-prueba="pdf-oficial-input" onChange={(x) => { subirPdf(x.target.files?.[0]); x.target.value = '' }} />
                 {guardado.documento
                   ? <div className="au-lr" data-prueba="pdf-oficial"><span>PDF oficial</span><b style={{ fontSize: 12 }}>{guardado.documento.nombre}<br /><span className="au-nota">Subido el {fechaEs(guardado.documento.subidoEn.slice(0, 10))}{guardado.documento.subidoPor ? ` por ${guardado.documento.subidoPor}` : ''}</span></b></div>

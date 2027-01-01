@@ -1,0 +1,6 @@
+# Traer los 130 ya presentados de todos los autónomos desde el correo del despacho. Rama claude/project-thread-7h81uf.
+#
+#   2000  SOLO AÑADE: dos tablas y ocho funciones del servidor, y una tarea de cada minuto que no hace nada sin correos por mirar. No toca ninguna fila.
+#         La traída se lanza aparte, después. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-7h81uf.sql
+supabase/migrations/20270101T2000_7h81uf_130_presentados_del_correo.sql

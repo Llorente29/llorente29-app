@@ -1,0 +1,3 @@
+# Los 130 desde el correo · la vuelta atrás: fuera la tarea, las funciones y las dos tablas. Los 130 ya traídos se quedan.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-7h81uf.sql
+supabase/vuelta-atras/20270101T2000_7h81uf_130_presentados_del_correo.down.sql
