@@ -1,6 +1,6 @@
 # Mandar a Hacienda el 130, el 131 y el 390 por la misma pieza que el 303, el 111 y el 115. Rama claude/project-thread-9i78xd.
 #
-#   1830  Una columna vacía, tres funciones y un disparador nuevos, y tres funciones del envío que se reemplazan con su respaldo. No toca ninguna fila.
+#   1830  Dos columnas vacías, tres funciones y un disparador nuevos, y tres funciones del envío que se reemplazan con su respaldo. No toca ninguna fila.
 #         La conexión con Hacienda sigue cerrada: nada sale. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-9i78xd.sql
 supabase/migrations/20270101T1830_9i78xd_envio_130_131_390.sql

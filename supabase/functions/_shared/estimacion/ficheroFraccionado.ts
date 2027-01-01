@@ -21,9 +21,12 @@ export class FicheroNoValeFraccionado extends Error {
 // eslint-disable-next-line no-restricted-syntax -- cálculo local en céntimos, nunca null
 const euros = (cent: number) => `${(cent / 100).toFixed(2).replace('.', ',')} €`
 
+/** El NIF como va en el fichero: sin puntos, guiones ni espacios. */
+const nifLimpio = (v: string) => v.replace(/[\s.-]/g, '').toUpperCase()
+
 /** NIF o NIE de una persona, con su letra. */
 export function nifDePersona(v: string): boolean {
-  const n = v.replace(/[\s.-]/g, '').toUpperCase()
+  const n = nifLimpio(v)
   if (/^[KLM]\d{7}[A-Z]$/.test(n)) return true
   const m = n.match(/^([XYZ]?)(\d{7,8})([A-Z])$/)
   if (!m || (m[1] ? m[2].length !== 7 : m[2].length !== 8)) return false
@@ -67,7 +70,7 @@ export function fallos130(d: DatosFichero): string[] {
 export function generar130(d: DatosFichero): string {
   const f = fallos130(d)
   if (f.length) throw new FicheroNoValeFraccionado(f)
-  return fichero130({ ...d, iban: (d.iban ?? '').replace(/\s/g, '').toUpperCase() || null })
+  return fichero130({ ...d, nif: nifLimpio(d.nif), iban: (d.iban ?? '').replace(/\s/g, '').toUpperCase() || null })
 }
 
 export function fallos131(d: DatosFichero131): string[] {
@@ -90,7 +93,7 @@ export function fallos131(d: DatosFichero131): string[] {
 export function generar131(d: DatosFichero131): string {
   const f = fallos131(d)
   if (f.length) throw new FicheroNoValeFraccionado(f)
-  try { return fichero131(d) } catch (e) { throw new FicheroNoValeFraccionado([e instanceof Error ? e.message : 'No se ha podido generar el fichero.']) }
+  try { return fichero131({ ...d, nif: nifLimpio(d.nif) }) } catch (e) { throw new FicheroNoValeFraccionado([e instanceof Error ? e.message : 'No se ha podido generar el fichero.']) }
 }
 
 // ── Lo que da la base para mandarlo ─────────────────────────────────────────────────────────────────────────────────────
@@ -122,5 +125,6 @@ export function envio131(x: EnvioFraccionado, programa: { version: string; nifDe
   const detalle = x.detalle as Detalle131 | null | undefined
   if (!detalle || !Array.isArray(detalle.actividades)) throw new FicheroNoValeFraccionado(['Falta el detalle de las actividades del 131.'])
   const casillas = Object.fromEntries(CASILLAS_131.map((k) => [k, Math.round(Number(x.casillas[k]) * 100)])) as DatosFichero131['casillas']
-  return generar131({ ...comun(x, programa), casillas, ...detalle })
+  // Del detalle, solo sus cuatro datos y por delante: quién, cuánto y con qué cuenta se paga lo dice la base, no la pantalla.
+  return generar131({ ...detalle131(detalle as DatosFichero131), ...comun(x, programa), casillas })
 }

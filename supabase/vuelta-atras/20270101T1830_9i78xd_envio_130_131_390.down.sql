@@ -7,4 +7,4 @@ drop trigger if exists conta_modelo_envio_guarda on public.conta_modelo_fraccion
 drop function if exists public._conta_modelo_envio_guarda();
 drop function if exists public.conta_modelo_envio_declaracion(uuid, text, integer, integer, jsonb, text, text, jsonb);
 drop function if exists public._conta_impuesto_envio_en_marcha(uuid);
-alter table public.conta_modelo_fraccionado drop column if exists envio_detalle;
+alter table public.conta_modelo_fraccionado drop column if exists envio_detalle, drop column if exists envios;

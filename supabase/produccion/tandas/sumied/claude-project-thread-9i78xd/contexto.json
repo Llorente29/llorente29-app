@@ -1,8 +1,8 @@
 {
- "_que": "Envío del 130, 131 y 390 · una columna vacía, tres funciones y un disparador nuevos, y tres funciones reemplazadas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "Envío del 130, 131 y 390 · dos columnas vacías, tres funciones y un disparador nuevos, y tres funciones reemplazadas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-01T17:00Z",
  "tanda": {
-  "supabase/migrations/20270101T1830_9i78xd_envio_130_131_390.sql": "16ec870a96977a455f5b536f0202cd6f"
+  "supabase/migrations/20270101T1830_9i78xd_envio_130_131_390.sql": "20a45f185b6f9b43d2131d9f73c5c9ce"
  },
  "contexto": {
   "tablas": [

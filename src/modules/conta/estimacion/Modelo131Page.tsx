@@ -24,7 +24,7 @@ import { porqueSinTabla, tablaDe, tablaIvaDe, unidadesQueTeclear, type Casilla13
 import { faltaDomiciliar, pagoDelEnvio, plazoFraccionado } from './envioFraccionado'
 import { datosFichero131 } from './fichero131Desde'
 import { detalle131, FicheroNoValeFraccionado, generar131 } from './ficheroFraccionado'
-import type { FormaPago } from './modelo130'
+import { TEXTO_TIPO, type FormaPago } from './modelo130'
 import { bytesLatin1, tipo131 } from './modelo131Fichero'
 import { armar131, casillas131AEuros, diferencias131, filasCuadre131, type ActividadResuelta, type FilaModulos } from './modelo131Pantalla'
 import { RegistrarPresentado131 } from './RegistrarPresentado131'
@@ -52,7 +52,7 @@ export default function Modelo131Page() {
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   const [panel, setPanel] = useState<null | { que: 'datos'; actividadId: string } | { que: 'presentar' } | { que: 'fuera' }>(null)
   const [ocupado, setOcupado] = useState(false)
-  const [forma, setForma] = useState<FormaPago>('domiciliacion')
+  const [formaElegida, setForma] = useState<FormaPago>('domiciliacion')
   const [ibanTecleado, setIban] = useState<string | null>(null)
   const [rendTecleado, setRendTecleado] = useState<string | null>(null)
   const selector = useRef<HTMLInputElement>(null)
@@ -112,6 +112,8 @@ export default function Modelo131Page() {
   // Cómo se paga: lo que se elige arriba (la cuenta, la de la empresa si no se teclea otra).
   const iban = (presentado ? guardado?.iban : null) ?? ibanTecleado ?? d.datos?.ibanEmpresa ?? ''
   const aPagar = (v?.['15'] ?? 0) > 0
+  // Lo presentado, como se presentó; si no consta (uno traído de fuera), como ingreso.
+  const forma: FormaPago = !presentado ? formaElegida : guardado?.tipo === 'U' && guardado.iban ? 'domiciliacion' : guardado?.tipo === 'G' ? 'cuenta_corriente' : 'ingreso'
   const tipo = v ? tipo131(v['15'], t, forma) : 'N'
   /** El fichero de lo que se ve, comprobado, o por qué no sale. */
   const prepararFichero = () => {
@@ -128,7 +130,7 @@ export default function Modelo131Page() {
     const blob = new Blob([bytesLatin1(r.fichero) as BlobPart], { type: 'text/plain;charset=iso-8859-1' })
     const nombreF = `131_${nif || 'sin-nif'}_${anio}_${t}T.txt`
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombreF; a.click(); URL.revokeObjectURL(a.href)
-    setAviso({ tono: 'ok', texto: `Descargado ${nombreF}: el fichero oficial del 131 del ${t}T de ${anio} (comprobado contra el diseño de la AEAT), casilla 15 ${eur(v['15'])} €. Se importa en el formulario del 131 de la Sede de la AEAT.` })
+    setAviso({ tono: 'ok', texto: `Descargado ${nombreF}: el fichero oficial del 131 del ${t}T de ${anio} (comprobado contra el diseño de la AEAT), ${TEXTO_TIPO[tipo].toLowerCase()}, casilla 15 ${eur(v['15'])} €. Se importa en el formulario del 131 de la Sede de la AEAT.` })
   }
 
   // ── Comprobaciones ──
@@ -332,8 +334,12 @@ export default function Modelo131Page() {
       })()}
       {panel?.que === 'fuera' && <RegistrarPresentado131 t={t} anio={anio} hoy={hoyC} ocupado={ocupado} alCerrar={() => setPanel(null)}
         alGuardar={(j) => void hacer(() => guardarPresentadoFuera131(e.companyId!, anio, t, j.casillas, { fecha: j.fecha, justificante: j.justificante, csv: j.csv }))} />}
-      {panel?.que === 'presentar' && v && <Presentar t={t} anio={anio} v15={v['15']} ocupado={ocupado} revisado={estado === 'revisado'} alCerrar={() => setPanel(null)}
-        alPresentar={(x) => void hacer(() => marcarPresentado131(e.companyId!, anio, t, v, { ...x, tipo, iban: tipo === 'U' ? iban || null : null }))} />}
+      {panel?.que === 'presentar' && v && <Presentar t={t} anio={anio} v15={v['15']} pago={`${TEXTO_TIPO[tipo].toLowerCase()}${tipo === 'U' && iban ? `, cuenta acabada en ${iban.slice(-4)}` : ''}`} ocupado={ocupado} revisado={estado === 'revisado'} alCerrar={() => setPanel(null)}
+        alPresentar={(x) => void hacer(async () => {
+          const cuenta = tipo === 'U' && iban ? validarIban(iban) : null
+          if (cuenta && !cuenta.ok) throw new Error(`La cuenta de la domiciliación no vale: ${cuenta.motivo} Corrígela arriba o cambia la forma de pago.`)
+          return marcarPresentado131(e.companyId!, anio, t, v, { ...x, tipo, iban: tipo === 'U' ? iban || null : null })
+        })} />}
     </div>
   )
 }
@@ -477,15 +483,15 @@ function DatosBase({ actividad, anio, filas, ocupado, alCerrar, alGuardar, alBor
   )
 }
 
-function Presentar({ t, anio, v15, ocupado, revisado, alCerrar, alPresentar }: {
-  t: Trimestre131; anio: number; v15: number; ocupado: boolean; revisado: boolean; alCerrar: () => void; alPresentar: (x: { fecha: string; justificante: string; csv: string }) => void
+function Presentar({ t, anio, v15, pago, ocupado, revisado, alCerrar, alPresentar }: {
+  t: Trimestre131; anio: number; v15: number; pago: string; ocupado: boolean; revisado: boolean; alCerrar: () => void; alPresentar: (x: { fecha: string; justificante: string; csv: string }) => void
 }) {
   const [fecha, setFecha] = useState(hoyEnMadrid())
   const [just, setJust] = useState('')
   const [csv, setCsv] = useState('')
   const justOk = /^\d{13}$/.test(just.replace(/\s/g, '')), csvOk = /^[A-Z0-9]{16}$/.test(csv.replace(/\s/g, '').toUpperCase())
   return (
-    <Panel titulo="Marcar como presentado" sub={`El 131 del ${t}T de ${anio}: ${eur(v15)} €. Preséntalo en la Sede de la AEAT y apunta aquí lo que dice el justificante.`} ancho="estrecho" alCerrar={alCerrar}
+    <Panel titulo="Marcar como presentado" sub={`El 131 del ${t}T de ${anio}: ${eur(v15)} € (${pago}). Preséntalo en la Sede de la AEAT y apunta aquí lo que dice el justificante.`} ancho="estrecho" alCerrar={alCerrar}
       pie={<><button type="button" className="au-hb" data-tipo="pri" disabled={!revisado || !justOk || !csvOk || !fecha || ocupado} onClick={() => alPresentar({ fecha, justificante: just.replace(/\s/g, ''), csv: csv.replace(/\s/g, '').toUpperCase() })}>
         <Send aria-hidden /> {ocupado ? 'Guardando…' : 'Marcar como presentado'}</button><button type="button" className="au-hb" onClick={alCerrar}>Cancelar</button></>}>
       <div className="m1-form">

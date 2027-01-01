@@ -164,7 +164,8 @@ export default function Modelo130Page() {
   }
 
   // El tipo guardado es el de lo presentado: en uno revisado manda la forma de pago que se ve en la pantalla.
-  const tipoFichero = presentado && guardado?.tipo ? guardado.tipo as typeof tipo : tipo
+  // Uno presentado fuera no dice cómo se pagó: sin cuenta, su fichero sale como ingreso.
+  const tipoFichero = presentado && guardado?.tipo ? guardado.tipo as typeof tipo : presentado && tipo === 'U' && !guardado?.iban ? 'I' : tipo
   const sinPresentar = !presentado && calc && e.datos ? faltanPresentados(calc.r.desglose.faltanAnteriores, anio, e.datos.actividades.map((x) => x.inicio ?? null)) : []
   const bajarFichero = () => {
     if (!v) return

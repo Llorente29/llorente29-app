@@ -30,7 +30,7 @@ do $$
 declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; yo constant uuid := 'c0e20000-0000-4000-8000-0000000000e1';
   cert uuid := gen_random_uuid(); k uuid := gen_random_uuid(); k2 uuid := gen_random_uuid(); u uuid := gen_random_uuid(); b uuid := gen_random_uuid(); d uuid; x jsonb; m public.conta_modelo_fraccionado; r public.tax_return;
   v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_iban constant text := 'ES0000000000000000000000';
-  c130 jsonb; c131 jsonb; ceros jsonb; llama text; det constant jsonb := '{"actividades":[{"epigrafe":"722"}]}';
+  f1 date; f2 date; c130 jsonb; c131 jsonb; ceros jsonb; llama text; det constant jsonb := '{"actividades":[{"epigrafe":"722"}],"iban":"ES1111111111111111111111","casillas":{"15":1}}';
 begin
   select jsonb_object_agg(lpad(g::text, 2, '0'), 0) into ceros from generate_series(1, 19) g;
   c130 := ceros || '{"01":10000,"02":4000,"03":6000,"04":1200,"05":300,"06":100,"07":800,"12":800,"14":800,"17":800,"19":800}';
@@ -62,11 +62,17 @@ begin
   perform public.conta_modelo_estado(emp, '130', 2099, 4, 'revisado', c130);
   perform pg_temp.dice(format('select public.conta_modelo_envio_declaracion(%L, ''130'', 2099, 4, %L, ''U'', %L)', emp, c130, v_iban), 'El 4T no ha terminado: se presenta a partir del 01/01/2100.', '1i');
 
-  -- 2 · La declaración, con su plazo; otra vez, la misma.
+  -- 2 · El plazo del 4T de 2026 es el de la AEAT. Pasado el de domiciliar, no sale; para el resto de la prueba, se alarga (en esta transacción).
+  select presentacion, domiciliacion into f1, f2 from public._conta_crm_plazo_por_regla('130', 'quarterly', 2026, '4T');
+  if f1 is distinct from date '2027-02-01' or f2 is distinct from date '2027-01-27' then raise exception 'PRUEBA 130/131/390 · 2·: el plazo del 4T: % y %.', f1, f2; end if;
+  perform public.conta_modelo_estado(emp, '130', 2025, 4, 'revisado', c130);
+  perform pg_temp.dice(format('select public.conta_modelo_envio_declaracion(%L, ''130'', 2025, 4, %L, ''U'', %L)', emp, c130, v_iban), 'Ya no se puede domiciliar (era hasta el %) y desde Sumied el 130 a ingresar%', '2··');
+  update public.conta_crm_plazo_regla set months_after = 12, day = 30 where form_code = '130' and cadence = 'quarterly' and period = '4T';
+  -- La declaración, con su plazo; otra vez, la misma.
   d := public.conta_modelo_envio_declaracion(emp, '130', 2026, 4, c130, 'U', v_iban);
   if d is distinct from public.conta_modelo_envio_declaracion(emp, '130', 2026, 4, c130, 'U', 'es00 0000 0000 0000 0000 0000') then raise exception 'PRUEBA 130/131/390 · 2a: cada vez hace una declaración.'; end if;
   select * into r from public.tax_return where id = d;
-  if r.status <> 'reviewed' or r.amount <> 800 or r.result_kind <> 'to_pay' or r.payment_treasury_account_id <> b or r.due_date <> '2027-02-01' or r.due_date_direct_debit <> '2027-01-27' then
+  if r.status <> 'reviewed' or r.amount <> 800 or r.result_kind <> 'to_pay' or r.payment_treasury_account_id <> b or r.due_date < v_hoy or r.due_date_direct_debit is null then
     raise exception 'PRUEBA 130/131/390 · 2b: la declaración: %', to_jsonb(r); end if;
   update public.tax_return set due_date_direct_debit = v_hoy where id = d;
   insert into public.tax_certificate_confirmation (id, certificate_id, owner_account_id, user_id, action, tax_return_id, company_id, expires_at)
@@ -84,9 +90,20 @@ begin
   -- Hacienda lo rechaza: se puede volver a borrador, y entonces no sale.
   perform public.conta_impuesto_hacienda_apunte(d, yo, 'present', 'error', array['E1'], 'Hacienda no lo ha aceptado (prueba).', '{}');
   perform public.conta_modelo_estado(emp, '130', 2026, 4, 'borrador');
-  perform pg_temp.dice(format('select public.conta_impuesto_envio_preparar(%L, %L, %L)', d, yo, k2), 'El 130 ha cambiado desde que lo confirmaste%', '2h');
+  if exists (select 1 from public.tax_return where id = d) then raise exception 'PRUEBA 130/131/390 · 2h: al volver a borrador queda su declaración sin presentar.'; end if;
+  select * into m from public.conta_modelo_fraccionado where company_id = emp and modelo = '130' and ejercicio = 2026 and trimestre = 4;
+  if m.envios is null or not exists (select 1 from jsonb_array_elements(m.envios) z where z->>'mensaje' = 'Hacienda no lo ha aceptado (prueba).') then raise exception 'PRUEBA 130/131/390 · 2i: se pierde lo que pasó al mandarlo: %', m.envios; end if;
+  perform pg_temp.dice(format('select public.conta_impuesto_envio_preparar(%L, %L, %L)', d, yo, k2), 'Esa declaración no está.', '2j');
+  -- Y si no sale y se presenta fuera, tampoco queda una declaración sin presentar.
   perform public.conta_modelo_estado(emp, '130', 2026, 4, 'revisado', c130);
-  perform public.conta_modelo_envio_declaracion(emp, '130', 2026, 4, c130, 'U', v_iban);
+  d := public.conta_modelo_envio_declaracion(emp, '130', 2026, 4, c130, 'U', v_iban);
+  perform public.conta_modelo_presentar(emp, '130', 2026, 4, c130, '2027-01-01', '1300000000000', 'AAAABBBBCCCCDDDD', 'U', v_iban);
+  if exists (select 1 from public.tax_return where id = d) then raise exception 'PRUEBA 130/131/390 · 2k: presentado fuera, queda su declaración sin presentar.'; end if;
+  perform public.conta_modelo_deshacer_presentado(emp, '130', 2026, 4);
+  perform public.conta_modelo_estado(emp, '130', 2026, 4, 'revisado', c130);
+  d := public.conta_modelo_envio_declaracion(emp, '130', 2026, 4, c130, 'U', v_iban);
+  k2 := gen_random_uuid();
+  insert into public.tax_certificate_confirmation (id, certificate_id, owner_account_id, user_id, action, tax_return_id, company_id, expires_at) values (k2, cert, a, yo, 'file', d, emp, now() + interval '5 minutes');
   update public.tax_return set due_date_direct_debit = v_hoy where id = d;
   perform public.conta_impuesto_envio_preparar(d, yo, k2);
 
@@ -113,7 +130,8 @@ begin
   k := gen_random_uuid();
   insert into public.tax_certificate_confirmation (id, certificate_id, owner_account_id, user_id, action, tax_return_id, company_id, expires_at) values (k, cert, a, yo, 'file', d, emp, now() + interval '5 minutes');
   x := public.conta_impuesto_envio_preparar(d, yo, k);
-  if x->>'modelo' <> '131' or x->>'tipo' <> 'U' or (x->'detalle') is distinct from det or (x#>>'{casillas,15}')::numeric <> 200 then raise exception 'PRUEBA 130/131/390 · 4b: los datos del 131: %', x - 'nif'; end if;
+  -- Del detalle solo pasa lo suyo: ni otra cuenta ni otras casillas.
+  if x->>'modelo' <> '131' or x->>'tipo' <> 'U' or x->>'iban' <> v_iban or x->'detalle' ? 'iban' or x->'detalle' ? 'casillas' or x#>'{detalle,actividades}' is distinct from det->'actividades' or (x#>>'{casillas,15}')::numeric <> 200 then raise exception 'PRUEBA 130/131/390 · 4b: los datos del 131: %', x - 'nif'; end if;
 
   -- 5 · El 390: con el año sin acabar, no; con el año acabado, sus datos.
   insert into public.tax_return (account_id, company_id, form_code, fiscal_year, cadence, period, due_date, status, result_kind, amount)
@@ -141,7 +159,7 @@ reset role;
 \i supabase/vuelta-atras/20270101T1830_9i78xd_envio_130_131_390.down.sql
 do $$ begin
   if to_regprocedure('public.conta_modelo_envio_declaracion(uuid,text,integer,integer,jsonb,text,text,jsonb)') is not null or to_regprocedure('public._conta_modelo_envio_guarda()') is not null
-     or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_modelo_fraccionado' and column_name = 'envio_detalle')
+     or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_modelo_fraccionado' and column_name in ('envio_detalle', 'envios'))
      or pg_get_functiondef('public.conta_impuesto_envio_preparar(uuid,uuid,uuid)'::regprocedure) like '%envio_detalle%' or pg_get_functiondef('public.conta_impuesto_presentada(uuid,uuid,uuid,text,text,text,timestamptz,jsonb)'::regprocedure) like '%conta_modelo_fraccionado%' then
     raise exception 'PRUEBA 130/131/390 · 7: la vuelta atrás no lo deja como estaba.'; end if;
   raise notice 'PRUEBA 130/131/390: comprobaciones en verde';

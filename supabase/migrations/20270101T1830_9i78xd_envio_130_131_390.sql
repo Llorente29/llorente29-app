@@ -22,6 +22,9 @@
 -- cambia: public.conta_impuesto_justificante_guardar(uuid,text,text,bigint) · prueba: supabase/staging/sql/20270101_envio_130_131_390_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20270101T1830_9i78xd_envio_130_131_390.down.sql
 alter table public.conta_modelo_fraccionado add column if not exists envio_detalle jsonb;
+alter table public.conta_modelo_fraccionado add column if not exists envios jsonb;
+comment on column public.conta_modelo_fraccionado.envios is
+  'Lo que pasó al intentar presentarlo desde Sumied y no salió (cuándo, quién y qué contestó Hacienda). Se guarda al volver a borrador o al apuntarlo presentado fuera.';
 comment on column public.conta_modelo_fraccionado.envio_detalle is
   'Solo el 131: las actividades con sus módulos, que el fichero de Hacienda lleva además de las casillas. Lo guarda la pantalla al ir a presentarlo desde Sumied.';
 
@@ -46,6 +49,7 @@ declare
   v_iban text := upper(regexp_replace(coalesce(p_iban, ''), '\s', '', 'g'));
   m public.conta_modelo_fraccionado; r public.tax_return; v_res numeric; v_banco uuid; v_faltan text; v_clase text; z record;
 begin
+  if not public._acc_empresa_ok(p_company) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
   if p_modelo is null or p_modelo not in ('130', '131') or p_trimestre is null or p_trimestre not between 1 and 4 then
     raise exception 'Es el 130 o el 131 de un trimestre (1 a 4).' using errcode = '22023';
   end if;
@@ -97,10 +101,17 @@ begin
   elsif p_detalle is null or jsonb_typeof(p_detalle -> 'actividades') is distinct from 'array' then
     raise exception 'Falta el detalle de las actividades del 131.' using errcode = '22023';
   end if;
-  update public.conta_modelo_fraccionado set envio_detalle = case when p_modelo = '131' then p_detalle end where id = m.id;
+  update public.conta_modelo_fraccionado
+     set envio_detalle = case when p_modelo = '131' then jsonb_build_object('actividades', p_detalle->'actividades', 'detalle', p_detalle->'detalle',
+                                                                            'ingresosSinDatosBase', p_detalle->'ingresosSinDatosBase', 'tramoDeduccion', p_detalle->'tramoDeduccion') end
+   where id = m.id;
 
   -- El 130 y el 131 vencen igual (RIRPF, art. 110.1): una sola regla.
   select * into z from public._conta_crm_plazo_por_regla('130', 'quarterly', p_ejercicio, v_periodo);
+  if p_tipo = 'U' and (z.domiciliacion is null or v_hoy > z.domiciliacion) then
+    raise exception 'Ya no se puede domiciliar% y desde Sumied el % a ingresar solo se presenta domiciliado: descarga el fichero y súbelo en la web de Hacienda.',
+      coalesce(' (era hasta el ' || to_char(z.domiciliacion, 'DD/MM/YYYY') || ')', ''), p_modelo using errcode = '22023';
+  end if;
   v_clase := case p_tipo when 'U' then 'to_pay' when 'B' then 'to_offset' else 'zero' end;
   if r.id is null then
     insert into public.tax_return (account_id, company_id, obligation_id, form_code, fiscal_year, cadence, period, due_date, due_date_direct_debit, due_provisional, status,
@@ -137,12 +148,25 @@ begin
   if old.estado = 'presentado' and new.estado <> 'presentado' and r.filed_via = 'sumied' then
     raise exception 'Este % se presentó a Hacienda desde Sumied: no se deshace. Si hay que corregirlo, se presenta una complementaria.', old.modelo using errcode = '23514';
   end if;
-  if r.filed_via is null and public._conta_impuesto_envio_en_marcha(r.id) then
+  if r.filed_via is not null then return new; end if;
+  -- El envío bloquea la declaración y después el modelo; aquí es al revés, así que no se espera: si está cogida, es que se está mandando.
+  begin
+    perform 1 from public.tax_return where id = r.id for update nowait;
+  exception when lock_not_available then
+    raise exception 'Este % se está mandando ahora a Hacienda. Espera a que conteste antes de cambiarlo.', old.modelo using errcode = '55006';
+  end;
+  if public._conta_impuesto_envio_en_marcha(r.id) then
     raise exception 'Este % se está mandando ahora a Hacienda. Espera a que conteste antes de cambiarlo.', old.modelo using errcode = '55006';
   end if;
+  -- No salió desde Sumied y el modelo cambia (vuelve a borrador o se apunta presentado fuera): su declaración ya no dice la verdad y se quita.
+  -- Lo que pasó al mandarla se queda en el modelo; los usos del certificado, en su registro.
+  new.envios := nullif(coalesce(old.envios, '[]'::jsonb) || coalesce((
+    select jsonb_agg(jsonb_build_object('cuando', e.at, 'quien', e.by_name, 'que', e.kind, 'resultado', e.result, 'mensaje', e.message, 'detalle', e.detail) order by e.at)
+      from public.tax_return_event e where e.tax_return_id = r.id and (e.kind = 'aeat_call' or e.detail ? 'envio')), '[]'::jsonb), '[]'::jsonb);
+  delete from public.tax_return where id = r.id;
   return new;
 end $$;
-comment on function public._conta_modelo_envio_guarda() is 'El 130 y el 131 no cambian mientras se mandan a Hacienda, y lo presentado desde Sumied no se deshace.';
+comment on function public._conta_modelo_envio_guarda() is 'El 130 y el 131 no cambian mientras se mandan a Hacienda y lo presentado desde Sumied no se deshace. Si no salió y cambian, se quita su declaración sin presentar.';
 revoke all on function public._conta_modelo_envio_guarda() from public, anon, authenticated;
 create or replace trigger conta_modelo_envio_guarda before update of estado, casillas on public.conta_modelo_fraccionado
   for each row execute function public._conta_modelo_envio_guarda();
@@ -203,7 +227,7 @@ begin
     if v_coma = 0 or btrim(left(c.legal_name, v_coma - 1)) = '' or btrim(substr(c.legal_name, v_coma + 1)) = '' then
       raise exception 'El nombre de la empresa tiene que estar escrito «APELLIDOS, NOMBRE» para el %: ahora es «%». Corrígelo en su ficha.', r.form_code, c.legal_name using errcode = '22023';
     end if;
-    v_datos := jsonb_build_object('ejercicio', r.fiscal_year, 'periodo', r.period, 'nif', c.tax_id, 'nombre', btrim(left(c.legal_name, v_coma - 1)), 'nombre_pila', btrim(substr(c.legal_name, v_coma + 1)),
+    v_datos := jsonb_build_object('ejercicio', r.fiscal_year, 'periodo', r.period, 'nif', upper(regexp_replace(c.tax_id, '[\s.-]', '', 'g')), 'nombre', btrim(left(c.legal_name, v_coma - 1)), 'nombre_pila', btrim(substr(c.legal_name, v_coma + 1)),
       'tipo', case r.result_kind when 'to_pay' then 'U' when 'to_offset' then 'B' else 'N' end,
       'iban', (select upper(regexp_replace(b.iban, '\s', '', 'g')) from public.treasury_account b where b.id = r.payment_treasury_account_id and b.company_id = r.company_id),
       'casillas', v_casillas, 'detalle', m.envio_detalle);

@@ -102,6 +102,15 @@ describe('el 130 del 4T, posición a posición', () => {
   })
 })
 
+describe('el NIF escrito con guion, puntos o espacios', () => {
+  it('sale limpio en el 130 y en el 131', () => {
+    for (const nif of ['00000000-T', '00.000.000-t', ' 00000000 T']) {
+      expect(generar130(d130({ nif }))).toBe(generar130(d130()))
+      expect(generar131(d131({ nif }))).toBe(generar131(d131()))
+    }
+  })
+})
+
 describe('el 131 del 4T, posición a posición', () => {
   const f = generar131(d131())
   it('sus tres páginas cumplen el diseño oficial', () => {
@@ -124,6 +133,9 @@ describe('el 131 del 4T, posición a posición', () => {
     const x = { ejercicio: 2026, periodo: '4T', nif: '00000000T', nombre: 'PEREZ INVENTADO', nombre_pila: 'ANA', tipo: 'U', iban: 'ES0000000000000000000000', casillas: Object.fromEntries(CASILLAS_131.map((k) => [k, C131[k] / 100])), detalle: JSON.parse(JSON.stringify(detalle131(d131()))) }
     expect(envio131(x, { version: '', nifDesarrollo: '' })).toBe(f)
     expect(() => envio131({ ...x, detalle: null }, { version: '', nifDesarrollo: '' })).toThrow(/Falta el detalle/)
+    // El detalle lo manda la pantalla: no puede cambiar quién, cuánto ni con qué cuenta.
+    const ajeno = { ...(x.detalle as object), iban: 'ES1111111111111111111111', nif: '11111111H', tipo: 'I', casillas: { ...C131, '15': 1 } }
+    expect(envio131({ ...x, detalle: ajeno }, { version: '', nifDesarrollo: '' })).toBe(f)
   })
 })
 
