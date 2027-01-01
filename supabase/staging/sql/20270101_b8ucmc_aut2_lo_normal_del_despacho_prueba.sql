@@ -18,6 +18,9 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '120s';
+-- El cierre de las tablas de los disparadores, entero y al principio. Si no, la vuelta atrás (drop trigger) lo sube a mitad de la transacción y se cruza con
+-- lo que corre en staging: el 01/01 acabó en «deadlock detected» (run 53138447828).
+lock table public.company, public.company_tax_profile, public.company_purchase_setting in access exclusive mode;
 create temp table _aut2_antes on commit drop as select company_id, post_safe_invoices, receives_goods from public.company_purchase_setting;
 create temp table _aut2_def on commit drop as select md5(pg_get_functiondef('public.conta_ajustes_compras_guardar(uuid,boolean,boolean,text)'::regprocedure)) h;
 \i supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
