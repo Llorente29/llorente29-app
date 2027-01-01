@@ -176,6 +176,8 @@ async function pasada(cuenta: string, buzon: string, hasta: number, n: Cuenta): 
   }
   await Promise.all([uno(), uno()])
   n.quedan += cola.length
+  // LEC4 · Sin IA (aunque esté parada): las que ya tienen leído un NIF con ficha.
+  n.repasadas += await llamar<number>('conta_cyn_correo_casar', { p_cuenta: cuenta })
   if (parada) throw parada
   n.repasadas += await repasar(ia, cuenta, hasta)
 }
