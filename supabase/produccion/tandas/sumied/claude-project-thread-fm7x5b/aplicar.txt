@@ -1,0 +1,4 @@
+# DRV8 · Un fichero de Drive no gasta intentos mientras la lectura está caída (31/12: ocho horas parada por el tope de gasto). Rama claude/project-thread-fm7x5b.
+#   Reemplaza _conta_drive_apuntar con la misma firma. No escribe en ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fm7x5b.sql
+supabase/migrations/20270101T0820_fm7x5b_drv8_caida_no_gasta_intentos.sql
