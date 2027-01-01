@@ -39,6 +39,10 @@ begin
   insert into hc values ('no_conv_con_resp', v);
   insert into public.conta_crm_canal_conversacion (account_id, canal, contacto, estado, registro_id) values (a, 'correo', 'm4@ejemplo.test', 'cerrada', ficha) returning id into v;
   insert into hc values ('no_cerrada', v);
+  insert into public.conta_crm_canal_conversacion (account_id, canal, contacto, estado, cliente_party_id) values (a, 'correo', 'm6@ejemplo.test', 'sin_contestar', p) returning id into v;
+  insert into hc values ('m2', v);
+  insert into public.conta_crm_tarea (account_id, titulo, conversacion_id) values (a, 'De su correo', v) returning id into v;
+  insert into hc values ('t3', v);
   insert into public.conta_crm_canal_conversacion (account_id, canal, contacto, estado) values (a, 'correo', 'm5@ejemplo.test', 'sin_contestar') returning id into v;
   insert into hc values ('no_sin_ficha', v);
 
@@ -63,11 +67,11 @@ $$;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
 set local role authenticated;
 do $$ declare s text := pg_temp.mirar('a1'); begin
-  if s is distinct from 'm1=a7 t1=a7 t2=a6' then raise exception 'PRUEBA HOY cartera · 1 y 2: esperaba «m1=a7 t1=a7 t2=a6» y sale «%».', s; end if;
+  if s is distinct from 'm1=a7 m2=a7 t1=a7 t2=a6 t3=a7' then raise exception 'PRUEBA HOY cartera · 1 y 2: esperaba «m1=a7 m2=a7 t1=a7 t2=a6 t3=a7» y sale «%».', s; end if;
 end $$;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a7', 'role', 'authenticated')::text, true);
 do $$ declare s text := pg_temp.mirar('a7'); begin
-  if s is distinct from 'm1=a7 t1=a7 t2=a6' then raise exception 'PRUEBA HOY cartera · 3: a la empleada le sale «%».', s; end if;
+  if s is distinct from 'm1=a7 m2=a7 t1=a7 t2=a6 t3=a7' then raise exception 'PRUEBA HOY cartera · 3: a la empleada le sale «%».', s; end if;
 end $$;
 select set_config('request.jwt.claims', json_build_object('sub', 'c01b0000-0000-4000-8000-0000000000b1', 'role', 'authenticated')::text, true);
 do $$ declare s text := pg_temp.mirar('b1'); begin

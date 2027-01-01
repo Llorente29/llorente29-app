@@ -2,7 +2,7 @@
  "_que": "Hoy por cartera · una función nueva que solo lee. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-01T18:45Z",
  "tanda": {
-  "supabase/migrations/20270101T2000_wno3xh_hoy_cartera.sql": "ab7e6e38a0acbe019d721f7ef854a6e9"
+  "supabase/migrations/20270101T2000_wno3xh_hoy_cartera.sql": "9cd1f5aa2a8d83d4832f351753bd18e7"
  },
  "contexto": {
   "tablas": [],

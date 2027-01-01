@@ -14,18 +14,22 @@ create or replace function public.conta_crm_pendientes_cartera(p_cuenta uuid)
 returns table (clase text, id uuid, user_id uuid)
 language sql stable security invoker set search_path = public as $$
   with sueltos as materialized (
-    select 'tarea'::text as clase, t.id, coalesce(t.party_id, r.party_id) as party_id,
+    -- El cliente: el de la tarea, el de su ficha o el de la conversación de la que salió.
+    select 'tarea'::text as clase, t.id, coalesce(t.party_id, r.party_id, cv.cliente_party_id) as party_id,
            case when t.area in ('fiscal', 'contable', 'laboral', 'renta') then t.area else 'general' end as area
       from public.conta_crm_tarea t
       left join public.conta_crm_registro r on r.id = t.registro_id
+      left join public.conta_crm_canal_conversacion cv on cv.id = t.conversacion_id
      where t.account_id = p_cuenta and t.responsable_id is null
        and public._conta_crm_tarea_estado(t.estado, t.hecha_at, t.archivado_at) not in ('hecha', 'cancelada')
     union all
-    -- La conversación sin responsable propio ni en su ficha. La ficha tiene que verse: si no, no se sabe de qué cliente es.
-    select 'mensaje'::text, c.id, r.party_id, 'general'
+    -- La conversación sin responsable propio ni en su ficha. El cliente, el de la ficha o el que se le unió por su correo (BCH). Si tiene
+    -- ficha y quien mira no la ve, no se dice nada: no se sabe si la lleva otro.
+    select 'mensaje'::text, c.id, coalesce(r.party_id, c.cliente_party_id), 'general'
       from public.conta_crm_canal_conversacion c
-      join public.conta_crm_registro r on r.id = c.registro_id
-     where c.account_id = p_cuenta and c.responsable is null and r.responsable_id is null and c.estado <> 'cerrada'
+      left join public.conta_crm_registro r on r.id = c.registro_id
+     where c.account_id = p_cuenta and c.responsable is null and c.estado <> 'cerrada'
+       and (c.registro_id is null or (r.id is not null and r.responsable_id is null))
   ), quien as materialized (
     -- Una pregunta por cliente y área, no por pendiente.
     select d.party_id, d.area, q.user_id

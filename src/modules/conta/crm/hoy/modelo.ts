@@ -11,7 +11,7 @@
 // Nunca se esconde una fila (regla 7): lo que no cabe en la primera página se ve con «Ver más», con su cifra.
 //
 // Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/crm/hoy.test.ts).
-import { espera, seLlevaFuera, quienLleva } from '@/modules/conta/crm/bandejaModelo'
+import { espera, quienLleva, enVista } from '@/modules/conta/crm/bandejaModelo'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
 import { diaMadrid, estaAbierta, instanteMadrid, plazo, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
@@ -89,10 +89,10 @@ export function tareasDeHoy(tareas: readonly TareaFila[], ahora: Date = new Date
   return { vencidas: vencidas.sort(porVence), hoy: hoy.sort(porVence) }
 }
 
-/** Los mensajes que esperan respuesta EN SUMIED (lo que se lleva en Bitrix24 se contesta allí: no cuenta). */
+/** Los mensajes que esperan respuesta EN SUMIED. El criterio es el de la vista «Sin contestar» de Mensajes (bandejaModelo): se cambia allí. */
 export function mensajesSinContestar(lista: readonly FilaBandeja[], ahora: Date = new Date()): FilaBandeja[] {
   return lista
-    .filter((c) => c.estado === 'sin_contestar' && !seLlevaFuera(c) && espera(c, ahora))
+    .filter((c) => enVista(c, 'sin_contestar', null) && espera(c, ahora))
     .sort((a, b) => Date.parse(a.ultima_entrada_at ?? '') - Date.parse(b.ultima_entrada_at ?? ''))
 }
 
