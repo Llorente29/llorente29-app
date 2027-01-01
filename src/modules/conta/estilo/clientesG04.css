@@ -183,7 +183,7 @@
 .g4-campo { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #6B3A06; }
 .g4-campo select, .g4-campo input { min-height: 44px; border: 1px solid #C98A3E; border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 500; background: #FFFFFF; color: var(--g4-tinta); }
 /* La clase, puesta en la propia casilla: sin esto salía sin borde ni altura (Julio, 01/01: «el selector del mes es muy pequeñito»). */
-input.g4-campo, select.g4-campo { display: inline-block; height: 44px; border: 1px solid var(--g4-borde); border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 500; background: #FFFFFF; color: var(--g4-tinta); }
+input.g4-campo, select.g4-campo { display: inline-block; flex-direction: row; height: 44px; border: 1px solid var(--g4-borde); border-radius: 10px; padding: 0 12px; font: inherit; font-size: 14px; font-weight: 500; background: #FFFFFF; color: var(--g4-tinta); }
 .g4-mes { display: inline-flex; align-items: stretch; border: 1px solid var(--g4-borde); border-radius: 10px; background: #FFFFFF; overflow: hidden; }
 .g4-mes button { border: 0; background: none; width: 44px; min-height: 44px; font-size: 22px; line-height: 1; color: var(--g4-azul-oscuro); cursor: pointer; }
 .g4-mes button:hover { background: #EEF2F8; }
