@@ -1,5 +1,5 @@
-# Qué mensajes esperan respuesta. Rama claude/project-thread-1aspf2.
+# Volver a leer las confirmaciones con las instrucciones corregidas. Rama claude/project-thread-1aspf2.
 #
-#   2130  Tres tablas nuevas, sus funciones y un reloj cada 5 minutos. Solo añade. Ninguna conversación ni mensaje cambia. Nada en el camino del pedido.
+#   2215  Un update con where en la tabla nueva de la 2130. Ninguna conversación ni mensaje cambia. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-1aspf2.sql
-supabase/migrations/20270101T2130_1aspf2_mensajes_grupo.sql
+supabase/migrations/20270101T2215_1aspf2_releer_confirmaciones.sql

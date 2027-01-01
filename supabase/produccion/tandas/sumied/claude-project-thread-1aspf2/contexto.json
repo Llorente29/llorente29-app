@@ -1,11 +1,13 @@
 {
- "_que": "Qué mensajes esperan respuesta · solo añade. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2027-01-01T20:00Z",
+ "_que": "Volver a leer las confirmaciones · un update con where en una tabla nueva.",
+ "medido": "2027-01-01T20:15Z",
  "tanda": {
-  "supabase/migrations/20270101T2130_1aspf2_mensajes_grupo.sql": "2564fc3fcc1eaf8941d985d34a4d231c"
+  "supabase/migrations/20270101T2215_1aspf2_releer_confirmaciones.sql": "b5fba075759bfa62684964eda394b841"
  },
  "contexto": {
-  "tablas": [],
+  "tablas": [
+   "public.conta_crm_mensaje_grupo"
+  ],
   "funciones": [],
   "filas": {},
   "otras": {},
