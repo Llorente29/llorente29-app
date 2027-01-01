@@ -1,0 +1,19 @@
+{
+ "_que": "Qué mensajes esperan respuesta · solo añade. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2027-01-01T20:00Z",
+ "tanda": {
+  "supabase/migrations/20270101T2130_1aspf2_mensajes_grupo.sql": "2564fc3fcc1eaf8941d985d34a4d231c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
