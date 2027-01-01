@@ -1,5 +1,5 @@
-# LEC3 · Lo que no se leyó por el límite de gasto de la IA se vuelve a intentar. Rama claude/project-thread-fw01mj. LEC1 y LEC2 ya están en producción (PR 2029 y 2030).
+# LEC4 · Las cartas de los clientes que tienen empresa en la cuenta encuentran su ficha. Rama claude/project-thread-fw01mj. LEC1, LEC2 y LEC3 ya están en producción (PR 2029, 2030 y 2032).
 #
-#   1050  Dos funciones de Notificaciones, con su respaldo. No toca ninguna fila y no avisa a nadie. Nada en el camino del pedido.
+#   1000  Una función cambiada, con su respaldo, y una nueva. No toca ninguna fila y no avisa a nadie. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fw01mj.sql
-supabase/migrations/20261231T1050_fw01mj_lec3_limite_ia.sql
+supabase/migrations/20270101T1000_fw01mj_lec4_cliente_con_empresa.sql
