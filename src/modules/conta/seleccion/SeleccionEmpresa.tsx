@@ -18,7 +18,7 @@
 // E7b (09/12): con la lista leída de ERP10, sus filtros y columnas encendidos y, abajo, «Lista del despacho al día con
 // ERP10 · hace N min» (o que aún no está conectada o leída). Leerla se hace en Despacho › Empresas.
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { ExternalLink, Minus, Search, Square, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
@@ -63,7 +63,11 @@ function leerFiltros(usuario: string | null): Filtros {
 }
 
 /** Envuelve el marco (menu/MarcoMenu): la ventana, su tecla y la lista que comparten la ventana y Despacho › Empresas. */
-export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { children: ReactNode; alEntrar?: boolean }) {
+export function SeleccionEmpresaProveedor({ children, alEntrar = false, alElegir }: {
+  children: ReactNode; alEntrar?: boolean
+  /** Al elegir otra de esta cuenta, después de abrirla: el menú ordenado va a su pestaña. */
+  alElegir?: RefObject<((empresa: string) => void) | null>
+}) {
   const { accountId, userId } = useCuentaConta()
   const empresas = useEmpresasSiHay()
   const [abierta, setAbierta] = useState(false)
@@ -151,7 +155,7 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
     if (e.cuenta === accountId && elegir) {
       const { empresa } = e
       setAbierta(false)
-      irse(() => { elegir(empresa); recargar() })
+      irse(() => { elegir(empresa); recargar(); alElegir?.current?.(empresa) })
       return null
     }
     try {
@@ -160,7 +164,7 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
     } catch (x) {
       return x instanceof Error ? x.message : 'No se ha podido abrir esa empresa.'
     }
-  }, [accountId, elegir, recargar])
+  }, [accountId, elegir, recargar, alElegir])
 
   const fijar = useCallback(async (e: EmpresaLista) => {
     if (!e.empresa) return

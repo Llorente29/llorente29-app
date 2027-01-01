@@ -20,7 +20,7 @@ import { cintaVisible, menuPersonaVisible, modulosVisibles } from '@/modules/con
 /** Sin saber la empresa, lo que sale seguro: nada de hostelería, Diez ni productos con interruptor. */
 const SIN_EMPRESA: Contexto = { hosteleria: false, diez: false, interruptores: new Set() }
 
-export type TipoResultado = 'asiento' | 'factura' | 'tercero' | 'subcuenta' | 'opcion' | 'pregunta'
+export type TipoResultado = 'cliente' | 'asiento' | 'factura' | 'tercero' | 'subcuenta' | 'opcion' | 'pregunta'
 
 export interface Resultado {
   /** Única en toda la lista (sirve de key y de id para el teclado). */
@@ -39,6 +39,7 @@ export interface Resultado {
 export interface Grupo { tipo: TipoResultado; nombre: string; resultados: Resultado[]; buscando?: boolean; error?: string | null }
 
 export const NOMBRE_GRUPO: Record<TipoResultado, string> = {
+  cliente: 'Clientes del despacho',
   asiento: 'Asientos',
   factura: 'Facturas',
   tercero: 'Clientes y proveedores',
@@ -48,7 +49,7 @@ export const NOMBRE_GRUPO: Record<TipoResultado, string> = {
 }
 
 /** El orden en que salen los grupos: primero lo que es un documento, luego las opciones. */
-export const ORDEN_GRUPOS: TipoResultado[] = ['asiento', 'factura', 'tercero', 'subcuenta', 'opcion', 'pregunta']
+export const ORDEN_GRUPOS: TipoResultado[] = ['cliente', 'asiento', 'factura', 'tercero', 'subcuenta', 'opcion', 'pregunta']
 
 /** Cuántos de cada grupo: «mucha información», pero que quepa en una ventana. */
 export const POR_GRUPO = 5

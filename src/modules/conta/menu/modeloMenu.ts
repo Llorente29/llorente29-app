@@ -80,7 +80,11 @@ function casa(ruta: string, camino: string, search: string): number {
  * Dónde está la persona: la pantalla del menú que mejor casa con la dirección (relativa a contabilidad) y su área. Si varias
  * llevan a la misma (los modelos del trimestre), la última pulsada; si no se sabe con cuál entró, ninguna es `exacta`.
  */
-export function dondeEstas(areas: readonly Area[], camino: string, search: string, pulsada: string | null = null): Sitio {
+export function dondeEstas(
+  areas: readonly Area[], camino: string, search: string, pulsada: string | null = null,
+  /** El menú ordenado (ordenado/) tiene sus propias zonas y no lleva botones sueltos. */
+  { zonas = ZONAS, sueltas = [HOY, REVISAR, INICIO] }: { zonas?: Readonly<Record<string, string>>; sueltas?: readonly Pantalla[] } = {},
+): Sitio {
   // Lo que aún no está: su tarjeta, y ninguna pantalla.
   for (const area of areas) for (const tarjeta of area.tarjetas) if (tarjeta.sinHacer?.some((x) => x.ruta === camino)) return { area, tarjeta, pantalla: null, exacta: false }
   let mejor: { n: number; sitio: Sitio } | null = null
@@ -92,11 +96,11 @@ export function dondeEstas(areas: readonly Area[], camino: string, search: strin
     else iguales = 0
     mejor = { n, sitio: { area, tarjeta, pantalla, exacta: n >= 1000 } }
   }
-  if ((mejor?.n ?? 0) < 2000) for (const suelta of [HOY, REVISAR, INICIO]) if (casa(suelta.ruta, camino, search) >= 1000) return { area: null, tarjeta: null, pantalla: suelta, exacta: true }
+  if ((mejor?.n ?? 0) < 2000) for (const suelta of sueltas) if (casa(suelta.ruta, camino, search) >= 1000) return { area: null, tarjeta: null, pantalla: suelta, exacta: true }
   // Una zona más concreta que la pantalla de más cerca manda (las facturas de un cliente no son del CRM por empezar igual).
-  const zona = Object.keys(ZONAS).filter((z) => camino === z || camino.startsWith(`${z}/`)).sort((a, b) => b.length - a.length)[0]
+  const zona = Object.keys(zonas).filter((z) => camino === z || camino.startsWith(`${z}/`)).sort((a, b) => b.length - a.length)[0]
   if (mejor && (mejor.n >= 1000 || !zona || mejor.n >= zona.length)) return { ...mejor.sitio, exacta: mejor.sitio.exacta && (iguales === 0 || mejor.sitio.pantalla?.id === pulsada) }
-  return { area: areas.find((a) => a.id === (zona && ZONAS[zona])) ?? null, tarjeta: null, pantalla: null, exacta: false }
+  return { area: areas.find((a) => a.id === (zona && zonas[zona])) ?? null, tarjeta: null, pantalla: null, exacta: false }
 }
 
 /** Todas las pantallas que salen, con su área: para las favoritas y el buscador. */
@@ -104,10 +108,10 @@ export const todasLasQueSalen = (areas: readonly Area[]): { area: Area; tarjeta:
   areas.flatMap((area) => area.tarjetas.flatMap((tarjeta) => tarjeta.pantallas.map((pantalla) => ({ area, tarjeta, pantalla }))))
 
 /** «Buscar todo» con los nombres del menú: primero lo que empieza por lo escrito. `completa` da la dirección entera. */
-export function buscarEnElMenu(q: string, areas: readonly Area[], completa: (r: string) => string, arriba: readonly Pantalla[] = [HOY, REVISAR]): Resultado[] {
+export function buscarEnElMenu(q: string, areas: readonly Area[], completa: (r: string) => string, arriba: readonly Pantalla[] = [HOY, REVISAR, INICIO]): Resultado[] {
   const palabras = normal(q).split(/\s+/).filter(Boolean)
   if (palabras.length === 0) return []
-  const sueltas = [...arriba, INICIO].map((p) => ({ nombre: p.nombre, apoyo: 'Menú', ruta: p.ruta, id: p.id }))
+  const sueltas = arriba.map((p) => ({ nombre: p.nombre, apoyo: 'Menú', ruta: p.ruta, id: p.id }))
   const delMenu = todasLasQueSalen(areas).flatMap(({ area, tarjeta, pantalla: p }) => {
     const nombre = p.numero ? `${p.numero} · ${p.nombre}` : p.nombre
     const apoyo = [area.nombre, tarjeta.apartado, tarjeta.titulo].filter(Boolean).join(' › ')
