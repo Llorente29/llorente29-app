@@ -17,7 +17,8 @@
 
 -- 1 · Lo normal ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 create table if not exists public.conta_automatizacion_despacho (
-  account_id uuid primary key references public.accounts(id) on delete cascade,
+  -- Sin clave ajena a accounts: ponerla o quitarla cierra esa tabla, que la lee cada petición (como en la E7a con la de las entradas).
+  account_id uuid primary key,
   autonomos_solas boolean not null,
   sociedades_solas boolean not null,
   updated_at timestamptz not null default now(),
