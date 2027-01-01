@@ -20,8 +20,10 @@ const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const CRON = Deno.env.get('CRON_SECRET') ?? null
 const CRED = credenciales(Deno.env.get('CRM_GMAIL_CLIENT_ID'), Deno.env.get('CRM_GMAIL_CLIENT_SECRET'))
 const DOCUMENTOS = 'conta-documentos'
-/** La función tiene 2 s de CPU: no se empieza otro correo cuando lo leído ya se ha llevado esto. Lo que quede, en la vuelta siguiente. */
-const TOPE_CPU_MS = 700
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined
+
+/** La función tiene 2 s de CPU y aquí solo se mide la de los PDF: no se empieza otro correo cuando ya se ha llevado esto. Lo que quede, en la vuelta siguiente. */
+const TOPE_CPU_MS = 300
 const TOPE_MS = 45_000
 /** Páginas de 500 correos por búsqueda. */
 const TOPE_PAGINAS = 10
@@ -139,6 +141,29 @@ async function uno(db: SupabaseClient, t: Tomado, token: string, correo: string)
   return cpu
 }
 
+/** Los que quedan, de uno en uno, hasta el tope de CPU o de tiempo. */
+async function repasar(db: SupabaseClient): Promise<{ hechos: number; fallidos: number }> {
+  const t0 = Date.now(), tokens = new Map<string, { token: string; correo: string }>()
+  let hechos = 0, fallidos = 0, cpu = 0
+  while (cpu < TOPE_CPU_MS && Date.now() - t0 < TOPE_MS) {
+    const [t] = await rpc<Tomado[]>(db, 'conta_presentados_correo_tomar', {})
+    if (!t) break
+    try {
+      if (!(await cuentaPuedeSalir(db, t.account_id))) throw new Error('cuenta de demostración')
+      if (!tokens.has(t.buzon_id)) tokens.set(t.buzon_id, { token: await accesoDe(db, t.buzon_id), correo: await correoDe(db, t.buzon_id) })
+      const b0 = tokens.get(t.buzon_id)!
+      cpu += await uno(db, t, b0.token, b0.correo)
+      hechos++
+    } catch (e) {
+      fallidos++
+      console.error('[conta-presentados-correo] un correo no se ha podido mirar:', texto(e))
+      await rpc(db, 'conta_presentados_correo_cerrar', { p_correo: t.correo_id, p_estado: esDeGoogle(e) ? 'devuelto' : 'pendiente', p_motivo: texto(e) })
+      if (esDeGoogle(e)) break
+    }
+  }
+  return { hechos, fallidos }
+}
+
 Deno.serve(async (req) => {
   const b = (await req.json().catch(() => ({}))) as { accion?: string; buzon?: string; desde?: string }
   if (!CRON || req.headers.get('x-cron-secret') !== CRON) return json({ ok: false, texto: 'Solo el servidor.' }, 401)
@@ -151,25 +176,13 @@ Deno.serve(async (req) => {
       return json({ ok: true, ...r })
     }
     if (b.accion !== 'repasar') return json({ ok: false, texto: 'No sé qué hacer.' }, 400)
-    const t0 = Date.now(), tokens = new Map<string, { token: string; correo: string }>()
-    let hechos = 0, fallidos = 0, cpu = 0
-    while (cpu < TOPE_CPU_MS && Date.now() - t0 < TOPE_MS) {
-      const [t] = await rpc<Tomado[]>(db, 'conta_presentados_correo_tomar', {})
-      if (!t) break
-      try {
-        if (!(await cuentaPuedeSalir(db, t.account_id))) throw new Error('cuenta de demostración')
-        if (!tokens.has(t.buzon_id)) tokens.set(t.buzon_id, { token: await accesoDe(db, t.buzon_id), correo: await correoDe(db, t.buzon_id) })
-        const b0 = tokens.get(t.buzon_id)!
-        cpu += await uno(db, t, b0.token, b0.correo)
-        hechos++
-      } catch (e) {
-        fallidos++
-        console.error('[conta-presentados-correo] un correo no se ha podido mirar:', texto(e))
-        await rpc(db, 'conta_presentados_correo_cerrar', { p_correo: t.correo_id, p_estado: esDeGoogle(e) ? 'devuelto' : 'pendiente', p_motivo: texto(e) })
-        if (esDeGoogle(e)) break
-      }
-    }
-    return json({ ok: true, hechos, fallidos })
+    // Se contesta ya y se sigue leyendo después: la base manda sus llamadas en tandas y espera a la más lenta, así que tardar aquí
+    // retrasaría las de todo lo demás (los avisos de pedidos también van por ahí).
+    const vuelta = repasar(db).then((r) => { if (r.fallidos) console.error(`[conta-presentados-correo] hechos ${r.hechos}, fallidos ${r.fallidos}`) })
+      .catch((e) => console.error('[conta-presentados-correo]', texto(e)))
+    if (typeof EdgeRuntime !== 'undefined') EdgeRuntime.waitUntil(vuelta)
+    else await vuelta
+    return json({ ok: true }, 202)
   } catch (e) {
     console.error('[conta-presentados-correo]', texto(e))
     return json({ ok: false, texto: 'La pasada ha fallado.' }, 500)
