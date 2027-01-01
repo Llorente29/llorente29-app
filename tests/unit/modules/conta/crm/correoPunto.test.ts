@@ -11,7 +11,7 @@ const AHORA = 4_000_000 // segundos; los correos de estas pruebas caen dentro de
 beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(AHORA * 1000)) })
 afterEach(() => { vi.useRealTimers() })
 import {
-  ATASCO, elegirRegistros, idsNuevos, MENSAJES_POR_VUELTA, segundoLeido, siguientePunto, type PuntoBuzon,
+  ATASCO, elegirRegistros, idsNuevos, MENSAJES_POR_VUELTA, siguientePunto, type PuntoBuzon,
 } from '../../../../../supabase/functions/conta-crm-correo-gmail/correo'
 
 interface Correo { id: string; seg: number }
@@ -55,8 +55,7 @@ class GmailSim {
 async function vuelta(g: GmailSim, bz: PuntoBuzon & { sincro_error: string | null }) {
   const tamano = bz.sincro_error === ATASCO ? MENSAJES_POR_VUELTA * 5 : MENSAJES_POR_VUELTA
   const t = await idsNuevos(g.fetch, 'token', bz.history_id, bz.sincro_cursor, tamano)
-  const seg = new Map(g.correos.map((c) => [c.id, c.seg]))
-  const { campos, atascado } = siguientePunto(bz, t, t.ids.map((id) => (seg.get(id) ?? 0) * 1000))
+  const { campos, atascado } = siguientePunto(bz, t)
   Object.assign(bz, campos, { sincro_error: atascado ? ATASCO : null })
   return t
 }
@@ -121,16 +120,11 @@ describe('correo · el punto de lectura de un buzón', () => {
     expect(bz.sincro_cursor).toBeNull()
     expect(bz.sincro_hasta).toBeNull()
   })
-  it('más correos en un mismo segundo que una tanda: lo dice (sincro_error) y la vuelta siguiente lee una tanda mayor; acaba leyendo todo', async () => {
-    const g = new GmailSim([...Array.from({ length: 250 }, (_, i) => ({ id: `s${i}`, seg: 1_500_000 })), { id: 'despues', seg: 1_600_000 }])
+  it('más correos en un mismo segundo que una tanda: se lee ese segundo ENTERO y se acaba leyendo todo', async () => {
+    const g = new GmailSim([...Array.from({ length: 250 }, (_, i) => ({ id: `s${i}`, seg: 3_500_000 })), { id: 'despues', seg: 3_600_000 }])
     const bz = nuevoBuzon(); const leidos = new Set<string>()
-    const a = await vuelta(g, bz); a.ids.forEach((id) => leidos.add(id))
-    expect(a.completo).toBe(false)
-    const b = await vuelta(g, bz); b.ids.forEach((id) => leidos.add(id)) // vuelve a dar los mismos 200: el cursor no avanza
-    expect(b.completo).toBe(false)
-    expect(bz.sincro_error).toBe(ATASCO)
-    const c = await vuelta(g, bz); c.ids.forEach((id) => leidos.add(id)) // tanda mayor
-    expect(c.completo).toBe(true)
+    const n = await hastaElFinal(g, bz, leidos, undefined, 20)
+    expect(n).toBeLessThan(20)
     expect(leidos.size).toBe(251)
     expect(bz).toMatchObject({ history_id: '1000', sincro_cursor: null, sincro_error: null })
   })
@@ -151,7 +145,7 @@ describe('correo · el punto de lectura de un buzón', () => {
   })
   it('si Gmail no da historyId en el perfil, no se borra el que había', () => {
     const t = { ids: [], quedan: 0, hasta: null, completo: true, siguiente: null, caducado: false }
-    expect(siguientePunto({ history_id: '777', sincro_cursor: null, sincro_hasta: null }, t, []).campos).toMatchObject({ history_id: '777' })
+    expect(siguientePunto({ history_id: '777', sincro_cursor: null, sincro_hasta: null }, t).campos).toMatchObject({ history_id: '777' })
   })
   it('una ventana de días sin correo no atasca: el cursor avanza por el tiempo mirado', async () => {
     const g = new GmailSim([{ id: 'a', seg: 1_500_100 }, { id: 'b', seg: 3_900_000 }])
@@ -167,6 +161,34 @@ describe('correo · el punto de lectura de un buzón', () => {
     await vuelta(g, bz)
     expect(g.listados).toBeLessThanOrEqual(24)
   })
+  it('más de 1.500 correos en una hora: se leen TODOS, ninguno se pierde', async () => {
+    const g = new GmailSim(correos(2500, 3_000_000, 1)) // 2.500 correos en 2.500 s, uno por segundo
+    const bz = nuevoBuzon(); const leidos = new Set<string>()
+    await hastaElFinal(g, bz, leidos, undefined, 60)
+    expect(leidos.size).toBe(2500)
+    expect(bz.history_id).toBe('1000')
+  })
+  it('muchos correos desordenados en la misma hora: se leen todos igual (el cursor es tiempo mirado, no fechas)', async () => {
+    const g = new GmailSim(correos(1300, 3_000_000, 1)); g.desorden = [10, 900]
+    const bz = nuevoBuzon(); const leidos = new Set<string>()
+    await hastaElFinal(g, bz, leidos, undefined, 60)
+    expect(leidos.size).toBe(1300)
+  })
+  it('correo justo en el segundo del límite entre ventanas: entra', async () => {
+    const limite = AHORA - 30 * 86400 + 3 * 86400
+    const g = new GmailSim([{ id: 'antes', seg: limite - 1 }, { id: 'justo', seg: limite }, { id: 'despues', seg: limite + 1 }])
+    const bz = nuevoBuzon(); const leidos = new Set<string>()
+    await hastaElFinal(g, bz, leidos, undefined, 60)
+    expect(leidos).toEqual(new Set(['antes', 'justo', 'despues']))
+  })
+  it('más correos en un segundo de los que se pueden leer: falla en voz alta y el cursor no se mueve', async () => {
+    const g = new GmailSim(Array.from({ length: 1100 }, (_, i) => ({ id: `z${i}`, seg: 3_000_000 })))
+    const bz = nuevoBuzon()
+    let error: unknown = null
+    for (let i = 0; i < 6 && !error; i++) { try { await vuelta(g, bz) } catch (e) { error = e } }
+    expect(String(error)).toMatch(/sin dejar huecos/)
+    expect(bz.sincro_cursor).toBeLessThanOrEqual(3_000_000) // no pasó de ese segundo
+  })
 })
 
 describe('correo · elegirRegistros y segundoLeido', () => {
@@ -176,10 +198,5 @@ describe('correo · elegirRegistros y segundoLeido', () => {
     const s = [{ ids: ['a'] }, { ids: ['b'] }]
     expect(elegirRegistros(s, 200)).toEqual({ registros: s, completo: true })
     expect(elegirRegistros([], 200)).toEqual({ registros: [], completo: true })
-  })
-  it('el segundo leído es el del correo más nuevo menos uno; sin fechas, nada', () => {
-    expect(segundoLeido([1_000_000_000, 5_000_000_000, 3_000_000_000])).toBe(4_999_999)
-    expect(segundoLeido([])).toBeNull()
-    expect(segundoLeido([Number.NaN, 0])).toBeNull()
   })
 })
