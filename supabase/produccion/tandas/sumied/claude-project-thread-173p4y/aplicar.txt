@@ -1,5 +1,8 @@
 # El certificado de QBO, en su propia cuenta (Julio, 01/01/2027: «Sí, abrirlo para QBO»). Rama claude/project-thread-173p4y.
 #
 #   1700  Una función nueva con las cuentas admitidas (Foodint y QBO) y dos que le preguntan. No toca ninguna fila ni ningún certificado. Nada en el camino del pedido.
+#
+# AUTORIZO: el análisis la para porque conta_cert_guardar, que se reemplaza con su respaldo y su prueba, llama a
+# vault.create_secret (W02). Al aplicarse no escribe ningún secreto: solo cuando un administrador guarda un certificado.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-173p4y.sql
 supabase/migrations/20270101T1700_173p4y_certificado_qbo.sql

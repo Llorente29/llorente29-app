@@ -21,6 +21,10 @@ comment on function public.conta_cert_cuenta_admite_vault(uuid) is
 revoke all on function public.conta_cert_cuenta_admite_vault(uuid) from public, anon;
 grant execute on function public.conta_cert_cuenta_admite_vault(uuid) to authenticated, service_role;
 
+-- Las de antes, guardadas tal cual para la vuelta atrás.
+select public._respaldar_funcion('public.conta_cert_guardar(uuid, uuid, jsonb, text)', '20270101T1700_173p4y_certificado_qbo');
+select public._respaldar_funcion('public.conta_impuesto_certificados_ver(uuid)', '20270101T1700_173p4y_certificado_qbo');
+
 CREATE OR REPLACE FUNCTION public.conta_cert_guardar(p_user uuid, p_account uuid, p_ficha jsonb, p_material text)
  RETURNS jsonb
  LANGUAGE plpgsql
