@@ -423,7 +423,7 @@
 .cxb-revolut-pasos li[data-estado="hecho"] { border-top-color: var(--cx-verde-oscuro); }
 .cxb-revolut-pasos li[data-estado="ahora"] { border-top-color: var(--cx-azul); color: var(--cx-texto); font-weight: 600; }
 .cxb-revolut-cert { font-size: 11px; line-height: 1.35; background: var(--cx-fondo); border: 1px solid var(--cx-linea); border-radius: 12px; padding: 10px; max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-all; margin: 0; }
-.cxb-revolut-instrucciones { display: flex; flex-direction: column; gap: 6px; padding-left: 20px; margin: 0; }
+.cxb-revolut-instrucciones { list-style: decimal; display: flex; flex-direction: column; gap: 6px; padding-left: 20px; margin: 0; }
 .cxb-revolut-instrucciones code { word-break: break-all; color: var(--cx-texto); }
 .cxb-revolut-esquema { display: flex; flex-direction: column; gap: 4px; border: 1px dashed var(--cx-borde-control); border-radius: 12px; padding: 10px; font-size: 13px; position: relative; }
 .cxb-revolut-esquema small { color: var(--cx-apoyo); font-size: 11px; align-self: flex-end; }
