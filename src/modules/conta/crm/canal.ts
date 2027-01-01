@@ -198,7 +198,8 @@ export async function borrarBloqueo(id: string): Promise<string> {
 
 /** Las abiertas y las cerradas de los últimos 30 días, con su último mensaje y su ficha (con la RLS de quien llama). */
 export async function bandeja(cuenta: string): Promise<FilaBandeja[]> {
-  return (await rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta })).map(limpia)
+  // La entera, en un solo JSON: la lista en filas la corta la API en 1.000 y se perdían mensajes sin contestar.
+  return (await rpc<FilaBandeja[]>('conta_crm_canal_bandeja_entera', { p_cuenta: cuenta })).map(limpia)
 }
 
 /** BCH · Las conversaciones de correo cuyo correo coincide con varios clientes: la base no elige; con cuántos coincide. */

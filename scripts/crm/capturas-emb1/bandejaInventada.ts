@@ -25,7 +25,7 @@ export const CLIENTES: Fila[] = [cliente('p1', 'Bar Imaginario', true, 121), cli
 export const CONTACTOS: Fila[] = CLIENTES.map((c, i) => ({ account_id: 'c', tipo: 'empresa', party_id: c.party_id, correo: `cliente${i + 1}@correo.example`, telefono: `+3460000000${i + 1}`, url: null, borrado_externo_at: null }))
 export const RPC_BANDEJA: Record<string, (a: Fila) => unknown> = {
   // CHW1 · Con ?web, además, quien escribe por el chat de la web.
-  conta_crm_canal_bandeja: () => (!new URLSearchParams(location.search).has('web') ? CONVERSACIONES : [{ ...conv('w1', 'Persona Inventada', 'persona@correo.example #0a1b2c3d', 0, null, '¿Lleváis autónomos?', []), canal: 'web', registro_id: 'v1', ficha_titulo: 'Persona Inventada', ficha_paso: 'Nuevos' }, ...CONVERSACIONES]),
+  conta_crm_canal_bandeja_entera: () => (!new URLSearchParams(location.search).has('web') ? CONVERSACIONES : [{ ...conv('w1', 'Persona Inventada', 'persona@correo.example #0a1b2c3d', 0, null, '¿Lleváis autónomos?', []), canal: 'web', registro_id: 'v1', ficha_titulo: 'Persona Inventada', ficha_paso: 'Nuevos' }, ...CONVERSACIONES]),
   conta_crm_chat_web_estado: () => ({ en_linea: !new URLSearchParams(location.search).has('ido'), visto_at: h(0), pagina: 'https://www.ejemplo.test/servicios/autonomos/', correo: 'persona@correo.example', telefono: null, por_correo: true }),
   conta_crm_canal_leidos: () => ({ desde: h(20), filas: [] }),
   conta_crm_canal_por_revisar: () => [],
