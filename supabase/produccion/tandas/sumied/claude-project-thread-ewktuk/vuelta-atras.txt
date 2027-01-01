@@ -1,3 +1,3 @@
-# Vuelta atrás: _conta_hoy_facturas vuelve de su respaldo (byte a byte) y se quita la ligera. No hay datos que perder.
-cuenta: scripts/conta/produccion/cuentas/hoy-facturas-ligera.sql
-supabase/vuelta-atras/20261231T0100_ewktuk_hoy_facturas_ligera.down.sql
+# Vuelta atrás: se quitan las dos funciones y las tres columnas. ORDEN: PRIMERO la edge function anterior (la nueva las usa), DESPUÉS esta base. No hay datos que perder.
+cuenta: scripts/conta/produccion/cuentas/correo-turno-cursor.sql
+supabase/vuelta-atras/20270101T0100_ewktuk_correo_turno_cursor.down.sql
