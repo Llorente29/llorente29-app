@@ -41,9 +41,9 @@ describe('Excel', () => {
   })
   it('cada columna de tareas tiene su ancho, y las de más se van cuando no cabe', () => {
     const a = anchos(aplicar(COLUMNAS_TAREAS, null).filter((c) => c.visible))
-    expect(a['--tl-cols'].match(/px/g)).toHaveLength(9)
-    expect(a['--tl-cols-media']).toBe('20px 24px minmax(0, 1fr) 104px 132px 160px')
-    expect(a['--tl-cols-corta']).toBe('20px 24px minmax(0, 1fr) 104px auto')
+    expect(a['--tl-cols'].match(/px/g)).toHaveLength(11)
+    expect(a['--tl-cols-media']).toBe('20px 24px minmax(0, 1fr) 190px 220px 92px 104px 150px')
+    expect(a['--tl-cols-corta']).toBe('20px 24px minmax(0, 1fr) 92px auto')
   })
 })
 

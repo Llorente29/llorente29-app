@@ -20,8 +20,8 @@ import ResumenIa from '@/modules/conta/crm/tareas/ia/ResumenIa'
 import { Anadir } from '@/modules/conta/crm/tareas/piezasTarea'
 import { diaCorto, estaAbierta, nombreEstado, pasosNumerados, type EstadoTarea } from '@/modules/conta/crm/tareas/modelo'
 
-export default function PanelTarea({ cuenta, id, yo, personas, nombreDe, ocupado, hacer, alMarcar, abrirCelda, alAbrirEntera, alCerrar }: {
-  cuenta: string; id: string; yo: string | null; personas: PersonaChat[]; nombreDe: (u: string | null) => string; ocupado: boolean
+export default function PanelTarea({ cuenta, id, yo, cartera, personas, nombreDe, ocupado, hacer, alMarcar, abrirCelda, alAbrirEntera, alCerrar }: {
+  cuenta: string; id: string; yo: string | null; cartera: string | null; personas: PersonaChat[]; nombreDe: (u: string | null) => string; ocupado: boolean
   /** Hace algo, dice la frase que devuelva (con «Deshacer» si la trae) y vuelve a leer las tareas. */
   hacer: (f: () => Promise<string | { texto: string; deshacer: () => Promise<string> } | void>) => Promise<void>
   alMarcar: (t: TareaCorta) => void; abrirCelda: AbrirCelda; alAbrirEntera: () => void; alCerrar: () => void
@@ -88,7 +88,7 @@ export default function PanelTarea({ cuenta, id, yo, personas, nombreDe, ocupado
 
         <dl className="tp-hechos">
           <dt>Cuándo</dt><dd><BotonFecha t={corta} abrir={abrirCelda} /></dd>
-          <dt>La lleva</dt><dd><BotonPersona t={corta} yo={yo} nombreDe={nombreDe} abrir={abrirCelda} /></dd>
+          <dt>La lleva</dt><dd><BotonPersona t={{ ...corta, cartera_responsable: cartera }} yo={yo} nombreDe={nombreDe} abrir={abrirCelda} /></dd>
           <dt>Estado</dt><dd><BotonEstado t={corta} abrir={abrirCelda} /></dd>
           {estaAbierta(estado) && <>
             <dt>Se repite</dt><dd><Repeticion t={t} ocupado={ocupado} hacer={hacer} /></dd>

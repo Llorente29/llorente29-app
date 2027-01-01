@@ -4,10 +4,10 @@
 // lista, en las tarjetas de los tableros y en el panel de al lado; cada una abre su menú (MenuCelda).
 import { Check } from 'lucide-react'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
-import { columna, diaHora, estaAbierta, fechaDeFila, nombreEstado, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
+import { columna, diaHora, estaAbierta, fechaDeFila, nombreEstado, quienTarea, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 /** Lo justo de una tarea para pintarla y cambiarla: vale una fila de la lista y la tarea entera del panel. */
-export type TareaCorta = Pick<TareaFila, 'id' | 'titulo' | 'estado' | 'vence_at' | 'empieza_at' | 'responsable_id' | 'creada_por' | 'pide_aprobacion' | 'repetir'>
+export type TareaCorta = Pick<TareaFila, 'id' | 'titulo' | 'estado' | 'vence_at' | 'empieza_at' | 'responsable_id' | 'creada_por' | 'pide_aprobacion' | 'repetir'> & Pick<TareaFila, 'cartera_responsable'>
 export type CampoCelda = 'fecha' | 'persona' | 'estado'
 export type AbrirCelda = (campo: CampoCelda, t: TareaCorta, ancla: HTMLElement) => void
 
@@ -19,11 +19,15 @@ export function BotonFecha({ t, abrir }: { t: TareaCorta; abrir: AbrirCelda }) {
 }
 
 export function BotonPersona({ t, yo, nombreDe, abrir }: { t: TareaCorta; yo: string | null; nombreDe: (u: string | null) => string; abrir: AbrirCelda }) {
-  const nombre = !t.responsable_id ? 'Nadie' : t.responsable_id === yo ? 'Tú' : nombreDe(t.responsable_id)
+  // Sin responsable puesto, quien lleva al cliente en su cartera: se ve, pero no se le ha asignado nada.
+  const u = quienTarea(t)
+  const nombre = !u ? 'Nadie' : u === yo ? 'Tú' : nombreDe(u)
+  const porCartera = !!u && !t.responsable_id
   return (
-    <button type="button" className="tl-celda tl-persona" aria-haspopup="menu" aria-label={`Quién lleva «${t.titulo}»: ${nombre}`} title={nombre}
+    <button type="button" className="tl-celda tl-persona" data-cartera={porCartera || undefined} aria-haspopup="menu"
+      aria-label={`Quién lleva «${t.titulo}»: ${nombre}${porCartera ? ', por su cartera' : ''}`} title={porCartera ? `${nombre}, porque lleva a este cliente. La tarea no tiene responsable puesto.` : nombre}
       onClick={(e) => abrir('persona', t, e.currentTarget)}>
-      {t.responsable_id ? <CaraDeUsuario userId={t.responsable_id} nombre={nombreDe(t.responsable_id)} tam={24} /> : <span className="tl-nadie" aria-hidden>?</span>}
+      {u ? <CaraDeUsuario userId={u} nombre={nombreDe(u)} tam={24} /> : <span className="tl-nadie" aria-hidden>?</span>}
       <span>{nombre}</span>
     </button>
   )
