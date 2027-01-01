@@ -1,0 +1,5 @@
+# AUT2 · Lo normal del despacho en «Qué hace Sumied solo», que siguen sus empresas. Rama claude/project-thread-b8ucmc.
+#   Una tabla vacía, una columna en falso, dos disparadores (company y company_tax_profile) y dos funciones nuevas; reemplaza conta_ajustes_compras_guardar
+#   con la misma firma. No escribe en ninguna fila: ninguna empresa cambia al aplicarla. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
+supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
