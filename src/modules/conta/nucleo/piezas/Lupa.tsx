@@ -14,8 +14,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { elegirConIntro, filtrarRegistros, type Registro } from './logica'
 
-export function Lupa<T extends Registro>({ titulo = 'Localización de registros', registros, inicial = '', alElegir, alCerrar, alta, crear }: {
+export function Lupa<T extends Registro>({ titulo = 'Localización de registros', registros, inicial = '', alElegir, alCerrar, alta, crear, cargando = false }: {
   titulo?: string; registros: readonly T[]; inicial?: string; alElegir: (r: T) => void; alCerrar: () => void
+  /** Los registros aún se están leyendo. */
+  cargando?: boolean
   /** «＋ Dar de alta»: lo que se escribió, y la pantalla lo da de alta (o abre su alta). */
   alta?: (texto: string) => void
   /** X21 · Lo que se pinta debajo cuando no encaja ninguno (las cuentas: «No está: crear la …»); `elegir`, al crearlo. */
@@ -54,7 +56,7 @@ export function Lupa<T extends Registro>({ titulo = 'Localización de registros'
                   <td>{r.codigo}</td><td>{r.descripcion}</td>{conComercial && <td>{r.comercial ?? ''}</td>}{conNif && <td>{r.nif ?? ''}</td>}
                 </tr>
               ))}
-              {lista.length === 0 && <tr><td colSpan={2 + (conComercial ? 1 : 0) + (conNif ? 1 : 0)} className="kp-lupa-nada">Ninguno encaja con «{q}».</td></tr>}
+              {lista.length === 0 && <tr><td colSpan={2 + (conComercial ? 1 : 0) + (conNif ? 1 : 0)} className="kp-lupa-nada">{cargando ? 'Leyendo…' : `Ninguno encaja con «${q}».`}</td></tr>}
             </tbody>
           </table>
         </div>

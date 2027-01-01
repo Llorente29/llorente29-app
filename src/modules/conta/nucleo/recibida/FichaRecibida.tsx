@@ -66,6 +66,8 @@ import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { CasillaFecha, Duda, EstadoFicha, NombreDeCuenta } from '../ficha/piezas'
 import { Barra, BotonMas, Casilla as KCasilla, OtrosDatos, Ventana } from '../piezas/Ventana'
 import { CasillaLupa } from '../piezas/Lupa'
+import { SelectorPeriodo } from '../piezas/SelectorPeriodo'
+import { leerEjercicios } from '@/modules/conta/services/diarioService'
 import { CasillaImporte } from '../piezas/Importe'
 import { MOTIVO_IMPORTE_DUDOSO, importeDudoso, leerImporte } from '../piezas/logica'
 import { aVisual, cambioDeLinea, conIvaDeducible, filasDePago, nombreDeSerie, otroPago, pagoPorHacer, rotuloDeLaSuma, sumaDeContrapartidas } from './fichaErp10'
@@ -252,6 +254,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // X40 · Modificando, lo escrito en la cabecera (tipo de operación, concepto, observaciones) se ve encima de lo leído.
   const cab = enModificar && modificando ? cabeceraVista(cabLeida, modificando.cab) : cabLeida
   const marcas = useLeer(accountId ? () => marcasParaPoner(accountId) : null, `${accountId}:marcas`).datos ?? []
+  const ejercicios = useLeer(accountId && empresa ? () => leerEjercicios(accountId, empresa) : null, `${accountId}:${empresa}:ejercicios`).datos ?? []
   const presentados = useLeer(accountId && empresa ? () => trimestresPresentados(accountId, empresa) : null, `${accountId}:${empresa}:303-presentados`).datos ?? null
   // K11b · «Otros datos» y lo de cada línea (K11a, 0839; las fechas, K11f1), las plataformas (hostelería) y sus catálogos.
   const otrosLeidos = useUltimo(useLeer(accountId && id ? () => otrosDatosDeLaFactura(accountId, id) : null, `${accountId}:${id}:otros:${vuelta}`).datos, id)
@@ -1195,10 +1198,13 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 <Caja sitio="f1-1" rotulo="Tipo de introducción" para="kr-tipo" rotuloGris gris><input id="kr-tipo" readOnly tabIndex={-1} value="Factura recibida" /></Caja>
                 {/* El periodo: el ejercicio con su lupa (elige el trimestre en que se deduce; los presentados no salen) y su descripción. */}
                 <Caja sitio="f1-2" rotulo="Periodo contable" para="kr-ejercicio" ambar={!!comprobacion('periodo')} {...marcaComprobacion('periodo')}>
-                  <CasillaLupa id="kr-ejercicio" etiqueta="Ejercicio" registros={trimestres.filter((t) => !t.presentado).map((t) => ({ id: t.inicio, codigo: ejercicio, descripcion: t.texto }))}
+                  {aMano && !soloLectura && ejercicios.length > 0
+                    // A mano aún no hay factura guardada: se elige el año y la fecha va a él.
+                    ? <SelectorPeriodo id="kr-ejercicio" fecha={b.fecha || hoy} ejercicios={ejercicios} hoy={hoy} poner={(x) => ed.poner('fecha', x)} />
+                    : <CasillaLupa id="kr-ejercicio" etiqueta="Ejercicio" registros={trimestres.filter((t) => !t.presentado).map((t) => ({ id: t.inicio, codigo: ejercicio, descripcion: t.texto }))}
                     valor={trim?.trimestre?.inicio ?? null} vista={() => ejercicio} gris={!cabAlMomento || trimestres.length === 0 || guardandoCab}
                     titulo={trim?.elegido ? 'Elegido en esta factura (F4 abre los trimestres)' : 'El de su fecha (F4 abre los trimestres)'}
-                    poner={(r) => { if (r) void ponerCabecera({ deduce_en: r.id }) }} />
+                    poner={(r) => { if (r) void ponerCabecera({ deduce_en: r.id }) }} />}
                 </Caja>
                 {/* 17d · «Ejercicio 2026», como ERP10; el trimestre en que se deduce, en su `title` (y lo elige la lupa del periodo). */}
                 <Caja sitio="f1-3" gris><input id="kf-deduce" aria-label="Se deduce en" readOnly tabIndex={-1} value={`Ejercicio ${ejercicio}`} title={`Se deduce en el ${trim?.trimestre?.texto ?? trimestreDe(b.fecha)}`} /></Caja>
