@@ -8,8 +8,8 @@ import { presentar, type Dependencias } from '../../../../../supabase/functions/
 
 const NIF = '12345678Z'
 const xml = (o: { nif?: string; sale?: string; tipo?: string; ejercicio?: string } = {}) =>
-  `<?xml version="1.0" encoding="UTF-8"?><Declaracion modelo="100" ejercicio="${o.ejercicio ?? '2025'}"><DPNIF_D>${o.nif ?? NIF}</DPNIF_D><DatosEconomicos TIPOTRIBUTACION="${o.tipo ?? '1'}"><RESINGDEV>${o.sale ?? '-450.10'}</RESINGDEV></DatosEconomicos></Declaracion>`
-const yaEsta = { ejercicio: '2025', modelo: '100', periodo: '0A', nif: NIF, csv: 'ABCD1234EFGH5678', expediente: 'X', justificante: '1', justificanteAnterior: null, fechaHora: '2026-05-01T10:00:00Z' }
+  `<?xml version="1.0" encoding="UTF-8"?><Declaracion modelo="100" ejercicio="${o.ejercicio ?? '2025'}"><DPNIF_D>${o.nif ?? NIF}</DPNIF_D><DP_APENOM_D>DE PRUEBA PERSONA</DP_APENOM_D><DatosEconomicos TIPOTRIBUTACION="${o.tipo ?? '1'}"><RESINGDEV>${o.sale ?? '-450.10'}</RESINGDEV></DatosEconomicos></Declaracion>`
+const yaEsta = { ejercicio: '2025', modelo: '100', periodo: '0A', nif: NIF, csv: 'ABCD1234EFGH5678', expediente: 'X', justificante: '1', justificanteAnterior: null, fechaHora: '2026-05-01T10:00:00' }
 
 /** Hacienda admite lo que le llega, salvo que se le diga otra cosa. */
 function montar(o: { escenario?: HaciendaDoble['escenario']; ya?: boolean; pendiente?: boolean; alPresentar?: () => void; errores?: { codigo: string; texto: string }[] } = {}) {
@@ -32,11 +32,11 @@ function montar(o: { escenario?: HaciendaDoble['escenario']; ya?: boolean; pendi
 
 describe('leer el fichero', () => {
   it('de quién es, qué sale y cómo', () => {
-    expect(leerXml(xml())).toEqual({ nif: NIF, ejercicio: 2025, resultadoCents: -45_010, modalidad: 'individual' })
+    expect(leerXml(xml())).toEqual({ nif: NIF, nombre: 'DE PRUEBA PERSONA', ejercicio: 2025, resultadoCents: -45_010, modalidad: 'individual' })
     expect(leerXml(xml({ sale: '19.99', tipo: '2' }))).toMatchObject({ resultadoCents: 1_999, modalidad: 'conjunta' })
   })
   it('uno a medias, repetido o con saltos no vale', () => {
-    for (const x of ['', xml().replace('</Declaracion>', ''), xml().replace('modelo="100"', 'modelo="130"'), xml().replace('</DPNIF_D>', '</DPNIF_D><DPNIF_D>00000000T</DPNIF_D>'), xml({ sale: '1,00' }), xml().replace('<DPNIF_D>', '\n<DPNIF_D>')]) expect(leerXml(x)).toBeNull()
+    for (const x of ['', xml().replace(/<DP_APENOM_D>.*<\/DP_APENOM_D>/, ''), xml().replace('</Declaracion>', ''), xml().replace('modelo="100"', 'modelo="130"'), xml().replace('</DPNIF_D>', '</DPNIF_D><DPNIF_D>00000000T</DPNIF_D>'), xml({ sale: '1,00' }), xml().replace('<DPNIF_D>', '\n<DPNIF_D>')]) expect(leerXml(x)).toBeNull()
   })
 })
 
@@ -45,7 +45,7 @@ describe('presentar', () => {
     const m = montar()
     expect(await m.ya()).toMatchObject({ estado: 'presentada', csv: yaEsta.csv })
     expect(m.pasos).toEqual(['abrir -45010 individual', 'presentar', 'cerrar presentada ABCD1234EFGH5678', 'pdf'])
-    expect(m.h.llamadas[0].servicio).toBe('consultar')
+    expect(m.h.llamadas[0]).toMatchObject({ servicio: 'consultar', peticion: { NIF, ANR: 'DE PRUEBA PERSONA', MOD: '100', EJF: '2025', PER: '0A' } })
   })
   it('de otro cliente o de otro año: ni se reserva', async () => {
     const m = montar()
@@ -59,9 +59,11 @@ describe('presentar', () => {
     expect(m.pasos).toEqual(['abrir -45010 individual', 'cerrar rechazada'])
   })
   it('si no se puede preguntar antes, no se manda', async () => {
-    const m = montar(); m.h.escenario = 'tiempo'
-    expect(await m.ya()).toMatchObject({ estado: 'no_enviada' })
-    expect(m.pasos).not.toContain('presentar')
+    for (const [escenario, dice] of [['tiempo', 'Hacienda no contesta.'], ['rara', 'Hacienda ha contestado a la consulta algo que no se entiende.']] as const) {
+      const m = montar(); m.h.escenario = escenario
+      expect(await m.ya()).toEqual({ estado: 'no_enviada', mensaje: `${dice} No se ha enviado nada: prueba más tarde.` })
+      expect(m.pasos).not.toContain('presentar')
+    }
   })
   it('con errores, se dicen y se puede volver a mandar', async () => {
     const m = montar({ errores: [{ codigo: 'E254', texto: 'No cuadra la cuota.' }] }), r = await m.ya()

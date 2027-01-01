@@ -11,9 +11,9 @@ import { firmanteDelPem } from '../../../supabase/functions/_shared/certificados
 import { AlmacenNoDeja, type Almacen, type ClienteBase } from '../../../supabase/functions/_shared/certificados/almacen'
 import { HaciendaDoble } from '../../../supabase/functions/_shared/hacienda/doble'
 import {
-  CERRADA, comprobarPuerta, HaciendaCerrada, leerConsulta, leerPresentacion, PuertaCerrada, RespuestaRara,
+  CERRADA, comprobarPuerta, cuerpoConsultar, cuerpoPresentar, HaciendaAeat, HaciendaCerrada, leerConsulta, leerPresentacion, PuertaCerrada, RespuestaRara,
 } from '../../../supabase/functions/_shared/hacienda/puerta'
-import { contabilizarTrasPresentar, type Dependencias, fichero303, presentar303, probar, yaPresentadoFuera } from '../../../supabase/functions/_shared/hacienda/acciones'
+import { contabilizarTrasPresentar, type Dependencias, fichero303, horaDeEspana, presentar303, probar, yaPresentadoFuera } from '../../../supabase/functions/_shared/hacienda/acciones'
 
 const CUENTA = 'c0000000-0000-4000-8000-00000000000a'
 const DECL = 'd0000000-0000-4000-8000-0000000000d1'
@@ -102,12 +102,13 @@ describe('presentar el 303', () => {
     // Lo que se le manda a Hacienda: primero la consulta, después la presentación con el fichero y el firmante.
     const doble = e.hacienda as HaciendaDoble
     expect(doble.llamadas.map((l) => l.servicio)).toEqual(['consultar', 'presentar', 'pdf'])
-    expect(doble.llamadas[0].peticion).toMatchObject({ NIF: 'B00000000', MOD: '303', EJF: 2026, PER: '3T' })
-    expect(doble.llamadas[1].peticion).toMatchObject({ MODELO: '303', EJERCICIO: '2026', PERIODO: '3T', FIR: 'FirmaBasica', FIRNIF: '00000000T', FIRNOMBRE: 'PERSONA DE PRUEBA' })
+    expect(doble.llamadas[0].peticion).toEqual({ NIF: 'B00000000', ANR: 'Empresa de Prueba, S.L.', MOD: '303', EJF: '2026', PER: '3T' })
+    expect(doble.llamadas[1].peticion).toMatchObject({ MODELO: '303', EJERCICIO: '2026', PERIODO: '3T', NRC: '', FIR: 'FirmaBasica', FIRNIF: '00000000T', FIRNOMBRE: 'PERSONA DE PRUEBA' })
     expect(String(doble.llamadas[1].peticion.F01)).toMatch(/^<T303020263T0000><AUX>/)
     // «Presentado» solo con el uso del certificado de esa persona.
     const presentada = e.rpcs[2].params
-    expect(presentada).toMatchObject({ p_return: DECL, p_user: 'u-1', p_use: 'uso-1' })
+    // La hora de Hacienda es la de España (10:30 en octubre = 8:30 UTC): se guarda con su desfase.
+    expect(presentada).toMatchObject({ p_return: DECL, p_user: 'u-1', p_use: 'uso-1', p_fecha: '2026-10-19T10:30+02:00' })
     const csv = String(presentada.p_csv)
     // El uso se cierra con el CSV enmascarado, nunca entero.
     expect(e.usos).toHaveLength(1)
@@ -121,7 +122,7 @@ describe('presentar el 303', () => {
   })
 
   it('si Hacienda ya tiene ese 303 no se presenta otra vez (sería complementaria), y se dice', async () => {
-    const doble = new HaciendaDoble({ presentadas: [{ ejercicio: '2026', modelo: '303', periodo: '3T', nif: 'B00000000', csv: 'ABCDEFGHIJKL1234', expediente: null, justificante: '3032600000099', justificanteAnterior: null, fechaHora: '2026-10-15T10:00:00Z' }] })
+    const doble = new HaciendaDoble({ presentadas: [{ ejercicio: '2026', modelo: '303', periodo: '3T', nif: 'B00000000', csv: 'ABCDEFGHIJKL1234', expediente: null, justificante: '3032600000099', justificanteAnterior: null, fechaHora: '2026-10-15T10:00:00' }] })
     const e = entorno({ hacienda: doble })
     const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'ya_presentada' })
@@ -143,7 +144,7 @@ describe('presentar el 303', () => {
   })
 
   it('sin respuesta a tiempo: NO se sabe si llegó, y así se dice; no se apunta como presentada', async () => {
-    const e = entorno({ hacienda: new HaciendaDoble({ escenario: 'tiempo' }) })
+    const e = entorno({ hacienda: new HaciendaDoble({ escenario: 'tiempo', falla: 'presentar' }) })
     const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'tiempo', incierto: true })
     expect(s.mensaje).toBe('Hacienda no ha contestado en 30 segundos. No sabemos si ha llegado: compruébalo antes de repetir. Si al comprobarlo ya está presentado, apúntalo con «Ya lo presenté» y su CSV.')
@@ -151,8 +152,24 @@ describe('presentar el 303', () => {
     expect(e.usos).toEqual([expect.objectContaining({ resultado: 'error' })])
   })
 
+  it('si no se puede preguntar antes, no se presenta nada, y no se dice que «puede que haya llegado»', async () => {
+    for (const [escenario, motivo, dice] of [
+      ['tiempo', 'tiempo', 'Hacienda no ha contestado a tiempo.'],
+      // Una página de acceso en vez de la respuesta: antes se leía como «no lo tiene» y se presentaba.
+      ['rara', 'rara', 'Hacienda ha contestado a la consulta algo que no se entiende.'],
+    ] as const) {
+      const doble = new HaciendaDoble({ escenario, falla: 'consultar' })
+      const e = entorno({ hacienda: doble })
+      const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+      expect(s).toEqual({ ok: false, motivo, incierto: false, mensaje: `No se ha presentado nada: antes se le pregunta a Hacienda si ya lo tiene, y no se ha podido. ${dice}` })
+      expect(doble.llamadas.map((l) => l.servicio)).toEqual(['consultar'])
+      expect(e.rpcs.find((r) => r.fn === 'conta_impuesto_hacienda_apunte')!.params).toMatchObject({ p_service: 'query', p_result: 'error' })
+      expect(e.usos[0].resultado).toBe('error')
+    }
+  })
+
   it('una respuesta que no se entiende tampoco se da por presentada', async () => {
-    const e = entorno({ hacienda: new HaciendaDoble({ escenario: 'rara' }) })
+    const e = entorno({ hacienda: new HaciendaDoble({ escenario: 'rara', falla: 'presentar' }) })
     const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'rara', incierto: true })
     expect(e.fns()).not.toContain('conta_impuesto_presentada')
@@ -199,7 +216,7 @@ describe('probar con Hacienda', () => {
     const s = await probar(e.d, { usuario: 'u-1', confirmacion: CONF })
     expect(s.ok).toBe(true)
     expect(s.mensaje).toMatch(/^Funciona · probado con Hacienda el \d{2}\/\d{2}\/\d{4}\.$/)
-    expect((e.hacienda as HaciendaDoble).llamadas).toEqual([expect.objectContaining({ servicio: 'consultar', peticion: expect.objectContaining({ NIF: '00000000T' }) })])
+    expect((e.hacienda as HaciendaDoble).llamadas).toEqual([expect.objectContaining({ servicio: 'consultar', peticion: { NIF: '00000000T', ANR: 'PERSONA DE PRUEBA', MOD: '303', EJF: String(new Date().getFullYear() - 1) } })])
     expect(e.usos[0]).toMatchObject({ resultado: 'ok', mensaje: s.mensaje })
   })
 
@@ -213,15 +230,15 @@ describe('probar con Hacienda', () => {
 })
 
 describe('«Ya lo presenté fuera»', () => {
-  const fuera = { usuario: 'u-1', declaracion: DECL, nif: 'B00000000', modelo: '303', ejercicio: 2026, periodo: '3T', cuenta: CUENTA }
-  const presentada = { ejercicio: '2026', modelo: '303', periodo: '3T', nif: 'B00000000', csv: 'ABCDEFGHIJKL1234', expediente: null, justificante: '3032600000099', justificanteAnterior: null, fechaHora: '2026-10-15T10:00:00Z' }
+  const fuera = { usuario: 'u-1', declaracion: DECL, nif: 'B00000000', nombre: 'Empresa de Prueba, S.L.', modelo: '303', ejercicio: 2026, periodo: '3T', cuenta: CUENTA }
+  const presentada = { ejercicio: '2026', modelo: '303', periodo: '3T', nif: 'B00000000', csv: 'ABCDEFGHIJKL1234', expediente: null, justificante: '3032600000099', justificanteAnterior: null, fechaHora: '2026-10-15T10:00:00' }
 
   it('con certificado: la consulta lo confirma, se apunta comprobado con su justificante y se trae el PDF del CSV', async () => {
     const e = entorno({ hacienda: new HaciendaDoble({ presentadas: [presentada] }) })
     const s = await yaPresentadoFuera(e.d, { ...fuera, csv: 'abcd efgh ijkl 1234', confirmacion: CONF })
     expect(s).toMatchObject({ ok: true, comprobada: true, pide_pdf: false })
     expect(e.rpcs.find((r) => r.fn === 'conta_impuesto_fuera')!.params).toMatchObject({
-      p_csv: 'ABCDEFGHIJKL1234', p_comprobada: true, p_justificante: '3032600000099', p_fecha: '2026-10-15T10:00:00Z', p_use: 'uso-1',
+      p_csv: 'ABCDEFGHIJKL1234', p_comprobada: true, p_justificante: '3032600000099', p_fecha: '2026-10-15T10:00:00+02:00', p_use: 'uso-1',
     })
     expect(e.pdfs).toHaveLength(1)
     expect(e.usos[0]).toMatchObject({ resultado: 'ok', referencia: '************1234' })
@@ -283,31 +300,107 @@ describe('la puerta: cerrada salvo que Julio la abra', () => {
   })
 })
 
+// Los ejemplos de las Especificaciones de Presentación Directa, Consulta y
+// Validación v3.0 (§1.3), tal cual, con sus datos de relleno. El PDF trae
+// comillas tipográficas y le falta una coma detrás del NRE: aquí, JSON válido.
+const CORRECTA_OFICIAL = {
+  'CodigoSeguroVerificacion ': 'AAAAAAAAAAAAAAAA', Fecha: '2020-09-03', Hora: '14:04', Expediente: '2020111111111111',
+  NIFPresentador: '999999999', ApellidosNombrePresentador: 'XXXXXXXXXXXX', TipoRepresentacion: 'Colaborador',
+  NIFDeclarante: '88888888', ApellidosNombreDeclarante: 'YYYYYYYYYYY', Modelo: '111', Ejercicio: '2020', Periodo: '01',
+  Justificante: '9999999999999', Idioma: 'ES', urlPdf: 'https://www2.agenciatributaria.gob.es/wlpl/...', NRE: ' VEG4910000646BGFKQJ1LW',
+  avisos: ['20932 - Verifique el contenido de las claves 00634 (pág. 42)', '20933 - Verifique el contenido de las claves 00635 (pág. 42) y 00211 (pág. 37)'],
+  advertencias: ['16412 - No puede aplicarse la clave [00583] mientras existan saldos pendientes de aplicación de deducciones por doble imposición',
+    '16413 - No puede aplicarse la clave [00585] mientras existan saldos pendientes'],
+}
+const ERROR_OFICIAL = 'E00 - Error.  Código de error: E00000000000C Ejemplo 23/10/2020 08:49:12'
+
+// La consulta, con los campos y las longitudes de consultas.xsd.
+const declaracion = (o: { csv?: string } = {}) =>
+  '<respuestaCorrecta><ejercicio>2026</ejercicio><modelo>303</modelo><periodo>3T</periodo><nif>B00000000</nif>' +
+  `<csv>${o.csv ?? 'ABCDEFGHIJKL1234'}</csv><expediente>202630300000000A</expediente><justificante>3032600000001</justificante>` +
+  '<fechaYHoraPresentacion>2026-10-15T10:00:00</fechaYHoraPresentacion></respuestaCorrecta>'
+const consulta = (dentro: string) => `<?xml version="1.0" encoding="UTF-8"?><servicioConsultasDirectas>${dentro}</servicioConsultasDirectas>`
+
 describe('leer lo que contesta Hacienda', () => {
-  it('una presentación correcta, con los nombres de las Especificaciones v3.0', () => {
-    const r = leerPresentacion(JSON.stringify({
-      CodigoSeguroVerificacion: 'ABCDEFGHIJKL1234', Fecha: '19-10-2026', Hora: '10:00:00', Expediente: '303-0001', NIFPresentador: '00000000T',
-      TipoRepresentacion: 'Nombre propio', NIFDeclarante: 'B00000000', Justificante: '3032600000001', NRCPago: '', ImporteAIngresar: '0,00',
-      urlPdf: 'https://www2.agenciatributaria.gob.es/x', avisos: ['A1'], advertencias: [],
-    }))
-    expect(r).toMatchObject({ ok: true, csv: 'ABCDEFGHIJKL1234', justificante: '3032600000001', nrc: null, urlPdf: 'https://www2.agenciatributaria.gob.es/x', avisos: ['A1'] })
+  it('una presentación correcta: el ejemplo oficial', () => {
+    const esperado = {
+      ok: true, csv: 'AAAAAAAAAAAAAAAA', fecha: '2020-09-03', hora: '14:04', expediente: '2020111111111111', justificante: '9999999999999',
+      nifPresentador: '999999999', tipoRepresentacion: 'Colaborador', nifDeclarante: '88888888', nrc: null, importe: null,
+      urlPdf: 'https://www2.agenciatributaria.gob.es/wlpl/...', avisos: CORRECTA_OFICIAL.avisos, advertencias: CORRECTA_OFICIAL.advertencias,
+    }
+    expect(leerPresentacion(JSON.stringify({ respuesta: { correcta: CORRECTA_OFICIAL } }))).toEqual(esperado)
+    // El nombre del CSV lleva un espacio en el ejemplo; sin él, igual.
+    const { 'CodigoSeguroVerificacion ': csv, ...resto } = CORRECTA_OFICIAL
+    expect(leerPresentacion(JSON.stringify({ respuesta: { correcta: { CodigoSeguroVerificacion: csv, ...resto } } }))).toEqual(esperado)
   })
-  it('con errores: cada uno con su código, y sin CSV', () => {
-    expect(leerPresentacion(JSON.stringify({ errores: ['E00012 El NIF no está identificado', { codigo: 'E00045', descripcion: 'Casilla [27] incorrecta' }] })))
-      .toEqual({ ok: false, errores: [{ codigo: 'E00012', texto: 'El NIF no está identificado' }, { codigo: 'E00045', texto: 'Casilla [27] incorrecta' }] })
+  it('con errores: el ejemplo oficial, cada uno con su código, y sin CSV', () => {
+    expect(leerPresentacion(JSON.stringify({ respuesta: { errores: [ERROR_OFICIAL, 'El servicio no está disponible'] } })))
+      .toEqual({ ok: false, errores: [{ codigo: 'E00000000000C', texto: 'Ejemplo 23/10/2020 08:49:12' }, { codigo: 'SIN_CODIGO', texto: 'El servicio no está disponible' }] })
   })
   it('lo que no se entiende es «no sabemos si se ha presentado», nunca un sí ni un no', () => {
     expect(() => leerPresentacion('<html>error</html>')).toThrow(RespuestaRara)
-    expect(() => leerPresentacion('{}')).toThrow('Hacienda ha contestado sin CSV y sin errores. No sabemos si se ha presentado: compruébalo antes de repetir.')
+    for (const x of ['{}', 'null', '[]', '{"respuesta":{}}', '{"respuesta":{"correcta":{"Justificante":"9999999999999"}}}', '{"respuesta":{"errores":[]}}']) {
+      expect(() => leerPresentacion(x)).toThrow('Hacienda ha contestado sin CSV y sin errores. No sabemos si se ha presentado: compruébalo antes de repetir.')
+    }
   })
   it('la consulta (consultas.xsd): las declaraciones con su CSV', () => {
-    const xml = '<respuesta><declaraciones><declaracion><ejercicio>2026</ejercicio><modelo>303</modelo><periodo>3T</periodo><nif>B00000000</nif>' +
-      '<csv>ABCDEFGHIJKL1234</csv><expediente>E1</expediente><justificante>3032600000001</justificante><just_anterior></just_anterior>' +
-      '<fechaYHoraPresentacion>2026-10-15 10:00:00</fechaYHoraPresentacion></declaracion></declaraciones></respuesta>'
-    expect(leerConsulta(xml)).toEqual([{ ejercicio: '2026', modelo: '303', periodo: '3T', nif: 'B00000000', csv: 'ABCDEFGHIJKL1234', expediente: 'E1',
-      justificante: '3032600000001', justificanteAnterior: null, fechaHora: '2026-10-15 10:00:00' }])
-    expect(leerConsulta('<respuesta><declaraciones/></respuesta>')).toEqual([])
-    expect(() => leerConsulta('no es xml')).toThrow(RespuestaRara)
+    const una = { ejercicio: '2026', modelo: '303', periodo: '3T', nif: 'B00000000', csv: 'ABCDEFGHIJKL1234', expediente: '202630300000000A',
+      justificante: '3032600000001', justificanteAnterior: null, fechaHora: '2026-10-15T10:00:00' }
+    expect(leerConsulta(consulta(declaracion()))).toEqual([una])
+    expect(leerConsulta(consulta(declaracion() + declaracion({ csv: 'ZZZZZZZZZZZZ9999' })))).toEqual([una, { ...una, csv: 'ZZZZZZZZZZZZ9999' }])
+    expect(leerConsulta(consulta(declaracion()).replace(/<(\/?)([a-zA-Z_]+)>/g, '<$1ns:$2>'))).toEqual([una])
+  })
+  it('«no hay ninguna» solo lo dice la respuesta entera del servicio, vacía', () => {
+    expect(leerConsulta(consulta(''))).toEqual([])
+    expect(leerConsulta('<servicioConsultasDirectas/>')).toEqual([])
+  })
+  it('un <error> de Hacienda no es «no hay ninguna»: se para y se enseña lo que dice', () => {
+    expect(() => leerConsulta(consulta('<error><descripcionError>El par&#225;metro ANR es obligatorio</descripcionError></error>')))
+      .toThrow('Hacienda no ha dado la consulta: «El parámetro ANR es obligatorio».')
+  })
+  it('una página, una respuesta cortada o una declaración a medias tampoco', () => {
+    for (const x of ['no es xml', '', '<!DOCTYPE html><html><body>Identificación</body></html>', consulta(declaracion()).slice(0, -20),
+      consulta('<otraCosa/>'), consulta(declaracion().replace(/<csv>.*<\/csv>/, ''))]) {
+      expect(() => leerConsulta(x)).toThrow(RespuestaRara)
+    }
+  })
+})
+
+describe('lo que se le manda a Hacienda', () => {
+  const red = (cuerpo: string) => {
+    const pedidas: { url: string; init: RequestInit }[] = []
+    const h = new HaciendaAeat('pruebas', {
+      crearCliente: () => ({ close: () => {} }),
+      pedir: (url, init) => { pedidas.push({ url, init }); return Promise.resolve(new Response(cuerpo)) },
+    }, () => Promise.reject(new Error('no')))
+    return { h, pedidas }
+  }
+  const material = { cert: 'c', key: 'k' }
+
+  it('la consulta lleva el NIF, el nombre, el modelo y el ejercicio, que son obligatorios, y en su orden', async () => {
+    const { h, pedidas } = red(consulta(''))
+    expect(await h.consultar(material, { nif: 'B00000000', nombre: 'Peña & Prueba, S.L.', modelo: '303', ejercicio: 2026, periodo: '3T' })).toEqual([])
+    expect(pedidas[0].init.body).toBe('NIF=B00000000&ANR=Pe%C3%B1a+%26+Prueba%2C+S.L.&MOD=303&EJF=2026&PER=3T')
+    expect(cuerpoConsultar({ nif: 'B00000000', nombre: 'X', modelo: '303', ejercicio: 2026 })).toEqual({ NIF: 'B00000000', ANR: 'X', MOD: '303', EJF: '2026' })
+  })
+  it('sin el nombre no se pregunta: ni sale', async () => {
+    const { h, pedidas } = red(consulta(''))
+    await expect(h.consultar(material, { nif: 'B00000000', nombre: ' ', modelo: '303', ejercicio: 2026 })).rejects.toThrow('Para preguntar a Hacienda hacen falta el NIF, el nombre, el modelo y el ejercicio.')
+    expect(pedidas).toEqual([])
+  })
+  it('la presentación: todos los parámetros, con el NRC vacío si no se paga con él', async () => {
+    const p = { modelo: '303', ejercicio: 2026, periodo: '3T', fichero: '<T3030>', firmante: { nif: '00000000T', nombre: 'PERSONA DE PRUEBA', nifEntidad: null } }
+    const { h, pedidas } = red(JSON.stringify({ respuesta: { correcta: CORRECTA_OFICIAL } }))
+    expect(await h.presentar(material, p)).toMatchObject({ ok: true, csv: 'AAAAAAAAAAAAAAAA' })
+    expect(JSON.parse(String(pedidas[0].init.body))).toEqual({ MODELO: '303', EJERCICIO: '2026', PERIODO: '3T', NRC: '', IDI: 'ES', F01: '<T3030>', FIR: 'FirmaBasica', FIRNIF: '00000000T', FIRNOMBRE: 'PERSONA DE PRUEBA' })
+    expect(cuerpoPresentar({ ...p, nrc: 'NRC-DE-PRUEBA' }).NRC).toBe('NRC-DE-PRUEBA')
+  })
+  it('la hora de Hacienda es la de España: +02:00 en verano y +01:00 en invierno', () => {
+    expect(horaDeEspana('2026-07-15T10:00:00')).toBe('2026-07-15T10:00:00+02:00')
+    expect(horaDeEspana('2027-01-20T09:15')).toBe('2027-01-20T09:15+01:00')
+    expect(horaDeEspana('2026-10-15T10:00:00Z')).toBe('2026-10-15T10:00:00Z')
+    expect(horaDeEspana('ayer')).toBeNull()
+    expect(horaDeEspana(null)).toBeNull()
   })
 })
 

@@ -18,9 +18,16 @@
 //   · los NIF, ajustados a la derecha y con ceros a la izquierda;
 //   · todos los importes, positivos (el signo «N» es para los reintegros).
 //
+// Las posiciones 323-387 del registro 2 (retenciones por Administración) se las
+// salta el texto del BOE: salen del diseño de la Agencia Tributaria. Son
+// numéricas: a ceros en todas las claves menos la E (administradores), que lleva
+// en HACIENDA ESTATAL lo retenido. Hasta el 01/01/2027 iban en blanco, y Hacienda
+// rechaza un numérico en blanco.
+//
+// Del campo 389 (stock options de empresa emergente) y su importe (395-407,
+// nuevo en 2026) Sumied no pregunta: van a cero.
+//
 // Lo que el anexo NO dice, y se decide aquí a la vista:
-//   · las posiciones 323-387 del registro 2 no las describe el texto
-//     (DR190.sinDescribir): van en blanco;
 //   · el separador entre registros: el texto no lo nombra. Se usa CRLF, uno
 //     detrás de cada registro;
 //   · la tabla de provincias del anexo vigente no trae «JAÉN 23» (el
@@ -216,6 +223,11 @@ function registro2(d: Datos190, p: Perceptor190): string {
     const gastos = c('GASTOS DEDUCIBLES')
     poner(r, gastos, importe(p.gastos ?? 0, gastos.lon))
   }
+  // Los administradores: lo retenido, todo a la Hacienda estatal (Sumied no reparte con las forales).
+  if (p.clave === 'E') {
+    const estado = parte(c('RETENCIONES E INGRESOS A CUENTA INGRESADOS EN EL ESTADO'), 'HACIENDA ESTATAL')
+    poner(r, estado, importe(p.retenciones, estado.hasta - estado.desde + 1))
+  }
   if (p.clave === 'A') poner(r, c('CONTRATO O RELACIÓN'), p.contrato ?? '1')
   return r.join('')
 }
@@ -257,7 +269,7 @@ export function nifValido(v: string): boolean {
 
 function validarEntrada(d: Datos190): string[] {
   const f: string[] = []
-  if (!Number.isInteger(d.ejercicio) || d.ejercicio < 2025) f.push(`Este diseño es para el 190 del ejercicio 2025 en adelante, no para ${d.ejercicio}.`)
+  if (!Number.isInteger(d.ejercicio) || d.ejercicio < 2026) f.push(`Este diseño es para el 190 del ejercicio 2026 en adelante, no para ${d.ejercicio}.`)
   if (!nifValido(d.nif)) f.push(`El NIF de la empresa («${d.nif}») no es válido.`)
   if (!alfanumerico(d.nombre, 40).trim()) f.push('Falta la razón social.')
   if (!/^\d{13}$/.test(d.numero)) f.push('El número identificativo de la declaración tiene que tener 13 cifras.')

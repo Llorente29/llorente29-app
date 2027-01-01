@@ -14,7 +14,7 @@ import {
 } from '../../../supabase/functions/_shared/impuestos/modelo190'
 import { DR190 } from '../../../supabase/functions/_shared/impuestos/dr190'
 // @ts-expect-error: el script es .mjs sin tipos
-import { leer, moduloTs, REFERENCIA, MODULO, TEXTO } from '../../../scripts/conta/s02/dr190.mjs'
+import { leer, moduloTs, REFERENCIA, MODULO, TEXTO, TEXTO_AEAT } from '../../../scripts/conta/s02/dr190.mjs'
 
 const base = (o: Partial<Datos190> = {}): Datos190 => ({
   ejercicio: 2026,
@@ -33,20 +33,37 @@ const en = (r: string, desde: number, hasta: number) => r.slice(desde - 1, hasta
 
 describe('el diseño, sacado del anexo del BOE', () => {
   it('el JSON y el módulo son los que salen del texto (scripts/conta/s02/dr190.mjs comprobar)', () => {
-    const ref = leer(readFileSync(TEXTO, 'utf8'))
+    const ref = leer(readFileSync(TEXTO, 'utf8'), readFileSync(TEXTO_AEAT, 'utf8'))
     expect(readFileSync(REFERENCIA, 'utf8')).toBe(JSON.stringify(ref, null, 2) + '\n')
     expect(readFileSync(MODULO, 'utf8')).toBe(moduloTs(ref))
   })
 
-  it('500 posiciones; el registro 1 entero descrito y en el 2 solo falta 323-387', () => {
+  it('500 posiciones; los dos registros, enteros y sin huecos', () => {
     expect(DR190.longitud).toBe(500)
     expect(DR190.sinDescribir['1']).toEqual([])
-    expect(DR190.sinDescribir['2']).toEqual([{ desde: 323, hasta: 387 }])
+    expect(DR190.sinDescribir['2']).toEqual([])
+  })
+
+  it('323-387: lo que se salta el BOE sale del diseño de la Agencia Tributaria, partido por Administración', () => {
+    const c = DR190.registros['2'].find((x) => x.desde === 323)
+    expect(c).toMatchObject({ hasta: 387, lon: 65, tipo: 'Numérico' })
+    expect(c?.partes.filter((x) => x.hasta - x.desde === 12).map((x) => `${x.desde}-${x.hasta} ${x.texto}`)).toEqual([
+      '323-335 HACIENDA ESTATAL. Campo numérico',
+      '336-348 COMUNIDAD FORAL DE NAVARRA.',
+      '349-361 DIPUTACIÓN FORAL DE ARABA/ÁLAVA.',
+      '362-374 DIPUTACIÓN FORAL DE GIPUZKOA.',
+      '375-387 DIPUTACIÓN FORAL DE BIZKAIA.',
+    ])
+  })
+
+  it('el campo nuevo de 2026: 395-407, numérico, y blancos desde la 408', () => {
+    expect(DR190.boe).toBe('BOE-A-2026-25479')
+    expect(DR190.registros['2'].filter((x) => x.desde >= 395).map((x) => [x.desde, x.hasta, x.tipo])).toEqual([[395, 407, 'Numérico'], [408, 500, 'Blancos']])
   })
 
   it('las provincias salen del anexo: 01-53 y 98; Jaén, de la versión de 2022 (la vigente la perdió)', () => {
     expect(DR190.provincias.find((x) => x.codigo === '23')?.fuente).toMatch(/2022-12-20 · BOE-A-2022-21459/)
-    expect(DR190.provincias.filter((x) => !x.fuente.startsWith('versión · vigente desde 2025-12-13')).map((x) => x.codigo)).toEqual(['23'])
+    expect(DR190.provincias.filter((x) => !x.fuente.startsWith('versión · vigente desde 2026-12-05')).map((x) => x.codigo)).toEqual(['23'])
     const p = provinciasDelAnexo()
     expect(p.has('28')).toBe(true)
     expect(p.has('53')).toBe(true)
@@ -107,8 +124,10 @@ describe('generar190: un año con un empleado y un profesional', () => {
     expect(en(a, 157, 157)).toBe('3')
     expect(en(a, 168, 168)).toBe('1')
     expect(en(a, 184, 196)).toBe('0000000127025') // gastos deducibles: 1.270,25
-    expect(en(a, 323, 387)).toBe(' '.repeat(65))
-    expect(en(a, 395, 500)).toBe(' '.repeat(106))
+    expect(en(a, 323, 387)).toBe('0'.repeat(65))
+    expect(en(a, 389, 389)).toBe('0')
+    expect(en(a, 395, 407)).toBe('0'.repeat(13))
+    expect(en(a, 408, 500)).toBe(' '.repeat(93))
   })
 
   it('registro 2 del profesional: clave G subclave 01, sin datos de la clave A', () => {
@@ -117,6 +136,13 @@ describe('generar190: un año con un empleado y un profesional', () => {
     expect(en(g, 153, 156)).toBe('0000')
     expect(en(g, 168, 168)).toBe('0')
     expect(en(g, 184, 196)).toBe('0'.repeat(13))
+  })
+
+  it('un administrador (clave E): lo retenido va también en la Hacienda estatal, y las forales a cero', () => {
+    const e = regs(generar190(base({ perceptores: [{ nif: '00000000T', nombre: 'Uno Uno, Ana', provincia: '28', clave: 'E', subclave: '01', integra: 12000, retenciones: 4200 }] })))[1]
+    expect(en(e, 95, 107)).toBe('0000000420000')
+    expect(en(e, 323, 335)).toBe('0000000420000')
+    expect(en(e, 336, 387)).toBe('0'.repeat(52))
   })
 
   it('la comprobación lo relee y suma lo mismo', () => {
@@ -142,7 +168,7 @@ describe('lo que no deja', () => {
   })
 
   it('un año anterior al diseño, y un 190 sin perceptores', () => {
-    expect(fallos(base({ ejercicio: 2024 })).join(' ')).toMatch(/2025 en adelante/)
+    expect(fallos(base({ ejercicio: 2025 })).join(' ')).toMatch(/2026 en adelante/)
     expect(fallos(base({ perceptores: [] })).join(' ')).toMatch(/sin percepciones/)
   })
 
@@ -155,10 +181,12 @@ describe('lo que no deja', () => {
     expect(c.fallos.join(' ')).toMatch(/percepciones y los perceptores suman/)
   })
 
-  it('la comprobación caza algo escrito en 323-387', () => {
+  it('la comprobación caza 323-387 y 395-407 en blanco, como salían antes', () => {
     const f = generar190(base())
     const [r1, a, g] = regs(f)
-    const malo = a.slice(0, 322) + 'X' + a.slice(323)
-    expect(comprobar190([r1, malo, g].map((r) => r + SALTO).join('')).fallos.join(' ')).toMatch(/323-387/)
+    for (const [desde, hasta] of [[323, 387], [395, 407]]) {
+      const malo = a.slice(0, desde - 1) + ' '.repeat(hasta - desde + 1) + a.slice(hasta)
+      expect(comprobar190([r1, malo, g].map((r) => r + SALTO).join('')).fallos.join(' ')).toMatch(new RegExp(`${desde}-${hasta}.*solo admite cifras`))
+    }
   })
 })
