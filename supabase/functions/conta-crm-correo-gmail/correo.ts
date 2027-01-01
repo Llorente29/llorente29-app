@@ -461,7 +461,9 @@ export function siguientePunto(bz: PuntoBuzon, t: Tanda, fechasMs: number[]): { 
   const base = t.caducado ? null : bz.sincro_cursor
   const marca = t.caducado ? t.hasta : (bz.sincro_hasta ?? t.hasta)
   const cursor = segundoLeido(fechasMs)
-  const avanza = cursor != null && cursor > (base ?? 0)
+  // Si Gmail no entregó la tanda por fecha creciente (correo importado), no se sabe qué hay por debajo del mayor: no se avanza (se lee una tanda mayor hasta terminar).
+  const enOrden = fechasMs.every((f, i) => i === 0 || !(f < fechasMs[i - 1]))
+  const avanza = enOrden && cursor != null && cursor > (base ?? 0)
   return {
     campos: { ...(t.caducado ? { history_id: null } : {}), sincro_hasta: marca, sincro_cursor: avanza ? cursor : base },
     atascado: !avanza,

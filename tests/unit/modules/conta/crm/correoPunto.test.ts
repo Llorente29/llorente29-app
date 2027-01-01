@@ -130,6 +130,12 @@ describe('correo · el punto de lectura de un buzón', () => {
     expect([...cursores].sort((a, b) => a - b)).toEqual(cursores)
     expect(new Set(cursores).size).toBe(cursores.length)
   })
+  it('si las fechas de la tanda no vienen en orden creciente, el cursor no avanza (no se salta lo viejo)', () => {
+    const t = { ids: ['a', 'b'], quedan: 5, hasta: '1000', completo: false, siguiente: null, caducado: false }
+    const r = siguientePunto({ history_id: null, sincro_cursor: 100, sincro_hasta: null }, t, [9_000_000, 1_000_000])
+    expect(r.atascado).toBe(true)
+    expect(r.campos.sincro_cursor).toBe(100)
+  })
   it('si Gmail no da historyId en el perfil, no se borra el que había', () => {
     const t = { ids: [], quedan: 0, hasta: null, completo: true, siguiente: null, caducado: false }
     expect(siguientePunto({ history_id: '777', sincro_cursor: null, sincro_hasta: null }, t, []).campos).toMatchObject({ history_id: '777' })
