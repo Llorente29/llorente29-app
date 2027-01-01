@@ -32,12 +32,17 @@ export function seLlevaFuera(c: Pick<FilaBandeja, 'externo_crm' | 'externo_hasta
   return !(c.ultima_entrada_at && c.externo_hasta && Date.parse(c.ultima_entrada_at) > Date.parse(c.externo_hasta))
 }
 
+/** HOY3 · De quién es una conversación: su responsable; si no, el de su ficha; si no, quien lleva a ese cliente en su cartera. */
+export function quienLleva(c: Pick<FilaBandeja, 'responsable' | 'ficha_responsable' | 'cartera_responsable'>): string | null {
+  return c.responsable ?? c.ficha_responsable ?? c.cartera_responsable ?? null
+}
+
 /** ¿Entra esta conversación en esta vista? `yo`: el usuario de quien mira. */
 export function enVista(c: FilaBandeja, v: Vista, yo: string | null): boolean {
   const abierta = c.estado !== 'cerrada'
   switch (v) {
-    case 'mias': return abierta && !!yo && (c.responsable ?? c.ficha_responsable) === yo
-    case 'sin_asignar': return abierta && !c.responsable && !c.ficha_responsable && !!c.registro_id && !(seLlevaFuera(c) && c.externo_responsable)
+    case 'mias': return abierta && !!yo && quienLleva(c) === yo
+    case 'sin_asignar': return abierta && !quienLleva(c) && !!c.registro_id && !(seLlevaFuera(c) && c.externo_responsable)
     case 'sin_contestar': return c.estado === 'sin_contestar' && !seLlevaFuera(c)
     case 'abiertas': return abierta
     case 'por_clasificar': return abierta && !c.registro_id && !c.cliente_nombre

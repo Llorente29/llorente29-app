@@ -17,6 +17,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
 import { leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
+import { quienLleva } from '@/modules/conta/crm/bandejaModelo'
 import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
 import { useEnvioConDeshacer, type Pendiente } from '@/modules/conta/crm/envioDeshacerHook'
 import { partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
@@ -28,13 +29,13 @@ import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { AREAS, NOMBRE_AREA, type Area } from '@/modules/conta/crm/equipo/organigrama'
 import { enOrden, usePapeles } from '@/modules/conta/crm/equipo/papeles'
 import { Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
-import { leerAreas, leerFichasHoy } from '@/modules/conta/crm/hoy/api'
+import { leerAreas, leerFichasHoy, leerTareasHoy } from '@/modules/conta/crm/hoy/api'
 import { Bloques } from '@/modules/conta/crm/hoy/Bloques'
 import { Detalle } from '@/modules/conta/crm/hoy/Detalle'
 import FueraHoy from '@/modules/conta/crm/hoy/FueraHoy'
 import { Repasar } from '@/modules/conta/crm/hoy/Repasar'
 import { bloquesDe, fraseAtrasado, fraseHoy, seccionar } from '@/modules/conta/crm/hoy/secciones'
-import { euros, mananaALasNueve, nombreDePila, saludo, totales, type FichasHoy, type FilaHoy } from '@/modules/conta/crm/hoy/modelo'
+import { euros, mananaALasNueve, nombreDePila, quienTarea, saludo, totales, type FichasHoy, type FilaHoy } from '@/modules/conta/crm/hoy/modelo'
 import './hoy.css'
 
 const ICONO = { tarea: CheckCircle2, mensaje: MessageCircle, parado: AlertTriangle } as const
@@ -85,7 +86,7 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
   }
 
   // ── Los datos: tareas y mensajes con lo de siempre; las fichas, con la función de Hoy, y las de todos solo si se piden.
-  const tareasQ = useQuery({ queryKey: ['crm', cuenta, 'hoy', 'tareas'], queryFn: () => tareasApi.leerTareas(cuenta, 'todas', {}, 2000), refetchInterval: 60_000, retry: 1 })
+  const tareasQ = useQuery({ queryKey: ['crm', cuenta, 'hoy', 'tareas'], queryFn: () => leerTareasHoy(cuenta), refetchInterval: 60_000, retry: 1 })
   const bandejaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000, retry: 1 })
   const externasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'wa-externas'], queryFn: () => canal.externasWa(cuenta), refetchInterval: 60_000, retry: false })
   const deFichas = de === 'todos' ? 'todos' : 'yo'
@@ -117,8 +118,8 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
 
   const tareas = useMemo(() => tareasQ.data ?? [], [tareasQ.data])
   const deEse = useCallback((u: string | null) => ({
-    tareas: tareas.filter((t) => !!u && t.responsable_id === u),
-    mensajes: mensajes.filter((c) => !!u && (c.responsable ?? c.ficha_responsable) === u),
+    tareas: tareas.filter((t) => !!u && quienTarea(t) === u),
+    mensajes: mensajes.filter((c) => !!u && quienLleva(c) === u),
   }), [tareas, mensajes])
   const mio = useMemo(() => deEse(yo), [deEse, yo])
   const elegido = useMemo(() => (de === 'yo' ? mio : de === 'todos' ? { tareas, mensajes } : deEse(de)), [de, mio, deEse, tareas, mensajes])

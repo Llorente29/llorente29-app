@@ -1,0 +1,21 @@
+{
+ "_que": "La bandeja del CRM entera · una función nueva y una reemplazada, solo de lectura. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2027-01-01T18:45Z",
+ "tanda": {
+  "supabase/migrations/20270101T1930_4qjybg_bandeja_entera.sql": "30c73d74998c3de945b00ca2322d098f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_crm_canal_bandeja(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

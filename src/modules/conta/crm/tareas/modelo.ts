@@ -21,6 +21,8 @@ export interface TareaFila {
   vence_at: string | null
   empieza_at: string | null
   responsable_id: string | null
+  /** HOY3 · Sin responsable: quien lleva a su cliente en la cartera (solo lo rellena lo que lee Hoy). */
+  cartera_responsable?: string | null
   creada_por: string | null
   registro_id: string | null
   registro_titulo: string | null

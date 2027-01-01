@@ -28,8 +28,7 @@ import {
 import * as canal from '@/modules/conta/crm/canal'
 import { nombresDeEtiqueta,
   colorAvatar, cuentas, espera, filtrar, horaCorta, horaLarga, iniciales, seLlevaFuera, sinCitar, VISTAS,
-  canalDeLaDireccion, type FiltroCanal, type Vista,
-} from '@/modules/conta/crm/bandejaModelo'
+  canalDeLaDireccion, type FiltroCanal, type Vista, quienLleva } from '@/modules/conta/crm/bandejaModelo'
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
 import { Adjuntos, MarcoCorreo, TextoPlano } from '@/modules/conta/crm/correoPiezas'
@@ -368,7 +367,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
             {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
-              : filas.map((c) => <FilaLista nombreEtiqueta={nombreEtiqueta} key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} borrador={borradores.has(c.id)} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
+              : filas.map((c) => <FilaLista nombreEtiqueta={nombreEtiqueta} key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} borrador={borradores.has(c.id)} alElegir={() => setSel(c.id)} responsable={nombreDe(quienLleva(c))} responsableId={quienLleva(c)}
                   notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)}
                   revisar={revisarQ.data?.get(c.id) ?? 0} />)}
           </div>
@@ -605,10 +604,10 @@ function Conversacion(props: {
     void hacer(async () => {
       await tareas.crearTarea(cuenta, {
         titulo: titulo.trim(), conversacion_id: c.id, registro_id: c.registro_id ?? undefined,
-        responsable_id: c.responsable ?? c.ficha_responsable ?? yo ?? undefined,
+        responsable_id: quienLleva(c) ?? yo ?? undefined,
       })
       await tareasQ.refetch()
-      const quien = personas.find((p) => p.user_id === (c.responsable ?? c.ficha_responsable ?? yo))?.nombre
+      const quien = personas.find((p) => p.user_id === (quienLleva(c) ?? yo))?.nombre
       return `Tarea creada${quien ? ` para ${quien}` : ''}: «${titulo.trim()}». Está en Tareas y arriba de esta conversación.`
     })
   }
@@ -658,7 +657,7 @@ function Conversacion(props: {
           <div className="bdj-acciones">
             <label className="bdj-sub" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
               <Users size={ICONO} aria-hidden="true" />
-              <select className="bdj-select" aria-label="Responsable" value={c.responsable ?? c.ficha_responsable ?? ''} disabled={ocupado}
+              <select className="bdj-select" aria-label="Responsable" value={quienLleva(c) ?? ''} disabled={ocupado}
                 onChange={(e) => {
                   const id = e.target.value
                   if (!id) return

@@ -7,8 +7,10 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as canal from '@/modules/conta/crm/canal'
-import * as tareasApi from '@/modules/conta/crm/tareas/api'
 import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
+import { quienLleva } from '@/modules/conta/crm/bandejaModelo'
+import { leerTareasHoy } from './api'
+import { quienTarea } from './modelo'
 import { seccionar } from './secciones'
 
 const RATO = 300_000
@@ -17,7 +19,7 @@ const RATO = 300_000
 export function useParaHoy(cuentaDada: string | null | undefined, yo: string | null | undefined): number | null {
   const enabled = useCrmEnElMenu() && !!cuentaDada && !!yo
   const cuenta = cuentaDada ?? ''
-  const tareasQ = useQuery({ queryKey: ['crm', cuenta, 'hoy', 'tareas'], queryFn: () => tareasApi.leerTareas(cuenta, 'todas', {}, 2000), enabled, staleTime: RATO, retry: 1 })
+  const tareasQ = useQuery({ queryKey: ['crm', cuenta, 'hoy', 'tareas'], queryFn: () => leerTareasHoy(cuenta), enabled, staleTime: RATO, retry: 1 })
   const bandejaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), enabled, staleTime: RATO, retry: 1 })
   const externasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'wa-externas'], queryFn: () => canal.externasWa(cuenta), enabled, staleTime: RATO, retry: false })
   const tareas = tareasQ.data
@@ -29,8 +31,8 @@ export function useParaHoy(cuentaDada: string | null | undefined, yo: string | n
     if (!enabled || !tareas || !conversaciones || !listoExternas) return null
     const mensajes = canal.conExternas(conversaciones, externas ?? [])
     return seccionar({
-      tareas: tareas.filter((t) => t.responsable_id === yo),
-      mensajes: mensajes.filter((c) => (c.responsable ?? c.ficha_responsable) === yo),
+      tareas: tareas.filter((t) => quienTarea(t) === yo),
+      mensajes: mensajes.filter((c) => quienLleva(c) === yo),
     }).hoy.length
   }, [enabled, tareas, conversaciones, externas, listoExternas, yo])
 }
