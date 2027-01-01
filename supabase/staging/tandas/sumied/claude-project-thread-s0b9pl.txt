@@ -1,0 +1,3 @@
+# BS2 · Cambiar la cuota desde Bitrix: precio por meses y «donde» en la aprobación. Misma firma; se puede pasar dos veces.
+supabase/migrations/20270101T1200_s0b9pl_bs2_cambiar_desde_bitrix.sql
+supabase/staging/sql/20270101_s0b9pl_bs2_cambiar_desde_bitrix_prueba.sql

@@ -9,6 +9,7 @@
 // modelo de la ficha del G04 (modeloFicha). Así la pestaña y Sumied dicen
 // siempre lo mismo: el recibo línea a línea, los cobros y los servicios.
 
+import { conHueco } from '../modules/conta/crm/clientes/ficha/cobrar/antesDespues'
 import { modeloFicha, type Tono } from '../modules/conta/gestoria/g04/modelo'
 import type { DatosClientes, DatosFicha, Fila } from '../modules/conta/gestoria/g04/datos'
 import { mesSiguiente, totalDelRecibo } from '../../supabase/functions/conta-bitrix-pestana/escribir'
@@ -175,7 +176,9 @@ export type Cambio =
   | { accion: 'alta'; servicio: string; nombre: string; desde: string; dia?: string; documento?: string | null }
   | { accion: 'baja'; linea: string; mes: string; dia?: string }
   | { accion: 'servicio'; servicio: string | null; nivel: string | null; paquete: string | null; texto: string; desde: string }
-  | { accion: 'tarifa'; linea: string; servicio: string; nivel: string | null; precio: number | null; porTrabajador: boolean; motivo: string; desde: string }
+  | { accion: 'tarifa'; linea: string; servicio: string; nivel: string | null; precio: number | null; porTrabajador: boolean; motivo: string; desde: string
+      /** BS2 · Con precio especial: «siempre» (en adelante, el precio del cliente), «mes» (solo el de «desde») o «meses» (de «desde» a «hasta», los dos AAAA-MM-01). */
+      duracion?: 'siempre' | 'mes' | 'meses'; hasta?: string }
   | { accion: 'solicitud'; solicitud: string; tipo: 'alta' | 'baja'; nombre: string; servicio: string | null; desde: string }
 
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -201,6 +204,13 @@ function conElCambio(clientes: unknown, clienteId: string, empresaId: string, c:
       nivel_id: null, paquete_id: null, empleado_nombre: c.nombre.trim().toUpperCase(), importe_propio: null, periodo: 'mes', desde: c.desde, hasta: null }] }
   }
   if (c.accion === 'baja') return { ...d, asignaciones: asignaciones.map((a) => (String(a.id).replace(/^linea:/, '') === c.linea ? { ...a, hasta: c.mes } : a)) }
+  // BS2 · Un mes o unos meses: el precio se pone en ESA cuota (precios_mes), haciendo hueco, como la ventana de cobros de Sumied; manda sobre
+  // su importe propio y sobre la tarifa.
+  if (c.accion === 'tarifa' && c.precio !== null && c.duracion && c.duracion !== 'siempre') {
+    const desde = c.desde.slice(0, 7), hasta = c.duracion === 'mes' ? desde : (c.hasta ?? c.desde).slice(0, 7)
+    return { ...d, asignaciones: asignaciones.map((a) => (String(a.id).replace(/^linea:/, '') !== c.linea ? a
+      : { ...a, precios_mes: [...conHueco(filas(a.precios_mes), desde, hasta), { id: 'nuevo', desde: `${desde}-01`, hasta: `${hasta}-01`, importe: c.precio, motivo: '' }] })) }
+  }
   // Nivel y precio especial: solo cuenta el mes que viene, así que basta con poner el nivel nuevo en su línea y añadir el precio suyo.
   const conNivel = asignaciones.map((a) => (String(a.id).replace(/^linea:/, '') === c.linea && c.nivel ? { ...a, nivel_id: c.nivel } : a))
   const precios = filas(d.precios)
@@ -212,7 +222,8 @@ function conElCambio(clientes: unknown, clienteId: string, empresaId: string, c:
 /** «El recibo de diciembre pasa de 225,00 € a 250,00 € (+25,00 €)», con la misma cuenta que la ficha del G04. */
 export function reciboPrevisto(r: Fila, hoy: string, empresaId: string, c: Cambio): { mes: string; antes: number; despues: number; frase: string } {
   const clienteId = String(r.cliente ?? '')
-  const mes = mesSiguiente(hoy)
+  // BS2 · Un precio de un mes o de unos meses se ve en el recibo de su primer mes, no en el del que viene.
+  const mes = c.accion === 'tarifa' && c.duracion && c.duracion !== 'siempre' ? c.desde.slice(0, 7) : mesSiguiente(hoy)
   const antes = totalDelRecibo(r.clientes, clienteId, empresaId, mes)
   const despues = totalDelRecibo(conElCambio(r.clientes, clienteId, empresaId, c), clienteId, empresaId, mes)
   const dif = despues - antes

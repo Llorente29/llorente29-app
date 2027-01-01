@@ -42,7 +42,7 @@ const NUEVA = 'linea:nueva'
 const NUEVO = 'servicio-nuevo'
 
 /** Los precios por meses que quedan al poner uno encima: el nuevo hace hueco (_conta_linea_precio_hueco). */
-function conHueco(puestos: Fila[], desde: string, hasta: string | null): Fila[] {
+export function conHueco(puestos: Fila[], desde: string, hasta: string | null): Fila[] {
   return puestos.flatMap((p) => {
     const d = mesDe(p.desde), h = p.hasta ? mesDe(p.hasta) : null
     if ((hasta !== null && d > hasta) || (h !== null && h < desde)) return [p]

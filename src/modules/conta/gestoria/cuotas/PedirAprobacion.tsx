@@ -37,7 +37,7 @@ export function PedirAprobacion({ vista, mesTexto, alPedir, alContestar }: {
         <details className="g5-apoyo">
           <summary>{cambiosTexto(q.n)} desde la última aprobación{q.mios > 0 ? ` (${q.mios === q.n ? 'todos tuyos' : `${q.mios} tuyo${q.mios === 1 ? '' : 's'}`})` : ''}</summary>
           <ul aria-label="Quién ha cambiado qué">
-            {q.cambios.map((c, i) => <li key={i}>{diaYHora(c.cuando)} · {c.mio ? 'Tú' : c.quien ?? 'Una persona'} · {c.cliente ?? 'todos los clientes'} · {c.que}</li>)}
+            {q.cambios.map((c, i) => <li key={i}>{diaYHora(c.cuando)} · {c.mio ? 'Tú' : c.quien ?? 'Una persona'} · {c.cliente ?? 'todos los clientes'} · {c.que}{c.donde === 'Bitrix' ? ' · en Bitrix' : ''}</li>)}
             {q.n > q.cambios.length && <li>…y {q.n - q.cambios.length} más, anteriores.</li>}
           </ul>
         </details>

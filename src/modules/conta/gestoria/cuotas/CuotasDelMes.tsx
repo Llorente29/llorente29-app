@@ -9,6 +9,7 @@ import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { mesEnPalabras } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { BloqueAprobar, PersonasQueAprueban } from './AprobarCuotas'
 import { PedirAprobacion } from './PedirAprobacion'
+import { SelectorMes } from './SelectorMes'
 import type { Aprobadores, CambioCuota, FueraDelMes, VistaAprobacion } from './datos'
 import type { ComoVa } from './trasPausa'
 import { informePrevisto } from './resumenPrevisto'
@@ -257,7 +258,7 @@ export function CuotasDelMes({ filas, va = null, mes, empresa, puedeCambiar, rut
               {empresas.map((e) => <button key={e.id} type="button" className="g4-boton" data-tipo={e.id === empresaId ? 'primario' : undefined} aria-pressed={e.id === empresaId} onClick={() => alCambiarEmpresa(e.id)}>{e.nombre}</button>)}
             </div>
           )}
-          <label className="g5-apoyo">Mes <input className="g4-campo" type="month" aria-label="Mes" value={mes} onChange={(e) => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) alCambiarMes(e.target.value) }} /></label>
+          <SelectorMes mes={mes} alCambiar={alCambiarMes} />
           <Link className="g4-boton" to={rutaRevisar}>Revisar el cobro</Link>
           <button type="button" className="g4-boton" disabled={!filas.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar('excel') })}>Descargar el informe (Excel)</button>
           <button type="button" className="g4-boton" disabled={!filas.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar('pdf') })}>Resumen en PDF</button>

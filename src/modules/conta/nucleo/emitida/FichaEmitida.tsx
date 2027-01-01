@@ -42,6 +42,8 @@ import { MayorEnElPanel } from '../ficha/MayorEnElPanel'
 import { PanelDocumento } from '../ficha/PanelDocumento'
 import { Ventana } from '../piezas/Ventana'
 import { CasillaLupa } from '../piezas/Lupa'
+import { SelectorPeriodo } from '../piezas/SelectorPeriodo'
+import { leerEjercicios } from '@/modules/conta/services/diarioService'
 import { aVisual, nombreDeSerie } from '../recibida/fichaErp10'
 import { FaltaEn } from '../recibida/faltaEn'
 import { LocalizacionRegistros } from '../serie/LocalizacionRegistros'
@@ -105,6 +107,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const empL = useLeer(accountId && empresa ? () => deLaEmpresa(accountId, empresa, hoy) : null, `${accountId}:${empresa}:emitida-empresa:${vuelta}`)
   const emp = useUltimo(empL.datos, empresa ?? '')
   const calendario = useLeer(accountId && empresa ? () => calendarioDe(accountId, empresa) : null, `${accountId}:${empresa}:calendario`).datos ?? null
+  const ejercicios = useLeer(accountId && empresa ? () => leerEjercicios(accountId, empresa) : null, `${accountId}:${empresa}:ejercicios`).datos ?? []
   const localesL = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}:locales`).datos
   const locales = useMemo(() => localesL ?? [], [localesL])
   const cola = useUltimo(useLeer(de === 'asiento' && accountId && empresa ? () => colaEmitidas(accountId, empresa) : null, `${accountId}:${empresa}:cola-emitidas:${vuelta}`).datos, empresa ?? '')
@@ -468,7 +471,11 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
               <Recuadro nombre="Factura">
                 <Fila columnas="minmax(118px,0.6fr) 56px minmax(148px,0.8fr) 78px 90px 92px minmax(0,1fr)">
                   <CampoPl rotulo="Tipo de introducción" para="ke-tipo" gris><input id="ke-tipo" readOnly tabIndex={-1} value="Factura expedida" /></CampoPl>
-                  <CampoPl rotulo="Periodo" para="ke-ejercicio" gris title={`Se declara en el ${trimestreDe(b.fecha)}`}><input id="ke-ejercicio" className="pl-codigo" readOnly tabIndex={-1} value={ejercicio} /></CampoPl>
+                  <CampoPl rotulo="Periodo" para="ke-ejercicio" gris={modo !== 'a_mano' || !ejercicios.length} title={`Se declara en el ${trimestreDe(b.fecha)}`}>
+                    {modo === 'a_mano' && ejercicios.length > 0
+                      ? <SelectorPeriodo id="ke-ejercicio" className="pl-codigo" fecha={b.fecha} ejercicios={ejercicios} hoy={hoy} poner={(x) => ed.poner('fecha', x)} />
+                      : <input id="ke-ejercicio" className="pl-codigo" readOnly tabIndex={-1} value={ejercicio} />}
+                  </CampoPl>
                   <CampoPl rotulo="Serie" para="ke-serie" gris><input id="ke-serie" readOnly tabIndex={-1} value={`${SERIE_EXPEDIDAS} · Facturas expedidas`} /></CampoPl>
                   <CampoPl rotulo="Documento" para="kf-serie" gris title={enSerie ? ayudaDelDocumento({ serie: SERIE_EXPEDIDAS, numero: enSerie.numero, erp10Serie: enSerie.erp10Serie, erp10Documento: enSerie.erp10Documento }) : docVisto.titulo}>
                     <input id="kf-serie" className="pl-codigo" readOnly tabIndex={-1} data-prueba="documento" value={docVisto.valor} />

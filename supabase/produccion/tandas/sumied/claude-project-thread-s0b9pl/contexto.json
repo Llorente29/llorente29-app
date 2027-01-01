@@ -1,0 +1,8 @@
+{
+ "_que": "BS2 · contexto; el de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T12:00Z",
+ "tanda": {
+  "supabase/migrations/20270101T1200_s0b9pl_bs2_cambiar_desde_bitrix.sql": "e248ffbc454e925c1f8978c479c136bb"
+ },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}
