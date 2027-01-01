@@ -156,7 +156,7 @@ export function confirmarCertificado(certificado: string, accion: 'test' | 'file
 export type SalidaHacienda = { ok: boolean; mensaje: string; motivo?: string; [k: string]: unknown }
 
 /** Llama a conta-hacienda. Nunca lanza: si la función contesta con un error, su cuerpo dice por qué. */
-export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_190' | 'fichero_180' | 'fichero_390' | 'fichero_347' | 'fichero_349' | 'presentar_303' | 'ya_presentado_fuera' | 'probar', cuerpo: Record<string, unknown> = {}): Promise<SalidaHacienda> {
+export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_111' | 'fichero_115' | 'fichero_190' | 'fichero_180' | 'fichero_390' | 'fichero_347' | 'fichero_349' | 'presentar_303' | 'ya_presentado_fuera' | 'probar', cuerpo: Record<string, unknown> = {}): Promise<SalidaHacienda> {
   hayBase()
   const { data, error } = await supabase!.functions.invoke('conta-hacienda', { body: { accion, ...cuerpo } })
   if (!error && data && typeof data === 'object' && 'ok' in data) return data as SalidaHacienda
@@ -168,6 +168,32 @@ export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_190' 
     return { ok: false, motivo: 'fallo', mensaje: `La conexión con Hacienda ha contestado ${ctx.status}. No se ha enviado nada nuevo.` }
   }
   return { ok: false, motivo: 'fallo', mensaje: `No se ha podido hablar con la conexión con Hacienda${error ? ` (${error.message})` : ''}. No se ha enviado nada.` }
+}
+
+/** Baja un fichero oficial que ha preparado conta-hacienda, en ISO-8859-1, como lo lee Hacienda. Devuelve con qué nombre. */
+export function bajarFicheroOficial(s: SalidaHacienda, siNo: string): string {
+  const bytes = Uint8Array.from(String(s.fichero ?? ''), (ch) => ch.charCodeAt(0) & 0xff)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'text/plain;charset=iso-8859-1' }))
+  a.download = String(s.nombre ?? siNo)
+  a.click()
+  URL.revokeObjectURL(a.href)
+  return a.download
+}
+
+/** Los bancos de una empresa en los que se puede domiciliar: con su IBAN, y de él solo el final. */
+export async function bancosConIban(empresa: string, cuenta: string): Promise<{ id: string; nombre: string; final: string }[]> {
+  const { data, error } = await tabla('treasury_account').select('id, name, iban').eq('account_id', cuenta).eq('company_id', empresa).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).order('name')
+  if (error) throw new Error(`No se han podido leer los bancos: ${error.message}`)
+  return ((data ?? []) as { id: string; name: string; iban: string }[]).map((b) => ({ id: b.id, nombre: b.name, final: b.iban.slice(-4) }))
+}
+
+/** Cómo está puesto el pago de una declaración sin presentar. */
+export async function pagoDeDeclaracion(id: string, cuenta: string): Promise<{ domiciliado: boolean; banco: string | null }> {
+  const { data, error } = await tabla('tax_return').select('payment_mode, payment_treasury_account_id').eq('id', id).eq('account_id', cuenta).maybeSingle()
+  if (error) throw new Error(`No se ha podido leer cómo se paga: ${error.message}`)
+  const f = data as { payment_mode: string | null; payment_treasury_account_id: string | null } | null
+  return { domiciliado: f?.payment_mode === 'direct_debit', banco: f?.payment_treasury_account_id ?? null }
 }
 
 /** ¿Está abierta la puerta de Hacienda? Sin respuesta, cerrada (y se dice). */

@@ -29,6 +29,7 @@
 //   fichero390 ANU1b · Lo mismo con el 390 (diseño de registro dr390e2026.xlsx de la AEAT).
 //   fichero347 ANU1d · Lo mismo con el 347 (diseño de la Orden EHA/3012/2008, con la HAC/1431/2025).
 //   fichero349 349a2 · Lo mismo con el 349 (diseño de la Orden EHA/769/2010, con la HFP/1111/2020).
+//   ficheroRetenciones  Lo mismo con el 111 y el 115 (diseños dr111e16v18 y DR115e15v13 de la AEAT).
 //   fuera      «Ya lo presenté fuera»: con el CSV. Con certificado, se
 //              comprueba con la consulta (ese CSV, ese NIF, ese modelo y
 //              periodo) y se trae el PDF por la URL del CSV; si no responde,
@@ -48,6 +49,7 @@ import { comprobar347, FicheroNoVale347, generar347, type Datos347 } from '../im
 import { comprobar349, FicheroNoVale349, generar349, type Datos349 } from '../impuestos/modelo349.ts'
 import { comprobar190, FicheroNoVale as FicheroNoVale190, generar190, type Datos190 } from '../impuestos/modelo190.ts'
 import { comprobar180, FicheroNoVale as FicheroNoVale180, generar180, type Datos180, type Inmueble180 } from '../impuestos/modelo180.ts'
+import { FicheroNoValeRetenciones, generarRetenciones, type DatosRetenciones, type ModeloRetenciones } from '../impuestos/modeloRetenciones.ts'
 import { type Hacienda, PuertaCerrada, RespuestaRara } from './puerta.ts'
 
 export interface Dependencias {
@@ -454,6 +456,44 @@ export async function fichero390(base: ClienteBase, programa: Dependencias['prog
     return {
       ok: true, fichero, nombre: `390_${x.ejercicio}.txt`,
       mensaje: `El fichero del 390 de ${x.ejercicio}, comprobado contra el diseño de Hacienda. Antes de presentarlo, súbelo al «Importar» de la sede para que lo valide la AEAT.`,
+    }
+  } catch (e) {
+    const f = porQueFalla(e)
+    return { ok: false, motivo: f.motivo, mensaje: f.mensaje }
+  }
+}
+
+/** Lo que da la base para el fichero del 111 o del 115 (conta_impuesto_retenciones_fichero). */
+interface DatosFicheroRetenciones {
+  modelo: ModeloRetenciones; ejercicio: number; periodo: string; nif: string; nombre: string; nombre_pila: string | null
+  tipo: DatosRetenciones['tipo']; iban: string | null; casillas: Record<string, number>
+}
+
+/**
+ * «Descargar el fichero oficial» del 111 y del 115: generado recorriendo el diseño de
+ * registro de la AEAT y comprobado releyéndolo, también contra las casillas de la
+ * declaración. No llama a Hacienda. La base dice si la persona puede
+ * (conta_impuesto_gestiona) y da los datos (conta_impuesto_retenciones_fichero, que no
+ * los da con un error sin resolver o un aviso sin mirar en lo comprobado).
+ */
+export async function ficheroRetenciones(base: ClienteBase, programa: Dependencias['programa'], a: { usuario: string; declaracion: string; empresa: string }): Promise<Salida> {
+  try {
+    const puede = await rpc<boolean>(base, 'conta_impuesto_gestiona', { p_user: a.usuario, p_company: a.empresa })
+    if (puede !== true) return { ok: false, motivo: 'no_deja', mensaje: 'No puedes bajar el fichero de los impuestos de esta empresa.' }
+    const x = await rpc<DatosFicheroRetenciones>(base, 'conta_impuesto_retenciones_fichero', { p_return: a.declaracion })
+    let fichero: string
+    try {
+      fichero = generarRetenciones({
+        modelo: x.modelo, ejercicio: x.ejercicio, periodo: x.periodo, nif: x.nif, nombre: x.nombre, nombrePila: x.nombre_pila, tipo: x.tipo, iban: x.iban,
+        casillas: Object.fromEntries(Object.entries(x.casillas).map(([k, v]) => [k, Number(v)])), programa,
+      })
+    } catch (e) {
+      const fallos = e instanceof FicheroNoValeRetenciones ? e.fallos : ['No se ha podido generar el fichero.']
+      return { ok: false, motivo: 'fichero', mensaje: `El fichero no sale: ${fallos.join(' ')}`, fallos }
+    }
+    return {
+      ok: true, fichero, nombre: `${x.nif}_${x.ejercicio}_${x.periodo}.${x.modelo}`,
+      mensaje: `el ${x.modelo} del ${x.periodo}/${x.ejercicio}, comprobado contra el diseño de Hacienda.`,
     }
   } catch (e) {
     const f = porQueFalla(e)

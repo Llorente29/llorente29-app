@@ -10,6 +10,7 @@
 //   · Solo entra en un lote lo revisado (estado «listo») y, por ahora, solo el
 //     303: es lo único que Sumied presenta. El 111 y el 115 listos se cuentan
 //     aparte y la confirmación dice que se presentan fuera (decisión 3, 19/10).
+//     Su fichero oficial sí se descarga, con el del 303 (conFichero).
 
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import type { TonoChip } from '@/modules/conta/diseno/valores'
@@ -290,6 +291,25 @@ export function loteDe(elegidos: ClienteDespacho[]): Lote {
   const listos = [...aPresentar, ...fuera]
   const suma = (r: ModeloCliente['resultado']) => listos.filter((x) => x.modelo.resultado === r).reduce((s, x) => s + (x.modelo.importe ?? 0), 0)
   return { clientes: elegidos.length, aPresentar, fuera, sinRevisar, sinCertificado, aIngresar: suma('to_pay'), aCompensar: suma('to_offset') }
+}
+
+/** Los modelos revisados de los que Sumied prepara el fichero oficial. Para bajarlo no hace falta el certificado del cliente. */
+const CON_FICHERO = ['303', '111', '115'] as const
+export type ConFichero = { cliente: ClienteDespacho; modelo: ModeloCliente; declaracion: string; accion: `fichero_${typeof CON_FICHERO[number]}` }
+export function conFichero(elegidos: ClienteDespacho[]): ConFichero[] {
+  return elegidos.flatMap((cliente) => cliente.modelos.flatMap((modelo) => {
+    const k = CON_FICHERO.find((x) => x === modelo.modelo)
+    return k && modelo.estado === 'listo' && modelo.declaracion ? [{ cliente, modelo, declaracion: modelo.declaracion, accion: `fichero_${k}` as const }] : []
+  }))
+}
+
+/** Lo que dice el lote al bajar: cuántos ficheros, y cada uno que no ha salido con su porqué. */
+export function textoDescargados(bien: number, fallos: string[]): string {
+  const todos = bien + fallos.length
+  if (fallos.length === 0) return bien === 1
+    ? 'Descargado 1 fichero. Súbelo en la web de Hacienda y luego trae su justificante.'
+    : `Descargados ${bien} ficheros. Súbelos en la web de Hacienda y luego trae sus justificantes.`
+  return `Descargados ${bien} de ${todos}. No se han podido: ${fallos.join(' · ')}`
 }
 
 /** «1 cliente elegido · 3 modelos listos · 4.902,10 € a ingresar». */

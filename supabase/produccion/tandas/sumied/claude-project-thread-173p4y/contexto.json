@@ -1,0 +1,19 @@
+{
+ "_que": "El fichero del 111 y del 115 · una función nueva de solo lectura. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T13:10Z",
+ "tanda": {
+  "supabase/migrations/20270101T1400_173p4y_fichero_111_115.sql": "2a19b75a7b5f4cf7380558fe841a41a5"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

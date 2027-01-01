@@ -181,6 +181,11 @@ test('El 111 y el 115 del 4T: calcular desde el diario, la [01] a mano, revisado
   await expect(tira.getByRole('button').filter({ hasText: 'Retenciones · 111' })).toContainText('Revisado · para presentar')
   await expect(preparar.getByRole('button', { name: 'Presentar el 111' })).toBeDisabled()
   await expect(preparar).toContainText('Presentar desde Sumied sigue cerrado hasta que se abra la conexión con Hacienda')
+  // El fichero oficial, y cómo se paga: con su botón o, si hay un aviso sin mirar, diciendo por qué no sale todavía.
+  const fichero = preparar.locator('[data-prueba="fichero-oficial"]')
+  await expect(fichero.getByRole('button', { name: 'Descargar el fichero oficial' })).toBeVisible()
+  await expect(fichero).toContainText(/Súbelo en la web de Hacienda|El fichero sale cuando des por/)
+  await expect(fichero).toContainText(/[Dd]omicilia/)
   await sinDesbordar(page)
   await fotos(page, 'retenciones-111-revisado')
 
