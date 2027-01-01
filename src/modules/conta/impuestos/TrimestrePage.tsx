@@ -532,7 +532,7 @@ type Check = { clave: string; resultado: 'ok' | 'warning' | 'error'; titulo: str
  * Lo que se hace con un 111 o un 115 sin presentar: calcular (o volver a
  * calcular) desde el diario, escribir la [01] del 111 con su motivo, y
  * «Revisado: pasar a presentar». Ya revisado, su fichero oficial, para subirlo en
- * la web de Hacienda. Presentar sigue cerrado hasta que se abra la conexión con
+ * la web de Hacienda. Presentar desde Sumied, solo con la conexión con
  * Hacienda: se dice, y se ofrece traer lo presentado fuera.
  */
 function Preparar({ m, d: datos, ejercicio, trimestre, hoy: dia, deRuta, alHacer }: {
@@ -582,10 +582,9 @@ function Preparar({ m, d: datos, ejercicio, trimestre, hoy: dia, deRuta, alHacer
           <p className="s-trimestre-ok">✓ Revisado: listo para presentar.</p>
           {modelo === '115' && d.resultado === 'no_activity'
             ? <p className="s-apoyo">En el {trimestre} no se pagó ningún alquiler con retención: el 115 no se presenta.</p>
-            : <RetencionesFichero key={d.id} modelo={modelo} declaracion={d.id} cuenta={d.cuenta} empresa={datos.empresa.id} aPagar={d.resultado === 'to_pay'}
+            : <RetencionesFichero key={d.id} modelo={modelo} declaracion={d.id} cuenta={d.cuenta} empresa={datos.empresa.id} nombre={datos.empresa.razon_social || datos.empresa.nombre}
+                ejercicio={ejercicio} periodo={trimestre} resultado={d.resultado} importe={d.importe}
                 domiciliacion={m.domiciliacion} presentacion={m.presentacion} hoy={dia} avisos={lista} alHacer={alHacer} />}
-          <Boton disabled title="La conexión con Hacienda está cerrada">Presentar el {modelo}</Boton>
-          <p className="s-apoyo">Presentar desde Sumied sigue cerrado hasta que se abra la conexión con Hacienda.</p>
           <div className="s-impuestos-fila-botones">
             {!deRuta && <BotonEnlace a={`${rutaImpuestos('presentados')}?fuera=1`}>Ya lo presenté fuera</BotonEnlace>}
             <BotonCalcular variante="enlace" texto="Volver a calcular (vuelve a borrador)" alCalcular={calcular} />

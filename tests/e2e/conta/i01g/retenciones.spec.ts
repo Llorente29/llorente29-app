@@ -180,7 +180,7 @@ test('El 111 y el 115 del 4T: calcular desde el diario, la [01] a mano, revisado
   await expect(dice(page)).toContainText('El 111 del 4T queda listo para presentar.')
   await expect(tira.getByRole('button').filter({ hasText: 'Retenciones · 111' })).toContainText('Revisado · para presentar')
   await expect(preparar.getByRole('button', { name: 'Presentar el 111' })).toBeDisabled()
-  await expect(preparar).toContainText('Presentar desde Sumied sigue cerrado hasta que se abra la conexión con Hacienda')
+  await expect(preparar.locator('[data-prueba="por-que-no-envia"]')).toContainText(/la conexión con Hacienda no está abierta|La conexión con Hacienda|se presenta domiciliado|certificado|da por bueno/)
   // El fichero oficial, y cómo se paga: con su botón o, si hay un aviso sin mirar, diciendo por qué no sale todavía.
   const fichero = preparar.locator('[data-prueba="fichero-oficial"]')
   await expect(fichero.getByRole('button', { name: 'Descargar el fichero oficial' })).toBeVisible()
@@ -188,6 +188,46 @@ test('El 111 y el 115 del 4T: calcular desde el diario, la [01] a mano, revisado
   await expect(fichero).toContainText(/[Dd]omicilia/)
   await sinDesbordar(page)
   await fotos(page, 'retenciones-111-revisado')
+
+  // 4b · Con la conexión abierta (simulada aquí: no se llama a nadie): se enseña qué se va a mandar antes de confirmar, y una prueba se dice que es una prueba.
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) })
+  const enviados: unknown[] = []
+  await page.route(/\/functions\/v1\/conta-hacienda/, (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fallback()
+    const c = r.request().postDataJSON() as { accion: string }
+    if (c.accion === 'puerta') return r.fulfill(json({ ok: true, abierta: true, entorno: 'pruebas', mensaje: 'Es el entorno de PRUEBAS de Hacienda.', modelos: null }))
+    enviados.push(c)
+    return r.fulfill(json({ ok: true, prueba: true, mensaje: 'PRUEBA, no es una presentación. La declaración sigue sin presentar.' }))
+  })
+  await page.route(/\/rpc\/conta_cert_confirmar/, (r) => r.fulfill(json('00000000-0000-4000-8000-000000000009')))
+  await page.route(/\/rpc\/conta_impuesto_certificados_ver/, (r) => r.fulfill(json({ presentador: { certificado: 'c' }, certificados: [{ id: 'c', titular: 'CERTIFICADO INVENTADO', caduca: '2099-01-01T00:00:00Z', estado: 'active' }] })))
+  await page.route(/\/rest\/v1\/tax_return\?select=payment_mode/, (r) => {
+    const fila = { payment_mode: 'direct_debit', payment_treasury_account_id: 'b' }
+    return r.fulfill(json((r.request().headers().accept ?? '').includes('pgrst.object') ? fila : [fila]))
+  })
+  await page.route(/\/rest\/v1\/treasury_account\?select=id%2C(\+|%20)?name%2C(\+|%20)?iban|\/rest\/v1\/treasury_account\?select=id,name,iban/, (r) => r.fulfill(json([{ id: 'b', name: 'Banco de prueba', iban: 'ES0000000000000000000000' }])))
+  await ir(page, 'impuestos/trimestre/2026/4T')
+  await tira.getByRole('button').filter({ hasText: 'Retenciones · 111' }).click()
+  await expect(preparar.locator('[data-prueba="fichero-oficial"]')).toBeVisible()
+  const avisos = preparar.locator('[data-prueba="avisos-sin-mirar"] li')
+  for (let quedan = await avisos.count(); quedan > 0; quedan--) {
+    await avisos.first().getByRole('button', { name: 'Dar por bueno' }).click()
+    await avisos.first().getByLabel('Por qué está bien').fill('Mirado en la prueba')
+    await avisos.first().getByRole('button', { name: 'Dar por bueno' }).click()
+    await expect(avisos).toHaveCount(quedan - 1)
+  }
+  await preparar.getByRole('button', { name: 'Mandar una prueba del 111' }).click()
+  const pregunta = page.getByRole('dialog', { name: '¿Mandar esta prueba a Hacienda?' })
+  const filas = pregunta.locator('[data-prueba="datos-del-envio"] dt')
+  await expect(filas).toHaveText(['Empresa', 'Modelo', 'Periodo', 'Importe', 'Pago', 'Certificado'])
+  await expect(pregunta).toContainText(`${euros(r111)} €`)
+  await expect(pregunta).toContainText('Domiciliado en Banco de prueba, cuenta ···· 0000')
+  await foto(page, 'retenciones-111-confirmar')
+  await pregunta.getByRole('button', { name: 'Sí, mandar la prueba' }).click()
+  await expect(dice(page)).toContainText('PRUEBA, no es una presentación')
+  expect(enviados).toMatchObject([{ accion: 'presentar', confirmacion: '00000000-0000-4000-8000-000000000009' }])
+  await expect(tira.getByRole('button').filter({ hasText: 'Retenciones · 111' })).toContainText('Revisado · para presentar')
+  await page.unrouteAll({ behavior: 'wait' })
 
   // 5 · El 115: un arrendador con dos facturas cuenta una vez.
   await tira.getByRole('button').filter({ hasText: 'Alquiler · 115' }).click()

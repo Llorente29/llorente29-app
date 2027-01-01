@@ -1,8 +1,8 @@
 {
- "_que": "El fichero del 111 y del 115 · una función nueva de solo lectura. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2027-01-01T13:10Z",
+ "_que": "El envío a Hacienda común · dos funciones nuevas para el servidor. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T14:00Z",
  "tanda": {
-  "supabase/migrations/20270101T1400_173p4y_fichero_111_115.sql": "596d1ff96934c87f040d089f93b10cc3"
+  "supabase/migrations/20270101T1600_173p4y_envio_comun.sql": "54ed1165f0e836d87d0bb471061812d1"
  },
  "contexto": {
   "tablas": [],

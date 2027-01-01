@@ -16,7 +16,7 @@
 //     por ahora, solo el 303 se presenta desde Sumied. Antes de presentar, la
 //     confirmación con la lista; si la conexión con Hacienda está cerrada, el
 //     botón dice por qué (regla 8). Por detrás, de uno en uno, con lo que ya
-//     existe: conta_cert_confirmar y conta-hacienda «presentar_303».
+//     existe: conta_cert_confirmar y conta-hacienda «presentar».
 //   · Cada cosa importante dice en pantalla qué ha pasado (regla 8).
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -446,7 +446,7 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
       try {
         if (!x.cliente.certificado.id || !x.modelo.declaracion) throw new Error('falta el certificado o la declaración')
         const token = await confirmarCertificado(x.cliente.certificado.id, 'file', x.modelo.declaracion, x.cliente.empresa)
-        const s = await hacienda('presentar_303', { declaracion: x.modelo.declaracion, confirmacion: token })
+        const s = await hacienda('presentar', { declaracion: x.modelo.declaracion, confirmacion: token })
         if (!s.ok) throw new Error(s.mensaje)
         hechos.push(x.cliente.nombre)
         const sus = suspendidos.filter((y) => y.empresa_cliente === x.cliente.empresa).map((y) => y.suspension_id)
@@ -461,7 +461,7 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
     setEnviando(null)
     alTerminar(fallos.length === 0
       ? { tono: 'ok', texto: `Presentados ${hechos.length} ${hechos.length === 1 ? 'modelo' : 'modelos'} a Hacienda: ${hechos.join(', ')}.${apuntados ? ` El motivo queda en la línea de tiempo de ${apuntados === 1 ? 'su cliente suspendido' : `sus ${apuntados} clientes suspendidos`}.` : ''}` }
-      : { tono: 'falta', texto: `Presentados ${hechos.length} de ${lote.aPresentar.length}. No se han presentado: ${fallos.join(' · ')}` })
+      : { tono: 'falta', texto: `Presentados ${hechos.length} de ${lote.aPresentar.length}. Mira estos antes de repetir: ${fallos.join(' · ')}` })
   }
 
   return (

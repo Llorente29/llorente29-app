@@ -62,8 +62,8 @@ export interface DeclaracionVer {
   registro: { cuando: string; quien: string | null; que: string; a: string | null; mensaje: string | null; servicio: string | null; resultado: string | null }[]
 }
 
-/** Lo que dice la puerta de Hacienda (conta-hacienda, accion «puerta»). */
-export interface Puerta { abierta: boolean; entorno: 'cerrada' | 'doble' | 'pruebas' | 'produccion' | 'desconocido'; mensaje: string }
+/** Lo que dice la puerta de Hacienda (conta-hacienda, accion «puerta»). `modelos`: los que se pueden presentar de verdad; sin él, no se limita. */
+export interface Puerta { abierta: boolean; entorno: 'cerrada' | 'doble' | 'pruebas' | 'produccion' | 'desconocido'; mensaje: string; modelos?: string[] | null }
 
 const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
@@ -304,7 +304,8 @@ export function botonPresentar(d: DeclaracionVer, puerta: Puerta | null): Boton 
   if (!d.presentador.puedo_presentar) return no('No tienes permiso para presentar con este certificado: pídeselo a quien lo subió.')
   if (!puerta) return no('Comprobando la conexión con Hacienda…')
   if (!puerta.abierta) return no(`${puerta.mensaje} Mientras, puedes descargar el fichero oficial, presentarlo tú en la sede de Hacienda y luego apuntarlo con «Ya lo presenté fuera».`)
-  return { activo: true, texto, porque: puerta.entorno === 'doble' ? puerta.mensaje : null }
+  if (puerta.modelos && !puerta.modelos.includes('303')) return no('El 303 todavía no se presenta desde Sumied. Descarga el fichero oficial y preséntalo tú en la sede de Hacienda.')
+  return { activo: true, texto: puerta.entorno === 'pruebas' ? 'Mandar una prueba' : texto, porque: puerta.mensaje || null }
 }
 
 /** «Descargar el fichero oficial»: por qué no sale todavía (la base tampoco lo prepara), o null si sale. */
@@ -343,16 +344,6 @@ export function textoPago(d: DeclaracionVer): string {
 /** ¿Todavía se puede domiciliar? */
 export const sePuedeDomiciliar = (d: DeclaracionVer): boolean =>
   d.declaracion?.resultado === 'to_pay' && !!d.domiciliacion && d.hoy <= d.domiciliacion && ['draft', 'reviewed'].includes(d.declaracion.estado)
-
-/** La confirmación antes de enviar: lo que se presenta, cómo se paga y que enviar supone aceptar los datos. */
-export function textoConfirmar(d: DeclaracionVer): string {
-  const r = d.declaracion
-  if (!r) return ''
-  const que = `${tituloIva(d, 'medio')} de ${d.ejercicio}`
-  const res = r.resultado === 'to_pay' || r.resultado === 'to_refund' || r.resultado === 'to_offset'
-    ? `${eurosExactos(r.importe ?? 0)} ${textoResultado(r.resultado)}` : textoResultado(r.resultado)
-  return `Vas a presentar a Hacienda el ${que}: ${res}. ${textoPago(d)} Al enviarlo aceptas estos datos como tuyos.`
-}
 
 /** Después de presentar: qué queda por hacer en el panel. */
 export function siguientePaso(d: DeclaracionVer): 'contabilizar' | 'casar' | 'nada' | null {

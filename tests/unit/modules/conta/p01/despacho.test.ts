@@ -126,11 +126,14 @@ describe('P01 · el lote: solo lo revisado, y por ahora solo el 303', () => {
   })
   it('por qué no presenta: nunca en silencio (regla 8)', () => {
     const l = loteDe([de('Talleres de Prueba Ruiz')])
-    expect(porQueNoPresenta(l, { abierta: false, mensaje: 'La conexión con Hacienda está cerrada.' }, true)).toBe('La conexión con Hacienda está cerrada.')
-    expect(porQueNoPresenta(l, null, true)).toMatch(/Mirando/)
-    expect(porQueNoPresenta(l, { abierta: true, mensaje: '' }, true)).toBeNull()
-    expect(porQueNoPresenta(l, { abierta: true, mensaje: '' }, false)).toMatch(/Solo la administración/)
-    expect(porQueNoPresenta(loteDe([de('Hostal de Prueba Mayor')]), { abierta: true, mensaje: '' }, true)).toMatch(/solo se presenta lo revisado/)
+    const abierta = { abierta: true, entorno: 'produccion' as const, mensaje: '', modelos: ['303'] }
+    expect(porQueNoPresenta(l, { abierta: false, entorno: 'cerrada', mensaje: 'La conexión con Hacienda está cerrada.' }, true)).toBe('La conexión con Hacienda está cerrada.')
+    expect(porQueNoPresenta(l, null, true)).toMatch(/Comprobando/)
+    expect(porQueNoPresenta(l, abierta, true)).toBeNull()
+    expect(porQueNoPresenta(l, { ...abierta, modelos: ['111'] }, true)).toBe('El 303 todavía no se presenta desde Sumied.')
+    expect(porQueNoPresenta(l, { abierta: true, entorno: 'pruebas', mensaje: 'Es una prueba.' }, true)).toMatch(/En lote no se manda nada/)
+    expect(porQueNoPresenta(l, abierta, false)).toMatch(/Solo la administración/)
+    expect(porQueNoPresenta(loteDe([de('Hostal de Prueba Mayor')]), abierta, true)).toMatch(/solo se presenta lo revisado/)
   })
   it('ddmm', () => {
     expect(ddmm('2026-10-15')).toBe('15/10')

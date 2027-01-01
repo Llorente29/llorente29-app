@@ -14,6 +14,8 @@
 
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import type { TonoChip } from '@/modules/conta/diseno/valores'
+import type { Puerta } from '../declaracion'
+import { porQueNoConecta } from '../envio'
 
 export type EstadoModelo = 'presentado' | 'listo' | 'revisar' | 'avisos' | 'por_calcular' | 'no_hace_falta'
 export type EstadoCertificado = 'ok' | 'caduca' | 'caducado' | 'quitado' | 'sin_certificado' | 'sin_permiso'
@@ -331,14 +333,15 @@ export function textoPresentar(l: Lote): string {
  * Por qué el botón de presentar no presenta (regla 8: nunca en silencio).
  * null = puede presentar.
  */
-export function porQueNoPresenta(l: Lote, puerta: { abierta: boolean; mensaje: string } | null, puedeGestionar: boolean): string | null {
+export function porQueNoPresenta(l: Lote, puerta: Puerta | null, puedeGestionar: boolean): string | null {
   if (!puedeGestionar) return 'Solo la administración o una encargada de la asesoría presenta.'
   if (l.aPresentar.length === 0) {
     if (l.fuera.length > 0) return 'Lo elegido que está listo se presenta todavía fuera de Sumied (111, 115…).'
     return 'No hay nada revisado entre lo elegido: solo se presenta lo revisado.'
   }
-  if (!puerta) return 'Mirando si la conexión con Hacienda está abierta…'
-  if (!puerta.abierta) return puerta.mensaje || 'La conexión con Hacienda está cerrada: no se presenta nada todavía.'
+  const no = l.aPresentar.map((x) => porQueNoConecta(puerta, x.modelo.modelo)).find((x) => x !== null)
+  if (no) return no
+  if (puerta?.entorno === 'pruebas') return 'Hoy la conexión es la de PRUEBAS de Hacienda: se manda de una en una, desde la ficha de cada empresa. En lote no se manda nada.'
   return null
 }
 

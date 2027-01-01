@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  botonPresentar, comparacion, deDondeSale, lineaPlazos, pasos, sePuedeDomiciliar, siguientePaso, textoConfirmar, textoPago, tituloIva,
+  botonPresentar, comparacion, deDondeSale, lineaPlazos, pasos, sePuedeDomiciliar, siguientePaso, textoPago, tituloIva,
   vistaComprobacion, type Comprobacion, type DeclaracionVer, type Puerta,
 } from '@/modules/conta/impuestos/declaracion'
 
@@ -121,7 +121,6 @@ describe('el pago y la confirmación', () => {
   })
   it('la frase del pago y la de la confirmación (enviar supone aceptar los datos)', () => {
     expect(textoPago(base({}, { pago: 'direct_debit', pago_cuenta_final: '4821' }))).toBe('Domiciliado en la cuenta ···· 4821. Hacienda lo carga el 20/07 y Sumied lo casa con el banco.')
-    expect(textoConfirmar(base())).toBe('Vas a presentar a Hacienda el IVA del 2.º trimestre de 2026: 647,28 € a pagar. Sin domiciliar: lo pagas tú hasta el 20/07. Al enviarlo aceptas estos datos como tuyos.')
   })
   it('después de presentar: contabilizar, casar el cargo, o nada', () => {
     expect(siguientePaso(base({}, { estado: 'filed' }))).toBe('contabilizar')

@@ -84,7 +84,9 @@ export class HaciendaDoble implements Hacienda {
       if (!p.firmante.nif || !p.firmante.nombre) errores.push({ codigo: 'E00002', texto: 'Faltan los datos del firmante (FIRNIF, FIRNOMBRE).' })
       const cabecera = `<T${p.modelo}0${p.ejercicio}${p.periodo}0000>`
       if (!p.fichero.startsWith(cabecera)) errores.push({ codigo: 'E00003', texto: `El fichero no corresponde al modelo ${p.modelo}, ejercicio ${p.ejercicio} y periodo ${p.periodo}.` })
-      const nif = p.fichero.slice(p.fichero.indexOf('<T30301000>') + 11 + 2, p.fichero.indexOf('<T30301000>') + 11 + 11).trim()
+      // El NIF va en el mismo sitio de la primera página en el 303, el 111 y el 115: detrás de su marca, el indicador y el tipo.
+      const pagina = p.fichero.indexOf(`<T${p.modelo}01000>`) + 11
+      const nif = p.fichero.slice(pagina + 2, pagina + 11).trim()
       if (this.presentadas.some((d) => d.nif === nif && d.modelo === p.modelo && d.ejercicio === String(p.ejercicio) && d.periodo === p.periodo)) {
         errores.push({ codigo: 'E00004', texto: 'Ya existe una declaración presentada de este NIF, modelo y periodo: esta sería complementaria.' })
       }

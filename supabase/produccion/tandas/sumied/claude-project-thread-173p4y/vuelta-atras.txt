@@ -1,3 +1,3 @@
-# El fichero del 111 y del 115 · la vuelta atrás: fuera la función nueva.
+# El envío a Hacienda común · la vuelta atrás: fuera las dos funciones nuevas.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-173p4y.sql
-supabase/vuelta-atras/20270101T1400_173p4y_fichero_111_115.down.sql
+supabase/vuelta-atras/20270101T1600_173p4y_envio_comun.down.sql

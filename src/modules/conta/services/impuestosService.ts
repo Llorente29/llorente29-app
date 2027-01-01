@@ -155,19 +155,20 @@ export function confirmarCertificado(certificado: string, accion: 'test' | 'file
 /** Lo que contesta conta-hacienda: siempre con un mensaje para la pantalla (regla 8). */
 export type SalidaHacienda = { ok: boolean; mensaje: string; motivo?: string; [k: string]: unknown }
 
-/** Llama a conta-hacienda. Nunca lanza: si la función contesta con un error, su cuerpo dice por qué. */
-export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_111' | 'fichero_115' | 'fichero_190' | 'fichero_180' | 'fichero_390' | 'fichero_347' | 'fichero_349' | 'presentar_303' | 'ya_presentado_fuera' | 'probar', cuerpo: Record<string, unknown> = {}): Promise<SalidaHacienda> {
+/** Llama a conta-hacienda. Nunca lanza: si la función contesta con un error, su cuerpo dice por qué. Si se corta al presentar, no se sabe si salió: nunca «no se ha enviado». */
+export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_111' | 'fichero_115' | 'fichero_190' | 'fichero_180' | 'fichero_390' | 'fichero_347' | 'fichero_349' | 'presentar' | 'ya_presentado_fuera' | 'probar', cuerpo: Record<string, unknown> = {}): Promise<SalidaHacienda> {
   hayBase()
   const { data, error } = await supabase!.functions.invoke('conta-hacienda', { body: { accion, ...cuerpo } })
   if (!error && data && typeof data === 'object' && 'ok' in data) return data as SalidaHacienda
   const ctx = (error as { context?: Response } | null)?.context
+  const enviado = accion === 'presentar' ? 'No sabemos si ha llegado a Hacienda: mira el registro de la declaración antes de repetir.' : 'No se ha enviado nada.'
   if (ctx && typeof ctx.json === 'function') {
     const c = await ctx.clone().json().catch(() => null) as SalidaHacienda | null
     if (c && typeof c.mensaje === 'string') return { ...c, ok: false }
     if (ctx.status === 404) return { ok: false, motivo: 'sin_funcion', mensaje: 'La conexión con Hacienda aún no está publicada en este entorno. No se ha enviado nada.' }
-    return { ok: false, motivo: 'fallo', mensaje: `La conexión con Hacienda ha contestado ${ctx.status}. No se ha enviado nada nuevo.` }
+    return { ok: false, motivo: 'fallo', mensaje: `La conexión con Hacienda ha contestado ${ctx.status}. ${enviado}` }
   }
-  return { ok: false, motivo: 'fallo', mensaje: `No se ha podido hablar con la conexión con Hacienda${error ? ` (${error.message})` : ''}. No se ha enviado nada.` }
+  return { ok: false, motivo: 'fallo', mensaje: `No se ha podido hablar con la conexión con Hacienda${error ? ` (${error.message})` : ''}. ${enviado}` }
 }
 
 /** Baja un fichero oficial que ha preparado conta-hacienda, en ISO-8859-1, como lo lee Hacienda. Devuelve con qué nombre. */
@@ -199,7 +200,7 @@ export async function pagoDeDeclaracion(id: string, cuenta: string): Promise<{ d
 /** ¿Está abierta la puerta de Hacienda? Sin respuesta, cerrada (y se dice). */
 export async function leerPuerta(): Promise<Puerta> {
   const r = await hacienda('puerta')
-  if (r.ok) return { abierta: r.abierta === true, entorno: (r.entorno as Puerta['entorno']) ?? 'desconocido', mensaje: r.mensaje }
+  if (r.ok) return { abierta: r.abierta === true, entorno: (r.entorno as Puerta['entorno']) ?? 'desconocido', mensaje: r.mensaje, modelos: Array.isArray(r.modelos) ? r.modelos.map(String) : null }
   return { abierta: false, entorno: 'cerrada', mensaje: r.mensaje }
 }
 
