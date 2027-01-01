@@ -241,6 +241,24 @@
       "debeContener": "115"
     },
     {
+      "clave": "aeat-diseno-130",
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 130",
+      "tipo": "enlace",
+      "pagina": "https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html",
+      "ficheroEnlace": "DR130e15v12.xls",
+      "guardarOriginal": true,
+      "debeContener": "130"
+    },
+    {
+      "clave": "aeat-diseno-131",
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 131",
+      "tipo": "enlace",
+      "pagina": "https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html",
+      "ficheroEnlace": "DR131_2026.xlsx",
+      "guardarOriginal": true,
+      "debeContener": "131"
+    },
+    {
       "clave": "orden-modelo-180",
       "nombre": "Orden que aprueba el modelo 180",
       "tipo": "boe",
