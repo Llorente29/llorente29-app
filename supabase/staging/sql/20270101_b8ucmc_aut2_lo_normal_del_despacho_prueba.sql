@@ -21,7 +21,10 @@ set local statement_timeout = '120s';
 -- Los cierres de la vuelta atrás, al principio: si la transacción los sube a mitad, se cruza con lo que corre en staging («deadlock detected», run 53138447828).
 lock table public.company, public.company_tax_profile, public.company_purchase_setting in access exclusive mode;
 create temp table _aut2_antes on commit drop as select company_id, post_safe_invoices, receives_goods from public.company_purchase_setting;
-create temp table _aut2_def on commit drop as select md5(pg_get_functiondef('public.conta_ajustes_compras_guardar(uuid,boolean,boolean,text)'::regprocedure)) h;
+-- La de antes: en el ensayo de la rama la migración ya va delante, y entonces la de antes es la del respaldo.
+create temp table _aut2_def on commit drop as select coalesce(
+  (select huella from public.funcion_respaldo where firma = 'public.conta_ajustes_compras_guardar(uuid,boolean,boolean,text)' and migracion = '20270101T1400_b8ucmc_aut2_lo_normal_del_despacho'),
+  md5(pg_get_functiondef('public.conta_ajustes_compras_guardar(uuid,boolean,boolean,text)'::regprocedure))) h;
 \i supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
 -- Dos veces: la segunda no rompe nada.
 \i supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
