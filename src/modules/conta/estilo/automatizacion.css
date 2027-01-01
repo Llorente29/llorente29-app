@@ -21,6 +21,14 @@
 .aut-bloque > details + details { margin-top: var(--s-3); }
 .aut-empresas { margin: var(--s-2) 0 0; padding: 0; list-style: none; columns: 2; column-gap: var(--s-5); }
 .aut-empresas li { break-inside: avoid; padding: 2px 0; }
+.aut-empresas input { margin-right: var(--s-2); }
+.aut-normales { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); margin-top: var(--s-3); }
+.aut-normales + .aut-nota, .aut-confirmar + .aut-nota { margin-top: var(--s-3); }
+.aut-normal { display: flex; flex-direction: column; gap: 4px; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.aut-normal select { min-height: 36px; padding: 0 var(--s-3); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-campo); background: var(--s-superficie); color: var(--s-tinta); font: inherit; }
+.aut-bloque > details { margin-top: var(--s-3); }
+.aut-confirmar { margin-top: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--s-radio-campo); background: var(--s-duda-fondo); color: var(--s-tinta); font-size: var(--s-t-s); }
+.aut-confirmar p { margin: 0 0 var(--s-2); }
 @media (max-width: 767px) {
   .aut-fila { flex-wrap: wrap; }
   .aut-que { flex: 1 1 100%; }

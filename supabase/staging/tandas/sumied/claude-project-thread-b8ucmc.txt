@@ -1,0 +1,3 @@
+# AUT2 · lo normal del despacho en «Qué hace Sumied solo». Solo añade, y cambia una función con la misma firma. Se puede pasar dos veces.
+supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
+supabase/staging/sql/20270101_b8ucmc_aut2_lo_normal_del_despacho_prueba.sql
