@@ -64,6 +64,8 @@ export interface DatosFacturaSumied {
   periodo: string
   /** Julio, 22/12 · En una cuota mensual nueva, lo que se imprime en vez del periodo. */
   cuota?: CuotaEnFactura | null
+  /** Julio, 31/12 · «AAAA-MM» de los servicios de un cobro mensual de enero 2027 en adelante (con o sin extra). */
+  mesServicios?: string | null
   cliente: { nombre: string; nif: string; codigo: number | null; direccion: string | null }
   pago: { forma: string; cuenta: string | null; texto: string | null }
   lineas: LineaSumied[]
