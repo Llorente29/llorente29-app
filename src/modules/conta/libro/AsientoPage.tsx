@@ -33,6 +33,7 @@ import { facturaDelAsiento } from '@/modules/conta/services/ventasService'
 import { NoConfirmadosDelDia } from '@/modules/conta/libro/NoConfirmados'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEmpresaDelAsiento } from '@/modules/conta/empresa/useEmpresaDelDocumento'
 import { Dialogo, Migas } from '@/modules/conta/proveedor/piezas'
 import { Chip, ErrorConReintento, Guardado, Hueso, Vacio } from '@/modules/conta/ui/piezas'
 import { diaMesCorto, fechaLarga } from '@/modules/conta/lib/formato'
@@ -86,12 +87,13 @@ export default function AsientoPage() {
   const { entryId = '' } = useParams()
   const { accountId, cargando, userName, esAdmin } = useCuentaConta()
   const { activa } = useEmpresas()
+  const cambiandoEmpresa = useEmpresaDelAsiento(entryId)
   const navegar = useNavigate()
   const [vuelta, setVuelta] = useState(0)
   const [r, setR] = useState<{ clave: string; datos: Datos | null; error: string | null }>({ clave: '', datos: null, error: null })
   const clave = `${accountId}:${entryId}:${vuelta}`
   useEffect(() => {
-    if (cargando || !accountId || !activa) return
+    if (cargando || !accountId || !activa || cambiandoEmpresa) return
     let vivo = true
     Promise.all([leerAsiento(accountId, entryId), cuentasDeApunte(accountId, activa.id), leerCierres(accountId, activa.id)])
       // R15 · Si es de ventas de una plataforma: su documento y su envío a Diez.
@@ -120,7 +122,7 @@ export default function AsientoPage() {
       .then((d) => { if (vivo) setR({ clave, datos: d, error: null }) },
         (e: unknown) => { if (vivo) setR({ clave, datos: null, error: e instanceof Error ? e.message : String(e) }) })
     return () => { vivo = false }
-  }, [accountId, activa, cargando, entryId, clave])
+  }, [accountId, activa, cargando, cambiandoEmpresa, entryId, clave])
   const datos = r.clave === clave ? r.datos : null
   const error = r.clave === clave ? r.error : null
   // C07: «Enviar a Diez» de la empresa. Apagado (o aún sin saberlo), nada de Diez en la pantalla.

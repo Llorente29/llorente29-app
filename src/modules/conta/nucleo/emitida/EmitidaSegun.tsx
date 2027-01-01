@@ -9,6 +9,7 @@ import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from '
 import { rutaAsiento, rutaEmitidaAMano, rutaEmitidaAsiento, rutaFacturaVenta, rutaFacturasVenta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEmpresaDelDocumento } from '@/modules/conta/empresa/useEmpresaDelDocumento'
 import { useIsMobile } from '@/shell/useIsMobile'
 import FichaEmitida from './FichaEmitida'
 import { FichaFacturaEmitida } from './ModificarEmitida'
@@ -41,10 +42,11 @@ function FacturaEnLaFicha() {
   const avisoDeAntes = (state as { aviso?: string } | null)?.aviso ?? null
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'falta' | 'mal'; texto: string } | null>(avisoDeAntes ? { tono: 'ok', texto: avisoDeAntes } : null)
   const cab = useLeer(accountId && facturaId ? () => cabeceraDe(accountId, facturaId) : null, `${accountId}:${facturaId}:e8-cabecera:${vuelta}`)
+  const cambiandoEmpresa = useEmpresaDelDocumento(cab.datos?.companyId)
   const borrador = cab.datos?.estado === 'borrador'
   const se = useLeer(accountId && facturaId && cab.datos && !borrador ? () => sePuedeModificar(facturaId) : null, `${facturaId}:${cab.datos?.estado}:e8-se-puede:${vuelta}`)
   if (cab.error || se.error) return <div className="kf-ficha"><p className="kf-aviso" data-tono="mal" role="alert">No he podido abrir la factura: {cab.error ?? se.error}</p></div>
-  if (!accountId || !cab.datos || (!borrador && !se.datos)) return <Abriendo />
+  if (!accountId || !cab.datos || cambiandoEmpresa || (!borrador && !se.datos)) return <Abriendo />
   return (
     <FichaFacturaEmitida key={`${facturaId}:${borrador ? 'b' : 'e'}`} accountId={accountId} facturaId={facturaId} quien={userName ?? null} se={borrador ? SE_NUEVA : se.datos!}
       modo={borrador ? 'nueva' : modificando && se.datos?.puede ? 'mod' : 'ver'} vuelta={vuelta} nueva={borrador ? { companyId: cab.datos.companyId, copiaDe: null, borradorId: facturaId } : undefined}
