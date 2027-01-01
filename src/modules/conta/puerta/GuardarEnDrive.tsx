@@ -47,7 +47,7 @@ export function GuardarEnDrive({ cuenta, quien }: { cuenta: string; quien: strin
       <div className="cxdo-correo-cuerpo">
         <p className="cxdo-correo-nota">
           Las facturas (PDF, fotos y XML) que un cliente reconocido te manda por correo se copian a su carpeta de Drive, en
-          «RECIBIDO DEL CLIENTE», pase lo que pase con la tarea. Si el cliente no tiene carpeta, se crea en CLIENTES. No se copian firmas, nóminas ni DNI.
+          «RECIBIDO DEL CLIENTE», pase lo que pase con la tarea. Si el cliente no tiene carpeta, se crea en la carpeta que tú indiques. No se copian firmas, nóminas ni DNI.
         </p>
 
         {(!c || c.estado !== 'conectada') && (
@@ -61,11 +61,11 @@ export function GuardarEnDrive({ cuenta, quien }: { cuenta: string; quien: strin
           <>
             <p className="cxdo-correo-nota">
               Conectado con <strong>{c.correo}</strong>.{' '}
-              {c.carpeta_madre_id ? <>Carpeta de clientes: <strong>{c.carpeta_madre_nombre ?? 'CLIENTES'}</strong>.</> : <strong data-tono="duda">Falta indicar la carpeta CLIENTES.</strong>}
+              {c.carpeta_madre_id ? <>Carpeta de clientes: <strong>{c.carpeta_madre_nombre ?? 'sin nombre'}</strong>.</> : <strong data-tono="duda">Falta indicar en qué carpeta están las de tus clientes.</strong>}
             </p>
             {!c.carpeta_madre_id && (
               <p className="cxdo-correo-nota">
-                <label>Pega el enlace de la carpeta CLIENTES{' '}
+                <label>Pega el enlace de la carpeta donde están las de tus clientes{' '}
                   <input className="s-campo" type="url" value={enlace} onChange={(e) => setEnlace(e.target.value)} placeholder="https://drive.google.com/drive/folders/…" />
                 </label>{' '}
                 <button type="button" className="cxdo-boton-azul" disabled={ocupado || !enlace.trim()}

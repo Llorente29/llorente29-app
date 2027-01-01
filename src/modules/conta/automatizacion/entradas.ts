@@ -51,7 +51,7 @@ export const HORAS_BANCO_PARADO = 48
 
 /** El estado lo da la base (bank_aggregator_link): «activo», «caducado» o «revocado». Revolut va por su cuenta y se ve en Bancos. */
 export function estadoBanco(bancos: DatosPuerta['conectados']['bancos'], ahora: Date, cuando: (iso: string) => string): EstadoEntrada {
-  if (!bancos.length) return { tono: 'sin', chip: 'Ver en Bancos', texto: 'Sin conexión de cada noche. Revolut y los extractos subidos se ven en Bancos.' }
+  if (!bancos.length) return { tono: 'sin', chip: 'Sin conectar', texto: 'En Bancos puedes conectarlo para que se lea solo cada noche. Allí se ven también Revolut y los extractos subidos.' }
   const sin = bancos.filter((b) => b.estado !== 'activo').length
   const cuentas = (n: number) => `${n} ${n === 1 ? 'cuenta' : 'cuentas'}`
   if (sin) return { tono: 'falta', chip: 'Sin permiso', texto: `El permiso del banco ha caducado en ${cuentas(sin)} de ${bancos.length}: hay que renovarlo en Bancos.` }

@@ -23,8 +23,8 @@ export function RemitentesProveedor({ cuenta, companyId, quien }: { cuenta: stri
     try { const a = await f(); if (a) setAviso(a) } catch (e) { setAviso({ texto: (e as Error).message, tono: 'falta' }) } finally { setOcupado(false); setVuelta((v) => v + 1) }
   }
   return (
-    <section className="cxdo-tarjeta" aria-label="Facturas de proveedores que llegan a contacto@" data-prueba="remitentes-proveedor">
-      <header className="cxdo-columna-cabeza"><h2 className="cxdo-columna-titulo">Facturas de proveedores que llegan a contacto@</h2></header>
+    <section className="cxdo-tarjeta" aria-label="Facturas de proveedores que llegan al correo del despacho" data-prueba="remitentes-proveedor">
+      <header className="cxdo-columna-cabeza"><h2 className="cxdo-columna-titulo">Facturas de proveedores que llegan al correo del despacho</h2></header>
       <div className="cxdo-correo-cuerpo">
         <p className="cxdo-correo-nota">
           Apunta aquí quién te manda las facturas (una dirección, como facturas@proveedor.es, o todo un dominio, como @proveedor.es).

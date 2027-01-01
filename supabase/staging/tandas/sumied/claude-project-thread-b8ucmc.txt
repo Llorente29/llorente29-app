@@ -1,3 +1,5 @@
-# AUT2 · lo normal del despacho en «Qué hace Sumied solo». Solo añade, y cambia una función con la misma firma. Se puede pasar dos veces.
-supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
-supabase/staging/sql/20270101_b8ucmc_aut2_lo_normal_del_despacho_prueba.sql
+# CNX1 y DSP1 · Conectar el banco y el Drive sin ayuda. Solo añaden, y cambian una función con la misma firma. Se pueden pasar dos veces.
+supabase/migrations/20270101T2330_b8ucmc_cnx1_banco_con_su_credencial.sql
+supabase/migrations/20270101T2340_b8ucmc_dsp1_carpetas_compartidas_del_despacho.sql
+supabase/staging/sql/20270101_b8ucmc_cnx1_banco_con_su_credencial_prueba.sql
+supabase/staging/sql/20270101_b8ucmc_dsp1_carpetas_compartidas_del_despacho_prueba.sql

@@ -40,3 +40,29 @@ export function porQueNoSeLee(f: { nombre: string; ruta: string }): string | nul
   return OTRO_PAPEL.test(ruta) || OTRO_PAPEL.test(llano(f.nombre)) || CARPETA_DE_VENTAS.test(ruta)
     ? 'Por su nombre o su carpeta no es una factura recibida: no se lee.' : null
 }
+
+// ── DSP1 · La carpeta de todos los clientes, compartida con el lector ───────
+
+export interface EmpresaSinCarpeta { id: string; nombre: string; nif: string | null }
+export interface CarpetaPropuesta { empresa: string; nombre: string; carpeta: { id: string; nombre: string } | null; porque: string | null }
+
+/**
+ * Qué subcarpeta es de cada empresa, con la misma regla que buscarParaLeer. Es una propuesta: la confirma una persona.
+ * `ocupadas` son las que ya se leen para otra empresa. Una que encaja con dos no se propone para ninguna.
+ */
+export function repartirCarpetas(cuenta: string, madre: string, hijas: readonly SubcarpetaDrive[], empresas: readonly EmpresaSinCarpeta[], ocupadas: ReadonlySet<string>, todas: readonly string[]): CarpetaPropuesta[] {
+  const veces = new Map<string, number>()
+  for (const n of todas) veces.set(palabras(n), (veces.get(palabras(n)) ?? 0) + 1)
+  const libres = hijas.filter((h) => !ocupadas.has(h.id))
+  const halladas = empresas.map((e) => ({ e, b: buscarParaLeer(libres, { company_id: e.id, account_id: cuenta, madre, party_id: null, nombre: e.nombre, nif: e.nif, apuntada: null, homonimo: (veces.get(palabras(e.nombre)) ?? 0) > 1 }) }))
+  const usos = new Map<string, number>()
+  for (const { b } of halladas) for (const c of b.carpetas) usos.set(c.id, (usos.get(c.id) ?? 0) + 1)
+  return halladas.map(({ e, b }) => {
+    const nada = (porque: string) => ({ empresa: e.id, nombre: e.nombre, carpeta: null, porque })
+    if (b.dudosa) return nada(b.dudosa)
+    if (!b.carpetas.length) return nada('No hay ninguna carpeta con su NIF ni con su nombre.')
+    if (b.carpetas.length > 1) return nada(`Hay ${b.carpetas.length} carpetas con su NIF.`)
+    if (usos.get(b.carpetas[0].id)! > 1) return nada('La carpeta que se le parece encaja también con otra empresa.')
+    return { empresa: e.id, nombre: e.nombre, carpeta: b.carpetas[0], porque: null }
+  })
+}

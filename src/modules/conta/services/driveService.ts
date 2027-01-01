@@ -31,3 +31,15 @@ async function llamar(body: Record<string, unknown>): Promise<Respuesta> {
 export const correoDelLector = () => llamar({ accion: 'lector' })
 export const comprobarCarpeta = (companyId: string, enlace: string) => llamar({ accion: 'comprobar', company_id: companyId, enlace })
 export const pasarAhora = (carpetaId: string) => llamar({ accion: 'pasar', carpeta: carpetaId })
+
+// DSP1 · La carpeta de todos los clientes de un despacho, compartida con el lector.
+export interface CarpetaPropuesta { empresa: string; nombre: string; carpeta: { id: string; nombre: string } | null; porque: string | null }
+export type MiradaDespacho = { ok: true; madre: string; nombre: string; subcarpetas: number; ya: number; empresas: CarpetaPropuesta[] } | { ok: false; texto: string }
+
+/** Qué subcarpeta es de cada empresa. No guarda nada. Sin enlace, la carpeta de la última vez. */
+export async function mirarDespacho(cuenta: string, enlace: string): Promise<MiradaDespacho> {
+  const r = await llamar({ accion: 'mirar_despacho', cuenta, enlace }) as Respuesta & Partial<Extract<MiradaDespacho, { ok: true }>>
+  return r.ok && r.madre ? r as MiradaDespacho : { ok: false, texto: r.texto ?? 'No se ha podido mirar la carpeta.' }
+}
+export const ponerCarpetasDelDespacho = (cuenta: string, madre: string, carpetas: { empresa: string; carpeta: string; nombre: string }[], desde: string, quien: string | null) =>
+  rpc<{ puestas: number; ya_tenian: number }>('conta_drive_carpetas_poner', { p_cuenta: cuenta, p_madre: madre, p_carpetas: carpetas, p_desde: desde, p_quien_nombre: quien })

@@ -15,7 +15,8 @@
 // La despierta el cron conta-banco-agregador-despertar a las 03:00 de Madrid
 // (cabecera x-cron-secret = CRON_SECRET, sin sesión). Por cada empresa:
 //   1. Abre la conexión con el credentials.json de su secreto (el nombre está
-//      en la fila: OPEN_BANKING_IO_CREDENTIALS para Foodint). El fichero trae
+//      en la fila: OPEN_BANKING_IO_CREDENTIALS para Foodint) o, CNX1, del que
+//      subió la propia empresa desde Bancos (en el Vault). El fichero trae
 //      la clave de la API y la clave privada que descifra los datos: los datos
 //      viajan cifrados y se descifran aquí, en memoria.
 //   2. sincronizarEmpresa (_shared/bancoAgregador.ts): pide al banco lo nuevo,
@@ -51,7 +52,8 @@
 import { cuentaPuedeSalir, EN_LA_DEMO } from "../_shared/puerta.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { OpenBankingClient } from "npm:@open-banking-io/client@1.3.0";
-import { esTarjeta, ibanLimpio, mirarCuenta, ultimos4DeTarjeta, proveedorOpenBankingIo, RELEER_DIAS_OBI, sincronizarEmpresa, traerTramo, type BaseAgregador, type ExtractoConSaldos, type ParteCuenta } from "../_shared/bancoAgregador.ts";
+import { esTarjeta, ibanLimpio, mirarCuenta, ultimos4DeTarjeta, proveedorOpenBankingIo, RELEER_DIAS_OBI, sincronizarEmpresa, traerTramo, type ParteCuenta } from "../_shared/bancoAgregador.ts";
+import { baseDe, credencialDe, diaMadrid, type Conexion } from "../_shared/bancos/agregadorBd.ts";
 import { bdDe, pasarElMotor, type PasadaServidor } from "../_shared/bancos/agente.ts";
 import { pasadaCobrosServidor, type PasadaCobros } from "../_shared/cobro/porBancoBd.ts";
 
@@ -59,68 +61,6 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
-
-/** El día de Madrid de un instante, AAAA-MM-DD. */
-const diaMadrid = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-
-function baseDe(srv: SupabaseClient): BaseAgregador & { saldosDeExtractos(treasuryId: string): Promise<ExtractoConSaldos[]> } {
-  const fallo = (que: string, e: { message: string }) => new Error(`${que}: ${e.message}`);
-  return {
-    // B·Tarjetas (06/12) · Los bancos y las tarjetas. Con «*»: card_last4 llega con la tanda, y la función va antes.
-    async bancos(accountId, companyId) {
-      const { data, error } = await srv.from("treasury_account").select("*")
-        .eq("account_id", accountId).eq("company_id", companyId).in("kind", ["bank", "card"]).eq("is_active", true);
-      if (error) throw fallo("No se han podido leer los bancos", error);
-      return ((data ?? []) as Record<string, unknown>[]).map((t) => ({ id: String(t.id), nombre: String(t.name), iban: t.iban ? String(t.iban) : null,
-        tipo: t.kind === "card" ? "card" as const : "bank" as const, ultimos4: t.card_last4 ? String(t.card_last4) : null }));
-    },
-    // B·Tarjetas · Lo ya emparejado de esta empresa con este proveedor (bank_aggregator_link lo guarda con «_»).
-    async enlazadas(companyId, proveedor) {
-      const { data, error } = await srv.from("bank_aggregator_link").select("external_account_id, treasury_account_id")
-        .eq("company_id", companyId).eq("provider", proveedor.replace(/-/g, "_"));
-      if (error) throw fallo("No se han podido leer las cuentas ya conectadas", error);
-      return Object.fromEntries(((data ?? []) as { external_account_id: string; treasury_account_id: string }[])
-        .map((l) => [String(l.external_account_id), String(l.treasury_account_id)]));
-    },
-    async extractos(treasuryId) {
-      const { data, error } = await srv.from("bank_statement").select("source, period_from, period_to").eq("treasury_account_id", treasuryId);
-      if (error) throw fallo("No se han podido leer los extractos", error);
-      return (data ?? []).map((e) => ({ fuente: String(e.source), desde: String(e.period_from), hasta: String(e.period_to) }));
-    },
-    async saldosDeExtractos(treasuryId) {
-      const { data, error } = await srv.from("bank_statement").select("period_from, period_to, opening_balance, closing_balance").eq("treasury_account_id", treasuryId);
-      if (error) throw fallo("No se han podido leer los saldos de los extractos", error);
-      const cent = (x: unknown) => x === null || x === undefined ? null : Math.round(Number(x) * 100);
-      return (data ?? []).map((e) => ({ desde: String(e.period_from), hasta: String(e.period_to), inicialCent: cent(e.opening_balance), finalCent: cent(e.closing_balance) }));
-    },
-    async importar(args) {
-      const { data, error } = await srv.rpc("bank_importar", args);
-      if (error) throw fallo("La base no lo ha dejado entrar", error);
-      return (data ?? {}) as Record<string, unknown>;
-    },
-    async apuntar(args) {
-      const { error } = await srv.rpc("bank_agregador_apuntar", args);
-      if (error) throw fallo("No se ha podido apuntar cómo ha ido", error);
-    },
-    // Cola 1b · Lo que ya está en Folvy de los días que se releen (para no duplicar).
-    async movimientosEnFolvy(treasuryId, desde, hasta) {
-      const { data, error } = await srv.from("bank_movement").select("op_date, amount, reference_2")
-        .eq("treasury_account_id", treasuryId).gte("op_date", desde).lte("op_date", hasta).limit(5000);
-      if (error) throw fallo("No se ha podido mirar lo que ya estaba", error);
-      return ((data ?? []) as { op_date: string; amount: number | string; reference_2: string | null }[])
-        .map((m) => ({ fecha: String(m.op_date), importeCent: Math.round(Number(m.amount) * 100), ref2: m.reference_2 ?? null }));
-    },
-    // Cola 1b · El registro de cada lectura (pendientes y lo que llegó tarde). Sin la tabla (antes de la tanda), no para.
-    async registrar(args) {
-      const { error } = await srv.rpc("bank_agregador_lectura_apuntar", args);
-      if (error && !/bank_agregador_lectura_apuntar|schema cache|does not exist/i.test(error.message)) throw fallo("No se ha podido apuntar la lectura", error);
-    },
-  };
-}
-
-interface Conexion { id: string; account_id: string; company_id: string; provider: string; bank_name: string; secret_name: string; renew_url: string | null
-  /** B·QBO (06/12) · El primer día que se lee (QBO: 2026-12-01). Puede no venir: la función se despliega antes que la columna. */
-  read_from?: string | null }
 
 /**
  * B·QBO · Las conexiones encendidas. Con «*» para que la función nueva valga
@@ -159,13 +99,11 @@ Deno.serve(async (req) => {
     }
     try {
       if (c.provider !== "open-banking-io") throw new Error(`No sé hablar con el proveedor «${c.provider}».`);
-      const credenciales = Deno.env.get(c.secret_name);
-      if (!credenciales) throw new Error(`Falta el secreto ${c.secret_name} en las funciones de Supabase: sin él no se puede abrir la conexión.`);
-      const cliente = OpenBankingClient.fromCredentials(credenciales);
+      const cliente = OpenBankingClient.fromCredentials(await credencialDe(srv, c));
       const proveedor = proveedorOpenBankingIo(cliente, hoy);
       cuentas = await sincronizarEmpresa(baseDe(srv), proveedor,
         { accountId: c.account_id, companyId: c.company_id, banco: c.bank_name, renovar: c.renew_url }, hoy, ayer,
-        { releerDias: RELEER_DIAS_OBI, noAntesDe: c.read_from ?? null });
+        { releerDias: RELEER_DIAS_OBI, noAntesDe: c.read_from ?? null, desdeInicial: c.credencial_ref ? c.read_from ?? null : null });
       refrescos.set(c.id, proveedor.ultimoRefresco());
     } catch (e) {
       fallo = e instanceof Error ? e.message : String(e);
@@ -211,10 +149,8 @@ async function mirar(srv: SupabaseClient, m: { desde?: string; hasta?: string })
   const out: unknown[] = [];
   for (const c of (filas ?? []) as Conexion[]) {
     if (c.provider !== "open-banking-io" || !(await cuentaPuedeSalir(srv, c.account_id))) continue;
-    const credenciales = Deno.env.get(c.secret_name);
-    if (!credenciales) { out.push({ banco: c.bank_name, error: `Falta el secreto ${c.secret_name}.` }); continue; }
     try {
-      const cliente = OpenBankingClient.fromCredentials(credenciales);
+      const cliente = OpenBankingClient.fromCredentials(await credencialDe(srv, c));
       const r = await cliente.syncAll();
       const cuentas = [];
       for (const a of await cliente.getAccounts()) {
@@ -253,9 +189,7 @@ async function tramo(srv: SupabaseClient, t: PeticionTramo): Promise<Response> {
   for (const c of suyas) {
     try {
       if (!(await cuentaPuedeSalir(srv, c.account_id))) throw new Error(EN_LA_DEMO);
-      const credenciales = Deno.env.get(c.secret_name);
-      if (!credenciales) throw new Error(`Falta el secreto ${c.secret_name}.`);
-      const proveedor = proveedorOpenBankingIo(OpenBankingClient.fromCredentials(credenciales), hoy);
+      const proveedor = proveedorOpenBankingIo(OpenBankingClient.fromCredentials(await credencialDe(srv, c)), hoy);
       const cuentas = await traerTramo(baseDe(srv), proveedor, { accountId: c.account_id, companyId: c.company_id }, { desde: t.desde, hasta: t.hasta }, hoy, t.guardar === true);
       if (cuentas.some((x) => x.error)) mal = true;
       out.push({ banco: c.bank_name, cuentas });

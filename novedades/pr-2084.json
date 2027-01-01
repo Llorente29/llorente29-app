@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2084-1",
+  "pr": 2084,
+  "fecha": "2027-01-01T21:36:00Z",
+  "producto": "sumied",
+  "apartado": "Conecta tu banco",
+  "frase": "Cada empresa puede conectar su banco con su cuenta de open-banking.io, y los movimientos entran solos cada noche.",
+  "ruta": "/conta/bancos/cuentas"
+ },
+ {
+  "id": "2084-2",
+  "pr": 2084,
+  "fecha": "2027-01-01T21:36:00Z",
+  "producto": "sumied",
+  "apartado": "Las carpetas de tus clientes",
+  "frase": "El despacho comparte su carpeta de Drive y se leen las facturas de cada cliente.",
+  "ruta": "/conta/administracion/configuracion"
+ }
+]
