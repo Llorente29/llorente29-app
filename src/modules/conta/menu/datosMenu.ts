@@ -468,6 +468,7 @@ export const AREAS: readonly Area[] = [
       { id: 'ajustesUsuarios', nombre: 'Usuarios de la empresa', icono: UserCog, ruta: 'ajustes/personas', segun: true },
     ] },
     { titulo: 'Contabilidad e impuestos', tipo: 'configurar', pantallas: [
+      { id: 'automatizacion', nombre: 'Automatización', icono: Waypoints, ruta: 'ajustes/automatizacion' },
       { id: 'tusImpuestos', nombre: 'Tus impuestos', icono: Stamp, ruta: 'ajustes/impuestos' },
       { id: 'tablas', nombre: 'Tablas de IVA y retención', icono: Table2, ruta: 'ajustes/tablas', segun: true },
       { id: 'numeracion', nombre: 'Numeración', icono: Hash, ruta: 'ajustes/tablas/numeracion', segun: true },

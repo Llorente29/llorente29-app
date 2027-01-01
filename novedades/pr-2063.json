@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2063-1",
+  "pr": 2063,
+  "fecha": "2027-01-01T12:03:56Z",
+  "producto": "sumied",
+  "apartado": "Automatización",
+  "frase": "Por dónde entran las facturas de cada empresa, si alguna entrada se ha parado y qué se contabiliza solo, en una pantalla.",
+  "ruta": "/conta/ajustes/automatizacion"
+ }
+]

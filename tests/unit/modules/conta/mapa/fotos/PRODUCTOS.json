@@ -1012,6 +1012,16 @@
     "hueco": false
    },
    {
+    "id": "automatizacion",
+    "etiqueta": "Automatización",
+    "icono": "ajustes",
+    "ruta": "ajustes/automatizacion",
+    "prefijos": [
+     "ajustes/automatizacion"
+    ],
+    "hueco": false
+   },
+   {
     "id": "apuntar-solo",
     "etiqueta": "Apuntar solo lo seguro",
     "icono": "ajustes",

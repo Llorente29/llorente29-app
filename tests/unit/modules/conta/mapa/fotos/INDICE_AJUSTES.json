@@ -38,6 +38,18 @@
     "ruta": "ajustes/tablas"
    },
    {
+    "id": "automatizacion",
+    "etiqueta": "Automatización",
+    "ruta": "ajustes/automatizacion",
+    "sinonimos": [
+     "cómo entran las facturas",
+     "Drive",
+     "apuntar solo",
+     "contabilizar solo",
+     "remitentes"
+    ]
+   },
+   {
     "id": "numeracion",
     "etiqueta": "Numeración",
     "ruta": "ajustes/tablas/numeracion"

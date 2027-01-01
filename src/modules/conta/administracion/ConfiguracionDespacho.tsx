@@ -19,6 +19,7 @@ import { urlDelLogo } from '@/modules/conta/services/esqueletoService'
 import { normalizarDireccion, porQueNoValeLaDireccion } from '../../../../supabase/functions/_shared/despacho.ts'
 import { AUN_NO } from './dibujos'
 import ConexionIa from './ConexionIa'
+import { AutomatizacionDespacho } from '@/modules/conta/automatizacion/AutomatizacionDespacho'
 import FestivosDelDespacho from './FestivosDelDespacho'
 import {
   COLOR_ACENTO, COLOR_PRINCIPAL, MENU, apartadoQueSeAbre, coloresDeLaImagen, datosDeLaFila, guardarConfiguracion, hayCambios,
@@ -37,7 +38,11 @@ export default function ConfiguracionDespacho() {
   const { activeAccountId } = useActiveAccount() as { activeAccountId: string | null }
   const [conf, setConf] = useState<Configuracion | null>(null)
   const [datos, setDatos] = useState<DatosDespacho>(() => datosDeLaFila(null))
-  const [apartado, setApartado] = useState<IdApartado>(() => apartadoQueSeAbre(null))
+  const [apartado, setApartado] = useState<IdApartado>(() => {
+    // AUT1 · ?apartado=automatico abre «Automatización»; y ahí se vuelve de Google al conectar Drive (?drive=…).
+    const q = new URLSearchParams(window.location.search)
+    return apartadoQueSeAbre(q.get('apartado') ?? (q.has('drive') ? 'automatico' : null))
+  })
   const [aviso, setAviso] = useState<Aviso>(null)
   const [ocupado, setOcupado] = useState(false)
 
@@ -119,6 +124,8 @@ export default function ConfiguracionDespacho() {
             ? <ModelosYDeposito conf={conf} />
             : apartado === 'ia' && activeAccountId
             ? <ConexionIa key={activeAccountId} cuenta={activeAccountId} />
+            : apartado === 'automatico' && activeAccountId
+            ? <AutomatizacionDespacho key={activeAccountId} cuenta={activeAccountId} />
             : <DatosEImagen cuenta={activeAccountId} conf={conf} datos={datos} setDatos={setDatos} esAdmin={esAdmin}
                 alAviso={setAviso} alCambiarLogo={async () => { if (activeAccountId) await leer(activeAccountId) }} />}
         </div>
