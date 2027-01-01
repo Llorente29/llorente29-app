@@ -2,7 +2,7 @@
 //
 // MIG1 · La carpeta de Drive de cada cliente que entra desde ERP10 y qué se lee de ella. Nombres y NIF inventados.
 import { describe, expect, it } from 'vitest'
-import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from '../../../supabase/functions/_shared/drive/aPunto'
+import { repartirCarpetas, buscarParaLeer, porQueNoSeLee, type PorBuscar } from '../../../supabase/functions/_shared/drive/aPunto'
 import { repartir } from '../../../supabase/functions/conta-drive-gastos/pasada'
 
 const C = (x: Partial<PorBuscar> = {}): PorBuscar => ({ company_id: 'e', account_id: 'a', madre: 'm', party_id: 'p', nombre: 'Inventada Prueba, Ana', nif: '00000001R', apuntada: null, homonimo: false, ...x })
@@ -41,5 +41,22 @@ describe('MIG1 · qué se lee de la carpeta', () => {
     const f = { id: 'n', nombre: 'nomina.pdf', tipo: 'application/pdf', md5: 'x', bytes: 10, creado: '2026-12-01T10:00:00Z', ruta: '' }
     expect(repartir([f], [], '2026-10-01', porQueNoSeLee)).toMatchObject({ leer: [], apartar: [{ estado: 'no_se_lee' }] })
     expect(repartir([f], [], '2026-10-01').leer).toHaveLength(1)
+  })
+})
+
+describe('DSP1 · la carpeta de todos los clientes, compartida', () => {
+  const e = (id: string, nombre: string, nif: string | null = null) => ({ id, nombre, nif })
+  const h = (id: string, name: string) => ({ id, name })
+  const repartir = (hijas: { id: string; name: string }[], empresas: ReturnType<typeof e>[], ocupadas: string[] = [], todas = empresas.map((x) => x.nombre)) =>
+    repartirCarpetas('c', 'm', hijas, empresas, new Set(ocupadas), todas)
+  it('por el NIF o por el nombre; la que no está, con su porqué', () => {
+    const r = repartir([h('1', 'TALLER (B00000000)'), h('2', 'PRUEBA GIL, ANA')], [e('a', 'Talleres Inventados, S.L.', 'B00000000'), e('b', 'Ana Prueba Gil'), e('c', 'Otra Inventada, S.L.')])
+    expect(r.map((x) => x.carpeta?.id ?? null)).toEqual(['1', '2', null])
+    expect(r[2].porque).toContain('No hay ninguna')
+  })
+  it('ante la duda, ninguna: dos carpetas, dos empresas iguales (también si una ya tiene la suya) o la de otra empresa', () => {
+    expect(repartir([h('1', 'B00000000'), h('2', 'B00000000 VIEJA')], [e('a', 'Talleres', 'B00000000')])[0].porque).toContain('2 carpetas')
+    expect(repartir([h('1', 'ANA PRUEBA GIL')], [e('a', 'Ana Prueba Gil')], [], ['Ana Prueba Gil', 'Prueba Gil, Ana'])[0].carpeta).toBeNull()
+    expect(repartir([h('1', 'ANA PRUEBA GIL')], [e('a', 'Ana Prueba Gil')], ['1'])[0].carpeta).toBeNull()
   })
 })

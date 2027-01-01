@@ -466,6 +466,11 @@ verify_jwt = false
 [functions.conta-revolut-conectar]
 verify_jwt = true
 
+# CNX1 (01/01). conta-banco-conectar: cada empresa conecta su banco desde Bancos,
+# con la sesión de quien conecta (administrador o encargado; se mira dentro).
+[functions.conta-banco-conectar]
+verify_jwt = true
+
 # GD · «Volver a empezar» (nº51). conta-gd-volver-a-empezar: con la sesión del
 # administrador de una cuenta de demostración (se mira dentro, con la puerta de
 # pasos.ts). Solo escribe en los sistemas de pruebas.

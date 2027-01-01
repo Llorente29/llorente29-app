@@ -1,5 +1,7 @@
-# AUT2 · Lo normal del despacho en «Qué hace Sumied solo», que siguen sus empresas. Rama claude/project-thread-b8ucmc.
-#   Una tabla vacía, una columna en falso, dos disparadores (company y company_tax_profile) y dos funciones nuevas; reemplaza conta_ajustes_compras_guardar
-#   con la misma firma. No escribe en ninguna fila: ninguna empresa cambia al aplicarla. Nada en el camino del pedido.
+# CNX1 y DSP1 · Conectar el banco y el Drive sin ayuda. Rama claude/project-thread-b8ucmc.
+#   CNX1: tres columnas vacías en bank_aggregator_connection, secret_name puede faltar, un disparador al borrar y tres funciones solo del servidor.
+#   DSP1: una columna vacía en conta_drive_carpeta, una función nueva y _conta_drive_avisar con la misma firma (avisa del tope también sin permiso de Google).
+#   No escribe en ninguna fila. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
-supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
+supabase/migrations/20270101T2330_b8ucmc_cnx1_banco_con_su_credencial.sql
+supabase/migrations/20270101T2340_b8ucmc_dsp1_carpetas_compartidas_del_despacho.sql
