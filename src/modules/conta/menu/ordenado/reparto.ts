@@ -68,6 +68,7 @@ export const DESPACHO: readonly AreaDelReparto[] = [
     ap('Equipo', 'configurar', ['equipo', 'organigrama', 'montar', 'repartoBitrix']),
     ap('Usuarios y permisos', 'configurar', ['usuarios', 'permisos', 'permisosModulo', 'resumenUsuarios', 'informeAccesos']),
     ap('Otros programas', 'configurar', ['conexionCegid', 'empresas', 'semaforo', 'copiaBitrix']),
+    ap('Automatización', 'configurar', ['configuracionAutomatico']),
     ap('General', 'configurar', ['configuracion', 'plantillas', 'campos', 'eliminarEmpresa']),
   ] },
 ]
@@ -81,6 +82,7 @@ export const VISTAS: readonly { con: string; id: string; nombre: string; ruta: s
   { con: 'simulacro', id: 'simulacroCartas', nombre: 'Cartas parecidas', ruta: 'despacho/simulacro?ver=cartas' },
   { con: 'simulacro', id: 'simulacroAplazamientos', nombre: 'Aplazamientos', ruta: 'despacho/simulacro?ver=aplazamientos' },
   { con: 'servicio', id: 'servicioRadiografia', nombre: 'Radiografía del cliente', ruta: 'despacho/servicio?ver=radiografia' },
+  { con: 'configuracion', id: 'configuracionAutomatico', nombre: 'Automatización', ruta: 'administracion/configuracion?apartado=automatico' },
 ]
 
 const LABORAL: AreaDelReparto = { id: 'laboral', nombre: 'Laboral', icono: IdCard, apartados: [] }
@@ -114,7 +116,7 @@ export const CLIENTE: readonly AreaDelReparto[] = [
   LABORAL,
   { id: 'documentos', nombre: 'Documentos', icono: Folder, apartados: [ap('Documentos', 'trabajar', ['documentos', 'esperas'])] },
   { id: 'ajustes', nombre: 'Ajustes', icono: Settings, apartados: [
-    ap('Automatización', 'configurar', ['apuntarSolo', 'correoFacturas']),
+    ap('Automatización', 'configurar', ['automatizacion', 'apuntarSolo', 'correoFacturas']),
     ap('Empresa', 'configurar', ['empresa', 'socios', 'ejercicio', 'certificadosAccesos', 'ajustesUsuarios']),
     ap('Contabilidad', 'configurar', ['plan', 'sitio', 'series', 'parametros', 'analitica', 'numeracion', 'estInmovilizado', 'estTrabajadores', 'estGruposIngresos', 'estGruposGastos']),
     ap('Impuestos', 'configurar', ['tusImpuestos', 'tablas']), ap('Cobros y facturas', 'configurar', ['ajustesCobros', 'formasPago', 'ventasPorDia', 'verifactu']),
@@ -149,7 +151,7 @@ export const DE_UNA_EMPRESA: readonly AreaDelReparto[] = [
 /** Lo que una empresa no ve porque solo es de un despacho (si su cuenta enciende el CRM, el menú de ahora se lo enseña). */
 export const SOLO_DE_UN_DESPACHO: ReadonlySet<string> = new Set([
   'alta', 'importarEmpresa', 'eliminarEmpresa', 'semaforo', 'grupos', 'gruposInformes', 'impuestosClientes', 'notificaciones', 'simulacro', 'certificados', 'servicio', 'subvenciones',
-  'agentes', 'papelesPedidos', 'constituciones', 'cobros', 'copiaBitrix', 'repartoBitrix', 'laboralTodas', 'laboralVencimientos',
+  'configuracionAutomatico', 'agentes', 'papelesPedidos', 'constituciones', 'cobros', 'copiaBitrix', 'repartoBitrix', 'laboralTodas', 'laboralVencimientos',
   'resumenDespacho', 'cobrosDespacho', 'elMes', 'cuotasMes', 'cobroMes', 'facturarMes', 'facturasMes', 'cuotas', 'tarifas', 'datosClientes', 'recibos', 'gocardless',
 ])
 
