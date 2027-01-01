@@ -296,7 +296,7 @@ function Hoy({ cuenta, yo }: { cuenta: string; yo: string | null }) {
 
   // Sin saber qué mensajes esperan, salen todos: se dice, para que nadie tome ese número por bueno.
   const fallos = [tareasQ.isError && 'las tareas', bandejaQ.isError && 'los mensajes', notisQ.isError && 'las notificaciones'].filter(Boolean)
-  const error = fallos.length ? `No se han podido leer ${fallos.join(' ni ')}. Vuelve a intentarlo en un momento.` : gruposQ.isError ? 'No se ha podido leer qué mensajes esperan respuesta: salen todos los que están sin contestar.' : null
+  const error = fallos.length ? `No se han podido leer ${fallos.join(' ni ')}. Vuelve a intentarlo en un momento.` : cargado && !gruposQ.data ? 'No se ha podido leer qué mensajes esperan respuesta: salen todos los que están sin contestar.' : null
   const otra = de === 'nadie' ? 'Sin responsable' : persona(de)?.nombre ?? 'Esta persona'
   const num = (x: number) => (cargado ? <span className="tar-num">{x}</span> : null)
   const entera = !!clase || !!busca.trim() || de !== 'todos'

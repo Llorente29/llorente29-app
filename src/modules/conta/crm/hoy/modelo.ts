@@ -55,6 +55,9 @@ export function diasDesde(iso: string, ahora: Date = new Date()): number {
   return Math.max(0, Math.floor((ahora.getTime() - Date.parse(iso)) / DIA))
 }
 
+/** HOY3 · De quién es una tarea. Vive con las tareas, para que «Tareas» y «Hoy» la cuenten igual. */
+export { quienTarea }
+
 const nombreConversacion = (c: FilaBandeja) => c.ficha_titulo ?? c.nombre ?? c.cliente_nombre ?? c.contacto
 
 /** Quita «Prospecto - » y parecidos que pone Bitrix24 delante del nombre. */
