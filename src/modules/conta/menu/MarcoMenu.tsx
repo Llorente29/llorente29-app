@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, Menu, Pin, Search, Star, Waypoints, X } from 'lucide-react'
+import { ChevronDown, Contact, Menu, Pin, Search, Star, Waypoints, X } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { CON_MARCA, MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
@@ -182,6 +182,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     setNexoEn(v ? pathname : null)
     if (v) sessionStorage.setItem(NEXO_ABIERTO, pathname); else sessionStorage.removeItem(NEXO_ABIERTO)
   }, [pathname])
+  // Ficha única, paso 3 · La vuelta a la ficha, arriba en todas las pantallas de la empresa (solo un despacho tiene fichas).
+  const conFicha = ctx.crm && enLaEmpresa && !!activa && area?.id !== 'crm'
   const conNexo = ctx.crm && !!activa && area?.id !== 'crm' && pantalla?.id !== INICIO.id
   useEffect(() => {
     if (!nexo || !estrecha || algoAbierto) return
@@ -342,6 +344,11 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
               {ficha}
               <span><b data-prueba="empresa-abierta" title={activa?.razonSocial ?? activa?.nombre}>{activa?.nombre ?? TEXTOS.sinEmpresa}</b><small>{enLaEmpresa ? TEXTOS.trabajas : TEXTOS.elegida} · {TEXTOS.cambiar}</small></span>
             </button>
+            {conFicha && (
+              <button type="button" className="m-nexo" data-prueba="ver-su-ficha" title="Abrir la ficha de este cliente" onClick={() => { setPanel(null); navegar(rutaConta(`${CONTA.rutas.fichaCliente}/${encodeURIComponent(activa?.id ?? '')}`)) }}>
+                <Contact size={18} aria-hidden="true" /><span>Ver su ficha</span>
+              </button>
+            )}
             {conNexo && (
               <button type="button" className="m-nexo" data-prueba="menu-nexo" aria-expanded={nexo} aria-label={TEXTOS.nexo} title={TEXTOS.nexo} onClick={() => ponerNexo(!nexo)}>
                 <Waypoints size={18} aria-hidden="true" /><span>{MARCA_CRM.nombre}</span>
