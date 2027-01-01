@@ -2,7 +2,7 @@
  "_que": "Volver a leer las confirmaciones · un update con where en una tabla nueva.",
  "medido": "2027-01-01T20:15Z",
  "tanda": {
-  "supabase/migrations/20270101T2215_1aspf2_releer_confirmaciones.sql": "b5fba075759bfa62684964eda394b841"
+  "supabase/migrations/20270101T2215_1aspf2_releer_confirmaciones.sql": "71a6f420ffa4e529e96c492e206a2552"
  },
  "contexto": {
   "tablas": [

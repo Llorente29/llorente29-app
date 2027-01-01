@@ -19,6 +19,7 @@ select ('9b0d0000-0000-4000-8000-00000000000' || v.i)::uuid, 'c01a0000-0000-4000
 \i supabase/migrations/20270101T2215_1aspf2_releer_confirmaciones.sql
 do $$ declare v text; begin
   select string_agg(coalesce(grupo, '-') || intentos, ',' order by mensaje_id) into v from public.conta_crm_mensaje_grupo where conversacion_id = '9b0c0000-0000-4000-8000-000000000001';
+  if exists (select 1 from public._conta_crm_grupo_por_leer() where conversacion_id = '9b0c0000-0000-4000-8000-000000000001' and mensaje_id::text like '%1') then raise exception 'PRUEBA RELEER: se lee antes de publicar.'; end if;
   if v <> '-0,gracias1,documentos1' then raise exception 'PRUEBA RELEER: %', v; end if;
 end $$;
 -- La vuelta atrás no toca lo que ya está.
