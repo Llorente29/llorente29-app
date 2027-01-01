@@ -217,11 +217,25 @@ export function leerConsulta(xml: string): Presentada[] {
   })
 }
 
+/**
+ * Un nombre sacado de un certificado. La librería que los lee entrega el texto
+ * UTF-8 letra a letra, sin juntar («PEÃ\u0091A» por «PEÑA»): aquí se junta.
+ * Lo que ya está bien (sea «PEÑA» o un nombre sin acentos) se queda igual.
+ */
+export function nombreLegible(v: string): string {
+  if (![...v].every((c) => c.charCodeAt(0) < 256)) return v
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(v, (c) => c.charCodeAt(0)))
+  } catch {
+    return v
+  }
+}
+
 /** Lo que se manda a PresBasicaDos (§1.2). El NRC va siempre, vacío si no se paga con él. */
 export function cuerpoPresentar(p: PeticionPresentar): Record<string, string> {
   return {
     MODELO: p.modelo, EJERCICIO: String(p.ejercicio), PERIODO: p.periodo, NRC: p.nrc ?? '', IDI: 'ES', F01: p.fichero,
-    FIR: 'FirmaBasica', FIRNIF: p.firmante.nif, FIRNOMBRE: p.firmante.nombre,
+    FIR: 'FirmaBasica', FIRNIF: p.firmante.nif, FIRNOMBRE: nombreLegible(p.firmante.nombre),
   }
 }
 
@@ -230,7 +244,7 @@ export function cuerpoConsultar(p: PeticionConsultar): Record<string, string> {
   if (!p.nif.trim() || !p.nombre.trim() || !p.modelo || !p.ejercicio) {
     throw new RespuestaRara('Para preguntar a Hacienda hacen falta el NIF, el nombre, el modelo y el ejercicio.')
   }
-  return { NIF: p.nif, ANR: p.nombre, MOD: p.modelo, EJF: String(p.ejercicio), ...(p.periodo ? { PER: p.periodo } : {}) }
+  return { NIF: p.nif, ANR: nombreLegible(p.nombre), MOD: p.modelo, EJF: String(p.ejercicio), ...(p.periodo ? { PER: p.periodo } : {}) }
 }
 
 /** Un PDF de verdad empieza por «%PDF-». */

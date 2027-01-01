@@ -138,6 +138,15 @@ describe('generar190: un año con un empleado y un profesional', () => {
     expect(en(g, 184, 196)).toBe('0'.repeat(13))
   })
 
+  it('el de 2025 (fuera de plazo): igual, pero 395-407 no existía y va en blanco', () => {
+    const f25 = generar190(base({ ejercicio: 2025 }))
+    const [r, x, y] = regs(f25)
+    expect(en(x, 323, 387)).toBe('0'.repeat(65))
+    expect(en(x, 395, 500)).toBe(' '.repeat(106))
+    const malo = x.slice(0, 394) + '0'.repeat(13) + x.slice(407)
+    expect(comprobar190([r, malo, y].map((z) => z + SALTO).join('')).fallos.join(' ')).toMatch(/395-407.*en 2025 tiene que ir en blanco/)
+  })
+
   it('un administrador (clave E): lo retenido va también en la Hacienda estatal, y las forales a cero', () => {
     const e = regs(generar190(base({ perceptores: [{ nif: '00000000T', nombre: 'Uno Uno, Ana', provincia: '28', clave: 'E', subclave: '01', integra: 12000, retenciones: 4200 }] })))[1]
     expect(en(e, 95, 107)).toBe('0000000420000')
@@ -168,7 +177,7 @@ describe('lo que no deja', () => {
   })
 
   it('un año anterior al diseño, y un 190 sin perceptores', () => {
-    expect(fallos(base({ ejercicio: 2025 })).join(' ')).toMatch(/2026 en adelante/)
+    expect(fallos(base({ ejercicio: 2024 })).join(' ')).toMatch(/2025 en adelante/)
     expect(fallos(base({ perceptores: [] })).join(' ')).toMatch(/sin percepciones/)
   })
 

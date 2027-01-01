@@ -113,9 +113,14 @@ export async function probar(d: Dependencias, a: { usuario: string; confirmacion
   }
   try {
     const firmante = firmanteDelPem(d.forge, abierto.material.cert)
-    // Con un certificado de representante se pregunta por la entidad, con su nombre (el «O» del certificado).
-    const entidad = d.forge.pki.certificateFromPem(abierto.material.cert).subject.getField({ name: 'organizationName' })?.value
-    const de = firmante.nifEntidad ? { nif: firmante.nifEntidad, nombre: entidad || firmante.nombre } : { nif: firmante.nif, nombre: firmante.nombre }
+    // Con un certificado de representante se pregunta por la entidad, con su nombre (el «O» del
+    // certificado); con el de una persona, por ella, con los apellidos delante.
+    const sujeto = d.forge.pki.certificateFromPem(abierto.material.cert).subject
+    const del = (campo: { name?: string; type?: string }): string => String(sujeto.getField(campo)?.value ?? '').trim()
+    const apellidos = del({ type: '2.5.4.4' }), pila = del({ type: '2.5.4.42' })
+    const de = firmante.nifEntidad
+      ? { nif: firmante.nifEntidad, nombre: del({ name: 'organizationName' }) || firmante.nombre }
+      : { nif: firmante.nif, nombre: apellidos && pila ? `${apellidos} ${pila}` : firmante.nombre }
     const ejercicio = new Date().getFullYear() - 1
     const encontradas = await d.hacienda.consultar(abierto.material, { ...de, modelo: '303', ejercicio })
     const hoy = fechaEs(new Date().toISOString())

@@ -11,7 +11,7 @@ import { firmanteDelPem } from '../../../supabase/functions/_shared/certificados
 import { AlmacenNoDeja, type Almacen, type ClienteBase } from '../../../supabase/functions/_shared/certificados/almacen'
 import { HaciendaDoble } from '../../../supabase/functions/_shared/hacienda/doble'
 import {
-  CERRADA, comprobarPuerta, cuerpoConsultar, cuerpoPresentar, HaciendaAeat, HaciendaCerrada, leerConsulta, leerPresentacion, PuertaCerrada, RespuestaRara,
+  CERRADA, comprobarPuerta, cuerpoConsultar, cuerpoPresentar, HaciendaAeat, HaciendaCerrada, leerConsulta, leerPresentacion, nombreLegible, PuertaCerrada, RespuestaRara,
 } from '../../../supabase/functions/_shared/hacienda/puerta'
 import { contabilizarTrasPresentar, type Dependencias, fichero303, horaDeEspana, presentar303, probar, yaPresentadoFuera } from '../../../supabase/functions/_shared/hacienda/acciones'
 
@@ -218,6 +218,31 @@ describe('probar con Hacienda', () => {
     expect(s.mensaje).toMatch(/^Funciona · probado con Hacienda el \d{2}\/\d{2}\/\d{4}\.$/)
     expect((e.hacienda as HaciendaDoble).llamadas).toEqual([expect.objectContaining({ servicio: 'consultar', peticion: { NIF: '00000000T', ANR: 'PERSONA DE PRUEBA', MOD: '303', EJF: String(new Date().getFullYear() - 1) } })])
     expect(e.usos[0]).toMatchObject({ resultado: 'ok', mensaje: s.mensaje })
+  })
+
+  it('el nombre va con los apellidos delante, y el de la entidad con su Ñ', async () => {
+    const k = forge.pki.rsa.generateKeyPair({ bits: 1024, e: 0x10001 })
+    const con = (...campos: { name?: string; type?: string; value: string }[]) => {
+      const c = forge.pki.createCertificate()
+      c.publicKey = k.publicKey
+      c.serialNumber = '01'
+      // UTF8String, como los de verdad.
+      c.setSubject([{ type: '2.5.4.5', value: 'IDCES-00000000T' }, { type: '2.5.4.42', value: 'BEGOÑA' }, { type: '2.5.4.4', value: 'DE PRUEBA' }, ...campos]
+        .map((x) => ({ ...x, valueTagClass: forge.asn1.Type.UTF8 })) as never)
+      c.setIssuer([{ name: 'commonName', value: 'AC DE PRUEBA' }])
+      c.sign(k.privateKey, forge.md.sha256.create())
+      return forge.pki.certificateToPem(c)
+    }
+    const nombres: unknown[] = []
+    for (const cert of [con(), con({ name: 'organizationName', value: 'PEÑA DE PRUEBA SL' }, { type: '2.5.4.97', value: 'VATES-B00000000' })]) {
+      const e = entorno()
+      e.d.almacen.abrir = () => Promise.resolve({ material: { cert, key: 'CLAVE-INVENTADA' }, usoId: 'uso-1', certificadoId: 'cert-1' })
+      expect((await probar(e.d, { usuario: 'u-1', confirmacion: CONF })).ok).toBe(true)
+      nombres.push((e.hacienda as HaciendaDoble).llamadas[0].peticion.ANR)
+    }
+    expect(nombres).toEqual(['DE PRUEBA BEGOÑA', 'PEÑA DE PRUEBA SL'])
+    expect(nombreLegible('PEÑA')).toBe('PEÑA')
+    expect(nombreLegible('IÑIGO ÁÇ')).toBe('IÑIGO ÁÇ')
   })
 
   it('si Hacienda no acepta el certificado, «No funciona» con el motivo', async () => {
