@@ -1,12 +1,15 @@
 {
- "_que": "El envío a Hacienda común · dos funciones nuevas para el servidor. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2027-01-01T14:00Z",
+ "_que": "El certificado de QBO, en su propia cuenta · una función nueva y dos que le preguntan. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T14:30Z",
  "tanda": {
-  "supabase/migrations/20270101T1600_173p4y_envio_comun.sql": "54ed1165f0e836d87d0bb471061812d1"
+  "supabase/migrations/20270101T1700_173p4y_certificado_qbo.sql": "253e7e2137f254316029a220c2684a5a"
  },
  "contexto": {
   "tablas": [],
-  "funciones": [],
+  "funciones": [
+   "public.conta_cert_guardar(uuid,uuid,jsonb,text)",
+   "public.conta_impuesto_certificados_ver(uuid)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

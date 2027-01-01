@@ -12,8 +12,8 @@
 //     de su almacén (con el Vault NO dice «nadie puede verlo»), «Probar con
 //     Hacienda» y «Quitar el certificado ahora».
 //   · «+ Añadir un certificado» (la cinta): el .p12 y su contraseña van a
-//     conta-certificado, que lo abre en memoria; no se guardan. Fuera de la
-//     cuenta de Foodint se para antes con el mismo motivo que la base.
+//     conta-certificado, que lo abre en memoria; no se guardan. Fuera de las
+//     cuentas que admite la base se para antes, con su mismo motivo.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
