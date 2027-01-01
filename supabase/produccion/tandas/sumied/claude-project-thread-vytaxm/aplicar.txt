@@ -1,0 +1,6 @@
+# PCF2 · Cinco cuotas de QBO, a la empresa que las paga (hilo «Quitar cobros ajenos de cada ficha», 31/12). Rama claude/project-thread-vytaxm.
+#
+#   1540  Cambia la ficha de 5 cuotas, 5 precios propios y 5 anotaciones, con respaldo. Nadie paga distinto: ni importes, ni GoCardless, ni cargos, ni
+#         facturas. No avisa a nadie. Nada en el camino del pedido. EL REAL ESPERA EL SÍ DE JULIO.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-vytaxm.sql
+supabase/migrations/20261231T1540_vytaxm_pcf2_cuotas_a_su_empresa.sql

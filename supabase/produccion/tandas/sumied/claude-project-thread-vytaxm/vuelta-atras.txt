@@ -1,0 +1,3 @@
+# PCF2 · la vuelta atrás: las 5 cuotas, sus precios y sus anotaciones, a la ficha que tenían (de conta_pcf2_respaldo).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-vytaxm.sql
+supabase/vuelta-atras/20261231T1540_vytaxm_pcf2_cuotas_a_su_empresa.down.sql
