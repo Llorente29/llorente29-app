@@ -17,9 +17,12 @@ const zona = (page: Page) => page.locator('.k-zona[data-activa="si"]')
 /** Elige un ejercicio que no sea el que está puesto y comprueba que la fecha va a él. */
 async function otroPeriodo(periodo: Locator, fecha: () => Promise<string>) {
   await expect(periodo).toBeVisible({ timeout: 30_000 })
-  const puesto = await periodo.inputValue()
-  const otro = await periodo.locator('option:not([disabled])').evaluateAll((o, v) => (o as HTMLOptionElement[]).filter((x) => x.value && x.value !== v).map((x) => ({ id: x.value, anio: x.text }))[0] ?? null, puesto)
-  expect(otro, 'la empresa de prueba tiene otro ejercicio abierto').not.toBeNull()
+  // Los ejercicios llegan de la base después de pintar la casilla: se espera a que haya otro que elegir.
+  let otro: { id: string; anio: string } | null = null
+  await expect.poll(async () => {
+    otro = await periodo.evaluate((s) => { const v = (s as HTMLSelectElement).value; return [...(s as HTMLSelectElement).options].filter((o) => o.value && o.value !== v && !o.disabled).map((o) => ({ id: o.value, anio: o.text }))[0] ?? null })
+    return otro?.anio ?? null
+  }, { message: 'la empresa de prueba tiene otro ejercicio abierto', timeout: 20_000 }).not.toBeNull()
   await periodo.selectOption(otro!.id)
   await expect(periodo).toHaveValue(otro!.id)
   await expect.poll(fecha).toContain(otro!.anio)
