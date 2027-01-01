@@ -5,8 +5,9 @@
 // el PDF; las pruebas, sus dobles.
 //
 //   probar     «Probar con Hacienda» (tablero 8): abre el certificado con su
-//              token y consulta las declaraciones de su NIF. Si contesta,
-//              aunque sea con 0, funciona.
+//              token y consulta los 303 de su NIF del año pasado (la consulta
+//              exige un modelo y un ejercicio). Si contesta, aunque sea con 0,
+//              funciona.
 //   presentar  El 303 (tablero 9). En este orden, y cada paso para si falla:
 //                1. la base dice si se puede (token de esa persona para ESA
 //                   declaración, «Revisado», sin errores) y da los datos;
@@ -15,7 +16,8 @@
 //                   vale, no se abre el certificado;
 //                3. se abre el certificado (el token se gasta: uso apuntado);
 //                4. se CONSULTA antes: si Hacienda ya tiene ese 303, no se
-//                   presenta otra vez (sería complementaria) y se dice;
+//                   presenta otra vez (sería complementaria) y se dice. Si no
+//                   se puede consultar, no se presenta: no ha salido nada;
 //                5. se presenta. Con errores: no se grabó nada, y se enseñan.
 //                   Sin respuesta: NO se sabe si llegó, y se dice así;
 //                6. con CSV: «Presentado», y el justificante (urlPdf) a
@@ -82,6 +84,24 @@ function porQueFalla(e: unknown): { motivo: string; mensaje: string; incierto: b
   return { motivo: 'fallo', mensaje: 'No se ha podido hablar con Hacienda. No se ha enviado nada nuevo; vuelve a intentarlo.', incierto: false }
 }
 
+/** Por qué no se ha podido preguntar a Hacienda. Una pregunta no presenta nada: aquí no hay «no sabemos si ha llegado». */
+function porQueNoSePregunta(e: unknown): { motivo: string; mensaje: string } {
+  const f = porQueFalla(e)
+  if (f.motivo === 'tiempo') return { motivo: f.motivo, mensaje: 'Hacienda no ha contestado a tiempo.' }
+  if (f.motivo === 'conexion') return { motivo: f.motivo, mensaje: 'Se ha cortado la conexión con Hacienda.' }
+  return f
+}
+
+/** La hora que da Hacienda es la de España y no lo dice: con su desfase, para que la base no la tome por UTC. */
+export function horaDeEspana(local: string | null): string | null {
+  if (!local || /(Z|[+-]\d{2}:?\d{2})$/.test(local)) return local
+  const utc = new Date(`${local}Z`)
+  if (Number.isNaN(utc.getTime())) return null
+  // El desfase de ese día en Madrid (GMT+1 o GMT+2).
+  const h = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Madrid', timeZoneName: 'shortOffset' }).formatToParts(utc).find((x) => x.type === 'timeZoneName')?.value.match(/\d+/)?.[0]
+  return `${local}+${(h ?? '1').padStart(2, '0')}:00`
+}
+
 // ── Probar con Hacienda ─────────────────────────────────────────────────────
 export async function probar(d: Dependencias, a: { usuario: string; confirmacion: string }): Promise<Salida> {
   let abierto: Abierto
@@ -93,15 +113,23 @@ export async function probar(d: Dependencias, a: { usuario: string; confirmacion
   }
   try {
     const firmante = firmanteDelPem(d.forge, abierto.material.cert)
-    const nif = firmante.nifEntidad ?? firmante.nif
-    const encontradas = await d.hacienda.consultar(abierto.material, { nif })
+    // Con un certificado de representante se pregunta por la entidad, con su nombre (el «O» del
+    // certificado); con el de una persona, por ella, con los apellidos delante.
+    const sujeto = d.forge.pki.certificateFromPem(abierto.material.cert).subject
+    const del = (campo: { name?: string; type?: string }): string => String(sujeto.getField(campo)?.value ?? '').trim()
+    const apellidos = del({ type: '2.5.4.4' }), pila = del({ type: '2.5.4.42' })
+    const de = firmante.nifEntidad
+      ? { nif: firmante.nifEntidad, nombre: del({ name: 'organizationName' }) || firmante.nombre }
+      : { nif: firmante.nif, nombre: apellidos && pila ? `${apellidos} ${pila}` : firmante.nombre }
+    const ejercicio = new Date().getFullYear() - 1
+    const encontradas = await d.hacienda.consultar(abierto.material, { ...de, modelo: '303', ejercicio })
     const hoy = fechaEs(new Date().toISOString())
     const mensaje = `Funciona · probado con Hacienda el ${hoy}` +
-      (encontradas.length > 0 ? ` (tiene ${encontradas.length} ${encontradas.length === 1 ? 'declaración presentada' : 'declaraciones presentadas'} de este NIF).` : '.')
+      (encontradas.length > 0 ? ` (tiene ${encontradas.length} ${encontradas.length === 1 ? 'declaración' : 'declaraciones'} del 303 de ${ejercicio} de este NIF).` : '.')
     await d.almacen.terminarUso({ usoId: abierto.usoId, resultado: 'ok', mensaje })
     return { ok: true, mensaje, declaraciones: encontradas.length }
   } catch (e) {
-    const f = porQueFalla(e)
+    const f = porQueNoSePregunta(e)
     await d.almacen.terminarUso({ usoId: abierto.usoId, resultado: 'error', mensaje: `No funciona: ${f.mensaje}` })
     return { ok: false, motivo: f.motivo, mensaje: `No funciona: ${f.mensaje}` }
   }
@@ -159,11 +187,12 @@ export async function presentar303(d: Dependencias, a: { usuario: string; confir
   const cerrarUso = (resultado: 'ok' | 'error', mensaje: string, csv: string | null = null) =>
     d.almacen.terminarUso({ usoId: abierto.usoId, resultado, mensaje, referencia: enmascarar(csv) })
 
+  let enviado = false
   try {
     const firmante = firmanteDelPem(d.forge, abierto.material.cert)
 
     // 4 · ¿Ya lo tiene Hacienda?
-    const ya = await d.hacienda.consultar(abierto.material, { nif: datos.nif, modelo: '303', ejercicio: datos.ejercicio, periodo: datos.periodo })
+    const ya = await d.hacienda.consultar(abierto.material, { nif: datos.nif, nombre: datos.nombre, modelo: '303', ejercicio: datos.ejercicio, periodo: datos.periodo })
     if (ya.length > 0) {
       const p = ya[0]
       const mensaje = `No se ha presentado: Hacienda ya tiene ${quien} de esta empresa (presentado el ${fechaEs(p.fechaHora)}, justificante ${p.justificante ?? '—'}). ` +
@@ -174,6 +203,7 @@ export async function presentar303(d: Dependencias, a: { usuario: string; confir
     }
 
     // 5 · Presentar.
+    enviado = true
     const r = await d.hacienda.presentar(abierto.material, { modelo: '303', ejercicio: datos.ejercicio, periodo: datos.periodo, fichero, firmante })
     if (!r.ok) {
       const mensaje = `Hacienda no lo ha aceptado: no se ha presentado nada. ${r.errores.map((x) => `${x.codigo}: ${x.texto}`).join(' · ')}`
@@ -185,7 +215,7 @@ export async function presentar303(d: Dependencias, a: { usuario: string; confir
     // 6 · Presentado.
     const hecho = await rpc<{ mensaje: string }>(d.base, 'conta_impuesto_presentada', {
       p_return: a.declaracion, p_user: a.usuario, p_use: abierto.usoId, p_csv: r.csv, p_justificante: r.justificante,
-      p_expediente: r.expediente, p_fecha: r.fecha && r.hora ? `${r.fecha}T${r.hora}` : null,
+      p_expediente: r.expediente, p_fecha: r.fecha && r.hora ? horaDeEspana(`${r.fecha}T${r.hora}`) : null,
       p_respuesta: { tipo_representacion: r.tipoRepresentacion, avisos: r.avisos, advertencias: r.advertencias },
     })
     await cerrarUso('ok', `Presentado ${quien}. Justificante ${r.justificante ?? '—'}.`, r.csv)
@@ -196,6 +226,14 @@ export async function presentar303(d: Dependencias, a: { usuario: string; confir
       mensaje: hecho.mensaje + (pdf?.ok ? ' Justificante guardado.' : ' El justificante no se ha podido bajar de Hacienda: súbelo en PDF.'),
     }
   } catch (e) {
+    if (!enviado) {
+      // No se ha podido preguntar antes: no ha salido nada, y así se dice.
+      const f = porQueNoSePregunta(e)
+      const mensaje = f.motivo === 'cerrada' ? f.mensaje : `No se ha presentado nada: antes se le pregunta a Hacienda si ya lo tiene, y no se ha podido. ${f.mensaje}`
+      await apuntar('query', 'error', mensaje, null, { motivo: f.motivo }).catch(() => {})
+      await cerrarUso('error', mensaje).catch(() => {})
+      return { ok: false, motivo: f.motivo, mensaje, incierto: false }
+    }
     const f = porQueFalla(e)
     const mensaje = f.incierto ? `${f.mensaje} Si al comprobarlo ya está presentado, apúntalo con «Ya lo presenté» y su CSV.` : f.mensaje
     await apuntar('present', 'error', mensaje, null, { motivo: f.motivo, incierto: f.incierto }).catch(() => {})
@@ -223,7 +261,7 @@ async function traerPdf(d: Dependencias, declaracion: string, cuenta: string, ur
 export async function yaPresentadoFuera(d: Dependencias, a: {
   usuario: string; declaracion: string; csv: string; confirmacion?: string | null
   /** De la declaración: lo pone la función leyéndolo con la persona. */
-  nif: string; modelo: string; ejercicio: number; periodo: string; cuenta: string
+  nif: string; nombre: string; modelo: string; ejercicio: number; periodo: string; cuenta: string
 }): Promise<Salida> {
   const csv = a.csv.replace(/\s/g, '').toUpperCase()
   if (!/^[A-Z0-9]{16}$/.test(csv)) {
@@ -244,7 +282,7 @@ export async function yaPresentadoFuera(d: Dependencias, a: {
     }
     usoId = abierto.usoId
     try {
-      const encontradas = await d.hacienda.consultar(abierto.material, { nif: a.nif, modelo: a.modelo, ejercicio: a.ejercicio, periodo: a.periodo })
+      const encontradas = await d.hacienda.consultar(abierto.material, { nif: a.nif, nombre: a.nombre, modelo: a.modelo, ejercicio: a.ejercicio, periodo: a.periodo })
       const esa = encontradas.find((x) => x.csv.toUpperCase() === csv)
       if (!esa) {
         const mensaje = encontradas.length > 0
@@ -256,10 +294,10 @@ export async function yaPresentadoFuera(d: Dependencias, a: {
       }
       comprobada = true
       justificante = esa.justificante
-      fecha = esa.fechaHora
+      fecha = horaDeEspana(esa.fechaHora)
       await d.almacen.terminarUso({ usoId, resultado: 'ok', mensaje: `Hacienda confirma el CSV (justificante ${justificante ?? '—'}).`, referencia: enmascarar(csv) })
     } catch (e) {
-      const f = porQueFalla(e)
+      const f = porQueNoSePregunta(e)
       await d.almacen.terminarUso({ usoId, resultado: 'error', mensaje: f.mensaje }).catch(() => {})
       return { ok: false, motivo: f.motivo, mensaje: `No se ha podido comprobar con Hacienda: ${f.mensaje} Si quieres, apúntalo sin comprobar.` }
     }

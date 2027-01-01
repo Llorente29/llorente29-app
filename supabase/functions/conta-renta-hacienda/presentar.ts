@@ -10,7 +10,7 @@
 import type { MaterialCertificado } from '../_shared/certificados/mtls.ts'
 import { LlamadaFallida } from '../_shared/certificados/mtls.ts'
 import type { Firmante } from '../_shared/certificados/leerP12.ts'
-import type { ErrorHacienda, Hacienda } from '../_shared/hacienda/puerta.ts'
+import { type ErrorHacienda, type Hacienda, RespuestaRara } from '../_shared/hacienda/puerta.ts'
 import { leerXml, type LoDelFichero } from './leerXml.ts'
 
 export interface Envio { id: string; pendiente: boolean }
@@ -31,11 +31,13 @@ export async function presentar(xml: string, esperado: { nif: string | null; eje
   const e = await d.abrir(f)
 
   let ya
-  try { ya = (await d.hacienda.consultar(d.material, { nif: f.nif, modelo: '100', ejercicio: f.ejercicio, periodo: '0A' })).find((x) => x.modelo === '100' && x.ejercicio === String(f.ejercicio)) } catch {
+  try { ya = (await d.hacienda.consultar(d.material, { nif: f.nif, nombre: f.nombre, modelo: '100', ejercicio: f.ejercicio, periodo: '0A' })).find((x) => x.modelo === '100' && x.ejercicio === String(f.ejercicio)) } catch (x) {
+    // Si ha contestado que no puede, se dice con sus palabras: no es que no conteste.
+    const porQue = x instanceof RespuestaRara ? x.message : 'Hacienda no contesta.'
     // De uno a medias sigue sin saberse; uno nuevo no ha salido de aquí.
-    if (e.pendiente) return { estado: 'sin_saber', mensaje: 'Hacienda no contesta: sigue sin saberse si está presentada. Prueba más tarde.' }
+    if (e.pendiente) return { estado: 'sin_saber', mensaje: `${porQue} Sigue sin saberse si está presentada. Prueba más tarde.` }
     await d.cerrar(e.id, 'rechazada', null, [{ codigo: 'SIN_COMPROBAR', texto: 'No se ha podido comprobar antes si ya estaba presentada.' }])
-    return { estado: 'no_enviada', mensaje: 'Hacienda no contesta. No se ha enviado nada: prueba más tarde.' }
+    return { estado: 'no_enviada', mensaje: `${porQue} No se ha enviado nada: prueba más tarde.` }
   }
   if (ya && !e.pendiente) {
     const errores = [{ codigo: 'YA_ESTA', texto: 'Hacienda ya tiene una renta suya de ese año.' }]

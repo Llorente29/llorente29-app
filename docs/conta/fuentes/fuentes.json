@@ -215,6 +215,14 @@
       "nota": "Respuesta 3: la búsqueda por «modelo 190» devolvía la HAP/2178/2014, que solo lo modifica. La que lo aprueba es la EHA/3127/2009."
     },
     {
+      "clave": "aeat-diseno-190-2026",
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 190, ejercicio 2026",
+      "tipo": "pdf",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos_26/DISENOS_LOGICOS_190_2026.pdf",
+      "debeContener": "395-407",
+      "nota": "Describe las posiciones 323-387 del registro de perceptor, que el texto consolidado del BOE se salta (en el anexo van en otra maquetación)."
+    },
+    {
       "clave": "orden-modelo-180",
       "nombre": "Orden que aprueba el modelo 180",
       "tipo": "boe",

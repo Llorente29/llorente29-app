@@ -233,10 +233,10 @@ Deno.serve(async (req) => {
       if (!r) return json({ ok: false, mensaje: "Esa declaración no está." }, 404);
       const { data: puede } = await servicio.rpc("conta_impuesto_gestiona", { p_user: usuario, p_company: r.company_id });
       if (puede !== true) return json({ ok: false, mensaje: "No puedes apuntar los impuestos de esta empresa." }, 403);
-      const { data: c } = await servicio.from("company").select("tax_id").eq("id", r.company_id).maybeSingle();
+      const { data: c } = await servicio.from("company").select("tax_id, legal_name").eq("id", r.company_id).maybeSingle();
       salida = await yaPresentadoFuera(d, {
         usuario, declaracion, csv, confirmacion: uuid(cuerpo.confirmacion),
-        nif: String(c?.tax_id ?? ""), modelo: r.form_code, ejercicio: r.fiscal_year, periodo: r.period, cuenta: r.account_id,
+        nif: String(c?.tax_id ?? ""), nombre: String(c?.legal_name ?? ""), modelo: r.form_code, ejercicio: r.fiscal_year, periodo: r.period, cuenta: r.account_id,
       });
     } else {
       return json({ ok: false, mensaje: "Esa acción no existe." }, 400);
