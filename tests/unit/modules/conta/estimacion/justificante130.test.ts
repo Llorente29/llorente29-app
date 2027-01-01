@@ -62,9 +62,9 @@ describe('leerJustificante130', () => {
   })
 
   // El PDF de la propia Sede: los rótulos y los números de las casillas van dibujados. Solo salen los importes, cada uno en su fila fija.
-  const sede = (importes: Record<number, string>, o: { csv?: string; x?: number } = {}): PaginaTexto[] => [
+  const sede = (importes: Record<number, string>, o: { csv?: string; x?: number; anio?: string; y?: number } = {}): PaginaTexto[] => [
     justificante()[0],
-    { trozos: [tz(398, 674.6, 'Número justificante: 1300000000001'), tz(55.3, 732.1, '12345678Z'), tz(55.4, 667.8, 'PRUEBA INVENTADA'), tz(428, 729.6, '2030'), tz(535.5, 729.6, '3T'),
+    { trozos: [tz(398, 674.6, 'Número justificante: 1300000000001'), tz(55.3, 732.1, '12345678Z'), tz(55.4, 667.8, 'PRUEBA INVENTADA'), tz(428, o.y ?? 729.6, o.anio ?? '2026'), tz(535.5, 729.6, '3T'),
       ...Object.entries(importes).map(([y, v]) => tz(Number(y) === 213.8 ? 196.3 : o.x ?? 527.4, Number(y), v)),
       tz(163.4, 19.9, 'La autenticidad de este documento puede ser comprobada mediante el Código Seguro'), tz(176.5, 10, `de Verificación ${o.csv ?? 'PRUEBA0000000001'} en https://sede.agenciatributaria.gob.es`)] },
   ]
@@ -72,7 +72,7 @@ describe('leerJustificante130', () => {
 
   it('lee el PDF de la Sede, que no trae escritos los números de las casillas', () => {
     const j = leerJustificante130(sede(BIEN))
-    expect(j).toMatchObject({ ejercicio: 2030, trimestre: 3, presentadoEl: '2030-10-09', csv: 'PRUEBA0000000001', justificante: '1300000000001', nifDeclarante: '12345678Z' })
+    expect(j).toMatchObject({ ejercicio: 2026, trimestre: 3, presentadoEl: '2030-10-09', csv: 'PRUEBA0000000001', justificante: '1300000000001', nifDeclarante: '12345678Z' })
     expect(j.casillas).toMatchObject({ '01': 1000000, '02': 400000, '03': 600000, '04': 120000, '05': 50000, '06': 10000, '07': 60000, '08': 0, '11': 0, '12': 60000, '13': 7500, '14': 52500, '15': 0, '16': 0, '17': 52500, '18': 0, '19': 52500 })
   })
 
@@ -83,6 +83,22 @@ describe('leerJustificante130', () => {
     expect(() => leerJustificante130(sede({ ...BIEN, 568.2: '1.300,00' }))).toThrow(/no están donde van/)
     expect(() => leerJustificante130(sede({ ...BIEN, 213.8: '524,00' }))).toThrow(/no están donde van/)
     expect(() => leerJustificante130(sede({ ...BIEN, 544.8: '501,00' }))).toThrow(/07 ≠ 04 − 05 − 06/)
+  })
+
+  it('un impreso que no es el medido no se lee, aunque detrás venga otra página con casillas', () => {
+    const otra = justificante()[1]
+    expect(() => leerJustificante130(sede(BIEN, { anio: '2027' }))).toThrow(/no están donde van/)
+    expect(() => leerJustificante130([...sede(BIEN, { y: 719 }), otra])).toThrow(/no están donde van/)
+  })
+
+  it('un borrador del 130 detrás de la presentación de otro modelo no es un 130 presentado', () => {
+    const [hoja, modelo] = justificante()
+    const hoja303: PaginaTexto = { trozos: hoja.trozos.map((t) => t.str === 'Modelo 130' ? { ...t, str: 'Modelo 303' } : t) }
+    const borrador: PaginaTexto = { trozos: [...modelo.trozos, tz(100, 830, 'Borrador no válido para su presentación')] }
+    expect(() => leerJustificante130([hoja303, borrador])).toThrow(/modelo 130/)
+    expect(() => leerJustificante130([hoja303, modelo])).toThrow(/modelo 130/)
+    expect(() => leerJustificante130([borrador])).toThrow(JustificanteNoLeido)
+    expect(() => leerJustificante130([{ trozos: [...hoja.trozos, tz(100, 830, 'Borrador no válido para su presentación')] }, modelo])).toThrow(JustificanteNoLeido)
   })
 
   it('si el pie lleva otro CSV, el modelo no es de esa hoja', () => {
