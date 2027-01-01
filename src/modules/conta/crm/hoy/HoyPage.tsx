@@ -2,7 +2,7 @@
 //
 // CRM12 · «Hoy», la pantalla de entrada (mapa del CRM aprobado por Julio el 12/12).
 // HOY4 (Julio, 1/01/2027, con la imagen de «Tareas» de referencia: «perdemos mucha profesionalidad e imagen de CRM») ·
-//   · Una tabla con lo de hoy: notificaciones que acaban, mensajes que esperan respuesta y tareas (pendiente.ts). Las mismas cuentas que en
+//   · Una tabla con lo de hoy: notificaciones que acaban o pueden estar vencidas, mensajes que esperan respuesta y tareas (pendiente.ts). Las mismas cuentas que en
 //     «Notificaciones», «Mensajes» y «Tareas» (regla 9); lo antiguo se repasa en Tareas › Antiguas.
 //   · Al lado, los paneles: el equipo con lo que no tiene responsable, los cobros, los agentes y lo de cada puesto (Paneles.tsx, Bloques.tsx).
 //   · Siempre se abre en «Lo mío». Dirección puede ver todo el despacho o a una persona (?de=todos, ?de=<usuario>, ?de=nadie) y repartir.
@@ -301,7 +301,7 @@ function Hoy({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const num = (x: number) => (cargado ? <span className="tar-num">{x}</span> : null)
   const entera = !!clase || !!busca.trim() || de !== 'todos'
   const tope = entera ? 50 : window.innerWidth < 768 ? 3 : 0
-  const porGrupo = { acaban: tope || 9, mensajes: tope || 5, hoy: tope || 5, tarde: tope || 25 }
+  const porGrupo = { acaban: tope || 9, vencidas: tope || 5, mensajes: tope || 5, hoy: tope || 5, tarde: tope || 25 }
 
   return (
     <MarcoCrm actual="hoy" cifras={{ hoy: (cargado && !error && mias.length) || undefined }}>

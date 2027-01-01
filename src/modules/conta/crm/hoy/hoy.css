@@ -109,8 +109,8 @@
 @container hoy (min-width: 820px) and (max-width: 1239px) { .hoy4-lado { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
 
 .ht, .hp { border: 1px solid var(--s-borde-decorativo); border-radius: 6px; background: var(--s-superficie); overflow: hidden; font-size: 13px; color: var(--s-tinta); }
-.ht { --ht: minmax(0, 1fr) minmax(0, 200px) 136px 92px 112px 150px 74px; container: ht / inline-size; }
-.ht[data-persona='false'] { --ht: minmax(0, 1fr) minmax(0, 220px) 140px 92px 120px 74px; }
+.ht { --ht: minmax(0, 1fr) minmax(0, 200px) 136px 92px 126px 150px 74px; container: ht / inline-size; }
+.ht[data-persona='false'] { --ht: minmax(0, 1fr) minmax(0, 220px) 140px 92px 126px 74px; }
 .ht-cabeza, .ht-fila { display: grid; grid-template-columns: var(--ht); gap: 0 12px; align-items: center; padding: 0 8px 0 16px; }
 .ht-cabeza { min-height: 34px; background: var(--s-suave); color: var(--s-apoyo); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); }
 .ht section > h2 { display: flex; align-items: center; margin: 0; min-height: 34px; padding: 0 16px 0 12px; border-top: 1px solid var(--s-borde-decorativo); font-size: 13px; font-weight: var(--s-peso-fuerte); }
