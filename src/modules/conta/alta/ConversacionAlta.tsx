@@ -26,8 +26,8 @@
 //     píldora), o decirlo («cambia la dirección»), vuelve a ese punto, y al
 //     contestarlo se sigue donde se iba.
 
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { CambiarDeEmpresa } from '@/modules/conta/alta/CambiarDeEmpresa'
 import { rutaImpuestos, rutaTuEmpresa } from '@/config/navegacion'
@@ -96,6 +96,7 @@ const pintar = (f: Frase): ReactNode => f.map((x, i) => (x.b ? <b key={i}>{x.t}<
 export function ConversacionAlta({ marco }: { marco: MarcoAlta }) {
   const movil = useIsMobile()
   const navigate = useNavigate()
+  const { key: claveDeLaRuta } = useLocation()
   const { accountId, userId, esAdmin } = useCuentaConta()
   const { empresas, cargando: cargandoEmpresas, elegir, recargar: recargarEmpresas } = useEmpresas()
   const hoy = hoyEnMadrid()
@@ -162,13 +163,14 @@ export function ConversacionAlta({ marco }: { marco: MarcoAlta }) {
   useEffect(() => { fin.current?.scrollIntoView?.({ block: 'end' }) }, [mensajes.length, pregunta?.clave, propuestas, aMano])
 
   // Cerrar la ventana con Escape: se guarda solo, como la cruz.
-  const salir = () => navigate(rutaTuEmpresa())
+  // Se vuelve a la pantalla de la que se venía (Clientes, en un despacho); sin historial (abierta por la dirección), «Tu empresa».
+  const salir = useCallback(() => { if (claveDeLaRuta !== 'default') navigate(-1); else navigate(rutaTuEmpresa()) }, [claveDeLaRuta, navigate])
   useEffect(() => {
     if (marco !== 'ventana') return
-    const alPulsar = (e: KeyboardEvent) => { if (e.key === 'Escape') navigate(rutaTuEmpresa()) }
+    const alPulsar = (e: KeyboardEvent) => { if (e.key === 'Escape') salir() }
     window.addEventListener('keydown', alPulsar)
     return () => window.removeEventListener('keydown', alPulsar)
-  }, [marco, navigate])
+  }, [marco, salir])
 
   const decir = (de: Mensaje['de'], t: ReactNode, junto = false) => setMensajes((m) => [...m, { id: sigId.current++, de, texto: t, junto }])
   /**
