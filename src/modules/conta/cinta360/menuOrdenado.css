@@ -1,0 +1,78 @@
+/* src/modules/conta/cinta360/menuOrdenado.css
+ *
+ * «Ordenar Sumied», paso 1 · Lo que el menú ordenado añade al marco (cinta360/menu.css): la fila de clientes abiertos, el menú
+ * plegable con su flecha y los dos pisos de arriba (los apartados y las pantallas del apartado).
+ */
+.m-marco[data-ordenado].c360 { --mo-fila: 42px; --m-ancho: 216px; grid-template-rows: auto minmax(0, 1fr); }
+.m-marco[data-ordenado][data-plegado].c360 { --m-ancho: 60px; }
+.m-marco[data-ordenado] > :is(.m-lado, .m-centro) { grid-row: 2; }
+.m-marco[data-ordenado] .m-centro { grid-column: 2; }
+.m-marco[data-ordenado]:not(:has(> .mo-pestanas)) { --mo-fila: 0px; }
+
+/* Los clientes abiertos */
+.mo-pestanas { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: flex-end; gap: 4px; height: var(--mo-fila); padding: 4px 10px 0; background: #dfe2e9; overflow-x: auto; scrollbar-width: none; font-size: 14px; }
+.mo-pestanas::-webkit-scrollbar { display: none; }
+.mo-pestana { --mo-color: var(--c360-marca); flex: 0 1 auto; min-width: 96px; max-width: 250px; display: flex; align-items: center; height: 38px; border-radius: 9px 9px 0 0; background: #f3f4f7; color: #12151c; }
+.mo-pestana:first-child { flex: none; min-width: 0; }
+.mo-pestana[data-actual] { background: var(--mo-color); color: #fff; }
+.m-marco .mo-pestana button { min-width: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 10px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.mo-pestana:first-child button { padding-inline: 16px !important; }
+.mo-pestana b { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-pestana[data-actual] b { font-weight: 700; }
+.mo-pestana i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--mo-color); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; }
+.mo-pestana[data-actual] i { background: #fff; color: var(--mo-color); }
+.m-marco .mo-pestana .mo-cerrar { flex: none; margin-right: 4px; width: 26px; height: 26px; padding: 0; justify-content: center; border-radius: 6px; }
+.mo-pestana .mo-cerrar:hover { background: rgba(18, 21, 28, .12); }
+.mo-pestana[data-actual] .mo-cerrar:hover { background: rgba(255, 255, 255, .24); }
+.mo-otro { flex: none; display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 12px; border-radius: 9px 9px 0 0; color: #12151c; text-decoration: none; white-space: nowrap; }
+.mo-otro:hover { background: #f3f4f7; }
+.mo-pestanas :is(a, button):focus-visible { outline: 2px solid #1f4ed8; outline-offset: -3px; }
+.mo-pestana[data-actual] button:focus-visible { outline-color: #fff; }
+
+/* El menú */
+.mo-hueco { display: contents; }
+.mo-entrada { display: flex; align-items: center; flex: none; border-radius: 9px; }
+.m-marco .mo-entrada .m-boton { flex: 1; min-width: 0; }
+.m-marco .mo-entrada:hover, .m-marco .mo-entrada[data-abierta] { background: rgba(255, 255, 255, .16); color: #fff; }
+.m-marco .mo-entrada .m-boton:hover { background: none; }
+.m-marco .mo-entrada[data-actual], .m-marco .mo-entrada[data-actual] .m-boton { background: #fff; color: var(--c360-marca); }
+.m-marco .mo-flecha { flex: none; display: grid; place-items: center; width: 32px; align-self: stretch; padding: 0; border-radius: 9px; }
+.m-marco .mo-flecha:hover { background: rgba(255, 255, 255, .2); }
+.m-marco .mo-entrada[data-actual] .mo-flecha:hover { background: rgba(18, 21, 28, .1); }
+.mo-flecha[aria-expanded='true'] svg { transform: rotate(90deg); }
+.m-marco .mo-plegar { width: 100%; min-height: 34px; font-size: 13px; }
+.m-marco .mo-plegar:not(:hover) { background: none; color: inherit; }
+.mo-quien { padding: 6px 10px 12px; color: #fff; }
+.mo-quien b { display: block; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.mo-quien small { display: block; padding-top: 3px; font-size: 13px; }
+.m-marco .mo-quien button { width: 100%; min-height: 36px; margin-top: 10px; padding: 6px 10px; border: 1px solid rgba(255, 255, 255, .5); border-radius: 8px; font-size: 13px; text-align: left; }
+.m-marco .mo-quien button:hover { background: rgba(255, 255, 255, .16); }
+.mo-nota { margin: 10px; font-size: 13px; line-height: 1.4; }
+.m-marco .mo-lado[data-plegado] .m-boton { justify-content: center; padding: 0; position: relative; }
+.mo-lado[data-plegado] .m-boton > span { display: none; }
+.mo-lado[data-plegado] .m-cuantas { position: absolute; top: 1px; right: 0; padding: 0 4px; font-size: 10px; line-height: 15px; }
+.mo-lado[data-plegado] .m-de { font-size: 0; padding: 6px 0; }
+.mo-lado[data-plegado] .m-de::before { content: ''; display: block; border-top: 1px solid rgba(255, 255, 255, .35); }
+
+/* El panel de un área: debajo de las pestañas y del ancho de lo que lleva. */
+.m-marco[data-ordenado]:not([data-movil]) .m-panel { top: var(--mo-fila); max-height: calc(100dvh - var(--mo-fila)); border-radius: 0 0 16px 0; }
+.m-marco[data-ordenado]:not([data-movil]) .m-tarjetas { columns: var(--m-columnas, 3); }
+
+/* Arriba: de quién es lo que se ve, y los dos pisos de pantallas. */
+.mo-etiqueta { flex: 0 1 auto; min-width: 0; padding: 6px 12px; border-radius: 8px; color: #fff; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-marco[data-ordenado] .mo-apartados:has(+ .mo-hermanas) { border-bottom: 0; padding-bottom: 0; }
+.m-marco .mo-apartados > a[aria-current] { background: none; border-radius: 0; box-shadow: inset 0 -2px 0 var(--c360-marca); }
+.mo-hermanas { font-size: 13.5px; }
+.mo-hermanas > * { min-height: 30px; }
+.mo-espera { padding: 24px; color: var(--c360-tinta-suave); }
+
+/* Tableta: el menú, estrecho; la flecha no cabe y todo está en el botón del área, arriba. */
+@media (max-width: 1100px) {
+  .m-marco[data-ordenado].c360 { --m-ancho: var(--m-menu-tableta); }
+  .m-marco[data-ordenado]:not([data-movil]) .mo-flecha, .m-marco[data-ordenado]:not([data-movil]) .mo-quien, .m-marco[data-ordenado]:not([data-movil]) .mo-nota { display: none; }
+  .m-marco[data-ordenado]:not([data-movil]) .m-tarjetas { columns: auto var(--m-columna); }
+  .m-marco[data-ordenado][data-plegado].c360 { --m-ancho: 60px; }
+}
+.m-marco[data-ordenado][data-movil] .c360-entera { height: calc(100dvh - 102px - var(--mo-fila)); }
+.m-marco[data-ordenado][data-movil] .mo-entrada .m-boton { width: auto; }
+.m-marco[data-ordenado][data-movil] .mo-flecha { width: 44px; min-height: 44px; }

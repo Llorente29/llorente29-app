@@ -7,8 +7,12 @@
 //
 // Aquí solo se dibuja: QUÉ sale, cómo se llama, dónde va y de qué color está en datosMenu.ts; las cuentas, en modeloMenu.ts;
 // el aspecto, en cinta360/menu.css. Las pantallas se pintan como en la cinta (CuerpoCinta).
+//
+// 01/01/2027 · «Ordenar Sumied», paso 1: quien lo elige en sus iniciales ve el MENÚ ORDENADO (`ordenado`): las mismas pantallas,
+// repartidas en lo del despacho y lo del cliente abierto, con una pestaña por cliente. Cada sitio, en ordenado/reparto.ts; las
+// pestañas, en ordenado/usePestanasClientes.ts. Lo demás (panel, buscar, favoritas, avisos) es lo de siempre para los dos.
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, Menu, Pin, Search, Star, Waypoints, X } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
@@ -25,6 +29,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { destinoDelClic } from '@/modules/conta/diseno/plantillas/avisoSalir'
 import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { colorDeEmpresa } from '@/modules/conta/marco/colorEmpresa'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
@@ -41,7 +46,11 @@ import { apartadosDe, areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, c
 import { useAbiertas } from './pestanasAbiertas'
 import { useMiAcceso } from '@/modules/conta/administracion/useMiAcceso'
 import { conMisPermisos } from './permisosDelMenu'
-import { alternarFavorita, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
+import { alternarFavorita, cambiarMenu, MENU_DE_FABRICA, plegarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu, type CualMenu } from './preferencias'
+import { buscarClientes } from './ordenado/datosClientes'
+import { LadoOrdenado, PestanasClientes } from './ordenado/Lado'
+import { abreElDespacho, GRUPO_DEL_DESPACHO, type AreaOrdenada } from './ordenado/ordenar'
+import { usePestanasClientes } from './ordenado/usePestanasClientes'
 import { usePorRevisar } from './usePorRevisar'
 import { useTeclasDelMenu } from './useTeclasDelMenu'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
@@ -49,6 +58,7 @@ import { NexoDelCliente } from '@/modules/conta/cinta360/NexoDelCliente'
 import '@/modules/conta/cinta360/cinta360.css'
 import '@/modules/conta/cinta360/gama.css'
 import '@/modules/conta/cinta360/menu.css'
+import '@/modules/conta/cinta360/menuOrdenado.css'
 
 const FAVORITAS = 'favoritas'
 const CLAVE_DENSIDAD = 'sumied:cinta:densidad'
@@ -60,9 +70,10 @@ const BASE = rutaConta('')
 const NEXO_ABIERTO = 'sumied.nexo.abierto'
 
 export function MarcoMenu({ children, entera = false }: { children: ReactNode; entera?: boolean }) {
+  const alElegirRef = useRef<((empresa: string) => void) | null>(null)
   return (
-    <SeleccionEmpresaProveedor alEntrar={false}>
-      <Marco entera={entera}>{children}</Marco>
+    <SeleccionEmpresaProveedor alEntrar={false} alElegir={alElegirRef}>
+      <Marco entera={entera} alElegirRef={alElegirRef}>{children}</Marco>
     </SeleccionEmpresaProveedor>
   )
 }
@@ -72,14 +83,18 @@ const desde = (pantalla: string) => ({ pantalla })
 const pulsadaEn = (estado: unknown): string | null =>
   estado && typeof estado === 'object' && 'pantalla' in estado && typeof estado.pantalla === 'string' ? estado.pantalla : null
 
-function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
+/** Lo último que se supo de la cuenta: al pasar de una pantalla del CRM a otra el marco se monta de nuevo, y el menú no parpadea. */
+let recordado: { cuenta: string | null; empresa: string | null; ctx: Contexto } | null = null
+
+function Marco({ children, entera, alElegirRef }: { children: ReactNode; entera: boolean; alElegirRef: RefObject<((empresa: string) => void) | null> }) {
   const { pathname, search, key, state } = useLocation()
   const navegar = useNavigate()
   const movil = useIsMobile()
   const { accountId, userId, userName, soloContabilidad } = useCuentaConta()
   const { activa, empresas, elegir } = useEmpresas()
   const sel = useSeleccionEmpresa()
-  const { favoritas } = usePreferenciasMenu()
+  const { favoritas, menu, plegado } = usePreferenciasMenu()
+  const ordenado = (menu ?? MENU_DE_FABRICA) === 'ordenado'
   const marca = useGama()?.marca ?? GAMAS[0].marca
   const { abiertas, poner } = useAbiertas(accountId)
   const [densidad, setDensidad] = useState<Densidad>(leerDensidad)
@@ -103,25 +118,30 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }, [marca])
 
   const abrirBuscador = useCallback(() => setBuscando(true), [])
-  const { ctx: ctxAhora, listo, marco, setHuecoPeriodo, cambiarPreferencias, avisoPreferencias, quitarAvisoPreferencias, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+  const { ctx: ctxAhora, listo, errorDelContexto, marco, setHuecoPeriodo, cambiarPreferencias, avisoPreferencias, quitarAvisoPreferencias, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
   // Al cambiar de empresa, lo suyo tarda un momento en leerse: mientras, el menú se queda como estaba, no se encoge y vuelve.
-  const [ultimo, setUltimo] = useState(ctxAhora)
+  const [ultimo, setUltimo] = useState(() => (ordenado && recordado?.cuenta === accountId ? recordado.ctx : ctxAhora))
   if (listo && ultimo !== ctxAhora) setUltimo(ctxAhora)
   const ctx = listo ? ctxAhora : ultimo
+  const [seSupo, setSeSupo] = useState(() => recordado !== null && recordado.cuenta === accountId)
+  if (listo && !seSupo) setSeSupo(true)
+  useEffect(() => { if (listo) recordado = { cuenta: accountId, empresa: activa?.id ?? null, ctx: ctxAhora } }, [listo, accountId, activa?.id, ctxAhora])
   const mio = useMiAcceso(accountId)
-  const areas = useMemo(() => conMisPermisos(areasQueSalen(ctx), mio), [ctx, mio])
+  const camino = pathname.startsWith(BASE) ? pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '') : pathname
+  const deAntes = useMemo(() => conMisPermisos(areasQueSalen(ctx), mio), [ctx, mio])
   const arriba = useMemo(() => sueltasQueSalen(ctx), [ctx])
+  const orden = usePestanasClientes({ encendido: ordenado, salen: deAntes, sueltas: arriba, ctx, sabido: listo || seSupo || errorDelContexto, alDia: listo || errorDelContexto || recordado?.empresa === activa?.id, camino, pulsada: pulsadaEn(state) })
+  const areas = ordenado ? orden.areas : deAntes
   const despacho = llevaClientes(ctx)
   // Lo que espera, con la misma vara que cada pantalla: lo de la empresa, lo del CRM, lo de hoy y lo de todos los clientes.
   const deLaEmpresa = useCuentasMenu()
   const crm = useSinContestarCrm(accountId, false)
   const paraHoy = useParaHoy(accountId, userId)
   const porRevisar = usePorRevisar(accountId, empresas)
-  const cuentas: Cuentas = { ...deLaEmpresa, crm: crm?.estado === 'listo' ? crm.r.total : null }
-  const camino = pathname.startsWith(BASE) ? pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '') : pathname
-  const sitio = dondeEstas(areas, camino, search, pulsadaEn(state))
+  const cuentas: Cuentas = { ...deLaEmpresa, crm: crm?.estado === 'listo' ? crm.r.total : null, hoy: paraHoy, porRevisar }
+  const sitio = ordenado ? orden.sitio : dondeEstas(areas, camino, search, pulsadaEn(state))
   const { area, pantalla } = sitio
-  const enLaEmpresa = area ? area.de === 'empresa' : pantalla?.id === INICIO.id
+  const enLaEmpresa = ordenado ? orden.enSuEmpresa : area ? area.de === 'empresa' : pantalla?.id === INICIO.id
   const favoritasQueSalen = useMemo(() => {
     const todas = new Map(todasLasQueSalen(areas).map((x) => [x.pantalla.id, x]))
     return favoritas.flatMap((id) => { const x = todas.get(id); return x ? [x] : [] })
@@ -130,13 +150,16 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   // Un área partida en apartados se abre por el de la pantalla que se mira.
   const apartados = lasDelPanel ? apartadosDe(lasDelPanel) : []
   const apartado = panel?.apartado ?? (lasDelPanel && area?.id === lasDelPanel.id ? sitio.tarjeta?.apartado : undefined) ?? apartados[0]
-  const buscarOpciones = useCallback((q: string) => buscarEnElMenu(q, areas, rutaConta, arriba), [areas, arriba])
+  const { buscar: buscarEnOrden, despacho: conClientes } = orden
+  const buscarOpciones = useCallback((q: string) => (ordenado ? buscarEnOrden(q) : buscarEnElMenu(q, areas, rutaConta, [...arriba, INICIO])), [ordenado, buscarEnOrden, areas, arriba])
+  const buscarEnClientes = useCallback((q: string) => buscarClientes(accountId ?? '', q), [accountId])
+  useEffect(() => { alElegirRef.current = ordenado ? orden.alElegirEmpresa : null })
 
   // La pantalla del menú que se mira se queda en las abiertas, con la empresa y la dirección por la que se va.
   const empresaDe = enLaEmpresa ? activa?.id ?? null : null
   const nombreEmpresaDe = enLaEmpresa ? activa?.nombre ?? null : null
   // Una pantalla de la empresa, cuando ya se sabe de cuál (al entrar, la empresa llega un momento después).
-  const abierta: Abierta | null = area && pantalla && (!enLaEmpresa || activa)
+  const abierta: Abierta | null = area && pantalla && !orden.ficha && (!enLaEmpresa || activa)
     ? { pantalla: pantalla.id, nombre: nombreEntero(pantalla), empresa: empresaDe, nombreEmpresa: nombreEmpresaDe, url: `${pathname}${search}` } : null
   const claveActual = abierta ? claveAbierta(abierta) : null
   const comoTexto = JSON.stringify(abierta)
@@ -182,7 +205,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     setNexoEn(v ? pathname : null)
     if (v) sessionStorage.setItem(NEXO_ABIERTO, pathname); else sessionStorage.removeItem(NEXO_ABIERTO)
   }, [pathname])
-  const conNexo = ctx.crm && !!activa && area?.id !== 'crm' && pantalla?.id !== INICIO.id
+  const conNexo = !ordenado && ctx.crm && !!activa && area?.id !== 'crm' && pantalla?.id !== INICIO.id
   useEffect(() => {
     if (!nexo || !estrecha || algoAbierto) return
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') ponerNexo(false) }
@@ -246,7 +269,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     })
   }
   // La que se mira no se repite aquí: ya la dice la fila de sus vecinas (Julio, 26/12: «¿recordatorio en 3 sitios a la vez?»).
-  const caben = useCuantasCaben()
+  const quepan = useCuantasCaben()
+  const caben = ordenado ? 0 : quepan
   const reparto = useMemo(() => repartirAbiertas(abiertas, caben), [abiertas, caben])
   const sinLaActual = (l: readonly Abierta[]) => l.filter((a) => claveAbierta(a) !== claveActual)
   const otras = sinLaActual(reparto.abiertas)
@@ -269,17 +293,34 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     <Fila key={p.id} corta={corta} cuantas={cuentaDe(p, cuentas)} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
   )
   // El logo de la empresa, si lo ha puesto en «Tu empresa»; si no, sus letras con su color.
-  const ficha = ctx.logoEmpresa ? <img className="m-ficha" src={ctx.logoEmpresa} alt="" /> : <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
+  const ficha = ctx.logoEmpresa ? <img className="m-ficha" src={ctx.logoEmpresa} alt="" /> : <i className="m-ficha" style={{ background: (ordenado && orden.cliente?.color) || colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
   const hermanas = sitio.tarjeta && !sitio.tarjeta.pestanasPropias ? sitio.tarjeta.pantallas : []
+  const estrella = sitio.exacta && pantalla && (
+    <button type="button" className="m-fijar" aria-pressed={favoritas.includes(pantalla.id)}
+      aria-label={favoritas.includes(pantalla.id) ? TEXTOS.quitar : TEXTOS.anadir} title={favoritas.includes(pantalla.id) ? TEXTOS.quitar : TEXTOS.anadir} onClick={() => marcar(pantalla)}>
+      <Star size={17} aria-hidden="true" />
+    </button>
+  )
+  const deTarjeta = (t: Area['tarjetas'][number]) => t.pantallas.map((p) => (
+    <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, t.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined}>{p.corto ?? nombreEntero(p)}</Link>
+  ))
+  const cambiarDeMenu = (m: CualMenu) => irse(() => { setPanel(null); setCajonEn(null); cambiarMenu(m) })
   const estilo = {
     '--c360-marca': marca, '--m-menu': `${MEDIDAS.menu}px`, '--m-menu-tableta': `${MEDIDAS.menuTableta}px`, '--m-panel': `${MEDIDAS.panel}px`, '--m-columna': `${MEDIDAS.columna}px`,
+    ...(ordenado && lasDelPanel ? { '--m-columnas': Math.min(3, lasDelPanel.tarjetas.length), '--m-panel': `${Math.min(3, lasDelPanel.tarjetas.length) * 300 + 60}px` } : {}),
   } as CSSProperties
 
   return (
     <MarcoContexto.Provider value={marco}>
-      <div className="c360 m-marco cx-colores" data-densidad={densidad} data-movil={movil || undefined} data-abierto={algoAbierto || undefined} data-exacta={(area !== null && sitio.exacta) || undefined} data-prueba="marco-menu" style={estilo}>
+      <div className="c360 m-marco cx-colores" data-densidad={densidad} data-movil={movil || undefined} data-abierto={algoAbierto || undefined} data-exacta={(area !== null && sitio.exacta) || undefined} data-ordenado={ordenado || undefined} data-plegado={(ordenado && plegado && !movil) || undefined} data-prueba="marco-menu" style={estilo}>
+        {ordenado && conClientes && <PestanasClientes {...orden.pestanas} />}
         {algoAbierto && <div className="m-velo" onClick={cerrar} data-prueba="menu-velo" />}
-        {(!movil || cajon) && (
+        {ordenado && (!movil || cajon) && (
+          <LadoOrdenado areas={orden.lado} actual={area?.id ?? null} abierta={panelId} cliente={orden.cliente} otraPropia={orden.otraPropia} plegado={plegado && !movil} plegar={movil ? null : plegarMenu}
+            cuantas={(a: AreaOrdenada) => { const n = cuentaDelArea(a, cuentas); return { n, texto: cifraCorta(n) } }} abrirPanel={abrirPanel} alIr={() => { setPanel(null); setCajonEn(null) }}
+            nuestra={conClientes && !orden.cliente ? { delante: abreElDespacho(orden.lado), rotulo: GRUPO_DEL_DESPACHO, ir: () => { setPanel(null); setCajonEn(null); if (!orden.irALaPropia()) { setAviso('Elige cuál es la empresa de tu despacho.'); sel?.abrirVentana() } } } : null} />
+        )}
+        {!ordenado && (!movil || cajon) && (
           <nav className="m-lado" aria-label="Menú">
             <Link to={rutaConta((ctx.crm ? arriba[0] : INICIO).ruta)} className="m-logo" aria-label={`${MARCA.nombre}, ${(ctx.crm ? arriba[0] : INICIO).nombre}`}><LogoHorizontal alto={24} blanco /></Link>
             {arriba.map((p) => suelta(p, p.id === HOY.id ? paraHoy : porRevisar))}
@@ -296,7 +337,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
               <i className="m-panel-icono" aria-hidden="true">{lasDelPanel ? <lasDelPanel.icono size={21} /> : <Star size={21} />}</i>
               <h2>{lasDelPanel?.nombre ?? TEXTOS.favoritas}</h2>
               <span className="m-panel-de">
-                {lasDelPanel?.de === 'empresa' ? <>{ficha}<b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b></> : lasDelPanel ? (despacho ? TEXTOS.apoyoDeTodos : TEXTOS.apoyoDeLaCuenta) : TEXTOS.apoyoFavoritas}
+                {ordenado && lasDelPanel ? <b>{orden.cliente?.nombre ?? (conClientes ? TEXTOS.deTodos : activa?.nombre)}</b> : lasDelPanel?.de === 'empresa' ? <>{ficha}<b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b></> : lasDelPanel ? (despacho ? TEXTOS.apoyoDeTodos : TEXTOS.apoyoDeLaCuenta) : TEXTOS.apoyoFavoritas}
               </span>
               <button type="button" className="m-suave" onClick={cerrar}><X size={16} aria-hidden="true" />{TEXTOS.cerrar}</button>
             </div>
@@ -337,19 +378,20 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
               <button type="button" className="m-icono" aria-label="Menú" aria-expanded={cajon} data-prueba="menu-cajon"
                 onClick={(e) => { alAbrir.current = e.currentTarget; setCajonEn(cajon ? null : key) }}><Menu size={22} aria-hidden="true" /></button>
             )}
-            <button type="button" className="m-empresa" data-dentro={enLaEmpresa || undefined} data-prueba="cambiar-empresa" aria-haspopup="dialog" aria-expanded={sel?.abierta}
+            {orden.fichaArriba && <span className="mo-etiqueta" style={{ background: orden.cliente?.color }} title={orden.cliente?.nif ?? undefined} data-prueba="menu-etiqueta-cliente">{orden.cliente?.nombre}</span>}
+            {orden.conEmpresaArriba && <button type="button" className="m-empresa" style={ordenado && orden.cliente ? { '--c360-marca': orden.cliente.color, '--c360-marca-suave': '#fff' } as CSSProperties : undefined} data-dentro={enLaEmpresa || undefined} data-prueba="cambiar-empresa" aria-haspopup="dialog" aria-expanded={sel?.abierta}
               aria-keyshortcuts="Control+E" title="Cambiar de empresa (Ctrl E)" onClick={() => { setPanel(null); sel?.abrirVentana() }}>
               {ficha}
-              <span><b data-prueba="empresa-abierta" title={activa?.razonSocial ?? activa?.nombre}>{activa?.nombre ?? TEXTOS.sinEmpresa}</b><small>{enLaEmpresa ? TEXTOS.trabajas : TEXTOS.elegida} · {TEXTOS.cambiar}</small></span>
-            </button>
+              <span><b data-prueba="empresa-abierta" title={activa?.razonSocial ?? activa?.nombre}>{activa?.nombre ?? TEXTOS.sinEmpresa}</b><small>{ordenado ? activa?.nif ?? TEXTOS.elegida : enLaEmpresa ? TEXTOS.trabajas : TEXTOS.elegida} · {TEXTOS.cambiar}</small></span>
+            </button>}
             {conNexo && (
               <button type="button" className="m-nexo" data-prueba="menu-nexo" aria-expanded={nexo} aria-label={TEXTOS.nexo} title={TEXTOS.nexo} onClick={() => ponerNexo(!nexo)}>
                 <Waypoints size={18} aria-hidden="true" /><span>{MARCA_CRM.nombre}</span>
               </button>
             )}
             <div className="c360-periodo" ref={setHuecoPeriodo} />
-            <button type="button" className="m-buscar" aria-label={TEXTOS.buscar} onClick={() => { setPanel(null); setBuscando(true) }} aria-keyshortcuts={entera ? undefined : 'Control+K'}>
-              <Search size={17} aria-hidden="true" /><span>{TEXTOS.buscar}</span>{!entera && <kbd>Ctrl K</kbd>}
+            <button type="button" className="m-buscar" aria-label={ordenado && conClientes ? 'Buscar un cliente o una pantalla' : TEXTOS.buscar} onClick={() => { setPanel(null); setBuscando(true) }} aria-keyshortcuts={entera ? undefined : 'Control+K'}>
+              <Search size={17} aria-hidden="true" /><span>{ordenado && conClientes ? 'Buscar un cliente o una pantalla' : TEXTOS.buscar}</span>{!entera && <kbd>Ctrl K</kbd>}
             </button>
             <div className="m-favoritas" role="group" aria-label={TEXTOS.favoritas}>
               {favoritasQueSalen.slice(0, MEDIDAS.favoritasArriba).map(({ pantalla: p }) => (
@@ -362,11 +404,12 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             <div className="m-persona-hueco">
               <Campana clase="c360-campana" />
               <Persona nombre={userName} aFolvy={!ctx.solo} conOscuro={/^(crm|renta)(\/|$)/.test(camino)} densidad={densidad} cambiarDensidad={cambiarDensidad}
-                nivel={marco.nivel ?? 'medio'} cambiarNivel={(n) => cambiarPreferencias({ nivel: n.nivel }, `${TEXTOS.nivel}: ${n.nombre.toLowerCase()}.`)} />
+                nivel={marco.nivel ?? 'medio'} cambiarNivel={(n) => cambiarPreferencias({ nivel: n.nivel }, `${TEXTOS.nivel}: ${n.nombre.toLowerCase()}.`)}
+                ordenado={ordenado} cambiarDeMenu={cambiarDeMenu} />
             </div>
           </header>
 
-          {otras.length > 0 && !movil && (
+          {otras.length > 0 && !movil && !ordenado && (
             <nav className="m-abiertas" aria-label={TEXTOS.abiertas}>
               <b>{TEXTOS.abiertas}</b>
               {otras.map((a) => (
@@ -380,25 +423,30 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             </nav>
           )}
 
-          {area && (
+          {ordenado && area && !(area as AreaOrdenada).pestanasPropias && (
+            <>
+              <nav className="m-vecinas mo-apartados" aria-label={area.nombre} data-prueba="menu-apartados">
+                <button type="button" className="m-area" aria-expanded={panelId === area.id} onClick={(e) => abrirPanel(area.id, e.currentTarget)}>{area.nombre}<ChevronDown size={15} aria-hidden="true" /></button>
+                {area.tarjetas.length > 1 && area.tarjetas.map((t) => (
+                  <Link key={t.titulo} to={rutaConta(rutaDeVecina(t.pantallas[0].ruta, t.conserva, search))} state={desde(t.pantallas[0].id)} aria-current={t === sitio.tarjeta ? 'true' : undefined}>{t.titulo}</Link>
+                ))}
+                {estrella}
+              </nav>
+              {hermanas.length > 1 && sitio.tarjeta && <nav className="m-vecinas mo-hermanas" ref={vecinas} aria-label={sitio.tarjeta.titulo}>{deTarjeta(sitio.tarjeta)}</nav>}
+            </>
+          )}
+          {!ordenado && area && (
             <nav className="m-vecinas" ref={vecinas} aria-label={sitio.tarjeta?.titulo ?? area.nombre}>
               <button type="button" className="m-area" aria-expanded={panelId === area.id} onClick={(e) => abrirPanel(area.id, e.currentTarget)}>
                 {area.nombre}<ChevronDown size={15} aria-hidden="true" />
               </button>
-              {hermanas.length > 1 && hermanas.map((p) => (
-                <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined}>{p.corto ?? nombreEntero(p)}</Link>
-              ))}
-              {sitio.exacta && pantalla && (
-                <button type="button" className="m-fijar" aria-pressed={favoritas.includes(pantalla.id)}
-                  aria-label={favoritas.includes(pantalla.id) ? TEXTOS.quitar : TEXTOS.anadir} title={favoritas.includes(pantalla.id) ? TEXTOS.quitar : TEXTOS.anadir} onClick={() => marcar(pantalla)}>
-                  <Star size={17} aria-hidden="true" />
-                </button>
-              )}
+              {hermanas.length > 1 && sitio.tarjeta && deTarjeta(sitio.tarjeta)}
+              {estrella}
             </nav>
           )}
 
           <div className="m-cuerpo">
-            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado} deLaEmpresa={area?.de === 'empresa' && !sitio.tarjeta?.deLaPersona} salidas={sitio.exacta && !movil && pantalla?.salidas && !/[?&]ver=listado\b/.test(search) ? { titulo: pantalla.nombre, cuales: pantalla.salidas } : undefined}>{children}</CuerpoCinta></div>
+            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}>{orden.cambiandoDeEmpresa ? <p className="mo-espera" role="status">Abriendo la empresa del despacho…</p> : <CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado} deLaEmpresa={area?.de === 'empresa' && !sitio.tarjeta?.deLaPersona} salidas={sitio.exacta && !movil && pantalla?.salidas && !/[?&]ver=listado\b/.test(search) ? { titulo: pantalla.nombre, cuales: pantalla.salidas } : undefined}>{children}</CuerpoCinta>}</div>
             {conNexo && nexo && accountId && activa && (
               <aside className="m-nexo-lado" aria-label={TEXTOS.nexo} data-prueba="menu-nexo-lado">
                 <div className="m-nexo-cabeza"><span>{ficha}<b>{activa.nombre}</b></span>
@@ -410,7 +458,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
         </div>
 
         <p className="m-aviso" role="status" data-visible={dicho !== '' || undefined}>{dicho}</p>
-        {buscando && <div className="cx cxm c360-suelto"><Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} pantallas={buscarOpciones} /></div>}
+        {buscando && <div className="cx cxm c360-suelto"><Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} pantallas={buscarOpciones} clientes={ordenado && conClientes ? buscarEnClientes : undefined} /></div>}
       </div>
     </MarcoContexto.Provider>
   )
@@ -472,7 +520,8 @@ function Faltan({ nombres }: { nombres: readonly string[] }) {
 
 type NivelDelMenu = (typeof NIVELES_DEL_MENU)[number]
 
-function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad, nivel, cambiarNivel }: {
+function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad, nivel, cambiarNivel, ordenado, cambiarDeMenu }: {
+  ordenado: boolean; cambiarDeMenu: (m: CualMenu) => void
   nombre: string | null; aFolvy: boolean; conOscuro: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void; nivel: string; cambiarNivel: (n: NivelDelMenu) => void
 }) {
   const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
@@ -504,6 +553,8 @@ function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad, nivel, 
           {esDemo && enlace('ajustes/cuenta', 'Tu cuenta')}
           {enlace(CONTA.rutas.colorPrograma, 'Color del programa')}
           {enlace(CONTA.rutas.novedades, 'Novedades')}
+          {ordenado && enlace('ajustes/avisos', 'Avisos')}
+          <button type="button" role="menuitem" data-prueba="menu-cambiar-de-menu" onClick={() => { setAbierto(false); cambiarDeMenu(ordenado ? 'antes' : 'ordenado') }}>{ordenado ? 'Volver al menú de antes' : 'Probar el menú nuevo'}</button>
           <button type="button" role="menuitem" data-prueba="menu-ayuda" onClick={() => setEnAyuda(true)}>{TEXTOS.ayuda}</button>
           <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarDensidad(otra); cambiarForma({ densidad: otra === 'comoda' ? 'comodo' : 'compacto' }) }}>{otra === 'comoda' ? 'Ver más holgado' : 'Ver más junto'}</button>
           {conOscuro && <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarForma({ tema: forma.tema === 'oscuro' ? 'claro' : 'oscuro' }) }}>{forma.tema === 'oscuro' ? 'Ver en claro' : 'Ver en oscuro'}</button>}

@@ -14,7 +14,7 @@
 
 import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import type { Contexto } from '@/modules/conta/esqueleto/productos'
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -28,15 +28,16 @@ import { Tecla } from '@/modules/conta/ui/marco/Tecla'
 const ESPERA_MS = 200
 
 /** Lo que trae la base para lo escrito, grupo a grupo y según va llegando. */
-function useBase(q: string): Grupo[] {
+function useBase(q: string, clientes?: (q: string) => Promise<Resultado[]>): Grupo[] {
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
   const companyId = activa?.id ?? null
+  const lasBusquedas = useCallback((de: string): ReturnType<typeof busquedas> => !accountId || !buscaEnLaBase(interpretar(de)) ? []
+    : [...(clientes ? [{ tipo: 'cliente' as const, buscar: () => clientes(de) }] : []), ...busquedas(accountId, companyId, interpretar(de))], [accountId, companyId, clientes])
   const [r, setR] = useState<{ q: string; grupos: Grupo[] }>({ q: '', grupos: [] })
   useEffect(() => {
-    const c = interpretar(q)
-    if (!accountId || !buscaEnLaBase(c)) return
-    const lista = busquedas(accountId, companyId, c)
+    const lista = lasBusquedas(q)
+    if (lista.length === 0) return
     let vivo = true
     const t = window.setTimeout(() => {
       setR({ q, grupos: lista.map((b) => ({ tipo: b.tipo, nombre: NOMBRE_GRUPO[b.tipo], resultados: [], buscando: true, error: null })) })
@@ -48,19 +49,21 @@ function useBase(q: string): Grupo[] {
       }
     }, ESPERA_MS)
     return () => { vivo = false; window.clearTimeout(t) }
-  }, [q, accountId, companyId])
+  }, [q, lasBusquedas])
   // Mientras no ha llegado lo de esta búsqueda, los grupos «buscando».
   if (!accountId || !buscaEnLaBase(interpretar(q))) return []
-  if (r.q !== q) return busquedas(accountId, companyId, interpretar(q)).map((b) => ({ tipo: b.tipo, nombre: NOMBRE_GRUPO[b.tipo], resultados: [], buscando: true, error: null }))
+  if (r.q !== q) return lasBusquedas(q).map((b) => ({ tipo: b.tipo, nombre: NOMBRE_GRUPO[b.tipo], resultados: [], buscando: true, error: null }))
   return r.grupos
 }
 
-export function Buscador({ cerrar, solo, conPregunta, ctx, pantallas }: {
+export function Buscador({ cerrar, solo, conPregunta, ctx, pantallas, clientes }: {
   cerrar: () => void; solo: boolean; conPregunta: boolean
   /** S01: lo que sale en esta empresa (hostelería, Diez, interruptores); sin él, lo seguro. */
   ctx?: Contexto
   /** 26/12 · Las pantallas con los nombres del menú nuevo: van delante, y las de siempre no las repiten. */
   pantallas?: (q: string) => Resultado[]
+  /** 01/01 · Los clientes del despacho, lo primero: abren su ficha (menu/ordenado). */
+  clientes?: (q: string) => Promise<Resultado[]>
 }) {
   const navegar = useNavigate()
   const [q, setQ] = useState('')
@@ -69,7 +72,7 @@ export function Buscador({ cerrar, solo, conPregunta, ctx, pantallas }: {
   const idLista = useId()
   const idTitulo = useId()
   const antes = useRef<Element | null>(typeof document === 'undefined' ? null : document.activeElement)
-  const base = useBase(q)
+  const base = useBase(q, clientes)
 
   const grupos = useMemo(() => {
     const delMenu = pantallas?.(q) ?? []
@@ -119,7 +122,7 @@ export function Buscador({ cerrar, solo, conPregunta, ctx, pantallas }: {
         <div className="cxm-buscador-entrada">
           <span className="cxm-lupa" aria-hidden="true">⌕</span>
           <input
-            autoFocus className="cxm-buscador-input" value={q} placeholder="Busca una factura, un asiento, un proveedor, una subcuenta o una opción"
+            autoFocus className="cxm-buscador-input" value={q} placeholder={clientes ? 'Busca un cliente, una pantalla, una factura o un asiento' : 'Busca una factura, un asiento, un proveedor, una subcuenta o una opción'}
             role="combobox" aria-expanded={fila.length > 0} aria-controls={idLista} aria-autocomplete="list"
             aria-activedescendant={activo >= 0 ? idDe(fila[activo]) : undefined} aria-label="Qué buscas"
             onChange={(e) => { setQ(e.target.value); setIndice(-1); setAviso(null) }} onKeyDown={tecla} />

@@ -159,7 +159,7 @@ export interface Tarjeta {
   conserva?: readonly string[]
 }
 /** Lo que se sabe contar: lo de la empresa (marco/useCuentasMenu) y las conversaciones del CRM sin contestar. */
-export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm' | 'vencimientos' | 'erp10'
+export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm' | 'vencimientos' | 'erp10' | 'hoy' | 'porRevisar'
 /** Lo que aún no existe, por tipo de empresa: el panel lo dice al pie. */
 export type Faltan = Partial<Record<'siempre' | Condicion, readonly string[]>>
 export interface Area {
