@@ -13,7 +13,7 @@ export interface ClienteAbierto {
   empresa: string | null
   nombre: string
   nif: string | null
-  /** Uno de los ocho de serie. Dos clientes abiertos no lo comparten mientras quede uno libre. */
+  /** Uno de los ocho de serie, para quien no lo ha elegido. Dos clientes abiertos no lo comparten mientras quede uno libre. */
   color: number
   /** Por dónde iba. */
   url: string
@@ -34,6 +34,26 @@ export function colorLibre(nombre: string, abiertos: readonly ClienteAbierto[]):
   const cogidos = new Set(abiertos.map((c) => c.color))
   for (let i = 0; i < COLORES_DE_SERIE; i++) { const n = ((suyo - 1 + i) % COLORES_DE_SERIE) + 1; if (!cogidos.has(n)) return n }
   return suyo
+}
+
+/** El color que una empresa ha elegido en «Tu empresa», y qué número de serie es (null si no es ninguno de los de ahora). */
+export interface ColorElegido { color: string; serie: number | null }
+/**
+ * De qué color sale cada cliente abierto, en su orden. Manda el que su empresa ha elegido (Julio, 01/01/2027), que es siempre el
+ * mismo y para todos. Los demás llevan el suyo de serie; si lo ha elegido otro de los abiertos, el siguiente libre.
+ */
+export function coloresDe(clientes: readonly ClienteAbierto[], elegidos: ReadonlyMap<string, ColorElegido>): string[] {
+  const suyos = clientes.map((c) => (c.empresa ? elegidos.get(c.empresa) : undefined))
+  const cogidos = new Set(suyos.flatMap((e) => (e?.serie ? [e.serie] : [])))
+  const estorban = (c: ClienteAbierto, i: number) => !suyos[i] && cogidos.has(c.color)
+  const ocupados = new Set([...cogidos, ...clientes.filter((c, i) => !suyos[i] && !estorban(c, i)).map((c) => c.color)])
+  return clientes.map((c, i) => {
+    const suyo = suyos[i]
+    if (suyo) return suyo.color
+    if (!estorban(c, i)) return colorDe(c.color)
+    for (let k = 1; k < COLORES_DE_SERIE; k++) { const n = ((c.color - 1 + k) % COLORES_DE_SERIE) + 1; if (!ocupados.has(n)) { ocupados.add(n); return colorDe(n) } }
+    return colorDe(c.color)
+  })
 }
 
 /** Se está en un cliente: se abre su pestaña, o se apunta por dónde va. No cambia de sitio, de nombre ni de color. */

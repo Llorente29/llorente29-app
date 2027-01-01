@@ -76,7 +76,7 @@ export function usePreferenciasEsqueleto(accountId: string | null, userId: strin
   return { prefs, cargadas: estado.clave === clave && estado.cargadas, cambiar, aviso, quitarAviso: () => setAviso(null) }
 }
 
-const EVENTO_CONTEXTO = 'folvy:conta:contexto-esqueleto'
+export const EVENTO_CONTEXTO = 'folvy:conta:contexto-esqueleto'
 /** Tras cambiar algo que decide qué sale (la marca de hostelería): el esqueleto lo vuelve a leer. */
 export function refrescarContextoEsqueleto(): void {
   window.dispatchEvent(new Event(EVENTO_CONTEXTO))
