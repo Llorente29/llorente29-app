@@ -29,9 +29,9 @@
 .e8-franja svg { width: 15px; height: 15px; color: var(--pl-azul, #0B4F7C); }
 .e8-franja b { font-family: var(--pl-mono, ui-monospace, monospace); font-weight: 600; }
 .e8-franja .e8-der { margin-left: auto; font-size: 11.5px; color: #4A6A86; }
-.e8-cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 356px; }
-.e8-izq { min-height: 0; overflow: auto; padding: 4px 10px 10px; }
-.e8-der-panel { min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--pl-linea, #E3E8EE); background: #EEF1F4; }
+.e8-cuerpo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.e8-izq { flex: 1; min-height: 0; overflow: auto; padding: 4px 10px 10px; }
+.e8-der-panel { flex: 1; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--pl-linea, #E3E8EE); background: #EEF1F4; }
 
 
 .e8-ficha [data-e8='fijo'] { background: #EEF1F4; border-color: #E0E5EB; }
@@ -179,18 +179,20 @@
 .e8-corrige tfoot td { background: #FAFBFC; }
 .e8-al-emitir { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; white-space: nowrap; color: var(--pl-tinta, #16202E); margin-right: 4px; }
 .e8-hacienda { margin-top: 10px; }
-/* 21/12 · Tableta y ventana estrecha (en la cinta): el documento, debajo de la ficha, y la barra en dos líneas. */
-@media (max-width: 1240px) {
-  [data-nucleo-fuera='si'] .e8-cuerpo { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow: auto; }
+/* 21/12 y 1/01 · Tableta y ventana estrecha (en la cinta, hasta 1340: al lado no caben la ficha y el documento): el documento, debajo de la ficha, y la barra en dos líneas. */
+@media (max-width: 1340px) {
+  [data-nucleo-fuera='si'] .e8-cuerpo { overflow: auto; }
+  [data-nucleo-fuera='si'] .e8-cuerpo > div, [data-nucleo-fuera='si'] .e8-cuerpo .kp-con-documento { flex: none; display: flex; flex-direction: column; }
+  [data-nucleo-fuera='si'] .e8-cuerpo .kp-con-documento-izq[hidden] { display: flex; }
+  [data-nucleo-fuera='si'] .e8-cuerpo .kp-separador { display: none; }
   [data-nucleo-fuera='si'] .e8-izq { overflow-x: auto; overflow-y: visible; padding-inline: 4px; }
   [data-nucleo-fuera='si'] .e8-der-panel { min-height: 420px; border-left: 0; border-top: 1px solid var(--pl-linea, #E3E8EE); }
 }
 /* La barra de la factura, con todos sus botones, no cabe en una línea en un portátil: pasa a dos y no se corta ninguno. */
 @media (max-width: 1500px) { :root[data-piel='nueva'] .e8-ficha [aria-label='La barra'] { height: auto; min-height: 40px; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; } }
-/* 27/12 · En un portátil (con el menú a la izquierda), el documento baja a 300 px y las casillas de la ficha se estrechan (Fila,
-   `estrechas`): el total de la factura se salía por la derecha. */
+/* 27/12 · En un portátil (con el menú a la izquierda), las casillas de la ficha se estrechan (Fila, `estrechas`): el total de la
+   factura se salía por la derecha. El documento tiene su separador. */
 .e8-izq { container: ficha-piel / inline-size; }
-@media (min-width: 1241px) and (max-width: 1500px) { .e8-cuerpo { grid-template-columns: minmax(0, 1fr) 300px; } }
 @container ficha-piel (max-width: 880px) {
   .e8-ficha .e8-candado { width: 15px; }
   .e8-ficha span[data-e8='fijo'] input:not([type='checkbox']):not([type='file']) { padding-right: 0; }

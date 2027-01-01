@@ -29,6 +29,12 @@ import { DialogoClienteNuevo, DialogoCobro, DialogoCorregir, DialogoEnviar, Dial
 import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import { MENCION_SIN_IVA, opcionesSinIva, porqueNoVale, zonaDelCliente, type PorqueSinIva as PorqueSinIvaCodigo } from '@/modules/conta/lib/ventasSinIva'
 import { BarraDocumento, EnLaBarra, PanelDelDocumento } from '@/modules/conta/piel/barraPartida/BarraPartida'
+import { ConPdf } from '@/modules/conta/piel/piezas'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { leerEjercicios } from '@/modules/conta/services/diarioService'
+import { SelectorPeriodo } from '../piezas/SelectorPeriodo'
+import { Lupa } from '../piezas/Lupa'
+import { deLaEmpresa } from './servicio'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Fila, Recuadro, SeparadorBarra } from '@/modules/conta/piel/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { localesDeLaCuenta } from '@/modules/conta/services/diarioService'
@@ -136,6 +142,10 @@ type Estado = { cliente: Cliente; fecha: string; lineas: Linea[]; suplidos: Supl
   /** btgor2 · La fecha de operación, si no es la de la factura (null = la de la factura). */
   fechaOperacion?: string | null }
 type Como = 'ver' | 'libre' | 'fijo' | 'calc'
+/** Lo menos que ocupa la ficha junto al documento sin cortar nada. */
+const MINIMO_FICHA = 860
+/** La fecha de operación que se guarda: solo si no es la de la factura (btgor2). Lo escrito se ve siempre. */
+const operacionDe = (x: { fecha: string; fechaOperacion?: string | null }): string | null => (x.fechaOperacion && x.fechaOperacion !== x.fecha ? x.fechaOperacion : null)
 
 function Campo({ rotulo, para, como, cambio, antes, children, nota, lupa }: {
   rotulo: ReactNode; para?: string; como: Como; cambio?: boolean; antes?: string | null; children: ReactNode; nota?: ReactNode; lupa?: () => void
@@ -214,6 +224,12 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const [enviarAlEmitir, setEnviarAlEmitir] = useState(false)
   const yaGuardada = useRef<string | null>(null)
   const [dialogo, setDialogo] = useState<'rectificar' | 'cobro' | 'cliente' | 'borrar' | 'texto' | 'enviar' | null>(null)
+  const cuentaConta = useCuentaConta()
+  // «Periodo» se elige en una nueva (Julio, 1/01): los ejercicios de la empresa.
+  const ejercicios = useLeer(esNueva && antes ? () => leerEjercicios(accountId, antes.companyId) : null, `${accountId}:${antes?.companyId}:e8-ejercicios`).datos ?? []
+  /** La lupa del cliente: la ventana con todos los de la empresa. */
+  const [lupaCliente, setLupaCliente] = useState(false)
+  const suyos = useLeer(lupaCliente && antes ? () => deLaEmpresa(accountId, antes.companyId, hoy) : null, `${accountId}:${antes?.companyId}:${lupaCliente}:e8-lupa-clientes`)
   const diezMensual = useEnvioDiez(accountId, antes?.companyId ?? datosNueva?.companyId).envio?.mensual === true
 
   useEffect(() => {
@@ -231,12 +247,12 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const hayCambio = !!editado
   // Sin su PDF guardado (aún por hacer o por rehacer), la consulta enseña el que sale con sus datos, con la misma pieza.
   const sinPdf = !mod && !!doc.datos && !doc.datos.url
-  const claveVista = ((mod && (hayCambio || esNueva)) || sinPdf) && e && c ? JSON.stringify([e.cliente.id, e.fecha, e.fechaOperacion ?? null, e.lineas, e.formaCobroId, c.total, modo]) : null
+  const claveVista = ((mod && (hayCambio || esNueva)) || sinPdf) && e && c ? JSON.stringify([e.cliente.id, e.fecha, operacionDe(e), e.lineas, e.formaCobroId, c.total, modo]) : null
   useEffect(() => {
     if (!claveVista || !e || !c || !cat) return
     let vivo = true; let url: string | null = null
     const t = setTimeout(() => {
-      vistaPreviaPdf(accountId, esNueva ? datosNueva?.copiaDe ?? datosNueva?.borradorId ?? null : facturaId, { cliente: e.cliente, fecha: e.fecha, fechaOperacion: e.fechaOperacion ?? null, lineas: e.lineas, c, recargo: e.recargo, tipos: cat.tipos, forma: e.formaCobroId ? nombreForma(e.formaCobroId) : null,
+      vistaPreviaPdf(accountId, esNueva ? datosNueva?.copiaDe ?? datosNueva?.borradorId ?? null : facturaId, { cliente: e.cliente, fecha: e.fecha, fechaOperacion: operacionDe(e), lineas: e.lineas, c, recargo: e.recargo, tipos: cat.tipos, forma: e.formaCobroId ? nombreForma(e.formaCobroId) : null,
         nueva: esNueva, companyId: datosNueva?.companyId })
         .then((u) => { url = u; if (vivo) setVista({ clave: claveVista, url: u, fallo: null }); else URL.revokeObjectURL(u) },
           (x: unknown) => { if (vivo) setVista({ clave: claveVista, url: null, fallo: x instanceof Error ? x.message : String(x) }) })
@@ -315,7 +331,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   }
   /** Lo escrito, como se guarda. Lo que ya se guardó en un intento de antes se sigue: no se hace otra factura. */
   const loEscrito = (nueva: NonNullable<typeof datosNueva>, x: Estado, a: Emitida): DatosNueva => ({ companyId: nueva.companyId, copiaDe: nueva.copiaDe, borradorId: nueva.borradorId ?? yaGuardada.current, serie: serieElegida,
-    fechaOperacion: conOperacion ? x.fechaOperacion ?? null : null, cliente: x.cliente, fecha: x.fecha, lineas: x.lineas, formaCobroId: x.formaCobroId, retencionId: x.retencionId, suplidos: x.suplidos, recargo: !!x.recargo,
+    fechaOperacion: conOperacion ? operacionDe(x) : null, cliente: x.cliente, fecha: x.fecha, lineas: x.lineas, formaCobroId: x.formaCobroId, retencionId: x.retencionId, suplidos: x.suplidos, recargo: !!x.recargo,
     porque: hayExenta ? x.porque ?? null : undefined, antes: a, motivo: x.motivo ?? null, quien, vence: x.vence, notas: x.notas, localId: x.localId, correo: x.correo, alGuardarse: (id) => { yaGuardada.current = id } })
   async function guardarBorrador() {
     if (!e || !antes || !datosNueva) return
@@ -398,6 +414,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   }
   // AUD1 · El cliente, también con el teclado: Flechas para moverse, Intro para elegir (sin marcar, el único que hay), Escape cierra.
   const teclaCliente = (k: KeyboardEvent<HTMLInputElement>) => {
+    if (k.key === 'F4') { k.preventDefault(); setLupaCliente(true); return }
     const r = teclaEnLista({ tecla: k.key, marcado, cuantos: buscando !== null && buscando.trim().length >= 2 && candidatosDe === buscando ? candidatos.length : 0 })
     if (k.key === 'Escape' && buscando !== null) { k.preventDefault(); k.stopPropagation(); setBuscando(null); return }
     if (!r) return
@@ -490,11 +507,13 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
         {avance && <p className="pl-exp-aviso-linea" role="status" data-prueba="avance-emitir">{avance}</p>}
         {fallo && <p className="pl-exp-aviso-linea" data-tono="mal" role="alert" data-prueba="aviso-ficha">{fallo}</p>}
         <div className="e8-cuerpo">
-          <div className="e8-izq">
+          <ConPdf persona={cuentaConta.userId ? { cuenta: accountId, usuario: cuentaConta.userId } : null} minimo={MINIMO_FICHA} ficha={<div className="e8-izq">
             <Recuadro nombre="Factura">
               <Fila columnas="minmax(110px,0.9fr) 70px minmax(150px,1.3fr) 120px 120px 120px minmax(150px,1.1fr)" estrechas="110px 60px minmax(0,1.3fr) 92px 112px 112px minmax(0,1fr)">
                 <Campo rotulo="Tipo de introducción" como={como('fijo')}><input readOnly tabIndex={-1} value="Factura emitida" /></Campo>
-                <Campo rotulo="Periodo" como={como('fijo')}><input readOnly tabIndex={-1} value={antes.fecha.slice(0, 4)} /></Campo>
+                {esNueva && !rect && ejercicios.length > 0
+                  ? <Campo rotulo="Periodo" para="e8-periodo" como="libre"><SelectorPeriodo id="e8-periodo" fecha={e.fecha} ejercicios={ejercicios} hoy={hoy} poner={(x) => setE({ ...e, fecha: x })} /></Campo>
+                  : <Campo rotulo="Periodo" como={como('fijo')}><input readOnly tabIndex={-1} value={antes.fecha.slice(0, 4)} /></Campo>}
                 {conLista
                   ? <Campo rotulo="Serie" para="e8-serie" como={como('libre')}>
                       <select id="e8-serie" data-prueba="e8-serie" value={serieElegida ?? ''} title="Las series de Numeración de la empresa" onChange={(x) => setE({ ...e, serie: x.target.value })}>
@@ -516,13 +535,13 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                   {mod && conOperacion
                     ? <input id="e8-fecha-op" type="date" className="pl-codigo" value={e.fechaOperacion ?? ''} max={e.fecha} data-prueba="e8-fecha-op"
                         title="Solo si la operación (la venta o el servicio) fue otro día que la factura. Vacía: la de la factura."
-                        onChange={(x) => setE({ ...e, fechaOperacion: x.target.value && x.target.value !== e.fecha ? x.target.value : null })} />
+                        onChange={(x) => setE({ ...e, fechaOperacion: x.target.value || null })} />
                     : <input id="e8-fecha-op" className="pl-codigo" readOnly tabIndex={-1} value={antes.fechaOperacion ? fecha(antes.fechaOperacion) : ''} placeholder="la de la factura" data-prueba="e8-fecha-op" />}
                 </Campo>
                 <Campo rotulo="Tipo de operación" como={como('calc')}><input readOnly tabIndex={-1} value={ficha?.operacion ?? ''} title="De la ficha del cliente" /></Campo>
               </Fila>
               <Fila columnas="130px minmax(0,1fr) 120px 110px auto">
-                <Campo rotulo="Cliente" para="e8-cliente" como={como('libre')} cambio={cmp && cambiaCliente} antes={antes.cliente.cuenta ?? ''} lupa={() => { setBuscando(''); document.getElementById('e8-cliente')?.focus() }}>
+                <Campo rotulo="Cliente" para="e8-cliente" como={como('libre')} cambio={cmp && cambiaCliente} antes={antes.cliente.cuenta ?? ''} lupa={() => { setBuscando(null); setLupaCliente(true) }}>
                   {mod ? <input id="e8-cliente" className="pl-codigo" aria-label="Cliente: escribe su nombre o su NIF" placeholder="Nombre o NIF" value={buscando ?? e.cliente.cuenta ?? ''}
                     onFocus={() => setBuscando('')} onChange={(x) => { setBuscando(x.target.value); setMarcado(-1) }} onKeyDown={teclaCliente}
                     role="combobox" aria-autocomplete="list" aria-expanded={buscando !== null} aria-controls="e8-clientes" aria-activedescendant={buscando !== null && candidatos[marcado] ? `e8-cliente-${marcado}` : undefined} onBlur={() => setTimeout(() => setBuscando(null), 180)} data-prueba="e8-cliente" />
@@ -531,7 +550,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <Campo rotulo="Nombre" como={como('calc')} cambio={cmp && cambiaCliente} antes={antes.cliente.nombre}><input readOnly tabIndex={-1} value={e.cliente.nombre} data-prueba="e8-nombre" /></Campo>
                 <Campo rotulo="N.I.F." como={como('calc')} cambio={cmp && cambiaCliente} antes={antes.cliente.nif}><input className="pl-codigo" readOnly tabIndex={-1} value={e.cliente.nif} /></Campo>
                 <Campo rotulo="Saldo a la fecha" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={saldo === null ? '' : cifra(saldo)} data-prueba="e8-saldo" /></Campo>
-                <div className="e8-ficha-cli"><Link to={rutaConta(CONTA.rutas.tercero, { partyId: e.cliente.id })}><UserRound size={13} aria-hidden="true" />Ficha del cliente</Link></div>
+                <div className="e8-ficha-cli">{e.cliente.id ? <Link to={rutaConta(CONTA.rutas.tercero, { partyId: e.cliente.id })}><UserRound size={13} aria-hidden="true" />Ficha del cliente</Link>
+                  : <span aria-disabled="true" title="Elige el cliente"><UserRound size={13} aria-hidden="true" />Ficha del cliente</span>}</div>
               </Fila>
               {mod && buscando !== null && (
                 <ul id="e8-clientes" className="e8-lista" role="listbox" aria-label="Clientes" data-prueba="e8-clientes">
@@ -706,9 +726,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                   alRectificar={antes.estado === 'emitida' && !rect ? () => setDialogo('rectificar') : null} alCambiar={(texto) => alSalir({ guardada: true, texto })} />
               </div>
             )}
-          </div>
-
-          <PanelDelDocumento className="e8-der-panel">
+          </div>} pdf={<PanelDelDocumento className="e8-der-panel">
             <BarraDocumento ver={verHistorial ? 'historial' : 'documento'} alVer={(id) => alVerHistorial(id === 'historial')}
               pestanas={[{ id: 'documento', nombre: 'Documento' }, { id: 'historial', nombre: 'Historial', apagada: esNueva, numero: ficha?.eventos }]}
               completa={docUrl && !verHistorial ? () => window.open(docUrl, '_blank', 'noopener') : null} />
@@ -724,12 +742,19 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                         {vista?.fallo ? `No se ha podido hacer la vista previa: ${vista.fallo}` : (mod && (hayCambio || esNueva)) || sinPdf ? 'Haciendo el PDF…' : doc.error ? doc.error : doc.datos === null ? 'Leyendo el documento…' : 'Esta factura aún no tiene su PDF.'}</p>}
                 </div>
               )}
-          </PanelDelDocumento>
+          </PanelDelDocumento>} />
         </div>
         <BarraTeclas teclas={esNueva ? [['F2', 'emitir'], ['Esc', 'deshacer'], ['Tab / Intro', 'siguiente campo'], ['F6', 'ficha cliente']] : mod ? [['F2', 'guardar'], ['Esc', 'deshacer'], ['Tab / Intro', 'siguiente campo'], ['F4', 'lupa'], ['F6', 'ficha cliente']] : [['F6', 'ficha cliente'], ['Re Pág / Av Pág', 'anterior / siguiente'], ['Ctrl P', 'imprimir']]}
           derecha={`Periodo ${e.fecha.slice(0, 4)} · Serie ${antes.serie ?? se.asiento.serie ?? 1} ${antes.serieNombre ?? (antes.rectifica ? 'Rectificativas' : 'Facturas emitidas')} · ${esNueva ? 'nueva' : antes.numero}`} />
       </Ventana>
 
+      {lupaCliente && (
+        <Lupa titulo="Clientes" cargando={!suyos.datos && !suyos.error}
+          registros={(suyos.datos?.clientes ?? []).filter((k) => !k.deOtra).map((k) => ({ id: k.id, codigo: k.subcuenta?.codigo ?? '', descripcion: k.nombre, nif: k.nif ?? '' }))}
+          alElegir={(r) => { setLupaCliente(false); void clientePorId(accountId, antes.companyId, r.id).then(elegirCliente, (x: unknown) => setFallo(x instanceof Error ? x.message : String(x))) }}
+          alCerrar={() => setLupaCliente(false)} />
+      )}
+      {suyos.error && lupaCliente && <p className="pl-exp-aviso-linea" data-tono="mal" role="alert">No he podido leer los clientes: {suyos.error}</p>}
       {confirmar && (
         <div className="e8-velo" role="presentation" onKeyDown={(k) => { if (k.key === 'Escape') { k.stopPropagation(); setConfirmar(false) } }}>
           <div className="e8-dlg" role="dialog" aria-modal="true" aria-labelledby="e8-dlg-t" data-prueba="e8-confirmar">
