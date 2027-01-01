@@ -145,10 +145,15 @@ export async function pedirSesion(email: string): Promise<Sesion> {
  */
 export async function conCrmContratado(page: Page, { solo = false }: { solo?: boolean } = {}): Promise<void> {
   await page.route(/\/rest\/v1\/feature_flags\?.*conta_crm/, async (r) => {
-    const res = await r.fetch()
-    if (!res.ok()) return r.fulfill({ response: res })
-    const filas = (await res.json() as { feature_key: string }[]).filter((f) => f.feature_key !== 'conta_crm' && !(solo && f.feature_key === 'conta'))
-    await r.fulfill({ response: res, json: [...filas, { feature_key: 'conta_crm', enabled: true, expires_at: null }] })
+    try {
+      const res = await r.fetch()
+      if (!res.ok()) return await r.fulfill({ response: res })
+      const filas = (await res.json() as { feature_key: string }[]).filter((f) => f.feature_key !== 'conta_crm' && !(solo && f.feature_key === 'conta'))
+      await r.fulfill({ response: res, json: [...filas, { feature_key: 'conta_crm', enabled: true, expires_at: null }] })
+    } catch {
+      // La página se ha cerrado o ha cambiado con la lectura a medias. Si no fuera eso, la pantalla se queda sin el CRM y la prueba lo ve.
+      await r.abort().catch(() => undefined)
+    }
   })
 }
 

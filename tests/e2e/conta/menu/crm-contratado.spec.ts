@@ -34,6 +34,11 @@ test('con solo el CRM, se entra por Hoy y la contabilidad no sale', async ({ pag
   await expect(marco(page)).toBeVisible({ timeout: 40_000 })
   await expect(sinContratar(page)).toContainText('Esta cuenta no tiene contratada la contabilidad', { timeout: 40_000 })
   await page.goto('/conta/ajustes/empresa')
-  await expect(marco(page)).toBeVisible({ timeout: 40_000 })
+  // Cuando el menú ya sabe lo contratado (sale Hoy y se va Contabilidad), los Ajustes siguen ahí.
+  await expect(page.getByRole('heading', { name: 'Ajustes', level: 1 })).toBeVisible({ timeout: 40_000 })
+  if (info.project.name === 'ordenador') {
+    await expect(page.locator('[data-prueba="menu-hoy"]')).toBeVisible({ timeout: 40_000 })
+    await expect(page.locator('[data-prueba="menu-contabilidad"]')).toHaveCount(0)
+  }
   await expect(sinContratar(page)).toHaveCount(0)
 })
