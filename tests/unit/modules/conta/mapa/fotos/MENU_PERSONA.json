@@ -36,6 +36,15 @@
   "hueco": false
  },
  {
+  "id": "ajustes.automatizacion",
+  "etiqueta": "Automatización",
+  "ruta": "ajustes/automatizacion",
+  "prefijos": [
+   "ajustes/automatizacion"
+  ],
+  "hueco": false
+ },
+ {
   "id": "ajustes.apuntar-solo",
   "etiqueta": "Apuntar solo lo seguro",
   "ruta": "ajustes/apuntar-solo",
