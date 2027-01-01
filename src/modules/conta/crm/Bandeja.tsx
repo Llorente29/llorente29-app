@@ -98,7 +98,10 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const [seccion, setSeccion] = useState<Seccion>(entrada?.seccion ?? 'espera')
   const [elegido, setQuien] = useState<Quien | null>(entrada?.quien ?? null)
   // De entrada, lo mío; si nada espera mi respuesta, todo el equipo.
-  const quien: Quien = elegido === 'yo' ? yo ?? 'todos' : elegido ?? (yo && esperanA(lista, grupos, yo, quienLleva).length ? yo : 'todos')
+  // Se decide una vez, con todo leído: contestar lo último mío no cambia la lista de sitio.
+  const cargando = listaQ.isPending || gruposQ.isPending || externasQ.isPending || yoQ.isPending
+  if (elegido === null && !cargando && !listaQ.error) setQuien(yo && esperanA(lista, grupos, yo, quienLleva).length ? yo : 'todos')
+  const quien: Quien = elegido === 'yo' ? yo ?? 'todos' : elegido ?? 'todos'
   const [filtros, setFiltros] = useState({ sinLeer: false, adjuntos: false, sinFicha: !!entrada?.sinFicha, etiqueta: null as string | null, cola: null as string | null })
   const [verFiltros, setVerFiltros] = useState(false)
   const puestos = Object.values(filtros).filter(Boolean).length
@@ -130,8 +133,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const responder = useRef<HTMLTextAreaElement>(null)
 
   const ixLeido = useMemo(() => indiceLeido(leidosQ.data), [leidosQ.data])
-  const { filas, secciones, personas: porPersona, canales, sinContestar } = useMemo(() => repasar(lista, { seccion, quien, canal: canalF, busca, ...filtros },
-    { grupos, noLeida: (c) => noLeida(c, ixLeido), colaDe: (id) => reparto.get(id)?.cola_id ?? null }), [lista, seccion, quien, canalF, busca, filtros, grupos, ixLeido, reparto])
+  const { filas, secciones, personas: porPersona, canales, sinContestar } = useMemo(() => repasar(cargando ? [] : lista, { seccion, quien, canal: canalF, busca, ...filtros },
+    { grupos, noLeida: (c) => noLeida(c, ixLeido), colaDe: (id) => reparto.get(id)?.cola_id ?? null }), [cargando, lista, seccion, quien, canalF, busca, filtros, grupos, ixLeido, reparto])
   const grupitos = useMemo(() => tramos(filas.slice(0, tope), seccion), [filas, tope, seccion])
   const delTramo = useMemo(() => new Map(tramos(filas, seccion).map((t) => [t.nombre, t.filas.length])), [filas, seccion])
   // Solo cuentan las marcadas que se ven: nada se cambia fuera de la lista.
@@ -396,7 +399,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
           </div>
           <div className="bdj-filas" role="region" aria-label="Conversaciones">
             {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
-              : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
+              : cargando ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio seccion={seccion} filtrando={!!busca || puestos > 0 || canalF !== 'todo'} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
               : grupitos.map((t) => (
                 <div key={t.nombre} role="group" aria-label={t.nombre || NOMBRE_SECCION[seccion]}>

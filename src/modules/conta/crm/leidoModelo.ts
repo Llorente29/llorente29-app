@@ -1,13 +1,12 @@
 // src/modules/conta/crm/leidoModelo.ts
 //
 // CRM P1 · Leído y no leído de la bandeja, por persona, como en Gmail (tests/unit/modules/conta/crm/leidoModelo.test.ts).
-// Sin pintar nada: qué conversación está sin leer para quien mira, cuántas hay sin leer en cada vista y cómo queda lo
+// Sin pintar nada: qué conversación está sin leer para quien mira y cómo queda lo
 // leído al marcar (para cambiar la pantalla al momento, antes de que vuelva la base).
 //
 // Una conversación está sin leer si la persona la marcó así a mano, o si su última ENTRADA es posterior a lo último
 // que leyó. Lo que entró antes de que la persona abriera la bandeja por primera vez («desde») cuenta como leído.
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
-import { enVista, VISTAS, type FiltroCanal, type Vista } from '@/modules/conta/crm/bandejaModelo'
 
 export interface LeidoFila { id: string; hasta: string | null; sin_leer: boolean }
 /** Lo que devuelve conta_crm_canal_leidos: desde cuándo cuenta y lo marcado, conversación a conversación. */
@@ -29,17 +28,6 @@ export function noLeida(c: Pick<FilaBandeja, 'id' | 'ultima_entrada_at'>, ix: In
   if (!c.ultima_entrada_at) return false
   const hasta = f?.hasta ? Math.max(Date.parse(f.hasta), ix.desde) : ix.desde
   return Date.parse(c.ultima_entrada_at) > hasta
-}
-
-/** Cuántas sin leer hay en cada vista (con el filtro de canal), como la cifra de «Recibidos» de Gmail. */
-export function sinLeerPorVista(lista: FilaBandeja[], yo: string | null, canal: FiltroCanal, ix: IndiceLeido | null): Record<Vista, number> {
-  const r = Object.fromEntries(VISTAS.map((v) => [v.clave, 0])) as Record<Vista, number>
-  if (!ix) return r
-  for (const c of lista) {
-    if ((canal !== 'todo' && c.canal !== canal) || !noLeida(c, ix)) continue
-    for (const v of VISTAS) if (enVista(c, v.clave, yo)) r[v.clave]++
-  }
-  return r
 }
 
 /**
