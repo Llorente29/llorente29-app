@@ -138,7 +138,7 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
       : await q.eq('user_id', yo).not('compartido', 'is', true).maybeSingle()
     if (!bz) return json({ ok: true, texto: compartido ? 'Ese buzón no estaba conectado al CRM.' : 'Tu correo no estaba conectado al CRM.' })
     const { data: renovacion, error: falloSecreto } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: bz.id })
-  if (falloSecreto) throw new FalloCorreo('otro', `No se ha podido leer el permiso de Google: ${falloSecreto.message}`) // un fallo pasajero NO es «falta el permiso» (borraría el secreto)
+    if (falloSecreto) return mal(`No se ha podido leer el permiso de Google: ${falloSecreto.message}`, 500)
     const avisado = typeof renovacion === 'string' && renovacion ? await revocar(fetch, renovacion) : true
     const { error } = await db.rpc('conta_crm_canal_buzon_quitar', { p_buzon: bz.id, p_estado: 'sin_conectar', p_motivo: null })
     if (error) return mal(`No se ha podido desconectar: ${error.message}`)
@@ -314,6 +314,10 @@ async function vuelta(db: SupabaseClient, url: URL): Promise<Response> {
     }
     const { error } = await db.rpc('conta_crm_canal_buzon_conectado', { p_buzon: bz.id, p_correo: perfil.emailAddress, p_renovacion: t.renovacion })
     if (error) throw new FalloCorreo('otro', error.message)
+    // Otra vez después: una lectura que empezó antes de conectar no puede haber dejado el punto de la cuenta anterior.
+    if ((bz.correo ?? '').toLowerCase() !== perfil.emailAddress.toLowerCase()) {
+      await db.from('conta_crm_canal_buzon').update({ sincro_cursor: null, sincro_hasta: null }).eq('id', bz.id)
+    }
     return aSumied(bz.vuelta, 'conectado', `Conectado: ${perfil.emailAddress}. En unos minutos verás en el CRM los correos con ${bz.compartido ? 'los' : 'tus'} contactos.${!bz.compartido ? '' : t.borradores ? ' Puede crear borradores.' : ' No tiene permiso de borradores (se pide con «Permitir borradores»).'}`)
   } catch (e) {
     return aSumied(bz.vuelta, 'mal', e instanceof Error ? e.message : String(e))

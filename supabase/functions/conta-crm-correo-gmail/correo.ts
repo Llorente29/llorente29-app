@@ -40,7 +40,9 @@ export const TOPE_LISTADO = 30000
 /** Cuánto vale el turno de un buzón (lo suelta solo si una ejecución se cae). */
 export const SEGUNDOS_DE_TURNO = 150
 /** Lo que se escribe en `sincro_error` cuando el cursor no avanza (más de una tanda de correos en el mismo segundo); la vuelta siguiente lee una tanda cinco veces mayor. */
-export const ATASCO = 'La lectura no avanza: hay más correos en el mismo segundo que los de una vuelta. Se lee una tanda mayor.'
+/** Segundos de margen hacia atrás del cursor cuando Gmail entrega una tanda desordenada. */
+export const MARGEN_DESORDEN = 6 * 3600
+export const ATASCO = 'La lectura no avanza: hay más correos en el mismo segundo (o desordenados) que los de una vuelta. Se lee una tanda mayor.'
 
 /**
  * De los registros del historial de Gmail (de más viejo a más nuevo), los que caben en una vuelta: siempre el primero
@@ -462,10 +464,12 @@ export function siguientePunto(bz: PuntoBuzon, t: Tanda, fechasMs: number[]): { 
   const marca = t.caducado ? t.hasta : (bz.sincro_hasta ?? t.hasta)
   const cursor = segundoLeido(fechasMs)
   // Si Gmail no entregó la tanda por fecha creciente (correo importado), no se sabe qué hay por debajo del mayor: no se avanza (se lee una tanda mayor hasta terminar).
+  // Con desorden se avanza con un margen hacia atrás (MARGEN_DESORDEN): lo leído de más lo descarta apuntar (idempotente) y siempre hay progreso si la tanda abarca más que el margen.
   const enOrden = fechasMs.every((f, i) => i === 0 || !(f < fechasMs[i - 1]))
-  const avanza = enOrden && cursor != null && cursor > (base ?? 0)
+  const punto = cursor != null && !enOrden ? cursor - MARGEN_DESORDEN : cursor
+  const avanza = punto != null && punto > (base ?? 0)
   return {
-    campos: { ...(t.caducado ? { history_id: null } : {}), sincro_hasta: marca, sincro_cursor: avanza ? cursor : base },
+    campos: { ...(t.caducado ? { history_id: null } : {}), sincro_hasta: marca, sincro_cursor: avanza ? punto : base },
     atascado: !avanza,
   }
 }

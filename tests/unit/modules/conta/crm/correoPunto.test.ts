@@ -18,6 +18,8 @@ class GmailSim {
   historial: { id: number; ids: string[] }[] = []
   historyId = 1000
   caducado = false
+  /** Posiciones (en orden creciente) de dos correos que Gmail entrega cambiados. */
+  desorden: [number, number] | null = null
   constructor(correos: Correo[]) { this.correos = [...correos] }
   llega(c: Correo) { this.correos.push(c); this.historyId += 10; this.historial.push({ id: this.historyId, ids: [c.id] }) }
   fetch = (async (url: string) => {
@@ -32,6 +34,7 @@ class GmailSim {
     if (u.pathname.endsWith('/messages')) {
       const despues = Number(/after:(\d+)/.exec(u.searchParams.get('q') ?? '')?.[1] ?? 0)
       const visibles = this.correos.filter((c) => c.seg > despues).sort((a, b) => b.seg - a.seg) // Gmail: del más nuevo al más viejo
+      if (this.desorden) { const [a, b] = this.desorden; const n = visibles.length; [visibles[n - 1 - a], visibles[n - 1 - b]] = [visibles[n - 1 - b], visibles[n - 1 - a]] }
       const desdeP = Number(u.searchParams.get('pageToken') ?? 0)
       const pagina = visibles.slice(desdeP, desdeP + 500)
       return json({ messages: pagina.map((c) => ({ id: c.id })), ...(desdeP + 500 < visibles.length ? { nextPageToken: String(desdeP + 500) } : {}) })
@@ -130,11 +133,13 @@ describe('correo · el punto de lectura de un buzón', () => {
     expect([...cursores].sort((a, b) => a - b)).toEqual(cursores)
     expect(new Set(cursores).size).toBe(cursores.length)
   })
-  it('si las fechas de la tanda no vienen en orden creciente, el cursor no avanza (no se salta lo viejo)', () => {
-    const t = { ids: ['a', 'b'], quedan: 5, hasta: '1000', completo: false, siguiente: null, caducado: false }
-    const r = siguientePunto({ history_id: null, sincro_cursor: 100, sincro_hasta: null }, t, [9_000_000, 1_000_000])
-    expect(r.atascado).toBe(true)
-    expect(r.campos.sincro_cursor).toBe(100)
+  it('con fechas desordenadas el cursor avanza con margen y acaba leyendo todo, también con más de 1.000 correos', async () => {
+    const g = new GmailSim(correos(3000, 1_000_000, 60)); g.desorden = [50, 51]
+    const bz = nuevoBuzon(); const leidos = new Set<string>()
+    const n = await hastaElFinal(g, bz, leidos, undefined, 40)
+    expect(n).toBeLessThan(40)
+    expect(leidos.size).toBe(3000)
+    expect(bz).toMatchObject({ history_id: '1000', sincro_cursor: null })
   })
   it('si Gmail no da historyId en el perfil, no se borra el que había', () => {
     const t = { ids: [], quedan: 0, hasta: null, completo: true, siguiente: null, caducado: false }
