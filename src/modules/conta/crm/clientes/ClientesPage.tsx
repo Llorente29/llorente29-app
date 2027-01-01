@@ -119,7 +119,7 @@ export default function ClientesPage() {
     setDecidiendo(f.id)
     decidirEstado(cuenta!, f.id, que).then(async (r) => {
       await qc.invalidateQueries({ queryKey: ['crm', cuenta] })
-      setAviso({ t: `${f.nombre}: ${r.frase}`, deshacer: que ? () => decidir(f, null) : undefined })
+      setAviso({ t: r.frase, deshacer: que ? () => decidir(f, null) : undefined })
     }).catch((e) => setAviso({ mal: true, t: fallo(`No se ha podido cambiar ${f.nombre}`, e) })).finally(() => setDecidiendo(null))
   }
   const sacarExcel = () => void sacarAExcel(excelDeListaClientes(`Clientes ${GRUPOS.find((g) => g.id === grupo)!.etiqueta.toLowerCase()}`, lista), 'cliente', 'clientes').then((t) => setAviso({ t }), (e) => setAviso({ mal: true, t: fallo('No se ha podido sacar el Excel', e) }))

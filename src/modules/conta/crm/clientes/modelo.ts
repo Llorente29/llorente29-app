@@ -166,7 +166,8 @@ export function grupoDe(c: Cliente, x?: ExtraCliente): Grupo {
   if (c.estado === 'activo') return 'activos'
   if (c.revisar) return 'revisar'
   if (c.soloRenta) return 'solo_renta'
-  return x?.situacion === 'baja' ? 'bajas' : 'sin_clasificar'
+  // Inactivo y ya no estimado: una persona dijo «Ya no» (conta_crm_cliente_decidir).
+  return x?.situacion === 'baja' || !c.estimado ? 'bajas' : 'sin_clasificar'
 }
 
 /** Sociedad o autónomo, por la letra de su NIF. Sin NIF no se sabe. */

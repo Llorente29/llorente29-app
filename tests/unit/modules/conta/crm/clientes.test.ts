@@ -83,6 +83,9 @@ describe('CLI27 · la tabla', () => {
     expect(todos).toEqual(['activos', 'activos', 'solo_renta', 'revisar', 'sin_clasificar', 'bajas'])
     expect(GRUPOS.map((g) => g.id).slice(0, 5).sort()).toEqual([...new Set(todos)].sort())
   })
+  it('al que se le dice «Ya no» pasa a Bajas, aunque en Bitrix siga activo', () => {
+    expect(grupoDe({ ...clientes[3], revisar: false, estimado: false }, x({ situacion: 'activo' }))).toBe('bajas')
+  })
   it('la situación dice lo más urgente, y «Al día» solo si se sabe lo que debe', () => {
     expect(situacionDe(de('a')).texto).toBe('Al día')
     expect(situacionDe(de('a', {}, { debeCent: null })).texto).toBe('Activo')
