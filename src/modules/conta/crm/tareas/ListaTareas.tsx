@@ -9,7 +9,7 @@ import { ChevronDown, ChevronRight, CornerDownRight, Flag, Lock, MessageSquare, 
 import { BotonEstado, BotonFecha, BotonPersona, Circulo, type AbrirCelda } from '@/modules/conta/crm/tareas/celdas'
 import type { ColumnaElegida } from '@/modules/conta/crm/listas/columnas'
 import { anchos, esExtra, type ColTarea } from '@/modules/conta/crm/tareas/columnasTareas'
-import { estaAbierta, FILAS_POR_GRUPO, nombrePrioridad, tiempo, type GrupoTareas, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
+import { estaAbierta, FILAS_POR_GRUPO, nombrePrioridad, quienTarea, tiempo, type GrupoTareas, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 /** La línea de apoyo de una tarea (lo de `data-columna` se calla donde la tabla ya lo enseña en su columna): cliente, pasos, subtareas, a qué espera, etiquetas, archivos y mensajes sin leer. */
 export function Apoyo({ t }: { t: TareaFila }) {
@@ -17,7 +17,7 @@ export function Apoyo({ t }: { t: TareaFila }) {
   if (t.registro_titulo) trozos.push({ clave: 'cliente', nodo: t.registro_titulo })
   if (t.bloqueada) trozos.push({ clave: 'bloqueada', nodo: <span data-tono="duda"><Lock size={11} aria-hidden /> Espera a otra tarea</span> })
   if (t.estado === 'esperando' && t.esperando_motivo) trozos.push({ clave: 'espera', nodo: <span data-tono="duda">Esperando: {t.esperando_motivo}</span> })
-  if (t.puntos_total > 0) trozos.push({ clave: 'pasos', nodo: `${t.puntos_hechos} de ${t.puntos_total} pasos` })
+  if (t.puntos_total > 0) trozos.push({ clave: 'pasos', nodo: t.siguiente_paso ? `${t.puntos_hechos} de ${t.puntos_total}: ${t.siguiente_paso}` : `${t.puntos_hechos} de ${t.puntos_total} pasos` })
   if (t.subtareas_total > 0) trozos.push({ clave: 'sub', nodo: <span title="Subtareas hechas"><CornerDownRight size={11} aria-hidden /> {t.subtareas_hechas} de {t.subtareas_total}</span> })
   for (const e of t.etiquetas.slice(0, 3)) trozos.push({ clave: `#${e}`, nodo: `#${e}` })
   if (t.archivos > 0) trozos.push({ clave: 'archivos', nodo: <span title="Archivos"><Paperclip size={11} aria-hidden /> {t.archivos}</span> })
@@ -44,9 +44,9 @@ function Celda({ col, t, yo, nombreDe, abrirCelda, alCoger }: {
     case 'vence': return <BotonFecha t={t} abrir={abrirCelda} />
     case 'estado': return <BotonEstado t={t} abrir={abrirCelda} />
     case 'persona': return (
-      <span className="tl-quien" data-sin={!t.responsable_id}>
+      <span className="tl-quien" data-sin={!quienTarea(t)}>
         <BotonPersona t={t} yo={yo} nombreDe={nombreDe} abrir={abrirCelda} />
-        {!t.responsable_id && estaAbierta(t.estado) && yo && <button type="button" className="tl-coger" onClick={() => alCoger(t)}>Cogerla</button>}
+        {!quienTarea(t) && estaAbierta(t.estado) && yo && <button type="button" className="tl-coger" onClick={() => alCoger(t)}>Cogerla</button>}
       </span>
     )
     case 'hecho': return <Hecho t={t} />

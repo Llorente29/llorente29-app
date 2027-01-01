@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { Apoyo, Prioridad } from '@/modules/conta/crm/tareas/ListaTareas'
 import { BotonEstado, BotonFecha, BotonPersona, type AbrirCelda } from '@/modules/conta/crm/tareas/celdas'
 import {
-  columna, COLUMNAS, diaDeColumna, ESTADOS, estaAbierta, type Columna, type EstadoTarea, type TareaFila,
+  columna, COLUMNAS, diaDeColumna, ESTADOS, estaAbierta, tramoDe, type Columna, type EstadoTarea, type TareaFila,
 } from '@/modules/conta/crm/tareas/modelo'
 
 interface ColumnaPintada { clave: string; nombre: string; tareas: TareaFila[]; soltar: ((t: TareaFila) => void) | null }
@@ -20,8 +20,10 @@ export default function TableroTareas({ por, tareas, yo, nombreDe, abierta, alAb
   const [llevando, setLlevando] = useState<string | null>(null)
   const [sobre, setSobre] = useState<string | null>(null)
   const columnas: ColumnaPintada[] = por === 'plazos'
-    ? COLUMNAS.flatMap((c) => {
-      const suyas = tareas.filter((t) => columna(t) === c.clave)
+    ? [...COLUMNAS, { clave: 'antiguas' as const, nombre: 'Antiguas' }].flatMap((c): ColumnaPintada[] => {
+      // Las antiguas, aparte y al final, igual que en la lista: no tapan lo vencido de verdad.
+      const suyas = tareas.filter((t) => (estaAbierta(t.estado) && tramoDe(t) === 'antiguas' ? 'antiguas' : columna(t)) === c.clave)
+      if (c.clave === 'antiguas') return suyas.length ? [{ clave: c.clave, nombre: c.nombre, tareas: suyas, soltar: null }] : []
       const dia = diaDeColumna(c.clave)
       // «Esta semana» sin días que queden, y «Cerradas» sin ninguna que enseñar, no ocupan sitio.
       if (!suyas.length && (c.clave === 'cerradas' || (c.clave === 'semana' && dia === undefined))) return []

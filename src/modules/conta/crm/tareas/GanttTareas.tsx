@@ -12,7 +12,7 @@ import { ChevronDown, ChevronRight, CornerDownRight, Lock } from 'lucide-react'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import type { AbrirCelda } from '@/modules/conta/crm/tareas/celdas'
 import { avance, choca, diasEntre, ESCALAS, pegaDelLazo, rangoGantt, renglones, type Escala, type Lazo } from '@/modules/conta/crm/tareas/gantt'
-import { diaCorto, diaMadrid, estaAbierta, nombreEstado, sumarDias, type GrupoTareas, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
+import { diaCorto, diaMadrid, estaAbierta, nombreEstado, quienTarea, sumarDias, type GrupoTareas, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 const ALTO = 36
 const MES = new Intl.DateTimeFormat('es-ES', { timeZone: 'UTC', month: 'long', year: 'numeric' })
@@ -179,7 +179,7 @@ export default function GanttTareas({ grupos, tareas, lazos, escala, alEscala, n
                   {f.hija && <CornerDownRight size={13} aria-hidden />}
                   <span data-cerrada={!estaAbierta(t.estado)}>{t.titulo}</span>
                   {t.bloqueada && <Lock size={12} aria-label="Espera a otra tarea" />}
-                  {t.responsable_id && <CaraDeUsuario userId={t.responsable_id} nombre={nombreDe(t.responsable_id)} tam={20} />}
+                  {quienTarea(t) && <CaraDeUsuario userId={quienTarea(t)!} nombre={nombreDe(quienTarea(t))} tam={20} />}
                 </button>
                 <div className="gan-carril">
                   {!c ? <button type="button" className="gan-sin" style={{ left: Math.max(0, xHoy) }} onClick={(e) => abrirCelda('fecha', t, e.currentTarget)} aria-label={`Poner fecha a «${t.titulo}»`}>Poner fecha</button> : (
@@ -188,7 +188,7 @@ export default function GanttTareas({ grupos, tareas, lazos, escala, alEscala, n
                         {hecho > 0 && <i className="gan-hecho" style={{ width: `${hecho}%` }} />}
                         <button type="button" className="gan-mover" aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight"
                           aria-label={`${t.titulo}. ${cuando}. ${nombreEstado(t.estado)}${hecho ? `, ${hecho} % hecho` : ''}`}
-                          title={`${t.titulo}\n${cuando}${f.vencida ? ', vencida' : ''}\n${nombreEstado(t.estado)}${hecho ? `, ${hecho} % hecho` : ''}, ${nombreDe(t.responsable_id)}`}
+                          title={`${t.titulo}\n${cuando}${f.vencida ? ', vencida' : ''}\n${nombreEstado(t.estado)}${hecho ? `, ${hecho} % hecho` : ''}, ${nombreDe(quienTarea(t))}`}
                           onClick={() => { if (!callarClic.current) alAbrir(t.id) }} onKeyDown={(e) => tecla(e, t)} onPointerDown={(e) => empezar(e, t.id, 'mover')} {...gestos}>
                           {dentro ? t.titulo : ''}
                         </button>

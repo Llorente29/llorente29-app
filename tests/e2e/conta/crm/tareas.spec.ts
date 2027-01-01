@@ -14,7 +14,7 @@
 // Cada tarea lleva un título único (la hora en milisegundos y el tamaño): dos pasadas no se pisan.
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
-import { abrirEntera, crearTarea } from './tareas-comun'
+import { abrirEntera, crearTarea, verTodas } from './tareas-comun'
 
 test('crear una tarea, su ficha con pasos y su chat; cogerla; verla en tablero y calendario', async ({ page }, info) => {
   test.setTimeout(150_000)
@@ -97,11 +97,13 @@ test('crear una tarea, su ficha con pasos y su chat; cogerla; verla en tablero y
   await ficha.getByRole('button', { name: 'Cerrar la tarea y volver a la lista' }).click()
   await expect(ficha).toHaveCount(0)
   await page.getByRole('tab', { name: /Sin responsable/ }).click()
+  await verTodas(page)
   const sinDueno = page.locator('.tl-fila').filter({ hasText: titulo })
   await expect(sinDueno).toBeVisible()
   await sinDueno.getByRole('button', { name: /Cogerla/ }).click()
   await expect(aviso).toContainText('Ahora la llevas tú.')
   await page.getByRole('tab', { name: /Mías/ }).click()
+  await verTodas(page)
   await expect(page.locator('.tl-titulo').filter({ hasText: titulo })).toBeVisible()
 
   // Tableros y calendario.
