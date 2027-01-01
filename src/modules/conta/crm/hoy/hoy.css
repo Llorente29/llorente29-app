@@ -1,61 +1,19 @@
 /* src/modules/conta/crm/hoy/hoy.css
  *
- * CRM12 · «Hoy», con la piel del CRM (piel.css: solo tokens --crm-*, ningún color escrito aquí), colocado como la
- * maqueta «Definitiva ronda 2»: cola a la izquierda y lo que hay que hacer a la derecha (400 px), cifras arriba.
+ * «Hoy», con la piel del CRM (piel.css: solo tokens, ningún color escrito aquí): la tabla con lo de hoy y, al lado, los paneles (HOY4, abajo).
  */
-.hoy-cuerpo { display: grid; gap: 24px; padding: 24px 32px 32px; align-items: start; }
-@media (min-width: 1180px) { .hoy-cuerpo { grid-template-columns: minmax(0, 1fr) 360px; } }
-.hoy-izq { min-width: 0; }
 
-/* La cabecera: de quién y las teclas. */
-.hoy-quien { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--crm-suave); border: 1px solid var(--crm-linea); }
-.hoy-quien button { font: inherit; font-size: var(--s-t-xs); display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
-  border: 0; border-radius: 6px; background: transparent; color: var(--crm-apoyo); cursor: pointer; }
-.hoy-quien button[aria-checked='true'] { background: var(--crm-fondo); color: var(--crm-tinta); font-weight: var(--s-peso-medio); box-shadow: var(--crm-sombra); }
-.hoy-quien button span { font-variant-numeric: tabular-nums; color: var(--crm-tenue); }
 .crm-piel kbd { display: inline-block; min-width: 16px; padding: 0 4px; border: 1px solid var(--crm-linea); border-radius: 4px; background: var(--crm-fondo);
   font-family: var(--s-letra-mono, ui-monospace, monospace); font-size: 10px; line-height: 16px; text-align: center; color: var(--crm-tenue); }
 
 .hoy-falla { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--crm-mal); color: var(--crm-mal-tinta); font-size: var(--s-t-s); }
 
-/* Una caja con su título: la lista, lo atrasado y cada bloque. */
-.hoy-izq { display: grid; gap: 16px; }
-.hoy-izq > * { min-width: 0; }
-.hoy-areas { flex-wrap: wrap; justify-self: start; }
 .hoy-caja { min-width: 0; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-fondo); overflow: hidden; }
 .hoy-caja h2 { margin: 0; padding: 14px 16px; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
 
 .hoy-lista { list-style: none; margin: 0; padding: 0; }
 .hoy-lista > li { border-top: 1px solid var(--crm-linea); }
-.hoy-fila-linea { display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-width: 0; }
-.hoy-fila[data-elegida='true'] { box-shadow: inset 3px 0 0 var(--crm-accion); }
-.hoy-fila[data-abierta='true'] { background: var(--crm-suave); }
-.hoy-icono { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
-button.hoy-icono { cursor: pointer; }
-button.hoy-icono:hover { background: var(--crm-accion); color: var(--crm-blanco); }
-.hoy-icono[data-clase='mensaje'] { background: var(--crm-t-azul); color: var(--crm-t-azul-tx); }
-.hoy-icono[data-clase='parado'] { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); }
-/* El texto se parte aunque venga sin cortes: nunca empuja a los botones fuera de la pantalla. */
-.hoy-fila-texto { display: grid; gap: 2px; min-width: 0; flex: 1; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; color: var(--crm-tinta); overflow-wrap: anywhere; }
-button.hoy-fila-texto { cursor: pointer; min-height: 36px; align-content: center; }
-.hoy-fila-titulo { font-size: var(--s-t-m); font-weight: var(--s-peso-medio); line-height: 1.35; }
-.hoy-fila-detalle { font-size: var(--s-t-s); line-height: 1.4; color: var(--crm-apoyo); }
-.hoy-fila-detalle:empty { display: none; }
-.hoy-area { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 6px; background: var(--crm-t-azul); color: var(--crm-t-azul-tx); font-weight: var(--s-peso-medio); }
-.hoy-fila-resp { display: inline-flex; flex: none; }
-.hoy-meta { flex: none; font-size: var(--s-t-s); color: var(--crm-apoyo); white-space: nowrap; }
-.hoy-meta[data-urgente='true'] { color: var(--crm-mal-tinta); font-weight: var(--s-peso-medio); }
 .hoy-vacio { padding: 32px 16px; text-align: center; color: var(--crm-apoyo); font-size: var(--s-t-s); }
-.hoy-mas { display: block; width: 100%; min-height: 44px; padding: 0 16px; border: 0; border-top: 1px solid var(--crm-linea); background: transparent; font: inherit;
-  font-size: var(--s-t-s); font-weight: var(--s-peso-medio); text-align: left; color: var(--crm-accion); cursor: pointer; }
-.hoy-mas:hover { background: var(--crm-suave); }
-.hoy-pie { margin: 0; font-size: var(--s-t-s); color: var(--crm-apoyo); }
-
-/* Lo atrasado: una línea, nunca encima de lo de hoy. */
-.hoy-atrasado { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 1px solid var(--crm-t-ambar-aro); border-radius: 12px; background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); }
-.hoy-atrasado > svg { flex: none; }
-.hoy-atrasado > div { display: grid; flex: 1; min-width: 0; font-size: var(--s-t-s); }
-.hoy-atrasado b { font-size: var(--s-t-m); font-weight: var(--s-peso-medio); }
 
 /* La derecha, los bloques; y, debajo de su fila, lo que hay que hacer con ella. */
 .hoy-der { display: grid; gap: 16px; min-width: 0; }
@@ -117,39 +75,12 @@ button.hoy-fila-texto { cursor: pointer; min-height: 36px; align-content: center
 .crm-piel :is(.hoy-tabla, .hoy-datos, .hoy-bloque-pie) .hoy-enlace:hover { text-decoration: underline; }
 /* En un bloque estrecho, la fila va en dos líneas. */
 .hoy-lista-corta { max-height: 420px; overflow: auto; }
-.hoy-lista-corta .hoy-fila-linea { flex-wrap: wrap; padding: 10px 0; }
-.hoy-lista-corta .hoy-fila-texto { flex: 1 1 70%; }
-.hoy-lista-corta .hoy-meta { margin-left: 48px; margin-right: auto; }
 .hoy-lista-corta .hoy-detalle { padding: 0 0 12px; }
 
-/* Repasar lo atrasado. */
-.hoy-repaso { display: grid; gap: 16px; max-width: 1080px; padding: 24px 32px 32px; }
-.hoy-repaso > * { min-width: 0; }
-.hoy-grupo { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; }
-.hoy-grupo h2 { padding: 0 0 2px; }
-.hoy-grupo .hoy-boton { flex: none; }
-.hoy-ojo { color: var(--crm-t-ambar-tx); font-weight: var(--s-peso-medio); }
-.hoy-marcar { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 16px; border-top: 1px solid var(--crm-linea); background: var(--crm-suave); font-size: var(--s-t-s); cursor: pointer; }
-.hoy-repaso-fila { display: flex; align-items: center; gap: 12px; padding: 0 16px 0 0; }
-.hoy-repaso-fila label { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; padding: 10px 0 10px 16px; cursor: pointer; }
-.hoy-repaso input[type='checkbox'] { flex: none; width: 18px; height: 18px; accent-color: var(--crm-accion); }
-
-/* Compacto: filas más juntas. */
-.crm-piel[data-densidad='compacto'] .hoy-fila-linea { padding-block: 6px; }
-.crm-piel[data-densidad='compacto'] .hoy-cuerpo { padding: 16px 20px 24px; gap: 16px; }
-
-/* Móvil: la fila en dos líneas y los botones, del tamaño del dedo. */
+/* Móvil: los botones, del tamaño del dedo. */
 @media (max-width: 767px) {
-  .hoy-cuerpo, .hoy-repaso { padding: 16px; }
-  .hoy-izq .hoy-fila-linea { flex-wrap: wrap; row-gap: 8px; }
-  .hoy-izq .hoy-fila-texto { flex: 1 1 60%; }
-  .hoy-izq .hoy-meta { margin-left: 48px; margin-right: auto; }
   .hoy-detalle { padding: 0 16px 16px; }
-  .hoy-boton, .hoy-quien button, .hoy-enlace { min-height: 44px; }
-  .hoy-icono { width: 44px; height: 44px; }
-  .hoy-izq .hoy-meta { margin-left: 56px; }
-  .hoy-grupo { flex-wrap: wrap; }
-  .hoy-grupo > .hoy-boton { width: 100%; }
+  .hoy-boton, .hoy-enlace { min-height: 44px; }
   .hoy-fila-botones { flex-wrap: wrap; }
 }
 
@@ -194,7 +125,7 @@ button.hoy-fila-texto { cursor: pointer; min-height: 36px; align-content: center
 .ht-estado { white-space: nowrap; } .ht-estado::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--s-apoyo); }
 .ht-estado[data-tono='falta']::before { background: var(--s-falta); } .ht-estado[data-tono='accion']::before, .ht-estado[data-tono='en_curso']::before { background: var(--crm-t-azul-tx); } .ht-estado[data-tono='esperando']::before { background: var(--s-duda); }
 .ht-estado[data-tono='revision']::before { background: var(--s-propuesto, var(--crm-t-azul-tx)); }
-.ht-quien { display: flex; align-items: center; gap: 7px; } .ht-quien[data-sin='true'] { color: var(--s-duda); }
+.ht-quien { display: flex; align-items: center; gap: 7px; min-height: 28px; padding: 0 4px; margin-left: -4px; border: 0; border-radius: 6px; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; } .ht-quien:hover { background: var(--s-accion-suave); } .ht-quien[data-sin='true'] { color: var(--s-duda); }
 .ht-mas { display: block; width: 100%; min-height: 34px; padding: 0 16px 0 33px; border: 0; border-top: 1px solid var(--s-borde-decorativo); background: none; font: inherit; color: var(--s-accion-encima); text-align: left; cursor: pointer; } .ht-mas:hover { background: var(--s-suave); }
 .hp-ir { min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; font-weight: var(--s-peso-medio); color: var(--s-accion-encima); text-align: right; cursor: pointer; } .hp-ir:hover { background: var(--s-accion-suave); }
 

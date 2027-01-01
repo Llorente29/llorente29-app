@@ -4,6 +4,7 @@
 // de Sumied, que no quiero que salga a otro sitio»). Se elige un agente, se le escribe o se le dicta cualquier pregunta o informe, y la
 // respuesta sale aquí. CLA1, GIL1, JUS1 y ALM1: Clara, Gil, Justo y Alma enseñan al abrirlos lo que hay para hoy (ParaHoy*.tsx), y Nora lo de todos (NOR1). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Mic, Plus, SendHorizontal } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -31,7 +32,9 @@ interface Turno { id: string; pregunta: string; respuesta: string | null; mal?: 
 export default function AgentesPage() {
   const { accountId, userId } = useCuentaConta()
   const cache = useQueryClient()
-  const [agente, setAgente] = useState<IdAgente>('despacho')
+  // «Hoy» abre directamente el agente que tiene algo preparado: ?agente=clientes.
+  const [params] = useSearchParams()
+  const [agente, setAgente] = useState<IdAgente>(() => agenteDe(params.get('agente') ?? '')?.id ?? 'despacho')
   const [charla, setCharla] = useState<string>(() => crypto.randomUUID())
   const [turnos, setTurnos] = useState<Turno[]>([])
   const [texto, setTexto] = useState('')

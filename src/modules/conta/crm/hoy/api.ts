@@ -9,6 +9,7 @@ import { leerTareas } from '@/modules/conta/crm/tareas/api'
 import type { BaseFiscal } from '@/modules/conta/crm/agentes/parteFiscal'
 import type { Area } from '@/modules/conta/crm/equipo/organigrama'
 import type { FichasHoy, Quien } from '@/modules/conta/crm/hoy/modelo'
+import { tramoCobros, type Cargo } from '@/modules/conta/crm/hoy/paneles'
 import { areasDeTareas } from '@/modules/conta/crm/hoy/secciones'
 
 export const POR_PAGINA = 50
@@ -54,10 +55,27 @@ async function todo<T>(f: (desde: number, hasta: number) => PromiseLike<{ data: 
   }
 }
 
-/** De esas tareas, las traídas de Bitrix24: al cerrarlas aquí se cierran también allí. */
-export async function leerDeBitrix(cuenta: string, ids: readonly string[]): Promise<Set<string>> {
-  const r = await porTandas<{ id: string }>(ids, (x) => tabla('conta_crm_tarea').select('id').eq('account_id', cuenta).not('externo_crm', 'is', null).in('id', x))
-  return new Set(r.map((t) => t.id))
+// ── HOY4 · Los paneles ───────────────────────────────────────────────────────────────────────────────────────────────
+/** Los cargos de este mes y del anterior, de las empresas que puede ver quien mira. */
+export const leerCargos = (cuenta: string, hoy: string): Promise<Cargo[]> => {
+  const { desde, hasta } = tramoCobros(hoy)
+  return todo<Cargo>((a, b) => tabla('conta_gc_cobro').select('fecha, importe, estado').eq('account_id', cuenta).gte('fecha', desde).lt('fecha', hasta).order('id').range(a, b))
+}
+/** Cuántos clientes tienen devuelto el recibo de ese mes, AAAA-MM (como en «Recibos y cobros»). */
+export async function contarDevueltos(cuenta: string, mes: string): Promise<number> {
+  const filas = await todo<{ party_id: string | null; id: string }>((a, b) => tabla('conta_recibo_control').select('id, party_id').eq('account_id', cuenta).eq('mes', mes).eq('estado', 'devuelto').order('id').range(a, b))
+  return new Set(filas.map((f) => f.party_id ?? f.id)).size
+}
+/** Cuántas propuestas de «quién lo lleva» esperan un sí, sin las de clientes archivados (como en el parte de Alma). `para`: solo las de esa persona. */
+export async function contarPropuestas(cuenta: string, para: string | null): Promise<number> {
+  const propuestas = (a: number, b: number) => {
+    const q = tabla('conta_crm_cliente_responsable').select('party_id').eq('account_id', cuenta).eq('estado', 'propuesta').not('user_id', 'is', null)
+    return (para ? q.eq('user_id', para) : q).order('id').range(a, b)
+  }
+  const [filas, fuera] = await Promise.all([todo<{ party_id: string }>(propuestas),
+    todo<{ id: string }>((a, b) => tabla('party').select('id').eq('account_id', cuenta).not('archived_at', 'is', null).order('id').range(a, b))])
+  const archivados = new Set(fuera.map((p) => p.id))
+  return filas.filter((f) => !archivados.has(f.party_id)).length
 }
 
 export const leerBaseFiscal = (cuenta: string) => rpc<BaseFiscal>('conta_crm_agente_fiscal_base', { p_cuenta: cuenta })
