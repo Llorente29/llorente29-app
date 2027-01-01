@@ -1,21 +1,22 @@
 // src/admin/lib/interruptoresSumied.ts
 //
 // S01f · Los interruptores de Sumied de una cuenta (feature_flags conta,
-// conta_impuestos, conta_laboral y, desde el Q05, conta_nucleo: «Pantallas
-// nuevas (en pruebas)»), tal como los enseña la ficha de la cuenta
+// conta_impuestos, conta_laboral; desde el Q05, conta_nucleo: «Pantallas
+// nuevas (en pruebas)»; y conta_crm, el CRM, que se contrata solo), tal como los enseña la ficha de la cuenta
 // en la administración de la plataforma. Aquí solo lo que se puede probar
 // sin pantalla: la regla «sin Contabilidad no hay Impuestos ni Laboral», la
 // línea de estado de cada fila y las frases (regla 8: confirmar con contenido).
 
-export type ClaveSumied = 'conta' | 'conta_impuestos' | 'conta_laboral' | 'conta_nucleo'
+export type ClaveSumied = 'conta' | 'conta_impuestos' | 'conta_laboral' | 'conta_crm' | 'conta_nucleo'
 
-export const CLAVES_SUMIED: readonly ClaveSumied[] = ['conta', 'conta_impuestos', 'conta_laboral', 'conta_nucleo']
+export const CLAVES_SUMIED: readonly ClaveSumied[] = ['conta', 'conta_impuestos', 'conta_laboral', 'conta_crm', 'conta_nucleo']
 
 /** El nombre de cada interruptor en palabras de todos los días. */
 export const NOMBRE_INTERRUPTOR: Record<ClaveSumied, string> = {
   conta: 'Contabilidad',
   conta_impuestos: 'Impuestos',
   conta_laboral: 'Laboral',
+  conta_crm: 'CRM',
   // Q05 (Julio, 18/11): el marco nuevo, detrás de conta_nucleo. «En pruebas» se ve, para que nadie
   // lo encienda en un cliente sin saber que está a medias.
   conta_nucleo: 'Pantallas nuevas (en pruebas)',
@@ -23,6 +24,7 @@ export const NOMBRE_INTERRUPTOR: Record<ClaveSumied, string> = {
 
 /** Lo que explica la fila debajo del nombre, si hace falta (Q05). */
 export const EXPLICACION_INTERRUPTOR: Partial<Record<ClaveSumied, string>> = {
+  conta_crm: 'Clientes, mensajes, tareas y embudos. Se puede contratar solo, sin Contabilidad.',
   conta_nucleo: 'El marco nuevo y las pantallas que ya estén hechas. Solo en el ordenador; en el móvil sigue lo de hoy.',
 }
 
@@ -42,9 +44,9 @@ export interface DatosCuenta { asientos: number; facturasRecibidas: number; impu
 
 export const FRASE_BLOQUEADA = 'Enciende antes la contabilidad.'
 
-/** «Impuestos», «Laboral» y «Pantallas nuevas» no se encienden con «Contabilidad» apagada. */
+/** «Impuestos», «Laboral» y «Pantallas nuevas» no se encienden con «Contabilidad» apagada. El CRM, sí: se contrata aparte. */
 export function bloqueada(i: Interruptor, todos: readonly Interruptor[]): boolean {
-  if (i.clave === 'conta' || i.encendida) return false
+  if (i.clave === 'conta' || i.clave === 'conta_crm' || i.encendida) return false
   return !todos.some((x) => x.clave === 'conta' && x.encendida)
 }
 
@@ -61,6 +63,8 @@ export function fechaCorta(iso: string): string {
  * apuntado»), no se calla (Julio, 31/10: las 6 filas de antes no tienen quién).
  */
 export function lineaDeEstado(i: Interruptor): string {
+  // Sin fila y encendido, solo el CRM de un despacho (20270101T1150).
+  if (!i.existe && i.encendida && i.clave === 'conta_crm') return 'Encendido de serie: esta cuenta es un despacho'
   if (!i.existe || !i.cambiada) return i.encendida ? 'Encendida' : 'Apagada'
   const estado = `${i.encendida ? 'Encendida' : 'Apagada'} desde el ${fechaCorta(i.cambiada)}`
   const quien = i.quien ? ` por ${i.quien}` : ' · no consta quién'
@@ -72,6 +76,7 @@ const LO: Record<ClaveSumied, { cosa: string; encendida: string; apagada: string
   conta: { cosa: 'la contabilidad', encendida: 'Encendida', apagada: 'Apagada', sale: 'Ya sale Sumied en su menú.', noSale: 'Sumied ya no sale en su menú.' },
   conta_impuestos: { cosa: 'los impuestos', encendida: 'Encendidos', apagada: 'Apagados', sale: 'Ya salen en su Sumied.', noSale: 'ya no salen en su Sumied.' },
   conta_laboral: { cosa: 'lo laboral', encendida: 'Encendido', apagada: 'Apagado', sale: 'Ya sale en su Sumied.', noSale: 'ya no sale en su Sumied.' },
+  conta_crm: { cosa: 'el CRM', encendida: 'Encendido', apagada: 'Apagado', sale: 'Ya sale en su Sumied.', noSale: 'ya no sale en su Sumied.' },
   conta_nucleo: { cosa: 'las pantallas nuevas', encendida: 'Encendidas', apagada: 'Apagadas', sale: 'En el ordenador ya sale el marco nuevo; en el móvil sigue lo de hoy.', noSale: 'vuelve a salir lo de hoy.' },
 }
 
@@ -109,9 +114,10 @@ export function avisoApagar(cuenta: string, datos: DatosCuenta, todos: readonly 
     datos.impuestos ? n(datos.impuestos, 'impuesto', 'impuestos') : null,
   ].filter((x): x is string => !!x)
   if (!partes.length) return null
-  const otras = todos.filter((x) => x.clave !== 'conta' && x.encendida).map((x) => `«${NOMBRE_INTERRUPTOR[x.clave]}»`)
+  const otras = todos.filter((x) => x.clave !== 'conta' && x.clave !== 'conta_crm' && x.encendida).map((x) => `«${NOMBRE_INTERRUPTOR[x.clave]}»`)
+  const conCrm = todos.some((x) => x.clave === 'conta_crm' && x.encendida)
   return {
     titulo: `${cuenta} tiene datos en Sumied`,
-    texto: `${lista(partes)}. Al apagar la contabilidad, Sumied deja de salir en su menú y nadie de la cuenta los ve${otras.length ? `; también se apaga${otras.length > 1 ? 'n' : ''} ${lista(otras)}` : ''}. No se borra nada: al volver a encenderla, todo sigue ahí.`,
+    texto: `${lista(partes)}. Al apagar la contabilidad, ${conCrm ? 'su parte de Sumied' : 'Sumied'} deja de salir en su menú y nadie de la cuenta los ve${otras.length ? `; también se apaga${otras.length > 1 ? 'n' : ''} ${lista(otras)}` : ''}.${conCrm ? ' El CRM sigue encendido.' : ''} No se borra nada: al volver a encenderla, todo sigue ahí.`,
   }
 }

@@ -1,10 +1,10 @@
 // src/admin/components/SeccionSumied.tsx
 //
 // S01f · La sección «Sumied» de la ficha de la cuenta (administración de la
-// plataforma): los cuatro interruptores (Q05: y «Pantallas nuevas»), con su estado, desde cuándo, quién y
+// plataforma): los interruptores (Q05: «Pantallas nuevas»; y el CRM), con su estado, desde cuándo, quién y
 // por qué. Al tocar uno se abre en la propia fila el cuadro del motivo
 // (obligatorio) con «Guardar» y «Cancelar». Apagar «Contabilidad» con datos
-// dentro avisa de lo que deja de verse y apaga las tres (Julio, 31/10); nunca
+// dentro avisa de lo que deja de verse y apaga lo demás menos el CRM; nunca
 // borra nada. Cada cambio confirma con contenido o enseña el error (regla 8).
 // Maqueta: «Sumied · S01f · Interruptores de Sumied por cuenta».
 

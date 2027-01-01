@@ -75,7 +75,7 @@ export default function ShellBottomNav({ activeKey, onSelect, onOpenAI, aiActive
   // Módulos visibles, EXCLUYENDO los del overflow (van al menú del avatar).
   const barModules = getOrderedModules()
     .filter(m => isModuleVisible(m, hasPermission, role))
-    .filter(m => !m.featureFlag || tieneInterruptor(m.featureFlag))
+    .filter(m => !m.featureFlag || [m.featureFlag].flat().some(f => tieneInterruptor(f)))
     .filter(m => !isMobileOverflowModule(m.id))
 
   // Pestañas de la barra: Inicio + Pendientes (con badge) + módulos de barra.

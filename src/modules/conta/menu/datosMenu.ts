@@ -124,6 +124,8 @@ export interface Pantalla {
   ruta: string
   /** Solo en este tipo de empresa. */
   solo?: Condicion
+  /** Solo en una cuenta que lleva clientes. */
+  soloDespacho?: true
   /** Sale donde el mapa único de pantallas (mapa/) dice que sale en esta empresa: módulos encendidos, hostelería, Diez… */
   segun?: true
   /** Con `segun`: la dirección del menú de antes que la hace salir, si no es la suya (la entrada lleva a una vista de otra pantalla). */
@@ -151,6 +153,10 @@ export interface Tarjeta {
   sinHacer?: readonly SinHacer[]
   /** Solo en una cuenta que lleva clientes. */
   soloDespacho?: true
+  /** Y también en una empresa que tiene el CRM, aunque no lleve clientes de despacho. */
+  tambienConCrm?: true
+  /** En Ajustes: lo que queda cuando la cuenta solo tiene el CRM, sin Contabilidad. */
+  conSoloCrm?: true
   /** Sus pantallas ya se cambian con las pestañas de la propia pantalla: no salen otra vez arriba. */
   pestanasPropias?: true
   /** Es de quien mira, no de la empresa abierta: también se puede cambiar mirando una empresa inactiva. */
@@ -189,7 +195,7 @@ export const AREAS: readonly Area[] = [
   { id: 'clientes', nombre: 'Clientes', nombreSinDespacho: 'Renta', icono: Users, de: 'todos', tarjetas: [
     // 31/12 (Julio) · «Clientes» es lo primero y abre la ficha central. Ficha 360 ya no es un camino distinto
     // (su dirección sigue abriendo la ficha, y sus favoritas pasan a «clientes»: ALIAS_DE_PANTALLAS).
-    { titulo: 'Clientes', tipo: 'consultar', soloDespacho: true, pantallas: [
+    { titulo: 'Clientes', tipo: 'consultar', soloDespacho: true, tambienConCrm: true, pantallas: [
       { id: 'clientes', nombre: 'Clientes', icono: Users, ruta: 'crm/clientes' },
       { id: 'importar', nombre: 'Importar contactos', icono: Upload, ruta: 'crm/clientes/importar' },
       { id: 'duplicados', nombre: 'Duplicados', icono: Copy, ruta: 'crm/clientes/duplicados' },
@@ -235,14 +241,14 @@ export const AREAS: readonly Area[] = [
       { id: 'whatsapp', nombre: 'WhatsApp', icono: MessageCircle, ruta: 'crm?canal=whatsapp' },
       { id: 'chatEquipo', nombre: 'Chat del equipo', icono: Users, ruta: 'crm/chat' },
       { id: 'tareas', nombre: 'Tareas', icono: ListTodo, ruta: 'crm/tareas' },
-      { id: 'papelesPedidos', nombre: 'Documentos pedidos', icono: FileClock, ruta: 'crm/documentos' },
+      { id: 'papelesPedidos', nombre: 'Documentos pedidos', icono: FileClock, ruta: 'crm/documentos', soloDespacho: true },
       { id: 'plantillas', nombre: 'Plantillas', icono: LayoutTemplate, ruta: 'crm/plantillas' },
-      { id: 'agentes', nombre: 'Agentes', icono: Bot, ruta: 'crm/agentes' },
+      { id: 'agentes', nombre: 'Agentes', icono: Bot, ruta: 'crm/agentes', soloDespacho: true },
     ] },
     { titulo: 'Embudos', tipo: 'dinero', pestanasPropias: true, pantallas: [
       { id: 'embudos', nombre: 'Todos los embudos', icono: Filter, ruta: 'crm/embudos' },
-      { id: 'constituciones', nombre: 'Constituciones', icono: Building2, ruta: 'crm/embudos?embudo=constituciones' },
-      { id: 'cobros', nombre: 'Impagos', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros' },
+      { id: 'constituciones', nombre: 'Constituciones', icono: Building2, ruta: 'crm/embudos?embudo=constituciones', soloDespacho: true },
+      { id: 'cobros', nombre: 'Impagos', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros', soloDespacho: true },
     ] },
     { titulo: 'Análisis', tipo: 'consultar', pantallas: [
       { id: 'indicadores', nombre: 'Indicadores', icono: Gauge, ruta: 'crm/indicadores' },
@@ -251,8 +257,8 @@ export const AREAS: readonly Area[] = [
     { titulo: 'Organización', tipo: 'configurar', pantallas: [
       { id: 'equipo', nombre: 'Personas del despacho', icono: UsersRound, ruta: 'crm/equipo' },
       { id: 'organigrama', nombre: 'Organigrama', icono: Network, ruta: 'crm/equipo?pestana=organigrama' },
-      { id: 'copiaBitrix', nombre: 'Copia de Bitrix24', icono: DatabaseBackup, ruta: 'crm/copia-bitrix' },
-      { id: 'repartoBitrix', nombre: 'Reparto y usuarios', icono: Split, ruta: 'crm/responsables-bitrix' },
+      { id: 'copiaBitrix', nombre: 'Copia de Bitrix24', icono: DatabaseBackup, ruta: 'crm/copia-bitrix', soloDespacho: true },
+      { id: 'repartoBitrix', nombre: 'Reparto y usuarios', icono: Split, ruta: 'crm/responsables-bitrix', soloDespacho: true },
       { id: 'montar', nombre: 'Montar el organigrama', icono: UserCog, ruta: 'crm/equipo/empezar' },
     ] },
   ], faltan: {
@@ -460,7 +466,7 @@ export const AREAS: readonly Area[] = [
     siempre: ['Firmas'],
   } },
   { id: 'ajustes', nombre: 'Ajustes', icono: Settings, de: 'empresa', tarjetas: [
-    { titulo: 'La empresa', tipo: 'configurar', pantallas: [
+    { titulo: 'La empresa', tipo: 'configurar', conSoloCrm: true, pantallas: [
       { id: 'empresa', nombre: 'Datos de la empresa', icono: Building2, ruta: 'ajustes/empresa' },
       { id: 'socios', nombre: 'Socios y cargos', icono: Users, ruta: 'ajustes/socios', segun: true },
       { id: 'ejercicio', nombre: 'Ejercicio', icono: Calendar, ruta: 'ajustes/ejercicio', segun: true },
@@ -479,7 +485,7 @@ export const AREAS: readonly Area[] = [
       { id: 'ventasPorDia', nombre: 'Ventas por día', icono: CalendarDays, ruta: 'ajustes/ventas-por-dia', segun: true },
       { id: 'correoFacturas', nombre: 'Correo de facturas', icono: Mail, ruta: 'ajustes/correo-facturas', segun: true },
     ] },
-    { titulo: 'Avisos y aspecto', deLaPersona: true, tipo: 'configurar', pantallas: [
+    { titulo: 'Avisos y aspecto', deLaPersona: true, conSoloCrm: true, tipo: 'configurar', pantallas: [
       { id: 'avisos', nombre: 'Avisos', icono: BellRing, ruta: 'ajustes/avisos', segun: true },
       { id: 'color', nombre: 'Color del programa', icono: Palette, ruta: 'ajustes/color' },
     ] },

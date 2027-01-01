@@ -8,9 +8,10 @@ import { describe, expect, it } from 'vitest'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { rutasDelMenuDeAntes } from '@/modules/conta/cinta360/queSale'
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
+import { loQueSeVe } from '@/modules/conta/crm/contrato/contrato'
 import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, MEDIDAS, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
 import {
-  apartadosDe, areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
+  apartadosDe, areasQueSalen, llevaClientes, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
 import { funcionQueLlega, MENU_LABORAL, rutaDeFuncion } from '@/modules/conta/menu/menuLaboral'
 import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
@@ -178,6 +179,26 @@ describe('Menú nuevo · una empresa que no es un despacho', () => {
     expect(sin).not.toContain('impuestos')
     expect(ids({ ...base, interruptores: new Set(), estimacion: true })).toContain('impuestos')
   })
+  it('una empresa con el CRM sigue siendo una empresa: sus clientes, mensajes, tareas y embudos, y nada de despacho', () => {
+    const ctx = { ...base, crm: true }
+    const areas = areasQueSalen(ctx)
+    const de = (id: string) => areas.find((a) => a.id === id)?.tarjetas.flatMap((t) => t.pantallas.map((p) => p.id)) ?? []
+    expect(llevaClientes(ctx)).toBe(false)
+    expect(areas.find((a) => a.id === 'clientes')?.nombre).toBe('Clientes')
+    expect(de('clientes')).toEqual(['clientes', 'importar', 'duplicados', 'campos'])
+    expect(de('crm')).toEqual(expect.arrayContaining(['bandeja', 'whatsapp', 'chatEquipo', 'tareas', 'embudos']))
+    for (const x of ['constituciones', 'cobros', 'papelesPedidos', 'agentes', 'copiaBitrix', 'repartoBitrix']) expect(de('crm')).not.toContain(x)
+    expect(areas.map((a) => a.id)).toContain('contabilidad')
+  })
+  it('con solo el CRM contratado, nada de contabilidad, y todo lo que sale se abre', () => {
+    const ctx = { ...base, interruptores: new Set<string>(), crm: true, renta: true, soloCrm: true }
+    const areas = areasQueSalen(ctx)
+    expect(areas.map((a) => a.id)).toEqual(['clientes', 'crm', 'ajustes'])
+    expect(sueltasQueSalen(ctx).map((p) => p.id)).toEqual(['hoy'])
+    for (const a of areas) for (const t of a.tarjetas) for (const p of t.pantallas) {
+      expect(loQueSeVe(p.ruta.startsWith('crm') ? 'crm' : 'conta', `/conta/${p.ruta.split('?')[0]}`, { contratado: true, soloCrm: true }), p.id).toBe('pantalla')
+    }
+  })
   it('un despacho lo ve todo', () => {
     expect(ids({ ...base, asesoria: true, crm: true })).toEqual(AREAS.map((a) => a.id))
     expect(sueltasQueSalen({ ...base, crm: true }).map((p) => p.id)).toEqual(['hoy', 'revisar'])
@@ -209,7 +230,7 @@ describe('Menú nuevo · los detalles', () => {
   })
   it('un solo menú: todas las pantallas van dentro de él, y no hay forma de volver al de antes', () => {
     const modulo = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(modulo).toContain('<EmpresasProveedor><MarcoMenu>{pagina}</MarcoMenu></EmpresasProveedor>')
+    expect(modulo).toContain('<EmpresasProveedor><MarcoMenu><SegunContrato de="conta">{pagina}</SegunContrato></MarcoMenu></EmpresasProveedor>')
     for (const f of ['menu/MarcoMenu.tsx', 'menu/preferencias.ts', 'menu/datosMenu.ts']) {
       expect(readFileSync(`src/modules/conta/${f}`, 'utf8'), f).not.toMatch(/cambiarMenu|menu-de-antes|menuDeAntes/)
     }

@@ -82,7 +82,7 @@ describe('S01f · el aviso de apagar la contabilidad con datos dentro', () => {
 describe('Q05 · «Pantallas nuevas (en pruebas)», el cuarto (conta_nucleo)', () => {
   it('su nombre dice que está en pruebas, y debajo qué es y dónde sale', async () => {
     const { NOMBRE_INTERRUPTOR, EXPLICACION_INTERRUPTOR, CLAVES_SUMIED } = await import('@/admin/lib/interruptoresSumied')
-    expect(CLAVES_SUMIED).toEqual(['conta', 'conta_impuestos', 'conta_laboral', 'conta_nucleo'])
+    expect(CLAVES_SUMIED).toEqual(['conta', 'conta_impuestos', 'conta_laboral', 'conta_crm', 'conta_nucleo'])
     expect(NOMBRE_INTERRUPTOR.conta_nucleo).toBe('Pantallas nuevas (en pruebas)')
     expect(EXPLICACION_INTERRUPTOR.conta_nucleo).toBe('El marco nuevo y las pantallas que ya estén hechas. Solo en el ordenador; en el móvil sigue lo de hoy.')
     // Los otros tres no llevan explicación: la fila sigue igual que antes.
@@ -110,5 +110,24 @@ describe('Q05 · «Pantallas nuevas (en pruebas)», el cuarto (conta_nucleo)', (
     const todos = [i({ clave: 'conta', encendida: true, existe: true }), i({ clave: 'conta_laboral', encendida: true, existe: true }), i({ clave: 'conta_nucleo', encendida: true, existe: true })]
     expect(avisoApagar('Bar Inventado', { asientos: 2, facturasRecibidas: 0, impuestos: 0 }, todos)?.texto)
       .toBe('2 asientos. Al apagar la contabilidad, Sumied deja de salir en su menú y nadie de la cuenta los ve; también se apagan «Laboral» y «Pantallas nuevas (en pruebas)». No se borra nada: al volver a encenderla, todo sigue ahí.')
+  })
+})
+
+describe('CRM · se contrata aparte (conta_crm)', () => {
+  it('se enciende sin Contabilidad, y lo dice', () => {
+    const todos = [i({ clave: 'conta' }), i({ clave: 'conta_crm' })]
+    expect(bloqueada(todos[1], todos)).toBe(false)
+    expect(fraseConfirmacion('Bar Inventado', 'conta_crm', true, [{ clave: 'conta_crm', de: false, a: true }]))
+      .toBe('Encendido el CRM de Bar Inventado. Ya sale en su Sumied.')
+    expect(fraseConfirmacion('Bar Inventado', 'conta_crm', false, [{ clave: 'conta_crm', de: true, a: false }]))
+      .toBe('Apagado el CRM de Bar Inventado: ya no sale en su Sumied. No se ha borrado nada.')
+  })
+  it('en un despacho, sin fila, dice que es de serie', () => {
+    expect(lineaDeEstado(i({ clave: 'conta_crm', encendida: true }))).toBe('Encendido de serie: esta cuenta es un despacho')
+  })
+  it('apagar la contabilidad no anuncia que se apague el CRM', () => {
+    const todos = [i({ clave: 'conta', encendida: true, existe: true }), i({ clave: 'conta_crm', encendida: true, existe: true })]
+    expect(avisoApagar('Bar Inventado', { asientos: 2, facturasRecibidas: 0, impuestos: 0 }, todos)?.texto)
+      .toBe('2 asientos. Al apagar la contabilidad, su parte de Sumied deja de salir en su menú y nadie de la cuenta los ve. El CRM sigue encendido. No se borra nada: al volver a encenderla, todo sigue ahí.')
   })
 })

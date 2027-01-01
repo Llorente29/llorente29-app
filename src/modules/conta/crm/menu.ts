@@ -2,15 +2,14 @@
 //
 // CRM07 (Julio, 12/12) · El CRM en el menú: quién lo ve.
 //
-// POR PERSONA, como el «aspecto nuevo» (piel/aspecto.ts): va en el PERFIL de la persona (user_metadata de su usuario,
-// `sumied_crm`), no en feature_flags (que es de la cuenta: Julio entra en la de QBO y QBO aún no lo tiene que ver) ni en
-// conta_user_pref (pediría una columna y SQL). Sigue a la persona de un ordenador a otro y en todas sus cuentas; nadie
-// más lo ve; no hace falta tanda.
+// DOS LLAVES (Julio, 01/01/2027: el CRM se contrata aparte):
 //
-//   · De fábrica: encendido en las cuentas de despacho (las que llevan clientes) y apagado en las demás (Julio, 26/12;
-//     hasta entonces, apagado para todos). Quien lo ha encendido o apagado a propósito se queda como lo dejó.
-//   · A mano se enciende entrando una vez por `…/conta/crm?crm=encendido` (queda guardado en el perfil) y se apaga con
-//     `?crm=apagado`. Las rutas del CRM siguen montadas siempre y las protege la RLS: esto solo decide si sale en el menú.
+//   · La CUENTA lo tiene contratado: feature_flags `conta_crm`, que se cambia en la administración de la plataforma. Sin
+//     fila, encendido en un despacho (las cuentas que llevan clientes) y apagado en las demás. Lo mismo dice la base
+//     (_conta_crm_de_serie). Apagarlo no borra nada.
+//   · La PERSONA puede quitarlo de su menú: `sumied_crm` en su perfil (user_metadata), con `?crm=apagado`; vuelve con
+//     `?crm=encendido`. No lo enciende en una cuenta que no lo tiene contratado.
+//   · Las rutas siguen montadas siempre y las protege la RLS: sin contratar, enseñan un aviso (contrato/SegunContrato.tsx).
 //   · El nombre que se ve sale de MARCA_CRM (decisión de Julio, 12/12: el CRM podrá llevar marca propia). Desde el 26/12 se
 //     llama Nexo; se cambia aquí y cambia en todos los menús a la vez. Las direcciones siguen siendo `crm`.
 //
@@ -25,8 +24,15 @@ export const CLAVE_NAVEGADOR_CRM = 'sumied.crm'
 /** El parámetro de la dirección que lo enciende (`encendido`) o lo apaga (`apagado`). */
 export const PARAMETRO_CRM = 'crm'
 
-/** De fábrica, según la cuenta: encendido si lleva clientes (un despacho); si no, apagado (Julio, 26/12). */
-export const crmDeFabrica = (despacho: boolean): EstadoCrm => (despacho ? 'encendido' : 'apagado')
+/** El interruptor de la cuenta (feature_flags): el CRM contratado. */
+export const INTERRUPTOR_CRM = 'conta_crm'
+
+/** ¿Lo tiene contratado la cuenta? Lo que diga su interruptor; sin fila (null), si es un despacho. */
+export const crmContratado = (interruptor: boolean | null, despacho: boolean): boolean => interruptor ?? despacho
+
+/** ¿Sale en el menú? Contratado y sin que la persona lo haya quitado. Si es lo único contratado, no se puede quitar. */
+export const crmSale = ({ contratado, persona, soloCrm = false }: { contratado: boolean; persona: EstadoCrm | null; soloCrm?: boolean }): boolean =>
+  contratado && (soloCrm || persona !== 'apagado')
 
 /** El nombre del CRM en el menú. Un solo sitio para la marca. */
 export const MARCA_CRM = { nombre: 'Nexo', letra: 'R' } as const
@@ -39,7 +45,7 @@ export function crmDeLaDireccion(search: string): EstadoCrm | null {
   return esEstado(v) ? v : null
 }
 
-/** Lo que ha dicho la persona: manda la dirección (y se guarda); luego el perfil; luego este navegador. null: nada, vale lo de fábrica. */
+/** Lo que ha dicho la persona: manda la dirección (y se guarda); luego el perfil; luego este navegador. null: nada. */
 export function crmQueVale({ direccion, perfil, navegador }: { direccion: unknown; perfil: unknown; navegador: unknown }): EstadoCrm | null {
   if (esEstado(direccion)) return direccion
   if (esEstado(perfil)) return perfil

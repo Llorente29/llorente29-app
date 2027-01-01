@@ -44,8 +44,12 @@ export interface Contexto {
   solo?: boolean
   /** GD · La cuenta es de demostración (accounts.is_demo): sale «Tu cuenta» en Ajustes. Sin leer, no lo es. */
   demo?: boolean
-  /** CRM07 · Esta persona tiene el CRM en el menú (su perfil, crm/menu.ts). Sin leer, no. */
+  /** CRM07 · El CRM sale en el menú: la cuenta lo tiene contratado y la persona no lo ha quitado (crm/menu.ts). Sin leer, no. */
   crm?: boolean
+  /** El CRM está contratado en la cuenta (feature_flags conta_crm; sin fila, en un despacho). */
+  crmContratado?: boolean
+  /** La cuenta tiene encendido el CRM y no la Contabilidad: del resto de Sumied solo quedan los Ajustes. */
+  soloCrm?: boolean
   /** Renta P1 · Esta persona tiene «Renta» en el menú (su perfil, renta/menu.ts). Sin leer, no. */
   renta?: boolean
   /**

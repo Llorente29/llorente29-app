@@ -4,7 +4,7 @@
 // abre, se le pone el plazo, se marca contestada y sale en la ficha de su cliente. Todo inventado (T11); al final se borra lo creado.
 // Capturas en el artefacto del run (docs/conta/capturas/notificaciones, sin commitear).
 import { test, expect } from '@playwright/test'
-import { CUENTA_A, STAGING_URL, anonKey, enCarril, entrarComo, type Sesion } from '../sesion'
+import { CUENTA_A, STAGING_URL, anonKey, enCarril, entrarComo, type Sesion, conCrmContratado } from '../sesion'
 
 const CLIENTE = enCarril('c0300000-0000-4000-8000-000000000011')
 
@@ -64,6 +64,7 @@ test('El buzón: apuntar una, ponerle el plazo, contestarla y verla en la ficha'
     await foto('plazo')
 
     // En la ficha del cliente, la misma, con enlace al buzón.
+    await conCrmContratado(page)
     await page.goto(`/conta/crm/clientes/${CLIENTE}?s=certificados`)
     const ficha = page.getByRole('region', { name: 'Certificados y notificaciones', exact: true })
     await expect(ficha.getByText(asunto)).toBeVisible({ timeout: 45_000 })

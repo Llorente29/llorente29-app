@@ -28,6 +28,8 @@ import { FichasMovil, SegunMovil } from '@/modules/conta/movil/SegunMovil'
 // Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
 import { Portada } from '@/modules/conta/marco/Portada'
 import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
+import { SegunContrato } from '@/modules/conta/crm/contrato/SegunContrato'
+import { INTERRUPTOR_CRM } from '@/modules/conta/crm/menu'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import { PantallaDelAgente, SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
 import MayorNuevo from '@/modules/conta/nucleo/mayorNuevo/MayorNuevo'
@@ -186,10 +188,10 @@ const RentaEstimacionPage = aparte(() => import('@/modules/conta/estimacion/Rent
 // 28/12 · El marco es el menú (menu/MarcoMenu.tsx), en el ordenador, la tableta y el móvil. El del núcleo y el de siempre se
 // retiraron con «Volver al menú de antes».
 const enMarco = (pagina: ReactNode, _ejemplo: string) => (
-  <><ApuntarParaVolver /><EmpresasProveedor><MarcoMenu>{pagina}</MarcoMenu></EmpresasProveedor></>
+  <><ApuntarParaVolver /><EmpresasProveedor><MarcoMenu><SegunContrato de="conta">{pagina}</SegunContrato></MarcoMenu></EmpresasProveedor></>
 )
 // Nexo (el CRM) trae su propio marco: dentro del menú, ocupando todo el hueco (`entera`).
-const enCrm = (pagina: ReactNode) => <EmpresasProveedor><MarcoMenu entera>{pagina}</MarcoMenu></EmpresasProveedor>
+const enCrm = (pagina: ReactNode) => <EmpresasProveedor><MarcoMenu entera><SegunContrato de="crm">{pagina}</SegunContrato></MarcoMenu></EmpresasProveedor>
 
 export const contaModule: ModuleDefinition = {
   id: 'conta',
@@ -199,7 +201,8 @@ export const contaModule: ModuleDefinition = {
   requiredRole: 'admin',
   basePath: CONTA.modulo,
   chrome: 'propio',
-  featureFlag: CONTA.interruptor,
+  // La contabilidad y el CRM se contratan por separado: basta uno.
+  featureFlag: [CONTA.interruptor, INTERRUPTOR_CRM],
   routes: [
     // Con Folvy, Ajustes; en el producto vendido solo (C06), su Inicio.
     { path: '', element: <Portada /> },
