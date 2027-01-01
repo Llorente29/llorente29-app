@@ -18,9 +18,18 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '120s';
--- El cierre de las tablas de los disparadores, entero y al principio. Si no, la vuelta atrás (drop trigger) lo sube a mitad de la transacción y se cruza con
--- lo que corre en staging: el 01/01 acabó en «deadlock detected» (run 53138447828).
-lock table public.company, public.company_tax_profile, public.company_purchase_setting in access exclusive mode;
+-- Los cierres que va a necesitar, todos al principio y sin esperar con unos cogidos (o todos o ninguno, y se vuelve a probar). Si no, la transacción los sube a
+-- mitad, la vuelta atrás pide el de accounts (la clave ajena de la tabla) y se cruza con lo que corre en staging: «deadlock detected», runs 53138447828 y 53141555180.
+do $$ begin
+  for i in 1..100 loop
+    begin
+      lock table public.accounts, public.company, public.company_tax_profile, public.company_purchase_setting in access exclusive mode nowait;
+      return;
+    exception when lock_not_available then perform pg_sleep(0.1);
+    end;
+  end loop;
+  raise exception 'PRUEBA AUT2: en 10 segundos no se han podido cerrar las tablas.';
+end $$;
 create temp table _aut2_antes on commit drop as select company_id, post_safe_invoices, receives_goods from public.company_purchase_setting;
 create temp table _aut2_def on commit drop as select md5(pg_get_functiondef('public.conta_ajustes_compras_guardar(uuid,boolean,boolean,text)'::regprocedure)) h;
 \i supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
