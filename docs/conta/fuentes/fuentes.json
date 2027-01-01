@@ -223,6 +223,24 @@
       "nota": "Describe las posiciones 323-387 del registro de perceptor, que el texto consolidado del BOE se salta (en el anexo van en otra maquetación)."
     },
     {
+      "clave": "aeat-diseno-111",
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 111",
+      "tipo": "enlace",
+      "pagina": "https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html",
+      "ficheroEnlace": "dr111e16v18.xls",
+      "guardarOriginal": true,
+      "debeContener": "111"
+    },
+    {
+      "clave": "aeat-diseno-115",
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 115",
+      "tipo": "enlace",
+      "pagina": "https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-100-199.html",
+      "ficheroEnlace": "DR115e15v13.xls",
+      "guardarOriginal": true,
+      "debeContener": "115"
+    },
+    {
       "clave": "orden-modelo-180",
       "nombre": "Orden que aprueba el modelo 180",
       "tipo": "boe",
