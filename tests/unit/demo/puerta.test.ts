@@ -28,6 +28,8 @@ const NO_SALEN_POR_UNA_CUENTA: Record<string, string> = {
   'conta-drive-gastos': 'lee la carpeta de Google Drive de una empresa (solo lectura); no envía nada a nadie',
   // PED1 · Recoge del correo del despacho las facturas que contesta el cliente (Gmail, solo lectura) y las hace leer: no manda nada a nadie.
   'conta-banco-respuestas': 'RECOGE del correo del despacho las facturas que contesta el cliente y las hace leer; no envía nada a nadie',
+  // MSJ1 · Lee en Gmail el correo recibido y pregunta a la IA a qué grupo va: no manda nada a nadie.
+  'conta-crm-mensaje-grupo': 'lee del correo del despacho lo que llega y la IA dice si espera respuesta; no envía nada a nadie',
   // SUB1 · Lee las convocatorias públicas de subvenciones (BDNS): no lleva ningún dato de una cuenta ni de un cliente.
   'conta-bdns': 'lee la web pública de convocatorias de subvenciones; no envía nada a nadie ni lleva datos de ninguna cuenta',
   // La IA: leen o proponen; no mandan nada a nadie.
