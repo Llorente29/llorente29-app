@@ -57,3 +57,16 @@ export function teDebenHoy(cuotas: readonly CuotaClasificada[]): TeDeben {
   }
   return { cent, clientes: clientes.size, cuotas: n }
 }
+
+/** CLI27 · Lo mismo, cliente a cliente (la lista de «Clientes»): la suma es teDebenHoy().cent. Quien no debe nada no sale. */
+export function debePorCliente(cuotas: readonly CuotaClasificada[]): Map<string, number> {
+  const vistas = new Set<string>()
+  const m = new Map<string, number>()
+  for (const c of cuotas) {
+    if (vistas.has(c.gcId)) continue
+    vistas.add(c.gcId)
+    const d = debeDe(c)
+    if (d > 0) m.set(c.partyId, (m.get(c.partyId) ?? 0) + d)
+  }
+  return m
+}

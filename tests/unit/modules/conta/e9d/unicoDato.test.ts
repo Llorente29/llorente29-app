@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { clasificar, euros } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
 import { calcularSituacion } from '../../../../../src/modules/conta/facturacion/recibos/situacion'
 import { cifras, construirFilas, teDebenDeLaBase, teDebenNoCuadra, type ImpagadosBd, type LineaBd, type ReciboBd, type RecibosBd, type SinFichaBd } from '../../../../../src/modules/conta/facturacion/recibos/modelo'
-import { teDebenHoy } from '../../../../../src/modules/conta/facturacion/recibos/teDeben'
+import { debePorCliente, teDebenHoy } from '../../../../../src/modules/conta/facturacion/recibos/teDeben'
 import { CARGADO_QBO_1112, CUOTAS_QBO_1112, SIN_CUOTA_QBO_1112, SIN_FICHA_QBO_1112 } from '../e9c/qbo1112'
 
 const HOY = '2026-12-11'
@@ -69,6 +69,12 @@ describe('E9d · «Te deben»: la pantalla y el PDF, la misma cifra', () => {
   it('el PDF: 6.973,70 € de 40 (teDebenHoy, la única cuenta)', () => {
     expect([euros(PDF.teDeben.cent), PDF.teDeben.clientes]).toEqual(['6.973,70 €', 40])
     expect(teDebenDeLaBase(IMP)).toBe(PDF.teDeben.cent)
+  })
+
+  it('CLI27 · cliente a cliente (la lista de «Clientes»), la suma y los que deben son los mismos', () => {
+    const cs = clasificar(CUOTAS_QBO_1112, SIN_CUOTA_QBO_1112, HOY)
+    const m = debePorCliente([...cs, cs[0]]) // una cuota repetida no suma dos veces
+    expect([[...m.values()].reduce((t, n) => t + n, 0), m.size]).toEqual([teDebenHoy(cs).cent, teDebenHoy(cs).clientes])
   })
 
   it('con los recibos al día, la pantalla de diciembre dice lo mismo: 6.973,70 € · 40 recibos', () => {

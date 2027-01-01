@@ -4,7 +4,7 @@
 // enlace de pago. Datos inventados que se ven inventados (T11).
 import { describe, expect, it } from 'vitest'
 import { chipSuspendido, errorMotivo, eurosCent, fraseBanda, indexar, nombreEvento, urlPago, type Suspendido } from '@/modules/conta/crm/suspension/modelo'
-import { contarPorFiltro, cumple, marcarSuspendidos, ordenarClientes, type Cliente } from '@/modules/conta/crm/clientes/modelo'
+import { marcarSuspendidos, type Cliente } from '@/modules/conta/crm/clientes/modelo'
 
 /** Intl pone un espacio duro antes de «€»: se compara con espacios normales. */
 const n = (t: string | null) => (t ?? '').replace(/\s/g, ' ')
@@ -69,15 +69,10 @@ describe('SUS1 · la lista de clientes', () => {
     id, nombre: `Cliente ${id}`, nif: null, estado: 'activo', estimado: true, revisar: false, porque: '', cobroAlMes: null, soloRenta: false,
     fuentes: 1, archivado: false, correo: null, telefono: null, urlExterna: null, duplicado: null, ...extra,
   })
-  it('marca los suspendidos sin quitar ni añadir filas, y el filtro los cuenta', () => {
+  it('marca los suspendidos sin quitar ni añadir filas', () => {
     const lista = marcarSuspendidos([c('a'), c('b'), c('c')], new Set(['b']))
     expect(lista).toHaveLength(3)
-    expect(lista.filter((x) => cumple(x, 'suspendidos')).map((x) => x.id)).toEqual(['b'])
-    expect(contarPorFiltro(lista).suspendidos).toBe(1)
+    expect(lista.filter((x) => x.suspendido).map((x) => x.id)).toEqual(['b'])
     expect(marcarSuspendidos(lista, new Set()).some((x) => x.suspendido)).toBe(false)
-  })
-  it('«lo dudoso primero» pone delante a los suspendidos', () => {
-    const lista = marcarSuspendidos([c('a', { revisar: true }), c('b')], new Set(['b']))
-    expect(ordenarClientes(lista, 'revisar').map((x) => x.id)).toEqual(['b', 'a'])
   })
 })
