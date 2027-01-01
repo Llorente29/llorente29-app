@@ -25,7 +25,7 @@ const ANTES = JSON.parse(readFileSync(join(__dirname, 'foto-antes.json'), 'utf8'
 const ASESORIAS = new Set(HOY.filter((e) => e.asesoria).map((e) => e.quien))
 const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => {
   const v = conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))
-  return [c, conConvenios(conVencimientos(conAlta(ASESORIAS.has(quien) ? conLab3a(v) : v)))]
+  return [c, conAutomatizacion(conConvenios(conVencimientos(conAlta(ASESORIAS.has(quien) ? conLab3a(v) : v))))]
 }))
 
 /**
@@ -124,6 +124,14 @@ function conLab3a(v: unknown): unknown {
   const ordenes = [...x.ordenes]
   const i = ordenes.findIndex((o) => o.startsWith('ir.laboral.'))
   if (i >= 0) ordenes.splice(i, 0, 'ir.laboral.empresas')
+  return { ...x, menu, ordenes }
+}
+
+/** AUT1 (01/01) · «Ajustes › Automatización», para todas las empresas: delante de «Apuntar solo lo seguro», en el menú y en el buscador. */
+function conAutomatizacion(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  const menu = x.menu.map((l) => (l.startsWith('ajustes:') ? l.replace(/ apuntar-solo( |$)/, ' automatizacion apuntar-solo$1') : l))
+  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.ajustes.apuntar-solo' ? ['ir.ajustes.automatizacion', o] : [o]))
   return { ...x, menu, ordenes }
 }
 
