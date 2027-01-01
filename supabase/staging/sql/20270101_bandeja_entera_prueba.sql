@@ -59,5 +59,15 @@ do $$ begin
     raise exception 'PRUEBA BANDEJA · 3: anon puede llamar a la entera.'; end if;
 end $$;
 
+-- 4 · La vuelta atrás, sobre estos datos: la bandeja vuelve a cortar en 1.000 y la entera desaparece.
+\i supabase/vuelta-atras/20270101T1930_4qjybg_bandeja_entera.down.sql
+do $$
+declare n integer;
+begin
+  select count(*) into n from public.conta_crm_canal_bandeja('c01a0000-0000-4000-8000-00000000000a');
+  if n <> 1000 or to_regprocedure('public.conta_crm_canal_bandeja_entera(uuid)') is not null then
+    raise exception 'PRUEBA BANDEJA · 4: la vuelta atrás deja % filas.', n; end if;
+end $$;
+
 do $$ begin raise notice 'PRUEBA BANDEJA: en verde.'; end $$;
 rollback;
