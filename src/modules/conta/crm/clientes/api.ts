@@ -5,7 +5,7 @@
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import {
   armarClientes, contactosPorCliente, duplicadosPorCliente,
-  type Cliente, type FilaEstado,
+  type Cliente, type ExtraCliente, type FilaEstado,
 } from '@/modules/conta/crm/clientes/modelo'
 
 const PAGINA = 1000
@@ -56,4 +56,9 @@ export async function leerEmpresaDeCadaCliente(cuenta: string): Promise<Map<stri
     .select('party_id, company_id')
     .eq('account_id', cuenta).not('party_id', 'is', null).not('company_id', 'is', null).order('party_id').range(d, h))
   return new Map(filas.map((f) => [f.party_id!, f.company_id!]))
+}
+
+/** CLI27 · Quién lo lleva, quién le cobra, lo que debe y sus tareas abiertas, por cliente, en una sola lectura. */
+export function leerExtras(cuenta: string): Promise<Record<string, ExtraCliente>> {
+  return rpc<Record<string, ExtraCliente>>('conta_crm_clientes_lista', { p_cuenta: cuenta })
 }

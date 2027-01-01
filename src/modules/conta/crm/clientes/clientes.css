@@ -55,3 +55,37 @@ article.cl-fila:hover { background: var(--s-suave); }
 
 .cl-casilla { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; margin-left: 8px; cursor: pointer; font-size: 14px; }
 .cl-casilla input { width: 18px; height: 18px; }
+
+/* CLI27 · La lista como tabla de CRM, con las piezas de Tareas (tareas.css y lista.css). */
+.cn27 { background: var(--s-superficie); min-height: 100%; container: cn / inline-size; }
+.cn27 .crm-cabecera { padding-block: 14px 12px; border-bottom: 0; align-items: center; } .cn27 .crm-cabecera h1 { font-size: 20px; }
+.cn27 .crm-cuerpo { padding-top: 0; gap: 10px; } .cn27 .crm-cuerpo > * { min-width: 0; }
+.cn27 .tar-barra-vistas { font-size: var(--s-t-s); overflow-x: auto; scrollbar-width: none; } .cn27 .tar-barra-vistas [role='tab'] { flex: none; padding-inline: 9px; }
+.cn27 .tar-barra-vistas [role='tab'] { font-size: 14px; } .cn27 .tar-num { background: none; padding: 0; color: var(--s-apoyo); font-weight: 400; }
+.cn27 .tar-herramientas { gap: 6px; flex-wrap: wrap; } .cn27 .tar-hueco { flex: 1; }
+.cn27 :is(.tar-buscar, .tar-select, .tl-filtro) { min-height: 32px; height: 32px; box-sizing: border-box; border-radius: 6px; border-color: var(--s-borde-decorativo); font-size: var(--s-t-s); } .cn27 .tar-select { max-width: 215px; }
+.cn-tabla { border: 1px solid var(--s-borde-decorativo); border-radius: 6px; background: var(--s-superficie); overflow-x: auto; font-size: 13px; color: var(--s-tinta); }
+.cn-cabeza, .cn-total, .cn-grupo, .cn-fila { display: grid; grid-template-columns: var(--cn); gap: 0 14px; align-items: center; padding: 0 16px; min-width: 1180px; }
+.cn-tabla { --cn: minmax(200px, 1.5fr) 92px 84px minmax(130px, 170px) 136px 56px 92px 88px 56px 122px minmax(120px, 1fr) 84px; }
+.cn-tabla[data-vista='revisar'] { --cn: minmax(200px, 1.5fr) 92px 84px minmax(130px, 170px) 126px 170px 88px 56px 122px minmax(120px, 1fr) 152px; }
+.cn-cabeza { min-height: 34px; background: var(--s-suave); }
+.cn-cabeza > :is(span, button) { padding: 0; border: 0; background: none; color: var(--s-apoyo); font: inherit; font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); text-align: left; white-space: nowrap; }
+.cn-cabeza > button { cursor: pointer; } .cn-cabeza > button:hover, .cn-cabeza > button[data-puesto='true'] { color: var(--s-tinta); }
+.cn-cabeza > .cn-num, .cn-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cn-total, .cn-grupo { min-height: 36px; border-top: 1px solid var(--s-borde-decorativo); font-weight: var(--s-peso-fuerte); } .cn-total small, .cn-grupo small { font-size: 13px; font-weight: 400; color: var(--s-apoyo); margin-left: 6px; }
+.cn-fila { min-height: 38px; border-top: 1px solid var(--s-borde-decorativo); cursor: pointer; } .cn-fila:hover { background: var(--s-suave); }
+.cn-fila > *, .cn-total > * { min-width: 0; } .cn-corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cn-fila a { color: inherit; text-decoration: none; } .cn-fila a:hover { text-decoration: underline; } .cn-nombre { font-weight: var(--s-peso-medio); }
+.cn-tenue { color: var(--s-apoyo); } .cn-debe { color: var(--s-falta); }
+.cn-quien { display: flex; align-items: center; gap: 7px; } .cn-hueco { flex: none; width: 22px; height: 22px; border: 1.5px dashed var(--s-borde-control); border-radius: 50%; }
+.cn-estado { white-space: nowrap; } .cn-estado::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--s-apoyo); }
+.cn-estado[data-tono='ok']::before { background: var(--s-ok); } .cn-estado[data-tono='falta']::before { background: var(--s-falta); } .cn-estado[data-tono='duda']::before { background: var(--s-duda); }
+.cn-accion { min-height: 26px; padding: 0 8px; border: 1px solid var(--s-borde-decorativo); border-radius: 6px; background: var(--s-superficie); font: inherit; color: var(--s-tinta); cursor: pointer; white-space: nowrap; } .cn-accion:hover { border-color: var(--s-borde-control); }
+.cn-acciones { display: flex; gap: 6px; } .cn-entrar { border: 0; padding: 0; background: none; font: inherit; color: var(--s-accion-encima); cursor: pointer; text-align: left; } .cn-entrar:hover { text-decoration: underline; }
+.cn-pie { display: flex; align-items: center; gap: 12px; padding: 8px 16px; border-top: 1px solid var(--s-borde-decorativo); color: var(--s-apoyo); }
+@container cn (max-width: 860px) {
+  .cn27 .tar-herramientas .tar-tramos { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; } .cn27 .tar-hueco { display: none; } .cn27 .tar-buscar { flex: 1 1 100%; height: 44px; }
+  .cn-cabeza { display: none; } .cn-total, .cn-grupo, .cn-fila { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; }
+  .cn-fila { min-height: 54px; padding-block: 6px; } .cn-fila > * { display: none; } .cn-fila > .cn-nombre, .cn-fila > .cn-cuota { display: block; } .cn-fila > .cn-estado { display: block; grid-row: 2; color: var(--s-apoyo); } .cn-fila > .cn-debe { display: block; grid-row: 2; }
+  .cn-total > *, .cn-grupo > * { display: none; } .cn-total > :first-child, .cn-total > .cn-cuota, .cn-grupo > :first-child, .cn-grupo > .cn-cuota { display: block; }
+}

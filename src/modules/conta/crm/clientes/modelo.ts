@@ -209,3 +209,26 @@ export function excelDeListaClientes(nombre: string, lista: readonly Cliente[]):
       c.telefono, c.correo, si(c.suspendido), si(c.revisar), si(c.soloRenta), si(c.duplicado), si(c.archivado)]),
   }
 }
+
+
+/* ── CLI27 · La lista como tabla de CRM ─────────────────────────────────────────────────────────────────────────────── */
+
+/** Lo que la tabla enseña de cada cliente además de su estado (conta_crm_clientes_lista). */
+export interface ExtraCliente {
+  cobra: string | null; contable: string | null; debe_cent: number; tareas: number
+  situacion: string | null; ultimo_mes: string | null; ultimo_cent: number | null
+}
+/** Cada cliente está en un grupo y solo en uno: los cinco suman «Todos». */
+export type Grupo = 'activos' | 'revisar' | 'solo_renta' | 'bajas' | 'sin_clasificar'
+export const GRUPOS: { id: Grupo | 'todos'; etiqueta: string }[] = [
+  { id: 'activos', etiqueta: 'Activos' }, { id: 'revisar', etiqueta: 'Por revisar' }, { id: 'solo_renta', etiqueta: 'Solo renta' },
+  { id: 'bajas', etiqueta: 'Bajas' }, { id: 'sin_clasificar', etiqueta: 'Sin clasificar' }, { id: 'todos', etiqueta: 'Todos' },
+]
+export function grupoDe(c: Cliente, x?: ExtraCliente): Grupo {
+  if (c.estado === 'activo') return 'activos'
+  if (c.revisar) return 'revisar'
+  if (c.soloRenta) return 'solo_renta'
+  return x?.situacion === 'baja' ? 'bajas' : 'sin_clasificar'
+}
+/** Una sociedad, por la letra de su NIF. Sin NIF no se sabe. */
+export const esSociedad = (nif: string | null): boolean | null => (nif ? /^[A-HJNP-SUVW]/i.test(nif) : null)
