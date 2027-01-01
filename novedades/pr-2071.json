@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2071-1",
+  "pr": 2071,
+  "fecha": "2027-01-01T13:33:21Z",
+  "producto": "sumied",
+  "apartado": "Color de cada cliente",
+  "frase": "En el menú nuevo, cada cliente sale con el color que le hayas elegido en Ajustes, Tu empresa.",
+  "ruta": "/conta/ajustes/empresa"
+ }
+]
