@@ -41,6 +41,7 @@ import {
 import { camposDeSumied, ponerSeccionSumied, seccionEnEstePortal } from './seccion.ts'
 import { correoDeLaRed, cuandoEnMadrid, decidirRed, enlaceDeLaFicha, notaDeLaRed, quienDeLaRed, redEnEstePortal, resultadoDelCorreo } from './red.ts'
 import { BUZON_FACTURAS } from '../_shared/facturaVentaCorreo.ts'
+import { conCobrosNuevos, leerBs1 } from './bs1.ts'
 import { choquesDe, cuotaEnBitrix, estadoDelCobro, mesEnPalabras, mesSiguiente, notaDelCambio, queHacerConElTexto, queHacerConLaCuota, totalDelRecibo, trabajadoresDelRecibo } from './escribir.ts'
 
 const CORS = {
@@ -215,6 +216,17 @@ async function lectura(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok
     const { data: fiscal, error: eFis } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
     if (eFis) return { ok: false, respuesta: json(500, { estado: 'error', frase: 'No se ha podido leer Sumied. Vuelve a abrir la pestaña en un momento.' }) }
     d.clientes = { ...cl, fiscal }
+  }
+  // BS1 · En la ficha de prueba, además, lo que hace falta para enseñar los cobros como la ficha de Sumied. Si falla, en el
+  // sitio del recibo lo dice (no se enseña una cifra que puede no ser la que se cobra) y el resto de la pestaña sale igual.
+  if (cl && typeof cuenta === 'string' && conCobrosNuevos(m.portal, m.tipo, m.id)) {
+    try {
+      d.bs1 = await leerBs1({ db, cuenta, cliente: String(d.cliente), hoy: hoyEnMadrid(), pantalla: d.clientes,
+        leerFicha: () => bitrix(m.portal, 'crm.company.get', m.auth, { id: m.id }) })
+    } catch (e) {
+      console.warn(JSON.stringify({ bs1: 'no_leido', porque: e instanceof Error ? e.message.slice(0, 120) : 'error' }))
+      d.bs1 = { fallo: 'No se ha podido leer el próximo cobro como en la ficha de Sumied. Vuelve a abrir la pestaña.' }
+    }
   }
   return { ok: true, d: { ...d, portal: m.portal } }
 }
