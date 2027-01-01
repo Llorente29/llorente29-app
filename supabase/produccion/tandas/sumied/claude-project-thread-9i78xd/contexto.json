@@ -2,7 +2,7 @@
  "_que": "Envío del 130, 131 y 390 · dos columnas vacías, tres funciones y un disparador nuevos, y tres funciones reemplazadas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-01T17:00Z",
  "tanda": {
-  "supabase/migrations/20270101T1830_9i78xd_envio_130_131_390.sql": "20a45f185b6f9b43d2131d9f73c5c9ce"
+  "supabase/migrations/20270101T1830_9i78xd_envio_130_131_390.sql": "02fc433a374ccc6d395c4d7b7e2c4f22"
  },
  "contexto": {
   "tablas": [
@@ -11,7 +11,7 @@
   "funciones": [
    "public.conta_impuesto_envio_preparar(uuid,uuid,uuid)",
    "public.conta_impuesto_justificante_guardar(uuid,text,text,bigint)",
-   "public.conta_impuesto_presentada(uuid,uuid,uuid,text,text,text,timestamp with time zone,jsonb)"
+   "public.conta_impuesto_presentada(uuid,uuid,uuid,text,text,text,timestamptz,jsonb)"
   ],
   "filas": {},
   "otras": {},

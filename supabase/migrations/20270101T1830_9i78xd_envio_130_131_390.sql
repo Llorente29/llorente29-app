@@ -14,11 +14,14 @@
 --   _conta_impuesto_envio_en_marcha(declaración)   nueva: ¿ha salido un envío hace menos de 5 minutos y no se sabe cómo acabó?
 --   _conta_modelo_envio_guarda()   nueva, disparador de conta_modelo_fraccionado: mientras se manda no se cambia, y lo presentado a Hacienda desde
 --     Sumied no se deshace (se corrige con una complementaria).
+--     Si no salió y cambia, quita su declaración sin presentar y deja en el modelo lo que pasó.
 --   conta_impuesto_envio_preparar   admite los tres modelos, cada uno con sus datos.
 --   conta_impuesto_presentada y conta_impuesto_justificante_guardar   en el 130 y el 131 lo apuntan además en su modelo, con el PDF.
 --   conta_modelo_fraccionado.envio_detalle   columna nueva, vacía: lo que el fichero del 131 lleva además de las casillas.
+--   conta_modelo_fraccionado.envios   columna nueva, vacía: los intentos de presentarlo que no salieron.
+-- cambia: public.conta_modelo_fraccionado · prueba: supabase/staging/sql/20270101_envio_130_131_390_prueba.sql
 -- cambia: public.conta_impuesto_envio_preparar(uuid,uuid,uuid) · prueba: supabase/staging/sql/20270101_envio_130_131_390_prueba.sql
--- cambia: public.conta_impuesto_presentada(uuid,uuid,uuid,text,text,text,timestamp with time zone,jsonb) · prueba: supabase/staging/sql/20270101_envio_130_131_390_prueba.sql
+-- cambia: public.conta_impuesto_presentada(uuid,uuid,uuid,text,text,text,timestamptz,jsonb) · prueba: supabase/staging/sql/20270101_envio_130_131_390_prueba.sql
 -- cambia: public.conta_impuesto_justificante_guardar(uuid,text,text,bigint) · prueba: supabase/staging/sql/20270101_envio_130_131_390_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20270101T1830_9i78xd_envio_130_131_390.down.sql
 alter table public.conta_modelo_fraccionado add column if not exists envio_detalle jsonb;
@@ -173,7 +176,7 @@ create or replace trigger conta_modelo_envio_guarda before update of estado, cas
 
 -- Las de antes, guardadas tal cual para la vuelta atrás.
 select public._respaldar_funcion('public.conta_impuesto_envio_preparar(uuid,uuid,uuid)', '20270101T1830_9i78xd_envio_130_131_390');
-select public._respaldar_funcion('public.conta_impuesto_presentada(uuid,uuid,uuid,text,text,text,timestamp with time zone,jsonb)', '20270101T1830_9i78xd_envio_130_131_390');
+select public._respaldar_funcion('public.conta_impuesto_presentada(uuid,uuid,uuid,text,text,text,timestamptz,jsonb)', '20270101T1830_9i78xd_envio_130_131_390');
 select public._respaldar_funcion('public.conta_impuesto_justificante_guardar(uuid,text,text,bigint)', '20270101T1830_9i78xd_envio_130_131_390');
 
 create or replace function public.conta_impuesto_envio_preparar(p_return uuid, p_user uuid, p_confirmation uuid)
