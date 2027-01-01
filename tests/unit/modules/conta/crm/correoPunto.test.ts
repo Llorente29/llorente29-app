@@ -135,7 +135,7 @@ describe('correo · el punto de lectura de un buzón', () => {
     expect([...cursores].sort((a, b) => a - b)).toEqual(cursores)
     expect(new Set(cursores).size).toBe(cursores.length)
   })
-  it('con fechas desordenadas el cursor avanza con margen y acaba leyendo todo, también con más de 1.000 correos', async () => {
+  it('con fechas desordenadas el cursor acaba leyendo todo, también con más de 1.000 correos', async () => {
     const g = new GmailSim(correos(3000, 1_500_000, 60)); g.desorden = [50, 51]
     const bz = nuevoBuzon(); const leidos = new Set<string>()
     const n = await hastaElFinal(g, bz, leidos, undefined, 40)

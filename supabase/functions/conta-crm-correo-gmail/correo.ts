@@ -388,7 +388,7 @@ export { base64url }
  *  · `hasta`: el historyId de ANTES de empezar a listar (lo que llegue mientras tanto entra en la vuelta siguiente).
  *  · `completo`: lo que se lista cabe en esta vuelta. Solo entonces se guarda `hasta` como punto del buzón.
  *  · Si no cabe, se trabaja de lo más viejo a lo más nuevo y se deja un punto: `siguiente` (historyId del último
- *    registro leído) o, sin historyId, el cursor (el segundo del último correo leído, en la vuelta).
+ *    registro leído) o, sin historyId, el cursor (el final de la ventana de tiempo ya mirada).
  */
 export interface Tanda { ids: string[]; quedan: number; hasta: string | null; completo: boolean; siguiente: string | null; caducado: boolean
   /** Sin historyId: hasta qué segundo se ha mirado ya (ventanas de tiempo). null si la tanda no acabó una ventana. */ finVentana?: number | null }
@@ -444,6 +444,7 @@ export async function idsNuevos(fetchFn: typeof fetch, token: string, historyId:
       const r = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(fetchFn, token, `/messages?${q}`)
       for (const m of r.messages ?? []) ids.push(m.id)
       pagina = r.nextPageToken
+      if (ventana > VENTANA_MIN_SEG && ids.length > tamano) break // no cabe: se parte o se deja para la vuelta siguiente (lo listado hasta aquí no se usa)
       if (ids.length > TOPE_VENTANA) throw new FalloCorreo('otro', `Hay más de ${TOPE_VENTANA} correos en una ventana de ${ventana} s: no se puede leer sin dejar huecos.`)
     } while (pagina)
     const viejoAlNuevo = [...new Set(ids)].reverse() // Gmail los da del más nuevo al más viejo
