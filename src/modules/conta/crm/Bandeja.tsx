@@ -141,7 +141,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const elegidas = useMemo(() => filas.filter((c) => marcadas.has(c.id)), [filas, marcadas])
   const etiquetas = useMemo(() => [...new Set(lista.flatMap((c) => c.etiquetas ?? []))].sort(), [lista])
   const nombreEtiqueta = useMemo(() => nombresDeEtiqueta(etiquetas), [etiquetas])
-  const equipo = [...porPersona].filter(([k]) => !['todos', 'nadie', 'bitrix', yo].includes(k)).sort((a, b) => b[1] - a[1])
+  const equipo = [...porPersona, ...(porPersona.has(quien) ? [] : [[quien, 0] as [Quien, number]])].filter(([k]) => !['todos', 'nadie', 'bitrix', yo].includes(k)).sort((a, b) => b[1] - a[1])
   const abierta = lista.find((c) => c.id === sel) ?? null
   // CRM05 · Las notas internas sin leer de cada conversación de la lista (como mucho las 300 primeras).
   const idsVisibles = useMemo(() => filas.slice(0, 300).map((c) => c.id), [filas])
@@ -155,7 +155,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const decir = useCallback((ok: boolean, texto: string) => setTostada({ ok, texto }), [])
   useEffect(() => {
     if (!tostada) return
-    const t = window.setTimeout(() => setTostada(null), tostada.ok ? 5000 : 12000)
+    const t = window.setTimeout(() => setTostada(null), tostada.deshacer ? 20000 : tostada.ok ? 5000 : 12000)
     return () => window.clearTimeout(t)
   }, [tostada])
 
@@ -400,7 +400,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
           <div className="bdj-filas" role="region" aria-label="Conversaciones">
             {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
               : cargando ? <div className="bdj-vacio">Cargando la bandeja…</div>
-              : filas.length === 0 ? <Vacio seccion={seccion} filtrando={!!busca || puestos > 0 || canalF !== 'todo'} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
+              : filas.length === 0 ? <Vacio seccion={seccion} filtrando={!!busca || puestos > 0 || canalF !== 'todo' || quien !== 'todos'} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
               : grupitos.map((t) => (
                 <div key={t.nombre} role="group" aria-label={t.nombre || NOMBRE_SECCION[seccion]}>
                   {t.nombre && <div className="bdj-tramo">{t.nombre}<span>{delTramo.get(t.nombre)}</span></div>}
