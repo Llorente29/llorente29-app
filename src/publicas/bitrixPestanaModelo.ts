@@ -9,6 +9,7 @@
 // modelo de la ficha del G04 (modeloFicha). Así la pestaña y Sumied dicen
 // siempre lo mismo: el recibo línea a línea, los cobros y los servicios.
 
+import { conHueco } from '../modules/conta/crm/clientes/ficha/cobrar/antesDespues'
 import { modeloFicha, type Tono } from '../modules/conta/gestoria/g04/modelo'
 import type { DatosClientes, DatosFicha, Fila } from '../modules/conta/gestoria/g04/datos'
 import { mesSiguiente, totalDelRecibo } from '../../supabase/functions/conta-bitrix-pestana/escribir'
@@ -203,6 +204,13 @@ function conElCambio(clientes: unknown, clienteId: string, empresaId: string, c:
       nivel_id: null, paquete_id: null, empleado_nombre: c.nombre.trim().toUpperCase(), importe_propio: null, periodo: 'mes', desde: c.desde, hasta: null }] }
   }
   if (c.accion === 'baja') return { ...d, asignaciones: asignaciones.map((a) => (String(a.id).replace(/^linea:/, '') === c.linea ? { ...a, hasta: c.mes } : a)) }
+  // BS2 · Un mes o unos meses: el precio se pone en ESA cuota (precios_mes), haciendo hueco, como la ventana de cobros de Sumied; manda sobre
+  // su importe propio y sobre la tarifa.
+  if (c.accion === 'tarifa' && c.precio !== null && c.duracion && c.duracion !== 'siempre') {
+    const desde = c.desde.slice(0, 7), hasta = c.duracion === 'mes' ? desde : (c.hasta ?? c.desde).slice(0, 7)
+    return { ...d, asignaciones: asignaciones.map((a) => (String(a.id).replace(/^linea:/, '') !== c.linea ? a
+      : { ...a, precios_mes: [...conHueco(filas(a.precios_mes), desde, hasta), { id: 'nuevo', desde: `${desde}-01`, hasta: `${hasta}-01`, importe: c.precio, motivo: '' }] })) }
+  }
   // Nivel y precio especial: solo cuenta el mes que viene, así que basta con poner el nivel nuevo en su línea y añadir el precio suyo.
   const conNivel = asignaciones.map((a) => (String(a.id).replace(/^linea:/, '') === c.linea && c.nivel ? { ...a, nivel_id: c.nivel } : a))
   const precios = filas(d.precios)

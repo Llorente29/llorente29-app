@@ -460,7 +460,7 @@ function formulario(p: Pestana): HTMLElement {
     caja.append(h('div', { class: 'formulario-titulo' }, `Cambiar la ${sv.texto.replace(/ · .*$/, '').toLowerCase()}`),
       ...(sv.niveles.length > 1 ? [chips] : []),
       h('label', { class: 'casilla' }, especial, 'Precio especial para este cliente'), camposEspecial,
-      h('div', { class: 'pequeno' }, `El nivel vale desde ${nombreDelMes(desde)}. Si el recibo sube más de un 30 %, al cobrar te pedirá «Lo he mirado, aprobar». El cambio se ve ya en Sumied, sin aprobar, y se cobra al aprobar el mes.`))
+      h('div', { class: 'pequeno' }, `El nivel vale desde ${nombreDelMes(desde)}; un precio de un mes o de unos meses se pone sin cambiar de nivel. Si el recibo sube más de un 30 %, al cobrar te pedirá «Lo he mirado, aprobar». El cambio se ve ya en Sumied, sin aprobar, y se cobra al aprobar el mes.`))
     cambio = () => {
       const importe = Number(precio.value.replace(/\./g, '').replace(',', '.'))
       const conPrecio = especial.checked
@@ -468,6 +468,8 @@ function formulario(p: Pestana): HTMLElement {
       if (!conPrecio && nivel === sv.nivelId) return null
       const duracion = conPrecio ? (dura.value as 'siempre' | 'mes' | 'meses') : 'siempre'
       if (duracion === 'siempre') return { accion: 'tarifa', linea, servicio: sv.servicioId!, nivel, precio: conPrecio ? importe : null, porTrabajador: sv.porTrabajador, motivo: motivo.value.trim(), desde }
+      // El nivel se cambia aparte: el precio de unos meses va sobre el nivel que ya tiene (lo repite el servidor).
+      if (nivel !== sv.nivelId) return null
       const primero = cuando.value
       const ultimo = duracion === 'mes' ? primero : `${mesDe(primero.slice(0, 7), Number(cuantos.value) - 1)}-01`
       return { accion: 'tarifa', linea, servicio: sv.servicioId!, nivel, precio: importe, porTrabajador: sv.porTrabajador, motivo: motivo.value.trim(), desde: primero, duracion, hasta: ultimo }

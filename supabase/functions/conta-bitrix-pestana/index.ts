@@ -523,6 +523,9 @@ async function hacer(cuerpo: Record<string, unknown>): Promise<Response> {
   if (!accion || !datos) return json(400, { estado: 'no_se_pudo', frase: 'No se sabe qué cambiar.' })
   // BS2 · Un precio de un mes o de unos meses cambia lo que paga el cliente: hasta BS6, solo en la ficha de prueba (la 1495). Lo dice
   // el servidor, no la pantalla: una petición a mano a otra ficha no pasa.
+  if (accion === 'tarifa' && datos.duracion !== undefined && !['siempre', 'mes', 'meses'].includes(String(datos.duracion))) {
+    return json(200, { estado: 'no_se_pudo', frase: 'No se sabe cuánto dura ese precio.' })
+  }
   if (accion === 'tarifa' && (datos.duracion === 'mes' || datos.duracion === 'meses') && !conCobrosNuevos(m.portal, m.tipo, m.id)) {
     return json(200, { estado: 'no_se_pudo', frase: 'Un precio de un mes o de unos meses, por ahora, solo se puede poner en la ficha de prueba.' })
   }
@@ -538,7 +541,8 @@ async function hacer(cuerpo: Record<string, unknown>): Promise<Response> {
   if (r.estado !== 'ok') return json(200, { estado: r.estado ?? 'no_se_pudo', frase: typeof r.frase === 'string' ? r.frase : FRASES[String(r.estado)] ?? 'No se ha podido hacer.' })
 
   const inicio = Date.now()
-  const { enBitrix, pestana } = await despuesDelCambio(db, m, r, notaDelCambio(accion, accion === 'solicitud' ? { ...datos, nombre: r.nombre, tipo: r.tipo } : datos, String(r.frase ?? '')))
+  const { enBitrix, pestana } = await despuesDelCambio(db, m, r, notaDelCambio(accion, accion === 'solicitud' ? { ...datos, nombre: r.nombre, tipo: r.tipo } : datos, String(r.frase ?? '')),
+    accion === 'tarifa' && (datos.duracion === 'mes' || datos.duracion === 'meses'))
   // nº 13 · «Deshacer»: si lo último de hoy con las líneas del cliente es justo este cambio (Code 1, #562).
   const deshacer = await loQueSePuedeDeshacer(db, m, r, OPERACION_DE[accion === 'solicitud' ? String(r.tipo ?? 'alta') : accion], inicio)
   return json(200, { estado: 'ok', frase: r.frase, cambio: r.cambio, id: r.id ?? null, bitrix: enBitrix, pestana, deshacer })
@@ -578,7 +582,7 @@ async function deshacer(cuerpo: Record<string, unknown>): Promise<Response> {
  * día (cuota, Trabajadores, Estado del cobro), la nota en el historial, los
  * choques a «Pendiente de revisar» y lo apuntado.
  */
-async function despuesDelCambio(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok: true }>, r: Record<string, unknown>, nota: string) {
+async function despuesDelCambio(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok: true }>, r: Record<string, unknown>, nota: string, sinCuota = false) {
   // Lo de Sumied, otra vez (con el cambio): para la pestaña y para la cuota del mes que viene.
   const l = await lectura(db, m)
   const pestana = l.ok ? l.d : null
@@ -593,7 +597,8 @@ async function despuesDelCambio(db: ReturnType<typeof baseDeDatos>, m: Extract<M
     // nº 13 · Los campos que rellena Sumied (Trabajadores, Estado del cobro): cuáles son en el mapa y lo último escrito.
     const { data: campos } = await db.rpc('conta_bitrix_pestana_campos', { p_cambio: r.cambio })
     enBitrix = await fichaEnBitrix(m, b, (campos ?? {}) as Campos, {
-      cuotaCent: totalDelRecibo(pestana.clientes, String(r.cliente), String(r.empresa), mes),
+      // BS2 · Un precio de un mes o de unos meses no es la cuota de siempre: la casilla no se toca (de ella se ocupa BS4).
+      cuotaCent: sinCuota ? null : totalDelRecibo(pestana.clientes, String(r.cliente), String(r.empresa), mes),
       trabajadores: trabajadoresDelRecibo(pestana.clientes, String(r.cliente), String(r.empresa), mes),
       estado: estadoDelCobro(pestana.ficha, String(r.empresa)),
     })
@@ -635,7 +640,7 @@ const NOMBRE_DEL_CAMPO: Record<string, string> = { trabajadores: 'Trabajadores',
  * Cada campo se decide solo: nunca se pisa un dato cambiado en Bitrix24.
  */
 async function fichaEnBitrix(m: Extract<Mira, { ok: true }>, b: { campo?: string | null; conocida?: string | null; escrita?: string | null },
-  campos: Campos, nuevo: { cuotaCent: number; trabajadores: number | null; estado: string }): Promise<Record<string, unknown>> {
+  campos: Campos, nuevo: { cuotaCent: number | null; trabajadores: number | null; estado: string }): Promise<Record<string, unknown>> {
   try {
     const codigos = [b.campo, ...Object.values(campos).map((c) => c.campo)].filter((x): x is string => !!x)
     if (!codigos.length) return { hecho: 'nada', texto: 'Bitrix24 no se ha tocado: el mapa de Bitrix24 no tiene la «Cuota mensual» ni los campos de Sumied.' }
@@ -647,7 +652,8 @@ async function fichaEnBitrix(m: Extract<Mira, { ok: true }>, b: { campo?: string
     const choques: string[] = []
     const out: Record<string, unknown> = { campo: b.campo ?? null, campos: {} as Record<string, unknown> }
 
-    const q = queHacerConLaCuota({ campo: b.campo ?? null, actual: actual[b.campo ?? ''], conocida: b.conocida ?? null, escrita: b.escrita ?? null, nuevoCent: nuevo.cuotaCent })
+    const q = nuevo.cuotaCent === null ? { hacer: 'nada' as const, porque: 'un precio de unos meses no cambia la cuota de siempre' }
+      : queHacerConLaCuota({ campo: b.campo ?? null, actual: actual[b.campo ?? ''], conocida: b.conocida ?? null, escrita: b.escrita ?? null, nuevoCent: nuevo.cuotaCent })
     if (q.hacer === 'escribir') { escribir[b.campo!] = q.valor; out.escrito = q.valor; escritos.push(`Cuota del mes ${q.valor} €`) }
     if (q.hacer === 'choque') {
       Object.assign(out, { en_bitrix: q.enBitrix, sumied: q.sumied })

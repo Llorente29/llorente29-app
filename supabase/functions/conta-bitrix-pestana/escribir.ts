@@ -179,8 +179,8 @@ export function notaDelCambio(accion: string, datos: Record<string, unknown>, fr
     if (typeof datos.precio === 'number') {
       const precio = `${cuotaEnBitrix(Math.round(datos.precio * 100))} €`
       // BS2 · «Un mes» o «unos meses»: se dice hasta cuándo (mes y año, para que no se confunda con «desde»).
-      const hasta = datos.duracion === 'meses' ? mesEnPalabras(datos.hasta) : null
-      const cuanto = datos.duracion === 'mes' ? `, solo en ${mes ?? 'ese mes'}` : hasta ? ` desde ${mes} hasta ${hasta}` : mes ? ` desde ${mes}` : ''
+      const hasta = datos.duracion === 'meses' && mesEnPalabras(datos.hasta) ? `${mesEnPalabras(datos.hasta)} de ${String(datos.hasta).slice(0, 4)}` : null
+      const cuanto = datos.duracion === 'mes' ? `, solo en ${mes ? `${mes} de ${String(datos.desde).slice(0, 4)}` : 'ese mes'}` : hasta ? ` desde ${mes} de ${String(datos.desde).slice(0, 4)} hasta ${hasta}` : mes ? ` desde ${mes}` : ''
       return corta(`Sumied · precio especial de ${precio}${cuanto}${typeof datos.motivo === 'string' && datos.motivo.trim() ? `. Por qué: ${datos.motivo.trim()}` : ''}`)
     }
     return corta(`Sumied · ${frase.trim().replace(/\.$/, '') || 'cambio de nivel'}`)

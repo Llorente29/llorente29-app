@@ -104,6 +104,12 @@ describe('GB (nº 9, punto 2) · el nivel y el precio especial antes de guardar'
     expect(reciboPrevisto(r, '2026-11-09', Q, { ...base, desde: '2027-02-01', duracion: 'meses', hasta: '2027-04-01' }))
       .toMatchObject({ mes: '2027-02', frase: 'El recibo de febrero pasa de 585,60 € a 570,60 € (−15,00 €).' })
     expect(reciboPrevisto(r, '2026-11-09', Q, { ...base, desde: '2026-12-01', duracion: 'mes', hasta: '2026-12-01' }).mes).toBe('2026-12')
+    // Una cuota con su importe propio, o con un precio por meses ya puesto: el de unos meses manda sobre los dos.
+    const a = (r.clientes as { asignaciones: Record<string, unknown>[] }).asignaciones.find((x) => String(x.id).replace(/^linea:/, '') === 'l1')!
+    const otra = (extra: Record<string, unknown>) => ({ ...r, clientes: { ...(r.clientes as object), asignaciones: (r.clientes as { asignaciones: Record<string, unknown>[] }).asignaciones.map((x) => (x === a ? { ...x, ...extra } : x)) } })
+    const c2 = { ...base, desde: '2027-02-01', duracion: 'meses' as const, hasta: '2027-04-01' }
+    expect(reciboPrevisto(otra({ importe_propio: 150 }), '2026-11-09', Q, c2).frase).toContain('pasa de')
+    expect(reciboPrevisto(otra({ precios_mes: [{ id: 'p', desde: '2027-02-01', hasta: null, importe: 120, motivo: 'x' }] }), '2026-11-09', Q, c2).frase).toContain('pasa de')
     // «Siempre» es lo de antes.
     expect(reciboPrevisto(r, '2026-11-09', Q, { ...base, desde: '2026-12-01', duracion: 'siempre' }).frase).toBe('El recibo de diciembre pasa de 585,60 € a 570,60 € (−15,00 €).')
   })

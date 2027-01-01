@@ -79,6 +79,11 @@ begin
   r := public.conta_bitrix_pestana_hacer(p, u.correo, 'empresa', '99052', 'tarifa', jsonb_build_object('linea', u.linea_otro, 'precio', 80, 'motivo', 'x', 'duracion', 'mes', 'desde', m1));
   if r->>'estado' <> 'no_se_pudo' then raise exception 'PRUEBA BS2 · 3: la línea de otro cliente tenía que fallar (%).', r; end if;
   if exists (select 1 from public.conta_linea_precio_mes where account_id = u.cuenta) then raise exception 'PRUEBA BS2 · 3: algo se ha guardado sin deber.'; end if;
+  r := public.conta_bitrix_pestana_hacer(p, u.correo, 'empresa', '99052', 'tarifa', jsonb_build_object('linea', u.linea, 'precio', 80, 'motivo', 'x', 'duracion', 'meses', 'desde', m1));
+  if r->>'estado' <> 'no_se_pudo' or r->>'frase' not like 'Di hasta qué mes%' then raise exception 'PRUEBA BS2 · 3: «meses» sin «hasta» tenía que fallar (%).', r; end if;
+  r := public.conta_bitrix_pestana_hacer(p, u.correo, 'empresa', '99052', 'tarifa', jsonb_build_object('linea', u.linea, 'precio', 80, 'motivo', 'x', 'duracion', 'Mes', 'desde', m1));
+  if r->>'estado' <> 'no_se_pudo' or r->>'frase' not like 'No se sabe cuánto dura%' then raise exception 'PRUEBA BS2 · 3: una duración rara tenía que fallar (%).', r; end if;
+  if exists (select 1 from public.conta_linea_precio_mes where account_id = u.cuenta) or exists (select 1 from public.conta_precio where account_id = u.cuenta and party_id is not null) then raise exception 'PRUEBA BS2 · 3: algo se ha guardado sin deber (2).'; end if;
   -- 1 · Un mes.
   r := public.conta_bitrix_pestana_hacer(p, u.correo, 'empresa', '99052', 'tarifa', jsonb_build_object('linea', u.linea, 'precio', 80, 'motivo', 'Un mes flojo', 'duracion', 'mes', 'desde', m1, 'hasta', m4));
   if r->>'estado' <> 'ok' then raise exception 'PRUEBA BS2 · 1: (%).', r; end if;
