@@ -1,5 +1,5 @@
 {
-  "descargado": "2027-01-01T11:55:58.408Z",
+  "descargado": "2027-01-01T11:57:32.791Z",
   "fuentes": {
     "ley-37-1992": {
       "nombre": "Ley 37/1992, del Impuesto sobre el Valor Añadido",
@@ -1227,6 +1227,23 @@
       "bytes": 92309,
       "contieneLoEsperado": true,
       "fichero": "textos/rdl-38-2026.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": null
+    },
+    "aeat-diseno-190-2026": {
+      "nombre": "Agencia Tributaria: diseño de registro del modelo 190, ejercicio 2026",
+      "url": "https://sede.agenciatributaria.gob.es/static_files/Sede/Disenyo_registro/DR_100_199/archivos_26/DISENOS_LOGICOS_190_2026.pdf",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "Agencia Tributaria: diseño de registro del modelo 190, ejercicio 2026",
+      "actualizadoEnFuente": "Tue, 15 Dec 2026 13:02:52 GMT",
+      "fecha": "2027-01-01T11:57:32.791Z",
+      "comprobado": "2027-01-01T11:57:32.791Z",
+      "sha256": "92f20d068633c64f356f54b2263f64f88fa5e64bc85c207d1e9048ceb91e8c20",
+      "bytes": 189398,
+      "contieneLoEsperado": true,
+      "fichero": "textos/aeat-diseno-190-2026.txt",
       "error": null,
       "idBoe": null,
       "nota": null
