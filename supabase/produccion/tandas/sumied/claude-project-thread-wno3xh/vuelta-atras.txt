@@ -1,0 +1,3 @@
+# «Hoy» por cartera · la vuelta atrás: fuera la función nueva.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-wno3xh.sql
+supabase/vuelta-atras/20270101T2000_wno3xh_hoy_cartera.down.sql

@@ -11,7 +11,7 @@
 // Nunca se esconde una fila (regla 7): lo que no cabe en la primera página se ve con «Ver más», con su cifra.
 //
 // Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/crm/hoy.test.ts).
-import { espera, seLlevaFuera } from '@/modules/conta/crm/bandejaModelo'
+import { espera, seLlevaFuera, quienLleva } from '@/modules/conta/crm/bandejaModelo'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
 import { diaMadrid, estaAbierta, instanteMadrid, plazo, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
@@ -64,11 +64,14 @@ export function diasDesde(iso: string, ahora: Date = new Date()): number {
   return Math.max(0, Math.floor((ahora.getTime() - Date.parse(iso)) / DIA))
 }
 
+/** HOY3 · De quién es una tarea: su responsable; si no, quien lleva a ese cliente en su cartera. */
+export const quienTarea = (t: Pick<TareaFila, 'responsable_id' | 'cartera_responsable'>): string | null => t.responsable_id ?? t.cartera_responsable ?? null
+
 /** ¿Es de esta persona? Las tareas por su responsable; los mensajes por el de la conversación o, si no, el de su ficha. */
 export function esMia(f: Pick<FilaHoy, 'clase' | 'tarea' | 'conversacion' | 'ficha'>, yo: string | null): boolean {
   if (!yo) return false
-  if (f.clase === 'tarea') return f.tarea?.responsable_id === yo
-  if (f.clase === 'mensaje') return (f.conversacion?.responsable ?? f.conversacion?.ficha_responsable) === yo
+  if (f.clase === 'tarea') return !!f.tarea && quienTarea(f.tarea) === yo
+  if (f.clase === 'mensaje') return !!f.conversacion && quienLleva(f.conversacion) === yo
   return f.ficha?.responsable_id === yo
 }
 
@@ -108,7 +111,7 @@ export function cola(entrada: { tareas: readonly TareaFila[]; mensajes: readonly
     return {
       clave: `t:${t.id}`, clase: 'tarea', id: t.id, titulo: t.titulo, detalle: t.registro_titulo, importe: null,
       meta: vencida ? (d >= 1 ? `Vencida hace ${dias(d)}` : 'Vencida') : 'Hoy', urgente: vencida,
-      responsableId: t.responsable_id, responsableBitrix: null, nombre: t.registro_titulo ?? t.titulo, tarea: t,
+      responsableId: quienTarea(t), responsableBitrix: null, nombre: t.registro_titulo ?? t.titulo, tarea: t,
     }
   }
   const filas: FilaHoy[] = vencidas.map((t) => filaTarea(t, true))
@@ -118,7 +121,7 @@ export function cola(entrada: { tareas: readonly TareaFila[]; mensajes: readonly
       clave: `c:${c.id}`, clase: 'mensaje', id: c.id, titulo: `Contestar a ${nombreLimpio(nombreConversacion(c))}`,
       detalle: [NOMBRE_CANAL[c.canal], c.ficha_paso].filter(Boolean).join(' · '),
       importe: c.ficha_importe, meta: `Espera ${e.texto}`, urgente: e.urgente,
-      responsableId: c.responsable ?? c.ficha_responsable, responsableBitrix: null, nombre: nombreConversacion(c), conversacion: c,
+      responsableId: quienLleva(c), responsableBitrix: null, nombre: nombreConversacion(c), conversacion: c,
     })
   }
   filas.push(...hoy.map((t) => filaTarea(t, false)))

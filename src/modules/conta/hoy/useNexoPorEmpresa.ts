@@ -7,7 +7,7 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as canal from '@/modules/conta/crm/canal'
 import { rutaFichaCliente } from '@/modules/conta/crm/clientes/ficha/cobros'
-import * as tareasApi from '@/modules/conta/crm/tareas/api'
+import { leerTareasHoy } from '@/modules/conta/crm/hoy/api'
 import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 import { mensaje, tabla } from '@/modules/conta/services/bd'
 import { nexoPorEmpresa, sinContestar, vencidas, type NexoEmpresa } from './nexoHoy'
@@ -36,7 +36,7 @@ async function leerDuenos(cuenta: string, registros: readonly string[]) {
 export function useNexoPorEmpresa(cuenta: string | null | undefined): { conNexo: boolean; por: ReadonlyMap<string, NexoEmpresa> | null; fallo: boolean } {
   const conNexo = useCrmEnElMenu() && !!cuenta
   const c = cuenta ?? ''
-  const tareasQ = useQuery({ queryKey: ['crm', c, 'hoy', 'tareas'], queryFn: () => tareasApi.leerTareas(c, 'todas', {}, 2000), enabled: conNexo, staleTime: RATO, retry: 1 })
+  const tareasQ = useQuery({ queryKey: ['crm', c, 'hoy', 'tareas'], queryFn: () => leerTareasHoy(c), enabled: conNexo, staleTime: RATO, retry: 1 })
   const bandejaQ = useQuery({ queryKey: ['crm', c, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(c), enabled: conNexo, staleTime: RATO, retry: 1 })
   const externasQ = useQuery({ queryKey: ['crm', c, 'canal', 'wa-externas'], queryFn: () => canal.externasWa(c), enabled: conNexo, staleTime: RATO, retry: false })
   const listo = !!tareasQ.data && !!bandejaQ.data && !externasQ.isPending
