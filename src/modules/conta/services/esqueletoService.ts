@@ -88,7 +88,8 @@ export async function leerContexto(accountId: string, companyId: string | null, 
   // El CRM se contrata aparte (01/01/2027): lo que diga su interruptor; sin fila, lo de serie, encendido en un despacho.
   const crmDeLaCuenta = (flags.data ?? []).some((f: Record<string, unknown>) => f.feature_key === INTERRUPTOR_CRM) ? encendidos.includes(INTERRUPTOR_CRM) : null
   const fila = empresa.data as Record<string, unknown> | null
-  const asesoria = await esAsesoria(accountId)
+  const asesoriaLeida = await esAsesoria(accountId)
+  const asesoria = asesoriaLeida === true
   // GD · ¿Es una cuenta de demostración? Enciende «Tu cuenta» en Ajustes (nº71). Sin leer, no lo es.
   const demo = ((await tabla('accounts').select('is_demo').eq('id', accountId).maybeSingle()).data as { is_demo?: unknown } | null)?.is_demo === true
   // G03 · El sector de la empresa (company.sector; sin la columna, lo de hoy) y lo que enciende su paquete.
@@ -110,7 +111,8 @@ export async function leerContexto(accountId: string, companyId: string | null, 
     diez: !!diez.data && enviaADiez,
     erp10,
     interruptores: new Set(encendidos.filter((k) => (INTERRUPTORES as readonly string[]).includes(k))),
-    crmContratado: crmContratado(crmDeLaCuenta, asesoria),
+    // Sin fila y sin saber si es un despacho, no se sabe: nunca se dice «no lo tiene contratado» por una lectura que ha fallado.
+    crmContratado: crmDeLaCuenta === null && asesoriaLeida === null ? undefined : crmContratado(crmDeLaCuenta, asesoria),
     soloCrm: crmDeLaCuenta === true && !encendidos.includes(CONTA.interruptor),
     logoEmpresa: typeof fila?.logo_path === 'string' && fila.logo_path ? await urlDelLogo(fila.logo_path) : null,
     // S02 · company.color llega con la 0460; con «*», hasta que esté aplicada no se pide por nombre.
@@ -125,15 +127,15 @@ export async function leerContexto(accountId: string, companyId: string | null, 
 
 /**
  * P01 · ¿La cuenta es una asesoría? conta_despacho_soy (20261123T0100). Si la
- * función aún no está o no contesta, no lo es: la pestaña no sale y nada más
- * se rompe (el resto del esqueleto no depende de esto).
+ * función aún no está o no contesta, null: la pestaña no sale y nada más se
+ * rompe, pero «no se sabe» no es «no lo es» (de ello depende el CRM de serie).
  */
-async function esAsesoria(accountId: string): Promise<boolean> {
+async function esAsesoria(accountId: string): Promise<boolean | null> {
   try {
     const d = await rpc<{ asesoria?: boolean; clientes?: number } | null>('conta_despacho_soy', { p_account: accountId })
     return d?.asesoria === true || (d?.clientes ?? 0) > 0
   } catch {
-    return false
+    return null
   }
 }
 

@@ -144,7 +144,8 @@ export async function pedirSesion(email: string): Promise<Sesion> {
  * Con `solo`, sin Contabilidad.
  */
 export async function conCrmContratado(page: Page, { solo = false }: { solo?: boolean } = {}): Promise<void> {
-  await page.route(/\/rest\/v1\/feature_flags\?.*conta_crm/, async (r) => {
+  // En el contexto y no en la página: así sigue aunque la prueba quite las suyas (page.unrouteAll) o abra otra pestaña.
+  await page.context().route(/\/rest\/v1\/feature_flags\?.*conta_crm/, async (r) => {
     try {
       const res = await r.fetch()
       if (!res.ok()) return await r.fulfill({ response: res })

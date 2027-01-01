@@ -14,6 +14,8 @@ test('responsables de Bitrix24: la causa con cifras y recalcular con contenido',
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
+  // «Copia de Bitrix24» y «Reparto y usuarios» solo salen en el menú de un despacho, y la cuenta A es una empresa.
+  await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ asesoria: true, clientes: 1 }) }))
 
   // Se llega desde la copia de Bitrix24.
   await page.goto('/conta/crm/copia-bitrix')

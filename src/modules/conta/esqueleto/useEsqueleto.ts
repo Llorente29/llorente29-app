@@ -111,7 +111,8 @@ export function useContextoEsqueleto(accountId: string | null, companyId: string
   const sabido = alDia && !estado.error ? estado.ctx : null
   // Antes de pintar: el menú no sale un momento sin el CRM.
   useLayoutEffect(() => {
-    if (sabido) ponerCuentaDelCrm({ despacho: sabido.asesoria === true, contratado: sabido.crmContratado === true, soloCrm: sabido.soloCrm === true })
+    // Sin saber si lo tiene contratado (no ha contestado la base), se queda lo que ya se supiera.
+    if (sabido && sabido.crmContratado !== undefined) ponerCuentaDelCrm({ despacho: sabido.asesoria === true, contratado: sabido.crmContratado, soloCrm: sabido.soloCrm === true })
   }, [sabido])
   const crm = useCrmEnElMenu()
   const ctxBase = alDia ? estado.ctx : CONTEXTO_VACIO
