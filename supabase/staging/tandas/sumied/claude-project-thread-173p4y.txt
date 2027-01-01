@@ -1,3 +1,3 @@
-# El envío a Hacienda, uno para el 303, el 111 y el 115: dos funciones nuevas. Se puede pasar dos veces.
-supabase/migrations/20270101T1600_173p4y_envio_comun.sql
-supabase/staging/sql/20270101_envio_comun_prueba.sql
+# El certificado de QBO, en su propia cuenta. Se puede pasar dos veces.
+supabase/migrations/20270101T1700_173p4y_certificado_qbo.sql
+supabase/staging/sql/20270101_certificado_qbo_prueba.sql
