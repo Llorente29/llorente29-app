@@ -13,6 +13,7 @@
 //   · Si es la instalación (#instalar=1), termina la instalación en Bitrix24.
 // Todo lo que viene de la base se pinta como TEXTO (textContent), nunca como HTML.
 
+import { modeloCobros, type CobrosEnBitrix } from './bitrixCobros'
 import { rutaClienteGestoria } from '../config/navegacion'
 import { hoyEnMadrid } from '../modules/conta/lib/formato'
 import { AREA_DE, areasDe, FRASE_DE, modeloDevueltos, leerAlmohadilla, modeloPestana, documentoDe, diaCorto, modeloMensajes, modeloPortal, modeloSueltos, nombreDelMes, pendientesDe, reciboPrevisto, sueltoPrevisto, tituloDeEstado, type Area, type Cambio, type Devueltos, type Estado, type Mensajes, type Pestana, type Portal, type Sueltos } from './bitrixPestanaModelo'
@@ -79,9 +80,12 @@ function pintar(p: Pestana) {
     pestanas.append(b)
   }
 
-  const recibo = bloqueRecibo(p)
+  // BS1 · En la ficha de prueba, en vez del recibo, el próximo cobro como en la ficha de Sumied (una sola cifra).
+  const cobrosNuevos = vista.r ? modeloCobros(vista.r, hoyEnMadrid()) : null
+  const recibo = cobrosNuevos ? bloqueProximo(cobrosNuevos) : bloqueRecibo(p)
+  const cuotaYCambios = cobrosNuevos && !('fallo' in cobrosNuevos) ? [bloqueProgramas(cobrosNuevos), bloqueCambios(cobrosNuevos)] : []
   const devuelto = vista.devueltos?.lista.length ? [bloqueDevuelto(vista.devueltos)] : []
-  const [izquierda, derecha] = vista.area === 'cobros' ? [[bloqueServicios(p), bloqueSueltos(p)], [recibo, ...devuelto, bloqueCobros(p, enSumied)]]
+  const [izquierda, derecha] = vista.area === 'cobros' ? [[bloqueServicios(p), bloqueSueltos(p), ...cuotaYCambios], [recibo, ...devuelto, bloqueCobros(p, enSumied)]]
     : vista.area === 'laboral' ? [[bloqueTrabajadores(p, enSumied)], [recibo]]
       : vista.area === 'portal' ? [[vista.portal ? suPortal(p, vista.portal, enSumied) : h('section', { class: 'bloque' }, h('h2', {}, 'Su portal'),
         h('div', { class: 'vacio' }, vista.portalLeido ? 'No se ha podido leer su portal. Ábrelo en Sumied.' : 'Leyendo su portal…'))], [recibo]]
@@ -298,6 +302,48 @@ function bloqueRecibo(p: Pestana): HTMLElement {
       h('b', { style: 'white-space: nowrap' }, l.importe)))
   }
   return recibo
+}
+
+/** BS1 · El próximo cobro de cada empresa que le cobra, con sus líneas y sus avisos. */
+function bloqueProximo(c: CobrosEnBitrix): HTMLElement {
+  if ('fallo' in c) return h('div', { class: 'aviso', role: 'status', 'data-tono': 'mal', 'data-prueba': 'proximo-cobro' }, c.fallo)
+  const caja = h('div', { class: 'columna', 'data-prueba': 'proximo-cobro' })
+  if (!c.proximos.length) caja.append(h('section', { class: 'recibo' }, h('div', { class: 'antetitulo' }, 'Próximo cobro'), h('div', { class: 'linea' }, h('span', {}, 'No le cobra ninguna empresa del despacho.'))))
+  for (const x of c.proximos) {
+    const s = h('section', { class: 'recibo', 'aria-label': x.empresa ? `${x.titulo} · ${x.empresa}` : x.titulo },
+      h('div', { class: 'antetitulo' }, x.empresa ? `${x.titulo} · ${x.empresa}` : x.titulo),
+      x.total ? h('div', { class: 'total' }, x.total) : null,
+      h('div', { class: 'detalle-cobro' }, x.marca))
+    for (const l of x.lineas) {
+      s.append(h('div', { class: 'linea' }, h('span', {}, l.texto, l.cuenta ? h('div', { class: 'detalle' }, l.cuenta) : null), h('b', { style: 'white-space: nowrap' }, l.importe)))
+    }
+    if (x.cifras.length) s.append(h('div', { class: 'detalle-cobro' }, x.cifras.join(' · ')))
+    for (const a of x.avisos) s.append(h('div', { class: 'detalle-cobro' }, a))
+    caja.append(s)
+  }
+  return caja
+}
+
+/** BS1 · La cuota de cada mes en Sumied, en Bitrix y en GoCardless. */
+function bloqueProgramas(c: Exclude<CobrosEnBitrix, { fallo: string }>): HTMLElement {
+  const caja = h('section', { class: 'bloque', 'aria-labelledby': 'gb-prog', 'data-prueba': 'programas' },
+    h('h2', { id: 'gb-prog' }, `La cuota de cada mes: ${c.cuota}`),
+    h('div', { class: 'pequeno' }, `Sin trabajos de una sola vez. Manda ${c.manda}.`))
+  for (const x of c.programas) {
+    caja.append(h('div', { class: 'cobro' }, h('span', {}, h('b', {}, x.nombre), ` · ${x.importe}`), h('span', { class: x.bien ? 'estado-bien' : 'estado-aviso' }, x.estado)))
+  }
+  return caja
+}
+
+/** BS1 · Qué se ha cambiado en lo que se le cobra, quién, dónde y si está aprobado. */
+function bloqueCambios(c: Exclude<CobrosEnBitrix, { fallo: string }>): HTMLElement {
+  const caja = h('section', { class: 'bloque', 'aria-labelledby': 'gb-camb', 'data-prueba': 'cambios' }, h('h2', { id: 'gb-camb' }, 'Cambios de este cliente'))
+  if (!c.cambios.length) caja.append(h('div', { class: 'vacio' }, 'Nadie ha cambiado nada de lo que se le cobra.'))
+  for (const x of c.cambios) {
+    caja.append(h('div', { class: 'cobro' }, h('span', {}, h('b', {}, x.que), h('div', { class: 'pequeno' }, x.quien)),
+      h('span', { class: x.estado === 'Aprobado' ? 'estado-bien' : 'estado-aviso' }, x.estado)))
+  }
+  return caja
 }
 
 function bloqueCobros(p: Pestana, enSumied: string): HTMLElement {
