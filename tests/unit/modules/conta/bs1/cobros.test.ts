@@ -77,8 +77,13 @@ describe('BS1 · cambios del cliente', () => {
   it('dice dónde se hizo y si ya está aprobado', () => {
     const r = cambiosDelCliente({ ...sin,
       gestoria: [linea({}), linea({ cuando: '2026-11-18T10:00:00Z', accion: 'borrado', despues: null, antes: { company_id: Q } })],
-      desdeBitrix: [{ hecho_por: 'u1', hecho_at: '2026-11-18T10:00:00Z' }], aprobaciones: [{ company_id: Q, aprobada_at: '2026-11-15T09:00:00Z' }] })
+      desdeBitrix: [{ hecho_por: 'u1', hecho_at: '2026-11-18T10:00:00Z' }], aprobaciones: [{ company_id: Q, mes: '2026-12', aprobada_at: '2026-11-15T09:00:00Z' }] })
     expect(r.map((c) => [c.que, c.donde, c.aprobado])).toEqual([['Servicio quitado', 'Bitrix', false], ['Servicio nuevo', 'Sumied', true]])
+  })
+
+  it('aprobar enero no aprueba un precio que empieza en febrero', () => {
+    const r = cambiosDelCliente({ ...sin, gestoria: [linea({ desde_mes: '2027-02-01' })], aprobaciones: [{ company_id: Q, mes: '2027-01', aprobada_at: '2026-11-15T09:00:00Z' }] })
+    expect(r[0]!.aprobado).toBe(false)
   })
 
   it('no cuenta lo que no lleva persona ni lo que solo toca la marca de GoCardless', () => {

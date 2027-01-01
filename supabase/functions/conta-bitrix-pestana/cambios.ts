@@ -39,23 +39,23 @@ export interface EntradaCambios {
 }
 
 export const CUANTOS_CAMBIOS = 20
+const queMes = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' })
 
 export function cambiosDelCliente(e: EntradaCambios): CambioDelCliente[] {
-  const aprobada = new Map<string, number>()
-  for (const a of e.aprobaciones) {
-    const t = Date.parse(texto(a.aprobada_at))
-    if (t > (aprobada.get(texto(a.company_id)) ?? 0)) aprobada.set(texto(a.company_id), t)
-  }
+  // Aprobado: esa empresa ha aprobado, DESPUÉS del cambio, el mes desde el que vale (o uno posterior). Aprobar enero no
+  // aprueba un precio que empieza en febrero.
+  const aprobado = (empresa: string, t: number, desde: string) => e.aprobaciones.some((a) => texto(a.company_id) === empresa
+    && Date.parse(texto(a.aprobada_at)) >= t && texto(a.mes) >= (desde || texto(queMes.format(t))).slice(0, 7))
   // Un cambio se hizo desde Bitrix si la pestaña apuntó uno de la misma persona en ese mismo momento (la misma transacción).
   const enBitrix = (quien: unknown, cuando: number) => e.desdeBitrix.some((b) => b.hecho_por === quien && Math.abs(Date.parse(texto(b.hecho_at)) - cuando) < 5000)
-  const uno = (cuando: unknown, quien: unknown, nombre: unknown, que: string | null, empresa: unknown): CambioDelCliente[] => {
+  const uno = (cuando: unknown, quien: unknown, nombre: unknown, que: string | null, empresa: unknown, desde: unknown): CambioDelCliente[] => {
     const t = Date.parse(texto(cuando))
     if (!que || !quien || !Number.isFinite(t)) return []
-    return [{ cuando: texto(cuando), quien: texto(nombre) || 'Sin nombre apuntado', que, donde: enBitrix(quien, t) ? 'Bitrix' : 'Sumied', aprobado: t <= (aprobada.get(texto(empresa)) ?? 0) }]
+    return [{ cuando: texto(cuando), quien: texto(nombre) || 'Sin nombre apuntado', que, donde: enBitrix(quien, t) ? 'Bitrix' : 'Sumied', aprobado: aprobado(texto(empresa), t, texto(desde)) }]
   }
   return [
-    ...e.gestoria.flatMap((g) => uno(g.cuando, g.quien, g.quien_name, queEs(g), obj(g.despues ?? g.antes).company_id)),
-    ...e.preciosPorMes.flatMap((p) => uno(p.created_at, p.created_by, p.created_by_name, 'Precio por meses', p.company_id)),
-    ...e.extras.flatMap((x) => uno(x.creado_at, x.creado_por, x.creado_por_name, 'Cobro puntual', x.company_id)),
+    ...e.gestoria.flatMap((g) => uno(g.cuando, g.quien, g.quien_name, queEs(g), obj(g.despues ?? g.antes).company_id, g.desde_mes)),
+    ...e.preciosPorMes.flatMap((p) => uno(p.created_at, p.created_by, p.created_by_name, 'Precio por meses', p.company_id, p.desde)),
+    ...e.extras.flatMap((x) => uno(x.creado_at, x.creado_por, x.creado_por_name, 'Cobro puntual', x.company_id, x.mes)),
   ].sort((a, b) => Date.parse(b.cuando) - Date.parse(a.cuando)).slice(0, CUANTOS_CAMBIOS)
 }

@@ -83,7 +83,7 @@ function pintar(p: Pestana) {
   // BS1 · En la ficha de prueba, en vez del recibo, el próximo cobro como en la ficha de Sumied (una sola cifra).
   const cobrosNuevos = vista.r ? modeloCobros(vista.r, hoyEnMadrid()) : null
   const recibo = cobrosNuevos ? bloqueProximo(cobrosNuevos) : bloqueRecibo(p)
-  const cuotaYCambios = cobrosNuevos && !('fallo' in cobrosNuevos) ? [bloqueProgramas(cobrosNuevos), bloqueCambios(cobrosNuevos)] : []
+  const cuotaYCambios = cobrosNuevos && !('fallo' in cobrosNuevos) ? [...(cobrosNuevos.programas.length ? [bloqueProgramas(cobrosNuevos)] : []), bloqueCambios(cobrosNuevos)] : []
   const devuelto = vista.devueltos?.lista.length ? [bloqueDevuelto(vista.devueltos)] : []
   const [izquierda, derecha] = vista.area === 'cobros' ? [[bloqueServicios(p), bloqueSueltos(p), ...cuotaYCambios], [recibo, ...devuelto, bloqueCobros(p, enSumied)]]
     : vista.area === 'laboral' ? [[bloqueTrabajadores(p, enSumied)], [recibo]]
@@ -338,7 +338,7 @@ function bloqueProgramas(c: Exclude<CobrosEnBitrix, { fallo: string }>): HTMLEle
 /** BS1 · Qué se ha cambiado en lo que se le cobra, quién, dónde y si está aprobado. */
 function bloqueCambios(c: Exclude<CobrosEnBitrix, { fallo: string }>): HTMLElement {
   const caja = h('section', { class: 'bloque', 'aria-labelledby': 'gb-camb', 'data-prueba': 'cambios' }, h('h2', { id: 'gb-camb' }, 'Cambios de este cliente'))
-  if (!c.cambios.length) caja.append(h('div', { class: 'vacio' }, 'Nadie ha cambiado nada de lo que se le cobra.'))
+  if (c.notaCambios) caja.append(h('div', { class: 'vacio' }, c.notaCambios))
   for (const x of c.cambios) {
     caja.append(h('div', { class: 'cobro' }, h('span', {}, h('b', {}, x.que), h('div', { class: 'pequeno' }, x.quien)),
       h('span', { class: x.estado === 'Aprobado' ? 'estado-bien' : 'estado-aviso' }, x.estado)))

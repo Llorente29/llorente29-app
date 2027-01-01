@@ -7,7 +7,7 @@
 import { montarNota } from '../modules/conta/crm/clientes/ficha/notaDeCargo/montarNota'
 import type { FilasNota } from '../../supabase/functions/_shared/cobro/filasNota'
 import { centDeTexto, totalDelRecibo } from '../../supabase/functions/conta-bitrix-pestana/escribir'
-import type { CambioDelCliente } from '../../supabase/functions/conta-bitrix-pestana/cambios'
+import { CUANTOS_CAMBIOS, type CambioDelCliente } from '../../supabase/functions/conta-bitrix-pestana/cambios'
 import { euros } from '../../supabase/functions/_shared/tarifa/precio'
 import { datosDeClientes } from './bitrixPestanaModelo'
 
@@ -31,12 +31,15 @@ export interface ProgramaDeCuota { nombre: 'Sumied' | 'Bitrix' | 'GoCardless'; i
 
 export type CobrosEnBitrix =
   | { fallo: string }
-  | { proximos: ProximoEnBitrix[]; cuota: string; manda: string; programas: ProgramaDeCuota[]; cambios: { que: string; quien: string; estado: string }[] }
+  | { proximos: ProximoEnBitrix[]; cuota: string; manda: string; programas: ProgramaDeCuota[]; cambios: { que: string; quien: string; estado: string }[]; notaCambios: string }
 
 const dia = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long' }).format(new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso))
 
+const esMensual = (s: { intervalo: string | null; cada: number | null }) => (s.intervalo ?? 'monthly') === 'monthly' && (s.cada ?? 1) === 1
+const soloAjustesDe = (clientes: unknown, empresa: string) => ({ ...(clientes as Fila), ajustes: (((clientes as Fila | null)?.ajustes ?? []) as Fila[]).filter((a) => String(a.company_id) === empresa) })
+
 export function modeloCobros(r: Fila, hoy: string): CobrosEnBitrix | null {
-  const bs1 = r.bs1 as { fallo?: string; filas?: FilasNota; casilla?: { texto: string } | null; cambios?: CambioDelCliente[] } | undefined
+  const bs1 = r.bs1 as { fallo?: string; filas?: FilasNota; casilla?: { texto: string } | null; cambios?: CambioDelCliente[]; falloCambios?: string } | undefined
   if (!bs1) return null
   if (!bs1.filas) return { fallo: bs1.fallo ?? 'No se ha podido leer el próximo cobro.' }
   const cliente = String(r.cliente ?? '')
@@ -47,7 +50,11 @@ export function modeloCobros(r: Fila, hoy: string): CobrosEnBitrix | null {
   const proximos = nota.porEmpresa.map((e): ProximoEnBitrix => {
     const p = e.proximo
     const empresa = varias ? e.empresa : null
-    const avisos = e.avisos.map((a) => `${a.titulo}. ${a.texto}`)
+    // Como en la ficha: lo que cambia frente al mes anterior (ahí va un segundo cargo del mes), el clic que pide y sus avisos.
+    const avisos = [
+      ...(p.hay ? [...p.nota.cambios.map((x) => x.texto), ...(p.nota.pideClic ? [`${p.nota.pideClic.texto}. ${p.nota.pideClic.detalle}`] : [])] : []),
+      ...e.avisos.map((a) => `${a.titulo}. ${a.texto}`),
+    ]
     const mes = p.hay ? p.nota.mes : p.mes
     const mesTexto = (p.hay ? p.nota.mesTexto : p.mesTexto).replace(/ de \d{4}$/, '')
     const vacio = { empresa, total: null, lineas: [], cifras: [], avisos }
@@ -71,8 +78,10 @@ export function modeloCobros(r: Fila, hoy: string): CobrosEnBitrix | null {
   // La cuota de cada mes en cada programa, sin los trabajos sueltos. Manda quien crea los cargos de esa empresa.
   const porEmpresa = nota.porEmpresa.map((e) => ({
     cobraGc: e.cobraGc,
-    sumied: totalDelRecibo(r.clientes, cliente, e.empresaId, e.mesDeTarifa),
-    gc: e.vivas.filter((s) => s.estado === 'active' && (s.intervalo ?? 'monthly') === 'monthly' && (s.cada ?? 1) === 1)
+    // Con los ajustes de ESA empresa (la regla de medio mes es de cada una), como el próximo cobro.
+    sumied: totalDelRecibo(soloAjustesDe(r.clientes, e.empresaId), cliente, e.empresaId, e.mesDeTarifa),
+    noMensuales: e.vivas.filter((s) => s.estado === 'active' && !esMensual(s)).length,
+    gc: e.vivas.filter((s) => s.estado === 'active' && esMensual(s))
       .reduce((t, s) => t + Math.round(Number(s.importe ?? 0) * 100), 0),
   }))
   const suma = (f: (x: (typeof porEmpresa)[number]) => number) => porEmpresa.reduce((t, x) => t + f(x), 0)
@@ -86,10 +95,15 @@ export function modeloCobros(r: Fila, hoy: string): CobrosEnBitrix | null {
   const programas: ProgramaDeCuota[] = [
     programa('Sumied', suma((x) => x.sumied), ''),
     programa('Bitrix', centDeTexto(bs1.casilla?.texto), bs1.casilla ? 'La casilla «Cuota mensual» está vacía' : 'No se ha podido mirar la casilla «Cuota mensual»'),
-    gc === 0 && porEmpresa.every((x) => !x.cobraGc)
+    gc === 0 && suma((x) => x.noMensuales) === 0 && porEmpresa.every((x) => !x.cobraGc)
       ? { nombre: 'GoCardless', importe: '—', estado: 'Sin suscripciones: los cargos los crea Sumied', bien: true }
       : programa('GoCardless', gc, ''),
   ]
+  const noMensuales = suma((x) => x.noMensuales)
+  if (noMensuales) programas[2]!.estado += `. Aparte tiene ${noMensuales} ${noMensuales === 1 ? 'suscripción que no es mensual' : 'suscripciones que no son mensuales'}`
   const cambios = (bs1.cambios ?? []).map((x) => ({ que: x.que, quien: `${x.quien}, en ${x.donde}, el ${dia(x.cuando)}`, estado: x.aprobado ? 'Aprobado' : 'Sin aprobar' }))
-  return { proximos, cuota: euros(cobrado), manda, programas, cambios }
+  const notaCambios = bs1.falloCambios ?? (cambios.length === 0 ? 'Nadie ha cambiado nada suyo. Los cambios de la tarifa general no salen aquí.'
+    : cambios.length >= CUANTOS_CAMBIOS ? `Los ${CUANTOS_CAMBIOS} últimos.` : '')
+  // Sin ninguna empresa que le cobre no hay cuota que comparar.
+  return { proximos, cuota: euros(cobrado), manda, programas: porEmpresa.length ? programas : [], cambios, notaCambios }
 }

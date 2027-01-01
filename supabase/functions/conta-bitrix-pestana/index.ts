@@ -217,8 +217,8 @@ async function lectura(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok
     if (eFis) return { ok: false, respuesta: json(500, { estado: 'error', frase: 'No se ha podido leer Sumied. Vuelve a abrir la pestaña en un momento.' }) }
     d.clientes = { ...cl, fiscal }
   }
-  // BS1 · En la ficha de prueba, además, lo que hace falta para enseñar los cobros como la ficha de Sumied. Si falla, la
-  // pestaña sale como siempre y lo dice.
+  // BS1 · En la ficha de prueba, además, lo que hace falta para enseñar los cobros como la ficha de Sumied. Si falla, en el
+  // sitio del recibo lo dice (no se enseña una cifra que puede no ser la que se cobra) y el resto de la pestaña sale igual.
   if (cl && typeof cuenta === 'string' && conCobrosNuevos(m.portal, m.tipo, m.id)) {
     try {
       d.bs1 = await leerBs1({ db, cuenta, cliente: String(d.cliente), hoy: hoyEnMadrid(), pantalla: d.clientes,
