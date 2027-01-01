@@ -316,8 +316,8 @@ function Hoy({ cuenta, yo }: { cuenta: string; yo: string | null }) {
           <FueraHoy cuenta={cuenta} yo={yo} equipo={equipo} alAbrir={() => ir('/conta/crm/equipo?pestana=horarios')} />
           <div className="tar-herramientas">
             <div className="tar-tramos" role="group" aria-label="Qué">
-              <button type="button" aria-pressed={!clase} onClick={() => setClase(null)}>Para hoy<span>{buscadas.length}</span></button>
-              {CLASES.map((c) => <button key={c.clave} type="button" aria-pressed={clase === c.clave} onClick={() => setClase(c.clave)}>{c.nombre}<span>{buscadas.filter((f) => f.clase === c.clave).length}</span></button>)}
+              <button type="button" aria-pressed={!clase} onClick={() => setClase(null)}>Para hoy<span>{cargado ? buscadas.length : ''}</span></button>
+              {CLASES.map((c) => <button key={c.clave} type="button" aria-pressed={clase === c.clave} onClick={() => setClase(c.clave)}>{c.nombre}<span>{cargado ? buscadas.filter((f) => f.clase === c.clave).length : ''}</span></button>)}
             </div>
             <span className="tar-hueco" />
             <label className="tar-buscar"><Search size={14} aria-hidden /><input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar asunto o cliente" aria-label="Buscar en lo de hoy" /></label>
