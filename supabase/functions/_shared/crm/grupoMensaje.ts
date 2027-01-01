@@ -67,7 +67,7 @@ const soloPapeles = (asunto: string) => {
   return p.some((x) => PAPEL.test(x)) && p.every((x) => PAPEL.test(x) || RELLENO.test(x))
 }
 // WhatsApp y web: audio, vídeo o foto sin una palabra. No se sabe qué dice.
-const SIN_LEER = /^\[(?!doc|archivo|pdf)[^\]\n]{2,40}\]$/i
+const SIN_LEER = /^\[(?!doc|archivo|pdf|reacci|sticker)[^\]\n]{2,40}\]$/i
 
 /** Lo que se sabe sin preguntar a nadie. Null: hay que leerlo. */
 export function porRegla(e: Entrada): { grupo: Grupo; motivo: string } | null {
@@ -75,7 +75,7 @@ export function porRegla(e: Entrada): { grupo: Grupo; motivo: string } | null {
   if (/^auto-replied/i.test(c.autoSubmitted) || AUTOMATICA.test(e.asunto.trim())) return { grupo: 'gracias', motivo: 'Respuesta automática' }
   // Un boletín de alguien que no es cliente: con enlace de baja y además marcado como envío masivo. Uno solo de los dos no basta.
   if (!e.cliente && c.listUnsubscribe && (c.categoriaMasiva || /^(bulk|list|junk)$/i.test(c.precedence))) return { grupo: 'aviso', motivo: 'Envío masivo con enlace de baja' }
-  if (e.canal !== 'correo' && SIN_LEER.test(e.texto.trim())) return { grupo: 'espera', motivo: 'Audio, vídeo o imagen: no se puede leer' }
+  if (e.canal !== 'correo' && SIN_LEER.test(e.texto.trim())) return { grupo: 'espera', motivo: 'Audio, vídeo o foto: no se puede leer' }
   const palabras = soloNuevo(e.texto, e.asunto).nuevo.split('\n').map((l) => l.trim()).filter((l) => l && !FIRMA_MOVIL.test(l)).join(' ')
   if (!palabras) {
     if (e.adjuntos.length && soloPapeles(e.asunto)) return { grupo: 'documentos', motivo: 'Solo adjuntos, sin texto' }
