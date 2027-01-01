@@ -3,9 +3,12 @@
 // CRM22 · Las lecturas de la lista de clientes. Todo con RLS (la gente de la cuenta) y SIEMPRE con el account_id
 // (regla 9: las tablas son multi-cuenta). Solo se lee; nada se escribe, tampoco en Bitrix24.
 import { rpc, tabla } from '@/modules/conta/services/bd'
+import { cuotasDelMotor, type ImpagadosBd } from '@/modules/conta/facturacion/recibos/modelo'
+import { debePorCliente } from '@/modules/conta/facturacion/recibos/teDeben'
+import { clasificar } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
 import {
   armarClientes, contactosPorCliente, duplicadosPorCliente,
-  type Cliente, type FilaEstado,
+  type Cliente, type ExtrasClientes, type FilaEstado,
 } from '@/modules/conta/crm/clientes/modelo'
 
 const PAGINA = 1000
@@ -56,4 +59,22 @@ export async function leerEmpresaDeCadaCliente(cuenta: string): Promise<Map<stri
     .select('party_id, company_id')
     .eq('account_id', cuenta).not('party_id', 'is', null).not('company_id', 'is', null).order('party_id').range(d, h))
   return new Map(filas.map((f) => [f.party_id!, f.company_id!]))
+}
+
+/** CLI27 · Quién lo lleva, quién le cobra, sus tareas abiertas y su último pago, por cliente, en una sola lectura. */
+export function leerExtras(cuenta: string): Promise<ExtrasClientes> {
+  return rpc<ExtrasClientes>('conta_crm_clientes_lista', { p_cuenta: cuenta })
+}
+
+/**
+ * CLI27 · Lo que debe cada cliente hoy, en céntimos, sumando las empresas que cobran. La misma lectura y la misma cuenta que «Te deben» de
+ * Recibos y deudas (teDeben.ts): un solo sitio (regla 9).
+ */
+export async function leerDebe(cobradoras: readonly string[]): Promise<Map<string, number>> {
+  const m = new Map<string, number>()
+  for (const imp of await Promise.all(cobradoras.map((e) => rpc<ImpagadosBd>('conta_impagados', { p_company: e, p_hoy: null })))) {
+    const { cuotas, sinCuota } = cuotasDelMotor(imp)
+    for (const [party, cent] of debePorCliente(clasificar(cuotas, sinCuota, imp.hoy))) m.set(party, (m.get(party) ?? 0) + cent)
+  }
+  return m
 }

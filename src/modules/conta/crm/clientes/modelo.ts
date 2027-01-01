@@ -49,19 +49,6 @@ export interface Cliente {
   suspendido?: boolean
 }
 
-export type Filtro = 'todos' | 'activos' | 'inactivos' | 'revisar' | 'solo_renta' | 'duplicados' | 'suspendidos'
-export type Orden = 'nombre' | 'cobro' | 'revisar'
-
-export const FILTROS: { id: Filtro; etiqueta: string }[] = [
-  { id: 'activos', etiqueta: 'Activos' },
-  { id: 'inactivos', etiqueta: 'Inactivos' },
-  { id: 'revisar', etiqueta: 'Por revisar' },
-  { id: 'solo_renta', etiqueta: 'Solo renta' },
-  { id: 'duplicados', etiqueta: 'Posibles duplicados' },
-  { id: 'suspendidos', etiqueta: 'Suspendidos' },
-  { id: 'todos', etiqueta: 'Todos' },
-]
-
 const aNumero = (v: number | string | null): number | null => {
   if (v === null || v === undefined || v === '') return null
   const n = typeof v === 'number' ? v : Number(v)
@@ -128,30 +115,6 @@ export function contactosPorCliente(
   return m
 }
 
-export function cumple(c: Cliente, f: Filtro): boolean {
-  switch (f) {
-    case 'todos': return true
-    case 'activos': return c.estado === 'activo'
-    case 'inactivos': return c.estado === 'inactivo'
-    case 'revisar': return c.revisar
-    case 'solo_renta': return c.soloRenta
-    case 'duplicados': return c.duplicado !== null
-    case 'suspendidos': return !!c.suspendido
-  }
-}
-
-export function contarPorFiltro(clientes: readonly Cliente[]): Record<Filtro, number> {
-  const n: Record<Filtro, number> = { todos: clientes.length, activos: 0, inactivos: 0, revisar: 0, solo_renta: 0, duplicados: 0, suspendidos: 0 }
-  for (const c of clientes) {
-    if (c.estado === 'activo') n.activos++; else n.inactivos++
-    if (c.revisar) n.revisar++
-    if (c.soloRenta) n.solo_renta++
-    if (c.duplicado) n.duplicados++
-    if (c.suspendido) n.suspendidos++
-  }
-  return n
-}
-
 const sinAcentos = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('es-ES')
 const soloAlfanum = (t: string) => sinAcentos(t).replace(/[^a-z0-9]/g, '')
 
@@ -171,27 +134,8 @@ export function buscarClientes(clientes: readonly Cliente[], texto: string): Cli
   })
 }
 
-/** El orden: «nombre» A→Z; «cobro» de más a menos al mes (sin cobro, al final); «revisar» lo dudoso primero. */
-export function ordenarClientes(clientes: readonly Cliente[], orden: Orden): Cliente[] {
-  const porNombre = (a: Cliente, b: Cliente) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
-  const copia = [...clientes]
-  if (orden === 'cobro') return copia.sort((a, b) => (b.cobroAlMes ?? -1) - (a.cobroAlMes ?? -1) || porNombre(a, b))
-  if (orden === 'revisar') {
-    const peso = (c: Cliente) => (c.suspendido ? 0 : c.revisar ? 1 : c.duplicado ? 2 : 3)
-    return copia.sort((a, b) => peso(a) - peso(b) || porNombre(a, b))
-  }
-  return copia.sort(porNombre)
-}
-
 export function euros(n: number): string {
   return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 === 0 ? 0 : 2, useGrouping: 'always' })
-}
-
-/** La frase de debajo del título. */
-export function resumenClientes(n: Record<Filtro, number>, cobroAlMes: number): string {
-  if (n.todos === 0) return 'Aún no hay clientes en esta cuenta.'
-  const s = (k: number, uno: string, varios: string) => `${k.toLocaleString('es-ES', { useGrouping: 'always' })} ${k === 1 ? uno : varios}`
-  return `${s(n.todos, 'cliente', 'clientes')}: ${s(n.activos, 'activo', 'activos')} (${euros(cobroAlMes)} al mes en cuotas) y ${s(n.inactivos, 'inactivo', 'inactivos')}. El estado es una estimación.`
 }
 
 /** SUS1 · Marca los clientes suspendidos (los que están en el conjunto). No quita ni añade filas. */
@@ -200,12 +144,84 @@ export function marcarSuspendidos(clientes: readonly Cliente[], suspendidos: Rea
   return clientes.map((c) => (suspendidos.has(c.id) ? { ...c, suspendido: true } : c.suspendido ? { ...c, suspendido: false } : c))
 }
 
-/** CRML1 · La lista de clientes en Excel, tal como se ve (con su filtro, su búsqueda y su orden) y entera. */
-export function excelDeListaClientes(nombre: string, lista: readonly Cliente[]): ListaExcel {
+/* ── CLI27 · La lista como tabla de CRM ─────────────────────────────────────────────────────────────────────────────── */
+
+/** Lo que la tabla enseña de cada cliente además de su estado (conta_crm_clientes_lista). */
+export interface ExtraCliente {
+  /** Las empresas que le cobran una cuota en marcha. */
+  cobra: string[]
+  contable: string | null; tareas: number
+  situacion: string | null; ultimo_mes: string | null; ultimo_cent: number | null
+}
+/** `cobradoras` vacía: la cuenta no cobra por GoCardless, o quien mira no ve los cobros (RLS). */
+export interface ExtrasClientes { cobradoras: string[]; clientes: Record<string, ExtraCliente> }
+
+/** Cada cliente está en un grupo y solo en uno: los cinco suman «Todos». */
+export type Grupo = 'activos' | 'revisar' | 'solo_renta' | 'bajas' | 'sin_clasificar'
+export const GRUPOS: { id: Grupo | 'todos'; etiqueta: string }[] = [
+  { id: 'activos', etiqueta: 'Activos' }, { id: 'revisar', etiqueta: 'Por revisar' }, { id: 'solo_renta', etiqueta: 'Solo renta' },
+  { id: 'bajas', etiqueta: 'Bajas' }, { id: 'sin_clasificar', etiqueta: 'Sin clasificar' }, { id: 'todos', etiqueta: 'Todos' },
+]
+export function grupoDe(c: Cliente, x?: ExtraCliente): Grupo {
+  if (c.estado === 'activo') return 'activos'
+  if (c.revisar) return 'revisar'
+  if (c.soloRenta) return 'solo_renta'
+  // Inactivo y ya no estimado: una persona dijo «Ya no» (conta_crm_cliente_decidir).
+  return x?.situacion === 'baja' || !c.estimado ? 'bajas' : 'sin_clasificar'
+}
+
+/** Sociedad o autónomo, por la letra de su NIF. Sin NIF no se sabe. */
+export const tipoDe = (nif: string | null): 'Sociedad' | 'Autónomo' | '' => (!nif ? '' : /^[A-HJNP-SUVW]/i.test(nif) ? 'Sociedad' : 'Autónomo')
+
+/** El nombre de una empresa en una palabra: de «APELLIDOS, NOMBRE», el nombre; de una sociedad, la primera palabra. */
+export function enCorto(nombre: string): string {
+  const persona = /,/.test(nombre) && !/,\s*S\.?\s*[LAC]/i.test(nombre)
+  const p = (persona ? nombre.split(',')[1] : nombre).trim().split(/[\s,]+/)[0]
+  return persona ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p
+}
+
+/** Una línea de la tabla: el cliente con lo suyo ya unido. */
+export interface FilaCliente extends Cliente {
+  x: ExtraCliente
+  grupo: Grupo
+  /** Su empresa de contabilidad en Sumied, si se la llevamos. */
+  empresa?: string
+  /** El nombre de quien lo lleva. */
+  quien: string | null
+  /** Quién le cobra, en palabras. */
+  cobra: string | null
+  /** Lo que debe hoy, con la cuenta de Recibos y deudas. null: no se sabe (no se ha podido leer o no ve los cobros). */
+  debeCent: number | null
+}
+
+export type Tramo = 'todos' | 'deben' | 'suspendidos' | 'sin_responsable' | 'baja'
+export const TRAMOS: { id: Tramo; nombre: string; vale: (f: FilaCliente) => boolean }[] = [
+  { id: 'todos', nombre: 'Todos', vale: () => true },
+  { id: 'deben', nombre: 'Deben', vale: (f) => (f.debeCent ?? 0) > 0 },
+  { id: 'suspendidos', nombre: 'Suspendidos', vale: (f) => !!f.suspendido },
+  { id: 'sin_responsable', nombre: 'Sin responsable', vale: (f) => !f.x.contable },
+  { id: 'baja', nombre: 'De baja en Bitrix', vale: (f) => f.x.situacion === 'baja' },
+]
+
+/** Una palabra por cliente, lo más urgente primero. «Al día» solo si se sabe lo que debe. */
+export function situacionDe(f: FilaCliente): { texto: string; tono?: 'ok' | 'falta' | 'duda' } {
+  if (f.suspendido) return { texto: 'Suspendido', tono: 'falta' }
+  if ((f.debeCent ?? 0) > 0) return { texto: 'Debe', tono: 'falta' }
+  if (f.grupo === 'activos') {
+    if (f.x.situacion === 'baja') return { texto: 'De baja en Bitrix', tono: 'duda' }
+    return f.debeCent === null ? { texto: 'Activo' } : { texto: 'Al día', tono: 'ok' }
+  }
+  return { texto: { revisar: 'Por revisar', solo_renta: 'Solo renta', bajas: 'Baja', sin_clasificar: 'Sin clasificar' }[f.grupo], tono: f.grupo === 'revisar' ? 'duda' : undefined }
+}
+
+export const cuotaCent = (f: Cliente) => Math.round((f.cobroAlMes ?? 0) * 100)
+
+/** La lista en Excel, tal como se ve (con su pestaña, sus filtros y su orden) y entera. */
+export function excelDeListaClientes(nombre: string, lista: readonly FilaCliente[]): ListaExcel {
   const si = (v: unknown) => (v ? 'Sí' : null)
   return {
-    nombre, columnas: ['Cliente', 'NIF', 'Estado', 'Por qué', 'Al mes', 'Teléfono', 'Correo', 'Suspendido', 'Por revisar', 'Solo renta', 'Posible duplicado', 'Archivado'],
-    filas: lista.map((c) => [c.nombre, c.nif, `${c.estado === 'activo' ? 'Activo' : 'Inactivo'}${c.estimado ? ' (estimado)' : ''}`, c.porque, c.cobroAlMes ? { cent: Math.round(c.cobroAlMes * 100) } : null,
-      c.telefono, c.correo, si(c.suspendido), si(c.revisar), si(c.soloRenta), si(c.duplicado), si(c.archivado)]),
+    nombre, columnas: ['Cliente', 'NIF', 'Tipo', 'Lo lleva', 'Grupo', 'Situación', 'Cobra', 'Cuota al mes', 'Debe', 'Tareas', 'Teléfono', 'Correo', 'Contabilidad en Sumied', 'Último pago, mes', 'Último pago', 'Posible duplicado', 'Archivado'],
+    filas: lista.map((f) => [f.nombre, f.nif, tipoDe(f.nif) || null, f.quien ?? (f.x.contable ? 'Ya no está' : 'Sin responsable'), GRUPOS.find((g) => g.id === f.grupo)!.etiqueta, situacionDe(f).texto, f.cobra,
+      cuotaCent(f) ? { cent: cuotaCent(f) } : null, f.debeCent ? { cent: f.debeCent } : null, f.x.tareas || null, f.telefono, f.correo, si(f.empresa), f.x.ultimo_mes, f.x.ultimo_cent ? { cent: f.x.ultimo_cent } : null, si(f.duplicado), si(f.archivado)]),
   }
 }

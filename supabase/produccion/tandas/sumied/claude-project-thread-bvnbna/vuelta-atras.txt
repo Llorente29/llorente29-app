@@ -1,0 +1,3 @@
+# «Clientes», la lista · la vuelta atrás: fuera la función nueva.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-bvnbna.sql
+supabase/vuelta-atras/20270101T2200_bvnbna_clientes_lista.down.sql
