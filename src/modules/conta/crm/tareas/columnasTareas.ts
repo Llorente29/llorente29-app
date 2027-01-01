@@ -3,17 +3,18 @@ import type { CeldaExcel, ListaExcel } from '@/modules/conta/crm/listas/excel'
 import type { Columna, ColumnaElegida } from '@/modules/conta/crm/listas/columnas'
 import { nombreEstado, nombrePrioridad, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
-export type ColTarea = 'vence' | 'estado' | 'persona' | 'hecho' | 'tiempo' | 'mensajes' | 'etiquetas' | 'cliente' | 'prioridad' | 'empieza' | 'creador' | 'creada'
+export type ColTarea = 'vence' | 'estado' | 'persona' | 'hecho' | 'tiempo' | 'mensajes' | 'etiquetas' | 'cliente' | 'paso' | 'prioridad' | 'empieza' | 'creador' | 'creada'
 export const CLAVE_COLUMNAS_TAREAS = 'sumied.tareas.columnas'
 export const COLUMNAS_TAREAS: readonly Columna<ColTarea>[] = [
+  { clave: 'cliente', nombre: 'Cliente' }, { clave: 'paso', nombre: 'Siguiente paso' },
   { clave: 'vence', nombre: 'Vence' }, { clave: 'estado', nombre: 'Estado' }, { clave: 'persona', nombre: 'La lleva' }, { clave: 'hecho', nombre: 'Hecho' },
   { clave: 'tiempo', nombre: 'Tiempo' }, { clave: 'mensajes', nombre: 'Mensajes' }, { clave: 'etiquetas', nombre: 'Etiquetas' },
-  { clave: 'cliente', nombre: 'Cliente', apagada: true }, { clave: 'prioridad', nombre: 'Prioridad', apagada: true }, { clave: 'empieza', nombre: 'Empieza', apagada: true },
+  { clave: 'prioridad', nombre: 'Prioridad', apagada: true }, { clave: 'empieza', nombre: 'Empieza', apagada: true },
   { clave: 'creador', nombre: 'La creó', apagada: true }, { clave: 'creada', nombre: 'Creada', apagada: true },
 ]
-const ANCHO: Record<ColTarea, number> = { vence: 104, estado: 132, persona: 160, hecho: 104, tiempo: 116, mensajes: 72, etiquetas: 130, cliente: 180, prioridad: 96, empieza: 92, creador: 130, creada: 92 }
+const ANCHO: Record<ColTarea, number> = { cliente: 190, paso: 220, vence: 92, estado: 104, persona: 150, hecho: 74, tiempo: 104, mensajes: 68, etiquetas: 104, prioridad: 96, empieza: 92, creador: 130, creada: 92 }
 /** Las que siguen en la lista cuando es estrecha; las demás pasan a la línea de debajo del título. */
-const PRINCIPALES: readonly ColTarea[] = ['vence', 'estado', 'persona']
+const PRINCIPALES: readonly ColTarea[] = ['cliente', 'paso', 'vence', 'estado', 'persona']
 export const esExtra = (c: ColTarea) => !PRINCIPALES.includes(c)
 
 /** El reparto del ancho de la lista: entera, a media anchura y estrecha (lo lee lista.css). */
@@ -24,7 +25,7 @@ export function anchos(visibles: readonly ColumnaElegida<ColTarea>[]): Record<'-
   const pocas = todas.filter((c) => !esExtra(c))
   return {
     '--tl-cols': `${base} ${px(todas)}`, '--tl-cols-media': `${base} ${px(pocas)}`,
-    '--tl-cols-corta': `${base} ${pocas.filter((c) => c !== 'estado').map((c) => (c === 'persona' ? 'auto' : `${ANCHO[c]}px`)).join(' ')}`,
+    '--tl-cols-corta': `${base} ${pocas.filter((c) => c === 'vence' || c === 'persona').map((c) => (c === 'persona' ? 'auto' : `${ANCHO[c]}px`)).join(' ')}`,
     // Con muchas columnas, el título conserva 260 px y la lista se desliza de lado.
     '--tl-min': `${todas.reduce((s, c) => s + ANCHO[c] + 10, 0) + 352}px`,
   }
@@ -41,6 +42,7 @@ function celdas(t: TareaFila, c: ColTarea, nombreDe: (u: string | null) => strin
     case 'mensajes': return [t.sin_leer || null, t.archivos || null]
     case 'etiquetas': return [t.etiquetas.join(', ') || null]
     case 'cliente': return []
+    case 'paso': return [t.siguiente_paso ?? null]
     case 'prioridad': return [t.prioridad > 0 ? nombrePrioridad(t.prioridad) : null]
     case 'empieza': return [fecha(t.empieza_at)]
     case 'creador': return [t.creada_por ? nombreDe(t.creada_por) : null]

@@ -30,7 +30,7 @@ export default function AltaRapida({ personas, yo, sinNadie, alCrear, alVarias }
   return (
     <form className="tl-rapida" onSubmit={(e) => { e.preventDefault(); void crear() }}>
       <Plus size={16} aria-hidden />
-      <input value={v} onChange={(e) => setV(e.target.value)} aria-label="Alta rápida" placeholder="Escribe una tarea y pulsa Intro. Por ejemplo: Llamar a Hacienda mañana @Ana" />
+      <input value={v} onChange={(e) => setV(e.target.value)} aria-label="Alta rápida" placeholder="Añadir tarea: Llamar a Hacienda mañana @Ana" />
       {titulo && <span className="tl-rapida-dice" aria-live="polite">{vence ? fechaDeFila(vence) : 'Sin fecha'}, {!para ? 'sin responsable' : para === yo ? 'para ti' : `para ${persona?.nombre}`}</span>}
       {titulo && <button type="submit" className="tar-boton principal" disabled={creando}>Crear</button>}
       {!v && <button type="button" className="ia-boton" onClick={alVarias} aria-label="Varias de un tirón"><Sparkles size={14} aria-hidden /><b>Varias<span> de un tirón</span></b></button>}
