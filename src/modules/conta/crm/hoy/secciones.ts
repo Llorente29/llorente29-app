@@ -11,7 +11,8 @@ import type { BaseFiscal } from '@/modules/conta/crm/agentes/parteFiscal'
 import type { Area } from '@/modules/conta/crm/equipo/organigrama'
 import type { Responsabilidad } from '@/modules/conta/crm/equipo/papeles'
 import { diaMadrid, estaAbierta, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
-import { cola, dias, diasDesde, diaSiguiente, type FichaParada, type FilaHoy } from '@/modules/conta/crm/hoy/modelo'
+import { quienLleva } from '@/modules/conta/crm/bandejaModelo'
+import { cola, dias, diasDesde, diaSiguiente, quienTarea, type FichaParada, type FilaHoy } from '@/modules/conta/crm/hoy/modelo'
 
 const HORA = 3_600_000
 /** Un mensaje que espera desde hace tres días ya no es de hoy: es atrasado (tres, para que un fin de semana no lo mande allí). */
@@ -79,15 +80,13 @@ export function fraseHoy(hoy: number, atrasado: number): string {
 // ── Cómo va cada persona ─────────────────────────────────────────────────────────────────────────────────────────────
 export interface CargaDe { usuario: string; hoy: number; atrasado: number; masAntiguo: number }
 
-const deQuien = (c: FilaBandeja) => c.responsable ?? c.ficha_responsable
-
 /** Una fila por persona que tiene algo, la más cargada de atrasos primero. Y lo que no lleva nadie. */
 export function porPersona(x: { tareas: readonly TareaFila[]; mensajes: readonly FilaBandeja[] }, ahora: Date = new Date()): { personas: CargaDe[]; sinNadie: { tareas: number; mensajes: number; hoy: number; atrasado: number } } {
   const grupos = new Map<string, { tareas: TareaFila[]; mensajes: FilaBandeja[] }>()
   const grupo = (u: string) => { let g = grupos.get(u); if (!g) grupos.set(u, g = { tareas: [], mensajes: [] }); return g }
   const suelto = { tareas: [] as TareaFila[], mensajes: [] as FilaBandeja[] }
-  for (const t of x.tareas) if (estaAbierta(t.estado)) (t.responsable_id ? grupo(t.responsable_id) : suelto).tareas.push(t)
-  for (const c of x.mensajes) { const u = deQuien(c); (u ? grupo(u) : suelto).mensajes.push(c) }
+  for (const t of x.tareas) if (estaAbierta(t.estado)) { const u = quienTarea(t); (u ? grupo(u) : suelto).tareas.push(t) }
+  for (const c of x.mensajes) { const u = quienLleva(c); (u ? grupo(u) : suelto).mensajes.push(c) }
   const personas = [...grupos].flatMap(([usuario, g]): CargaDe[] => {
     const s = seccionar(g, ahora)
     if (s.hoy.length + s.atrasado.length === 0) return []

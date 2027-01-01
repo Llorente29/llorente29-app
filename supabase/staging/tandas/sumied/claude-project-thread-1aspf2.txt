@@ -1,0 +1,5 @@
+# Qué mensajes esperan respuesta. Se puede pasar dos veces.
+supabase/migrations/20270101T2130_1aspf2_mensajes_grupo.sql
+supabase/staging/sql/20270101_mensajes_grupo_prueba.sql
+supabase/migrations/20270101T2215_1aspf2_releer_confirmaciones.sql
+supabase/staging/sql/20270101_releer_confirmaciones_prueba.sql

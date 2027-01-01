@@ -13,16 +13,6 @@ export const canalDeLaDireccion = (search: string): FiltroCanal => {
   return c === 'correo' || c === 'whatsapp' || c === 'web' ? c : 'todo'
 }
 
-export const VISTAS: { clave: Vista; nombre: string; ayuda: string }[] = [
-  { clave: 'mias', nombre: 'Para mí', ayuda: 'Las abiertas de las que eres responsable' },
-  { clave: 'sin_asignar', nombre: 'Sin asignar', ayuda: 'Abiertas que no son de nadie todavía' },
-  { clave: 'sin_contestar', nombre: 'Sin contestar', ayuda: 'Te han escrito y nadie ha contestado' },
-  { clave: 'abiertas', nombre: 'Todas abiertas', ayuda: 'Todo lo que no está cerrado' },
-  { clave: 'por_clasificar', nombre: 'Por clasificar', ayuda: 'Quien escribe no tiene ficha ni es cliente: decides tú' },
-  { clave: 'clientes', nombre: 'Clientes sin ficha', ayuda: 'Clientes del despacho que aún no tienen ficha en Nexo' },
-  { clave: 'cerradas', nombre: 'Cerradas', ayuda: 'Cerradas en los últimos 30 días' },
-]
-
 /**
  * CRM09 · ¿Se lleva en otro CRM (Bitrix24)? Copiada de allí y sin nada más nuevo entrado por Sumied: allí se contesta,
  * así que no cuenta como «Sin contestar» ni tiene espera. Si después escribe por el WhatsApp de Sumied, vuelve a contar.
@@ -32,12 +22,17 @@ export function seLlevaFuera(c: Pick<FilaBandeja, 'externo_crm' | 'externo_hasta
   return !(c.ultima_entrada_at && c.externo_hasta && Date.parse(c.ultima_entrada_at) > Date.parse(c.externo_hasta))
 }
 
+/** HOY3 · De quién es una conversación: su responsable; si no, el de su ficha; si no, quien lleva a ese cliente en su cartera. */
+export function quienLleva(c: Pick<FilaBandeja, 'responsable' | 'ficha_responsable' | 'cartera_responsable'>): string | null {
+  return c.responsable ?? c.ficha_responsable ?? c.cartera_responsable ?? null
+}
+
 /** ¿Entra esta conversación en esta vista? `yo`: el usuario de quien mira. */
 export function enVista(c: FilaBandeja, v: Vista, yo: string | null): boolean {
   const abierta = c.estado !== 'cerrada'
   switch (v) {
-    case 'mias': return abierta && !!yo && (c.responsable ?? c.ficha_responsable) === yo
-    case 'sin_asignar': return abierta && !c.responsable && !c.ficha_responsable && !!c.registro_id && !(seLlevaFuera(c) && c.externo_responsable)
+    case 'mias': return abierta && !!yo && quienLleva(c) === yo
+    case 'sin_asignar': return abierta && !quienLleva(c) && !!c.registro_id && !(seLlevaFuera(c) && c.externo_responsable)
     case 'sin_contestar': return c.estado === 'sin_contestar' && !seLlevaFuera(c)
     case 'abiertas': return abierta
     case 'por_clasificar': return abierta && !c.registro_id && !c.cliente_nombre
@@ -54,16 +49,6 @@ export function encaja(c: FilaBandeja, busca: string): boolean {
   if (!palabras.length) return true
   const todo = sinTildes([c.nombre, c.contacto, c.ultimo_asunto, c.ultimo_texto, c.ficha_titulo, c.cliente_nombre, ...(c.etiquetas ?? [])].filter(Boolean).join(' '))
   return palabras.every((p) => todo.includes(p))
-}
-
-export function filtrar(lista: FilaBandeja[], v: Vista, yo: string | null, canal: FiltroCanal, busca: string, etiqueta: string | null): FilaBandeja[] {
-  return lista.filter((c) => enVista(c, v, yo) && (canal === 'todo' || c.canal === canal) && (!etiqueta || (c.etiquetas ?? []).includes(etiqueta)) && encaja(c, busca))
-}
-
-export function cuentas(lista: FilaBandeja[], yo: string | null, canal: FiltroCanal): Record<Vista, number> {
-  const r = Object.fromEntries(VISTAS.map((v) => [v.clave, 0])) as Record<Vista, number>
-  for (const c of lista) if (canal === 'todo' || c.canal === canal) for (const v of VISTAS) if (enVista(c, v.clave, yo)) r[v.clave]++
-  return r
 }
 
 const ZONA = 'Europe/Madrid'

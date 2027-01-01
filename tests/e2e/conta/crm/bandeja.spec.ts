@@ -3,8 +3,8 @@
 // CRM P1 · Leído y no leído en la bandeja (/conta/crm), por persona y como en Gmail, contra staging como la cuenta A,
 // con las conversaciones inventadas de la semilla seed_crmp1_bandeja_staging:
 //   · abrir una conversación la deja leída;
-//   · Mayús+U la marca no leída: lo dice, la fila va en negrita con su punto, la vista lleva su cifra y la cabecera
-//     dice cuántas hay sin leer; sigue así al recargar (está en la base, no en la pantalla);
+//   · Mayús+U la marca no leída: lo dice, la fila va en negrita con su punto, y la cifra de la sección es la de la
+//     lista; sigue así al recargar (está en la base, no en la pantalla);
 //   · Mayús+I la deja leída; «Marcar leídas» deja leídas todas las de la vista y dice cuántas;
 //   · capturas en claro y oscuro, a 1440 y a 390.
 // Lo leído es de cada persona (cada frente y cada carril entra con su usuario): dos pasadas no se pisan. Al acabar,
@@ -27,14 +27,14 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/crm')
+  await page.goto('/conta/crm?bandeja=abiertas')
 
-  const lista = page.getByRole('listbox', { name: 'Conversaciones' })
-  const uno = lista.getByRole('option').filter({ hasText: UNO })
+  const lista = page.getByRole('region', { name: 'Conversaciones' }).last()
+  const uno = lista.locator('.bdj-fila').filter({ hasText: UNO })
   await expect(uno).toBeVisible({ timeout: 30_000 })
   const aviso = page.locator('.bdj-tostada')
   const cabecera = page.locator('.bdj-lista-cabecera')
-  const todas = page.locator('.bdj-vista').filter({ hasText: 'Todas abiertas' })
+  const todas = page.locator('.bdj-vista').filter({ hasText: 'Todas las abiertas' })
   // Abrir una sin leer la marca leída sin aviso: se espera a que conteste la base antes de seguir.
   const marcada = () => page.waitForResponse((r) => r.url().includes('/rpc/conta_crm_canal_marcar_leido'))
 
@@ -48,9 +48,8 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
   await expect(aviso).toContainText(`Marcada como no leída: ${UNO}.`)
   await expect(uno).toHaveAttribute('data-sin-leer', 'true')
   await expect(uno.getByRole('img', { name: 'Sin leer' })).toBeVisible()
-  await expect(todas.locator('.bdj-num')).toHaveText(/^[1-9]\d*$/)
-  await expect(todas).toHaveAttribute('data-sin-leer', 'true')
-  await expect(cabecera).toContainText(/\d+ sin leer/)
+  // La cifra de la sección elegida es la de la lista.
+  await expect(cabecera.locator('strong + span')).toHaveText(await todas.locator('.bdj-num').innerText())
   // Sigue abierta y sin leer (no se vuelve a marcar leída sola mientras se mira).
   await page.waitForTimeout(1500)
   await expect(uno).toHaveAttribute('data-sin-leer', 'true')
@@ -73,17 +72,18 @@ test('leído y no leído por persona: abrir, Mayús+U, Mayús+I y marcar leídas
   await expect(aviso).toContainText(`Marcada como leída: ${UNO}.`)
   await expect(uno).toHaveAttribute('data-sin-leer', 'false')
 
-  // «Marcar leídas»: la dejo sin leer, me voy a otra y las marco todas desde la cabecera.
+  // «Marcar leídas»: la dejo sin leer, me voy a otra y las elijo todas desde la cabecera y las marco.
   await page.keyboard.press('Shift+U')
   // El aviso sale cuando contesta la base: hasta entonces, recargar cortaría la llamada.
   await expect(aviso).toContainText(`Marcada como no leída: ${UNO}.`)
   await page.reload()
   await expect(uno).toHaveAttribute('data-sin-leer', 'true', { timeout: 30_000 })
+  await cabecera.getByRole('checkbox').check()
   await page.getByRole('button', { name: 'Marcar leídas', exact: true }).click()
   // Con una sola, el aviso la nombra; con varias, dice cuántas.
   await expect(aviso).toContainText(/Marcada como leída: .+\.|Marcadas como leídas \d+ conversaciones\./)
   await expect(uno).toHaveAttribute('data-sin-leer', 'false')
-  await expect(cabecera).not.toContainText('sin leer')
+  await expect(page.locator('.bdj-fila[data-sin-leer="true"]')).toHaveCount(0)
 
   // A 390: la lista y la conversación, en claro y oscuro (dejo una sin leer para que se vea, y al final, leída).
   await page.setViewportSize({ width: 390, height: 844 })
@@ -110,7 +110,7 @@ test('firma del despacho: se pone en Ajustes del correo con el nombre de quien e
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/crm')
+  await page.goto('/conta/crm?bandeja=abiertas')
   await page.getByRole('button', { name: 'Ajustes del correo', exact: true }).click()
   const seccion = page.getByRole('dialog', { name: 'Ajustes del correo' }).getByRole('region', { name: 'Firma del despacho' })
   const caja = seccion.getByRole('textbox', { name: 'Firma del despacho' })
@@ -139,9 +139,9 @@ test('borrador que no se pierde y deshacer envío', async ({ page }) => {
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/crm')
-  const lista = page.getByRole('listbox', { name: 'Conversaciones' })
-  const cuatro = lista.getByRole('option').filter({ hasText: 'Borrador Inventado Cuatro' })
+  await page.goto('/conta/crm?bandeja=abiertas')
+  const lista = page.getByRole('region', { name: 'Conversaciones' }).last()
+  const cuatro = lista.locator('.bdj-fila').filter({ hasText: 'Borrador Inventado Cuatro' })
   await expect(cuatro).toBeVisible({ timeout: 30_000 })
   const texto = `Hola: la cuota de enero te la confirmo mañana. Prueba ${Date.now()}`
 
@@ -150,7 +150,7 @@ test('borrador que no se pierde y deshacer envío', async ({ page }) => {
   const caja = page.getByRole('textbox', { name: 'Tu respuesta' })
   await caja.fill(texto)
   await expect(page.getByText('Borrador guardado')).toBeVisible()
-  await lista.getByRole('option').filter({ hasText: 'Lectura Inventada Uno' }).click()
+  await lista.locator('.bdj-fila').filter({ hasText: 'Lectura Inventada Uno' }).click()
   await expect(cuatro.getByText('Borrador', { exact: true })).toBeVisible()
 
   // Recargar no lo pierde.
@@ -182,8 +182,8 @@ test('CC al contestar: la dirección mala se dice y deshacer devuelve el texto y
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/crm')
-  const cuatro = page.getByRole('listbox', { name: 'Conversaciones' }).getByRole('option').filter({ hasText: 'Borrador Inventado Cuatro' })
+  await page.goto('/conta/crm?bandeja=abiertas')
+  const cuatro = page.getByRole('region', { name: 'Conversaciones' }).last().locator('.bdj-fila').filter({ hasText: 'Borrador Inventado Cuatro' })
   await expect(cuatro).toBeVisible({ timeout: 30_000 })
   await cuatro.click()
 

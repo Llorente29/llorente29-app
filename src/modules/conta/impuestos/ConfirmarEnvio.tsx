@@ -1,6 +1,6 @@
 // src/modules/conta/impuestos/ConfirmarEnvio.tsx
 //
-// La última pregunta antes de mandar un 303, un 111 o un 115 a Hacienda: qué se manda, de quién, cuánto y cómo se paga.
+// La última pregunta antes de mandar un modelo a Hacienda: qué se manda, de quién, cuánto y cómo se paga.
 
 import { Boton, Dialogo } from '@/modules/conta/diseno'
 import { datosDelEnvio, type Envio } from './envio'

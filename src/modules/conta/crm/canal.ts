@@ -41,6 +41,8 @@ export interface FilaBandeja extends Conversacion {
   adjuntos: boolean; etiquetas: string[]; mensajes: number
   ficha_titulo: string | null; ficha_correo: string | null; ficha_telefono: string | null; ficha_paso: string | null
   ficha_responsable: string | null; ficha_importe: number | null
+  /** HOY3 · Sin responsable propio: quien lleva a su cliente en la cartera (no está escrito en la conversación). */
+  cartera_responsable?: string | null
   /** CRM09 · Copiada de otro CRM ('bitrix24'): quién la lleva allí y su último mensaje copiado (bitrixWa, aparte). */
   externo_crm?: string | null; externo_responsable?: string | null; externo_hasta?: string | null
 }
@@ -198,7 +200,30 @@ export async function borrarBloqueo(id: string): Promise<string> {
 
 /** Las abiertas y las cerradas de los últimos 30 días, con su último mensaje y su ficha (con la RLS de quien llama). */
 export async function bandeja(cuenta: string): Promise<FilaBandeja[]> {
-  return (await rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta })).map(limpia)
+  // La entera, en un solo JSON: la lista en filas la corta la API en 1.000 y se perdían mensajes sin contestar.
+  const [filas, cartera] = await Promise.all([rpc<FilaBandeja[]>('conta_crm_canal_bandeja_entera', { p_cuenta: cuenta }), porCartera(cuenta)])
+  return filas.map((c) => ({ ...limpia(c), cartera_responsable: cartera.mensaje.get(c.id) ?? null }))
+}
+
+/** HOY3 · De quién es, por su cartera, lo que no tiene responsable propio: la base lo dice, no reparte nada. */
+export interface PorCartera { tarea: ReadonlyMap<string, string>; mensaje: ReadonlyMap<string, string> }
+const enCamino = new Map<string, Promise<PorCartera>>()
+export function porCartera(cuenta: string): Promise<PorCartera> {
+  // La bandeja y las tareas se piden a la vez: una sola llamada para las dos.
+  let p = enCamino.get(cuenta)
+  if (!p) {
+    p = rpc<{ clase: 'tarea' | 'mensaje'; id: string; user_id: string }[]>('conta_crm_pendientes_cartera', { p_cuenta: cuenta })
+      .then((xs) => {
+        const r = { tarea: new Map<string, string>(), mensaje: new Map<string, string>() }
+        for (const x of xs ?? []) r[x.clase].set(x.id, x.user_id)
+        return r
+      })
+      // Sin ella, las listas salen igual que antes (por responsable): mejor eso que quedarse sin mensajes ni tareas.
+      .catch((e) => { console.warn('No se ha podido leer lo de cada cartera', e); return { tarea: new Map<string, string>(), mensaje: new Map<string, string>() } })
+      .finally(() => enCamino.delete(cuenta))
+    enCamino.set(cuenta, p)
+  }
+  return p
 }
 
 /** BCH · Las conversaciones de correo cuyo correo coincide con varios clientes: la base no elige; con cuántos coincide. */

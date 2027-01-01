@@ -1,0 +1,5 @@
+# «Hoy»: lo de cada persona, también por su cartera. Rama claude/project-thread-wno3xh.
+#
+#   2000  Una función nueva que solo lee. No toca ninguna fila ni nada de lo que ya hay. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-wno3xh.sql
+supabase/migrations/20270101T2000_wno3xh_hoy_cartera.sql

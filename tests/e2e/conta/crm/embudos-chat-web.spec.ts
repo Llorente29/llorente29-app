@@ -44,7 +44,7 @@ test('el chat de la web: encenderlo, escribir desde fuera, contestar y que lo le
   await visita.getByRole('button', { name: 'Enviar' }).click()
   await expect(visita.getByRole('log')).toContainText(`¿Lleváis autónomos? ${marca}`, { timeout: 30_000 })
 
-  await page.goto('/conta/crm?canal=web')
+  await page.goto('/conta/crm?canal=web&bandeja=abiertas')
   await page.locator('.bdj-fila').filter({ hasText: nombre }).click({ timeout: 30_000 })
   await expect(page.getByText('Está en la web ahora')).toBeVisible({ timeout: 30_000 })
   await page.getByLabel('Tu respuesta').fill(`Sí, te ayudamos. ${marca}`)

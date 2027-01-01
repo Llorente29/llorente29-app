@@ -8,7 +8,7 @@
 //              token y consulta los 303 de su NIF del año pasado (la consulta
 //              exige un modelo y un ejercicio). Si contesta, aunque sea con 0,
 //              funciona.
-//   presentar  El 303 (tablero 9), el 111 y el 115: los mismos pasos, y de cada
+//   presentar  El 303 (tablero 9), 111, 115, 130, 131 y 390: los mismos pasos, y de cada
 //              modelo solo cambia su fichero (PIEZAS). En este orden, y cada paso para si falla:
 //                1. la base dice si se puede (token de esa persona para ESA
 //                   declaración, «Revisado», sin errores) y da los datos;
@@ -54,6 +54,7 @@ import { comprobar190, FicheroNoVale as FicheroNoVale190, generar190, type Datos
 import { comprobar180, FicheroNoVale as FicheroNoVale180, generar180, type Datos180, type Inmueble180 } from '../impuestos/modelo180.ts'
 import { FicheroNoValeRetenciones, generarRetenciones, type DatosRetenciones, type ModeloRetenciones } from '../impuestos/modeloRetenciones.ts'
 import { DR_RETENCIONES } from '../impuestos/drRetenciones.ts'
+import { envio130, envio131, type EnvioFraccionado, FicheroNoValeFraccionado } from '../estimacion/ficheroFraccionado.ts'
 import { type Hacienda, PuertaCerrada, RespuestaRara, type ResultadoPresentar } from './puerta.ts'
 
 export interface Dependencias {
@@ -143,12 +144,12 @@ export async function probar(d: Dependencias, a: { usuario: string; confirmacion
   }
 }
 
-// ── Presentar: el 303, el 111 y el 115, con los mismos pasos ────────────────
+// ── Presentar: los mismos pasos para todos los modelos ──────────────────────
 interface DatosEnvio {
   modelo: string; ejercicio: number; periodo: string; nif: string; nombre: string; iban: string | null
-  /** De una persona física, en el 111 y el 115: aparte de los apellidos. */
+  /** De una persona física, salvo en el 303: aparte de los apellidos. */
   nombre_pila?: string | null
-  casillas: Record<string, number>; declaracion: string; cuenta: string
+  casillas: Record<string, number>; declaracion: string; cuenta: string; empresa?: string
 }
 interface DatosFichero extends DatosEnvio {
   tipo: Datos303['tipo']; redeme: boolean; sii: boolean; sin_actividad: boolean
@@ -158,7 +159,14 @@ interface DatosFichero extends DatosEnvio {
 interface DatosRet extends DatosEnvio { modelo: ModeloRetenciones; tipo: DatosRetenciones['tipo'] }
 
 /** Lo único que cambia de un modelo a otro: su diseño y cómo se escribe su fichero. Lanza con lo que no vale. */
-interface PiezaEnvio { diseno: string; escribir(x: DatosEnvio, programa: Dependencias['programa']): string }
+interface PiezaEnvio { diseno: string; escribir(x: DatosEnvio, programa: Dependencias['programa'], base: ClienteBase): string | Promise<string> }
+
+/** Por el envío directo, Hacienda pide el NIF de quien hace el programa (para subirlo a mano va en blanco). */
+const SIN_DESARROLLO = 'Falta el NIF de la empresa que hace el programa (lo pone la administración de Sumied).'
+
+/** Lo que dice el fichero cuando no vale, sea del modelo que sea. */
+const fallosDe = (e: unknown): string[] =>
+  e instanceof FicheroNoVale || e instanceof FicheroNoValeRetenciones || e instanceof FicheroNoVale390 || e instanceof FicheroNoValeFraccionado ? e.fallos : ['No se ha podido generar el fichero.']
 
 const datos303 = (datos: DatosFichero, programa: Dependencias['programa']): Datos303 => ({
   ejercicio: datos.ejercicio, periodo: datos.periodo, nif: datos.nif, nombre: datos.nombre, tipo: datos.tipo, redeme: datos.redeme,
@@ -171,11 +179,41 @@ const datosRetenciones = (x: Omit<DatosRet, 'declaracion' | 'cuenta'>, programa:
 const piezaRetenciones = (modelo: ModeloRetenciones): PiezaEnvio => ({
   diseno: DR_RETENCIONES[modelo].version,
   escribir(x, programa) {
-    // Para subirlo a mano va en blanco; por el envío directo Hacienda lo pide.
-    if (!programa.nifDesarrollo.trim()) throw new FicheroNoValeRetenciones(['Falta el NIF de la empresa que hace el programa (lo pone la administración de Sumied).'])
+    if (!programa.nifDesarrollo.trim()) throw new FicheroNoValeRetenciones([SIN_DESARROLLO])
     return generarRetenciones(datosRetenciones(x as DatosRet, programa))
   },
 })
+const piezaFraccionado = (diseno: string, escribir: typeof envio130): PiezaEnvio => ({
+  diseno,
+  escribir(x, programa) {
+    if (!programa.nifDesarrollo.trim()) throw new FicheroNoValeFraccionado([SIN_DESARROLLO])
+    return escribir(x as DatosEnvio & EnvioFraccionado, programa)
+  },
+})
+
+/** El 390, como lo da conta_impuesto_390_fichero. */
+interface DatosBase390 {
+  ejercicio: number; nif: string; nombre: string; nombre_pila: string | null; redeme: boolean; criterio_caja: boolean
+  actividades: { descripcion: string; codigo: string; epigrafe: string }[]; casillas: Record<string, number>
+  prorrata?: { tipo: 'G' | 'E'; definitiva: number; con_derecho: number; sin_derecho: number; cnae: string | null } | null
+}
+/** El fichero del 390, comprobado: el mismo para bajarlo y para mandarlo. */
+async function escribir390(base: ClienteBase, empresa: string, x: DatosBase390, programa: Dependencias['programa']): Promise<string> {
+  // «D · Declaración anual 347»: sí cuando el 347 de ese año tiene declarados (los mismos que saldrían en su fichero).
+  const t347 = await rpc<{ terceros: unknown[] }>(base, 'conta_347_desde_los_libros', { p_company: empresa, p_anio: x.ejercicio })
+  const d: Datos390 = {
+    ejercicio: x.ejercicio, nif: x.nif, nombre: x.nombre, nombrePila: x.nombre_pila, redeme: x.redeme, criterioCaja: x.criterio_caja, concurso: false,
+    ...(x.prorrata ? { prorrata: { tipo: x.prorrata.tipo, definitiva: Number(x.prorrata.definitiva), conDerecho: Number(x.prorrata.con_derecho), cnae: x.prorrata.cnae ?? '',
+      operaciones: Math.round((Number(x.prorrata.con_derecho) + Number(x.prorrata.sin_derecho)) * 100) / 100 } } : {}),
+    actividades: x.actividades, presenta347: (t347?.terceros?.length ?? 0) > 0,
+    casillas: Object.fromEntries(Object.entries(x.casillas).map(([k, v]) => [k, Number(v)])), programa,
+  }
+  const fichero = generar390(d)
+  const c = comprobar390(fichero, d)
+  if (!c.ok) throw new FicheroNoVale390(c.fallos)
+  return fichero
+}
+
 const PIEZAS: Record<string, PiezaEnvio | undefined> = {
   '303': {
     diseno: 'DR303e26v101',
@@ -189,7 +227,13 @@ const PIEZAS: Record<string, PiezaEnvio | undefined> = {
   },
   '111': piezaRetenciones('111'),
   '115': piezaRetenciones('115'),
+  '130': piezaFraccionado('DR130e15v12', envio130),
+  '131': piezaFraccionado('DR131_2026', envio131),
+  '390': { diseno: 'dr390e2026', escribir: (x, programa, base) => escribir390(base, x.empresa ?? '', x as DatosEnvio & DatosBase390, programa) },
 }
+
+/** Cómo se llama en cada pantalla apuntar lo que ya está en Hacienda. */
+const apuntalo = (modelo: string) => (modelo === '130' || modelo === '131' ? '«Marcar como presentado»' : '«Ya lo presenté»')
 
 /** Lo que se dice de un envío al entorno de pruebas de Hacienda: nunca «Presentado». */
 const ES_PRUEBA = 'PRUEBA, no es una presentación.'
@@ -218,9 +262,9 @@ export async function presentar(d: Dependencias, a: { usuario: string; confirmac
   let fichero = ''
   let fallos: string[] = []
   try {
-    fichero = pieza.escribir(datos, d.programa)
+    fichero = await pieza.escribir(datos, d.programa, d.base)
   } catch (e) {
-    fallos = e instanceof FicheroNoVale || e instanceof FicheroNoValeRetenciones ? e.fallos : ['No se ha podido generar el fichero.']
+    fallos = fallosDe(e)
   }
   await rpc(d.base, 'conta_impuesto_envio_fichero', {
     p_return: a.declaracion, p_ok: fallos.length === 0, p_fallos: fallos, p_huella: fichero ? await d.sha256(fichero) : null, p_diseno: pieza.diseno,
@@ -253,7 +297,7 @@ export async function presentar(d: Dependencias, a: { usuario: string; confirmac
     if (ya.length > 0) {
       const p = ya[0]
       const mensaje = `No se ha presentado: Hacienda ya tiene ${quien} de esta empresa (presentado el ${fechaEs(p.fechaHora)}, justificante ${p.justificante ?? '—'}). ` +
-        'Si es el tuyo, apúntalo con «Ya lo presenté» y su CSV; otra presentación sería complementaria.'
+        `Si es el tuyo, apúntalo con ${apuntalo(modelo)} y su CSV; otra presentación sería complementaria.`
       await apuntar('query', 'ok', mensaje, null, { encontradas: ya.length })
       await cerrarUso('error', mensaje)
       return { ok: false, motivo: 'ya_presentada', mensaje }
@@ -275,7 +319,7 @@ export async function presentar(d: Dependencias, a: { usuario: string; confirmac
     const f = porQueFalla(e)
     const incierto = f.incierto || f.motivo === 'fallo'
     const mensaje = !incierto ? f.mensaje
-      : `${f.motivo === 'fallo' ? 'Se ha cortado al enviarlo y no sabemos si ha llegado a Hacienda.' : f.mensaje} Si al comprobarlo ya está presentado, apúntalo con «Ya lo presenté» y su CSV.`
+      : `${f.motivo === 'fallo' ? 'Se ha cortado al enviarlo y no sabemos si ha llegado a Hacienda.' : f.mensaje} Si al comprobarlo ya está presentado, apúntalo con ${apuntalo(modelo)} y su CSV.`
     await apuntar('present', 'error', mensaje, null, { motivo: f.motivo, incierto }).catch(() => {})
     await cerrarUso('error', mensaje).catch(() => {})
     return { ok: false, motivo: f.motivo, mensaje, incierto }
@@ -312,7 +356,7 @@ export async function presentar(d: Dependencias, a: { usuario: string; confirmac
     await cerrarUso('ok', dicho, r.csv).catch(() => {})
     return {
       ok: false, motivo: 'sin_apuntar', csv: r.csv, justificante: r.justificante,
-      mensaje: `${dicho} ESTÁ PRESENTADO: no lo mandes otra vez. Copia su CSV, ${r.csv}, y apúntalo con «Ya lo presenté fuera».`,
+      mensaje: `${dicho} ESTÁ PRESENTADO: no lo mandes otra vez. Copia su CSV, ${r.csv}, y apúntalo con ${modelo === '130' || modelo === '131' ? apuntalo(modelo) : '«Ya lo presenté fuera»'}.`,
     }
   }
   await cerrarUso('ok', `Presentado ${quien}. Justificante ${r.justificante ?? '—'}.`, r.csv).catch(() => {})
@@ -433,7 +477,7 @@ export async function fichero303(base: ClienteBase, programa: Dependencias['prog
     const datos = await rpc<Omit<DatosFichero, 'declaracion' | 'cuenta'>>(base, 'conta_impuesto_303_fichero', { p_return: a.declaracion })
     let fichero: string
     try {
-      fichero = PIEZAS['303']!.escribir(datos as DatosFichero, programa)
+      fichero = await PIEZAS['303']!.escribir(datos as DatosFichero, programa, base)
     } catch (e) {
       const fallos = e instanceof FicheroNoVale ? e.fallos : ['No se ha podido generar el fichero.']
       return { ok: false, motivo: 'fichero', mensaje: `El fichero no cumple el diseño de Hacienda: ${fallos.join(' ')}`, fallos }
@@ -502,29 +546,15 @@ export async function fichero390(base: ClienteBase, programa: Dependencias['prog
   try {
     const puede = await rpc<boolean>(base, 'conta_impuesto_gestiona', { p_user: a.usuario, p_company: a.empresa })
     if (puede !== true) return { ok: false, motivo: 'no_deja', mensaje: 'No puedes bajar el fichero de los impuestos de esta empresa.' }
-    const x = await rpc<{
-      ejercicio: number; nif: string; nombre: string; nombre_pila: string | null; redeme: boolean; criterio_caja: boolean
-      actividades: { descripcion: string; codigo: string; epigrafe: string }[]; casillas: Record<string, number>
-      prorrata?: { tipo: 'G' | 'E'; definitiva: number; con_derecho: number; sin_derecho: number; cnae: string | null } | null
-    }>(base, 'conta_impuesto_390_fichero', { p_return: a.declaracion, p_user: a.usuario })
-    // «D · Declaración anual 347»: sí cuando el 347 de ese año tiene declarados (los mismos que saldrían en su fichero).
-    const t347 = await rpc<{ terceros: unknown[] }>(base, 'conta_347_desde_los_libros', { p_company: a.empresa, p_anio: x.ejercicio })
-    const d: Datos390 = {
-      ejercicio: x.ejercicio, nif: x.nif, nombre: x.nombre, nombrePila: x.nombre_pila, redeme: x.redeme, criterioCaja: x.criterio_caja, concurso: false,
-      ...(x.prorrata ? { prorrata: { tipo: x.prorrata.tipo, definitiva: Number(x.prorrata.definitiva), conDerecho: Number(x.prorrata.con_derecho), cnae: x.prorrata.cnae ?? '',
-        operaciones: Math.round((Number(x.prorrata.con_derecho) + Number(x.prorrata.sin_derecho)) * 100) / 100 } } : {}),
-      actividades: x.actividades, presenta347: (t347?.terceros?.length ?? 0) > 0,
-      casillas: Object.fromEntries(Object.entries(x.casillas).map(([k, v]) => [k, Number(v)])), programa,
-    }
+    const x = await rpc<DatosBase390>(base, 'conta_impuesto_390_fichero', { p_return: a.declaracion, p_user: a.usuario })
     let fichero: string
     try {
-      fichero = generar390(d)
+      fichero = await escribir390(base, a.empresa, x, programa)
     } catch (e) {
-      const fallos = e instanceof FicheroNoVale390 ? e.fallos : ['No se ha podido generar el fichero.']
+      if (e instanceof AlmacenNoDeja) throw e
+      const fallos = fallosDe(e)
       return { ok: false, motivo: 'fichero', mensaje: `El fichero no cumple el diseño de Hacienda: ${fallos.join(' ')}`, fallos }
     }
-    const c = comprobar390(fichero, d)
-    if (!c.ok) return { ok: false, motivo: 'fichero', mensaje: `El fichero no cumple el diseño de Hacienda: ${c.fallos.join(' ')}`, fallos: c.fallos }
     return {
       ok: true, fichero, nombre: `390_${x.ejercicio}.txt`,
       mensaje: `El fichero del 390 de ${x.ejercicio}, comprobado contra el diseño de Hacienda. Antes de presentarlo, súbelo al «Importar» de la sede para que lo valide la AEAT.`,

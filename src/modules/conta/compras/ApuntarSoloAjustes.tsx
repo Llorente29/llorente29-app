@@ -68,6 +68,7 @@ export function ApuntarSoloAjustes() {
         <LoQueApuntaSolo estimacion={estimacion} />
         <p style={{ margin: '4px 0 0' }}>Lo demás se queda en «Por revisar», con una frase de por qué la miras tú.</p>
       </div>
+      {d?.sigue && <p className="cx-ayuda" style={{ margin: 0 }}>Ahora sigue lo normal del despacho. Si lo cambias aquí, deja de seguirlo.</p>}
       {d?.quien && d.cuando && <p className="cx-ayuda" style={{ margin: 0 }}>Lo cambió {d.quien} el {fechaLarga(d.cuando.slice(0, 10))}.</p>}
       {datos.error && <p className="cx-ayuda cxt-ambar" role="note">No he podido leer si está encendido: {datos.error}</p>}
       <Resultado hecho={hecho} fallo={fallo} />

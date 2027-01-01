@@ -1,0 +1,5 @@
+# «Tareas»: el siguiente paso de cada tarea, en la lista. Rama claude/project-thread-gfzjvx.
+#
+#   2130  Una función nueva que solo lee. No toca ninguna fila ni nada de lo que ya hay. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-gfzjvx.sql
+supabase/migrations/20270101T2130_gfzjvx_tareas_siguiente_paso.sql

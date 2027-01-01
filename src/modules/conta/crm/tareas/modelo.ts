@@ -21,6 +21,8 @@ export interface TareaFila {
   vence_at: string | null
   empieza_at: string | null
   responsable_id: string | null
+  /** HOY3 · Sin responsable: quien lleva a su cliente en la cartera (solo lo rellena lo que lee Hoy). */
+  cartera_responsable?: string | null
   creada_por: string | null
   registro_id: string | null
   registro_titulo: string | null
@@ -44,6 +46,7 @@ export interface TareaFila {
   sin_leer: number
   minutos: number
   estimado_min: number | null
+  siguiente_paso?: string | null
 }
 
 export interface FiltroTareas {
@@ -434,6 +437,7 @@ export function opcionesDeFecha(ahora: Date = new Date()): { nombre: string; dia
 
 /** La fecha de una fila: «Ayer», «Hoy», «Mañana», «mar 12 ene» o «Sin fecha». */
 export function fechaDeFila(vence: string | null, ahora: Date = new Date()): string {
+  if (vence && ahora.getTime() - Date.parse(vence) > 180 * 864e5) return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(vence))
   if (!vence) return 'Sin fecha'
   const rel = relativoDias(vence, ahora)
   return rel === 'hoy' || rel === 'mañana' || rel === 'ayer' ? rel[0].toUpperCase() + rel.slice(1) : diaCorto(vence)
@@ -449,7 +453,7 @@ export function filtrarTareas(tareas: TareaFila[], f: FiltroLista, ahora: Date =
   return tareas.filter((t) => {
     if (!f.cerradas && !estaAbierta(t.estado)) return false
     if (f.ficha && t.registro_id !== f.ficha) return false
-    if (f.persona && (f.persona === NADIE ? t.responsable_id !== null : t.responsable_id !== f.persona)) return false
+    if (f.persona && quienTarea(t) !== (f.persona === NADIE ? null : f.persona)) return false
     if (f.vencidas && plazo(t, ahora) !== 'vencidas') return false
     if (f.sinLeer && !t.sin_leer) return false
     if (f.estado && t.estado !== f.estado) return false
@@ -464,11 +468,11 @@ export interface GrupoTareas { clave: string; nombre: string; tareas: TareaFila[
 
 /** Los grupos de la lista, en su orden: por plazo, por cliente (alfabético, «Sin cliente» al final) o por persona («Sin responsable» primero). */
 export function gruposDe(tareas: TareaFila[], agrupar: Agrupar, nombreDe: (u: string | null) => string): GrupoTareas[] {
-  if (agrupar === 'plazo') return agruparPorColumna(tareas)
+  if (agrupar === 'plazo') return gruposPorTramo(tareas)
   const grupos = new Map<string, GrupoTareas>()
   for (const t of tareas) {
-    const clave = (agrupar === 'cliente' ? t.registro_id : t.responsable_id) ?? ''
-    const nombre = agrupar === 'cliente' ? (t.registro_id ? t.registro_titulo ?? 'Cliente sin nombre' : 'Sin cliente') : nombreDe(t.responsable_id)
+    const clave = (agrupar === 'cliente' ? t.registro_id : quienTarea(t)) ?? ''
+    const nombre = agrupar === 'cliente' ? (t.registro_id ? t.registro_titulo ?? 'Cliente sin nombre' : 'Sin cliente') : nombreDe(quienTarea(t))
     const g = grupos.get(clave) ?? { clave, nombre, tareas: [] }
     g.tareas.push(t)
     grupos.set(clave, g)
@@ -601,8 +605,9 @@ export function planDe(tareas: readonly TareaFila[], dias: readonly string[], ah
   const personas = new Map<string | null, PersonaPlan>()
   for (const t of tareas) {
     if (!estaAbierta(t.estado)) continue
-    const p = personas.get(t.responsable_id) ?? { userId: t.responsable_id, barras: [], filas: 0, fuera: [], sinFecha: [], previstos: 0, sinPrever: 0 }
-    personas.set(t.responsable_id, p)
+    const suya = quienTarea(t)
+    const p = personas.get(suya) ?? { userId: suya, barras: [], filas: 0, fuera: [], sinFecha: [], previstos: 0, sinPrever: 0 }
+    personas.set(suya, p)
     if (!t.vence_at) { p.sinFecha.push(t); continue }
     const vence = diaMadrid(new Date(t.vence_at))
     const empieza = t.empieza_at ? diaMadrid(new Date(t.empieza_at)) : vence
@@ -646,4 +651,63 @@ export function capacidadDe(userId: string, dias: readonly string[], h: Pick<Hor
     const semana = new Date(`${d}T12:00:00Z`).getUTCDay() || 7
     return tramos.filter((t) => t.dia === semana).reduce((s, t) => s + minutos(t.hasta) - minutos(t.desde), 0)
   })
+}
+
+// ── De quién es y qué cuenta. Lo usan «Tareas» y «Hoy»: el mismo concepto da el mismo número (regla 9) ──
+/** HOY3 · De quién es una tarea: su responsable; si no, quien lleva a ese cliente en su cartera. */
+export const quienTarea = (t: Pick<TareaFila, 'responsable_id' | 'cartera_responsable'>): string | null => t.responsable_id ?? t.cartera_responsable ?? null
+
+/** Sin las partes cuya tarea también está en la lista: van dentro de ella. Una parte cuya tarea no está (es de otro, o se cerró) se queda. */
+export function sinPartes<T extends Pick<TareaFila, 'id' | 'padre_id'>>(tareas: readonly T[]): T[] {
+  const ids = new Set(tareas.map((t) => t.id))
+  return tareas.filter((t) => !t.padre_id || !ids.has(t.padre_id))
+}
+
+/**
+ * Las de una vista, con la cartera puesta: «Mías» son las de mi nombre y las que nadie lleva de un cliente de mi cartera;
+ * «Sin responsable», solo las que no son de nadie de las dos maneras. `sueltas` son las que no tienen responsable puesto.
+ */
+export function deLaVista(vista: Vista, filas: readonly TareaFila[], sueltas: readonly TareaFila[], cartera: ReadonlyMap<string, string>, yo: string | null): TareaFila[] {
+  const con = (t: TareaFila): TareaFila => ({ ...t, cartera_responsable: t.responsable_id ? null : cartera.get(t.id) ?? null })
+  if (vista === 'sin_asignar') return filas.map(con).filter((t) => !quienTarea(t))
+  if (vista !== 'hago' || !yo) return filas.map(con)
+  const ya = new Set(filas.map((t) => t.id))
+  return [...filas.map(con), ...sueltas.map(con).filter((t) => !ya.has(t.id) && quienTarea(t) === yo)]
+}
+
+// ── Tramos: lo que se elige arriba de la lista. Cada tarea abierta está en UNO; sumados dan el número de la pestaña (regla 9) ──
+export type Tramo = 'hoy' | 'siete' | 'despues' | 'sin_fecha' | 'antiguas' | 'todas'
+export const TRAMOS: { clave: Tramo; nombre: string }[] = [
+  { clave: 'hoy', nombre: 'Para hoy' }, { clave: 'siete', nombre: 'Próximos 7 días' }, { clave: 'despues', nombre: 'Más adelante' },
+  { clave: 'sin_fecha', nombre: 'Sin fecha' }, { clave: 'antiguas', nombre: 'Antiguas' }, { clave: 'todas', nombre: 'Todas' },
+]
+/** Lo que casi seguro ya no vale. La misma vara en «Tareas» y en «Hoy». */
+export const DIAS_ANTIGUA = 60
+const retraso = (t: Pick<TareaFila, 'vence_at'>, hoy: string) => Math.round((Date.parse(hoy) - Date.parse(diaMadrid(new Date(t.vence_at!)))) / 864e5)
+/** Antigua: nadie la ha empezado y venció (o, sin fecha, se creó) hace más de 60 días. Lo empezado nunca lo es. */
+export const esAntigua = (t: Pick<TareaFila, 'estado' | 'vence_at' | 'creado_at'>, ahora: Date = new Date()): boolean =>
+  t.estado === 'pendiente' && retraso({ vence_at: t.vence_at ?? t.creado_at }, diaMadrid(ahora)) > DIAS_ANTIGUA
+export function tramoDe(t: Pick<TareaFila, 'estado' | 'vence_at' | 'creado_at'>, ahora: Date = new Date()): Exclude<Tramo, 'todas'> {
+  if (esAntigua(t, ahora)) return 'antiguas'
+  if (!t.vence_at) return 'sin_fecha'
+  const edad = retraso(t, diaMadrid(ahora))
+  return edad >= 0 ? 'hoy' : edad >= -7 ? 'siete' : 'despues'
+}
+/** Por fecha; las que no la tienen, al final y la recién creada primero. */
+const porFecha = (a: TareaFila, b: TareaFila) => (a.vence_at ?? '9').localeCompare(b.vence_at ?? '9')
+  || (a.vence_at ? a.titulo.localeCompare(b.titulo, 'es') : (b.creado_at ?? '').localeCompare(a.creado_at ?? ''))
+function gruposPorTramo(tareas: TareaFila[], ahora: Date = new Date()): GrupoTareas[] {
+  const hoy = diaMadrid(ahora)
+  const veces = new Map<string, number>()
+  for (const t of tareas) if (tramoDe(t, ahora) === 'antiguas') veces.set(t.titulo, (veces.get(t.titulo) ?? 0) + 1)
+  const de = (t: TareaFila): [string, string, number] => {
+    if (!estaAbierta(t.estado)) return ['cerradas', 'Cerradas', 99]
+    const tr = tramoDe(t, ahora)
+    if (tr === 'hoy') { const r = retraso(t, hoy); return r === 0 ? ['hoy', 'Vencen hoy', 0] : r <= 7 ? ['tarde', 'De 1 a 7 días de retraso', 1] : ['muy', 'Más de 7 días de retraso', 2] }
+    if (tr === 'antiguas') return (veces.get(t.titulo) ?? 0) >= 5 ? [`r-${t.titulo}`, `«${t.titulo}», repetida`, 20 - veces.get(t.titulo)! / 1000] : ['antiguas', 'Antiguas', 30]
+    return tr === 'siete' ? ['siete', 'Próximos 7 días', 3] : tr === 'despues' ? ['despues', 'Más adelante', 4] : ['sin_fecha', 'Sin fecha', 5]
+  }
+  const g = new Map<string, GrupoTareas & { n: number }>()
+  for (const t of tareas) { const [clave, nombre, n] = de(t); const x = g.get(clave) ?? { clave, nombre, n, tareas: [] }; x.tareas.push(t); g.set(clave, x) }
+  return [...g.values()].sort((a, b) => a.n - b.n).map((x) => ({ clave: x.clave, nombre: x.nombre, tareas: [...x.tareas].sort(porFecha) }))
 }

@@ -1,0 +1,3 @@
+# La vuelta atrás de volver a leer las confirmaciones. Rama claude/project-thread-1aspf2.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-1aspf2.sql
+supabase/vuelta-atras/20270101T2215_1aspf2_releer_confirmaciones.down.sql

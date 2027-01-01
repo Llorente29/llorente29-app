@@ -1,0 +1,8 @@
+{
+ "_que": "Los 130 presentados desde el correo del despacho · dos tablas, ocho funciones y una tarea nuevas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T18:25Z",
+ "tanda": {
+  "supabase/migrations/20270101T2000_7h81uf_130_presentados_del_correo.sql": "d0296dcf72b458d5e4047e4515ea8a42"
+ },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

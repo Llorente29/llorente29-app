@@ -1,0 +1,5 @@
+# Volver a leer las confirmaciones con las instrucciones corregidas. Rama claude/project-thread-1aspf2.
+#
+#   2215  Un update con where en la tabla nueva de la 2130. Ninguna conversación ni mensaje cambia. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-1aspf2.sql
+supabase/migrations/20270101T2215_1aspf2_releer_confirmaciones.sql

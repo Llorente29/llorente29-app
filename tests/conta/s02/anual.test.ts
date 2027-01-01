@@ -107,6 +107,8 @@ describe('ANU1a · el 390 lo calcula Sumied', () => {
     // ANU1b · el fichero del 390 ya sale: calculado y sin errores ni avisos sin mirar, no hay nada que lo pare.
     expect(porQueNoFichero(calculado, [])).toBeNull()
     expect(porQueNoFichero(calculado, [{ resultado: 'error', aceptado: false }])).toMatch(/una cosa/)
+    // Lo que falló en el último fichero o envío no impide repetirlo.
+    expect(porQueNoFichero(calculado, [{ clave: 'file_layout', resultado: 'error', aceptado: false }])).toBeNull()
   })
   it('la tarjeta enseña el resultado [86], no «retenidos»', () => {
     const t = tarjetaAnual(modelo({ modelo: '390' }, { casillas: [{ casilla: '86', valor: 20149.63, texto: null, origen: 'calculated', motivo: null }] }), '2027-01-10', 2026)

@@ -1,6 +1,6 @@
 // AUT1 · Ajustes › Automatización: qué dice cada entrada y cuándo avisa de que se ha parado.
 import { describe, expect, it } from 'vitest'
-import { estadoBanco, estadoCorreo, estadoDrive, estadoProveedores, repartirSolas, textoEsperas } from '@/modules/conta/automatizacion/entradas'
+import { estadoBanco, estadoCorreo, estadoDrive, estadoProveedores, textoEsperas } from '@/modules/conta/automatizacion/entradas'
 import type { CarpetaDrive } from '@/modules/conta/services/driveService'
 import type { DatosFuentes } from '@/modules/conta/lib/puerta'
 
@@ -48,15 +48,11 @@ describe('AUT1 · correo, proveedores y banco', () => {
   })
 })
 
-describe('AUT1 · lo que queda y el reparto del despacho', () => {
+describe('AUT1 · lo que queda para una persona', () => {
   const d = (n: number, avisa: boolean) => ({ ajustes: { lo_que_falta: avisa, margen: 5 }, fuentes: Array.from({ length: n }, () => ({ activa: true })) }) as unknown as DatosFuentes
   it('qué esperas', () => {
     expect(textoEsperas(d(0, true))).toBe('No se espera ningún documento concreto cada mes.')
     expect(textoEsperas(d(8, true))).toBe('8 documentos cada mes · avisa si se retrasa más de 5 días')
     expect(textoEsperas(d(1, false))).toBe('1 documento cada mes · los avisos están apagados')
-  })
-  it('cada empresa en una lista y solo en una; sin ajuste guardado, solo prepara', () => {
-    const r = repartirSolas([{ id: '1' }, { id: '2' }, { id: '3' }], new Set(['2', 'de-otra']))
-    expect(r).toEqual({ solas: [{ id: '2' }], preparan: [{ id: '1' }, { id: '3' }] })
   })
 })

@@ -4,6 +4,8 @@
 // las paradas sin tarea abierta (20261213T0645, con la RLS de quien llama). Las tareas y los mensajes se leen con lo de
 // siempre (tareas/api y canal).
 import { rpc, tabla } from '@/modules/conta/services/bd'
+import { porCartera } from '@/modules/conta/crm/canal'
+import { leerTareas } from '@/modules/conta/crm/tareas/api'
 import type { BaseFiscal } from '@/modules/conta/crm/agentes/parteFiscal'
 import type { Area } from '@/modules/conta/crm/equipo/organigrama'
 import type { FichasHoy, Quien } from '@/modules/conta/crm/hoy/modelo'
@@ -13,6 +15,12 @@ export const POR_PAGINA = 50
 
 export const leerFichasHoy = (cuenta: string, quien: Quien, desde = 0, limite = POR_PAGINA) =>
   rpc<FichasHoy>('conta_crm_hoy_fichas', { p_cuenta: cuenta, p_quien: quien, p_desde: desde, p_limite: limite })
+
+/** HOY3 · Las tareas de Hoy: las de siempre y, en las que no tienen responsable, quien lleva a su cliente en la cartera. */
+export async function leerTareasHoy(cuenta: string) {
+  const [tareas, cartera] = await Promise.all([leerTareas(cuenta, 'todas', {}, 2000), porCartera(cuenta)])
+  return tareas.map((t) => ({ ...t, cartera_responsable: cartera.tarea.get(t.id) ?? null }))
+}
 
 // ── HOY2 (26/12) ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const porTandas = async <T>(ids: readonly string[], f: (tanda: string[]) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<T[]> => {

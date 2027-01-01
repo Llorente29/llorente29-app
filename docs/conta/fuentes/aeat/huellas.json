@@ -19,6 +19,12 @@
       "origen": "Diseño de registro oficial del modelo 115 (AEAT), bajado de la sede el 01/01/2027 por fuentes-oficiales-conta.yml (fuente aeat-diseno-115).",
       "sha256": "d0b4c2cb344fe2d4b91a082bc85cc7906e383be792134504ddaedd0dc8bb2694",
       "bytes": 176640
+    },
+    "DR130e15v12.xls": {
+      "modelo": "130",
+      "origen": "Diseño de registro oficial del modelo 130 (AEAT), bajado de la sede el 01/01/2027 por fuentes-oficiales-conta.yml (fuente aeat-diseno-130).",
+      "sha256": "58f731b0c72eff7fd23484000c74e73e0ac803a5167065176d78cac8712f5fe7",
+      "bytes": 180736
     }
   }
 }

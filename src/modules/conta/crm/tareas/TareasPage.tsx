@@ -11,7 +11,7 @@
 // Atajos: n nueva, / buscar, 1-5 cambiar de forma, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CalendarRange, ChartGantt, Clock, Columns3, List, Plus, Search, SlidersHorizontal, Timer, X } from 'lucide-react'
+import { CalendarDays, CalendarRange, ChartGantt, Clock, Columns3, List, Plus, Search, ListFilter, Timer, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
@@ -40,7 +40,7 @@ import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import { Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
 import {
   deCampoFecha, diaCorto, diaMadrid, diasDelMes, ESTADOS, estaAbierta, fechaDeFila, filtrarTareas, gruposDe, moverAlDia, moverEnPlan, NADIE, nombreEstado,
-  opcionesDeFecha, plazo, venceElDia, VISTAS, VISTAS_LISTA, vistaDeDireccion, type Agrupar, type EstadoTarea, type FiltroLista, type TareaFila, type Vista,
+  opcionesDeFecha, quienTarea, sinPartes, venceElDia, TRAMOS, tramoDe, VISTAS, VISTAS_LISTA, type Tramo, vistaDeDireccion, type Agrupar, type EstadoTarea, type FiltroLista, type TareaFila, type Vista,
 } from '@/modules/conta/crm/tareas/modelo'
 import './tareas.css'
 import './lista.css'
@@ -89,8 +89,9 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const [escala, setEscala] = useState<Escala>(() => guardado(CLAVE_ESCALA, ESCALAS.map((e) => e.clave), 'dia'))
   const [filtro, setFiltro] = useState<FiltroLista>(SIN_FILTRO)
   // En el móvil, los filtros que no son «Vencidas» van plegados; el botón dice cuántos hay puestos.
+  const [elegido, setTramo] = useState<Tramo | null>(null)
   const [masFiltros, setMasFiltros] = useState(false)
-  const otrosFiltros = [filtro.sinLeer, filtro.estado, filtro.cerradas, filtro.persona, filtro.ficha].filter(Boolean).length
+  const otrosFiltros = [filtro.sinLeer, filtro.estado, filtro.cerradas].filter(Boolean).length
   const [entera, setEntera] = useState<string | null>(entrada.get('tarea'))
   const [lado, setLado] = useState<string | null>(entrada.get('lado'))
   const [creando, setCreando] = useState(entrada.get('nueva') === '1')
@@ -125,33 +126,42 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const pedir = useMemo(() => (forma === 'calendario'
     ? { hechas: true, desde: rangoMes.desde, hasta: rangoMes.hasta } : { hechas: filtro.cerradas || undefined }), [forma, rangoMes, filtro.cerradas])
   const tareasQ = useQuery({
-    queryKey: ['crm', 'tareas', cuenta, vista, pedir], queryFn: () => api.leerTareas(cuenta, vista, pedir, TOPE), refetchInterval: 60_000,
+    queryKey: ['crm', 'tareas', cuenta, vista, pedir], queryFn: () => api.leerVista(cuenta, yo, vista, pedir, TOPE), refetchInterval: 60_000,
   })
   const sinFechaQ = useQuery({
     queryKey: ['crm', 'tareas', cuenta, vista, 'sin-fecha'], enabled: forma === 'calendario',
-    queryFn: async () => (await api.leerTareas(cuenta, vista, {}, TOPE)).filter((t) => !t.vence_at && !t.empieza_at),
+    queryFn: async () => (await api.leerVista(cuenta, yo, vista, {}, TOPE)).filter((t) => !t.vence_at && !t.empieza_at),
   })
-  // La cifra de cada vista: lo abierto de cada una.
+  // La cifra de cada vista: lo abierto de cada una, sin las partes que van dentro de su tarea.
   const cifrasQ = useQuery({
     queryKey: ['crm', 'tareas', cuenta, 'cifras'], staleTime: 30_000,
     queryFn: async () => Object.fromEntries(await Promise.all(VISTAS_LISTA.map(async (v) =>
-      [v.clave, (await api.leerTareas(cuenta, v.clave, {}, TOPE)).filter((t) => estaAbierta(t.estado) && (v.clave !== 'todas' || !t.padre_id)).length] as const))) as Partial<Record<Vista, number>>,
+      [v.clave, sinPartes((await api.leerVista(cuenta, yo, v.clave, {}, TOPE)).filter((t) => estaAbierta(t.estado))).length] as const))) as Partial<Record<Vista, number>>,
   })
+  const pasosQ = useQuery({ queryKey: ['crm', 'tareas', cuenta, 'pasos'], queryFn: () => api.siguientesPasos(cuenta), refetchInterval: 60_000, retry: 1 })
   const cronoQ = useQuery({ queryKey: ['crm', 'tareas', 'crono', yo], queryFn: () => api.miCronometro(yo!), enabled: !!yo, refetchInterval: 60_000 })
 
   const lazosQ = useQuery({ queryKey: ['crm', 'tareas', 'lazos', cuenta], queryFn: () => api.leerLazos(cuenta), enabled: forma === 'gantt', refetchInterval: 60_000 })
 
-  // En «Todas», las subtareas solo salen en el Gantt, debajo de la suya.
-  const leidas = useMemo(() => (tareasQ.data ?? []).filter((t) => !t.padre_id || vista !== 'todas' || forma === 'gantt'), [tareasQ.data, vista, forma])
+  const leidas = useMemo(() => (tareasQ.data ?? []).map((t) => ({ ...t, siguiente_paso: pasosQ.data?.[t.id] ?? null })), [tareasQ.data, pasosQ.data])
   const enCalendario = forma === 'calendario'
-  const visibles = useMemo(() => filtrarTareas(leidas, enCalendario ? { ...filtro, cerradas: true } : filtro), [leidas, filtro, enCalendario])
+  // Una parte va dentro de su tarea, salvo que su tarea no esté en la lista. En el Gantt salen debajo de la suya; en el calendario y el plan, por su fecha.
+  const conPartes = forma === 'gantt' || ((enCalendario || forma === 'plan') && vista !== 'todas')
+  const filtradas = useMemo(() => {
+    const ts = filtrarTareas(leidas, enCalendario ? { ...filtro, cerradas: true } : filtro)
+    return conPartes ? ts : sinPartes(ts)
+  }, [leidas, filtro, enCalendario, conPartes])
+  const conTramo = forma === 'lista' || forma === 'estados'
+  // De entrada, lo de hoy; si hoy no hay nada, todas.
+  const tramo: Tramo = elegido ?? (filtradas.some((t) => estaAbierta(t.estado) && tramoDe(t) === 'hoy') ? 'hoy' : 'todas')
+  const visibles = useMemo(() => (!conTramo || tramo === 'todas' ? filtradas : filtradas.filter((t) => !estaAbierta(t.estado) || tramoDe(t) === tramo)), [filtradas, conTramo, tramo])
+  const enTramo = (x: Tramo) => filtradas.filter((t) => estaAbierta(t.estado) && (x === 'todas' || tramoDe(t) === x)).length
   const grupos = useMemo(() => gruposDe(visibles, agrupar, nombreDe), [visibles, agrupar, nombreDe])
   // El orden en que se ven: lo que recorren «anterior» y «siguiente» de la ficha.
   const orden = useMemo(() => grupos.flatMap((g) => g.tareas.map((t) => t.id)), [grupos])
   const clientes = useMemo(() => [...new Map(leidas.filter((t) => t.registro_id).map((t) => [t.registro_id!, t.registro_titulo ?? 'Cliente sin nombre'])).entries()]
     .sort((a, b) => a[1].localeCompare(b[1], 'es')), [leidas])
-  const abiertas = leidas.filter((t) => estaAbierta(t.estado))
-  const vencidas = abiertas.filter((t) => plazo(t) === 'vencidas').length
+  const abiertas = (conPartes ? leidas : sinPartes(leidas)).filter((t) => estaAbierta(t.estado))
   const enEstado = (e: EstadoTarea) => abiertas.filter((t) => t.estado === e).length
   const conNuevos = abiertas.filter((t) => t.sin_leer > 0).length
   // Solo cuentan las elegidas que se ven: nada se cambia fuera de la vista.
@@ -238,7 +248,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   }, [aplicar, nombreDe, yo])
   /** Soltar en el plan: el día y, si es de otra persona, quién la lleva. */
   const moverPlan = (t: TareaFila, dia: string, persona: string | null) => {
-    const cambia = persona !== t.responsable_id
+    const cambia = persona !== quienTarea(t)
     void aplicar([t], () => ({ ...moverEnPlan(t, dia), ...(cambia ? { responsable_id: persona } : {}) }),
       `«${t.titulo}»: ${t.empieza_at ? 'empieza' : 'vence'} ${cuando(dia)}${!cambia ? '' : !persona ? ', sin responsable' : persona === yo ? ', y la llevas tú' : `, y la lleva ${nombreDe(persona)} (avisado)`}.`)
   }
@@ -262,11 +272,14 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
     const dia = (iso: string) => cuando(diaMadrid(new Date(iso)))
     void aplicar([t], () => c, `«${t.titulo}»: ${[e && `empieza ${dia(e)}`, v && `vence ${dia(v)}`].filter(Boolean).join(' y ')}.`)
   }
+  /** Lo recién creado se tiene que ver: si no cae en lo que se está mirando, se pasa a su tramo. */
+  const verLaNueva = (vence_at: string | null) => { const suyo = tramoDe({ estado: 'pendiente', vence_at, creado_at: new Date().toISOString() }); if (tramo !== 'todas' && tramo !== suyo) setTramo(suyo) }
   const crearRapida = async (x: { titulo: string; vence_at: string | null; responsable_id: string | null }): Promise<boolean> => {
     try {
       await api.crearTarea(cuenta, { titulo: x.titulo, vence_at: x.vence_at ?? undefined, responsable_id: x.responsable_id ?? undefined })
     } catch (e) { decir(false, `No se ha creado: ${e instanceof Error ? e.message : String(e)}`); return false }
     decir(true, `Tarea creada ${!x.responsable_id ? 'sin responsable' : x.responsable_id === yo ? 'para ti' : `para ${nombreDe(x.responsable_id)} (avisado)`}: «${x.titulo}»${x.vence_at ? `, ${fechaDeFila(x.vence_at).toLowerCase()}` : ''}.`)
+    verLaNueva(x.vence_at)
     await releer()
     return true
   }
@@ -320,7 +333,8 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const vistas = [...VISTAS_LISTA, ...VISTAS.filter((v) => v.clave === vistaDeEntrada && !VISTAS_LISTA.some((x) => x.clave === v.clave))]
   const crono = cronoQ.data ?? null
   const cifras = cifrasQ.data
-  const cambiarVista = (v: Vista) => { setVista(v); setElegidas(new Set()); setFiltro((f) => ({ ...f, persona: '', ficha: '' })) }
+  const cambiarVista = (v: Vista) => { setVista(v); setTramo(null); setElegidas(new Set()); setFiltro((f) => ({ ...f, persona: '', ficha: '' })) }
+  const alta = <AltaRapida personas={personas} yo={yo} sinNadie={vista === 'sin_asignar'} alCrear={crearRapida} alVarias={() => setVarias(true)} />
   const aviso = tostada && <Tostada tostada={tostada} cerrar={callar} />
 
   if (entera) {
@@ -337,7 +351,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
 
   return (
     <MarcoCrm actual="tareas" cifras={{ tareas: cifras?.hago ?? 0 }}>
-      <div className="tar3" data-lado={!!lado}>
+      <div className="tar3 tn27" data-lado={!!lado}>
         <div className="tar3-principal">
           <Cabecera titulo="Tareas" derecha={(
             <>
@@ -347,6 +361,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
                   <Timer size={14} />Contando desde las {new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(crono.inicio_at))}
                 </button>
               )}
+              {(forma === 'lista' || forma === 'plazos' || forma === 'estados') && <BotonExcel cuantas={aExcel.length} elegidas={elegidasVistas.length > 0} clase="tar-boton" alBajar={() => void sacarAExcel(excelDeTareas(`Tareas ${VISTAS.find((v) => v.clave === vista)?.nombre ?? ''}`, aExcel, columnas.visibles, nombreDe), 'tarea', 'tareas').then((x) => decir(true, x), (e) => decir(false, `No se ha podido sacar el Excel: ${e instanceof Error ? e.message : String(e)}`))} />}
               <AvisosCorreo key={avisos} cuenta={cuenta} abiertoAlEmpezar={avisos > 0} />
               <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setCreando(true)} title="Nueva tarea (n)"><Plus size={15} aria-hidden />Nueva tarea</button>
             </>
@@ -368,18 +383,12 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
             </div>
 
             <div className="tar-herramientas" data-todos={masFiltros}>
+              {conTramo && <div className="tar-tramos" role="group" aria-label="Cuándo">{TRAMOS.map((x) => (
+                <button key={x.clave} type="button" aria-pressed={tramo === x.clave} onClick={() => { setTramo(x.clave); setElegidas(new Set()) }}>{x.nombre}<span>{enTramo(x.clave)}</span></button>))}</div>}
+              <span className="tar-hueco" />
               <label className="tar-buscar"><Search size={14} aria-hidden />
                 <input ref={buscar} type="search" value={filtro.texto} onChange={(e) => setFiltro({ ...filtro, texto: e.target.value })} placeholder="Buscar tarea o cliente" aria-label="Buscar tareas" />
               </label>
-              <button type="button" className="tl-filtro tar3-vencidas" aria-pressed={filtro.vencidas} onClick={() => setFiltro({ ...filtro, vencidas: !filtro.vencidas })}>Vencidas<span className="tar-num" data-tono={vencidas ? 'falta' : undefined}>{vencidas}</span></button>
-              <button type="button" className="tl-filtro tar3-mas" aria-expanded={masFiltros} data-puesto={otrosFiltros > 0} onClick={() => setMasFiltros((v) => !v)}>
-                <SlidersHorizontal size={14} aria-hidden />{masFiltros ? 'Menos' : 'Más'}{otrosFiltros > 0 ? <span className="tar-num">{otrosFiltros}</span> : null}
-              </button>
-              <button type="button" className="tl-filtro" aria-pressed={filtro.sinLeer} onClick={() => setFiltro({ ...filtro, sinLeer: !filtro.sinLeer })}>Sin leer<span className="tar-num">{conNuevos}</span></button>
-              {forma !== 'estados' && ([['esperando', 'Esperando'], ['revision', 'Por revisar']] as const).map(([e, nombre]) => (
-                <button key={e} type="button" className="tl-filtro" aria-pressed={filtro.estado === e} onClick={() => setFiltro({ ...filtro, estado: filtro.estado === e ? '' : e })}>{nombre}<span className="tar-num">{enEstado(e)}</span></button>
-              ))}
-              {!enCalendario && forma !== 'plan' && <button type="button" className="tl-filtro" aria-pressed={filtro.cerradas} onClick={() => setFiltro({ ...filtro, cerradas: !filtro.cerradas })}>Ver cerradas</button>}
               {vista !== 'hago' && vista !== 'sin_asignar' && vista !== 'cola_bandeja' && (
                 <select className="tar-select" aria-label="Persona" value={filtro.persona} onChange={(e) => setFiltro({ ...filtro, persona: e.target.value })}>
                   <option value="">Cualquier persona</option>
@@ -393,15 +402,25 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
                   {clientes.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
                 </select>
               )}
+              <div className="tar-filtros">
+                <button type="button" className="tl-filtro" aria-expanded={masFiltros} data-puesto={otrosFiltros > 0} onClick={() => setMasFiltros((v) => !v)}><ListFilter size={14} aria-hidden />Filtros{otrosFiltros > 0 ? ` (${otrosFiltros})` : ''}</button>
+                {masFiltros && (
+                  <div className="lst-panel" data-lado="derecha" role="dialog" aria-label="Filtros">
+                    <label><input type="checkbox" checked={filtro.sinLeer} onChange={() => setFiltro({ ...filtro, sinLeer: !filtro.sinLeer })} />Con mensajes sin leer<span>{conNuevos}</span></label>
+                    {([['esperando', 'Esperando'], ['revision', 'Por revisar']] as const).map(([e, nombre]) => (
+                      <label key={e}><input type="checkbox" checked={filtro.estado === e} onChange={() => setFiltro({ ...filtro, estado: filtro.estado === e ? '' : e })} />{nombre}<span>{enEstado(e)}</span></label>))}
+                    <label><input type="checkbox" checked={filtro.cerradas} onChange={() => setFiltro({ ...filtro, cerradas: !filtro.cerradas })} />Ver también las cerradas</label>
+                  </div>
+                )}
+              </div>
               {(forma === 'lista' || forma === 'gantt') && (
                 <select className="tar-select" aria-label="Agrupar" value={agrupar} onChange={(e) => { const a = e.target.value as Agrupar; setAgrupar(a); guardar(CLAVE_AGRUPAR, a) }}>
-                  <option value="plazo">Juntas por plazo</option>
-                  <option value="cliente">Juntas por cliente</option>
-                  <option value="persona">Juntas por persona</option>
+                  <option value="plazo">Agrupar: plazo</option>
+                  <option value="cliente">Agrupar: cliente</option>
+                  <option value="persona">Agrupar: persona</option>
                 </select>
               )}
               {forma === 'lista' && <BotonColumnas columnas={columnas} />}
-              {(forma === 'lista' || forma === 'plazos' || forma === 'estados') && <BotonExcel cuantas={aExcel.length} elegidas={elegidasVistas.length > 0} alBajar={() => void sacarAExcel(excelDeTareas(`Tareas ${VISTAS.find((v) => v.clave === vista)?.nombre ?? ''}`, aExcel, columnas.visibles, nombreDe), 'tarea', 'tareas').then((x) => decir(true, x), (e) => decir(false, `No se ha podido sacar el Excel: ${e instanceof Error ? e.message : String(e)}`))} />}
             </div>
 
             {vista === 'cola_bandeja' && (
@@ -414,18 +433,20 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
             {tareasQ.error && <div className="tar-aviso" data-tono="falta" role="alert">{(tareasQ.error as Error).message}</div>}
             {tareasQ.isPending && <p className="tar-gris">Cargando tareas…</p>}
 
-            {forma === 'lista' && <AltaRapida personas={personas} yo={yo} sinNadie={vista === 'sin_asignar'} alCrear={crearRapida} alVarias={() => setVarias(true)} />}
+            {tareasQ.isSuccess && !visibles.length && forma === 'lista' && <div className="tar-tabla"><div className="tl">{alta}</div></div>}
             {tareasQ.isSuccess && !visibles.length && !enCalendario && !(forma === 'plan' && !filtrando) && (
               <div className="tar-vacio">
-                <p>{filtrando ? 'Ninguna tarea con lo que has elegido.' : FRASE_VACIA[vista] ?? 'Sin tareas.'}</p>
-                {filtrando ? <button type="button" className="tar-boton" onClick={() => setFiltro({ ...SIN_FILTRO, cerradas: filtro.cerradas })}>Quitar los filtros</button>
+                <p>{filtradas.length ? `Nada en «${TRAMOS.find((x) => x.clave === tramo)?.nombre}».` : filtrando ? 'Ninguna tarea con lo que has elegido.' : FRASE_VACIA[vista] ?? 'Sin tareas.'}</p>
+                {filtradas.length ? <button type="button" className="tar-boton" onClick={() => setTramo('todas')}>Ver todas</button> : filtrando ? <button type="button" className="tar-boton" onClick={() => setFiltro({ ...SIN_FILTRO, cerradas: filtro.cerradas })}>Quitar los filtros</button>
                   : vista === 'hago' && <button type="button" className="tar-boton" onClick={() => setCreando(true)}>Crear una tarea</button>}
               </div>
             )}
             {tareasQ.isSuccess && visibles.length > 0 && forma === 'lista' && (
-              <ListaTareas grupos={grupos} columnas={columnas.visibles} yo={yo} nombreDe={nombreDe} abierta={lado} elegidas={elegidas} alAbrir={alternarLado} alMarcar={marcar}
+              <div className="tar-tabla">
+              <ListaTareas alta={alta} grupos={grupos} columnas={columnas.visibles} yo={yo} nombreDe={nombreDe} abierta={lado} elegidas={elegidas} alAbrir={alternarLado} alMarcar={marcar}
                 alCoger={(t) => ponerPersona([t], yo)} abrirCelda={abrirCelda}
                 alElegir={(ids, poner) => setElegidas((s) => { const n = new Set(s); for (const id of ids) { if (poner) n.add(id); else n.delete(id) } return n })} />
+              </div>
             )}
             {tareasQ.isSuccess && visibles.length > 0 && (forma === 'plazos' || forma === 'estados') && (
               <TableroTareas por={forma} tareas={visibles} yo={yo} nombreDe={nombreDe} abierta={lado} alAbrir={alternarLado} abrirCelda={abrirCelda}
@@ -450,7 +471,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
           </div>
         </div>
         {lado && (
-          <PanelTarea key={lado} cuenta={cuenta} id={lado} yo={yo} personas={personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer}
+          <PanelTarea key={lado} cuenta={cuenta} id={lado} yo={yo} cartera={leidas.find((t) => t.id === lado)?.cartera_responsable ?? null} personas={personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer}
             alMarcar={marcar} abrirCelda={abrirCelda} alAbrirEntera={() => { setEntera(lado); setLado(null) }} alCerrar={() => setLado(null)} />
         )}
       </div>
@@ -468,9 +489,9 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
         )}
         {creando && (
           <NuevaTarea cuenta={cuenta} yo={yo} personas={personas} esAdmin={esAdmin} cerrar={() => setCreando(false)}
-            alCrear={(texto, abrir) => { setCreando(false); if (abrir) setLado(abrir); decir(true, texto); void releer() }} />
+            alCrear={(texto, abrir) => { setCreando(false); if (abrir) setLado(abrir); setTramo('todas'); decir(true, texto); void releer() }} />
         )}
-        {varias && <VariasTareas cuenta={cuenta} yo={yo} personas={personas} cerrar={() => setVarias(false)} alCrear={(texto) => { setVarias(false); decir(true, texto); void releer() }} />}
+        {varias && <VariasTareas cuenta={cuenta} yo={yo} personas={personas} cerrar={() => setVarias(false)} alCrear={(texto) => { setVarias(false); setTramo('todas'); decir(true, texto); void releer() }} />}
         {menu && <MenuCelda key={menu.titulo} menu={menu} cerrar={() => setMenu(null)} />}
         {aviso}
       </div>
