@@ -95,6 +95,10 @@ begin
   perform public.journal_entry_validar((x->>'id')::uuid, 'Prueba');
   d111 := (public.conta_impuesto_retenciones_calcular(emp, 2027, '2T', '111')->>'declaracion')::uuid;
   perform pg_temp.dice(d111, 'En el 2T hay 1.500,00 € de sueldos sin retención%', '3f');
+  -- Con esa base ya en la [02] (el sueldo en un asiento y la retención en otro), no es un sueldo de menos.
+  insert into public.tax_return_box (tax_return_id, account_id, company_id, box, value, origin, source, manual_reason) values (d111, a, emp, '02', 1500, 'manual', '{}', 'Prueba 111/115');
+  begin perform public.conta_impuesto_retenciones_fichero(d111); exception when others then
+    if sqlerrm like '%sueldos sin retención%' then raise exception 'PRUEBA 111/115 · 3g: la base ya está en la [02] y la sigue echando en falta.'; end if; end;
 
   -- 4 · Solo el servidor.
   if has_function_privilege('authenticated', 'public.conta_impuesto_retenciones_fichero(uuid)', 'execute') or has_function_privilege('anon', 'public.conta_impuesto_retenciones_fichero(uuid)', 'execute')

@@ -25,18 +25,18 @@ begin
     raise exception 'Este % tiene % que resolver en «Lo comprobado»: sin eso no se prepara el fichero.', r.form_code,
       case when v_n = 1 then 'una cosa' else v_n || ' cosas' end using errcode = '22023';
   end if;
-  -- Las nóminas sin retención también se declaran en el 111 ([01] y [02]), y el cálculo solo mira los asientos que mueven la 4751.
-  if r.form_code = '111' then
+  -- Las nóminas sin retención también se declaran en el 111 ([01] y [02]), y el cálculo solo mira los asientos que mueven la 4751. Se compara la
+  -- 640 entera del periodo con la [02]: hay nóminas con el sueldo en un asiento y la retención, con su base, en otro. En los libros no hay 640.
+  if r.form_code = '111' and not public._conta_303_estimacion(r.company_id) then
     select desde, hasta into v_desde, v_hasta from public.conta_impuesto_periodo_fechas(r.fiscal_year, r.period);
     select coalesce(sum(l.debit - l.credit), 0) into v_640
       from public.journal_entry je
       join public.journal_line l on l.entry_id = je.id
       join public.company_account ca on ca.id = l.company_account_id
      where je.account_id = r.account_id and je.company_id = r.company_id and je.status in ('validado', 'anulado')
-       and je.source_type not in ('opening', 'closing') and je.entry_date between v_desde and v_hasta and ca.code like '640%'
-       and not exists (select 1 from public.journal_line l2 join public.company_account c2 on c2.id = l2.company_account_id
-                        where l2.entry_id = je.id and c2.code like '4751%');
-    if v_640 > 0 then
+       and je.source_type not in ('opening', 'closing') and je.entry_date between v_desde and v_hasta and ca.code like '640%';
+    v_640 := v_640 - coalesce((select value from public.tax_return_box where tax_return_id = r.id and box = '02'), 0);
+    if v_640 > 0.01 then
       raise exception 'En el % hay % € de sueldos sin retención. También van en el 111, y Sumied todavía no los pone: haz este 111 en la web de Hacienda.',
         r.period, translate(to_char(v_640, 'FM999G999G990D00'), ',.', '.,') using errcode = '22023';
     end if;
