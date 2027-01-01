@@ -1,6 +1,6 @@
 # Correo del CRM · turno por buzón y cursor de lectura (conta-crm-correo-gmail). Rama claude/project-thread-ewktuk (1/01/2027).
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar (la edge function nueva se publica al fusionar y necesita estas columnas).
 #
-#   0100  AÑADE dos columnas nulas a conta_crm_canal_buzon y dos funciones que solo llama el servidor. Ninguna fila ni función existente cambia.
+#   0100  AÑADE tres columnas nulas a conta_crm_canal_buzon y dos funciones que solo llama el servidor. Ninguna fila ni función existente cambia.
 cuenta: scripts/conta/produccion/cuentas/correo-turno-cursor.sql
 supabase/migrations/20270101T0100_ewktuk_correo_turno_cursor.sql

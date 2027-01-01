@@ -1,8 +1,8 @@
 {
- "_que": "Correo del CRM · la tanda AÑADE dos columnas nulas a conta_crm_canal_buzon y dos funciones que solo llama el servidor. Ninguna fila cambia. Nada en el camino del pedido ni del cobro.",
+ "_que": "Correo del CRM · la tanda AÑADE tres columnas nulas a conta_crm_canal_buzon y dos funciones que solo llama el servidor. Ninguna fila cambia. Nada en el camino del pedido ni del cobro.",
  "medido": "2027-01-01T01:00Z",
  "tanda": {
-  "supabase/migrations/20270101T0100_ewktuk_correo_turno_cursor.sql": "02a2ff60e9555bbc8dd69a721ac458e2"
+  "supabase/migrations/20270101T0100_ewktuk_correo_turno_cursor.sql": "4b06c40f5bc06d689f4b42a6a2446ee0"
  },
  "contexto": {
   "tablas": [
