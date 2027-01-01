@@ -10,10 +10,8 @@ import { FileText, Send } from 'lucide-react'
 import { pdfjs } from '@/modules/conta/plan/leerFicheros'
 import { eur, fechaEs, type Trimestre } from './libro'
 import { CASILLAS_130, type Casillas } from './modelo130'
-import { JustificanteNoLeido, leerJustificante130, paginasTexto, type Justificante130, type PdfJsTexto } from './justificante130'
+import { justificante130DeLaEmpresa, JustificanteNoLeido, paginasTexto, type Justificante130, type PdfJsTexto } from './justificante130'
 import { Panel } from './PanelesBanco'
-
-const normNif = (s: string) => s.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
 
 export function RegistrarPresentado130({ t, anio, nif, hoy, ocupado, alCerrar, alGuardar }: {
   t: Trimestre; anio: number; nif: string; hoy: Casillas | null; ocupado: boolean; alCerrar: () => void; alGuardar: (j: Justificante130) => void
@@ -21,17 +19,16 @@ export function RegistrarPresentado130({ t, anio, nif, hoy, ocupado, alCerrar, a
   const [leyendo, setLeyendo] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [j, setJ] = useState<Justificante130 | null>(null)
+  const [sinLeer, setSinLeer] = useState<string[]>([])
   const [nombre, setNombre] = useState('')
 
   async function leer(f: File | undefined) {
-    setJ(null); setError(null)
+    setJ(null); setSinLeer([]); setError(null)
     if (!f) return
     setNombre(f.name); setLeyendo(true)
     try {
-      const x = leerJustificante130(await paginasTexto(await pdfjs() as unknown as PdfJsTexto, await f.arrayBuffer()))
-      if (x.ejercicio !== anio || x.trimestre !== t) throw new JustificanteNoLeido(`Este justificante es del ${x.trimestre}T de ${x.ejercicio}, y estás en el ${t}T de ${anio}.`)
-      if (nif && !x.nifs.includes(normNif(nif))) throw new JustificanteNoLeido(`El justificante no lleva el NIF de esta empresa (${normNif(nif)}): no se guarda en ella.`)
-      setJ(x)
+      const x = justificante130DeLaEmpresa(await paginasTexto(await pdfjs() as unknown as PdfJsTexto, await f.arrayBuffer()), { nif, ejercicio: anio, trimestre: t })
+      setJ(x.j); setSinLeer(x.sinLeer)
     } catch (x) {
       setError(x instanceof JustificanteNoLeido ? x.message : `No se ha podido leer el PDF (${x instanceof Error ? x.message : String(x)}).`)
     } finally { setLeyendo(false) }
@@ -52,8 +49,11 @@ export function RegistrarPresentado130({ t, anio, nif, hoy, ocupado, alCerrar, a
       {error && <div className="au-caja" data-tono="mal" role="alert" data-prueba="justificante-no-leido"><span className="au-ic">!</span><div>{error}</div></div>}
       {j && (<>
         <div className="au-caja" data-tono="ok" data-prueba="justificante-leido"><span className="au-ic">✓</span><div>
-          Leído: presentado el <b>{fechaEs(j.presentadoEl)}</b>{j.justificante ? <>, justificante <b>{j.justificante}</b></> : ', sin número de justificante'}{j.csv ? <>, CSV <b>{j.csv}</b></> : ''}. Resultado (casilla 19): <b>{eur(j.casillas['19'])} €</b>.
+          Leído el 130 de <b>{j.nifDeclarante}</b>: presentado el <b>{fechaEs(j.presentadoEl)}</b>{j.justificante ? <>, justificante <b>{j.justificante}</b></> : ', sin número de justificante'}{j.csv ? <>, CSV <b>{j.csv}</b></> : ''}. Resultado (casilla 19): <b>{eur(j.casillas['19'])} €</b>.
         </div></div>
+        {sinLeer.length > 0 && <div className="au-caja" data-tono="rev" role="alert" data-prueba="otros-130-sin-leer"><span className="au-ic">!</span><div>
+          En el PDF hay {sinLeer.length === 1 ? 'otro 130 que no se ha podido leer' : `otros ${sinLeer.length} 130 que no se han podido leer`}: {[...new Set(sinLeer)].join(' ')} Antes de guardar, mira que no sea uno posterior de este mismo trimestre.
+        </div></div>}
         <div className="m1-tabla-dif" data-prueba="casillas-justificante"><span /><span>Justificante</span><span>Sumied hoy</span>
           {filas.map((k) => <Fragment key={k}><span>Casilla {k}</span><b>{eur(j.casillas[k])}</b><b data-cambia={hoy && hoy[k] !== j.casillas[k] ? 'si' : undefined}>{hoy ? eur(hoy[k]) : '—'}</b></Fragment>)}
         </div>
