@@ -15,12 +15,12 @@
 
 import { buscarFichas } from '@/modules/conta/services/clientesDeEmpresaService'
 import { tabla, mensaje } from '@/modules/conta/services/bd'
-import { rutaAsiento, rutaMayor, rutaRevisarFactura } from '@/config/navegacion'
+import { rutaAsiento, rutaConta, rutaMayor, rutaRevisarFactura } from '@/config/navegacion'
 import { NOMBRE_SERIE, type Serie } from '@/modules/conta/lib/libro'
 import { diaMesCorto, eurosExactos } from '@/modules/conta/lib/formato'
 import { signoRecibida } from '@/modules/conta/lib/signoRecibida'
 import { rutaDeTercero, type Papel } from '@/modules/conta/lib/terceros'
-import { paraIlike, POR_GRUPO, vivoPrimero, type Consulta, type Resultado, type TipoResultado } from '@/modules/conta/marco/nuevo/buscar'
+import { normal, paraIlike, POR_GRUPO, vivoPrimero, type Consulta, type Resultado, type TipoResultado } from '@/modules/conta/marco/nuevo/buscar'
 
 type Fila = Record<string, unknown>
 
@@ -35,6 +35,36 @@ const num = (v: unknown): number | null => (v === null || v === undefined || v =
 const conMiles = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 
 const ESTADO: Record<string, string> = { propuesto: 'para revisar', borrador: 'borrador', validado: 'validado', anulado: 'anulado' }
+
+/**
+ * Ficha única, paso 4 · Los clientes del DESPACHO (los de la lista de Clientes: conta_crm_cliente_estado, que recalcula
+ * _conta_clientes_del_despacho), por nombre o NIF. Cada uno abre su ficha central, crm/clientes/:cliente. No son los
+ * clientes de una empresa (DIR1): esos salen en «Clientes y proveedores». Todo con account_id (regla 9).
+ */
+export async function buscarClientesDelDespacho(accountId: string, c: Consulta): Promise<Resultado[]> {
+  const t = paraIlike(c.texto)
+  const nif = c.texto.toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const o = [`name.ilike."*${t}*"`]
+  if (nif.length >= 3) o.push(`tax_id.ilike."*${nif}*"`)
+  const r = await filas(tabla('conta_crm_cliente_estado').select('party_id, estado, party:party_id!inner(name, tax_id, archived_at)')
+    .eq('account_id', accountId).or(o.join(','), { referencedTable: 'party' }).limit(30), 'en los clientes del despacho')
+  const n = normal(c.texto)
+  const res = r.map((f) => {
+    const p = (f.party && typeof f.party === 'object' ? f.party : {}) as Fila
+    return { nombre: txt(p.name).trim() || 'Sin nombre', nif: txt(p.tax_id), archivado: Boolean(p.archived_at), estado: txt(f.estado), id: txt(f.party_id) }
+  })
+  // Un umbral ordena, no esconde (regla 7): los que empiezan por lo escrito, antes; los archivados, al final.
+  const rango = (x: { nombre: string }) => (normal(x.nombre).startsWith(n) ? 0 : 1)
+  res.sort((a, b) => Number(a.archivado) - Number(b.archivado) || rango(a) - rango(b) || a.nombre.localeCompare(b.nombre, 'es'))
+  return res.slice(0, POR_GRUPO).map((x) => ({
+    clave: `cliente:${x.id}`, tipo: 'cliente' as const,
+    ruta: rutaConta(`crm/clientes/${encodeURIComponent(x.id)}`),
+    titulo: x.nombre,
+    apoyo: ['Su ficha', x.estado === 'inactivo' ? 'inactivo' : null, x.archivado ? 'archivado' : null].filter(Boolean).join(' · '),
+    cifra: x.nif || undefined,
+    apagado: x.archivado,
+  }))
+}
 
 export async function buscarAsientos(accountId: string, companyId: string, c: Consulta): Promise<Resultado[]> {
   const t = paraIlike(c.texto)
@@ -137,6 +167,7 @@ export function busquedas(accountId: string, companyId: string | null, c: Consul
   const lista: { tipo: TipoResultado; buscar: () => Promise<Resultado[]> }[] = []
   // «**» o «()» se quedan en nada: buscarían todo.
   if (paraIlike(c.texto) === '' && c.entero === null) return lista
+  lista.push({ tipo: 'cliente', buscar: () => buscarClientesDelDespacho(accountId, c) })
   if (companyId) {
     lista.push({ tipo: 'asiento', buscar: () => buscarAsientos(accountId, companyId, c) })
     lista.push({ tipo: 'factura', buscar: () => buscarFacturas(accountId, companyId, c) })
