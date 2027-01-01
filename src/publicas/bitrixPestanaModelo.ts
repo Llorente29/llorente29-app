@@ -175,7 +175,9 @@ export type Cambio =
   | { accion: 'alta'; servicio: string; nombre: string; desde: string; dia?: string; documento?: string | null }
   | { accion: 'baja'; linea: string; mes: string; dia?: string }
   | { accion: 'servicio'; servicio: string | null; nivel: string | null; paquete: string | null; texto: string; desde: string }
-  | { accion: 'tarifa'; linea: string; servicio: string; nivel: string | null; precio: number | null; porTrabajador: boolean; motivo: string; desde: string }
+  | { accion: 'tarifa'; linea: string; servicio: string; nivel: string | null; precio: number | null; porTrabajador: boolean; motivo: string; desde: string
+      /** BS2 · Con precio especial: «siempre» (en adelante, el precio del cliente), «mes» (solo el de «desde») o «meses» (de «desde» a «hasta», los dos AAAA-MM-01). */
+      duracion?: 'siempre' | 'mes' | 'meses'; hasta?: string }
   | { accion: 'solicitud'; solicitud: string; tipo: 'alta' | 'baja'; nombre: string; servicio: string | null; desde: string }
 
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -212,7 +214,8 @@ function conElCambio(clientes: unknown, clienteId: string, empresaId: string, c:
 /** «El recibo de diciembre pasa de 225,00 € a 250,00 € (+25,00 €)», con la misma cuenta que la ficha del G04. */
 export function reciboPrevisto(r: Fila, hoy: string, empresaId: string, c: Cambio): { mes: string; antes: number; despues: number; frase: string } {
   const clienteId = String(r.cliente ?? '')
-  const mes = mesSiguiente(hoy)
+  // BS2 · Un precio de un mes o de unos meses se ve en el recibo de su primer mes, no en el del que viene.
+  const mes = c.accion === 'tarifa' && c.duracion && c.duracion !== 'siempre' ? c.desde.slice(0, 7) : mesSiguiente(hoy)
   const antes = totalDelRecibo(r.clientes, clienteId, empresaId, mes)
   const despues = totalDelRecibo(conElCambio(r.clientes, clienteId, empresaId, c), clienteId, empresaId, mes)
   const dif = despues - antes

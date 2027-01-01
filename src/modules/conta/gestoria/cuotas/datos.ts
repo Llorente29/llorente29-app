@@ -126,7 +126,7 @@ export interface EstadoDeLaAprobacion {
 export interface VistaAprobacion extends EstadoDeLaAprobacion { para: ParaAprobar | null; paraError: string | null; /** PAP1 · Null si no se ha podido leer (quienError dice por qué) o si la base aún no lo tiene. */ quien?: QuienPrepara | null; quienError?: string | null }
 /** PAP1 · Quién ha cambiado lo que se cobra desde la última aprobación, y la petición de aprobarlo (conta_cobro_quien_prepara). */
 export interface QuienPrepara {
-  cambios: { cuando: string; quien: string | null; mio: boolean; cliente: string | null; que: string }[]; n: number; mios: number
+  cambios: { cuando: string; quien: string | null; mio: boolean; cliente: string | null; que: string; /** BS2 · Dónde se hizo: en la pestaña de Bitrix o en Sumied. */ donde?: 'Bitrix' | 'Sumied' }[]; n: number; mios: number
   peticion: { id: string; por: string | null; mia: boolean; cuando: string; nota: string | null; n: number; total_cent: number } | null
   devuelta: { por: string | null; cuando: string; motivo: string } | null
   aprobada: { misma_persona: boolean; cambios: number; propios: number; pedida_por: string | null } | null

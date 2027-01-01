@@ -52,4 +52,13 @@ describe('PAP1 · la petición', () => {
     const h = pinta(vista(q({ n: 2, mios: 1, cambios: [{ cuando: '2027-01-25T10:00:00Z', quien: 'X', mio: true, cliente: 'Alfa Inventada SL', que: 'Precio de un servicio' }, { cuando: '2027-01-24T10:00:00Z', quien: 'Encargada Inventada', mio: false, cliente: null, que: 'Precio de la tarifa, para todos' }] })))
     for (const t of ['2 cambios desde la última aprobación (1 tuyo)', 'Tú · Alfa Inventada SL · Precio de un servicio', 'Encargada Inventada · todos los clientes']) expect(h).toContain(t)
   })
+  it('BS2 · lo hecho desde la pestaña de Bitrix lo dice; lo de Sumied, igual que siempre', () => {
+    const h = pinta(vista(q({ n: 2, mios: 0, cambios: [
+      { cuando: '2027-01-25T10:00:00Z', quien: 'Laura Inventada', mio: false, cliente: 'Alfa Inventada SL', que: 'Precio por meses', donde: 'Bitrix' },
+      { cuando: '2027-01-24T10:00:00Z', quien: 'Marcos Inventado', mio: false, cliente: 'Beta Inventada SL', que: 'Precio por meses', donde: 'Sumied' },
+      { cuando: '2027-01-23T10:00:00Z', quien: 'Marcos Inventado', mio: false, cliente: 'Gamma Inventada SL', que: 'Servicio nuevo' }] })))
+    expect(h).toContain('Laura Inventada · Alfa Inventada SL · Precio por meses · en Bitrix')
+    expect(h).toContain('Marcos Inventado · Beta Inventada SL · Precio por meses</li>')
+    expect(h).toContain('Gamma Inventada SL · Servicio nuevo</li>')
+  })
 })

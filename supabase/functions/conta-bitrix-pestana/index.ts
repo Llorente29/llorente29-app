@@ -521,6 +521,11 @@ async function hacer(cuerpo: Record<string, unknown>): Promise<Response> {
   const accion = typeof cuerpo.accion === 'string' && ACCIONES.has(cuerpo.accion) ? cuerpo.accion : null
   const datos = cuerpo.datos && typeof cuerpo.datos === 'object' && !Array.isArray(cuerpo.datos) ? cuerpo.datos as Record<string, unknown> : null
   if (!accion || !datos) return json(400, { estado: 'no_se_pudo', frase: 'No se sabe qué cambiar.' })
+  // BS2 · Un precio de un mes o de unos meses cambia lo que paga el cliente: hasta BS6, solo en la ficha de prueba (la 1495). Lo dice
+  // el servidor, no la pantalla: una petición a mano a otra ficha no pasa.
+  if (accion === 'tarifa' && (datos.duracion === 'mes' || datos.duracion === 'meses') && !conCobrosNuevos(m.portal, m.tipo, m.id)) {
+    return json(200, { estado: 'no_se_pudo', frase: 'Un precio de un mes o de unos meses, por ahora, solo se puede poner en la ficha de prueba.' })
+  }
 
   const db = baseDeDatos()
   // nº 9, punto 5 · «Hacerla» (lo que pide el cliente en su portal): con la función de Code 3.

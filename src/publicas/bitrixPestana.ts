@@ -440,19 +440,37 @@ function formulario(p: Pestana): HTMLElement {
     const especial = h('input', { type: 'checkbox', name: 'especial' }) as HTMLInputElement
     const precio = h('input', { name: 'precio', inputmode: 'decimal', autocomplete: 'off' }) as HTMLInputElement
     const motivo = h('input', { name: 'motivo', autocomplete: 'off' }) as HTMLInputElement
-    const camposEspecial = h('div', { class: 'campos' }, h('label', {}, sv.porTrabajador ? 'Precio por trabajador' : 'Precio al mes', precio), h('label', {}, 'Por qué (lo verá tu equipo)', motivo))
+    // BS2 · Cuánto dura el precio: siempre (en adelante), un solo mes o unos meses. Un mes o unos meses, solo de una cuota con precio
+    // fijo al mes (no por trabajador) y, hasta BS6, solo en la ficha de prueba (la que trae `bs1`; el servidor lo vuelve a comprobar):
+    // la misma función y la misma regla que la ventana de cobros de Sumied.
+    const dura = h('select', { name: 'duracion' }, h('option', { value: 'siempre' }, 'Siempre, desde el mes que viene'),
+      ...(sv.porTrabajador || !vista.r?.bs1 ? [] : [h('option', { value: 'mes' }, 'Solo un mes'), h('option', { value: 'meses' }, 'Unos meses')])) as HTMLSelectElement
+    const mesesAElegir = Array.from({ length: 12 }, (_, i) => mesDe(hoy, 1 + i))
+    const cuando = h('select', { name: 'desde-meses' }, ...mesesAElegir.map((m) => h('option', { value: `${m}-01` }, `${nombreDelMes(m).replace(/^./, (x) => x.toUpperCase())} de ${m.slice(0, 4)}`))) as HTMLSelectElement
+    const cuantos = h('select', { name: 'cuantos' }, ...[2, 3, 4, 5, 6, 12].map((n) => h('option', { value: String(n) }, `${n} meses`))) as HTMLSelectElement
+    cuantos.value = '3'
+    const cuandoLabel = h('label', {}, 'Desde', cuando), cuantosLabel = h('label', {}, 'Durante', cuantos)
+    const ajustarDura = () => { cuandoLabel.hidden = dura.value === 'siempre'; cuantosLabel.hidden = dura.value !== 'meses' }
+    ajustarDura()
+    const camposEspecial = h('div', { class: 'campos' }, h('label', {}, sv.porTrabajador ? 'Precio por trabajador' : 'Precio al mes', precio), h('label', {}, 'Por qué (lo verá tu equipo)', motivo),
+      h('label', {}, 'Cuánto dura', dura), cuandoLabel, cuantosLabel)
     camposEspecial.hidden = true
     especial.addEventListener('change', () => { camposEspecial.hidden = !especial.checked; calcular() })
+    for (const x of [dura, cuando, cuantos]) x.addEventListener('change', () => { ajustarDura(); calcular() })
     caja.append(h('div', { class: 'formulario-titulo' }, `Cambiar la ${sv.texto.replace(/ · .*$/, '').toLowerCase()}`),
       ...(sv.niveles.length > 1 ? [chips] : []),
       h('label', { class: 'casilla' }, especial, 'Precio especial para este cliente'), camposEspecial,
-      h('div', { class: 'pequeno' }, `Desde ${nombreDelMes(desde)}. Si el recibo sube más de un 30 %, al cobrar te pedirá «Lo he mirado, aprobar».`))
+      h('div', { class: 'pequeno' }, `El nivel vale desde ${nombreDelMes(desde)}. Si el recibo sube más de un 30 %, al cobrar te pedirá «Lo he mirado, aprobar». El cambio se ve ya en Sumied, sin aprobar, y se cobra al aprobar el mes.`))
     cambio = () => {
       const importe = Number(precio.value.replace(/\./g, '').replace(',', '.'))
       const conPrecio = especial.checked
       if (conPrecio && (!precio.value.trim() || !Number.isFinite(importe) || importe < 0 || !motivo.value.trim())) return null
       if (!conPrecio && nivel === sv.nivelId) return null
-      return { accion: 'tarifa', linea, servicio: sv.servicioId!, nivel, precio: conPrecio ? importe : null, porTrabajador: sv.porTrabajador, motivo: motivo.value.trim(), desde }
+      const duracion = conPrecio ? (dura.value as 'siempre' | 'mes' | 'meses') : 'siempre'
+      if (duracion === 'siempre') return { accion: 'tarifa', linea, servicio: sv.servicioId!, nivel, precio: conPrecio ? importe : null, porTrabajador: sv.porTrabajador, motivo: motivo.value.trim(), desde }
+      const primero = cuando.value
+      const ultimo = duracion === 'mes' ? primero : `${mesDe(primero.slice(0, 7), Number(cuantos.value) - 1)}-01`
+      return { accion: 'tarifa', linea, servicio: sv.servicioId!, nivel, precio: importe, porTrabajador: sv.porTrabajador, motivo: motivo.value.trim(), desde: primero, duracion, hasta: ultimo }
     }
     for (const x of [precio, motivo]) x.addEventListener('input', () => calcular())
   } else {
@@ -483,7 +501,7 @@ function formulario(p: Pestana): HTMLElement {
       : c.accion === 'baja'
         ? `−1 trabajador: ${(vista.abierto as { nombre: string }).nombre}${c.dia ? `, baja el ${diaCorto(c.dia)}` : ''}; deja de cobrarse desde ${nombreDelMes(mesDe(c.mes, 1))}.`
         : [c.nivel !== p.servicios.find((x) => x.lineaId === c.linea)?.nivelId ? `Cambia a ${p.servicios.find((x) => x.lineaId === c.linea)?.niveles.find((n) => n.id === c.nivel)?.nombre ?? 'otro nivel'}.` : '',
-           c.precio !== null ? `Precio especial: ${c.precio.toFixed(2).replace('.', ',')} €${c.porTrabajador ? ' por trabajador' : ' al mes'}. Por qué: ${c.motivo}.` : ''].filter(Boolean).join(' ')
+           c.precio !== null ? `Precio especial: ${c.precio.toFixed(2).replace('.', ',')} €${c.porTrabajador ? ' por trabajador' : ' al mes'}${c.duracion === 'mes' ? `, solo en ${nombreDelMes(c.desde)}` : c.duracion === 'meses' && c.hasta ? `, de ${nombreDelMes(c.desde)} a ${nombreDelMes(c.hasta)} de ${c.hasta.slice(0, 4)}` : ''}. Por qué: ${c.motivo}.` : ''].filter(Boolean).join(' ')
     previsto.replaceChildren(h('b', {}, r.frase), h('div', { class: 'pequeno' }, porque))
   }
   calcular()
@@ -604,7 +622,8 @@ async function guardarCambio(c: Cambio) {
     ? { empresa: modeloPestana(vista.r!, hoyEnMadrid())?.empresaId, servicio: c.servicio, nombre: c.nombre, desde: c.desde, ...(c.dia ? { dia: c.dia } : {}), ...(c.documento ? { documento: c.documento } : {}) }
     : c.accion === 'baja' ? { linea: c.linea, mes: c.mes, nombre: (vista.abierto as { nombre?: string } | null)?.nombre ?? null, ...(c.dia ? { dia: c.dia } : {}) }
       : c.accion === 'solicitud' ? { solicitud: c.solicitud, ...(c.servicio ? { servicio: c.servicio } : {}) }
-        : { linea: c.linea, desde: c.desde, ...(c.nivel ? { nivel: c.nivel } : {}), ...(c.precio !== null ? { precio: c.precio, motivo: c.motivo } : {}) }
+        : { linea: c.linea, desde: c.desde, ...(c.nivel ? { nivel: c.nivel } : {}), ...(c.precio !== null ? { precio: c.precio, motivo: c.motivo } : {}),
+            ...(c.duracion && c.duracion !== 'siempre' ? { duracion: c.duracion, hasta: c.hasta } : {}) }
   let r: Record<string, unknown>
   try { r = await llamar({ paso: 'hacer', ...vista.ficha, accion: c.accion, datos }) } catch { r = { estado: 'error' } }
   vista.guardando = false

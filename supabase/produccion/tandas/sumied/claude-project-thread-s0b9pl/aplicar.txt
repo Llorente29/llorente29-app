@@ -1,0 +1,7 @@
+# BS2 · Cambiar la cuota desde Bitrix (hilo «Cambiar la cuota desde Bitrix», 1/01/2027). Rama claude/project-thread-s0b9pl.
+# NO SE LANZA hasta que haya pasado el cobro del 4/01 (orden del coordinador) y con el PR 2059 (BS1) ya fusionado.
+#
+#   1200  Reemplaza conta_bitrix_pestana_hacer (precio propio por un mes o unos meses, con conta_linea_precio_guardar) y
+#         conta_cobro_quien_prepara (cada cambio dice «donde»: Bitrix o Sumied). Misma firma las dos. No cambia ninguna fila.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-s0b9pl.sql
+supabase/migrations/20270101T1200_s0b9pl_bs2_cambiar_desde_bitrix.sql
