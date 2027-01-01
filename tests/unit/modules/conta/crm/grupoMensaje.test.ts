@@ -63,3 +63,29 @@ describe('el texto', () => {
     expect(m.length).toBeLessThan(6000)
   })
 })
+
+describe('lo que encontró la revisión: nada de esto esconde a quien espera', () => {
+  it('preguntar cómo va algo no es un saludo', () => {
+    for (const t of ['Gracias. ¿Cómo va mi declaración?', 'Os paso facturas. ¿Cómo va lo de Hacienda?', '¿Qué tal va la baja?'])
+      expect(decidir(ia('gracias'), e({ texto: t }))?.grupo).toBe('espera')
+  })
+  it('lo escrito debajo o entre lo citado cuenta', () => {
+    const cita = '\n\nEl lun, 7 dic 2026 a las 10:00, Despacho escribió:\n> ¿Mandas?\n'
+    expect(decidir(ia('gracias'), e({ texto: `Hola${cita}Sí. ¿Podéis hacer la factura?` }))?.grupo).toBe('espera')
+    expect(decidir(ia('gracias'), e({ texto: 'Gracias.\n____________\n¿Me llamáis?' }))?.grupo).toBe('espera')
+  })
+  it('un reenvío va entero', () => {
+    const t = 'Te reenvío:\n---------- Forwarded message ---------\nDe: X\nDate: hoy\nSubject: a\n\n¿Me pagáis?'
+    expect(soloNuevo(t).nuevo).toContain('¿Me pagáis?')
+    expect(soloNuevo('Mira\nDe: X\nEnviado: hoy\n¿Me pagáis?', 'RV: cobro').nuevo).toContain('¿Me pagáis?')
+  })
+  it('un asunto con una palabra de más se lee', () => {
+    for (const asunto of ['Factura incorrecta', 'No puedo abrir los recibos', 'Me han cobrado dos recibos'])
+      expect(porRegla(e({ asunto, texto: '', adjuntos: ['a.pdf'] }))).toBeNull()
+    expect(porRegla(e({ asunto: 'Facturas 4T 2026', texto: '', adjuntos: ['a.pdf'] }))?.grupo).toBe('documentos')
+  })
+  it('un audio o una foto sin texto espera; un documento se lee', () => {
+    expect(porRegla(e({ canal: 'whatsapp', texto: '[Audio]', adjuntos: ['audio'] }))?.grupo).toBe('espera')
+    expect(porRegla(e({ canal: 'whatsapp', texto: '[Documento]', adjuntos: ['documento'] }))).toBeNull()
+  })
+})

@@ -16,7 +16,9 @@ const CRON = Deno.env.get('CRON_SECRET') ?? null
 const CLAVE_IA = Deno.env.get('ANTHROPIC_API_KEY') ?? null
 const CRED = credenciales(Deno.env.get('CRM_GMAIL_CLIENT_ID'), Deno.env.get('CRM_GMAIL_CLIENT_SECRET'))
 const MODELO = Deno.env.get('CRM_GRUPO_MODELO') || 'claude-haiku-5-5'
-const LOTE = 24, A_LA_VEZ = 6, PLAZO_MS = 90_000
+const LOTE = 12, A_LA_VEZ = 6, PLAZO_MS = 55_000
+// La función se corta a los 150 s: lo que tarda un lote (dos tandas de Gmail + IA) cabe siempre después del plazo.
+const aGoogle: typeof fetch = (u, i) => fetch(u, { ...i, signal: AbortSignal.timeout(12_000) })
 
 interface Pendiente {
   mensaje_id: string; canal: string; cliente: boolean; de: string | null; asunto: string | null; texto: string | null; adjuntos: boolean | null
@@ -31,7 +33,7 @@ Deno.serve(async (req) => {
   if (!CRON || req.headers.get('x-cron-secret') !== CRON) return json(401, { ok: false, texto: 'Solo el servidor.' })
   if (!CLAVE_IA) return json(503, { ok: false, texto: 'Falta la clave de Anthropic en este entorno.' })
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
-  const ia = new Anthropic({ apiKey: CLAVE_IA, maxRetries: 1, timeout: 30_000 })
+  const ia = new Anthropic({ apiKey: CLAVE_IA, maxRetries: 0, timeout: 25_000 })
   const inicio = Date.now()
   const cuenta = { regla: 0, ia: 0, fallos: 0 }
   let parar: string | null = null
@@ -44,7 +46,7 @@ Deno.serve(async (req) => {
         if (!CRED) throw new FalloCorreo('otro', 'Falta la app de Google del CRM.')
         const { data, error } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: buzon })
         if (error || typeof data !== 'string' || !data) throw new FalloCorreo('otro', 'No se ha podido leer el permiso de Google.')
-        return await acceso(fetch, CRED, data)
+        return await acceso(aGoogle, CRED, data)
       })()
       permisos.set(buzon, p)
     }
@@ -57,10 +59,10 @@ Deno.serve(async (req) => {
       canal: m.canal, cliente: m.cliente, de: m.de ?? '', asunto: m.asunto ?? '', texto: m.texto ?? '', cortado: m.canal === 'correo',
       adjuntos: m.adjuntos ? ['(sin nombre)'] : [], nuestro: m.nuestro, cabeceras: SIN_CABECERAS,
     }
-    if (m.canal !== 'correo') return m.tipo === 'texto' || !!m.texto ? e : { ...e, adjuntos: [m.tipo] }
+    if (m.canal !== 'correo') return m.tipo === 'texto' ? e : { ...e, texto: m.texto || `[${m.tipo}]`, adjuntos: [m.tipo] }
     if (!m.buzon_id || !m.gmail_id) return e
     let full: MensajeGmail
-    try { full = await gmail<MensajeGmail>(fetch, await permiso(m.buzon_id), `/messages/${m.gmail_id}?format=full`) } catch (x) {
+    try { full = await gmail<MensajeGmail>(aGoogle, await permiso(m.buzon_id), `/messages/${m.gmail_id}?format=full`) } catch (x) {
       if (x instanceof FalloCorreo && (x as FalloCorreo & { estado?: number }).estado === 404) return e
       throw x
     }
@@ -89,6 +91,7 @@ Deno.serve(async (req) => {
 
   const uno = async (m: Pendiente) => {
     if (parar) { await fallo(m, parar, false); return }
+    let leido = false
     try {
       const e = await abrir(m)
       const r = porRegla(e)
@@ -98,6 +101,7 @@ Deno.serve(async (req) => {
         output_config: { effort: 'low', format: { type: 'json_schema', schema: ESQUEMA } },
         messages: [{ role: 'user', content: material(e) }],
       } as Anthropic.MessageCreateParamsNonStreaming)
+      leido = true
       if (x.stop_reason !== 'end_turn') { await fallo(m, `La IA no ha terminado (${x.stop_reason}).`); return }
       const bloque = x.content.find((b) => b.type === 'text')
       let crudo: unknown = null
@@ -111,9 +115,9 @@ Deno.serve(async (req) => {
       // Sin saldo, clave mala o demasiadas a la vez: no es culpa del mensaje. Se para y se sigue otro rato.
       const nuestro = e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.RateLimitError || sinSaldo(texto)
       if (nuestro) parar = e instanceof Anthropic.APIError ? `La IA no está disponible (${e.status ?? 'sin código'}).` : 'La IA no está disponible.'
-      // Ni Gmail ni la IA caídos gastan el intento: solo lo gasta un mensaje que se ha podido abrir y no se entiende.
-      const caido = e instanceof FalloCorreo || (e instanceof Anthropic.APIError && (e.status ?? 500) >= 500)
-      await fallo(m, e instanceof Anthropic.APIError ? `La IA ha fallado (${e.status ?? 'sin código'}).` : texto.slice(0, 300), !nuestro && !caido)
+      // Gmail, la red o la IA caídos no gastan el intento: solo lo gasta un mensaje que se ha podido abrir y que la IA rechaza.
+      const rechazado = !leido && e instanceof Anthropic.APIError && !!e.status && e.status < 500
+      await fallo(m, e instanceof Anthropic.APIError ? `La IA ha fallado (${e.status ?? 'sin código'}).` : texto.slice(0, 300), !nuestro && rechazado)
     }
   }
 

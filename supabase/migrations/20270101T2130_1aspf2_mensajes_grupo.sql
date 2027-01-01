@@ -63,7 +63,8 @@ grant select on public.conta_crm_canal_grupo to authenticated;
 grant all on public.conta_crm_canal_grupo to service_role;
 drop policy if exists conta_crm_canal_grupo_leer on public.conta_crm_canal_grupo;
 create policy conta_crm_canal_grupo_leer on public.conta_crm_canal_grupo for select to authenticated
-  using ((select public.current_user_is_admin()) or account_id = any ((select public.current_user_account_ids())::uuid[]));
+  -- Solo las conversaciones que puede ver quien mira: pasa por la RLS de la conversación (su perfil, su cola, su gente).
+  using (exists (select 1 from public.conta_crm_canal_conversacion c where c.id = conversacion_id));
 -- El límite por perfil, el mismo que la bandeja (despacho · clientes).
 insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel, propia, origen) values
   ('tabla', 'conta_crm_canal_grupo', 'despacho', 'clientes', 1, true, 'mano'),
@@ -94,14 +95,18 @@ grant execute on function public.conta_crm_mensajes_grupos(uuid) to authenticate
 
 -- ── Leer cada mensaje una vez (solo el servidor) ────────────────────────────────────────────────────────────────────
 
--- Lo recibido después de lo último que se contestó (aquí o en el otro CRM), de las conversaciones sin contestar del último año.
+-- Lo recibido después de lo último que se contestó DE VERDAD (aquí o en el otro CRM), de las conversaciones sin contestar del último año.
+-- Un envío en bloque o una respuesta automática no contestan a nadie: mueven ultima_salida_at, pero la pregunta sigue ahí.
 create or replace function public._conta_crm_grupo_sin_contestar(p_conversacion uuid default null)
 returns table (mensaje_id uuid, conversacion_id uuid, account_id uuid, momento_at timestamptz)
 language sql stable security definer set search_path = public as $$
   select m.id, c.id, c.account_id, m.momento_at
     from public.conta_crm_canal_conversacion c
     join public.conta_crm_canal_mensaje m on m.conversacion_id = c.id and m.direccion = 'entrada'
-     and m.momento_at > greatest(coalesce(c.ultima_salida_at, '-infinity'), coalesce(c.externo_hasta, '-infinity'))
+     and m.momento_at > coalesce(c.externo_hasta, '-infinity')
+     and m.momento_at > coalesce((select max(s.momento_at) from public.conta_crm_canal_mensaje s
+                                   where s.conversacion_id = c.id and s.direccion = 'salida' and s.estado in ('enviado', 'entregado', 'leido')
+                                     and coalesce(s.origen, '') not in ('envio', 'automatica', 'automatizacion')), '-infinity')
    where c.estado = 'sin_contestar' and c.ultima_entrada_at > now() - interval '1 year'
      and (p_conversacion is null or c.id = p_conversacion)
 $$;
@@ -176,6 +181,8 @@ begin
     delete from public.conta_crm_canal_grupo where conversacion_id = v_conv;
     return 'espera';
   end if;
+  -- Leídos todos, vale hasta la última entrada que dice la conversación (el chat de la web la apunta un instante después del mensaje).
+  select greatest(v_hasta, ultima_entrada_at) into v_hasta from public.conta_crm_canal_conversacion where id = v_conv;
   insert into public.conta_crm_canal_grupo as k (conversacion_id, account_id, grupo, hasta_at) values (v_conv, v_cuenta, v_grupo, v_hasta)
   on conflict (conversacion_id) do update set grupo = excluded.grupo, hasta_at = excluded.hasta_at, actualizado_at = now();
   return v_grupo;
@@ -202,6 +209,10 @@ returns integer
 language plpgsql security definer set search_path = public as $$
 declare v_n integer;
 begin
+  -- Un mensaje que llega tarde, con su fecha de antes, no mueve la última entrada: si queda uno sin leer o que espera, la conversación vuelve a esperar.
+  delete from public.conta_crm_canal_grupo k where exists (
+    select 1 from public._conta_crm_grupo_sin_contestar(k.conversacion_id) s left join public.conta_crm_mensaje_grupo g on g.mensaje_id = s.mensaje_id
+     where g.grupo is null or g.grupo = 'espera');
   if not coalesce((select activo from public.conta_crm_grupo_ajuste where id), false) then return 0; end if;
   select count(*) into v_n from public._conta_crm_grupo_por_leer();
   if v_n > 0 then perform public._conta_crm_canal_despertar('conta-crm-mensaje-grupo'); end if;

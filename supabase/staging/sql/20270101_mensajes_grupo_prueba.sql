@@ -8,6 +8,7 @@
 --   4. Un fallo no la esconde; el que no gasta devuelve el intento; a los tres, no se insiste.
 --   5. Apagado o con el tope gastado, no se reclama nada.
 --   6. b1 no ve nada de A, un usuario no puede leer ni escribir por las puertas del servidor.
+--   8. Un mensaje que llega tarde, un envío en bloque y el chat de la web.
 --   7. Ninguna conversación ni mensaje cambia. Y la vuelta atrás.
 
 begin;
@@ -95,6 +96,29 @@ begin
   update public.conta_crm_mensaje_grupo set proximo_at = now() where mensaje_id = pg_temp.m('15');
   if public.conta_crm_grupo_reclamar(50) <> '[]'::jsonb or pg_temp.fuera() <> '' then raise exception 'PRUEBA GRUPO · 4: insiste o lo esconde.'; end if;
   if pg_temp.pon('15', 'aviso') <> 'organismo' or pg_temp.fuera() <> '1:organismo' then raise exception 'PRUEBA GRUPO · 2: al final %', pg_temp.fuera(); end if;
+end $$;
+
+-- 8 · Lo que encontró la revisión.
+do $$
+declare v text;
+begin
+  -- Un mensaje que llega tarde, con fecha de antes: el reloj devuelve la conversación a «espera».
+  insert into public.conta_crm_canal_mensaje (id, account_id, conversacion_id, direccion, texto, estado, momento_at) values
+    (pg_temp.m('16'), 'c01a0000-0000-4000-8000-00000000000a', '9b0a0000-0000-4000-8000-000000000001', 'entrada', 'Llego tarde', 'recibido', now() - interval '30 minutes');
+  begin perform public.conta_crm_grupo_minuto(); exception when undefined_table then null; end; -- en local no hay vault
+  delete from public.conta_crm_canal_grupo k where to_regclass('vault.decrypted_secrets') is null and k.conversacion_id = '9b0a0000-0000-4000-8000-000000000001';
+  if pg_temp.fuera() <> '' then raise exception 'PRUEBA GRUPO · 8: un mensaje que llega tarde sigue escondido: %', pg_temp.fuera(); end if;
+  perform public.conta_crm_grupo_reclamar(50);
+  if pg_temp.pon('16', 'gracias') <> 'organismo' then raise exception 'PRUEBA GRUPO · 8: leído el que llegó tarde, no vuelve.'; end if;
+  -- Un envío en bloque no contesta: lo de antes sigue pendiente.
+  insert into public.conta_crm_canal_mensaje (id, account_id, conversacion_id, direccion, texto, estado, origen, momento_at) values
+    (pg_temp.m('17'), 'c01a0000-0000-4000-8000-00000000000a', '9b0a0000-0000-4000-8000-000000000001', 'salida', 'Circular', 'enviado', 'envio', now() - interval '1 minute');
+  select string_agg(right(s.mensaje_id::text, 2), ',' order by s.momento_at) into v from public._conta_crm_grupo_sin_contestar('9b0a0000-0000-4000-8000-000000000001') s;
+  if v <> '13,14,16,15' then raise exception 'PRUEBA GRUPO · 8: tras un envío quedan %', v; end if;
+  -- La última entrada, un instante después del mensaje (el chat de la web).
+  update public.conta_crm_canal_conversacion set ultima_entrada_at = now() + interval '1 millisecond' where id = '9b0a0000-0000-4000-8000-000000000001';
+  perform pg_temp.pon('15', 'aviso');
+  if pg_temp.fuera() <> '1:organismo' then raise exception 'PRUEBA GRUPO · 8: el chat de la web no sale nunca de «espera».'; end if;
 end $$;
 
 -- 6
