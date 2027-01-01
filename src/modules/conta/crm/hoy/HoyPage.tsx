@@ -9,10 +9,10 @@
 // Cada fila se resuelve aquí (Detalle.tsx) y se puede deshacer. Teclas: ↑ ↓ (o j k) moverse, E hecha, Intro abrir o contestar. Nada se esconde
 // (regla 7) y todo lo que se hace lo dice en pantalla (regla 8).
 // CRM19 · Quién está fuera hoy y a quién cubres tú (FueraHoy).
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, CheckCircle2, Clock, MessageCircle } from 'lucide-react'
+import { Plus, Search } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
@@ -23,7 +23,6 @@ import { useEnvioConDeshacer, type Pendiente } from '@/modules/conta/crm/envioDe
 import { partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
 import * as tareasApi from '@/modules/conta/crm/tareas/api'
 import type { EstadoTarea } from '@/modules/conta/crm/tareas/modelo'
-import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { AREAS, NOMBRE_AREA, type Area } from '@/modules/conta/crm/equipo/organigrama'
@@ -34,13 +33,16 @@ import { Bloques } from '@/modules/conta/crm/hoy/Bloques'
 import { Detalle } from '@/modules/conta/crm/hoy/Detalle'
 import FueraHoy from '@/modules/conta/crm/hoy/FueraHoy'
 import { Repasar } from '@/modules/conta/crm/hoy/Repasar'
-import { bloquesDe, fraseAtrasado, fraseHoy, seccionar } from '@/modules/conta/crm/hoy/secciones'
-import { euros, mananaALasNueve, nombreDePila, quienTarea, saludo, totales, type FichasHoy, type FilaHoy } from '@/modules/conta/crm/hoy/modelo'
+import { bloquesDe, seccionar } from '@/modules/conta/crm/hoy/secciones'
+import { mananaALasNueve, quienTarea, type FichasHoy, type FilaHoy } from '@/modules/conta/crm/hoy/modelo'
+import { carga, CLASES, pendientes, type ClasePendiente, type Pendiente as FilaPendiente } from '@/modules/conta/crm/hoy/pendiente'
+import { Agentes, CobrosMes, Equipo, Proximos } from '@/modules/conta/crm/hoy/Paneles'
+import { Tabla } from '@/modules/conta/crm/hoy/Tabla'
+import { leerBuzon } from '@/modules/conta/notificaciones/api'
+import { rutaConta } from '@/config/navegacion'
+import '@/modules/conta/crm/tareas/tareas.css'
+import '@/modules/conta/crm/tareas/lista.css'
 import './hoy.css'
-
-const ICONO = { tarea: CheckCircle2, mensaje: MessageCircle, parado: AlertTriangle } as const
-/** Las que se pintan de primeras; el resto, con «Ver las N». */
-const DE_PRIMERAS = 15
 
 const escribiendo = () => {
   const a = document.activeElement
@@ -50,9 +52,9 @@ const escribiendo = () => {
 }
 
 export default function HoyPage() {
-  const { accountId: cuenta, userId: yo, userName } = useCuentaConta()
+  const { accountId: cuenta, userId: yo } = useCuentaConta()
   if (!cuenta) return <MarcoCrm actual="hoy"><p style={{ padding: 32 }}>Cargando la cuenta…</p></MarcoCrm>
-  return <Hoy cuenta={cuenta} yo={yo ?? null} nombre={userName} />
+  return <Hoy cuenta={cuenta} yo={yo ?? null} />
 }
 
 async function deCuatroEnCuatro<T>(xs: readonly T[], f: (x: T) => Promise<void>): Promise<void> {
@@ -61,7 +63,7 @@ async function deCuatroEnCuatro<T>(xs: readonly T[], f: (x: T) => Promise<void>)
 
 type Tostada = { ok: boolean; texto: string; deshacer?: () => Promise<void> }
 
-function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre: string | null }) {
+function Hoy({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const qc = useQueryClient()
   const ir = useNavigate()
   const { equipo, persona } = useEquipo(cuenta)
@@ -82,7 +84,7 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
       if (cambios.ver !== undefined) { if (cambios.ver) p.set('ver', cambios.ver); else p.delete('ver') }
       return p
     })
-    setSel(0); setAbierta(null); setTodasLasFilas(false); setArea(null)
+    setSel(0); setAbierta(null); setArea(null)
   }
 
   // ── Los datos: tareas y mensajes con lo de siempre; las fichas, con la función de Hoy, y las de todos solo si se piden.
@@ -101,6 +103,9 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     // Las de otra persona no se piden: la función solo da las de quien mira o las de todos.
     enabled: de === 'yo' || de === 'todos', refetchInterval: 120_000, retry: 1,
   })
+
+  const notisQ = useQuery({ queryKey: ['crm', cuenta, 'hoy', 'notificaciones'], queryFn: () => leerBuzon(cuenta, false), staleTime: 120_000, refetchInterval: 300_000, retry: 1 })
+  const [clase, setClase] = useState<ClasePendiente | null>(null), [busca, setBusca] = useState('')
 
   const mensajes = useMemo(() => {
     const ext = new Map((externasQ.data ?? []).map((e) => [e.id, e]))
@@ -123,11 +128,7 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
   }), [tareas, mensajes])
   const mio = useMemo(() => deEse(yo), [deEse, yo])
   const elegido = useMemo(() => (de === 'yo' ? mio : de === 'todos' ? { tareas, mensajes } : deEse(de)), [de, mio, deEse, tareas, mensajes])
-  // Lo mío, siempre: es el número del menú (useParaHoy.ts), con la misma vara.
-  const numeroMio = useMemo(() => seccionar(mio, ahora).hoy.length, [mio, ahora])
-  const numeroTodo = useMemo(() => (dirige ? seccionar({ tareas, mensajes }, ahora).hoy.length : 0), [dirige, tareas, mensajes, ahora])
   const s = useMemo(() => seccionar({ ...elegido, fichas: fichas?.filas }, ahora), [elegido, fichas, ahora])
-  const t = useMemo(() => totales({ ...elegido, fichas: null }, ahora), [elegido, ahora])
   // Cada trozo cuenta como leído cuando contesta, bien o mal: si uno falla, se enseña lo demás y se dice cuál falta (CRM13).
   const contesto = (q: { isSuccess: boolean; isError: boolean }) => q.isSuccess || q.isError
   const cargado = contesto(tareasQ) && contesto(bandejaQ)
@@ -135,28 +136,31 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
   // ── Quien lleva varias áreas puede ver una sola.
   const misAreas = useMemo(() => AREAS.filter((a) => (misPapeles as readonly string[]).includes(a)), [misPapeles])
   const conAreas = de === 'yo' && misAreas.length > 1
-  const tareasDeLaLista = useMemo(() => s.hoy.flatMap((f) => (f.tarea ? [f.tarea] : [])), [s.hoy])
+  const todo4 = useMemo(() => pendientes({ tareas, mensajes, notificaciones: notisQ.data?.filas ?? [] }, ahora), [tareas, mensajes, notisQ.data, ahora])
+  const mias4 = useMemo(() => todo4.filter((f) => !!yo && f.usuario === yo), [todo4, yo])
+  const cargas = useMemo(() => carga(todo4), [todo4])
+  const tareasDeLaLista = useMemo(() => mias4.flatMap((f) => (f.tarea ? [f.tarea] : [])), [mias4])
   const areasQ = useQuery({
     queryKey: ['crm', cuenta, 'hoy', 'areas', yo, tareasDeLaLista.map((x) => x.id).join()], enabled: conAreas && !!yo && tareasDeLaLista.length > 0, staleTime: 300_000, retry: 1,
     queryFn: () => leerAreas(cuenta, yo!, tareasDeLaLista), placeholderData: (antes) => antes,
   })
   const areaDe = (f: FilaHoy): Area | null => (conAreas && f.tarea ? areasQ.data?.get(f.tarea.id) ?? null : null)
   const [area, setArea] = useState<Area | 'sin' | null>(null)
-  const cuantas = (a: Area | 'sin') => s.hoy.filter((f) => (areaDe(f) ?? 'sin') === a).length
-  const deHoy = area && conAreas ? s.hoy.filter((f) => (areaDe(f) ?? 'sin') === area) : s.hoy
-  const [todasLasFilas, setTodasLasFilas] = useState(false)
-  const filas = todasLasFilas ? deHoy : deHoy.slice(0, DE_PRIMERAS)
+  const llano = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const base4 = de === 'yo' ? mias4 : de === 'todos' ? todo4 : todo4.filter((f) => (f.usuario ?? 'nadie') === de)
+  const buscadas = base4.filter((f) => (!busca.trim() || llano(`${f.titulo} ${f.cliente ?? ''}`).includes(llano(busca.trim()))) && (!area || !conAreas || (f.fila ? areaDe(f.fila) ?? 'sin' : 'sin') === area))
+  const visibles4 = clase ? buscadas.filter((f) => f.clase === clase) : buscadas
+  const filas = visibles4.flatMap((f) => (f.fila ? [f.fila] : []))
 
   // ── La fila elegida, la que está abierta y las teclas.
   const [sel, setSel] = useState(0)
   const [abierta, setAbierta] = useState<string | null>(null)
   const i = Math.min(sel, Math.max(0, filas.length - 1))
   const fila = filas[i] ?? null
-  const lista = useRef<HTMLUListElement>(null)
   const paso = useRef<HTMLInputElement>(null)
   const respuesta = useRef<HTMLTextAreaElement>(null)
   const conTeclas = useRef(false)
-  useEffect(() => { if (conTeclas.current) lista.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }) }, [i])
+  useEffect(() => { if (conTeclas.current && fila) document.querySelector(`.ht-bloque[data-clave="${fila.clave}"]`)?.scrollIntoView({ block: 'nearest' }) }, [fila])
 
   // ── Lo que se hace, siempre con su aviso (y su «Deshacer» cuando se puede).
   const [tostada, setTostada] = useState<Tostada | null>(null)
@@ -316,97 +320,64 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
   const error = fallos.length
     ? `No se han podido leer ${fallos.join(' ni ')}. Lo demás de la lista sí está; vuelve a intentarlo en un momento.`
     : null
-  const nombreSaludo = nombreDePila(nombre)
   const otra = de !== 'yo' && de !== 'todos' ? persona(de)?.nombre ?? 'esta persona' : null
   const deQuien = otra ? `de ${otra}` : de === 'todos' ? 'de todo el despacho' : 'tuyo'
 
-  const pintar = (f: FilaHoy, n: number | null) => {
-    const Icono = ICONO[f.clase]
-    const r = responsable(f)
-    const a = areaDe(f)
-    const texto = f.clase === 'mensaje' && f.conversacion?.ultimo_direccion === 'entrada' ? f.conversacion.ultimo_asunto || f.conversacion.ultimo_texto : null
-    return (
-      <li key={f.clave} className="hoy-fila" data-i={n ?? undefined} data-elegida={n !== null && n === i} data-abierta={abierta === f.clave}>
-        <div className="hoy-fila-linea">
-          {f.clase === 'tarea'
-            ? <button type="button" className="hoy-icono" disabled={ocupado} aria-label={`Marcar como hecha: ${f.titulo}`} title="Marcar como hecha (E)" onClick={() => hecha(f)}><Icono size={18} aria-hidden /></button>
-            : <span className="hoy-icono" data-clase={f.clase}><Icono size={18} aria-hidden /></span>}
-          <button type="button" className="hoy-fila-texto" aria-expanded={abierta === f.clave} onClick={() => desplegar(f, n ?? undefined)}>
-            <span className="hoy-fila-titulo">{f.titulo}</span>
-            <span className="hoy-fila-detalle">
-              {a && <span className="hoy-area">{NOMBRE_AREA[a]}</span>}
-              {[texto ? `«${texto.replace(/\s+/g, ' ').trim().slice(0, 140)}»` : null, f.detalle, f.importe != null ? euros(f.importe) : null].filter(Boolean).join(' · ')}
-            </span>
-          </button>
-          {de === 'todos' && <span className="hoy-fila-resp"><Cara persona={r.persona} nombre={r.nombre} tam={24} /></span>}
-          <span className="hoy-meta" data-urgente={f.urgente}>{f.meta}</span>
-          <button type="button" className="hoy-boton" onClick={() => (f.clase === 'tarea' ? abrir(f) : desplegar(f, n ?? undefined))}>
-            {f.clase === 'tarea' ? 'Abrir' : f.clase === 'mensaje' ? 'Contestar' : 'Poner paso'}</button>
-        </div>
-        {abierta === f.clave && (
-          <Detalle key={`${f.clave}:${restaurar}`} almacen={almacen} cuenta={cuenta} fila={f} responsable={r} ocupado={ocupado} pasoRef={paso} respuestaRef={respuesta}
-            alHecha={() => hecha(f)} alAbrir={() => abrir(f)} alAbrirConversacion={() => abrirConversacion(f)} alPoner={(x) => ponerPaso(f, x)} alContestar={(x) => contestar(f, x)} />
-        )}
-      </li>
-    )
-  }
+  // ── HOY4 · La tabla y los paneles.
+  const abrir4 = (f: FilaPendiente) => { if (f.clase === 'notificacion') ir(rutaConta('notificaciones')); else if (f.clase === 'mensaje') setAbierta((a) => (a === f.clave ? null : f.clave)); else if (f.fila) abrir(f.fila) }
 
   return (
-    <MarcoCrm actual="hoy" cifras={{ hoy: numeroMio || undefined }}>
+    <MarcoCrm actual="hoy" cifras={{ hoy: mias4.length || undefined }}>
       {repasando ? (
         <Repasar cuenta={cuenta} filas={s.atrasado} cargado={cargado} deQuien={deQuien} error={error} ocupado={ocupado} ahora={ahora}
           nombreDe={de === 'yo' ? null : (f) => responsable(f).nombre ?? 'Sin responsable'}
           alVolver={() => ver({ ver: null })} alAbrir={abrir} alCerrar={cerrarVarias} />
-      ) : <>
-        <Cabecera
-          titulo={otra ? `Lo de ${otra}` : `${saludo(ahora)}${nombreSaludo ? `, ${nombreSaludo}` : ''}`}
-          sub={!cargado ? 'Leyendo lo de hoy…' : error ? (s.hoy.length > 0 ? `${s.hoy.length.toLocaleString('es-ES')} ${s.hoy.length === 1 ? 'cosa' : 'cosas'} para hoy de lo que se ha podido leer; falta una parte.` : 'No se ha podido leer todo lo de hoy.') : fraseHoy(s.hoy.length, s.atrasado.length)}
-          derecha={dirige && (
-            <div className="hoy-quien" role="radiogroup" aria-label="De quién">
-              <button type="button" role="radio" aria-checked={de === 'yo'} onClick={() => ver({ de: 'yo' })}>Lo mío<span>{numeroMio.toLocaleString('es-ES')}</span></button>
-              <button type="button" role="radio" aria-checked={de === 'todos'} onClick={() => ver({ de: 'todos' })}>Todo el despacho<span>{numeroTodo.toLocaleString('es-ES')}</span></button>
-              {otra && <button type="button" role="radio" aria-checked>{otra}<span>{s.hoy.length.toLocaleString('es-ES')}</span></button>}
+      ) : <div className="hoy4">
+        <Cabecera titulo="Hoy" derecha={<button type="button" className="tar-boton principal tar3-nueva" onClick={() => ir('/conta/crm/tareas?nueva=1')}><Plus size={15} aria-hidden />Nueva tarea</button>} />
+        <div className="crm-cuerpo">
+          {dirige && <div className="tar-barra-vistas" role="tablist" aria-label="De quién">
+            <button type="button" role="tab" aria-selected={de === 'yo'} onClick={() => ver({ de: 'yo' })}>Lo mío<span className="tar-num">{mias4.length}</span></button>
+            <button type="button" role="tab" aria-selected={de === 'todos'} onClick={() => ver({ de: 'todos' })}>Todo el despacho<span className="tar-num">{todo4.length}</span></button>
+            {de !== 'yo' && de !== 'todos' && <button type="button" role="tab" aria-selected>{de === 'nadie' ? 'Sin responsable' : otra}<span className="tar-num">{base4.length}</span></button>}
+          </div>}
+          <FueraHoy cuenta={cuenta} yo={yo} equipo={equipo} alAbrir={() => ir('/conta/crm/equipo?pestana=horarios')} />
+          <div className="tar-herramientas">
+            <div className="tar-tramos" role="group" aria-label="Qué">
+              <button type="button" aria-pressed={!clase} onClick={() => setClase(null)}>Para hoy<span>{buscadas.length}</span></button>
+              {CLASES.map((c) => <button key={c.clave} type="button" aria-pressed={clase === c.clave} onClick={() => setClase(c.clave)}>{c.nombre}<span>{buscadas.filter((f) => f.clase === c.clave).length}</span></button>)}
             </div>
-          )}
-        />
-        <div className="hoy-cuerpo">
-          <div className="hoy-izq">
-            <FueraHoy cuenta={cuenta} yo={yo} equipo={equipo} alAbrir={() => ir('/conta/crm/equipo?pestana=horarios')} />
-            {error && <p className="hoy-falla" role="alert">{error}</p>}
-            {conAreas && s.hoy.length > 0 && !areasQ.isError && (
-              <div className="hoy-quien hoy-areas" role="radiogroup" aria-label="De qué área">
-                <button type="button" role="radio" aria-checked={area === null} onClick={() => setArea(null)}>Todo<span>{s.hoy.length}</span></button>
-                {misAreas.map((a) => <button key={a} type="button" role="radio" aria-checked={area === a} onClick={() => { setArea(a); setSel(0) }}>{NOMBRE_AREA[a]}<span>{cuantas(a)}</span></button>)}
-                {cuantas('sin') > 0 && <button type="button" role="radio" aria-checked={area === 'sin'} onClick={() => { setArea('sin'); setSel(0) }}>Sin área<span>{cuantas('sin')}</span></button>}
-              </div>
-            )}
-            <section className="hoy-caja" aria-label="Para hoy" data-prueba="hoy-lista">
-              <h2>Para hoy</h2>
-              <ul className="hoy-lista" ref={lista}>
-                {filas.map((f, n) => <Fragment key={f.clave}>{pintar(f, n)}</Fragment>)}
-                {cargado && filas.length === 0 && !error && (
-                  <li className="hoy-vacio">{area ? 'Nada de esta área para hoy.' : `Nada ${deQuien} para hoy. Mañana: ${t.manana === 1 ? '1 tarea' : `${t.manana} tareas`}.`}</li>
-                )}
-                {cargado && filas.length === 0 && error && <li className="hoy-vacio">No se ha podido leer todo, así que no se puede decir que no haya nada para hoy.</li>}
-                {!cargado && <li className="hoy-vacio">Leyendo tareas y mensajes…</li>}
-              </ul>
-              {deHoy.length > filas.length && <button type="button" className="hoy-mas" onClick={() => setTodasLasFilas(true)}>Ver las {deHoy.length.toLocaleString('es-ES')}</button>}
-            </section>
-            {s.atrasado.length > 0 && (
-              <section className="hoy-atrasado" aria-label="Atrasado" data-prueba="hoy-atrasado">
-                <Clock size={20} aria-hidden />
-                <div><b>{s.atrasado.length.toLocaleString('es-ES')} {s.atrasado.length === 1 ? 'cosa atrasada' : 'cosas atrasadas'}</b><span>{fraseAtrasado(s.atrasado, ahora)}</span></div>
-                <button type="button" className="hoy-boton" onClick={() => ver({ ver: 'repasar' })}>Repasar</button>
-              </section>
-            )}
-            {t.hechasHoy > 0 && <p className="hoy-pie">{t.hechasHoy === 1 ? '1 hecha' : `${t.hechasHoy.toLocaleString('es-ES')} hechas`} hoy.</p>}
+            <span className="tar-hueco" />
+            <label className="tar-buscar"><Search size={14} aria-hidden /><input type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar asunto o cliente" aria-label="Buscar en lo de hoy" /></label>
+            {conAreas && <select className="tar-select" aria-label="Área" value={area ?? ''} onChange={(e) => setArea((e.target.value || null) as Area | 'sin' | null)}>
+              <option value="">Todas las áreas</option>{misAreas.map((a) => <option key={a} value={a}>{NOMBRE_AREA[a]}</option>)}<option value="sin">Sin área</option>
+            </select>}
+            {dirige && <select className="tar-select" aria-label="Persona" value={de === 'yo' || de === 'todos' ? '' : de} onChange={(e) => ver({ de: e.target.value || 'todos' })}>
+              <option value="">Cualquier persona</option>{cargas.map((c) => <option key={c.usuario ?? 'nadie'} value={c.usuario ?? 'nadie'}>{c.usuario ? persona(c.usuario)?.nombre : 'Sin responsable'}</option>)}
+            </select>}
           </div>
-          <Bloques cuenta={cuenta} yo={yo} de={de} lleva={misPapeles} listo={cargado && !papelesQ.isPending} errorPapeles={papelesQ.isError}
-            bloques={bloquesDe(misPapeles, (fichas?.parados ?? 0) > 0 || fichasQ.isError)} tareas={tareas} mensajes={mensajes} elegido={elegido} ahora={ahora} persona={persona}
-            verPersona={(u) => ver({ de: u })} parados={{ filas: s.parados, total: fichas?.parados ?? 0, error: fichasQ.isError ? (fichasQ.error as Error).message : null, cargando: fichasQ.isFetching,
-              mas: () => void fichasQ.fetchNextPage(), reintentar: () => void fichasQ.refetch(), pintar: (f) => pintar(f, null) }} />
+          {error && <p className="hoy-falla" role="alert">{error}</p>}
+          {notisQ.isError && <p className="hoy-falla" role="alert">No se han podido leer las notificaciones.</p>}
+          <div className="hoy4-rejilla">
+            {!cargado || visibles4.length === 0 ? <div className="ht"><p className="hoy-vacio">{!cargado ? 'Leyendo…' : 'Nada para hoy.'}</p></div>
+              : <Tabla filas={visibles4} persona={persona} conPersona={de !== 'yo'} elegida={sel > 0 ? fila?.clave ?? null : null} abierta={abierta} alHacer={(f) => f.fila && hecha(f.fila)} alPulsar={abrir4}
+                  alElegir={abrir4} porGrupo={clase || de !== 'todos' ? { acaban: 50, mensajes: 50, hoy: 50, tarde: 50 } : window.innerWidth < 768 ? { acaban: 3, mensajes: 3, hoy: 3, tarde: 3 } : { acaban: 9, mensajes: 5, hoy: 5, tarde: 25 }}
+                  detalle={(f) => f.fila && <Detalle key={`${f.clave}:${restaurar}`} almacen={almacen} cuenta={cuenta} fila={f.fila} responsable={responsable(f.fila)} ocupado={ocupado} pasoRef={paso} respuestaRef={respuesta}
+                    alHecha={() => hecha(f.fila!)} alAbrir={() => abrir(f.fila!)} alAbrirConversacion={() => abrirConversacion(f.fila!)} alPoner={(x) => ponerPaso(f.fila!, x)} alContestar={(x) => contestar(f.fila!, x)} />} />}
+            <aside className="hoy4-lado" aria-label="El despacho">
+              {dirige && de !== 'yo' && <Equipo cargas={cargas} persona={persona} elegida={de === 'todos' ? null : de} alElegir={(u) => ver({ de: u === de ? 'todos' : u })} />}
+              {(dirige || misPapeles.includes('cobros')) && <CobrosMes cuenta={cuenta} />}
+              {(!dirige || de === 'yo') && <Proximos tareas={mio.tareas} ahora={ahora} />}
+              <Agentes cuenta={cuenta} />
+              <Bloques cuenta={cuenta} yo={yo} de={de} lleva={misPapeles} listo={cargado && !papelesQ.isPending} errorPapeles={papelesQ.isError}
+                bloques={bloquesDe(misPapeles, (fichas?.parados ?? 0) > 0 || fichasQ.isError).filter((b) => !['equipo', 'cobros', 'semana'].includes(b))} tareas={tareas} mensajes={mensajes} elegido={elegido} ahora={ahora} persona={persona}
+                verPersona={(u) => ver({ de: u })} parados={{ filas: s.parados, total: fichas?.parados ?? 0, error: fichasQ.isError ? (fichasQ.error as Error).message : null, cargando: fichasQ.isFetching,
+                  mas: () => void fichasQ.fetchNextPage(), reintentar: () => void fichasQ.refetch(), pintar: (f) => (
+                    <li key={f.clave}><div className="hoy4-parado"><span>{f.nombre}</span><small>{f.meta}</small><button type="button" className="hp-ir" onClick={() => desplegar(f)}>Poner paso</button></div>
+                      {abierta === f.clave && <Detalle almacen={almacen} cuenta={cuenta} fila={f} responsable={responsable(f)} ocupado={ocupado} pasoRef={paso} respuestaRef={respuesta} alHecha={() => hecha(f)} alAbrir={() => abrir(f)} alAbrirConversacion={() => abrirConversacion(f)} alPoner={(x) => ponerPaso(f, x)} alContestar={(x) => contestar(f, x)} />}</li>) }} />
+            </aside>
+          </div>
         </div>
-      </>}
+      </div>}
       {envio.pendiente ? (
         <AvisoEnvio pendiente={envio.pendiente} reloj={envio.reloj} alDeshacer={envio.deshacer}
           alEnviarYa={() => void envio.enviarYa(envio.pendiente!)} clase="hoy-tostada" />
