@@ -1,0 +1,5 @@
+# La bandeja del CRM, entera (sin el corte en 1.000 conversaciones). Rama claude/project-thread-4qjybg.
+#
+#   1930  Una función nueva y una que se reemplaza con su respaldo y su prueba. Solo leen. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4qjybg.sql
+supabase/migrations/20270101T1930_4qjybg_bandeja_entera.sql

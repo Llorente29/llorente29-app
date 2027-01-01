@@ -1,0 +1,3 @@
+# La vuelta atrás de la bandeja del CRM, entera (sin el corte en 1.000 conversaciones). Rama claude/project-thread-4qjybg.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4qjybg.sql
+supabase/vuelta-atras/20270101T1930_4qjybg_bandeja_entera.down.sql
