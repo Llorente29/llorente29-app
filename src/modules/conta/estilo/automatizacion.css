@@ -1,0 +1,33 @@
+/* src/modules/conta/estilo/automatizacion.css
+ * AUT1 · Ajustes › Automatización (la maqueta que aprobó Julio el 01/01): tres preguntas, una fila por entrada con su
+ * estado, y debajo lo que se cambia. Los colores y las medidas, de tokens.css y estados.
+ */
+.aut { display: flex; flex-direction: column; gap: var(--s-5); max-width: 860px; }
+.aut-bloque { background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); padding: var(--s-4) var(--s-5); }
+.aut-bloque > h3 { margin: 0 0 var(--s-2); font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); color: var(--s-tinta); }
+.aut-nota { margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.aut-filas { list-style: none; margin: 0; padding: 0; }
+.aut-filas > li { border-top: var(--s-linea) solid var(--s-borde-decorativo); padding: var(--s-3) 0; }
+.aut-filas > li:first-child { border-top: none; }
+.aut-fila { display: flex; align-items: center; gap: var(--s-3); }
+.aut-que { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.aut-que strong { color: var(--s-tinta); font-weight: var(--s-peso-fuerte); }
+.aut-que span { font-size: var(--s-t-s); color: var(--s-apoyo); overflow-wrap: anywhere; }
+.aut-chip { flex: none; padding: 2px var(--s-3); border-radius: var(--s-radio-pildora); font-size: var(--s-t-s); white-space: nowrap; background: var(--s-fondo); color: var(--s-apoyo); }
+.aut-cuerpo { margin-top: var(--s-3); }
+.aut-opciones { display: flex; flex-direction: column; gap: var(--s-2); border: none; margin: 0; padding: 0; }
+.aut-opcion { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) var(--s-4); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-campo); cursor: pointer; }
+.aut-bloque > .aut-opciones ~ * { margin-top: var(--s-3); }
+.aut-bloque > details + details { margin-top: var(--s-3); }
+.aut-empresas { margin: var(--s-2) 0 0; padding: 0; list-style: none; columns: 2; column-gap: var(--s-5); }
+.aut-empresas li { break-inside: avoid; padding: 2px 0; }
+@media (max-width: 767px) {
+  .aut-fila { flex-wrap: wrap; }
+  .aut-que { flex: 1 1 100%; }
+  .aut-empresas { columns: 1; }
+}
+.aut-chip[data-tono='bien'] { background: var(--s-accion-suave); color: var(--s-accion); }
+.aut-chip[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.aut-chip[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.aut-opcion[data-elegida] { border-color: var(--s-accion); background: var(--s-accion-suave); }
+.aut-opcion input { margin-top: 3px; }

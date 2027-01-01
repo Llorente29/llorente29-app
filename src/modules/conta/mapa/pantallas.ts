@@ -826,6 +826,12 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'ajustes', grupo: 'Contabilidad', orden: 70, id: 'numeracion' },
     ] },
+  // AUT1 · Por dónde entran los papeles de la empresa, qué contabiliza Sumied solo y qué queda para una persona.
+  { id: 'ajustes.automatizacion', tipo: 'pantalla', nombre: 'Automatización', ruta: 'ajustes/automatizacion', prefijos: ['ajustes/automatizacion'], sinonimos: ['cómo entran las facturas', 'Drive', 'apuntar solo', 'contabilizar solo', 'remitentes'],
+    en: [
+      { menu: 'ajustes', grupo: 'Contabilidad', orden: 65, id: 'automatizacion' },
+      { menu: 'persona', orden: 45 },
+    ] },
   { id: 'ajustes.apuntar-solo', tipo: 'pantalla', nombre: 'Apuntar solo lo seguro', ruta: 'ajustes/apuntar-solo', prefijos: ['ajustes/apuntar-solo'],
     en: [
       { menu: 'ajustes', grupo: 'Contabilidad', orden: 80, id: 'apuntar-solo' },

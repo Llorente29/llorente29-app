@@ -26,7 +26,7 @@ export const MENU: readonly GrupoMenu[] = [
     { id: 'datos', nombre: 'Datos e imagen', titulo: 'Datos e imagen del despacho', listo: true },
     { id: 'certificados', nombre: 'Certificados digitales', titulo: 'Certificados digitales', listo: false },
     { id: 'modelos', nombre: 'Modelos y depósito', titulo: 'Modelos y depósito de cuentas', listo: true },
-    { id: 'automatico', nombre: 'Lo que se contabiliza solo', titulo: 'Lo que se contabiliza solo', listo: false },
+    { id: 'automatico', nombre: 'Automatización', titulo: 'Automatización', listo: true },
     { id: 'valores', nombre: 'Valores para las empresas', titulo: 'Valores para las empresas', listo: false },
     { id: 'agenda', nombre: 'Agenda', titulo: 'Agenda', listo: false },
   ] },

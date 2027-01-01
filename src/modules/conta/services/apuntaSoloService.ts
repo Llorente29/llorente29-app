@@ -57,3 +57,16 @@ export async function leerRoi(accountId: string, companyId: string): Promise<boo
 export async function guardarRoi(accountId: string, companyId: string, enRoi: boolean): Promise<void> {
   await ponerEnPerfil(accountId, companyId, 'en_roi', enRoi)
 }
+
+/** AUT1 · Las empresas de la cuenta con «Apuntar solo lo seguro» encendido. Sin fila, apagado (el valor de serie). */
+export async function leerEmpresasQueApuntanSolas(accountId: string): Promise<string[]> {
+  const ids: string[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await tabla('company_purchase_setting').select('company_id').eq('account_id', accountId)
+      .eq('post_safe_invoices', true).order('company_id').range(desde, desde + 999)
+    if (error) throw new Error(mensaje('No se ha podido leer qué empresas contabilizan solas', error))
+    const filas = (data ?? []) as { company_id: string }[]
+    ids.push(...filas.map((f) => f.company_id))
+    if (filas.length < 1000) return ids
+  }
+}

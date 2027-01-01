@@ -38,6 +38,7 @@ import { CobrosAjustes } from '@/modules/conta/ventas/CobrosAjustes'
 import { PagosYTpv } from '@/modules/conta/ventas/PagosYTpv'
 import { CorreoFacturasAjustes } from '@/modules/conta/compras/CorreoFacturas'
 import { ApuntarSoloAjustes } from '@/modules/conta/compras/ApuntarSoloAjustes'
+import { AutomatizacionEmpresa } from '@/modules/conta/automatizacion/AutomatizacionEmpresa'
 import { VentasPorDiaAjustes } from '@/modules/conta/ventas/tpv/VentasPorDiaAjustes'
 import { ApartadoRoi } from '@/modules/conta/empresa/ApartadoRoi'
 import { Resultado } from '@/modules/conta/empresa/campos'
@@ -83,6 +84,8 @@ function Entrada({ id }: { id: string }) {
   if (id === 'correo-facturas') return <>{cabeza}<CorreoFacturasAjustes /></>
   // S01o · Apuntar solo lo seguro: el interruptor de la empresa; no necesita los datos de la empresa de Ajustes.
   if (id === 'apuntar-solo') return <>{cabeza}<ApuntarSoloAjustes /></>
+  // AUT1 · Automatización: por dónde entran los papeles y qué se contabiliza solo; no necesita los datos de la empresa de Ajustes.
+  if (id === 'automatizacion') return <>{cabeza}<AutomatizacionEmpresa /></>
   // R06 · Ventas por día: a qué cuenta va cada forma de pago del TPV; no necesita los datos de la empresa de Ajustes.
   if (id === 'ventas-por-dia') return <>{cabeza}<VentasPorDiaAjustes /></>
   // DM1 · PR 1 · Usuarios: quién entra e «Invitar a una persona»; no necesita los datos de la empresa de Ajustes.

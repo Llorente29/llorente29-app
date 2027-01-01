@@ -65,21 +65,27 @@ export function ApuntarSoloAjustes() {
       </label>
       <div className="cx-ayuda" id="apuntar-solo-ayuda" style={{ margin: 0 }}>
         <p style={{ margin: 0 }}>{on ? 'Sumied apunta solo lo que sabe al 100 %:' : 'Si lo enciendes, Sumied apunta solo lo que sabe al 100 %:'}</p>
-        {estimacion ? (
-          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
-            <li>Guardar solas en los libros las facturas seguras de proveedores conocidos: las que ya tienen otra suya guardada, con lectura segura, que cuadran y son de un mes abierto. Les pone el grupo y la actividad de la última de ese proveedor. Las ves en <Link to={rutaDocumentos('solas')}>Facturas recibidas › «Apuntadas solas»</Link>, con su porqué y «Deshacer».</li>
-          </ul>
-        ) : (
-        <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
-          <li>las facturas de comisión de las plataformas que van con su liquidación y cuadran, y sus abonos, cada media hora. Las ves en <Link to={rutaDocumentos('solas')}>Facturas recibidas › «Apuntadas solas»</Link>, con su porqué y «Deshacer»;</li>
-          <li>la factura aprobada que se leyó segura y cuya propuesta no tiene ningún aviso, al abrirla.</li>
-        </ul>
-        )}
+        <LoQueApuntaSolo estimacion={estimacion} />
         <p style={{ margin: '4px 0 0' }}>Lo demás se queda en «Por revisar», con una frase de por qué la miras tú.</p>
       </div>
       {d?.quien && d.cuando && <p className="cx-ayuda" style={{ margin: 0 }}>Lo cambió {d.quien} el {fechaLarga(d.cuando.slice(0, 10))}.</p>}
       {datos.error && <p className="cx-ayuda cxt-ambar" role="note">No he podido leer si está encendido: {datos.error}</p>}
       <Resultado hecho={hecho} fallo={fallo} />
     </TarjetaApartado>
+  )
+}
+
+/** Qué apunta Sumied solo, en una lista. También lo dice Ajustes › Automatización. */
+export function LoQueApuntaSolo({ estimacion }: { estimacion: boolean }) {
+  return estimacion ? (
+          <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+            <li>Guardar solas en los libros las facturas que se leyeron seguras, cuadran y son de un mes abierto. A un proveedor conocido le pone el grupo y la actividad de su última factura; a uno nuevo, el grupo más habitual. De un ticket sin el NIF del cliente no descuenta el IVA. Las ves en <Link to={rutaDocumentos('solas')}>Facturas recibidas › «Apuntadas solas»</Link>, con su porqué y «Deshacer».</li>
+          </ul>
+  ) : (
+        <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+          <li>las facturas de comisión de las plataformas que van con su liquidación y cuadran, y sus abonos, cada media hora. Las ves en <Link to={rutaDocumentos('solas')}>Facturas recibidas › «Apuntadas solas»</Link>, con su porqué y «Deshacer»;</li>
+          <li>las demás facturas que se leyeron seguras y cuadran, de un proveedor con su ficha completa (cuenta, gasto y el mismo NIF que la factura) y sin retención, cada media hora;</li>
+          <li>la factura aprobada que se leyó segura y cuya propuesta no tiene ningún aviso, al abrirla.</li>
+        </ul>
   )
 }
