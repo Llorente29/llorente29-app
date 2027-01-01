@@ -24,3 +24,9 @@ export function formaDePago(p: PagoRetenciones, plazo: { domiciliacion: string |
   if (p.bancos.length === 0) return { texto: `Sin domiciliar. Sumied no tiene ningún banco de esta empresa con su IBAN: para domiciliarlo (hasta el ${dia(plazo.domiciliacion!)}), escribe la cuenta en la web de Hacienda al subir el fichero.`, sePuedeDomiciliar: false }
   return { texto: `Sin domiciliar: se paga al presentarlo${hasta ? `,${hasta}` : ''}. Domiciliado se puede hasta el ${dia(plazo.domiciliacion!)}.`, sePuedeDomiciliar: true }
 }
+
+/** Lo domiciliado, como se enseña antes de mandarlo: el banco, el final de la cuenta y el día del cargo. */
+export function domiciliadoEn(p: PagoRetenciones, presentacion: string | null, dia: (iso: string) => string): string {
+  const b = p.bancos.find((x) => x.id === p.banco)
+  return b ? `Domiciliado en ${b.nombre}, cuenta ···· ${b.final}${presentacion ? `. Hacienda lo carga el ${dia(presentacion)}` : ''}.` : 'Domiciliado, sin un banco con su IBAN.'
+}

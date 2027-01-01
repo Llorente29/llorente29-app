@@ -11,9 +11,10 @@ import { firmanteDelPem } from '../../../supabase/functions/_shared/certificados
 import { AlmacenNoDeja, type Almacen, type ClienteBase } from '../../../supabase/functions/_shared/certificados/almacen'
 import { HaciendaDoble } from '../../../supabase/functions/_shared/hacienda/doble'
 import {
-  CERRADA, comprobarPuerta, cuerpoConsultar, cuerpoPresentar, HaciendaAeat, HaciendaCerrada, leerConsulta, leerPresentacion, nombreLegible, PuertaCerrada, RespuestaRara,
+  CERRADA, comprobarPuerta, modelosAutorizados, cuerpoConsultar, cuerpoPresentar, HaciendaAeat, HaciendaCerrada, leerConsulta, leerPresentacion, nombreLegible, PuertaCerrada, RespuestaRara,
 } from '../../../supabase/functions/_shared/hacienda/puerta'
-import { contabilizarTrasPresentar, type Dependencias, fichero303, horaDeEspana, presentar303, probar, yaPresentadoFuera } from '../../../supabase/functions/_shared/hacienda/acciones'
+import { DR_RETENCIONES } from '../../../supabase/functions/_shared/impuestos/drRetenciones'
+import { contabilizarTrasPresentar, type Dependencias, fichero303, horaDeEspana, presentar, probar, yaPresentadoFuera } from '../../../supabase/functions/_shared/hacienda/acciones'
 
 const CUENTA = 'c0000000-0000-4000-8000-00000000000a'
 const DECL = 'd0000000-0000-4000-8000-0000000000d1'
@@ -43,13 +44,13 @@ beforeAll(() => {
 
 // Lo que la base devuelve para preparar el fichero: un 3T a compensar (como dr303.test).
 const DATOS = {
-  ejercicio: 2026, periodo: '3T', nif: 'B00000000', nombre: 'Empresa de Prueba, S.L.', tipo: 'C', redeme: false, sii: false,
+  modelo: '303', ejercicio: 2026, periodo: '3T', nif: 'B00000000', nombre: 'Empresa de Prueba, S.L.', tipo: 'C', redeme: false, sii: false,
   iban: null, sin_actividad: false, declaracion: DECL, cuenta: CUENTA,
   casillas: { '04': 100, '06': 10, '27': 10, '28': 500, '29': 50, '45': 50, '46': -40, '64': -40, '65': 100, '66': -40, '69': -40, '71': -40 },
 }
 
 type Llamada = { fn: string; params: Record<string, unknown> }
-function entorno(o: { hacienda?: HaciendaDoble | HaciendaCerrada; datos?: Record<string, unknown>; preparar?: { message: string; code?: string } } = {}) {
+function entorno(o: { hacienda?: HaciendaDoble | HaciendaCerrada; datos?: Record<string, unknown>; preparar?: { message: string; code?: string }; noApunta?: boolean } = {}) {
   const rpcs: Llamada[] = []
   const usos: { usoId: string; resultado: string; mensaje: string; referencia?: string | null }[] = []
   const abiertos: string[] = []
@@ -57,9 +58,10 @@ function entorno(o: { hacienda?: HaciendaDoble | HaciendaCerrada; datos?: Record
   const base: ClienteBase = {
     rpc(fn, params) {
       rpcs.push({ fn, params })
-      if (fn === 'conta_impuesto_303_preparar') {
+      if (fn === 'conta_impuesto_envio_preparar') {
         return Promise.resolve(o.preparar ? { data: null, error: o.preparar } : { data: { ...DATOS, ...o.datos }, error: null })
       }
+      if (fn === 'conta_impuesto_presentada' && o.noApunta) return Promise.resolve({ data: null, error: { message: 'canceling statement due to statement timeout' } })
       if (fn === 'conta_impuesto_presentada') return Promise.resolve({ data: { mensaje: `Presentado el 303 del 3T/2026. Justificante ${params.p_justificante}, CSV ${params.p_csv}.` }, error: null })
       if (fn === 'conta_impuesto_fuera') return Promise.resolve({ data: { mensaje: params.p_comprobada ? 'Apuntado como presentado fuera: Hacienda lo confirma.' : 'Apuntado como presentado fuera, con el CSV que has pegado. No se ha podido comprobar con Hacienda.' }, error: null })
       return Promise.resolve({ data: null, error: null })
@@ -91,10 +93,10 @@ describe('presentar el 303', () => {
   it('bien: comprueba el fichero, consulta antes, presenta, apunta «Presentado» y guarda el justificante; nada al registro', async () => {
     const e = entorno()
     const consola = espias()
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s.ok).toBe(true)
     expect(s.mensaje).toMatch(/^Presentado el 303 del 3T\/2026\. Justificante 30326\d{8}, CSV DOBLE[A-Z0-9]{11}\. Justificante guardado\.$/)
-    expect(e.fns()).toEqual(['conta_impuesto_303_preparar', 'conta_impuesto_303_fichero_comprobado', 'conta_impuesto_presentada',
+    expect(e.fns()).toEqual(['conta_impuesto_envio_preparar', 'conta_impuesto_envio_fichero', 'conta_impuesto_presentada',
       'conta_impuesto_justificante_guardar', 'conta_impuesto_hacienda_apunte'])
     const comprobado = e.rpcs[1].params
     expect(comprobado.p_ok).toBe(true)
@@ -124,7 +126,7 @@ describe('presentar el 303', () => {
   it('si Hacienda ya tiene ese 303 no se presenta otra vez (sería complementaria), y se dice', async () => {
     const doble = new HaciendaDoble({ presentadas: [{ ejercicio: '2026', modelo: '303', periodo: '3T', nif: 'B00000000', csv: 'ABCDEFGHIJKL1234', expediente: null, justificante: '3032600000099', justificanteAnterior: null, fechaHora: '2026-10-15T10:00:00' }] })
     const e = entorno({ hacienda: doble })
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'ya_presentada' })
     expect(s.mensaje).toBe('No se ha presentado: Hacienda ya tiene el 303 del 3T/2026 de esta empresa (presentado el 15/10/2026, justificante 3032600000099). Si es el tuyo, apúntalo con «Ya lo presenté» y su CSV; otra presentación sería complementaria.')
     expect(doble.llamadas.map((l) => l.servicio)).toEqual(['consultar'])
@@ -134,7 +136,7 @@ describe('presentar el 303', () => {
 
   it('con errores de Hacienda: no se ha presentado nada, se enseñan con su código y se apuntan', async () => {
     const e = entorno({ hacienda: new HaciendaDoble({ escenario: 'errores' }) })
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'errores' })
     expect(s.mensaje).toBe('Hacienda no lo ha aceptado: no se ha presentado nada. E00099: La casilla [71] no coincide con el resultado de la liquidación.')
     expect(e.fns()).not.toContain('conta_impuesto_presentada')
@@ -145,7 +147,7 @@ describe('presentar el 303', () => {
 
   it('sin respuesta a tiempo: NO se sabe si llegó, y así se dice; no se apunta como presentada', async () => {
     const e = entorno({ hacienda: new HaciendaDoble({ escenario: 'tiempo', falla: 'presentar' }) })
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'tiempo', incierto: true })
     expect(s.mensaje).toBe('Hacienda no ha contestado en 30 segundos. No sabemos si ha llegado: compruébalo antes de repetir. Si al comprobarlo ya está presentado, apúntalo con «Ya lo presenté» y su CSV.')
     expect(e.fns()).not.toContain('conta_impuesto_presentada')
@@ -160,7 +162,7 @@ describe('presentar el 303', () => {
     ] as const) {
       const doble = new HaciendaDoble({ escenario, falla: 'consultar' })
       const e = entorno({ hacienda: doble })
-      const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+      const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
       expect(s).toEqual({ ok: false, motivo, incierto: false, mensaje: `No se ha presentado nada: antes se le pregunta a Hacienda si ya lo tiene, y no se ha podido. ${dice}` })
       expect(doble.llamadas.map((l) => l.servicio)).toEqual(['consultar'])
       expect(e.rpcs.find((r) => r.fn === 'conta_impuesto_hacienda_apunte')!.params).toMatchObject({ p_service: 'query', p_result: 'error' })
@@ -170,32 +172,32 @@ describe('presentar el 303', () => {
 
   it('una respuesta que no se entiende tampoco se da por presentada', async () => {
     const e = entorno({ hacienda: new HaciendaDoble({ escenario: 'rara', falla: 'presentar' }) })
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'rara', incierto: true })
     expect(e.fns()).not.toContain('conta_impuesto_presentada')
   })
 
   it('si el fichero no cumple el diseño, se apunta y NO se abre el certificado ni se llama a Hacienda', async () => {
     const e = entorno({ datos: { tipo: 'U' } }) // domiciliar sin cuenta
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'fichero' })
     expect(s.mensaje).toContain('No se presenta: el fichero no cumple el diseño de Hacienda.')
-    expect(e.rpcs[1]).toMatchObject({ fn: 'conta_impuesto_303_fichero_comprobado', params: { p_ok: false } })
+    expect(e.rpcs[1]).toMatchObject({ fn: 'conta_impuesto_envio_fichero', params: { p_ok: false } })
     expect(e.abiertos).toEqual([])
     expect((e.hacienda as HaciendaDoble).llamadas).toEqual([])
   })
 
   it('si la base no deja (token de otro, sin revisar…), ni fichero, ni certificado, ni Hacienda', async () => {
     const e = entorno({ preparar: { message: 'Esa confirmación no es para presentar esta declaración. Vuelve a pulsar y confirmar.', code: '42501' } })
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toEqual({ ok: false, motivo: 'no_deja', mensaje: 'Esa confirmación no es para presentar esta declaración. Vuelve a pulsar y confirmar.' })
-    expect(e.fns()).toEqual(['conta_impuesto_303_preparar'])
+    expect(e.fns()).toEqual(['conta_impuesto_envio_preparar'])
     expect(e.abiertos).toEqual([])
   })
 
   it('presentado pero sin PDF: se dice que está presentado y se pide subir el justificante', async () => {
     const e = entorno({ hacienda: new HaciendaDoble({ escenario: 'pdf_no_responde' }) })
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: true, pide_pdf: true })
     expect(s.mensaje).toMatch(/El justificante no se ha podido bajar de Hacienda: súbelo en PDF\.$/)
     expect(e.fns()).toContain('conta_impuesto_presentada')
@@ -204,7 +206,7 @@ describe('presentar el 303', () => {
 
   it('con la puerta cerrada no sale nada: se dice, y el uso del certificado queda cerrado', async () => {
     const e = entorno({ hacienda: new HaciendaCerrada() })
-    const s = await presentar303(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
+    const s = await presentar(e.d, { usuario: 'u-1', confirmacion: CONF, declaracion: DECL })
     expect(s).toMatchObject({ ok: false, motivo: 'cerrada', mensaje: CERRADA })
     expect(e.usos[0].resultado).toBe('error')
   })
@@ -299,29 +301,113 @@ describe('«Ya lo presenté fuera»', () => {
   })
 })
 
+describe('presentar el 111 y el 115: los mismos pasos que el 303', () => {
+  const RET = {
+    modelo: '111', ejercicio: 2026, periodo: '4T', nif: '00000000T', nombre: 'APELLIDO INVENTADO', nombre_pila: 'NOMBRE', tipo: 'U', iban: 'ES0000000000000000000000',
+    casillas: { '07': 1, '08': 1000, '09': 150, '28': 150, '30': 150 },
+  }
+  const quien = { usuario: 'u-1', confirmacion: CONF, declaracion: DECL }
+
+  it('el 111: pregunta por el nombre entero, presenta con su fichero, queda «Presentado» y con su justificante', async () => {
+    const e = entorno({ datos: RET })
+    const s = await presentar(e.d, quien)
+    expect(s).toMatchObject({ ok: true, modelo: '111', pide_pdf: false })
+    const [consulta, envio] = (e.hacienda as HaciendaDoble).llamadas
+    expect(consulta.peticion).toMatchObject({ NIF: '00000000T', ANR: 'APELLIDO INVENTADO NOMBRE', MOD: '111', EJF: '2026' })
+    expect(envio.peticion).toMatchObject({ MODELO: '111', EJERCICIO: '2026', PERIODO: '4T' })
+    expect((e.hacienda as HaciendaDoble).presentadas).toMatchObject([{ nif: '00000000T', modelo: '111', periodo: '4T' }])
+    expect(e.fns()).toEqual(['conta_impuesto_envio_preparar', 'conta_impuesto_envio_fichero', 'conta_impuesto_presentada', 'conta_impuesto_justificante_guardar', 'conta_impuesto_hacienda_apunte'])
+    expect(e.rpcs[1].params).toMatchObject({ p_ok: true, p_diseno: DR_RETENCIONES['111'].version })
+  })
+  it('el 115, igual; y si se repite, Hacienda ya lo tiene y no se manda otra vez', async () => {
+    const hacienda = new HaciendaDoble()
+    const datos = { ...RET, modelo: '115', casillas: { '01': 1, '02': 1000, '03': 190, '05': 190 } }
+    expect((await presentar(entorno({ hacienda, datos }).d, quien)).ok).toBe(true)
+    expect(await presentar(entorno({ hacienda, datos }).d, quien)).toMatchObject({ ok: false, motivo: 'ya_presentada' })
+    expect(hacienda.llamadas.filter((l) => l.servicio === 'presentar')).toHaveLength(1)
+  })
+  it('sin el NIF de quien hace el programa, no sale ni se abre el certificado', async () => {
+    const e = entorno({ datos: RET })
+    const s = await presentar({ ...e.d, programa: { version: '0001', nifDesarrollo: '' } }, quien)
+    expect(s).toMatchObject({ ok: false, motivo: 'fichero' })
+    expect(s.mensaje).toContain('Falta el NIF de la empresa que hace el programa')
+    expect(e.abiertos).toEqual([])
+  })
+  it('de verdad, solo los modelos que Julio ha autorizado', async () => {
+    const e = entorno({ datos: RET })
+    expect(await presentar({ ...e.d, modelos: ['303'] }, quien)).toMatchObject({ ok: false, motivo: 'modelo', mensaje: 'El 111 todavía no se presenta desde Sumied. No se ha enviado nada.' })
+    expect(e.abiertos).toEqual([])
+    expect((e.hacienda as HaciendaDoble).llamadas).toEqual([])
+  })
+})
+
+describe('lo que nunca puede pasar al presentar', () => {
+  const quien = { usuario: 'u-1', confirmacion: CONF, declaracion: DECL }
+
+  it('en el entorno de pruebas de Hacienda no queda «Presentado» ni se guarda su justificante: se dice que es una prueba', async () => {
+    const e = entorno({ hacienda: Object.defineProperty(new HaciendaDoble(), 'entorno', { value: 'pruebas' }) })
+    const s = await presentar(e.d, quien)
+    expect(s).toMatchObject({ ok: true, prueba: true })
+    expect(s.mensaje).toMatch(/^PRUEBA, no es una presentación\..*La declaración sigue sin presentar\.$/)
+    expect(e.fns()).not.toContain('conta_impuesto_presentada')
+    expect(e.fns()).not.toContain('conta_impuesto_justificante_guardar')
+    expect(e.pdfs).toEqual([])
+    expect(e.rpcs.at(-1)?.params).toMatchObject({ p_service: 'present', p_result: 'ok', p_detail: { prueba: true } })
+  })
+  it('si Hacienda lo acepta y la base no lo apunta, no se pierde el CSV ni se dice que no se ha enviado', async () => {
+    const e = entorno({ noApunta: true })
+    const s = await presentar(e.d, quien)
+    expect(s).toMatchObject({ ok: false, motivo: 'sin_apuntar' })
+    expect(s.csv).toMatch(/^DOBLE/)
+    expect(s.mensaje).toContain('ESTÁ PRESENTADO: no lo mandes otra vez.')
+    expect(s.mensaje).toContain(String(s.csv))
+    expect(e.fns().filter((f) => f === 'conta_impuesto_presentada')).toHaveLength(3)
+    // Ni en el registro de la declaración ni en el uso del certificado va el CSV entero.
+    expect(JSON.stringify(e.rpcs.filter((x) => x.fn === 'conta_impuesto_hacienda_apunte'))).not.toContain(String(s.csv))
+    expect(JSON.stringify(e.usos)).not.toContain(String(s.csv))
+  })
+  it('si falla guardar el PDF, sigue presentado y se pide subirlo', async () => {
+    const e = entorno()
+    const s = await presentar({ ...e.d, guardarPdf: () => Promise.reject(new Error('almacén')) }, quien)
+    expect(s).toMatchObject({ ok: true, pide_pdf: true })
+  })
+  it('si se corta al enviarlo por algo que no se reconoce, no se sabe si ha llegado', async () => {
+    const hacienda = new HaciendaDoble()
+    hacienda.presentar = () => Promise.reject(new TypeError('red'))
+    const s = await presentar(entorno({ hacienda }).d, quien)
+    expect(s).toMatchObject({ ok: false, incierto: true })
+    expect(s.mensaje).toContain('no sabemos si ha llegado a Hacienda')
+  })
+})
+
 describe('la puerta: cerrada salvo que Julio la abra', () => {
   const lunes10 = new Date('2026-10-19T08:00:00Z') // lunes, 10:00 en Madrid
   it('sin nada, cerrada; y cerrada se niega a todo con su mensaje', async () => {
-    expect(comprobarPuerta({ entorno: undefined, autorizacion: undefined, ahora: lunes10, esProduccion: true })).toBe('cerrada')
+    expect(comprobarPuerta({ entorno: undefined, autorizacion: undefined, ahora: lunes10, esProduccion: true, usuario: 'u-1' })).toBe('cerrada')
     await expect(new HaciendaCerrada().consultar()).rejects.toThrow(CERRADA)
   })
   it('el doble, nunca contra producción', () => {
-    expect(comprobarPuerta({ entorno: 'doble', autorizacion: undefined, ahora: lunes10, esProduccion: false })).toBe('doble')
-    expect(() => comprobarPuerta({ entorno: 'doble', autorizacion: undefined, ahora: lunes10, esProduccion: true })).toThrow(PuertaCerrada)
+    expect(comprobarPuerta({ entorno: 'doble', autorizacion: undefined, ahora: lunes10, esProduccion: false, usuario: 'u-1' })).toBe('doble')
+    expect(() => comprobarPuerta({ entorno: 'doble', autorizacion: undefined, ahora: lunes10, esProduccion: true, usuario: 'u-1' })).toThrow(PuertaCerrada)
   })
   it('el entorno de pruebas: con la autorización de ESE día, y en laborable de 8 a 15 (Madrid)', () => {
-    const p = (ahora: Date, autorizacion?: string) => () => comprobarPuerta({ entorno: 'pruebas', autorizacion, ahora, esProduccion: false })
-    expect(p(lunes10, 'pruebas:2026-10-19')()).toBe('pruebas')
+    const p = (ahora: Date, autorizacion?: string) => () => comprobarPuerta({ entorno: 'pruebas', autorizacion, ahora, esProduccion: false, usuario: 'U-1' })
+    expect(p(lunes10, 'pruebas:2026-10-19:u-1')()).toBe('pruebas')
+    expect(p(lunes10, 'pruebas:2026-10-19:otra')()).toBe('cerrada') // solo la persona que prueba
+    expect(p(lunes10, 'pruebas:2026-10-19')).toThrow(PuertaCerrada) // sin decir quién, nadie
     expect(p(lunes10)).toThrow('El entorno de pruebas de Hacienda no está autorizado para hoy (2026-10-19). No se ha enviado nada.')
-    expect(p(lunes10, 'pruebas:2026-10-16')).toThrow(PuertaCerrada)
-    expect(p(new Date('2026-10-19T13:00:00Z'), 'pruebas:2026-10-19')).toThrow('El entorno de pruebas de Hacienda solo se usa en laborable, de 8:00 a 15:00. No se ha enviado nada.')
-    expect(p(new Date('2026-10-19T05:30:00Z'), 'pruebas:2026-10-19')).toThrow(PuertaCerrada) // 7:30
-    expect(p(new Date('2026-10-17T08:00:00Z'), 'pruebas:2026-10-17')).toThrow(PuertaCerrada) // sábado
+    expect(p(lunes10, 'pruebas:2026-10-16:u-1')).toThrow(PuertaCerrada)
+    expect(p(new Date('2026-10-19T13:00:00Z'), 'pruebas:2026-10-19:u-1')).toThrow('El entorno de pruebas de Hacienda solo se usa en laborable, de 8:00 a 15:00. No se ha enviado nada.')
+    expect(p(new Date('2026-10-19T05:30:00Z'), 'pruebas:2026-10-19:u-1')).toThrow(PuertaCerrada) // 7:30
+    expect(p(new Date('2026-10-17T08:00:00Z'), 'pruebas:2026-10-17:u-1')).toThrow(PuertaCerrada) // sábado
   })
   it('producción: solo con su autorización', () => {
-    expect(() => comprobarPuerta({ entorno: 'produccion', autorizacion: undefined, ahora: lunes10, esProduccion: true })).toThrow('Presentar en Hacienda de verdad no está autorizado. No se ha enviado nada.')
-    expect(comprobarPuerta({ entorno: 'produccion', autorizacion: 'produccion', ahora: lunes10, esProduccion: true })).toBe('produccion')
-    expect(() => comprobarPuerta({ entorno: 'www1', autorizacion: 'produccion', ahora: lunes10, esProduccion: true })).toThrow(PuertaCerrada)
+    expect(() => comprobarPuerta({ entorno: 'produccion', autorizacion: undefined, ahora: lunes10, esProduccion: true, usuario: 'u-1' })).toThrow('Presentar en Hacienda de verdad no está autorizado. No se ha enviado nada.')
+    expect(comprobarPuerta({ entorno: 'produccion', autorizacion: 'produccion:111', ahora: lunes10, esProduccion: true, usuario: 'u-1' })).toBe('produccion')
+    expect(() => comprobarPuerta({ entorno: 'produccion', autorizacion: 'produccion', ahora: lunes10, esProduccion: true, usuario: 'u-1' })).toThrow(PuertaCerrada)
+    expect(modelosAutorizados('produccion:303,111')).toEqual(['303', '111'])
+    expect(modelosAutorizados('produccion')).toEqual([])
+    expect(() => comprobarPuerta({ entorno: 'www1', autorizacion: 'produccion', ahora: lunes10, esProduccion: true, usuario: 'u-1' })).toThrow(PuertaCerrada)
   })
 })
 

@@ -125,6 +125,11 @@
 .s-impuestos-raya { border: none; border-top: var(--s-linea) solid var(--s-borde-decorativo); margin: 0; width: 100%; }
 .s-impuestos-pago { display: flex; gap: var(--s-2); align-items: flex-end; flex-wrap: wrap; }
 
+.s-impuestos-envio { margin: 0 0 var(--s-3); border-top: var(--s-linea) solid var(--s-borde-decorativo); }
+.s-impuestos-envio > div { display: flex; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) 0; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.s-impuestos-envio dt { color: var(--s-apoyo); }
+.s-impuestos-envio dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
 /* ── Presentados ───────────────────────────────────────────────────────── */
 .s-impuestos-csv { font-variant-numeric: tabular-nums; letter-spacing: var(--s-espaciado-mayus); word-break: break-all; }
 .s-impuestos-subir { cursor: pointer; }

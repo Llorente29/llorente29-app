@@ -305,14 +305,16 @@ export const CERRADA =
  * Las condiciones para abrir la puerta, sin red:
  *   · sin entorno (o «cerrada»): cerrada;
  *   · «doble»: el doble, nunca contra la base de producción;
- *   · «pruebas» (prewww): con la autorización de ese día («pruebas:AAAA-MM-DD»)
- *     y solo en laborable de 8:00 a 15:00 de Madrid, el horario del entorno de
+ *   · «pruebas» (prewww): con la autorización de ese día para UNA persona
+ *     («pruebas:AAAA-MM-DD:<su usuario>»); para las demás sigue cerrada, que
+ *     nadie mande a las pruebas creyendo que presenta. Y solo en laborable de 8:00 a 15:00 de Madrid, el horario del entorno de
  *     pruebas de la AEAT;
- *   · «produccion»: con la autorización «produccion».
+ *   · «produccion»: con los modelos que Julio ha autorizado, uno a uno la
+ *     primera vez («produccion:111» o «produccion:303,111»).
  * Esto no es la autorización: es su cerrojo. La da Julio, poniendo los dos
  * secretos a mano.
  */
-export function comprobarPuerta(a: { entorno: string | undefined; autorizacion: string | undefined; ahora: Date; esProduccion: boolean }): Entorno {
+export function comprobarPuerta(a: { entorno: string | undefined; autorizacion: string | undefined; ahora: Date; esProduccion: boolean; usuario: string }): Entorno {
   const entorno = (a.entorno ?? '').trim() || 'cerrada'
   if (entorno === 'cerrada') return 'cerrada'
   if (entorno === 'doble') {
@@ -323,9 +325,11 @@ export function comprobarPuerta(a: { entorno: string | undefined; autorizacion: 
     const madrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false, weekday: 'short' })
       .formatToParts(a.ahora).reduce<Record<string, string>>((o, p) => ({ ...o, [p.type]: p.value }), {})
     const dia = `${madrid.year}-${madrid.month}-${madrid.day}`
-    if ((a.autorizacion ?? '').trim() !== `pruebas:${dia}`) {
+    const [que, cuando, quien] = (a.autorizacion ?? '').trim().split(':')
+    if (que !== 'pruebas' || cuando !== dia || !quien) {
       throw new PuertaCerrada(`El entorno de pruebas de Hacienda no está autorizado para hoy (${dia}). No se ha enviado nada.`)
     }
+    if (quien.toLowerCase() !== a.usuario.toLowerCase()) return 'cerrada'
     const hora = Number(madrid.hour) % 24
     if (madrid.weekday === 'Sat' || madrid.weekday === 'Sun' || hora < 8 || hora >= 15) {
       throw new PuertaCerrada('El entorno de pruebas de Hacienda solo se usa en laborable, de 8:00 a 15:00. No se ha enviado nada.')
@@ -333,10 +337,16 @@ export function comprobarPuerta(a: { entorno: string | undefined; autorizacion: 
     return 'pruebas'
   }
   if (entorno === 'produccion') {
-    if ((a.autorizacion ?? '').trim() !== 'produccion') throw new PuertaCerrada('Presentar en Hacienda de verdad no está autorizado. No se ha enviado nada.')
+    if (modelosAutorizados(a.autorizacion).length === 0) throw new PuertaCerrada('Presentar en Hacienda de verdad no está autorizado. No se ha enviado nada.')
     return 'produccion'
   }
   throw new PuertaCerrada(`«${entorno}» no es un entorno de Hacienda. No se ha enviado nada.`)
+}
+
+/** Los modelos que se pueden presentar de verdad: «produccion:303,111» → 303 y 111. Sin decir cuáles, ninguno. */
+export function modelosAutorizados(autorizacion: string | undefined): string[] {
+  const m = (autorizacion ?? '').trim().match(/^produccion:(\d{3}(?:,\d{3})*)$/)
+  return m ? m[1].split(',') : []
 }
 
 /** Lo que hace una puerta cerrada: negarse, diciéndolo. */
