@@ -67,8 +67,3 @@ export function textoEsperas(d: DatosFuentes): string {
   const que = `${n} ${n === 1 ? 'documento' : 'documentos'} cada mes`
   return d.ajustes.lo_que_falta ? `${que} · avisa si se retrasa más de ${d.ajustes.margen} ${d.ajustes.margen === 1 ? 'día' : 'días'}` : `${que} · los avisos están apagados`
 }
-
-/** Despacho: qué empresas contabilizan solas. Sin fila guardada, no (es el valor de serie de la base). */
-export function repartirSolas<T extends { id: string }>(empresas: readonly T[], solas: ReadonlySet<string>): { solas: T[]; preparan: T[] } {
-  return { solas: empresas.filter((e) => solas.has(e.id)), preparan: empresas.filter((e) => !solas.has(e.id)) }
-}
