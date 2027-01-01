@@ -4,7 +4,7 @@
 -- sesión. Todo en una transacción con ROLLBACK. Empresa de la gestoría de ejemplo, datos inventados (T11), en el 1T de 2027.
 --   1. Un 111 y un 115 calculados desde los libros de un autónomo: los datos del fichero, uno a uno, con los apellidos y el nombre aparte.
 --   2. Domiciliado: tipo U con su cuenta. 3. No sale con un aviso sin mirar, con un error, sin «APELLIDOS, NOMBRE», sin nada retenido, con sueldos sin retención ni ya presentado.
---   4. Solo la llama el servidor.
+--   4. Solo la llama el servidor. 5. La vuelta atrás la quita.
 begin;
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
@@ -99,6 +99,20 @@ begin
   -- 4 · Solo el servidor.
   if has_function_privilege('authenticated', 'public.conta_impuesto_retenciones_fichero(uuid)', 'execute') or has_function_privilege('anon', 'public.conta_impuesto_retenciones_fichero(uuid)', 'execute')
      or not has_function_privilege('service_role', 'public.conta_impuesto_retenciones_fichero(uuid)', 'execute') then raise exception 'PRUEBA 111/115 · 4: solo la llama el servidor.'; end if;
+end $$;
+
+-- Como usuario: no la puede llamar, ni para una declaración que no existe.
+set local role authenticated;
+do $$ declare v_codigo text; begin
+  begin perform public.conta_impuesto_retenciones_fichero(gen_random_uuid()); exception when others then v_codigo := sqlstate; end;
+  if v_codigo is distinct from '42501' then raise exception 'PRUEBA 111/115 · 4b: un usuario no la llama, y contesta %.', coalesce(v_codigo, 'nada'); end if;
+end $$;
+reset role;
+
+-- 5 · La vuelta atrás: fuera la función.
+\i supabase/vuelta-atras/20270101T1400_173p4y_fichero_111_115.down.sql
+do $$ begin
+  if to_regprocedure('public.conta_impuesto_retenciones_fichero(uuid)') is not null then raise exception 'PRUEBA 111/115 · 5: la vuelta atrás no quita la función.'; end if;
   raise notice 'PRUEBA 111/115: comprobaciones en verde';
 end $$;
 rollback;
