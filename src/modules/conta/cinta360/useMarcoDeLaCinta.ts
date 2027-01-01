@@ -26,7 +26,7 @@ export function useMarcoDeLaCinta({ densidad, abrirBuscador }: { densidad: Densi
   const { activa, cargando: cargandoEmpresas } = useEmpresas()
   const { pathname, search } = useLocation()
   const { prefs, cambiar, aviso, quitarAviso } = usePreferenciasEsqueleto(accountId, userId)
-  const { ctx: ctxBase, listo, analitica } = useContextoEsqueleto(accountId, activa?.id ?? null, !cargandoEmpresas)
+  const { ctx: ctxBase, listo, error, analitica } = useContextoEsqueleto(accountId, activa?.id ?? null, !cargandoEmpresas)
   const ctx = useMemo(() => ({ ...ctxBase, solo }), [ctxBase, solo])
   const [huecoAcciones, setHuecoAcciones] = useState<HTMLDivElement | null>(null)
   const [huecoPeriodo, setHuecoPeriodo] = useState<HTMLDivElement | null>(null)
@@ -78,5 +78,5 @@ export function useMarcoDeLaCinta({ densidad, abrirBuscador }: { densidad: Densi
   // Las portadas de las áreas (inicio/modulos/ResumenDelArea) llevan su piel, también con los márgenes de siempre.
   const esPortada = pathname.startsWith(`${rutaConta(CONTA.rutas.resumenCinta)}/`)
   const nombrePagina = pestana?.etiqueta ?? producto?.etiqueta ?? 'la página'
-  return { ctx, listo, marco, cambiarPreferencias: cambiar, avisoPreferencias: aviso, quitarAvisoPreferencias: quitarAviso, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio: producto?.id === 'inicio' && !esDocumentos && !esPortada }
+  return { ctx, listo, errorDelContexto: error !== null, marco, cambiarPreferencias: cambiar, avisoPreferencias: aviso, quitarAvisoPreferencias: quitarAviso, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio: producto?.id === 'inicio' && !esDocumentos && !esPortada }
 }

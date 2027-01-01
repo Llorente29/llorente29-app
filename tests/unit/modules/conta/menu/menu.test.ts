@@ -150,10 +150,14 @@ describe('Menú nuevo · las pantallas abiertas', () => {
 })
 
 describe('Menú nuevo · lo de cada persona', () => {
-  const aqui = { color: 'granate', favoritas: ['mayor'] }
+  const aqui = { color: 'granate', favoritas: ['mayor'], menu: null, plegado: false }
   it('el color del perfil, si se entiende; si no, el de este ordenador', () => {
     expect(delPerfil({ sumied_color: 'marino' }, aqui).color).toBe('marino')
     expect(delPerfil({ sumied_color: 'nada' }, aqui).color).toBe('granate')
+  })
+  it('el menú: el que eligió; sin elegir o con algo raro, ninguno (sale el de fábrica)', () => {
+    expect(delPerfil({ sumied_menu_2027: 'ordenado', sumied_menu_plegado: 'si' }, aqui)).toMatchObject({ menu: 'ordenado', plegado: true })
+    expect(delPerfil({ sumied_menu_2027: 'otro', sumied_menu: 'nuevo' }, aqui)).toMatchObject({ menu: null, plegado: false })
   })
   it('las favoritas: las de serie hasta que elige; vacío es ninguna; con tope', () => {
     expect(leerFavoritas(undefined)).toEqual(FAVORITAS_DE_SERIE)
@@ -207,12 +211,12 @@ describe('Menú nuevo · los detalles', () => {
   it('las letras de la empresa', () => {
     expect(['Talleres Ficticio, S.L.', 'Ñandú', '', null].map(letrasDeEmpresa)).toEqual(['TF', 'Ñ', '·', '·'])
   })
-  it('un solo menú: todas las pantallas van dentro de él, y no hay forma de volver al de antes', () => {
+  it('un solo marco para todas las pantallas; el menú ordenado o el de antes lo elige cada persona (Julio, 01/01/2027)', () => {
     const modulo = readFileSync('src/modules/conta/module.tsx', 'utf8')
     expect(modulo).toContain('<EmpresasProveedor><MarcoMenu>{pagina}</MarcoMenu></EmpresasProveedor>')
-    for (const f of ['menu/MarcoMenu.tsx', 'menu/preferencias.ts', 'menu/datosMenu.ts']) {
-      expect(readFileSync(`src/modules/conta/${f}`, 'utf8'), f).not.toMatch(/cambiarMenu|menu-de-antes|menuDeAntes/)
-    }
+    const marco = readFileSync('src/modules/conta/menu/MarcoMenu.tsx', 'utf8')
+    expect(marco).toContain('Volver al menú de antes')
+    expect(marco).toContain('Probar el menú nuevo')
   })
 })
 
