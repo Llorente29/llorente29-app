@@ -1,4 +1,5 @@
 -- DRV8 · Con la lectura caída no se gastan intentos. Todo inventado, en ROLLBACK.
+-- sin usuario: la función es solo de la clave de servicio; la llama la función de borde que lee Drive, nunca una persona.
 do $$
 declare a uuid := gen_random_uuid(); e uuid := gen_random_uuid(); k uuid; i uuid; i2 uuid; n integer; c text;
 begin
