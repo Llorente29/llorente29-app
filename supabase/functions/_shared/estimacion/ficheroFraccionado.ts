@@ -18,6 +18,7 @@ export class FicheroNoValeFraccionado extends Error {
   constructor(fallos: string[]) { super(fallos.join(' ')); this.name = 'FicheroNoValeFraccionado'; this.fallos = fallos }
 }
 
+// eslint-disable-next-line no-restricted-syntax -- cálculo local en céntimos, nunca null
 const euros = (cent: number) => `${(cent / 100).toFixed(2).replace('.', ',')} €`
 
 /** NIF o NIE de una persona, con su letra. */
