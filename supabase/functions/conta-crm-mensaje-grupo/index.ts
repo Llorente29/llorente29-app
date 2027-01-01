@@ -16,7 +16,7 @@ const CRON = Deno.env.get('CRON_SECRET') ?? null
 const CLAVE_IA = Deno.env.get('ANTHROPIC_API_KEY') ?? null
 const CRED = credenciales(Deno.env.get('CRM_GMAIL_CLIENT_ID'), Deno.env.get('CRM_GMAIL_CLIENT_SECRET'))
 const MODELO = Deno.env.get('CRM_GRUPO_MODELO') || 'claude-haiku-5-5'
-const LOTE = 12, A_LA_VEZ = 6, PLAZO_MS = 55_000
+const LOTE = 12, A_LA_VEZ = 6, PLAZO_MS = 55_000, TOPE_VUELTA = 60
 // La función se corta a los 150 s: lo que tarda un lote (dos tandas de Gmail + IA) cabe siempre después del plazo.
 const aGoogle: typeof fetch = (u, i) => fetch(u, { ...i, signal: AbortSignal.timeout(12_000) })
 
@@ -114,14 +114,17 @@ Deno.serve(async (req) => {
       const texto = e instanceof Error ? e.message : String(e)
       // Sin saldo, clave mala o demasiadas a la vez: no es culpa del mensaje. Se para y se sigue otro rato.
       const nuestro = e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.RateLimitError || sinSaldo(texto)
+      const deGoogle = e instanceof FalloCorreo && /quota|rate limit/i.test(texto)
       if (nuestro) parar = e instanceof Anthropic.APIError ? `La IA no está disponible (${e.status ?? 'sin código'}).` : 'La IA no está disponible.'
       // Gmail, la red o la IA caídos no gastan el intento: solo lo gasta un mensaje que se ha podido abrir y que la IA rechaza.
       const rechazado = !leido && e instanceof Anthropic.APIError && !!e.status && e.status < 500
+      if (deGoogle) parar = 'Gmail no deja pedir más por ahora.'
       await fallo(m, e instanceof Anthropic.APIError ? `La IA ha fallado (${e.status ?? 'sin código'}).` : texto.slice(0, 300), !nuestro && rechazado)
     }
   }
 
-  while (!parar && Date.now() - inicio < PLAZO_MS) {
+  // 60 por vuelta: Gmail limita lo que se pide por minuto y ese límite es el mismo con el que se recoge y se envía el correo (01/01: 131 rechazados).
+  while (!parar && cuenta.regla + cuenta.ia + cuenta.fallos < TOPE_VUELTA && Date.now() - inicio < PLAZO_MS) {
     const { data, error } = await db.rpc('conta_crm_grupo_reclamar', { p_lote: LOTE })
     if (error) return json(500, { ok: false, texto: `No se pudo leer lo pendiente: ${error.message}`, ...cuenta })
     const lote = (data ?? []) as Pendiente[]
