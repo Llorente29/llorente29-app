@@ -58,7 +58,7 @@ create table if not exists public.conta_presentado_justificante (
 );
 create index if not exists conta_presentado_justificante_empresa on public.conta_presentado_justificante (company_id, ejercicio, trimestre);
 comment on table public.conta_presentado_justificante is
-  'T130 · Cada justificante de Hacienda de un 130 encontrado en el correo del despacho: sus casillas tal cual, su CSV y qué se hizo. guardado: está en el 130 de la empresa; ya_estaba: era el mismo; hay_otro: en Sumied hay uno revisado o apuntado a mano distinto, y no se toca; hay_posterior: se presentó otro después; espera: la empresa tiene un permiso abierto para traer algo de ese trimestre; sin_empresa: su NIF no es de un solo autónomo del despacho.';
+  'T130 · Cada justificante de Hacienda de un 130 encontrado en el correo del despacho: sus casillas tal cual, su CSV y qué se hizo. guardado: está en el 130 de la empresa; ya_estaba: era el mismo; hay_otro: en Sumied hay uno revisado, apuntado o deshecho por una persona, y no se toca; hay_posterior: se presentó otro después; espera: la empresa tiene ese trimestre abierto para traer o corregir algo; sin_empresa: su NIF no es de un solo autónomo del despacho.';
 alter table public.conta_presentado_justificante enable row level security;
 revoke all on public.conta_presentado_justificante from anon, authenticated;
 grant all on public.conta_presentado_justificante to service_role;
@@ -72,11 +72,11 @@ begin
   if v_cuenta is null then raise exception 'Ese correo no es uno compartido y conectado del despacho.' using errcode = 'P0002'; end if;
   insert into public.conta_presentado_correo (account_id, buzon_id, gmail_id)
   select v_cuenta, p_buzon, x from (select distinct unnest(p_ids) x) y where x is not null
-  on conflict (buzon_id, gmail_id) do nothing;
+  on conflict (buzon_id, gmail_id) do update set estado = 'pendiente', intentos = 0, siguiente_intento = now(), motivo = null, cambiado_en = now() where conta_presentado_correo.estado = 'fallo';
   get diagnostics v_n = row_count;
   return v_n;
 end $$;
-comment on function public.conta_presentados_correo_apuntar(uuid, text[]) is 'T130 · Apunta correos de un buzón compartido para mirar si traen un 130 presentado. Los que ya estaban no se repiten. Solo el servidor.';
+comment on function public.conta_presentados_correo_apuntar(uuid, text[]) is 'T130 · Apunta correos de un buzón compartido para mirar si traen un 130 presentado. Los que ya estaban no se repiten; los que fallaron se vuelven a mirar. Solo el servidor.';
 
 create or replace function public.conta_presentados_correo_tomar()
 returns table (correo_id uuid, account_id uuid, buzon_id uuid, gmail_id text) language plpgsql security definer set search_path = public as $$
@@ -86,7 +86,8 @@ begin
    where c.estado = 'pendiente' and c.intentos >= 5 and c.siguiente_intento <= now();
   return query
   update public.conta_presentado_correo c set intentos = c.intentos + 1, siguiente_intento = now() + interval '5 minutes', cambiado_en = now()
-   where c.id = (select q.id from public.conta_presentado_correo q where q.estado = 'pendiente' and q.siguiente_intento <= now() order by q.intentos, q.creado_en, q.id limit 1 for update skip locked)
+   where c.id = (select q.id from public.conta_presentado_correo q where q.estado = 'pendiente' and q.siguiente_intento <= now()
+                  and exists (select 1 from public.conta_crm_canal_buzon b where b.id = q.buzon_id and b.compartido and b.estado = 'conectada') order by q.intentos, q.creado_en, q.id limit 1 for update skip locked)
   returning c.id, c.account_id, c.buzon_id, c.gmail_id;
 end $$;
 comment on function public.conta_presentados_correo_tomar() is 'T130 · Coge un correo por mirar y lo aparta 5 minutos. Solo el servidor.';
@@ -94,12 +95,17 @@ comment on function public.conta_presentados_correo_tomar() is 'T130 · Coge un 
 create or replace function public.conta_presentados_correo_cerrar(p_correo uuid, p_estado text, p_motivo text default null)
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  -- Google no ha contestado: no es culpa del correo y no le gasta un intento.
+  if p_estado = 'devuelto' then
+    update public.conta_presentado_correo set intentos = greatest(intentos - 1, 0), siguiente_intento = now() + interval '10 minutes', motivo = left(p_motivo, 300), cambiado_en = now() where id = p_correo and estado = 'pendiente';
+    return;
+  end if;
   if p_estado is null or p_estado not in ('hecho', 'sin_130', 'pendiente') then raise exception 'Estado no válido: %.', p_estado using errcode = '22023'; end if;
   update public.conta_presentado_correo set estado = p_estado, motivo = left(p_motivo, 300), cambiado_en = now(),
          siguiente_intento = case when p_estado = 'pendiente' then now() + make_interval(mins => 5 * greatest(intentos, 1)) else siguiente_intento end
    where id = p_correo and estado = 'pendiente';
 end $$;
-comment on function public.conta_presentados_correo_cerrar(uuid, text, text) is 'T130 · Cómo acabó un correo: hecho, sin_130, o pendiente si hay que volver a intentarlo. Solo el servidor.';
+comment on function public.conta_presentados_correo_cerrar(uuid, text, text) is 'T130 · Cómo acabó un correo: hecho, sin_130, pendiente si hay que volver a intentarlo, o devuelto si no se ha podido ni leer. Solo el servidor.';
 
 -- ── Lo leído, a su sitio ─────────────────────────────────────────────────────────────────────────────────────────────
 create or replace function public._conta_presentado_aplicar(p_id uuid)
@@ -127,12 +133,17 @@ begin
   elsif m.estado = 'revisado' then
     v_estado := 'hay_otro';
   elsif m.estado = 'presentado' then
-    -- Solo se cambia lo que trajo esta misma función, y solo por uno presentado después (una complementaria).
-    select * into o from public.conta_presentado_justificante x where x.account_id = j.account_id and x.csv = m.csv and x.company_id = v_company and x.estado = 'guardado';
+    -- Solo se cambia lo que trajo esta misma función y sigue igual, y solo por uno presentado después (una complementaria).
+    select * into o from public.conta_presentado_justificante x where x.account_id = j.account_id and x.csv = m.csv and x.company_id = v_company and x.estado = 'guardado'
+       and m.origen = 'erp10' and m.presentado_por_nombre = 'Justificante de Hacienda' and x.casillas = m.casillas;
     v_estado := case when o.id is null then 'hay_otro'
                      when (j.presentado_el, coalesce(j.hora, time '00:00')) > (o.presentado_el, coalesce(o.hora, time '00:00')) then 'guardado' else 'hay_posterior' end;
-  elsif exists (select 1 from public.conta_erp10_traida_libros_permiso p where p.company_id = v_company and p.hasta > now() and p.ejercicio = j.ejercicio and p.trimestre <= j.trimestre) then
-    -- Alguien abrió ese trimestre para traer algo que falta: con el 130 presentado ya no entraría. Se guarda cuando el permiso acabe.
+  elsif m.antes ->> 'csv' is not null then
+    -- Una persona deshizo el que había: no se le vuelve a poner.
+    v_estado := 'hay_otro';
+  elsif exists (select 1 from public.vat_reopening r where r.company_id = v_company and r.fiscal_year = j.ejercicio and r.period = j.trimestre || 'T' and r.closed_at is null)
+     or exists (select 1 from public.conta_erp10_traida_libros_permiso p where p.company_id = v_company and p.hasta > now() and p.ejercicio = j.ejercicio and p.trimestre <= j.trimestre) then
+    -- Alguien abrió ese trimestre para traer o corregir algo: con el 130 presentado ya no entraría. Se guarda cuando se cierre.
     v_estado := 'espera';
   else
     v_estado := 'guardado';
@@ -145,8 +156,11 @@ begin
     on conflict (company_id, modelo, ejercicio, trimestre) do update
        set estado = 'presentado', origen = 'erp10', casillas = excluded.casillas, presentado_el = excluded.presentado_el, justificante = excluded.justificante, csv = excluded.csv,
            presentado_en = case when f.estado = 'presentado' then f.presentado_en else excluded.presentado_en end, presentado_por_nombre = excluded.presentado_por_nombre,
-           documento_ruta = null, documento_nombre = null, documento_sha256 = null, documento_bytes = null, documento_subido_en = null, documento_subido_por_nombre = null, cambiado_en = now();
-    if o.id is not null then update public.conta_presentado_justificante set estado = 'hay_posterior', cambiado_en = now() where id = o.id; end if;
+           documento_ruta = null, documento_nombre = null, documento_sha256 = null, documento_bytes = null, documento_subido_en = null, documento_subido_por_nombre = null, cambiado_en = now()
+     -- Si entre medias lo ha revisado o apuntado una persona, es suyo.
+     where f.estado = 'borrador' or (f.estado = 'presentado' and f.csv = o.csv and f.presentado_por_nombre = 'Justificante de Hacienda');
+    if not found then v_estado := 'hay_otro'; end if;
+    if v_estado = 'guardado' and o.id is not null then update public.conta_presentado_justificante set estado = 'hay_posterior', cambiado_en = now() where id = o.id; end if;
   end if;
   update public.conta_presentado_justificante set estado = v_estado, company_id = v_company, cambiado_en = now() where id = j.id;
   return v_estado;
@@ -161,7 +175,7 @@ begin
   select * into q from public.conta_presentado_correo where id = p_correo;
   if q.id is null then raise exception 'Ese correo no está en la cola.' using errcode = 'P0002'; end if;
   if p_docs is null or jsonb_typeof(p_docs) <> 'array' then raise exception 'Faltan los justificantes leídos.' using errcode = '22023'; end if;
-  for x in select value from jsonb_array_elements(p_docs) loop
+  for x in select value from jsonb_array_elements(p_docs) order by value ->> 'csv' loop
     if (x ->> 'ejercicio')::integer < 2026 then continue; end if;  -- lo anterior a 2026 no se toca
     v_mal := case when coalesce(x ->> 'csv', '') !~ '^[A-Z0-9]{16}$' then 'sin CSV'
                   when coalesce(x ->> 'nif', '') !~ '^[A-Z0-9]{9}$' then 'sin el NIF de quien declara'
@@ -169,6 +183,9 @@ begin
                   when (x ->> 'presentado_el')::date < (make_date((x ->> 'ejercicio')::integer, (x ->> 'trimestre')::integer * 3, 1) + interval '1 month')::date then 'presentado antes de acabar el trimestre'
                   else public._conta_modelo_casillas_mal(x -> 'casillas', '130') end;
     if v_mal is null and (x #>> '{casillas,03}')::numeric <> (x #>> '{casillas,01}')::numeric - (x #>> '{casillas,02}')::numeric then v_mal := 'La casilla 03 no es 01 − 02.'; end if;
+    if v_mal is null and (x #>> '{casillas,11}')::numeric <> (x #>> '{casillas,09}')::numeric - (x #>> '{casillas,10}')::numeric then v_mal := 'La casilla 11 no es 09 − 10.'; end if;
+    if v_mal is null and (x #>> '{casillas,12}')::numeric <> greatest((x #>> '{casillas,07}')::numeric + (x #>> '{casillas,11}')::numeric, 0) then v_mal := 'La casilla 12 no es 07 + 11.'; end if;
+    if v_mal is null and (x #>> '{casillas,14}')::numeric <> (x #>> '{casillas,12}')::numeric - (x #>> '{casillas,13}')::numeric then v_mal := 'La casilla 14 no es 12 − 13.'; end if;
     if v_mal is not null then
       v_res := v_res || jsonb_build_object('csv', x ->> 'csv', 'estado', 'mal', 'motivo', v_mal);
       continue;
@@ -223,13 +240,25 @@ comment on function public.conta_presentados_correo_buscar(uuid, date) is 'T130 
 
 create or replace function public._conta_presentados_correo_despertar()
 returns void language plpgsql security definer set search_path = public as $$
-declare v_secreto text; v_n integer; v record;
+declare v_secreto text; v_n integer; v record; v_estado text;
 begin
   -- Lo que espera (un permiso abierto, un cliente que aún no estaba) se vuelve a mirar cada 6 horas, aquí mismo.
   for v in select id from public.conta_presentado_justificante where estado in ('espera', 'sin_empresa') and cambiado_en < now() - interval '6 hours' order by cambiado_en limit 50 loop
-    perform public._conta_presentado_aplicar(v.id);
+    -- Uno que falle (se está mandando, otro lo tiene cogido) no para a los demás: se vuelve a mirar en 6 horas.
+    begin
+      v_estado := public._conta_presentado_aplicar(v.id);
+      -- Ha entrado después de mirar su correo: se vuelve a abrir para guardar su PDF.
+      if v_estado in ('guardado', 'ya_estaba') then
+        update public.conta_presentado_correo c set estado = 'pendiente', intentos = 0, siguiente_intento = now(), cambiado_en = now()
+          from public.conta_presentado_justificante j where j.id = v.id and c.id = j.correo_id and c.estado <> 'pendiente';
+      end if;
+    exception when others then
+      raise warning 'T130: un justificante en espera no ha podido entrar (%).', sqlstate;
+      update public.conta_presentado_justificante set cambiado_en = now() where id = v.id;
+    end;
   end loop;
-  select count(*) into v_n from (select 1 from public.conta_presentado_correo where estado = 'pendiente' and siguiente_intento <= now() limit 4) x;
+  select count(*) into v_n from (select 1 from public.conta_presentado_correo q where q.estado = 'pendiente' and q.siguiente_intento <= now()
+     and exists (select 1 from public.conta_crm_canal_buzon b where b.id = q.buzon_id and b.compartido and b.estado = 'conectada') limit 4) x;
   if v_n = 0 then return; end if;
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
   if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-presentados-correo.' using errcode = '55000'; end if;

@@ -12,7 +12,7 @@
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { cuentaPuedeSalir } from '../_shared/puerta.ts'
 import { paginasTexto, type PdfJsTexto } from '../_shared/estimacion/justificante130.ts'
-import { abrirMensaje, acceso, credenciales, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
+import { abrirMensaje, acceso, credenciales, FalloCorreo, gmail, type MensajeGmail } from '../conta-crm-correo-gmail/correo.ts'
 import { busquedas, elegirAdjuntos, leerPdf, loMandaElDespacho, paraGuardar, type AdjuntoMin, type Leido } from './correo.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -31,7 +31,13 @@ interface Guardado { csv: string; estado: string; id?: string; ejercicio?: numbe
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const texto = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 200)
-const bytesDe = (b: string) => Uint8Array.from(atob(b.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+const bytesDe = (b: string) => {
+  const s = atob(b.replace(/-/g, '+').replace(/_/g, '/')), r = new Uint8Array(s.length)
+  for (let i = 0; i < s.length; i++) r[i] = s.charCodeAt(i)
+  return r
+}
+/** Google no ha contestado (el permiso, su cuota, caído): no es cosa de ese correo, y seguir con los demás daría lo mismo. */
+const esDeGoogle = (e: unknown) => e instanceof FalloCorreo && (e.tipo !== 'otro' || ((e as FalloCorreo & { estado?: number }).estado ?? 500) >= 500)
 const sha256 = async (b: Uint8Array) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b as BufferSource))].map((x) => x.toString(16).padStart(2, '0')).join('')
 
 async function rpc<T>(db: SupabaseClient, f: string, a: Record<string, unknown>): Promise<T> {
@@ -98,9 +104,11 @@ async function uno(db: SupabaseClient, t: Tomado, token: string, correo: string)
   const mirar = async (a: AdjuntoMin) => {
     const r = await gmail<{ data?: string }>(fetch, token, `/messages/${t.gmail_id}/attachments/${encodeURIComponent(a.id)}`)
     if (!r.data) throw new Error('Gmail no ha dado un adjunto')
-    const pdf = bytesDe(r.data)
-    if (new TextDecoder('latin1').decode(pdf.subarray(0, 1024)).indexOf('%PDF') < 0) return
     let t0 = performance.now()
+    const pdf = bytesDe(r.data)
+    cpu += performance.now() - t0
+    if (new TextDecoder('latin1').decode(pdf.subarray(0, 1024)).indexOf('%PDF') < 0) return
+    t0 = performance.now()
     let paginas
     try { paginas = await paginasTexto(pdfjs, pdf.slice().buffer) } catch { malos.push('Un PDF no se puede abrir.'); return } finally { cpu += performance.now() - t0 }
     const l = leerPdf(paginas)
@@ -157,7 +165,8 @@ Deno.serve(async (req) => {
       } catch (e) {
         fallidos++
         console.error('[conta-presentados-correo] un correo no se ha podido mirar:', texto(e))
-        await rpc(db, 'conta_presentados_correo_cerrar', { p_correo: t.correo_id, p_estado: 'pendiente', p_motivo: texto(e) })
+        await rpc(db, 'conta_presentados_correo_cerrar', { p_correo: t.correo_id, p_estado: esDeGoogle(e) ? 'devuelto' : 'pendiente', p_motivo: texto(e) })
+        if (esDeGoogle(e)) break
       }
     }
     return json({ ok: true, hechos, fallidos })

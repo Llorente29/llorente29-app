@@ -28,7 +28,7 @@ export function busquedas(desde: string, buzon: string): string[] {
 
 export interface AdjuntoMin { id: string; nombre: string; tipo: string; tamano: number }
 /** Gmail cuenta el adjunto en base64url; un PDF mayor no es un justificante. */
-export const TOPE_ADJUNTO = 12_000_000
+export const TOPE_ADJUNTO = 8_000_000
 /** Si ninguno tiene nombre de justificante, como mucho estos. */
 export const TOPE_SUELTOS = 6
 

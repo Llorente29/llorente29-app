@@ -40,6 +40,9 @@ export class JustificanteNoLeido extends Error {}
 
 const IMPORTE = /^-?\d{1,3}(?:\.\d{3})*,\d{2}$/
 const MISMA_FILA = 4
+/** Una cifra con decimales escrita de otra forma («−12,00», «- 12,00», «12,00-»): sin esto pasaría por casilla vacía. */
+const CASI_IMPORTE = /^[^A-Za-z]*\d\s*,\s*\d{1,2}[^A-Za-z\d]*$/
+const SIGNO = /^[-−–]$/
 
 const centimos = (s: string) => {
   const neg = s.startsWith('-')
@@ -64,12 +67,16 @@ function casillasDe(p: PaginaTexto): Partial<Record<Casilla, number>> | null {
   const importes = p.trozos.filter((t) => IMPORTE.test(t.str.trim()))
   const fuera: Partial<Record<Casilla, number>> = {}
   let n = 0
+  const enCaja = (t: Trozo) => cajas.some((c) => Math.abs(c.y - t.y) <= MISMA_FILA && c.x < t.x)
   for (const v of importes) {
     const caja = cajas.filter((c) => Math.abs(c.y - v.y) <= MISMA_FILA && c.x < v.x).sort((a, b) => b.x - a.x)[0]
     if (!caja) continue
     const k = caja.str.trim() as Casilla
     if (k in fuera) throw new JustificanteNoLeido(`La casilla ${k} sale dos veces en el PDF.`)
     fuera[k] = centimos(v.str.trim()); n++
+  }
+  if (n && p.trozos.some((t) => { const s = t.str.trim(); return enCaja(t) && !IMPORTE.test(s) && (CASI_IMPORTE.test(s) || (SIGNO.test(s) && importes.some((v) => Math.abs(v.y - t.y) <= MISMA_FILA && v.x > t.x && v.x - t.x < 60))) })) {
+    throw new JustificanteNoLeido('Una cifra del PDF está escrita de una forma que no se reconoce: no se guarda nada.')
   }
   return n ? fuera : null
 }
@@ -89,7 +96,7 @@ export function documentos130(paginas: readonly PaginaTexto[]): PaginaTexto[][] 
   for (const p of paginas) {
     const texto = lineas(p).join('\n')
     if (/INFORMACI[OÓ]N DE LA PRESENTACI[OÓ]N/i.test(texto)) {
-      actual = /Modelo\s*130\b/.test(texto) ? [] : null
+      actual = /Modelo\s*:?\s*130\b/.test(texto) ? [] : null
       if (actual) fuera.push(actual)
     }
     actual?.push(p)
@@ -105,12 +112,17 @@ export function leerJustificante130(pdf: readonly PaginaTexto[]): Justificante13
   const paginas = documentos130(pdf)[0] ?? pdf
   const todas = paginas.map(lineas)
   const texto = todas.flat().join('\n')
-  if (!/Modelo\s*130|\b130\b/.test(texto) || !/Pago fraccionado/i.test(texto)) throw new JustificanteNoLeido('No parece el justificante de un modelo 130: no dice «Modelo 130» ni «Pago fraccionado».')
+  if (!/Modelo\s*:?\s*130|\b130\b/.test(texto) || !/Pago fraccionado/i.test(texto)) throw new JustificanteNoLeido('No parece el justificante de un modelo 130: no dice «Modelo 130» ni «Pago fraccionado».')
 
   // El modelo: la página con las casillas.
   let leidas: Partial<Record<Casilla, number>> | null = null
   let pagModelo = -1
-  for (let i = 0; i < paginas.length; i++) { const c = casillasDe(paginas[i]); if (c) { leidas = c; pagModelo = i; break } }
+  for (let i = 0; i < paginas.length; i++) {
+    const c = casillasDe(paginas[i])
+    if (!c) continue
+    if (leidas) throw new JustificanteNoLeido('Detrás de la hoja de presentación hay más de una página con casillas: no se sabe cuál es la suya.')
+    leidas = c; pagModelo = i
+  }
   if (!leidas) throw new JustificanteNoLeido('El PDF no trae las casillas del modelo (¿es solo la hoja de la presentación o un escaneo?).')
 
   // Ejercicio y periodo: «Ejercicio ... 2026  Período ... 3T» (en la página del modelo, el dato puede ir en su propia fila).
@@ -119,11 +131,15 @@ export function leerJustificante130(pdf: readonly PaginaTexto[]): Justificante13
   if (!per) throw new JustificanteNoLeido('No se ve el ejercicio ni el periodo («2026 · 3T») en el PDF.')
   const ejercicio = Number(per[1]), trimestre = Number(per[2]) as Trimestre
 
-  const fecha = texto.match(/Presentaci[oó]n realizada el:?\s*(\d{2}[-/.]\d{2}[-/.]\d{4})(?:\s*a las\s*(\d{2}:\d{2}(?::\d{2})?))?/i)
+  // La fecha, el justificante y el CSV, solo de la hoja de la presentación: lo que venga detrás puede ser de otro documento.
+  const hoja = paginas === pdf ? texto : todas[0].join('\n')
+  const fecha = hoja.match(/Presentaci[oó]n realizada el:?\s*(\d{2}[-/.]\d{2}[-/.]\d{4})(?:\s*a las\s*(\d{2}:\d{2}(?::\d{2})?))?/i)
   const presentadoEl = fecha ? fechaIso(fecha[1]) : null
   if (!presentadoEl) throw new JustificanteNoLeido('No se ve la fecha de presentación («Presentación realizada el: …»): sin ella no consta como presentado.')
-  const just = texto.match(/(?:N[uú]mero|N\.?º)\s*(?:de\s*)?justificante:?\s*(\d{13})\b/i)
-  const csv = texto.match(/C[oó]digo Seguro de Verificaci[oó]n:?\s*([A-Z0-9]{16})\b/)
+  const just = hoja.match(/(?:N[uú]mero|N\.?º)\s*(?:de\s*)?justificante:?\s*(\d{13})\b/i)
+  const csv = hoja.match(/C[oó]digo Seguro de Verificaci[oó]n:?\s*([A-Z0-9]{16})\b/)
+  const enModelo = lm.match(/justificante:?[^\n\d]*(\d{13})\b/i)
+  if (just && enModelo && just[1] !== enModelo[1]) throw new JustificanteNoLeido('El número de justificante de la hoja de presentación no es el del modelo: no son del mismo 130.')
   const nifs = nifsDe(texto)
   const declarante = nifsDe(lm)
 
@@ -132,6 +148,9 @@ export function leerJustificante130(pdf: readonly PaginaTexto[]): Justificante13
   const no = (que: string) => { throw new JustificanteNoLeido(`Las cifras leídas no casan (${que}): no se guarda nada. Revisa que el PDF sea el justificante entero.`) }
   if (casillas['03'] !== casillas['01'] - casillas['02']) no('03 ≠ 01 − 02')
   if (casillas['07'] !== casillas['04'] - casillas['05'] - casillas['06']) no('07 ≠ 04 − 05 − 06')
+  if (casillas['11'] !== casillas['09'] - casillas['10']) no('11 ≠ 09 − 10')
+  if (casillas['12'] !== Math.max(0, casillas['07'] + casillas['11'])) no('12 ≠ 07 + 11')
+  if (casillas['14'] !== casillas['12'] - casillas['13']) no('14 ≠ 12 − 13')
   if (casillas['17'] !== casillas['14'] - casillas['15'] - casillas['16']) no('17 ≠ 14 − 15 − 16')
   if (casillas['19'] !== casillas['17'] - casillas['18']) no('19 ≠ 17 − 18')
 

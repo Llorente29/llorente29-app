@@ -58,6 +58,14 @@ begin
   select count(*) into n from public.conta_presentados_correo_tomar();
   if n <> 0 or not exists (select 1 from public.conta_presentado_correo where gmail_id = 'aaaa0000aaaa0002' and estado = 'fallo' and motivo is not null) then raise exception 'PRUEBA T130 · 1e: al quinto intento no se aparta.'; end if;
 
+  n := public.conta_presentados_correo_apuntar(b, array['aaaa0000aaaa0002']);
+  if n <> 1 or (select estado || intentos from public.conta_presentado_correo where gmail_id = 'aaaa0000aaaa0002') <> 'pendiente0' then raise exception 'PRUEBA T130 · 1f: volver a buscar no reabre el que falló.'; end if;
+  perform public.conta_presentados_correo_cerrar((select id from public.conta_presentado_correo where gmail_id = 'aaaa0000aaaa0001'), 'devuelto', 'Google no contesta');
+  if (select estado || intentos from public.conta_presentado_correo where gmail_id = 'aaaa0000aaaa0001') <> 'pendiente0' then raise exception 'PRUEBA T130 · 1g: un corte de Google gasta intentos.'; end if;
+  update public.conta_crm_canal_buzon set estado = 'reconectar' where id = b;
+  if exists (select 1 from public.conta_presentados_correo_tomar()) then raise exception 'PRUEBA T130 · 1h: coge correos de un buzón sin conectar.'; end if;
+  update public.conta_crm_canal_buzon set estado = 'conectada' where id = b;
+
   -- 2 · Uno bueno, tal cual. Repetirlo no cambia nada.
   x := pg_temp.trae('2a', pg_temp.doc(1, 'AAAA000000000001'), 'guardado');
   select * into m from public.conta_modelo_fraccionado where company_id = emp and modelo = '130' and ejercicio = 2026 and trimestre = 1;
@@ -74,6 +82,8 @@ begin
   perform pg_temp.trae('3d', jsonb_set(pg_temp.doc(2, 'AAAA000000000033'), '{casillas,07}', '801'), 'mal');
   perform pg_temp.trae('3e', jsonb_set(pg_temp.doc(2, 'AAAA000000000034'), '{casillas,03}', '6001'), 'mal');
   perform pg_temp.trae('3f', pg_temp.doc(2, 'AAAA000000000035') #- '{casillas,13}', 'mal');
+  perform pg_temp.trae('3i', pg_temp.doc(2, 'AAAA000000000037') || jsonb_build_object('casillas', pg_temp.doc(2, 'X') -> 'casillas' || '{"12":0,"14":0,"17":0,"19":0}'), 'mal');
+  perform pg_temp.trae('3j', jsonb_set(pg_temp.doc(2, 'AAAA000000000038'), '{casillas,13}', '100'), 'mal');
   perform pg_temp.trae('3g', pg_temp.doc(4, 'AAAA000000000036', '{"ejercicio":2025,"presentado_el":"2026-01-20"}'), null);
   if (select count(*) from public.conta_presentado_justificante) <> n or exists (select 1 from public.conta_modelo_fraccionado where company_id = emp and (trimestre <> 1 or ejercicio <> 2026)) then raise exception 'PRUEBA T130 · 3h: ha entrado algo que no debía.'; end if;
 
@@ -82,10 +92,14 @@ begin
   update public.company set entity_kind = 'company' where id = emp;
   perform pg_temp.trae('4b', pg_temp.doc(2, 'AAAA000000000042'), 'sin_empresa');
   update public.company set entity_kind = 'self_employed' where id = emp;
-  update public.conta_presentado_correo set estado = 'hecho' where estado = 'pendiente';  -- sin nada que mirar, despertar no llama a nadie
+  update public.conta_presentado_correo set estado = 'hecho' where estado = 'pendiente';
+  update public.conta_crm_canal_buzon set estado = 'reconectar' where id = b;  -- sin ningún buzón conectado, despertar no llama a nadie
   update public.conta_presentado_justificante set cambiado_en = now() - interval '7 hours' where csv in ('AAAA000000000041', 'AAAA000000000042');
   perform public._conta_presentados_correo_despertar();
+  update public.conta_crm_canal_buzon set estado = 'conectada' where id = b;
   if (select string_agg(estado, ',' order by csv) from public.conta_presentado_justificante where csv in ('AAAA000000000041', 'AAAA000000000042')) <> 'sin_empresa,guardado' then raise exception 'PRUEBA T130 · 4c: al despertar no entra solo el del cliente nuevo.'; end if;
+  if (select estado from public.conta_presentado_correo where gmail_id = 'aaaa0000aaaa0001') <> 'pendiente' then raise exception 'PRUEBA T130 · 4d: no se reabre su correo para guardar el PDF.'; end if;
+  update public.conta_presentado_correo set estado = 'hecho' where estado = 'pendiente';
   delete from public.conta_modelo_fraccionado where company_id = emp and trimestre = 2;
 
   -- 5 · Lo revisado o apuntado por una persona, intacto.
@@ -104,6 +118,13 @@ begin
   perform pg_temp.trae('6b', pg_temp.doc(1, 'AAAA000000000062', '{"presentado_el":"2026-04-10"}'), 'hay_posterior');
   if (select csv from public.conta_modelo_fraccionado where company_id = emp and trimestre = 1) <> 'AAAA000000000061' or (select estado from public.conta_presentado_justificante where csv = 'AAAA000000000001') <> 'hay_posterior' then raise exception 'PRUEBA T130 · 6c: no queda el último.'; end if;
   perform pg_temp.trae('6d', pg_temp.doc(1, 'AAAA000000000001'), 'hay_posterior');
+
+  -- Lo mismo, pero una persona lo ha vuelto a apuntar con ese CSV, o lo ha deshecho: es suyo.
+  update public.conta_modelo_fraccionado set presentado_por_nombre = 'Persona' where company_id = emp and trimestre = 1;
+  perform pg_temp.trae('6e', pg_temp.doc(1, 'AAAA000000000063', '{"presentado_el":"2026-04-19"}'), 'hay_otro');
+  update public.conta_modelo_fraccionado set presentado_por_nombre = null, antes = '{"csv":"AAAA000000000061"}', estado = 'borrador', casillas = null, csv = null, presentado_el = null, presentado_en = null, origen = 'sumied' where company_id = emp and trimestre = 1;
+  perform pg_temp.trae('6f', pg_temp.doc(1, 'AAAA000000000061', '{"hora":"10:00:01"}'), 'hay_otro');
+  if (select estado from public.conta_modelo_fraccionado where company_id = emp and trimestre = 1) <> 'borrador' then raise exception 'PRUEBA T130 · 6g: vuelve a poner uno deshecho.'; end if;
 
   -- 7 · Con un permiso abierto para traer algo de ese trimestre, espera; al acabar, entra.
   insert into public.conta_erp10_traida_libros_permiso (company_id, account_id, ejercicio, trimestre, quien_nombre, motivo) values (emp, a, 2026, 2, 'Prueba', 'Prueba');
@@ -139,7 +160,7 @@ end $$;
 do $$ begin
   if to_regclass('public.conta_presentado_correo') is not null or to_regclass('public.conta_presentado_justificante') is not null
      or exists (select 1 from pg_proc where proname like 'conta\_presentados\_correo\_%' or proname in ('_conta_presentado_aplicar', '_conta_presentados_correo_despertar')) then raise exception 'PRUEBA T130 · 10a: la vuelta atrás deja algo.'; end if;
-  if (select count(*) from public.conta_modelo_fraccionado where company_id = 'c0e20000-0000-4000-8000-0000000000e3' and estado = 'presentado') <> 3 then raise exception 'PRUEBA T130 · 10b: la vuelta atrás se lleva los 130 traídos.'; end if;
+  if (select count(*) from public.conta_modelo_fraccionado where company_id = 'c0e20000-0000-4000-8000-0000000000e3' and estado = 'presentado') <> 2 then raise exception 'PRUEBA T130 · 10b: la vuelta atrás se lleva los 130 traídos.'; end if;
   raise notice 'PRUEBA T130: comprobaciones en verde';
 end $$;
 rollback;

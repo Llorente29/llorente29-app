@@ -45,6 +45,22 @@ describe('leerPdf', () => {
     expect(leerJustificante130([hoja('303', 'PRUEBA0000000303'), modelo303, hoja('130', 'PRUEBA0000000130'), modelo130()]).casillas['01']).toBe(100000)
   })
 
+  it('una cifra escrita de otra forma no pasa por casilla vacía', () => {
+    const con = (...t: Trozo[]) => leerPdf([hoja('130', 'PRUEBA0000000130'), { trozos: [...modelo130().trozos, ...t] }])
+    expect(con(tz(464, 522, '06'), tz(522, 521, '−12,00')).malos).toHaveLength(1)
+    expect(con(tz(464, 522, '06'), tz(522, 521, '12,00-')).malos).toHaveLength(1)
+    expect(con(tz(464, 522, '06'), tz(515, 521, '-'), tz(522, 521, '0,00')).malos).toHaveLength(1)
+    expect(con(tz(464, 377, '13'), tz(522, 377, '5,00')).malos[0]).toContain('14 ≠ 12 − 13')
+    expect(con(tz(70, 560, 'máximo: 999,99 euros')).leidos).toHaveLength(1)
+  })
+
+  it('la hoja de uno y el modelo de otro no se mezclan', () => {
+    const conNumero = (n: string) => ({ trozos: [...modelo130().trozos, tz(398, 675, `Número justificante: ${n}`)] })
+    expect(leerPdf([hoja('130', 'PRUEBA0000000130'), conNumero('1300000000001')]).leidos).toHaveLength(1)
+    expect(leerPdf([hoja('130', 'PRUEBA0000000130'), conNumero('1300000000002')]).malos[0]).toContain('no son del mismo 130')
+    expect(leerPdf([hoja('130', 'PRUEBA0000000130'), modelo130(), modelo130('2T')]).malos[0]).toContain('más de una página')
+  })
+
   it('se entrega en euros, con las 19 casillas', () => {
     const d = paraGuardar(leerPdf([hoja('130', 'PRUEBA0000000130'), modelo130()]).leidos[0].j) as { nif: string; casillas: Record<string, number> }
     expect(d.nif).toBe('12345678Z')
