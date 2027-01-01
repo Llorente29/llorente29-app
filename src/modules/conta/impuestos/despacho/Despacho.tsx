@@ -461,7 +461,7 @@ function ConfirmarPresentar({ lote, puerta, puedeGestionar, alCerrar, alTerminar
     setEnviando(null)
     alTerminar(fallos.length === 0
       ? { tono: 'ok', texto: `Presentados ${hechos.length} ${hechos.length === 1 ? 'modelo' : 'modelos'} a Hacienda: ${hechos.join(', ')}.${apuntados ? ` El motivo queda en la línea de tiempo de ${apuntados === 1 ? 'su cliente suspendido' : `sus ${apuntados} clientes suspendidos`}.` : ''}` }
-      : { tono: 'falta', texto: `Presentados ${hechos.length} de ${lote.aPresentar.length}. No se han presentado: ${fallos.join(' · ')}` })
+      : { tono: 'falta', texto: `Presentados ${hechos.length} de ${lote.aPresentar.length}. Mira estos antes de repetir: ${fallos.join(' · ')}` })
   }
 
   return (
