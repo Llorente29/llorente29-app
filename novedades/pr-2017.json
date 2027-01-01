@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2017-1",
+  "pr": 2017,
+  "fecha": "2026-12-30T23:04:46Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones",
+  "frase": "Si el plazo de una carta no se cuenta desde que se recibe, Sumied ya no propone una fecha: la pones tú.",
+  "ruta": "/conta/despacho/notificaciones"
+ }
+]

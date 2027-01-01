@@ -12,6 +12,7 @@ import Anthropic from 'npm:@anthropic-ai/sdk@1.20.0'
 import { Buffer } from 'node:buffer'
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { cuentaPuedeSalir } from '../_shared/puerta.ts'
+import { AVISO_LIMITE, sinSaldo } from '../_shared/limiteIa.ts'
 import { aceptarBorrador, aceptarLectura, ESQUEMA_BORRADOR, ESQUEMA_LECTURA, INSTRUCCIONES_BORRADOR, INSTRUCCIONES_LECTURA, resumenDelExpediente, VERSION_LECTURA, type Expediente } from './escribir.ts'
 
 const env = (k: string) => (Deno.env.get(k) ?? '').trim()
@@ -43,7 +44,7 @@ async function preguntar(ia: Anthropic, model: string, max_tokens: number, syste
       { timeout: 85_000, maxRetries: 0 })
   } catch (e) {
     if (e instanceof Anthropic.APIConnectionError) throw new Error('La IA no ha contestado a tiempo.', { cause: e })
-    if (e instanceof Anthropic.APIError && e.status !== 413 && (e.status !== 400 || /credit|billing/i.test(e.message))) throw new Parada('La IA no está disponible ahora.')
+    if (e instanceof Anthropic.APIError && e.status !== 413 && (e.status !== 400 || sinSaldo(e.message))) throw new Parada(sinSaldo(e.message) ? AVISO_LIMITE : 'La IA no está disponible ahora.')
     // Qué no le ha gustado: el mensaje de la API habla del molde o del formato, nunca del documento.
     if (e instanceof Anthropic.APIError) console.error(`[conta-cyn-respuesta] IA ${e.status}: ${e.message.replace(/\s+/g, ' ').slice(0, 200)}`)
     throw new Error('La IA no ha podido con este documento.', { cause: e })
@@ -109,6 +110,8 @@ Deno.serve(async (req) => {
     console.error(`[conta-cyn-respuesta] ${e instanceof Error ? e.message : 'error'}`)
     return json({ error: 'No se ha podido hacer.' }, 500)
   }
+  // Queda cola y esta pasada ha avanzado: sigue ahora con otra, sin esperar al cron. Si no avanza, no se encadena.
+  if (!n.parada && n.leidas + n.borradores > 0) await llamar('conta_cyn_respuesta_repasar').catch(() => console.error('[conta-cyn-respuesta] no se ha encadenado'))
   console.log(`[conta-cyn-respuesta] ${JSON.stringify(n)}`)
   return json(n, n.parada ? 502 : 200)
 })

@@ -18,7 +18,7 @@ import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { acciones, leerAsignar, leerClientes, leerFicha } from './datos'
 import { altaEmpleado, bajaLinea, leerGocardless, lineaDesdeGc, noContar, revisada } from '@/modules/conta/services/gestoriaService'
-import { modeloClientes, modeloFicha, nombreDelCrmDe, referenciasDelCrm } from './modelo'
+import { empresasQueCobran, modeloClientes, modeloFicha, nombreDelCrmDe, referenciasDelCrm } from './modelo'
 import { Ficha } from './Ficha'
 import { DireccionFactura } from './DireccionFactura'
 import { modeloDireccion } from './direccion'
@@ -74,8 +74,9 @@ export function ClientesG04Page() {
   }
   if (d.error) return <ErrorConReintento mensaje={`No se han podido leer los clientes: ${d.error}`} reintentar={d.recargar} />
   if (!d.datos || !activa) return <TarjetaCargando />
-  const lasDos = params.get('empresa') === 'las-dos' && empresas.length > 1
-  const lista = empresas.map((e) => ({ id: e.id, nombre: e.nombre }))
+  // Solo las empresas con las que cobra el despacho: las de sus clientes también están en Sumied y salían todas de pestaña (Julio, 31/12).
+  const lista = empresasQueCobran(empresas, d.datos, activa.id)
+  const lasDos = params.get('empresa') === 'las-dos' && lista.length > 1
   const elegidas = lasDos ? lista.map((e) => e.id) : [activa.id]
   if (params.get('ver') === 'sin-cliente') {
     return <AsignarG04 accountId={accountId!} datos={d.datos} empresas={lista} elegidas={elegidas} lasDos={lasDos} recargar={d.recargar}

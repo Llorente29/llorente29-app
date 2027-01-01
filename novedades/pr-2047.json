@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2047-1",
+  "pr": 2047,
+  "fecha": "2026-12-31T18:36:01Z",
+  "producto": "sumied",
+  "apartado": "Lo previsto del mes",
+  "frase": "cuando cobra Sumied hay un solo total, el mismo que se aprueba, y se ve cuánto está ya cargado en GoCardless y a quién le falta.",
+  "ruta": null
+ },
+ {
+  "id": "2047-2",
+  "pr": 2047,
+  "fecha": "2026-12-31T18:36:01Z",
+  "producto": "sumied",
+  "apartado": "Lo previsto del mes",
+  "frase": "un cliente con su nota anulada ya no suma ni sale como un error. No hace falta volver a aprobar por una baja.",
+  "ruta": null
+ }
+]

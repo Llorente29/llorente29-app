@@ -1,8 +1,8 @@
 {
- "_que": "ALT13 · tres funciones de traer de ERP10. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-29T16:30Z",
+ "_que": "ALT15 · un índice en vat_book_entry. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-31T03:50Z",
  "tanda": {
-  "supabase/migrations/20261229T1730_d5szpu_alt13_cuentas_bajo_una_con_hijas.sql": "028c37e8ae5b85c64607b83763ead4b1"
+  "supabase/migrations/20261231T0500_d5szpu_alt15_libro_iva_por_origen.sql": "dbe1de5e65eed412f064264c1c6848a2"
  },
  "contexto": {
   "tablas": [],

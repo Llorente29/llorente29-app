@@ -363,6 +363,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 20 },
     ] },
+  // MAY1 · El mayor nuevo, al lado del de siempre.
+  { id: 'mayorNuevo', tipo: 'pantalla', nombre: 'Mayor nuevo', icono: 'mayor', ruta: lib('mayor', 'mayor-nuevo'), prefijos: [lib('mayor', 'mayor-nuevo')], pestanaTrabajo: 'Mayor nuevo',
+    en: [
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 25 },
+    ] },
   { id: 'sumas', tipo: 'pantalla', nombre: 'Sumas y saldos', icono: 'sumas', ruta: lib('mayor', 'sumas-saldos'), prefijos: [lib('mayor', 'sumas-saldos')], pestanaTrabajo: 'Sumas y saldos',
     en: [
       { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 30 },
@@ -764,6 +769,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 6 },
     ] },
+  // NOT5 (31/12) · El informe del año de cada cliente y la radiografía para la primera reunión.
+  { id: 'servicioNotificaciones', tipo: 'pantalla', nombre: 'Informes para clientes', icono: 'certificados', ruta: 'despacho/servicio', prefijos: ['despacho/servicio'], pestanaTrabajo: 'Informes para clientes',
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 6.5 },
+    ] },
   { id: 'subvencionesDespacho', tipo: 'pantalla', nombre: 'Subvenciones', icono: 'certificados', ruta: 'despacho/subvenciones', prefijos: ['despacho/subvenciones'], pestanaTrabajo: 'Subvenciones',
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 7 },
@@ -794,6 +804,11 @@ export const PANTALLAS: readonly Pantalla[] = [
   { id: 'facturasMes', tipo: 'pantalla', nombre: 'Facturas del mes', icono: 'facturacion', ruta: R.facturasCuotas, prefijos: [R.facturasCuotas], pestanaTrabajo: 'Facturas del mes', ve: { solo: 'gestoria' },
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 40 },
+    ] },
+  // PCO1 (31/12) · «Próximo cobro»: qué se va a cobrar, a quién y por qué cambia. Solo lee.
+  { id: 'cobrosDespacho', tipo: 'pantalla', nombre: 'Próximo cobro', icono: 'cobros', ruta: R.cobrosDespacho, prefijos: [R.cobrosDespacho], pestanaTrabajo: 'Próximo cobro', ve: { solo: 'gestoria' },
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'clientes', grupo: 'Gestoría', orden: 5 },
     ] },
   // CUO1 (19/12) · «Cuotas del mes»: cada cuota frente a GoCardless, con Excel e «Igualar a GoCardless».
   { id: 'cuotasMes', tipo: 'pantalla', nombre: 'Lo previsto del mes', icono: 'facturacion', ruta: R.cuotasDelMes, prefijos: [R.cuotasDelMes], pestanaTrabajo: 'Lo previsto del mes', ve: { solo: 'gestoria' },

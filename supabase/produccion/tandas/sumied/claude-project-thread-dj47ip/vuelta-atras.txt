@@ -1,0 +1,3 @@
+# PREV6 · la vuelta atrás: la función, como la dejó PREV5.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dj47ip.sql
+supabase/vuelta-atras/20261231T2030_dj47ip_prev6_cargo_cancelado_no_cuenta.down.sql

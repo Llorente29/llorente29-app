@@ -45,6 +45,7 @@ import { claseDeFichero, motivoExpedida } from '@/modules/conta/lib/expedidaPdf'
 import { useFicheroElegido } from '@/modules/conta/libro/ficheroElegido'
 import { BotonMas, Casilla, OtrosDatos, Ventana } from '@/modules/conta/nucleo/piezas/Ventana'
 import { CasillaLupa } from '@/modules/conta/nucleo/piezas/Lupa'
+import { SelectorPeriodo } from '@/modules/conta/nucleo/piezas/SelectorPeriodo'
 import { DocumentoDerecha } from '@/modules/conta/nucleo/piezas/Documento'
 import { CasillaImporte } from '@/modules/conta/nucleo/piezas/Importe'
 import { formatoImporte as cifra, siguienteEscribible } from '@/modules/conta/nucleo/piezas/logica'
@@ -99,7 +100,7 @@ export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCo
     let vivo = true
     Promise.all([
       cuentasDeApunte(accountId, activa.id), leerEjercicios(accountId, activa.id), localesDeLaCuenta(accountId),
-      marcasDeLaCuenta(accountId), plataformasDeLaCuenta(accountId), tercerosDeLaCuenta(accountId),
+      marcasDeLaCuenta(accountId), plataformasDeLaCuenta(accountId), tercerosDeLaCuenta(accountId, activa.id),
       entryId ? leerAsientoGeneral(accountId, activa.id, entryId) : Promise.resolve(null),
     ]).then(([cuentas, ejercicios, locales, marcas, plataformas, terceros, a]) => {
       if (!vivo) return
@@ -443,7 +444,10 @@ export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCo
         <div onKeyDown={teclaCabecera} className="agp-cabecera">
           <Fila columnas="150px 88px 230px 92px 106px minmax(0, 1fr)">
             <Campo rotulo="Tipo de introducción"><CasillaPiel id="ag-tipo" readOnly tabIndex={-1} value="Asiento general" unidad="F8" title="F8 cambia a factura recibida o emitida" /></Campo>
-            <Campo rotulo="Periodo"><CasillaPiel id="ag-periodo" codigo readOnly tabIndex={-1} value={ejercicio?.code ?? ''} title={ejercicio ? `Ejercicio ${ejercicio.code}` : 'Sin ejercicio'} /></Campo>
+            <Campo rotulo="Periodo">{modo === 'nuevo' && base && base.ejercicios.length > 0
+              ? <span className="pl-caja"><SelectorPeriodo id="ag-periodo" className="pl-codigo" fecha={cab.fecha} ejercicios={base.ejercicios} hoy={hoy}
+                  poner={(x) => { setFechaTexto(null); setCab((c) => ({ ...c, fecha: x })) }} /></span>
+              : <CasillaPiel id="ag-periodo" codigo readOnly tabIndex={-1} value={ejercicio?.code ?? ''} title={ejercicio ? `Ejercicio ${ejercicio.code}` : 'Sin ejercicio'} />}</Campo>
             <Campo rotulo="Serie">
               <span className="agp-serie"><CasillaPiel id="ag-serie" codigo readOnly tabIndex={-1} value={String(serie)} title="La serie del asiento a mano: fija" />
                 <CasillaPiel readOnly tabIndex={-1} aria-label="Nombre de la serie" value={nombreSerie} /></span>

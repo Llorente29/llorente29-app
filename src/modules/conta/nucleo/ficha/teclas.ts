@@ -52,6 +52,27 @@ export function codigoEscrito(texto: string, digitos: number): string | null {
 }
 
 /**
+ * Lo escrito en un campo de cuenta de un listado («De la cuenta» / «A la cuenta»), como se guarda: «4301» → 43000001,
+ * «430.12» → 43000012. Tres cifras o menos son un grupo («430», «43») y se quedan como están, para ver todo lo que
+ * cuelga; el código completo también. Si no es un número, null. Puro.
+ */
+export function cuentaDeListado(texto: string, digitos: number): string | null {
+  const t = texto.trim()
+  if (!/^\d+(\.\d+)?$/.test(t)) return null
+  if (!t.includes('.') && t.length < 4) return t
+  return codigoEscrito(t, digitos)
+}
+
+/**
+ * «De la cuenta … a la …» al escribir la primera (Julio, 31/12): la segunda se rellena con la misma. Si ya se había puesto
+ * otra que sigue valiendo (no queda por debajo de la primera), se respeta. Puro.
+ */
+export function alPonerDesde(r: { desde: string; hasta: string }, desde: string): { desde: string; hasta: string } {
+  const propia = !!r.hasta && r.hasta !== r.desde && desde.slice(0, r.hasta.length) <= r.hasta
+  return { desde, hasta: propia ? r.hasta : desde }
+}
+
+/**
  * Las cuentas que encajan con lo escrito, la mejor primero: el código completo
  * de «6001» o «600.1»; si no, las que empiezan por esas cifras; si no es un
  * número, las que llevan esas palabras en el nombre.

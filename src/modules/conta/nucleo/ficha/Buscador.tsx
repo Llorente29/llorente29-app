@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as KE, type ReactNode } from 'react'
 
 /** Una casilla que busca en una lista (el proveedor, la cuenta): escribe, F4 o ↓ abre, Intro elige. */
-export function Buscador<T>({ id, valor, ponerTexto, lista, texto, elegir, etiqueta, cuenta, duda, placeholder, cargando, abrir = false, enfocar = 0, crear, lupa = false, inicial }: {
+export function Buscador<T>({ id, valor, ponerTexto, lista, texto, elegir, etiqueta, cuenta, duda, placeholder, cargando, abrir = false, enfocar = 0, crear, lupa = false, inicial, siNada }: {
   id: string; valor: string; ponerTexto: (t: string) => void; lista: (t: string) => T[]; texto: (x: T) => string; elegir: (x: T) => void
   etiqueta: string; cuenta?: string | null; duda?: boolean; placeholder?: string
   /** La lista aún no ha llegado: Intro no se escapa a la casilla siguiente con la búsqueda sin resolver (e2e 1510). */
@@ -27,6 +27,8 @@ export function Buscador<T>({ id, valor, ponerTexto, lista, texto, elegir, etiqu
   /** K11b · Lo que sale al abrir la lista con la lupa o F4 sin nada escrito (la cuenta del último pago, la primera).
    *  Nunca al borrar lo escrito: borrar e Intro no elige nada. */
   inicial?: () => T[]
+  /** TER2 · Detrás de «Ninguno encaja…»: cómo llegar a lo que no se ofrece. */
+  siNada?: string
 }) {
   const caja = useRef<HTMLDivElement>(null)
   /**
@@ -97,7 +99,7 @@ export function Buscador<T>({ id, valor, ponerTexto, lista, texto, elegir, etiqu
       )}
       {abierta && opciones.length === 0 && valor.trim() !== '' && (!crear || cargando) && (
         <ul className="kf-sugerencias" id={`${id}-lista`} role="listbox">
-          <li aria-disabled="true" data-prueba="buscador-vacio">{cargando ? 'Buscando…' : `Ninguno encaja con «${valor.trim()}»`}</li>
+          <li aria-disabled="true" data-prueba="buscador-vacio">{cargando ? 'Buscando…' : `Ninguno encaja con «${valor.trim()}»${siNada ? `. ${siNada}` : ''}`}</li>
         </ul>
       )}
       {/* X21 · Con «crear», lo que no encaja se puede crear aquí mismo (una sola caja, debajo de la casilla). */}

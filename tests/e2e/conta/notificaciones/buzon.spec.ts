@@ -33,8 +33,8 @@ test('El buzón: apuntar una, ponerle el plazo, contestarla y verla en la ficha'
     await page.route(/\/rest\/v1\/conta_crm_cliente_estado\?.*party_id/, (r) => r.fulfill({ json: [{ party_id: CLIENTE, party: { ...cliente, archived_at: null } }] }))
 
     await page.goto('/conta/despacho/notificaciones')
-    await expect(page.getByRole('heading', { name: 'Notificaciones', exact: true })).toBeVisible({ timeout: 45_000 })
-    await page.getByRole('button', { name: 'Apuntar una notificación' }).click()
+    await expect(page.getByRole('navigation', { name: 'Apartados de Notificaciones' })).toBeVisible({ timeout: 45_000 })
+    await page.getByRole('link', { name: 'Apuntar una carta' }).first().click()
     const nueva = page.getByRole('dialog', { name: 'Apuntar una notificación' })
     // La lista de clientes ofrece «Nombre · NIF»: se escribe tal cual sale en ella.
     const opcion = nueva.locator(`datalist option[value^="${cliente.name}"]`).first()
@@ -46,7 +46,8 @@ test('El buzón: apuntar una, ponerle el plazo, contestarla y verla en la ficha'
     await expect(page.getByText(`Apuntada en ${cliente.name}`, { exact: false })).toBeVisible({ timeout: 30_000 })
 
     // Está en la lista, sin abrir y con los días que quedan para abrirla.
-    await page.getByLabel('Buscar una notificación').fill(asunto)
+    await page.goto('/conta/despacho/notificaciones?ver=pendientes')
+    await page.getByLabel('Buscar una notificación').fill(asunto, { timeout: 45_000 })
     await expect(page.getByText('Quedan 10 días')).toBeVisible()
     await expect(page.getByText('Sin abrir', { exact: true })).toBeVisible()
     await foto('buzon')
@@ -54,8 +55,8 @@ test('El buzón: apuntar una, ponerle el plazo, contestarla y verla en la ficha'
     // Se abre con su dirección, como desde un aviso, y se le pone el plazo que propone la tabla.
     const [fila] = await pedir<{ id: string }[]>(s, 'GET', `${suyas}&select=id`)
     await page.goto(`/conta/despacho/notificaciones?n=${fila.id}`)
-    const panel = page.getByRole('dialog')
-    await expect(panel.getByText(asunto)).toBeVisible({ timeout: 45_000 })
+    const panel = page.getByRole('article', { name: cliente.name })
+    await expect(panel.getByRole('heading', { name: asunto })).toBeVisible({ timeout: 45_000 })
     await panel.getByRole('button', { name: /^Usar el/ }).click()
     await panel.getByRole('button', { name: 'Guardar el plazo' }).click()
     await expect(page.getByText(/Plazo para contestar: hasta el/)).toBeVisible({ timeout: 30_000 })
@@ -70,7 +71,11 @@ test('El buzón: apuntar una, ponerle el plazo, contestarla y verla en la ficha'
 
     // Contestada: deja de estar pendiente y pasa a cerradas.
     await page.goto(`/conta/despacho/notificaciones?n=${fila.id}`)
+    await panel.getByRole('button', { name: /Presentar$/ }).click({ timeout: 45_000 })
+    await expect(panel.getByRole('heading', { name: 'Solo falta presentarla' })).toBeVisible()
+    await foto('presentar')
     await panel.getByRole('button', { name: 'Marcar contestada' }).click()
+    await expect(panel.getByRole('heading', { name: 'Contestada' })).toBeVisible({ timeout: 30_000 })
     await expect.poll(async () => (await pedir<{ estado: string }[]>(s, 'GET', `${suyas}&select=estado`))[0]?.estado, { timeout: 30_000 }).toBe('contestada')
     await page.goto(`/conta/despacho/notificaciones?ver=cerradas&q=${encodeURIComponent(asunto)}`)
     await expect(page.getByText(asunto)).toBeVisible({ timeout: 45_000 })

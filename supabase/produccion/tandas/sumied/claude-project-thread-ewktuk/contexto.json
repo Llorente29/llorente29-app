@@ -1,8 +1,21 @@
 {
- "_que": "«Hoy» del despacho · la tanda AÑADE un índice parcial. Medido en SOLO LECTURA el 28/12: el índice no existe.",
- "medido": "2026-12-28T13:00Z",
+ "_que": "Correo del CRM · la tanda AÑADE tres columnas nulas a conta_crm_canal_buzon y dos funciones que solo llama el servidor. Ninguna fila cambia. Nada en el camino del pedido ni del cobro.",
+ "medido": "2027-01-01T01:00Z",
  "tanda": {
-  "supabase/migrations/20261228T1300_ewktuk_hoy_indices_recibidas.sql": "6a6e9a9049f70b22e58e18d861020475"
+  "supabase/migrations/20270101T0100_ewktuk_correo_turno_cursor.sql": "4b06c40f5bc06d689f4b42a6a2446ee0"
  },
- "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_canal_buzon"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
 }

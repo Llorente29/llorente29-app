@@ -1,3 +1,3 @@
-# «Hoy» del despacho · índice de las facturas recibidas sin sociedad (BitmapOr). Desde la rama, solo en ROLLBACK. Solo añade un índice.
-supabase/migrations/20261228T1300_ewktuk_hoy_indices_recibidas.sql
-supabase/staging/sql/20261228_ewktuk_hoy_indices_recibidas_prueba.sql
+# Correo del CRM · turno por buzón y cursor. Desde la rama, solo en ROLLBACK (solo añade; se puede pasar dos veces).
+supabase/migrations/20270101T0100_ewktuk_correo_turno_cursor.sql
+supabase/staging/sql/20270101_correo_turno_prueba.sql

@@ -1,0 +1,83 @@
+/* src/modules/conta/nucleo/mayorNuevo/mayorNuevo.css
+ *
+ * MAY1 · El mayor nuevo. Sin colores propios: los del núcleo (--k-*) y los de la ficha (--kf-*).
+ */
+
+.cx.cxm .k-zona.cx-principal:not([hidden]):has(.kmn) { padding: 0 16px; overflow: auto; }
+
+.kmn { container: mayornuevo / inline-size; font-size: 13px; color: var(--k-tinta); background: var(--k-blanco); min-height: 100%; box-sizing: border-box; padding: 6px 14px 12px; }
+.kmn button { font: inherit; }
+.kmn :focus-visible { outline: 2px solid var(--k-azul); outline-offset: -2px; }
+.kmn-der { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kmn-apoyo { color: var(--k-apoyo); margin: 2px 0 8px; }
+.kmn-hueco { flex: 1; }
+.kmn-nota { color: var(--k-apoyo); margin: 14px 0; }
+.kmn-nota[data-tono='mal'] { color: var(--k-rojo); }
+.kmn-hecho { margin: 6px 0; font-weight: 600; }
+
+.kmn-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+
+.kmn-pedir { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 6px; }
+.kmn-pedir label { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.kmn-cuenta-pedida { display: flex; flex: 0 1 400px; align-items: center; gap: 6px; }
+.kmn-caja { position: relative; flex: 1; min-width: 0; }
+.kmn-caja input { width: 100%; box-sizing: border-box; height: 28px; padding: 0 8px; font: inherit; font-size: 13px; border: 1px solid var(--kf-casilla-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); }
+.kmn-opciones { position: absolute; z-index: 20; top: 30px; left: 0; min-width: 320px; max-height: 320px; overflow: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--k-blanco); border: 1px solid var(--k-borde); border-radius: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.12); }
+.kmn-opciones li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; cursor: pointer; }
+.kmn-opciones li[aria-selected='true'], .kmn-opciones li:hover { background: var(--k-azul-claro); }
+.kmn-opciones li.kmn-nada { cursor: default; color: var(--k-apoyo); background: none; }
+
+.kmn-fechas, .kmn-fechas-grupo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kmn-fechas { margin: 0 0 6px; }
+.kmn-fechas .kmn-apoyo { margin: 0; }
+.kmn-mas[open] { flex-basis: 100%; order: 9; }
+.kmn-boton { min-height: 28px; padding: 0 10px; border: 1px solid var(--k-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); cursor: pointer; }
+.kmn-boton[aria-pressed='true'] { background: var(--k-azul); border-color: var(--k-azul); color: var(--k-blanco); }
+.kmn-boton:disabled { color: var(--k-raya); cursor: default; }
+.kmn-otras { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.kmn-otras input { width: 108px; height: 28px; padding: 0 8px; font: inherit; border: 1px solid var(--kf-casilla-borde); border-radius: 4px; }
+
+.kmn-mas summary { cursor: pointer; color: var(--k-azul); padding: 4px 0; }
+.kmn-mas-cuerpo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 8px 0; }
+.kmn-mas-cuerpo label { display: inline-flex; align-items: center; gap: 6px; }
+.kmn-mas-cuerpo input:not([type='checkbox']), .kmn-mas-cuerpo select { height: 26px; padding: 0 6px; font: inherit; border: 1px solid var(--kf-casilla-borde); border-radius: 4px; max-width: 160px; }
+.kmn-mas-cuerpo p { flex-basis: 100%; margin: 0; }
+
+.kmn-grupos h2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 14px 0 2px; font-size: 13px; font-weight: 700; background: var(--k-gris); padding: 5px 8px; }
+.kmn-grupos ul { list-style: none; margin: 0; padding: 0; }
+.kmn-grupos li button { width: 100%; display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 10px; text-align: left; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--k-borde); background: none; color: var(--k-tinta); cursor: pointer; }
+.kmn-grupos li button:hover { background: var(--k-azul-claro); }
+
+.kmn-resultado { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin-top: 4px; }
+.kmn-cuenta { margin: 0; font-size: 15px; font-weight: 700; }
+.kmn-saldo { margin: 0; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.kmn-resumen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-bottom: 4px; }
+.kmn-resumen .kmn-apoyo { margin: 0; }
+.kmn-rueda { overflow-x: auto; }
+.kmn-tabla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.kmn-tabla th { text-align: left; font-weight: 400; font-size: 12px; color: var(--k-apoyo); border-bottom: 1px solid var(--k-borde); padding: 4px 6px; white-space: nowrap; }
+.kmn-tabla th.kmn-der { text-align: right; }
+.kmn-tabla td { padding: 4px 6px; border-bottom: 1px solid var(--k-borde); vertical-align: top; }
+.kmn-tabla tbody tr { cursor: pointer; }
+.kmn-tabla tr[data-clase='cuenta'] { background: var(--k-gris); font-weight: 700; }
+.kmn-tabla tr[data-clase='inicial'] { font-style: italic; }
+.kmn-tabla tr[data-clase='suma'] { font-weight: 700; cursor: default; }
+.kmn-tabla tbody tr[aria-selected='true'] { background: var(--k-azul-claro); }
+.kmn-panel { position: sticky; top: 0; align-self: start; height: min(78vh, 720px); display: flex; flex-direction: column; min-width: 0; }
+.kmn-panel > * { flex: 1; min-height: 0; }
+
+@container mayornuevo (max-width: 900px) {
+  .kmn-resultado { grid-template-columns: minmax(0, 1fr); }
+  .kmn-panel { position: static; height: 460px; }
+}
+
+/* En el móvil cada línea es una ficha: la fecha y el concepto arriba y debajo las cifras con su nombre, sin salirse. */
+@container mayornuevo (max-width: 560px) {
+  .kmn-tabla thead { display: none; }
+  .kmn-tabla, .kmn-tabla tbody { display: block; }
+  .kmn-tabla tr { display: flex; flex-wrap: wrap; column-gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--k-borde); }
+  .kmn-tabla td { border: 0; padding: 0 4px; }
+  .kmn-tabla td:empty { display: none; }
+  .kmn-tabla td.kmn-der { text-align: left; }
+  .kmn-tabla td.kmn-der::before { content: attr(data-col) ' '; font-weight: 400; color: var(--k-apoyo); }
+}

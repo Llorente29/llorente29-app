@@ -1,0 +1,6 @@
+# TER1 · En un despacho, cada empresa con sus clientes (hilo «Separar clientes de QBO de los ajenos», 31/12). Rama claude/project-thread-yivowr.
+#
+#   1240  Una tabla vacía y cinco funciones nuevas. Solo añade: no cambia ni borra fichas, facturas ni asientos, no toca cuotas ni cargos y no avisa a
+#         nadie. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-yivowr.sql
+supabase/migrations/20261231T1240_yivowr_ter1_clientes_de_cada_empresa.sql

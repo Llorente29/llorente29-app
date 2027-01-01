@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2050-1",
+  "pr": 2050,
+  "fecha": "2026-12-31T20:05:59Z",
+  "producto": "sumied",
+  "apartado": "Lo previsto del mes",
+  "frase": "se ve de un vistazo cuánto se va a cobrar, a quién y por qué concepto, y aparte a quién no se le cobra y por qué.",
+  "ruta": null
+ },
+ {
+  "id": "2050-2",
+  "pr": 2050,
+  "fecha": "2026-12-31T20:05:59Z",
+  "producto": "sumied",
+  "apartado": "Lo previsto del mes",
+  "frase": "un cliente con su orden de cobro cancelada ya no suma.",
+  "ruta": null
+ }
+]

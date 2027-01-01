@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2061-1",
+  "pr": 2061,
+  "fecha": "2027-01-01T10:41:31Z",
+  "producto": "sumied",
+  "apartado": "Asientos a mano",
+  "frase": "ya se puede elegir el año en facturas, recibidas y asientos, y el documento de la factura se ensancha arrastrando.",
+  "ruta": null
+ },
+ {
+  "id": "2061-2",
+  "pr": 2061,
+  "fecha": "2027-01-01T10:41:31Z",
+  "producto": "sumied",
+  "apartado": "Hacer una factura",
+  "frase": "la lupa de clientes abre la lista y la fecha de operación ya no se borra al escribirla.",
+  "ruta": null
+ }
+]

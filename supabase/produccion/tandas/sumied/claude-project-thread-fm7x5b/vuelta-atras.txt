@@ -1,0 +1,3 @@
+# DRV8 · la vuelta atrás: la función, como estaba. No toca ninguna fila.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fm7x5b.sql
+supabase/vuelta-atras/20270101T0820_fm7x5b_drv8_caida_no_gasta_intentos.down.sql

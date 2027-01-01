@@ -11,3 +11,16 @@
 .cmp-lista small { color: var(--s-apoyo); font-size: var(--s-t-xs); }
 .cmp-falta { color: var(--s-falta); font-weight: var(--s-peso-medio); }
 .cmp-importe { display: grid; gap: var(--s-2); padding: var(--s-3); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); }
+.cmp-pagina { display: grid; gap: var(--s-4); padding: var(--s-5); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; background: var(--s-superficie); }
+.cmp-pagina > p { margin: 0; }
+.cmp-dibujo { display: grid; gap: var(--s-2); margin: 0; }
+.cmp-barra { display: flex; gap: 2px; height: 96px; }
+.cmp-barra[data-bajo] { height: 40px; }
+.cmp-barra > span { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; border-radius: 4px; background: var(--s-accion-suave); }
+.cmp-barra > span[data-de='protegido'] { display: grid; place-items: center; border: 1px solid var(--s-borde-decorativo); background: var(--s-suave); color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cmp-barra i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--s-tinta); }
+.cmp-barra i[data-lado] { top: 0; right: auto; }
+.nbz-bloque .cmp-leyenda { display: flex; align-items: center; gap: var(--s-2); font-size: var(--s-t-xs); }
+.cmp-leyenda i { width: 12px; height: 12px; border-radius: 3px; background: var(--s-tinta); }
+.cmp-leyenda i[data-de='libre'] { margin-left: var(--s-2); border: 1px solid var(--s-accion-borde); box-sizing: border-box; background: var(--s-accion-suave); }
+.nbz-bloque .cmp-frase { color: var(--s-tinta); font-size: var(--s-t-xl); line-height: 1.35; }

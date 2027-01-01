@@ -1,0 +1,6 @@
+# PREV6 · Quien tiene su cargo del mes cancelado no cuenta en lo que se cobra (hilo «Ver toda la vida del cliente», 31/12). Rama claude/project-thread-dj47ip.
+#
+#   2030  Reemplaza _conta_cobro_fuera_del_mes con la misma firma: además de la nota anulada (PREV5, ya en producción), el cargo cancelado.
+#         No cambia ninguna fila, no crea ni cancela cargos y no avisa a nadie. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dj47ip.sql
+supabase/migrations/20261231T2030_dj47ip_prev6_cargo_cancelado_no_cuenta.sql

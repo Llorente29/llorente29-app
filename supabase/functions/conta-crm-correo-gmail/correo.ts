@@ -35,6 +35,31 @@ export const MINUTOS_AUTORIZAR = 20
 export const DIAS_PRIMERA_VEZ = 30
 /** Cuántos mensajes nuevos se leen de un buzón en una vuelta; el resto, en la siguiente. */
 export const MENSAJES_POR_VUELTA = 200
+/** Cuánto vale el turno de un buzón (lo suelta solo si una ejecución se cae). */
+export const SEGUNDOS_DE_TURNO = 150
+/** Ventana de tiempo de la puesta al día (segundos), la más corta a la que baja, y cuántas se miran como mucho en una vuelta. */
+export const VENTANA_SEG = 3 * 86400
+export const VENTANA_MIN_SEG = 1
+/** Correos que se aceptan listar de una ventana (seguridad). */
+export const TOPE_VENTANA = 20000
+export const MAX_VENTANAS = 12
+/** Lo que se escribe en `sincro_error` cuando la lectura no avanza; la vuelta siguiente lee una tanda cinco veces mayor. */
+export const ATASCO = 'La lectura no avanza: hay más correos en el mismo segundo que los de una vuelta. Se lee una tanda mayor.'
+
+/**
+ * De los registros del historial de Gmail (de más viejo a más nuevo), los que caben en una vuelta: siempre el primero
+ * y, mientras no pasen del tope, los siguientes. `completo`: se han cogido todos.
+ */
+export function elegirRegistros<T extends { ids: string[] }>(registros: T[], tope: number): { registros: T[]; completo: boolean } {
+  const cogidos: T[] = []
+  let n = 0
+  for (const r of registros) {
+    if (cogidos.length && n + r.ids.length > tope) return { registros: cogidos, completo: false }
+    cogidos.push(r); n += r.ids.length
+  }
+  return { registros: cogidos, completo: true }
+}
+
 
 export interface Credenciales { clientId: string; clave: string }
 
@@ -357,3 +382,108 @@ export function proximoIntento(intentos: number, ahora: Date): Date | null {
 }
 
 export { base64url }
+
+/**
+ * Lo que toca leer en esta vuelta, de lo más viejo a lo más nuevo, y con qué se marca lo leído.
+ *  · `hasta`: el historyId de ANTES de empezar a listar (lo que llegue mientras tanto entra en la vuelta siguiente).
+ *  · `completo`: lo que se lista cabe en esta vuelta. Solo entonces se guarda `hasta` como punto del buzón.
+ *  · Si no cabe, se trabaja de lo más viejo a lo más nuevo y se deja un punto: `siguiente` (historyId del último
+ *    registro leído) o, sin historyId, el cursor (el final de la ventana de tiempo ya mirada).
+ */
+export interface Tanda { ids: string[]; quedan: number; hasta: string | null; completo: boolean; siguiente: string | null; caducado: boolean
+  /** Sin historyId: hasta qué segundo se ha mirado ya (ventanas de tiempo). null si la tanda no acabó una ventana. */ finVentana?: number | null }
+
+export async function idsNuevos(fetchFn: typeof fetch, token: string, historyId: string | null, cursor: number | null = null, tamano: number = MENSAJES_POR_VUELTA): Promise<Tanda> {
+  const perfil = await gmail<{ historyId?: string }>(fetchFn, token, '/profile')
+  const hasta = perfil.historyId ?? null
+  let caducado = false
+  if (historyId) {
+    try {
+      const registros: { id: string; ids: string[] }[] = []
+      let pagina: string | undefined
+      let total = 0
+      do {
+        const q = new URLSearchParams({ startHistoryId: historyId, historyTypes: 'messageAdded', maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) })
+        const r = await gmail<{ history?: { id?: string; messagesAdded?: { message: { id: string } }[] }[]; nextPageToken?: string }>(fetchFn, token, `/history?${q}`)
+        for (const h of r.history ?? []) {
+          const ids = (h.messagesAdded ?? []).map((a) => a.message.id)
+          registros.push({ id: h.id ?? '', ids }); total += ids.length
+        }
+        pagina = r.nextPageToken
+      } while (pagina && total < tamano * 5)
+      const elegidos = elegirRegistros(registros, tamano)
+      const ids = [...new Set(elegidos.registros.flatMap((x) => x.ids))]
+      // Si se han leído todos los registros y no había más páginas, el punto es el de antes de empezar; si no, el del último leído.
+      const completo = elegidos.completo && !pagina
+      const siguiente = completo ? null : (elegidos.registros.at(-1)?.id || null)
+      return { ids, quedan: completo ? 0 : Math.max(1, total - ids.length), hasta, completo, siguiente, caducado: false }
+    } catch (e) {
+      // 404: Gmail ya no guarda ese punto (más de una semana sin leer). Se vuelve a la lectura de 30 días, con su cursor.
+      if (!(e instanceof FalloCorreo && (e as FalloCorreo & { estado?: number }).estado === 404)) throw e
+    }
+    cursor = null
+    caducado = true
+  }
+  // Sin historyId (la primera vez o si caducó): los últimos DIAS_PRIMERA_VEZ días, POR VENTANAS de tiempo, de lo más viejo a lo más nuevo.
+  // Cada ventana se lista entera (after:/before:), así el cursor avanza por el tiempo que se ha mirado y no por la fecha de lo leído:
+  // no depende del orden de Gmail, una ventana sin correo también avanza y cada vuelta lista poco.
+  const ahora = Math.floor(Date.now() / 1000)
+  let inicio = cursor ?? ahora - DIAS_PRIMERA_VEZ * 86400
+  let ventana = VENTANA_SEG
+  const acumulados: string[] = []
+  let alDia = false
+  for (let n = 0; n < MAX_VENTANAS && !alDia; n++) {
+    const fin = inicio + ventana
+    const ultima = fin > ahora
+    const ids: string[] = []
+    let pagina: string | undefined
+    do {
+      const q = new URLSearchParams({
+        q: `-in:chats -in:drafts after:${inicio - 1}${ultima ? '' : ` before:${fin}`}`, maxResults: '500', ...(pagina ? { pageToken: pagina } : {}),
+      })
+      const r = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(fetchFn, token, `/messages?${q}`)
+      for (const m of r.messages ?? []) ids.push(m.id)
+      pagina = r.nextPageToken
+      if (ventana > VENTANA_MIN_SEG && ids.length > tamano) break // no cabe: se parte o se deja para la vuelta siguiente (lo listado hasta aquí no se usa)
+      if (ids.length > TOPE_VENTANA) throw new FalloCorreo('otro', `Hay más de ${TOPE_VENTANA} correos en una ventana de ${ventana} s: no se puede leer sin dejar huecos.`)
+    } while (pagina)
+    const viejoAlNuevo = [...new Set(ids)].reverse() // Gmail los da del más nuevo al más viejo
+    if (acumulados.length + viejoAlNuevo.length <= tamano) {
+      acumulados.push(...viejoAlNuevo); inicio = ultima ? ahora : fin; alDia = ultima
+      ventana = Math.min(VENTANA_SEG, ventana * 2) // pasado un tramo denso, la ventana vuelve a crecer
+      continue
+    }
+    if (acumulados.length > 0) break // esta ventana no cabe junto a lo ya reunido: se lee en la vuelta siguiente
+    if (ventana > VENTANA_MIN_SEG) { ventana = Math.max(VENTANA_MIN_SEG, Math.floor(ventana / 2)); n--; continue } // más correos que una tanda: ventana más corta
+    // Ni la ventana mínima (1 segundo) cabe en una tanda: se lee ENTERA (nunca un trozo), si cabe en una tanda grande; si no, falla en voz alta y el punto no se mueve.
+    if (viejoAlNuevo.length > tamano * 5) throw new FalloCorreo('otro', `Hay ${viejoAlNuevo.length} correos en un mismo segundo: no se puede leer sin dejar huecos.`)
+    acumulados.push(...viejoAlNuevo); inicio = ultima ? ahora : fin; alDia = ultima
+  }
+  return { ids: acumulados, quedan: alDia ? 0 : 1, hasta, completo: alDia, siguiente: null, caducado, finVentana: alDia ? null : inicio }
+}
+
+
+/** Lo que el buzón guarda de su punto de lectura antes de cada vuelta (las columnas de conta_crm_canal_buzon). */
+export interface PuntoBuzon { history_id: string | null; sincro_cursor: number | null; sincro_hasta: string | null }
+
+/**
+ * Las columnas que se guardan al acabar una vuelta, y si la lectura está atascada (no avanza).
+ *  · Completa: el punto es el historyId de ANTES de empezar la puesta al día (`sincro_hasta`; sin ella, el de esta vuelta); se borran cursor y marca.
+ *  · A medias con historial: el id del último registro leído.
+ *  · A medias sin historial (o con el historial caducado): el cursor avanza al final de la ventana de tiempo ya mirada, y se guarda UNA vez el
+ *    historyId de la primera vuelta (`sincro_hasta`), que es con el que se acaba: así entra también lo que llega o se importa durante la puesta al día.
+ */
+export function siguientePunto(bz: PuntoBuzon, t: Tanda): { campos: Partial<PuntoBuzon>; atascado: boolean } {
+  const enHistorial = bz.history_id != null && !t.caducado
+  if (t.completo) {
+    const hasta = (enHistorial ? null : bz.sincro_hasta) ?? t.hasta ?? bz.history_id
+    return { campos: { history_id: hasta, sincro_cursor: null, sincro_hasta: null }, atascado: false }
+  }
+  if (enHistorial) return { campos: t.siguiente ? { history_id: t.siguiente } : {}, atascado: !t.siguiente }
+  const base = t.caducado ? null : bz.sincro_cursor
+  const marca = t.caducado ? t.hasta : (bz.sincro_hasta ?? t.hasta)
+  // Por ventanas de tiempo: el cursor es lo ya mirado, no depende de las fechas de lo leído.
+  if (t.finVentana != null) return { campos: { ...(t.caducado ? { history_id: null } : {}), sincro_hasta: marca, sincro_cursor: t.finVentana }, atascado: false }
+  // Sin ventana acabada no hay punto nuevo: no se mueve nada y se dice que no avanza.
+  return { campos: { ...(t.caducado ? { history_id: null } : {}), sincro_hasta: marca, sincro_cursor: base }, atascado: true }
+}

@@ -1,10 +1,9 @@
 // src/modules/conta/notificaciones/comprobar/Aplazamientos.tsx
 //
 // CMP1 · Los aplazamientos de todos los clientes, con el saldo del banco: qué cuota no llega, cuál no se ve pagada y qué falta por saber. Se
-// mira al abrir el buzón (el número va en su botón). No avisa a nadie y no mueve dinero.
-import { useState } from 'react'
+// abre en Prevenir › Aplazamientos. No avisa a nadie y no mueve dinero.
 import { useQuery } from '@tanstack/react-query'
-import { AvisoHecho, Boton, Chip, Dialogo } from '@/modules/conta/diseno'
+import { AvisoHecho, Boton, Chip } from '@/modules/conta/diseno'
 import { fecha } from '@/modules/conta/certificados/modelo'
 import type { Hacer } from '../api'
 import { apuntarTarea, leerAplazamientos } from './api'
@@ -12,18 +11,13 @@ import { CUOTA, estadoCuota, euros, falta, urgentes, type Aplazamientos as Datos
 import './comprobar.css'
 
 export function Aplazamientos({ cuenta, hacer, ocupado }: { cuenta: string; hacer: Hacer; ocupado: boolean }) {
-  const [ver, setVer] = useState(false)
   const q = useQuery({ queryKey: ['cyn-aplazamientos', cuenta], queryFn: () => leerAplazamientos(cuenta), staleTime: 60_000 })
-  const n = q.data ? urgentes(q.data) : 0
+  if (q.isError) return <AvisoHecho tono="falta">{(q.error as Error).message}</AvisoHecho>
+  if (!q.data) return <p className="s-lista-vacia">Leyendo los aplazamientos…</p>
   return (
-    <>
-      <Boton onClick={() => setVer(true)}>{n ? `Aplazamientos · ${n}` : 'Aplazamientos'}</Boton>
-      {ver && <Dialogo lateral titulo="Aplazamientos" alCerrar={() => setVer(false)}>
-        {q.isError && <AvisoHecho tono="falta">{(q.error as Error).message}</AvisoHecho>}
-        {!q.data && !q.isError && <p>Leyendo los aplazamientos…</p>}
-        {q.data && <Lista a={q.data} apuntar={(c, detalle) => void hacer(() => apuntarTarea(cuenta, c.party_id, `Cuota aplazada del ${fecha(c.fecha)} · ${c.nombre} · ${c.cliente}`, detalle, [], q.data!.hoy))} ocupado={ocupado} />}
-      </Dialogo>}
-    </>
+    <section className="cmp-pagina" aria-label="Aplazamientos">
+      <Lista a={q.data} apuntar={(c, detalle) => void hacer(() => apuntarTarea(cuenta, c.party_id, `Cuota aplazada del ${fecha(c.fecha)} · ${c.nombre} · ${c.cliente}`, detalle, [], q.data!.hoy))} ocupado={ocupado} />
+    </section>
   )
 }
 

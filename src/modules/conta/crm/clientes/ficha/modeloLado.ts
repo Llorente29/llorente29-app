@@ -46,7 +46,7 @@ export function sugeridas(e: EntradaSugeridas): Sugerida[] {
   const r: Sugerida[] = []
   if (e.devueltos) r.push({ clave: 'devueltos', titulo: `Reclamar ${e.devueltos === 1 ? 'el recibo devuelto' : `${e.devueltos} recibos devueltos`}`, porque: 'Tiene recibos devueltos', vence: null })
   if (e.revisar) r.push({ clave: 'revisar', titulo: 'Revisar el estado del cliente', porque: e.revisarPorque?.trim() || 'Sumied lo marca por revisar', vence: null })
-  if (e.activas === 0) r.push({ clave: 'sin-cobro', titulo: 'Comprobar el cobro: no tiene suscripción activa', porque: 'Sin cobro activo en GoCardless', vence: null })
+  if (e.activas === 0) r.push({ clave: 'sin-cobro', titulo: 'Comprobar el cobro: no tiene cuota en marcha', porque: 'Ni en GoCardless ni en Sumied', vence: null })
   if (e.proximo && dias(e.hoy, e.proximo.fecha) >= 0 && dias(e.hoy, e.proximo.fecha) <= 7) {
     r.push({ clave: 'proximo-cobro', titulo: `Revisar el cobro del ${diaCorto(e.proximo.fecha)}`, porque: `Se cobra en ${dias(e.hoy, e.proximo.fecha)} días`, vence: e.proximo.fecha })
   }

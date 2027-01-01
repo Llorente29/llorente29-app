@@ -1,0 +1,21 @@
+{
+ "_que": "DRV8 · los fallos por caída no gastan intentos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T08:20Z",
+ "tanda": {
+  "supabase/migrations/20270101T0820_fm7x5b_drv8_caida_no_gasta_intentos.sql": "db6d7d0af4ba81680090eab11367db6f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_drive_apuntar(uuid,jsonb)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

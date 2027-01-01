@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2037-1",
+  "pr": 2037,
+  "fecha": "2026-12-31T12:50:51Z",
+  "producto": "sumied",
+  "apartado": "Próximo cobro",
+  "frase": "abre antes, y la aprobación llega después sin parar la pantalla.",
+  "ruta": null
+ },
+ {
+  "id": "2037-2",
+  "pr": 2037,
+  "fecha": "2026-12-31T12:50:51Z",
+  "producto": "sumied",
+  "apartado": "Lo previsto del mes",
+  "frase": "abre antes.",
+  "ruta": null
+ }
+]

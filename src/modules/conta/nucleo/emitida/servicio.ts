@@ -19,6 +19,7 @@
 // party, party_role, customer_fiscal, tax_rate, withholding_rate,
 // treasury_account, vat_book_entry, customer_invoice).
 
+import { fichasDeEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
@@ -54,6 +55,19 @@ export interface ClienteEmitida {
   dias: number | null
   /** La cuenta del cobro de su ficha: la 57x de su tesorería (collection_treasury_id). */
   cobro: string | null
+  /** TER1 · No es de esta empresa del despacho: en la lista sale solo al escribir su NIF entero. */
+  deOtra: boolean
+}
+
+/** TER1 · Los clientes que encajan con lo escrito: los de esta empresa, y el de otra si es su NIF entero (o su nombre entero, si no tiene NIF). */
+export function clientesQueEncajan(clientes: readonly ClienteEmitida[], t: string): ClienteEmitida[] {
+  const q = t.trim().toLowerCase()
+  const nif = q.replace(/[^a-z0-9]/g, '')
+  return clientes.filter((c) => {
+    const suNif = (c.nif ?? '').toLowerCase()
+    if (c.deOtra) return suNif ? nif.length >= 5 && suNif === nif : q.length > 1 && c.nombre.trim().toLowerCase() === q
+    return !q || c.nombre.toLowerCase().includes(q) || suNif.includes(q) || (c.subcuenta?.codigo ?? '').startsWith(q)
+  })
 }
 
 export interface DeLaEmpresa {
@@ -70,7 +84,9 @@ export interface DeLaEmpresa {
 
 /** Lo que la ficha necesita de la empresa, una vez por empresa. */
 export async function deLaEmpresa(accountId: string, companyId: string, hoy: string): Promise<DeLaEmpresa> {
-  const [roles, partes, fiscales, enlaces, plan, tasas, rets, tesos] = await Promise.all([
+  const [suyas, roles, partes, fiscales, enlaces, plan, tasas, rets, tesos] = await Promise.all([
+    // TER1: en un despacho, cuáles son de esta empresa.
+    fichasDeEmpresa(companyId),
     // A25: clientes, contactos, datos fiscales, enlaces y plan, enteros (pasan de 1.000 en una empresa grande).
     leerTodas((a, b) => tabla('party_role').select('party_id').eq('account_id', accountId).eq('role', 'customer').order('id').range(a, b), 'los clientes'),
     leerTodas((a, b) => tabla('party').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null).order('id').range(a, b), 'los contactos'),
@@ -104,6 +120,7 @@ export async function deLaEmpresa(accountId: string, companyId: string, hoy: str
       retencion: f?.withholding_rate_id ? tasaRet.get(String(f.withholding_rate_id)) ?? null : null,
       dias: f?.payment_terms_days === null || f?.payment_terms_days === undefined ? null : n(f.payment_terms_days),
       cobro: teso ? String(teso.code) : null,
+      deOtra: !!suyas && !suyas.has(String(p.id)),
     }
   }).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
   // La 477 de cada tipo: su enlace «repercutido»; si no, la 477 de su % por el nombre (la misma regla que conta_venta_emitir).

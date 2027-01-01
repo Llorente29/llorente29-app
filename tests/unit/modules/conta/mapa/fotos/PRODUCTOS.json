@@ -162,6 +162,15 @@
     ]
    },
    {
+    "id": "cobrosDespacho",
+    "etiqueta": "Próximo cobro",
+    "icono": "cobros",
+    "ruta": "despacho/cobros",
+    "prefijos": [
+     "despacho/cobros"
+    ]
+   },
+   {
     "id": "cuotasDelMes",
     "etiqueta": "Lo previsto del mes",
     "icono": "cobros",

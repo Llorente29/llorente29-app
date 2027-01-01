@@ -1,0 +1,7 @@
+# GRE2 · Los informes del grupo, sin cortes (31/12: el Balance de un grupo tardó más de 5 s y una vez se cortó). Rama claude/project-thread-y4tueh.
+# La NIF1 (2100), de esta misma rama, ya está en producción (real 53034629560).
+#
+#   2300  Reemplaza conta_saldos_cuentas y _conta_grupo_entre con la misma firma: buscan los asientos por empresa y fecha, no los de todas las empresas. Compara
+#         las cifras de antes y las nuevas en todas las empresas y ejercicios, y falla si una cambia. No escribe en ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-y4tueh.sql
+supabase/migrations/20261231T2300_y4tueh_gre2_saldos_del_grupo_rapidos.sql

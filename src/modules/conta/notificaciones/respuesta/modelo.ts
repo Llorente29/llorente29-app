@@ -65,3 +65,6 @@ export function paraBajar(e: Expediente): string[] {
 export const CABECERA = ['Periodo', 'Número', 'Fecha', 'Nombre', 'NIF', 'Base', 'Tipo', 'Cuota', 'Deducible', 'Documento']
 export const filasExcel = (e: Expediente, libro: FacturaLibro['libro']): (string | number | null)[][] => [CABECERA,
   ...(e.facturas ?? []).filter((f) => f.libro === libro).map((f) => [f.periodo, f.numero, f.fecha ? fecha(f.fecha) : null, f.nombre, f.nif, f.base, f.tipo, f.cuota, f.deducible, f.documento ? 'Sí' : 'No'])]
+
+/** De esos periodos no hay nada: se dice una vez, no una por trimestre. */
+export const sinDatos = (e: Expediente): boolean => (e.periodos ?? []).every((p) => !p.declaracion && !p.libro.emitidas && !p.libro.recibidas)

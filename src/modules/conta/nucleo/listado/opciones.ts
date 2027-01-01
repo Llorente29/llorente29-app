@@ -170,6 +170,8 @@ export const OPCIONES: Record<QueListado, GrupoOpciones[]> = {
       { id: 'comparar', etiqueta: 'Comparar', tipo: 'lista', elecciones: [{ valor: 'no', texto: 'Sin comparar' }, { valor: 'anio', texto: 'Con el año anterior' }], mejora: true,
         ayuda: 'Al final, lo mismo en el año anterior (al mismo mes) y la diferencia en € y %.' },
       { id: 'conTotal', etiqueta: 'Columna de total', tipo: 'casilla', mejora: true, ayuda: 'Con «Movimiento de cada mes»: la suma de los meses al final.' },
+      { id: 'sinBlancas', etiqueta: 'Ocultar cuentas en blanco', tipo: 'casilla', mejora: true,
+        ayuda: 'Quita las que no tienen importe en ninguna columna, aunque hayan tenido apuntes que se compensan dentro del mes. Los totales no cambian.' },
     ] },
     { titulo: 'Configuración del informe', opciones: [titulo, fechaListado] },
   ],
@@ -296,7 +298,7 @@ export function valoresPorDefecto(que: QueListado, hoy: string): ValoresOpciones
     case 'diario': return { ...comun, agrupacion: 'subcuenta', serie: '', paginaPorPeriodo: false, repetirCabecera: false }
     // E4c · Las de Libros: lo de la pantalla de siempre donde ERP10 marca otra cosa (Retenciones con las dos clases y con
     // los totales por modelo y trimestre; Suplidos con todos los movimientos y agrupados por cuenta, como el mayor).
-    case 'acumulados': return { ...comun, nivel: 'subcuenta', tipoListado: 'acumulados', mes: '12', comparar: 'no', conTotal: true }
+    case 'acumulados': return { ...comun, nivel: 'subcuenta', tipoListado: 'acumulados', mes: '12', comparar: 'no', conTotal: true, sinBlancas: false }
     case 'retenciones': return { ...comun, tipoMovimientos: 'todos', ordenacion: 'fecha', tipoRetencion: '', subcuenta: '', serie: '', agrupar: false, territoriales: false, porModelo: true, porClave: false }
     case 'suplidos': return { ...comun, tipoMovimientos: 'todos', ordenacion: 'fecha', subcuenta: '', serie: '', agrupar: true }
     default: return { ...comun, tipoFacturas: que === 'recibidas' ? 'recibidas' : 'emitidas', ordenacion: 'fecha', tipoLibro: que === 'emitidas' ? 'E' : que === 'recibidas' ? 'R' : '', modificacion: false, serieFactura: '', subcuenta: '', nif: '', gestionDocumental: false,

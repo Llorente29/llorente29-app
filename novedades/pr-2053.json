@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2053-1",
+  "pr": 2053,
+  "fecha": "2026-12-31T20:54:30Z",
+  "producto": "sumied",
+  "apartado": "Grupos de empresas",
+  "frase": "cada empresa sale una sola vez, y un grupo no puede llevarla repetida.",
+  "ruta": null
+ },
+ {
+  "id": "2053-2",
+  "pr": 2053,
+  "fecha": "2026-12-31T20:54:30Z",
+  "producto": "sumied",
+  "apartado": "Alta e importación de empresas",
+  "frase": "si la empresa ya está en Sumied, en la cuenta del cliente o en la de su gestoría, no se crea otra ficha y se dice dónde está.",
+  "ruta": null
+ }
+]

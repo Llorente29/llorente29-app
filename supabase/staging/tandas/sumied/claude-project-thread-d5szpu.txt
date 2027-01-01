@@ -1,2 +1,2 @@
-# ALT13 · Las subcuentas de ERP10 bajo una cuenta con hijas, también en el alta de sociedades. En ROLLBACK.
-supabase/staging/sql/20261229_d5szpu_alt13_cuentas_bajo_una_con_hijas_prueba.sql
+# ALT15 · El índice del libro del I.V.A. por documento. En ROLLBACK.
+supabase/staging/sql/20261231_d5szpu_alt15_libro_iva_por_origen_prueba.sql

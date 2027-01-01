@@ -3,7 +3,8 @@
 // COR1 · Qué correos de contacto@ se leen, qué se acepta de lo que dice la IA y que la recogida no manda nada a nadie. Todo inventado.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { aceptar, diaMadrid, esCandidato, fechaDelTitulo, fechaValida, ruta, soloDelTitulo, tituloSinFecha } from '../../../../../supabase/functions/conta-cyn-correo/lectura'
+import { sinSaldo } from '../../../../../supabase/functions/_shared/limiteIa'
+import { aceptar, conCalma, diaMadrid, esCandidato, fechaDelTitulo, fechaValida, ruta, soloDelTitulo, tituloSinFecha } from '../../../../../supabase/functions/conta-cyn-correo/lectura'
 import { plazoInicial, type Notificacion } from '@/modules/conta/notificaciones/modelo'
 
 const correo = (asunto: string, texto = '', ...ficheros: string[]) => ({ asunto, texto, ficheros: ficheros.length ? ficheros : ['documento.pdf'] })
@@ -39,6 +40,9 @@ describe('lo que se acepta de la lectura', () => {
     const l = aceptar({ ...crudo, notificada: '2027-02-01', puesta: '2026-02-31', hasta: '2026-01-01', nif: '123', tipo: 'inventado' }, { asunto: '2026 12 29 Requerimiento', at })!
     expect(l).toMatchObject({ notificada: '2026-12-29', puesta: null, hasta: null, nif: null, tipo: 'otra' })
     expect(aceptar({ ...crudo, notificada: null }, { asunto: 'Requerimiento', at })!.notificada).toBeNull()
+    // LEC1 · El día del título es el del reenvío: no hace segura la fecha. Y la Seguridad Social escribe el NIF con un cero delante.
+    expect(aceptar(crudo, { asunto: 'x', at })!.segura).toBe(true)
+    expect(aceptar({ ...crudo, notificada: null, nif: '0B00000000' }, { asunto: '2026 12 29 REQUERIMIENTO', at })).toMatchObject({ segura: false, notificada: '2026-12-29', nif: 'B00000000' })
   })
   it('las fechas del título y la del día en Madrid', () => {
     expect(fechaDelTitulo('RV: 2026.1.9 Embargo')).toBe('2026-01-09')
@@ -65,10 +69,38 @@ describe('no manda nada', () => {
 })
 
 describe('el plazo propuesto', () => {
-  const n = (x: Partial<Notificacion>) => ({ estado: 'por_revisar', abierta_at: null, plazo_hasta: null, abrir_hasta: '2026-12-30T08:00:00Z', ...x }) as Notificacion
+  const n = (x: Partial<Notificacion>) => ({ estado: 'por_revisar', abierta_at: null, plazo_hasta: null, puesta_at: '2026-12-29T09:00:00Z', abrir_hasta: '2026-12-30T08:00:00Z', ...x }) as Notificacion
   it('lo leído, si lo hay; lo que puso una persona manda', () => {
     expect(plazoInicial(n({ propuesta: { abierta: '2026-12-28', hasta: '2027-01-14' } }), '2026-12-30')).toEqual({ abierta: '2026-12-28', hasta: '2027-01-14', sin: false, origen: 'leido' })
-    expect(plazoInicial(n({}), '2026-12-30')).toMatchObject({ abierta: '2026-12-30', hasta: '' })
+    expect(plazoInicial(n({}), '2026-12-30')).toMatchObject({ abierta: '2026-12-29', hasta: '' })
     expect(plazoInicial(n({ estado: 'abierta', abierta_at: '2026-12-20T10:00:00Z', propuesta: { hasta: '2027-01-14' } }), '2026-12-30')).toMatchObject({ abierta: '2026-12-20', hasta: '', sin: true })
+  })
+})
+
+describe('el límite de Google', () => {
+  const limite = new Error('limite'), es = (e: unknown) => e === limite
+  const probar = async (fallos: number, queda = 60_000) => {
+    const esperas: number[] = []; let n = 0
+    const r = await conCalma(async () => { if (n++ < fallos) throw limite; return 'bien' }, es, () => queda, async (ms) => { esperas.push(ms) }).catch((e: Error) => e.message)
+    return { r, esperas }
+  }
+  it('espera y repite, y se rinde a la cuarta o si no da tiempo', async () => {
+    expect(await probar(0)).toEqual({ r: 'bien', esperas: [] })
+    expect(await probar(2)).toEqual({ r: 'bien', esperas: [5_000, 12_000] })
+    expect(await probar(9)).toEqual({ r: 'limite', esperas: [5_000, 12_000, 25_000] })
+    expect(await probar(2, 6_000)).toEqual({ r: 'limite', esperas: [5_000] })
+  })
+  it('otro fallo sale a la primera', async () => {
+    let n = 0
+    await expect(conCalma(async () => { n++; throw new Error('permiso') }, es, () => 60_000, async () => {})).rejects.toThrow('permiso')
+    expect(n).toBe(1)
+  })
+})
+
+describe('la IA sin saldo no es un documento ilegible (LEC3)', () => {
+  it('distingue el límite de gasto de un 400 del documento', () => {
+    expect(sinSaldo('400 You have reached your specified API usage limits. You will regain access on 2027-01-01')).toBe(true)
+    expect(sinSaldo('Your credit balance is too low')).toBe(true)
+    expect(sinSaldo('400 Could not process PDF')).toBe(false)
   })
 })

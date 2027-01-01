@@ -361,9 +361,11 @@ describe('la tanda del C04 R4 (ya aplicada: las cuatro en el historial de produc
     const i01 = readFileSync('supabase/migrations/20261122T0110_i01_modelo_datos.sql', 'utf8')
     if (/grant select on table [^;]*public\.tax_return,[^;]* to conta_lectura;/.test(i01)) tablas.add('tax_return')
     const funciones = new Set([...`${lectura}\n${cierre}`.matchAll(/grant execute on function public\.([a-z_]+)\(/g)].map((m) => m[1]))
-    expect(nombrados.size).toBe(44) // 42 + import_run (C06b, #178) + tax_return (I01b)
+    // 31/12: el agente del libro ya no llama a journal_entry_canonico (arma ese texto por conjuntos, ver tests/conta/agenteLibroCadena.test.ts): 44 → 43 nombrados.
+    // La función sigue con EXECUTE para conta_lectura (no se quita nada: otra lectura puede usarla) y por eso se admite como dada y no nombrada.
+    expect(nombrados.size).toBe(43) // 42 + import_run (C06b, #178) + tax_return (I01b) − journal_entry_canonico (31/12)
     expect([...nombrados].filter((n) => !tablas.has(n) && !funciones.has(n))).toEqual([])
-    expect([...tablas, ...funciones].filter((n) => !nombrados.has(n))).toEqual([])
+    expect([...tablas, ...funciones].filter((n) => !nombrados.has(n))).toEqual(['journal_entry_canonico'])
   })
   it('su vuelta atrás es la de las cuatro, al revés', () => {
     expect(leerTanda('tests/conta/produccion/vuelta-atras-c04r-20261008.txt')).toEqual([...viva].reverse().map((f) => f.replace('supabase/migrations/', 'supabase/vuelta-atras/').replace(/\.sql$/, '.down.sql')))

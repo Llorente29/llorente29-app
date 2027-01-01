@@ -1,0 +1,3 @@
+# GRE2 · los saldos de una empresa y los de su grupo, buscando los asientos por empresa. Las mismas cifras. Se puede pasar dos veces.
+supabase/migrations/20261231T2300_y4tueh_gre2_saldos_del_grupo_rapidos.sql
+supabase/staging/sql/20261231_y4tueh_gre2_saldos_del_grupo_rapidos_prueba.sql

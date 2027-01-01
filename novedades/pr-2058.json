@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2058-1",
+  "pr": 2058,
+  "fecha": "2027-01-01T09:11:02Z",
+  "producto": "sumied",
+  "apartado": "Notificaciones, clientes sin identificar",
+  "frase": "las cartas de los clientes que tienen su contabilidad en Sumied ya encuentran su ficha por el NIF, también las que estaban pendientes.",
+  "ruta": "/conta/despacho/notificaciones"
+ }
+]

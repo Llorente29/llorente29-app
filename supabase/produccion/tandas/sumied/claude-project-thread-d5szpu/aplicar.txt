@@ -1,4 +1,4 @@
-# ALT13 · Una subcuenta de ERP10 bajo una cuenta con hijas (28100000, 43011111) entra también en el alta de sociedades. Rama claude/project-thread-d5szpu. Antes de fusionar.
-#   1730  CAMBIA tres funciones, cada una en su trozo. No escribe filas. Nada en el camino del pedido.
+# ALT15 · Un índice en el libro del I.V.A. por su documento de origen: el 303 de los autónomos deja de leer el libro entero por cada compra. Rama claude/project-thread-d5szpu.
+#   0500  CREA un índice. Ninguna fila, función ni cifra cambia.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261229T1730_d5szpu_alt13_cuentas_bajo_una_con_hijas.sql
+supabase/migrations/20261231T0500_d5szpu_alt15_libro_iva_por_origen.sql

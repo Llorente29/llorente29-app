@@ -9,7 +9,7 @@
 .cl-filtros { display: flex; flex-wrap: wrap; gap: 4px; }
 
 .cl-tabla { background: var(--crm-fondo); border: 1px solid var(--crm-linea); border-radius: 12px; overflow: hidden; }
-.cl-fila { display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(260px, 1.6fr) 90px minmax(200px, 1.2fr); gap: 16px; align-items: center;
+.cl-fila { display: grid; grid-template-columns: minmax(220px, 1.4fr) minmax(260px, 1.6fr) 90px minmax(200px, 1.2fr) 120px; gap: 16px; align-items: center;
   padding: 10px 16px; border-bottom: 1px solid var(--crm-linea); }
 .cl-fila:last-of-type { border-bottom: 0; }
 article.cl-fila:hover { background: var(--s-suave); }
@@ -52,3 +52,6 @@ article.cl-fila:hover { background: var(--s-suave); }
 .cl-a-ficha:hover { color: var(--s-accion); text-decoration: underline; }
 
 .cl-excel { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--s-ok-fondo); color: var(--s-ok); font-size: var(--s-t-s); }
+
+.cl-casilla { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; margin-left: 8px; cursor: pointer; font-size: 14px; }
+.cl-casilla input { width: 18px; height: 18px; }

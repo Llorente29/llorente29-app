@@ -1,0 +1,29 @@
+[
+ {
+  "id": "2041-1",
+  "pr": 2041,
+  "fecha": "2026-12-31T13:35:31Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "sus cobros se abren en una ventana en el centro, con la cuota, los cobros puntuales, los próximos recibos y la deuda.",
+  "ruta": null
+ },
+ {
+  "id": "2041-2",
+  "pr": 2041,
+  "fecha": "2026-12-31T13:35:31Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "al cambiar un precio o añadir un concepto mensual se ve el recibo antes y después de guardar.",
+  "ruta": null
+ },
+ {
+  "id": "2041-3",
+  "pr": 2041,
+  "fecha": "2026-12-31T13:35:31Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "pestaña nueva con las notificaciones de los organismos a ese cliente.",
+  "ruta": null
+ }
+]

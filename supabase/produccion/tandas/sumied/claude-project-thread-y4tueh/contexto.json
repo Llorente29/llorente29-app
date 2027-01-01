@@ -1,0 +1,19 @@
+{
+ "_que": "GRE2 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-31T22:00Z",
+ "tanda": {
+  "supabase/migrations/20261231T2300_y4tueh_gre2_saldos_del_grupo_rapidos.sql": "3bbacdbb24116f096d3b15e1424c3543"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -6,18 +6,14 @@
 // lo que ve en pantalla como comprobación. Nombres de la base comprobados contra pg_class y pg_proc (regla 40).
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { supabase } from '@/lib/supabase'
-import { leerClientes, type DatosClientes } from '../g04/datos'
+import { leerTarifas } from '../g04/datos'
 import { resumirMesGc, type CargoSueltoGc, type ClienteGc, type MesAnteriorGc, type Pantalla, type SuscripcionGc } from './cuotasDelMes'
+import type { NotaConCargo } from './trasPausa'
 import { mesAnterior } from '../../../../../supabase/functions/_shared/cobro/recibo'
 
 type Fila = Record<string, unknown>
 
 export interface DatosCuotas { pantalla: Pantalla; susc: SuscripcionGc[]; gcClientes: ClienteGc[] }
-
-const aPantalla = (d: DatosClientes): Pantalla => ({
-  clientes: d.clientes, servicios: d.servicios, precios: d.precios, asignaciones: d.asignaciones, niveles: d.niveles, paquetes: d.paquetes,
-  lineasDePaquete: d.lineasDePaquete, ajustes: d.ajustes, fiscal: d.fiscal,
-})
 
 async function todas(consulta: (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<Fila[]> {
   const fuera: Fila[] = []
@@ -32,12 +28,12 @@ async function todas(consulta: (a: number, b: number) => PromiseLike<{ data: unk
 
 export async function leerCuotas(cuenta: string, empresa: string): Promise<DatosCuotas> {
   const [d, susc, cli] = await Promise.all([
-    leerClientes(cuenta),
+    leerTarifas(cuenta), // sin las cifras del cobro ni del banco: aquí no se usan y son lo que más tarda
     todas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, proximo_cobro_importe, proximo_cobro_fecha, estado, intervalo, cada, importe, fin').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'las suscripciones de GoCardless'),
     todas((a, b) => tabla('conta_gc_cliente').select('gc_id, nombre, party_id').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'los clientes de GoCardless'),
   ])
   return {
-    pantalla: aPantalla(d),
+    pantalla: d,
     susc: susc.map((s) => ({ gcId: String(s.gc_id), gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), importe: s.proximo_cobro_importe == null ? null : Number(s.proximo_cobro_importe),
       fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado), intervalo: (s.intervalo as string | null) ?? null,
       cada: s.cada == null ? null : Number(s.cada), importeBase: s.importe == null ? null : Number(s.importe), fin: (s.fin as string | null) ?? null })),
@@ -67,6 +63,18 @@ export async function leerCobrosGc(cuenta: string, empresa: string, mes: string)
     anterior: resumirMesGc(previos.map((c) => ({ importe: Number(c.importe ?? 0), estado: String(c.estado), deSuscripcion: c.suscripcion_gc_id != null }))),
     mesAnterior: ant,
   }
+}
+
+/** PREV5 · Las notas del mes con su cargo (conta_recibo) y las de los trabajos extra que se cobran aparte (conta_extra_nota con el cargo ese mes). */
+export async function leerNotasDelMes(cuenta: string, empresa: string, mes: string): Promise<NotaConCargo[]> {
+  const [a, m] = mes.split('-').map(Number)
+  const [rs, xs] = await Promise.all([
+    todas((x, y) => tabla('conta_recibo').select('id, party_id, numero, gc_cobro_id, cobrar_cent, total_cent, cargo_el, anulada_motivo, party(name)').eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).order('id').range(x, y), 'las notas del mes'),
+    todas((x, y) => tabla('conta_extra_nota').select('id, party_id, numero, gc_cobro_id, total_cent, cargo_el, anulada_motivo, cargo_extra_id, party(name)').eq('account_id', cuenta).eq('company_id', empresa)
+      .gte('cargo_el', `${mes}-01`).lte('cargo_el', new Date(Date.UTC(a!, m!, 0)).toISOString().slice(0, 10)).order('id').range(x, y), 'las notas de los trabajos extra'),
+  ])
+  return [...rs, ...xs].map((r) => ({ partyId: String(r.party_id), cliente: String((r.party as { name?: string } | null)?.name ?? 'Cliente sin nombre'), numero: (r.numero as string | null) ?? null, gcCobroId: (r.gc_cobro_id as string | null) ?? null,
+    cent: Number(r.cobrar_cent ?? r.total_cent ?? 0), cargoEl: (r.cargo_el as string | null) ?? null, anulada: r.anulada_motivo != null, extraId: (r.cargo_extra_id as string | undefined) ?? null }))
 }
 
 /** PREV1 · Las empresas de la cuenta que tienen suscripciones de GoCardless (conta_gc_suscripcion, siempre por account_id, regla 9): las que cobran por ahí. */
@@ -115,7 +123,15 @@ export interface EstadoDeLaAprobacion {
   estados: Record<string, EstadoAprobacion>; frenan: number; cambios: CambioTrasAprobar[]
 }
 /** para: lo que se aprobaría (null si nadie aprueba aún o si no se ha podido calcular; paraError dice por qué). */
-export interface VistaAprobacion extends EstadoDeLaAprobacion { para: ParaAprobar | null; paraError: string | null }
+export interface VistaAprobacion extends EstadoDeLaAprobacion { para: ParaAprobar | null; paraError: string | null; /** PAP1 · Null si no se ha podido leer (quienError dice por qué) o si la base aún no lo tiene. */ quien?: QuienPrepara | null; quienError?: string | null }
+/** PAP1 · Quién ha cambiado lo que se cobra desde la última aprobación, y la petición de aprobarlo (conta_cobro_quien_prepara). */
+export interface QuienPrepara {
+  cambios: { cuando: string; quien: string | null; mio: boolean; cliente: string | null; que: string }[]; n: number; mios: number
+  peticion: { id: string; por: string | null; mia: boolean; cuando: string; nota: string | null; n: number; total_cent: number } | null
+  devuelta: { por: string | null; cuando: string; motivo: string } | null
+  aprobada: { misma_persona: boolean; cambios: number; propios: number; pedida_por: string | null } | null
+  puedo_pedir: boolean
+}
 export interface Aprobadores {
   soy_admin: boolean
   aprobadores: { user_id: string; nombre: string; desde: string; por: string | null }[]
@@ -135,13 +151,28 @@ async function cobro<T>(body: Record<string, unknown>, que: string): Promise<T> 
 /** Lo ya aprobado siempre; lo que se aprobaría, si alguien aprueba en la empresa o si se exige (así se ve qué falta aunque nadie tenga aún el permiso). Si eso falla (p. ej. quien no prepara el cobro), la
  *  pantalla sigue: el fallo se queda en el bloque de aprobar. */
 export async function leerAprobacion(empresa: string, mes: string): Promise<VistaAprobacion> {
-  const estado = await rpc<EstadoDeLaAprobacion>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes })
+  const pideQuien = leerQuienPrepara(empresa, mes)
+  const base = await rpc<EstadoDeLaAprobacion>('conta_cuota_aprobacion_estado', { p_company: empresa, p_mes: mes })
+  const estado = { ...base, ...(await pideQuien) }
   if (!estado.hay_aprobadores && !estado.exige) return { ...estado, para: null, paraError: null }
   try {
     return { ...estado, para: await cobro<ParaAprobar>({ accion: 'aprobar_vista', empresa, mes }, 'No se ha podido calcular lo que se aprueba'), paraError: null }
   } catch (e) {
     return { ...estado, para: null, paraError: e instanceof Error ? e.message : String(e) }
   }
+}
+
+/** No para la pantalla: sin esto se aprueba igual. Nunca rechaza. */
+async function leerQuienPrepara(empresa: string, mes: string): Promise<{ quien: QuienPrepara | null; quienError: string | null }> {
+  try { return { quien: await rpc<QuienPrepara>('conta_cobro_quien_prepara', { p_company: empresa, p_mes: mes }), quienError: null } } catch (e) {
+    return { quien: null, quienError: e instanceof Error ? e.message : String(e) }
+  }
+}
+export async function pedirAprobacion(empresa: string, mes: string, n: number, totalCent: number, nota: string): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_cobro_pedir', { p_company: empresa, p_mes: mes, p_n: n, p_total_cent: totalCent, p_nota: nota.trim() || null })).frase
+}
+export async function contestarPeticion(id: string, que: 'devolver' | 'retirar', motivo: string): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_cobro_peticion_contestar', { p_id: id, p_que: que, p_motivo: motivo.trim() || null })).frase
 }
 
 /** Aprueba con lo que la persona vio y confirmó (n y total): el servidor lo recalcula y no aprueba si no coincide. Devuelve la frase con contenido (regla 8). */

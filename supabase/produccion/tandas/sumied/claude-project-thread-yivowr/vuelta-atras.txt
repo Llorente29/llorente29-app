@@ -1,0 +1,3 @@
+# TER1 · la vuelta atrás: fuera la tabla y las cinco funciones. Las pantallas vuelven a la lista de toda la cuenta.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-yivowr.sql
+supabase/vuelta-atras/20261231T1240_yivowr_ter1_clientes_de_cada_empresa.down.sql

@@ -32,8 +32,8 @@ import { MARCAS } from '../_shared/marcas.ts'
 import { cuentaPuedeSalir, EN_LA_DEMO } from '../_shared/puerta.ts'
 import { revocar } from '../_shared/gmail/gmail.ts'
 import {
-  abrirMensaje, acceso, base64url, CABECERAS, cambiarCodigo, correoEntero, credenciales, DIAS_PRIMERA_VEZ, direcciones, FALTA_ALTA_CRM, FalloCorreo,
-  gmail, leerMensaje, MENSAJES_POR_VUELTA, MINUTOS_AUTORIZAR, otraCuenta, paginaDeGoogle, proponerReglas, proximoIntento, sePuedeRepetir, type MensajeCrm,
+  abrirMensaje, acceso, base64url, CABECERAS, cambiarCodigo, correoEntero, credenciales, direcciones, FALTA_ALTA_CRM, FalloCorreo,
+  ATASCO, gmail, idsNuevos, leerMensaje, MENSAJES_POR_VUELTA, SEGUNDOS_DE_TURNO, siguientePunto, MINUTOS_AUTORIZAR, otraCuenta, paginaDeGoogle, proponerReglas, proximoIntento, sePuedeRepetir, type MensajeCrm,
   type MensajeGmail, type Muestra,
 } from './correo.ts'
 import { correoDelBorrador, crearBorrador, htmlDeTexto, leerPeticion } from './borrador.ts'
@@ -72,8 +72,10 @@ function aSumied(origen: string | null, resultado: string, texto?: string): Resp
 interface Buzon {
   id: string; account_id: string; user_id: string; correo: string | null; estado: string; history_id: string | null
   estado_oauth_at: string | null; vuelta: string | null; compartido: boolean | null
+  /** Hasta qué segundo (época) está leído lo que pasa de una vuelta, y con qué historyId se acabará: solo mientras se pone al día sin historyId. */
+  sincro_cursor: number | null; sincro_hasta: string | null; sincro_error: string | null; conectado_at: string | null
 }
-const COLUMNAS = 'id, account_id, user_id, correo, estado, history_id, estado_oauth_at, vuelta, compartido'
+const COLUMNAS = 'id, account_id, user_id, correo, estado, history_id, estado_oauth_at, vuelta, compartido, sincro_cursor, sincro_hasta, sincro_error, conectado_at'
 
 async function esAdmin(db: SupabaseClient, cuenta: string, yo: string): Promise<boolean> {
   const { data } = await db.rpc('conta_crm_canal_es_admin', { p_cuenta: cuenta, p_user: yo })
@@ -135,7 +137,8 @@ async function conPersona(req: Request, db: SupabaseClient, b: Record<string, un
     const { data: bz } = typeof b.buzon === 'string' ? await q.eq('id', b.buzon).eq('compartido', true).maybeSingle()
       : await q.eq('user_id', yo).not('compartido', 'is', true).maybeSingle()
     if (!bz) return json({ ok: true, texto: compartido ? 'Ese buzón no estaba conectado al CRM.' : 'Tu correo no estaba conectado al CRM.' })
-    const { data: renovacion } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: bz.id })
+    const { data: renovacion, error: falloSecreto } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: bz.id })
+    if (falloSecreto) return mal(`No se ha podido leer el permiso de Google: ${falloSecreto.message}`, 500)
     const avisado = typeof renovacion === 'string' && renovacion ? await revocar(fetch, renovacion) : true
     const { error } = await db.rpc('conta_crm_canal_buzon_quitar', { p_buzon: bz.id, p_estado: 'sin_conectar', p_motivo: null })
     if (error) return mal(`No se ha podido desconectar: ${error.message}`)
@@ -304,8 +307,17 @@ async function vuelta(db: SupabaseClient, url: URL): Promise<Response> {
     const ajena = otraCuenta(bz.compartido, bz.correo, perfil.emailAddress)
     // Sin revocar: en Google, revocar tumba todo el permiso de esa cuenta con Sumied, también su buzón personal.
     if (ajena) return aSumied(bz.vuelta, 'mal', ajena)
+    // Otra cuenta de Google: lo leído de la anterior no vale; se empieza de cero ANTES de conectar (la función SQL ya borra el history_id).
+    if ((bz.correo ?? '').toLowerCase() !== perfil.emailAddress.toLowerCase()) {
+      const { error: falloBorrar } = await db.from('conta_crm_canal_buzon').update({ sincro_cursor: null, sincro_hasta: null, sincro_error: null }).eq('id', bz.id)
+      if (falloBorrar) throw new FalloCorreo('otro', falloBorrar.message)
+    }
     const { error } = await db.rpc('conta_crm_canal_buzon_conectado', { p_buzon: bz.id, p_correo: perfil.emailAddress, p_renovacion: t.renovacion })
     if (error) throw new FalloCorreo('otro', error.message)
+    // Otra vez después: una lectura que empezó antes de conectar no puede haber dejado el punto de la cuenta anterior.
+    if ((bz.correo ?? '').toLowerCase() !== perfil.emailAddress.toLowerCase()) {
+      await db.from('conta_crm_canal_buzon').update({ sincro_cursor: null, sincro_hasta: null }).eq('id', bz.id)
+    }
     return aSumied(bz.vuelta, 'conectado', `Conectado: ${perfil.emailAddress}. En unos minutos verás en el CRM los correos con ${bz.compartido ? 'los' : 'tus'} contactos.${!bz.compartido ? '' : t.borradores ? ' Puede crear borradores.' : ' No tiene permiso de borradores (se pide con «Permitir borradores»).'}`)
   } catch (e) {
     return aSumied(bz.vuelta, 'mal', e instanceof Error ? e.message : String(e))
@@ -316,43 +328,14 @@ async function vuelta(db: SupabaseClient, url: URL): Promise<Response> {
 
 async function accesoDe(db: SupabaseClient, bz: Pick<Buzon, 'id'>): Promise<string> {
   if (!CRED) throw new FalloCorreo('otro', FALTA_ALTA_CRM)
-  const { data: renovacion } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: bz.id })
+  const { data: renovacion, error: falloSecreto } = await db.rpc('conta_crm_canal_buzon_secreto', { p_buzon: bz.id })
+  if (falloSecreto) throw new FalloCorreo('otro', `No se ha podido leer el permiso de Google: ${falloSecreto.message}`) // un fallo pasajero NO es «falta el permiso» (borraría el secreto)
   if (typeof renovacion !== 'string' || !renovacion) throw new FalloCorreo('permiso', 'Falta el permiso de Google en Sumied. Vuelve a conectar tu correo.')
   return await acceso(fetch, CRED, renovacion)
 }
 
 async function quitarPorPermiso(db: SupabaseClient, buzon: string, motivo: string) {
   await db.rpc('conta_crm_canal_buzon_quitar', { p_buzon: buzon, p_estado: 'reconectar', p_motivo: motivo })
-}
-
-/** Los ids de lo nuevo: desde su historyId o, la primera vez (o si Gmail ya no lo guarda), los últimos días. */
-async function idsNuevos(token: string, historyId: string | null): Promise<{ ids: string[]; hasta: string | null }> {
-  const perfil = await gmail<{ historyId?: string }>(fetch, token, '/profile')
-  const ids = new Set<string>()
-  if (historyId) {
-    try {
-      let pagina: string | undefined
-      do {
-        const q = new URLSearchParams({ startHistoryId: historyId, historyTypes: 'messageAdded', maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) })
-        const r = await gmail<{ history?: { messagesAdded?: { message: { id: string } }[] }[]; nextPageToken?: string }>(fetch, token, `/history?${q}`)
-        for (const h of r.history ?? []) for (const a of h.messagesAdded ?? []) ids.add(a.message.id)
-        pagina = r.nextPageToken
-      } while (pagina && ids.size < MENSAJES_POR_VUELTA * 5)
-      return { ids: [...ids], hasta: perfil.historyId ?? historyId }
-    } catch (e) {
-      // 404: Gmail ya no guarda ese punto (más de una semana sin leer). Se vuelve a leer la última semana.
-      if (!(e instanceof FalloCorreo && (e as FalloCorreo & { estado?: number }).estado === 404)) throw e
-    }
-  }
-  const dias = historyId ? 7 : DIAS_PRIMERA_VEZ
-  let pagina: string | undefined
-  do {
-    const q = new URLSearchParams({ q: `newer_than:${dias}d -in:chats -in:drafts`, maxResults: '500', ...(pagina ? { pageToken: pagina } : {}) })
-    const r = await gmail<{ messages?: { id: string }[]; nextPageToken?: string }>(fetch, token, `/messages?${q}`)
-    for (const m of r.messages ?? []) ids.add(m.id)
-    pagina = r.nextPageToken
-  } while (pagina && ids.size < 2000)
-  return { ids: [...ids], hasta: perfil.historyId ?? null }
 }
 
 /** Las direcciones del despacho (reglas de ese buzón y los demás buzones de la cuenta): no son contactos. */
@@ -364,10 +347,13 @@ async function delDespacho(db: SupabaseClient, bz: Buzon): Promise<string[]> {
   return [...(reglas.data ?? []).map((r) => r.direccion as string), ...(buzones.data ?? []).map((r) => r.correo as string)]
 }
 
-async function leerBuzon(db: SupabaseClient, bz: Buzon) {
+async function leerBuzon(db: SupabaseClient, bz: Buzon, marca: string) {
   const token = await accesoDe(db, bz)
   const otros = await delDespacho(db, bz)
-  const { ids, hasta } = await idsNuevos(token, bz.history_id)
+  // Si la vuelta anterior vio que no avanzaba (más correos en un mismo segundo que una tanda), esta lee una tanda mayor.
+  const tamano = bz.sincro_error === ATASCO ? MENSAJES_POR_VUELTA * 5 : MENSAJES_POR_VUELTA
+  const tanda = await idsNuevos(fetch, token, bz.history_id, bz.sincro_cursor, tamano)
+  const { ids } = tanda
   // CW6 · Los nombres de las etiquetas del usuario (Label_12 → «altas@»), una vez por vuelta.
   const etiquetas = new Map<string, string>()
   if (ids.length) {
@@ -376,10 +362,10 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon) {
       for (const l of labels ?? []) if (l.type === 'user') etiquetas.set(l.id, l.name)
     } catch { /* sin nombres: el correo entra igual */ }
   }
-  // Se trabaja en tandas, y el historyId solo avanza si se ha leído todo (lo que queda, en la siguiente vuelta).
-  const tanda = ids.slice(0, MENSAJES_POR_VUELTA)
+  // Se trabaja en tandas, de lo más viejo a lo más nuevo. El punto del buzón (historyId, o el cursor mientras se pone al día)
+  // solo se guarda cuando TODO lo anterior está apuntado: si algo falla antes, la vuelta siguiente empieza donde esta.
   const mensajes: MensajeCrm[] = []
-  for (const id of tanda) {
+  for (const id of ids) {
     const q = new URLSearchParams({ format: 'metadata' })
     for (const h of CABECERAS) q.append('metadataHeaders', h)
     try {
@@ -406,12 +392,18 @@ async function leerBuzon(db: SupabaseClient, bz: Buzon) {
     })
     if (error) console.error('[conta-crm-correo-gmail] no se han podido apuntar los detalles:', error.message)
   }
-  const todo = ids.length <= MENSAJES_POR_VUELTA
-  await db.from('conta_crm_canal_buzon').update({
-    sincro_at: new Date().toISOString(), sincro_error: null,
-    ...(todo ? { history_id: hasta } : {}),
-  }).eq('id', bz.id)
-  return { ...r, leidos: tanda.length, quedan: ids.length - tanda.length }
+  // El punto del buzón, solo si el turno sigue siendo de esta ejecución y el buzón sigue conectado. Si falla, se lanza: no se pierde en silencio.
+  const { campos, atascado } = siguientePunto(bz, tanda)
+  // Y solo si no se ha reconectado (otra cuenta, o la misma) mientras se leía: conectado_at y correo siguen siendo los de la lectura.
+  let guardar = db.from('conta_crm_canal_buzon')
+    .update({ sincro_at: new Date().toISOString(), sincro_error: atascado ? ATASCO : null, ...campos })
+    .eq('id', bz.id).eq('estado', 'conectada').eq('sincro_turno_hasta', marca)
+  guardar = bz.conectado_at == null ? guardar.is('conectado_at', null) : guardar.eq('conectado_at', bz.conectado_at)
+  guardar = bz.correo == null ? guardar.is('correo', null) : guardar.eq('correo', bz.correo)
+  const { data: guardado, error: falloPunto } = await guardar.select('id')
+  if (falloPunto) throw new FalloCorreo('otro', `No se ha podido guardar el punto de lectura: ${falloPunto.message}`)
+  if (!guardado?.length) throw new FalloCorreo('otro', 'El buzón se desconectó o su turno caducó antes de guardar el punto de lectura; se repite en la vuelta siguiente.')
+  return { ...r, leidos: ids.length, quedan: tanda.quedan }
 }
 
 interface PorEnviar {
@@ -492,17 +484,31 @@ async function enviar(db: SupabaseClient) {
 
 async function repasar(db: SupabaseClient) {
   const desde = new Date(Date.now() - 2 * 60_000).toISOString()
-  const { data } = await db.from('conta_crm_canal_buzon').select(COLUMNAS)
+  const { data, error } = await db.from('conta_crm_canal_buzon').select(COLUMNAS)
     .eq('estado', 'conectada').or(`sincro_at.is.null,sincro_at.lt.${desde}`).order('sincro_at', { ascending: true, nullsFirst: true }).limit(10)
+  if (error) throw new Error(`No se han podido leer los buzones: ${error.message}`)
   const buzones = []
-  for (const bz of (data ?? []) as Buzon[]) {
+  for (const pendiente of (data ?? []) as Buzon[]) {
+    // Un turno por buzón: si otra ejecución lo está leyendo, esta lo deja (dos a la vez se pisan al apuntar). El turno caduca solo.
+    const { data: marca, error: falloTurno } = await db.rpc('conta_crm_canal_buzon_turno', { p_buzon: pendiente.id, p_segundos: SEGUNDOS_DE_TURNO })
+    if (falloTurno) { buzones.push({ buzon: pendiente.id, error: 'turno', detalle: falloTurno.message.slice(0, 200) }); continue }
+    if (typeof marca !== 'string' || !marca) { buzones.push({ buzon: pendiente.id, omitido: 'lo está leyendo otra ejecución' }); continue }
     try {
-      buzones.push({ buzon: bz.id, ...(await leerBuzon(db, bz)) })
-    } catch (e) {
-      const f = e instanceof FalloCorreo ? e : new FalloCorreo('otro', e instanceof Error ? e.message : String(e))
-      if (f.tipo === 'permiso') await quitarPorPermiso(db, bz.id, f.message)
-      else await db.from('conta_crm_canal_buzon').update({ sincro_at: new Date().toISOString(), sincro_error: f.message.slice(0, 500) }).eq('id', bz.id)
-      buzones.push({ buzon: bz.id, error: f.tipo })
+      // La fila se lee DESPUÉS de tomar el turno: así el punto es el que dejó la ejecución anterior.
+      const { data: fila, error: falloFila } = await db.from('conta_crm_canal_buzon').select(COLUMNAS).eq('id', pendiente.id).maybeSingle()
+      if (falloFila) throw new Error(`No se ha podido leer el buzón: ${falloFila.message}`)
+      const bz = fila as Buzon | null
+      if (!bz || bz.estado !== 'conectada') { buzones.push({ buzon: pendiente.id, omitido: 'ya no está conectado' }); continue }
+      try {
+        buzones.push({ buzon: bz.id, ...(await leerBuzon(db, bz, marca)) })
+      } catch (e) {
+        const f = e instanceof FalloCorreo ? e : new FalloCorreo('otro', e instanceof Error ? e.message : String(e))
+        if (f.tipo === 'permiso') await quitarPorPermiso(db, bz.id, f.message)
+        else await db.from('conta_crm_canal_buzon').update({ sincro_at: new Date().toISOString(), sincro_error: f.message.slice(0, 500) }).eq('id', bz.id).eq('sincro_turno_hasta', marca)
+        buzones.push({ buzon: bz.id, error: f.tipo })
+      }
+    } finally {
+      await db.rpc('conta_crm_canal_buzon_soltar', { p_buzon: pendiente.id, p_marca: marca })
     }
   }
   return { buzones, envio: await enviar(db) }

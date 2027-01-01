@@ -1,0 +1,3 @@
+# LEC4 · las cartas de los clientes con empresa en la cuenta. Se puede pasar dos veces.
+supabase/migrations/20270101T1000_fw01mj_lec4_cliente_con_empresa.sql
+supabase/staging/sql/20270101_lec4_cliente_con_empresa_prueba.sql

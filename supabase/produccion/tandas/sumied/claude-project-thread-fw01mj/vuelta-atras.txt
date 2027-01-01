@@ -1,0 +1,3 @@
+# LEC4 · la vuelta atrás: la función, como estaba, y fuera la nueva.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fw01mj.sql
+supabase/vuelta-atras/20270101T1000_fw01mj_lec4_cliente_con_empresa.down.sql

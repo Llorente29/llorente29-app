@@ -102,7 +102,7 @@ export default function FacturaVentaPage() {
   const [vuelta, setVuelta] = useState(0)
   const companyId = activa?.id ?? null
 
-  const catalogos = useLeer(accountId && companyId ? () => catalogosFactura(accountId, companyId) : null, `${accountId}:${companyId}:catalogos-venta:${vuelta}`)
+  const catalogos = useLeer(accountId && companyId ? () => catalogosFactura(accountId, companyId, query.get('cliente')) : null, `${accountId}:${companyId}:catalogos-venta:${vuelta}:${query.get('cliente') ?? ''}`)
   const leida = useLeer(accountId && facturaId ? () => leerFactura(accountId, facturaId) : null, `${accountId}:${facturaId}:factura-venta:${vuelta}`)
   // «Hacer una nueva bien hecha» (después de anular): la nueva sale con lo de la anulada.
   const copia = query.get('copia')
@@ -600,7 +600,7 @@ export default function FacturaVentaPage() {
       <BotonPulgar>{principal}</BotonPulgar>
       {salida.aviso}
       {dialogo === 'cliente' && accountId && (
-        <DialogoClienteNuevo accountId={accountId} quien={userName} alCerrar={() => setDialogo(null)}
+        <DialogoClienteNuevo accountId={accountId} companyId={companyId ?? ''} quien={userName} alCerrar={() => setDialogo(null)}
           alGuardar={(id) => { setDialogo(null); setVuelta((x) => x + 1); ed.poner('clienteId', id) }} />
       )}
       {dialogo === 'emitir' && (

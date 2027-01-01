@@ -821,6 +821,16 @@
         "pestana": "Mayor"
        },
        {
+        "id": "mayorNuevo",
+        "etiqueta": "Mayor nuevo",
+        "icono": "mayor",
+        "ruta": "libros/mayor/mayor-nuevo",
+        "prefijos": [
+         "libros/mayor/mayor-nuevo"
+        ],
+        "pestana": "Mayor nuevo"
+       },
+       {
         "id": "sumas",
         "etiqueta": "Sumas y saldos",
         "icono": "sumas",
@@ -2401,6 +2411,16 @@
         "pestana": "Simulacro de inspección"
        },
        {
+        "id": "servicioNotificaciones",
+        "etiqueta": "Informes para clientes",
+        "icono": "certificados",
+        "ruta": "despacho/servicio",
+        "prefijos": [
+         "despacho/servicio"
+        ],
+        "pestana": "Informes para clientes"
+       },
+       {
         "id": "subvencionesDespacho",
         "etiqueta": "Subvenciones",
         "icono": "certificados",
@@ -2447,6 +2467,17 @@
      {
       "titulo": "Gestoría",
       "botones": [
+       {
+        "id": "cobrosDespacho",
+        "etiqueta": "Próximo cobro",
+        "icono": "cobros",
+        "ruta": "despacho/cobros",
+        "prefijos": [
+         "despacho/cobros"
+        ],
+        "solo": "gestoria",
+        "pestana": "Próximo cobro"
+       },
        {
         "id": "inicioGestoria",
         "etiqueta": "El mes de un vistazo",

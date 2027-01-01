@@ -1,0 +1,4 @@
+
+# DRV8 · un fichero de Drive no gasta intentos con la lectura caída. Cambia una función con la misma firma. Se puede pasar dos veces.
+supabase/migrations/20270101T0820_fm7x5b_drv8_caida_no_gasta_intentos.sql
+supabase/staging/sql/20270101_fm7x5b_drv8_caida_no_gasta_intentos_prueba.sql

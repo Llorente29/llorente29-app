@@ -66,6 +66,8 @@ import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { CasillaFecha, Duda, EstadoFicha, NombreDeCuenta } from '../ficha/piezas'
 import { Barra, BotonMas, Casilla as KCasilla, OtrosDatos, Ventana } from '../piezas/Ventana'
 import { CasillaLupa } from '../piezas/Lupa'
+import { SelectorPeriodo } from '../piezas/SelectorPeriodo'
+import { leerEjercicios } from '@/modules/conta/services/diarioService'
 import { CasillaImporte } from '../piezas/Importe'
 import { MOTIVO_IMPORTE_DUDOSO, importeDudoso, leerImporte } from '../piezas/logica'
 import { aVisual, cambioDeLinea, conIvaDeducible, filasDePago, nombreDeSerie, otroPago, pagoPorHacer, rotuloDeLaSuma, sumaDeContrapartidas } from './fichaErp10'
@@ -100,7 +102,8 @@ import { Buscador } from '../ficha/Buscador'
 import { cuentasQueEncajan, queHaceIntro, type CuentaDelPlan } from '../ficha/teclas'
 import { origenes } from './origen'
 import { crearProveedor, NifRepetidoError } from '@/modules/conta/services/proveedorService'
-import { revisarAlta, textoNifRepetido, type ProveedorExistente } from '@/modules/conta/lib/altaProveedor'
+import { ponerProveedorEnEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
+import { comoExistentes, fraseUsadoEnFactura, revisarAlta, textoNifRepetido, type ProveedorConFicha, type ProveedorExistente } from '@/modules/conta/lib/altaProveedor'
 import { tipoEntidadPorNif } from '@/modules/conta/lib/nif'
 import { casillasVacias, comprobacionesDe, dondeVaElFoco, dudaDelGasto, emisorDesconocido, estadoDeLaFicha, etiquetaDelAsiento, franjaProveedorSolo, gastoEnAmbar, puedeGuardar, trimestreDe } from './estado'
 import { calendarioDe, cuentasAMano, delProveedor, deshacerProveedorSolo, gastoAprendido, gastoPropuesto as leerGastoPropuesto, cabeceraDeLaFactura, guardarCabecera, marcasParaPoner, catalogosDeLaRecibida, guardarOtrosDatos, otrosDatosDeLaFactura, trimestresPresentados, mayorDelProveedor, noEsLaMisma, yaEstaEnCegid, otrasDelProveedor, proveedorSolo, subcuentasDeProveedores, textoOperacion, cuentasDeContrapartida, codigosDeProveedores, leerCodigosCortos } from './servicio'
@@ -157,7 +160,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const { search, state } = useLocation()
   const navegar = useNavigate()
   const { accountId, userId, userName } = useCuentaConta()
-  const { activa, empresas } = useEmpresas()
+  const { activa, empresas, cargando: cargandoEmpresas } = useEmpresas()
   // K13r · Local, Marca y Plataforma salen en la contrapartida solo encendidos en la empresa (Julio, 05/12; Definiciones › Analítica).
   // F25 · Y no se inventan: mientras no se sabe la analítica de la empresa, la ficha espera (sin pintar Local/Marca «por si
   // acaso» y quitarlos después, que movía todo lo de debajo mientras se escribía).
@@ -206,6 +209,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // X10f · Si su asiento ha salido a ERP10 (solo en empresas conectadas).
   const erp10 = useLineaErp10({ accountId, companyId: fac?.company_id ?? null, entryId: asientoId ?? null, validado: fac?.asiento?.estado === 'validado', fecha: asientoReal?.fecha ?? null })
   const empresa = activa?.id ?? fac?.company_id ?? null
+  // TER2 · Los proveedores, los de la empresa de la factura.
+  const empresaProv = fac?.company_id ?? empresa
   const filtros = filtrosDe(query)
   const { desde, hasta } = ventanaDe(filtros.mes, hoy)
   // D3 · La bandeja es la de la lista de recibidas: también con «por fecha de» y «Operación» (colaRecibidasPiel).
@@ -232,7 +237,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   `${accountId}:${id}:${fac?.fecha}:${fac?.proveedor?.id}:${localPropuesto}:${vuelta}`)
   const extra = useUltimo(useLeer(accountId && id ? () => leerExtrasFacturas(accountId, [id]).then((m) => m.get(id) ?? null) : null, `${accountId}:${id}:extra:${vuelta}`).datos, id)
   const [vueltaProv, setVueltaProv] = useState(0)
-  const proveedoresL = useUltimo(useLeer(accountId ? () => proveedoresDeLaCuenta(accountId) : null, `${accountId}:proveedores:${vueltaProv}`).datos, accountId ?? '')
+  const proveedoresL = useUltimo(useLeer(accountId && (empresaProv || !cargandoEmpresas) ? () => proveedoresDeLaCuenta(accountId, empresaProv) : null, `${accountId}:${empresaProv}:${cargandoEmpresas}:proveedores:${vueltaProv}`).datos, `${accountId}:${empresaProv}`)
   const proveedores = useMemo(() => proveedoresL ?? [], [proveedoresL])
   // K10 · El proveedor, también por su código en la empresa (como en ERP10).
   const codigosProv = useLeer(accountId && empresa ? () => codigosDeProveedores(accountId, empresa) : null, `${accountId}:${empresa}:codigos-proveedores:${vueltaProv}`).datos ?? null
@@ -249,6 +254,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // X40 · Modificando, lo escrito en la cabecera (tipo de operación, concepto, observaciones) se ve encima de lo leído.
   const cab = enModificar && modificando ? cabeceraVista(cabLeida, modificando.cab) : cabLeida
   const marcas = useLeer(accountId ? () => marcasParaPoner(accountId) : null, `${accountId}:marcas`).datos ?? []
+  const ejercicios = useLeer(accountId && empresa ? () => leerEjercicios(accountId, empresa) : null, `${accountId}:${empresa}:ejercicios`).datos ?? []
   const presentados = useLeer(accountId && empresa ? () => trimestresPresentados(accountId, empresa) : null, `${accountId}:${empresa}:303-presentados`).datos ?? null
   // K11b · «Otros datos» y lo de cada línea (K11a, 0839; las fechas, K11f1), las plataformas (hostelería) y sus catálogos.
   const otrosLeidos = useUltimo(useLeer(accountId && id ? () => otrosDatosDeLaFactura(accountId, id) : null, `${accountId}:${id}:otros:${vuelta}`).datos, id)
@@ -525,7 +531,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const [nuevo, setNuevo] = useState<{ nif: string; nombre: string; fallo: string | null; ocupado: boolean; repetido?: ProveedorExistente | null } | null>(null)
   const crearNuevo = async () => {
     if (!nuevo || nuevo.ocupado || !accountId) return
-    const r = revisarAlta({ nombre: nuevo.nombre, nif: nuevo.nif }, proveedores.map((p) => ({ id: p.id, name: p.nombre, taxId: p.nif })))
+    const r = revisarAlta({ nombre: nuevo.nombre, nif: nuevo.nif }, comoExistentes(proveedores))
     const fallo = r.errores.nombre ?? r.errores.nif ?? null
     // X24 · El NIF de otro (comparado como la base): «Ya tienes a … con este NIF», con «Abrirlo», en ámbar.
     if (fallo) { setNuevo({ ...nuevo, fallo, repetido: r.errores.nombre ? null : r.repetido }); return }
@@ -533,9 +539,19 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     try {
       const creado = await crearProveedor({ accountId, name: nuevo.nombre, taxId: r.nif, taxIdType: r.nif ? 'nif_es' : null, nifComprobado: !!r.nif,
         entityKind: r.nif ? tipoEntidadPorNif(r.nif) : null, createdBy: userId ?? null, createdByName: userName ?? null })
+      // TER2 · Queda en esta empresa; si no se puede apuntar, en cuanto se guarde la factura ya es suyo.
+      if (empresaProv) await ponerProveedorEnEmpresa(empresaProv, creado.id).catch((e: unknown) => console.error('[alta de proveedor] no queda apuntado en la empresa', e))
       ed.poner('proveedorId', creado.id); setTextoProv(null); setNuevo(null); setVueltaProv((v) => v + 1)
       setAviso({ tono: 'ok', texto: `Dado de alta ${creado.name}${creado.taxId ? ` (${creado.taxId})` : ''} y elegido en esta factura. Su subcuenta se crea al validarla.` })
-    } catch (e) { setNuevo({ ...nuevo, ocupado: false, fallo: e instanceof Error ? e.message : String(e), repetido: e instanceof NifRepetidoError ? e.repetido : null }) }
+    } catch (e) {
+      const suyo = e instanceof NifRepetidoError ? { ...e.repetido, deOtra: proveedores.find((p) => p.id === e.repetido.id)?.deOtra } : null
+      setNuevo({ ...nuevo, ocupado: false, fallo: suyo?.deOtra ? textoNifRepetido(suyo.name, true) : e instanceof Error ? e.message : String(e), repetido: suyo })
+    }
+  }
+  /** TER2 · Ya tiene ficha (aquí o en otra empresa): se elige esa, no se crea otra. */
+  const usarElQueYaEsta = (p: ProveedorConFicha) => {
+    ed.poner('proveedorId', p.id); setTextoProv(null); setNuevo(null)
+    setAviso({ tono: 'ok', texto: fraseUsadoEnFactura(p.name) })
   }
   const [guardando, setGuardando] = useState(false)
   useEffect(() => () => { if (fichero) URL.revokeObjectURL(fichero.url) }, [fichero])
@@ -1182,10 +1198,13 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 <Caja sitio="f1-1" rotulo="Tipo de introducción" para="kr-tipo" rotuloGris gris><input id="kr-tipo" readOnly tabIndex={-1} value="Factura recibida" /></Caja>
                 {/* El periodo: el ejercicio con su lupa (elige el trimestre en que se deduce; los presentados no salen) y su descripción. */}
                 <Caja sitio="f1-2" rotulo="Periodo contable" para="kr-ejercicio" ambar={!!comprobacion('periodo')} {...marcaComprobacion('periodo')}>
-                  <CasillaLupa id="kr-ejercicio" etiqueta="Ejercicio" registros={trimestres.filter((t) => !t.presentado).map((t) => ({ id: t.inicio, codigo: ejercicio, descripcion: t.texto }))}
+                  {aMano && !soloLectura && ejercicios.length > 0
+                    // A mano aún no hay factura guardada: se elige el año y la fecha va a él.
+                    ? <SelectorPeriodo id="kr-ejercicio" fecha={b.fecha || hoy} ejercicios={ejercicios} hoy={hoy} poner={(x) => ed.poner('fecha', x)} />
+                    : <CasillaLupa id="kr-ejercicio" etiqueta="Ejercicio" registros={trimestres.filter((t) => !t.presentado).map((t) => ({ id: t.inicio, codigo: ejercicio, descripcion: t.texto }))}
                     valor={trim?.trimestre?.inicio ?? null} vista={() => ejercicio} gris={!cabAlMomento || trimestres.length === 0 || guardandoCab}
                     titulo={trim?.elegido ? 'Elegido en esta factura (F4 abre los trimestres)' : 'El de su fecha (F4 abre los trimestres)'}
-                    poner={(r) => { if (r) void ponerCabecera({ deduce_en: r.id }) }} />
+                    poner={(r) => { if (r) void ponerCabecera({ deduce_en: r.id }) }} />}
                 </Caja>
                 {/* 17d · «Ejercicio 2026», como ERP10; el trimestre en que se deduce, en su `title` (y lo elige la lupa del periodo). */}
                 <Caja sitio="f1-3" gris><input id="kf-deduce" aria-label="Se deduce en" readOnly tabIndex={-1} value={`Ejercicio ${ejercicio}`} title={`Se deduce en el ${trim?.trimestre?.texto ?? trimestreDe(b.fecha)}`} /></Caja>
@@ -1216,8 +1235,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 <Caja sitio="f2-1" rotulo="Proveedor" para="kf-proveedor" ambar={!!emisor} viene={leidoDe(origen.proveedor)} title={emisor ? `No conozco al que la emite${emisor.nombre ? `: ${emisor.nombre}` : ''}` : origen.proveedor ?? undefined}>
                   <Buscador id="kf-proveedor" lupa etiqueta="Proveedor" cargando={proveedoresL === null} enfocar={abrirProveedor} duda={!!emisor} valor={textoProv ?? (provId ? textoCasillaProveedor({ subcuenta, futura: cuentasAsiento?.proveedor?.codigo ?? '', nombre: prov?.nombre ?? null }) : '')} cuenta={subcuenta || null}
                     placeholder={aMano ? 'Código o NIF' : undefined}
-                    ponerTexto={setTextoProv} lista={(t) => proveedoresQueEncajan(t, proveedores, codigosProv ?? new Map())}
-                    texto={(p) => `${p.nombre}${codigosProv?.get(p.id) ? ` · ${codigosProv.get(p.id)}` : ''}${p.nif ? ` · ${p.nif}` : ''}`} elegir={(p) => { if (emisor) void elegirYGuardar(p.id, p.nombre, `Elegido ${p.nombre}.`); else { ed.poner('proveedorId', p.id); setTextoProv(null) } }} />
+                    ponerTexto={setTextoProv} siNada={proveedores.some((p) => p.deOtra) ? 'Si es de otra empresa, escribe su NIF entero' : undefined} lista={(t) => proveedoresQueEncajan(t, proveedores, codigosProv ?? new Map())}
+                    texto={(p) => `${p.nombre}${codigosProv?.get(p.id) ? ` · ${codigosProv.get(p.id)}` : ''}${p.nif ? ` · ${p.nif}` : ''}${p.deOtra ? ' · nuevo en esta empresa' : ''}`} elegir={(p) => { if (emisor) void elegirYGuardar(p.id, p.nombre, `Elegido ${p.nombre}.`); else { ed.poner('proveedorId', p.id); setTextoProv(null) } }} />
                 </Caja>
                 {aMano && !provId && !nuevo && (
                   <button type="button" className="kr-nuevo-proveedor" data-prueba="nuevo-proveedor" aria-label="Nuevo proveedor" title="Nuevo proveedor" onClick={() => setNuevo({ nif: '', nombre: textoProv?.trim() ?? '', fallo: null, ocupado: false })}>+ Nuevo</button>
@@ -1634,7 +1653,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 <div className="kr-dudas">
                   {nuevo && (
                     <div className="kf-duda" role="group" aria-label="Nuevo proveedor" data-prueba="nuevo-proveedor-abierto">
-                      <p>{nuevo.repetido ? <span data-prueba="nif-repetido" role="alert"><strong>Mira esto ·</strong> {nuevo.fallo ?? textoNifRepetido(nuevo.repetido.name)}{nuevo.repetido.id && <> <Link className="kf-enlace" to={rutaFichaProveedor(nuevo.repetido.id)}>Abrirlo</Link></>}</span>
+                      <p>{nuevo.repetido ? <span data-prueba="nif-repetido" role="alert"><strong>Mira esto ·</strong> {nuevo.fallo ?? textoNifRepetido(nuevo.repetido.name)}{nuevo.repetido.id && !('archivado' in nuevo.repetido && nuevo.repetido.archivado) && <> <button type="button" className="kf-enlace" onClick={() => usarElQueYaEsta(nuevo.repetido as ProveedorConFicha)}>Usar su ficha</button></>}{nuevo.repetido.id && <> <Link className="kf-enlace" to={rutaFichaProveedor(nuevo.repetido.id)}>Abrirlo</Link></>}</span>
                         : nuevo.fallo ? <span className="kf-error" role="alert">{nuevo.fallo}</span> : 'Nuevo proveedor: su NIF y su nombre, arriba.'}</p>
                       <div>
                         <button type="button" className="kf-boton-ambar" disabled={nuevo.ocupado} onClick={() => void crearNuevo()}>{nuevo.ocupado ? 'Dando de alta…' : 'Darlo de alta y elegirlo'}</button>
@@ -1689,10 +1708,11 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 </div>
                 {emisor?.que === 'alta' && altaAbierta === invoiceId && accountId && fac && (
                   <div className="kr-alta">
-                    <AltaDesdeFactura accountId={accountId} otros={proveedores.map((p) => ({ id: p.id, name: p.nombre, taxId: p.nif }))}
+                    <AltaDesdeFactura accountId={accountId} empresaId={empresaProv} otros={comoExistentes(proveedores)}
                       leido={{ nombre: emisor.nombre, nif: emisor.nif, direccion: leido?.proveedor.direccion ?? null, correo: leido?.proveedor.email ?? null, telefono: leido?.proveedor.telefono ?? null, web: leido?.proveedor.web ?? null }}
                       factura={{ id: fac.id, numero: fac.numero ?? null }} alCancelar={() => setAltaAbierta(null)}
-                      alCrear={(p) => { setAltaAbierta(null); void elegirYGuardar(p.id, p.name, fraseAltaEnFactura(p.name)) }} />
+                      alCrear={(p) => { setAltaAbierta(null); void elegirYGuardar(p.id, p.name, fraseAltaEnFactura(p.name)) }}
+                      alUsar={(p) => { setAltaAbierta(null); void elegirYGuardar(p.id, p.name, fraseUsadoEnFactura(p.name)) }} />
                   </div>
                 )}
 

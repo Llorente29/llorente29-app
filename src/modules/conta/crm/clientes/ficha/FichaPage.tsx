@@ -9,7 +9,7 @@
 // Dónde va cada sección, cómo se llama cada pestaña y en qué orden: v4/modeloV4.ts (PESTANAS).
 // La ficha no conoce a los módulos: cada uno registra su sección, sus cifras y sus avisos (secciones/registro.ts). FD16
 // (Personalizar) ordena, oculta y pliega dentro de cada pestaña. En /conta/crm/clientes/:cliente.
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, Ban, Users } from 'lucide-react'
@@ -59,6 +59,7 @@ import { useVecinos } from '@/modules/conta/crm/clientes/ficha/v4/useVecinos'
 import { TiraFicha } from '@/modules/conta/crm/clientes/ficha/v4/TiraFicha'
 import { useSinContabilizar } from '@/modules/conta/crm/clientes/ficha/v4/useSinContabilizar'
 import { PestanasFicha } from '@/modules/conta/crm/clientes/ficha/v4/PestanasFicha'
+import { useVentanaCobros } from '@/modules/conta/crm/clientes/ficha/cobrar/ventana'
 import AltaCliente from '@/modules/conta/crm/clientes/ficha/alta/AltaCliente'
 import { AtencionFicha } from '@/modules/conta/crm/clientes/ficha/v4/AtencionFicha'
 import { abrirEscritor } from '@/modules/conta/crm/clientes/ficha/escritor'
@@ -70,6 +71,8 @@ import '@/modules/conta/crm/equipo/equipo.css'
 import '@/modules/conta/crm/clientes/clientes.css'
 import './ficha.css'
 import './v4/fichaV4.css'
+
+const VentanaCobros = lazy(() => import('@/modules/conta/crm/clientes/ficha/cobrar/VentanaCobros'))
 
 export default function FichaClientePage() {
   const { accountId: cuenta, userId: yo, esAdmin } = useCuentaConta()
@@ -139,6 +142,7 @@ export default function FichaClientePage() {
     return s ? ((EXTRAS_DE_MAS as readonly string[]).includes(s) ? 'mas' : pestanaDe(s)) : esPestana(p) ? p : 'actividad'
   })
   const irIndice = indice.ir
+  const ventana = useVentanaCobros()
   // La pestaña va en la URL (`?p=`): sobrevive a recargar y se puede enlazar.
   const elegir = useCallback((id: IdPestana) => {
     setPestana(id)
@@ -429,6 +433,9 @@ export default function FichaClientePage() {
         )}
         </div>
       </div>
+      {ventana.zona && (
+        <Suspense fallback={null}><VentanaCobros ctx={ctx} zona={ventana.zona} nuevo={ventana.nuevo} alCambiar={ventana.cambiar} alCerrar={ventana.cerrar} /></Suspense>
+      )}
       {verFactura && <PanelUltimaFactura ctx={ctx} alCerrar={cerrarFactura} ir={ir} />}
       {cajon && <PersonalizarFicha cuenta={cuenta!} todas={todasLasSecciones()} filas={disp.filas} tipoDeEstaFicha={disp.tipo} puedeCambiar={esAdmin} alCerrar={cerrarCajon} />}
       </ProveedorAvisos>

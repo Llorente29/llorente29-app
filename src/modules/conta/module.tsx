@@ -18,7 +18,7 @@ import '@/modules/conta/estilo'
 import { MarcoMenu } from '@/modules/conta/menu/MarcoMenu'
 import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
 import EmitidaSegun, { EmitidasPorRevisar, LlevarAlAsiento, NuevaSegun } from '@/modules/conta/nucleo/emitida/EmitidaSegun'
-import { ComoEnElNucleo } from '@/modules/conta/cinta360/NucleoEnCinta'
+import { ComoEnElNucleo, NucleoEnCinta } from '@/modules/conta/cinta360/NucleoEnCinta'
 import NovedadesPage from '@/shell/version/NovedadesPage'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
 // A22 · «Banco sin justificante».
@@ -30,6 +30,7 @@ import { Portada } from '@/modules/conta/marco/Portada'
 import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import { PantallaDelAgente, SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
+import MayorNuevo from '@/modules/conta/nucleo/mayorNuevo/MayorNuevo'
 import SegunLosLibros from '@/modules/conta/estimacion/SegunLosLibros'
 import { baseDeDatos } from '@/services/versionApp'
 import { aparte } from '@/modules/conta/marco/aparte'
@@ -84,6 +85,7 @@ const ClientesG04Page = aparte(() => import('@/modules/conta/gestoria/g04/pagina
 const FichaClienteG04Page = aparte(() => import('@/modules/conta/gestoria/g04/paginas').then((m) => ({ default: m.FichaClienteG04Page })))
 const TarifaG04Page = aparte(() => import('@/modules/conta/gestoria/g04/paginas').then((m) => ({ default: m.TarifaG04Page })))
 const CobroG05Page = aparte(() => import('@/modules/conta/gestoria/g05/pagina').then((m) => ({ default: m.CobroG05Page })))
+const ProximoCobroPage = aparte(() => import('@/modules/conta/gestoria/proximo/pagina').then((m) => ({ default: m.ProximoCobroPage })))
 const CuotasDelMesPage = aparte(() => import('@/modules/conta/gestoria/cuotas/pagina').then((m) => ({ default: m.CuotasDelMesPage })))
 const FacturasQ10Page = aparte(() => import('@/modules/conta/gestoria/q10/pagina').then((m) => ({ default: m.FacturasQ10Page })))
 const ElMesDeUnVistazo = aparte(() => import('@/modules/conta/gestoria/x35/ElMesDeUnVistazo').then((m) => ({ default: m.ElMesDeUnVistazo })))
@@ -158,6 +160,7 @@ const RentaInicioPage = aparte(() => import('@/modules/conta/renta/inicio/Inicio
 const CertificadosPage = aparte(() => import('@/modules/conta/certificados/CertificadosPage'))
 const NotificacionesPage = aparte(() => import('@/modules/conta/notificaciones/NotificacionesPage'))
 const SimulacroPage = aparte(() => import('@/modules/conta/prevenir/SimulacroPage'))
+const ServicioPage = aparte(() => import('@/modules/conta/notificaciones/servicio/ServicioPage'))
 const SubvencionesPage = aparte(() => import('@/modules/conta/prevenir/SubvencionesPage'))
 const SemaforoPage = aparte(() => import('@/modules/conta/despacho/SemaforoPage'))
 const GruposPage = aparte(() => import('@/modules/conta/grupos/GruposPage'))
@@ -249,6 +252,8 @@ export const contaModule: ModuleDefinition = {
     // N07 · «Traer de ERP10», con su ruta propia (libros/diario/<algo> es un asiento).
     { path: CONTA.rutas.traerErp10, element: enMarco(<LibrosPage area="diario" accion="traer-erp10" />, '¿Cuánto gasté en septiembre?') },
     { path: CONTA.rutas.librosArea, element: enMarco(<LibrosPage />, '¿Por qué clientes sale en negativo?') },
+    // MAY1 · El mayor nuevo, al lado del de siempre: la misma pantalla en el ordenador y en el móvil.
+    { path: `${CONTA.rutas.libros}/mayor/mayor-nuevo`, element: enMarco(<SoloPlanGeneral que="Mayor"><NucleoEnCinta enMovil><MayorNuevo /></NucleoEnCinta></SoloPlanGeneral>, '¿Cuánto debo a mis proveedores?') },
     // Q06 · Dentro del núcleo, el mayor, sumas y saldos y los libros de IVA en la ventana de listado; lo demás, como hoy.
     { path: CONTA.rutas.librosAccion, element: enMarco(<ListadoSegun hoy={<LibrosPage />} />, '¿Por qué clientes sale en negativo?') },
     // B01 · Bancos en tres niveles (N17): Movimientos, Reglas, Cuentas y extractos, Cierre del mes.
@@ -303,6 +308,7 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.clientesCuotas, element: enMarco(<SoloGestoria><ClientesG04Page /></SoloGestoria>, '¿Quién me paga, cuánto, qué me deben y qué tengo que hacer?') },
     { path: `${CONTA.rutas.clienteGestoria}/:cliente`, element: enMarco(<SoloGestoria><FichaClienteG04Page /></SoloGestoria>, '¿Qué le cobro a este cliente y cómo va?') },
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?') },
+    { path: CONTA.rutas.cobrosDespacho, element: enMarco(<SoloGestoria><ProximoCobroPage /></SoloGestoria>, '¿Qué se va a cobrar, a quién y por qué cambia?') },
     { path: CONTA.rutas.cuotasDelMes, element: enMarco(<SoloGestoria><CuotasDelMesPage /></SoloGestoria>, '¿Qué cuota cobra GoCardless y cuál cobraría Sumied?') },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?') },
     { path: CONTA.rutas.bandejaGc, element: enMarco(<SoloGestoria><BandejaGcPage /></SoloGestoria>, '¿Qué cobra GoCardless que Sumied no cobraría, o al revés?') },
@@ -459,6 +465,8 @@ export const contaModule: ModuleDefinition = {
     // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
     { path: 'despacho/notificaciones', element: enMarco(<NotificacionesPage />, '') },
     { path: 'despacho/simulacro', element: enMarco(<SimulacroPage />, '') },
+    // NOT5 (31/12) · Lo que se le enseña al cliente: el informe del año y la radiografía.
+    { path: 'despacho/servicio', element: enMarco(<ServicioPage />, '') },
     { path: 'despacho/subvenciones', element: enMarco(<SubvencionesPage />, '') },
     { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },
     // GRE1 (26/12) · Los grupos de empresas y sus informes juntos: de todos (Clientes) y el de la empresa abierta (Contabilidad).

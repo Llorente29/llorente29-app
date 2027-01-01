@@ -35,8 +35,8 @@
 // extracto, resumir, cifrasLibro). En el móvil no se pinta nunca (ListadoSegun).
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { rutaAsiento } from '@/config/navegacion'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { rutaAsiento, rutaLibros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
@@ -53,13 +53,13 @@ import {
 } from '@/modules/conta/services/librosService'
 import { EstadoFicha, CasillaFecha } from '../ficha/piezas'
 import { PanelDocumento } from '../ficha/PanelDocumento'
-import { cuentasQueEncajan } from '../ficha/teclas'
+import { alPonerDesde, cuentaDeListado, cuentasQueEncajan } from '../ficha/teclas'
 import {
   abrirHasta, camino, colgar, filasDeMovimientos, periodosDe, queMirar, subtituloHoja, visibles,
   type ApunteIva, type Arbol, type Celda, type Columna, type Hasta, type QueListado,
 } from './arbol'
 import { arbolDetallado, arbolDiarioCon, arbolEstado, arbolIvaCon, arbolMayorCon, arbolSumasComparado, arbolSumasCon, filtrarIva, ocultar } from './arbolOpciones'
-import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, textoPagina, textoSigue, type Hoja } from './hoja'
+import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, type Hoja } from './hoja'
 import {
   AUN, OPCIONES, TITULO_POR_DEFECTO, borrarConfiguracion, columnasDeComparar, guardarConfiguracion, leerConfiguraciones, marcada, texto, valoresPorDefecto,
   type ColumnaPeriodo, type ConfiguracionGuardada, type Opcion, type ValoresOpciones,
@@ -67,6 +67,7 @@ import {
 import { apuntesIva, documentoDelAsiento, documentosGuardados, lineasDeLosAsientos, tiposDeRetencion, type DocumentoGuardado } from './servicio'
 import { arbolAcumulados, arbolRetenciones, arbolSuplidos, mesesDe, terceroDe, type ApRetencion, type ApSuplido, type TipoRet } from './arbolLibros'
 import { bajarDocumentos } from './documentos'
+import { HojaEnPantalla, Orientacion } from './HojaEnPantalla'
 import { BarraSalidas } from './salidas'
 import { mandarPorCorreo, useSalidasPropias, type Salidas } from './salidasNucleo'
 import './listado.css'
@@ -175,7 +176,9 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const hasta = vigentes?.hasta ?? ''
   const elegido = periodos.find((p) => p.desde === desde && p.hasta === hasta)?.id ?? 'otras'
   const deLaDireccion = cuentaDada ?? params.get('cuenta') ?? ''
-  const [rango, setRango] = useState({ desde: deLaDireccion, hasta: deLaDireccion })
+  const [rangoPuesto, setRango] = useState({ desde: deLaDireccion, hasta: deLaDireccion })
+  // Con una sola cuenta escrita en el mayor (la «a la» vacía), sale solo su mayor, no «hasta el final».
+  const rango = que === 'mayor' && rangoPuesto.desde && !rangoPuesto.hasta ? { desde: rangoPuesto.desde, hasta: rangoPuesto.desde } : rangoPuesto
   // E4 · El mayor, como ERP10, se pide para una cuenta o un rango: sin ninguno no lista las 842 cuentas de golpe (parecía
   // sumas y saldos). «Todas las cuentas» lo pide entero, como antes.
   const [todas, setTodas] = useState(false)
@@ -379,7 +382,8 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
 
   // ── La hoja (maqueta 8), con la configuración del informe de ERP10.
   const [imprimiendo, setImprimiendo] = useState(false)
-  const [pagina, setPagina] = useState(0)
+  // «Vertical» o «Apaisado»; sin elegir, lo que traiga cada listado.
+  const [apaisado, setApaisado] = useState<boolean | undefined>(undefined)
   const [hecho, setHecho] = useState<string | null>(null)
   const fiscal = useLeer(activa ? () => datosFiscales(activa.id) : null, `fiscal:${activa?.id}`)
   const fechaListado = texto(vals, 'fechaListado') || hoy
@@ -388,11 +392,10 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
     subtitulo: subtituloHoja(desde, hasta, rango, ef), hoy: fechaListado,
   }, {
     titulo: texto(vals, 'titulo'), primeraPagina: Number(texto(vals, 'primeraPagina')) || 1, letra: Number(texto(vals, 'tamano')) || undefined,
-    repetirCabecera: vals.repetirCabecera !== false, porCuenta: marcada(vals, 'paginaPorSubcuenta'), porMes: marcada(vals, 'paginaPorMes') || marcada(vals, 'paginaPorPeriodo'),
+    repetirCabecera: vals.repetirCabecera !== false, porCuenta: marcada(vals, 'paginaPorSubcuenta'), porMes: marcada(vals, 'paginaPorMes') || marcada(vals, 'paginaPorPeriodo'), apaisada: apaisado,
   }) : null)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const hoja = useMemo(() => (imprimiendo ? hacerHoja() : null), [a, imprimiendo, ef, fiscal.datos, activa, desde, hasta, rango, vals, hoy])
-  const pag = hoja ? hoja.paginas[Math.min(pagina, hoja.paginas.length - 1)] : null
+  const hoja = useMemo(() => (imprimiendo ? hacerHoja() : null), [a, imprimiendo, ef, fiscal.datos, activa, desde, hasta, rango, vals, hoy, apaisado])
   useEffect(() => { if (!hecho) return; const t = window.setTimeout(() => setHecho(null), 8000); return () => window.clearTimeout(t) }, [hecho])
   const paginas = (n: number) => `${n} ${n === 1 ? 'página' : 'páginas'}`
   const nombreDe = (h: Hoja) => nombreDeFichero(h.titulo, desde, hasta)
@@ -442,7 +445,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       setHecho(`No se ha podido hacer el ZIP: ${e instanceof Error ? e.message : String(e)}`)
     } finally { setBajando(false) }
   }
-  const salidas: Salidas = { listo: !!a, enPantalla: imprimiendo, pantalla: () => { setPagina(0); setImprimiendo((x) => !x) }, imprimir, pdf: bajarPdf, xls: bajarExcel, correo,
+  const salidas: Salidas = { listo: !!a, enPantalla: imprimiendo, pantalla: () => setImprimiendo((x) => !x), imprimir, pdf: bajarPdf, xls: bajarExcel, correo,
     ...(que === 'emitidas' || que === 'recibidas' ? { documentos } : {}) }
   const enVentana = useSalidasPropias(salidas)
 
@@ -493,7 +496,14 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
         {a && cosas > 0 && <EstadoFicha tono="ambar" fuerte={`${cosas} ${cosas === 1 ? 'cosa' : 'cosas'} que mirar`} resto="" />}
         {/* E4 · «Ver como se imprime» (la Pantalla de ERP10) y las configuraciones guardadas (la lista de ERP10). */}
         <div className="kl-cabecera-botones">
-          <button type="button" className="kf-boton-hueco" title="Pantalla" disabled={!a} onClick={() => { setPagina(0); setImprimiendo(!imprimiendo) }}>
+          {/* MAY1 · Al mayor nuevo, con la misma cuenta. */}
+          {que === 'mayor' && (
+            <Link className="kf-enlace" to={`${rutaLibros('mayor', 'mayor-nuevo')}?${new URLSearchParams({
+              ...(rango.desde ? { cuenta: rango.hasta && rango.hasta !== rango.desde ? `${rango.desde}-${rango.hasta}` : rango.desde } : {}),
+              ...(ejercicio ? { ejercicio: ejercicio.code } : {}),
+            })}`}>Abrir en el mayor nuevo</Link>
+          )}
+          <button type="button" className="kf-boton-hueco" title="Pantalla" disabled={!a} onClick={() => setImprimiendo(!imprimiendo)}>
             {imprimiendo ? 'Volver al listado' : 'Ver como se imprime'}
           </button>
           <select className="kl-guardadas" aria-label="Configuración guardada" value="" onChange={(e) => {
@@ -519,33 +529,15 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       {hecho && !imprimiendo && <p className="kl-hecho" role="status">{hecho}</p>}
       <div className="kl-cuerpo">
         <div className="kl-izquierda">
-          {imprimiendo && hoja && pag ? (
+          {imprimiendo && hoja ? (
             <>
               <div className="kl-datos kl-barra-hoja">
                 <span className="kl-apoyo" role="status">{hecho ?? 'Así sale en papel y en PDF'}</span>
-                <button type="button" className="kf-flecha" aria-label="Página anterior" disabled={pag.numero <= 1} onClick={() => setPagina(pag.numero - 2)}>‹</button>
-                <span data-prueba="pagina">Página {pag.numero + hoja.primera - 1} de {hoja.paginas.length + hoja.primera - 1}</span>
-                <button type="button" className="kf-flecha" aria-label="Página siguiente" disabled={pag.numero >= hoja.paginas.length} onClick={() => setPagina(pag.numero)}>›</button>
+                <span data-prueba="pagina">{paginas(hoja.paginas.length)}</span>
+                <Orientacion apaisada={hoja.apaisada} poner={setApaisado} clase="kf-boton-hueco" />
                 <span className="kl-hueco" />
               </div>
-              <div className="kl-mesa">
-                <article className="kl-hoja" data-apaisada={hoja.apaisada || undefined} data-compacta={hoja.columnas.length > 8 || undefined} style={{ fontSize: `${(12 * hoja.letra) / 8}px` }} aria-label={`${hoja.titulo}, página ${pag.numero}`}>
-                  <header className="kl-hoja-cabecera">
-                    <div><strong>{hoja.cabecera.empresa}</strong>{hoja.cabecera.nif && <span>N.I.F. {hoja.cabecera.nif}</span>}</div>
-                    <div className="kl-der"><strong>{hoja.titulo}</strong><span>{hoja.cabecera.subtitulo}</span></div>
-                  </header>
-                  <table className="kl-hoja-tabla">
-                    <colgroup>{hoja.anchos.map((w, i, t) => <col key={i} style={{ width: `${(100 * w) / t.reduce((x, y) => x + y, 0)}%` }} />)}</colgroup>
-                    {(hoja.repetirCabecera || pag.numero === 1) && <thead><tr>{hoja.columnas.map((c, i) => <th key={`${c.titulo}${i}`} className={c.cifra ? 'kl-der' : undefined}>{c.titulo}</th>)}</tr></thead>}
-                    <tbody>
-                      {pag.lineas.map((l, i) => (
-                        <tr key={i} data-clase={l.clase}>{l.celdas.map((v, k) => <td key={k} className={hoja.columnas[k]?.cifra ? 'kl-der' : undefined}>{hoja.columnas[k] ? textoCelda(v, hoja.columnas[k]) : ''}</td>)}</tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <footer className="kl-hoja-pie"><span>{textoSigue(pag)}</span><span>{textoPagina(hoja, pag)}</span></footer>
-                </article>
-              </div>
+              <HojaEnPantalla hoja={hoja} />
             </>
           ) : (
             <>
@@ -571,9 +563,9 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                 {conCuentas(que) && (
                   <span className="kl-rango">
                     <span className="kl-apoyo">{que === 'acumulados' ? 'Subcuenta inicial' : 'De la cuenta'}</span>
-                    <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rango.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, desde: v }))} />
+                    <CasillaCuenta id="kl-cuenta-desde" etiqueta="De la cuenta" valor={rangoPuesto.desde} marca="primera" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => alPonerDesde(r, v))} />
                     <span className="kl-apoyo">{que === 'acumulados' ? 'final' : 'a la'}</span>
-                    <CasillaCuenta id="kl-cuenta-hasta" etiqueta="A la cuenta" valor={rango.hasta} marca="última" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, hasta: v }))} />
+                    <CasillaCuenta id="kl-cuenta-hasta" etiqueta="A la cuenta" valor={rangoPuesto.hasta} marca="última" cuentas={cuentas.datos ?? []} poner={(v) => setRango((r) => ({ ...r, hasta: v }))} />
                   </span>
                 )}
               </div>
@@ -741,7 +733,7 @@ function CasillaCuenta({ id, etiqueta, valor, marca, cuentas, poner }: { id: str
   const plan = useMemo(() => cuentas.map((c) => ({ codigo: c.code, nombre: c.name })), [cuentas])
   const t = texto ?? valor
   const encajan = lupa && t ? cuentasQueEncajan(t, plan, digitos).slice(0, 8) : lupa ? plan.slice(0, 8) : []
-  const fijar = (v: string) => { poner(v); setTexto(null); setLupa(false) }
+  const fijar = (v: string) => { poner(cuentaDeListado(v, digitos) ?? v); setTexto(null); setLupa(false) }
   return (
     <span className="kf-con-sugerencias">
       <input id={id} aria-label={etiqueta} className="kl-cuenta" placeholder={marca} value={t} inputMode="numeric" autoComplete="off"
@@ -752,7 +744,7 @@ function CasillaCuenta({ id, etiqueta, valor, marca, cuentas, poner }: { id: str
           if (e.key === 'F4') { e.preventDefault(); setLupa(true); setI(0); return }
           if (e.key === 'ArrowDown' && encajan.length) { e.preventDefault(); setI((x) => Math.min(encajan.length - 1, x + 1)) }
           if (e.key === 'ArrowUp' && encajan.length) { e.preventDefault(); setI((x) => Math.max(0, x - 1)) }
-          if (e.key === 'Enter') { e.preventDefault(); fijar(encajan[i]?.codigo ?? (texto ?? valor).trim()) }
+          if (e.key === 'Enter') { e.preventDefault(); const e0 = (texto ?? valor).trim(); fijar(i === 0 && cuentaDeListado(e0, digitos) ? e0 : encajan[i]?.codigo ?? e0) }
           if (e.key === 'Escape' && lupa) { e.preventDefault(); setLupa(false) }
         }} />
       {encajan.length > 0 && (

@@ -1,0 +1,21 @@
+{
+ "_que": "LEC4 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T09:15Z",
+ "tanda": {
+  "supabase/migrations/20270101T1000_fw01mj_lec4_cliente_con_empresa.sql": "0e3590f0d669a60350e899ad67a9f6a3"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_msnotifica_cliente(uuid,text[])"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

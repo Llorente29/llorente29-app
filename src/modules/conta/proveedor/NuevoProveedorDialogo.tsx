@@ -27,8 +27,10 @@ import { rutaFichaProveedor } from '@/config/navegacion'
 import { useApp } from '@/context/AppContext'
 import { Campo, Dialogo } from '@/modules/conta/proveedor/piezas'
 import { crearProveedor, NifRepetidoError } from '@/modules/conta/services/proveedorService'
-import { tipoEntidadPorNif } from '@/modules/conta/lib/nif'
-import { avisoNifAlta, revisarAlta, textoNifRepetido, valoresInicialesAlta, type ProveedorExistente } from '@/modules/conta/lib/altaProveedor'
+import { ponerProveedorEnEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
+import { esElDeOtra } from '@/modules/conta/nucleo/recibida/buscarProveedor'
+import { nifClave, tipoEntidadPorNif } from '@/modules/conta/lib/nif'
+import { avisoNifAlta, revisarAlta, textoNifRepetido, valoresInicialesAlta, type ProveedorConFicha, type ProveedorExistente } from '@/modules/conta/lib/altaProveedor'
 import type { FichaProveedor } from '@/modules/conta/types'
 import { completarFicha } from '@/modules/conta/lib/fichaDesdeDocumento'
 import { guardarDesdeFactura, type FacturaOrigen } from '@/modules/conta/services/fichaDesdeFacturaService'
@@ -60,13 +62,17 @@ export interface PropsAltaProveedor {
   alCancelar: () => void
   /** Ya creado. Lo que viene después (ir a la ficha, elegirlo, decirlo) es de quien lo abre. */
   alCrear: (proveedor: FichaProveedor) => void
+  /** TER2 · Desde una factura: el que ya tiene ese NIF (aquí o en otra empresa) se elige con su ficha, no se crea otra vez. */
+  alUsar?: (proveedor: ProveedorConFicha) => void
+  /** TER2 · La empresa abierta: el recién creado queda en ella. */
+  empresaId?: string | null
   /** S01b · Desde una factura: lo demás que trae el papel, para revisarlo y guardarlo con su origen. */
   delPapel?: DelPapel
   /** S01b · Dentro de otro formulario (la recibida a mano): sin <form> propio, que no se pueden anidar. */
   sinForm?: boolean
 }
 
-export function FormularioAltaProveedor({ accountId, otros, nombreInicial, nifInicial, textoCrear = 'Crear y completar su ficha', notaNif, alCancelar, alCrear, delPapel, sinForm = false }: PropsAltaProveedor) {
+export function FormularioAltaProveedor({ accountId, otros, nombreInicial, nifInicial, textoCrear = 'Crear y completar su ficha', notaNif, alCancelar, alCrear, alUsar, empresaId = null, delPapel, sinForm = false }: PropsAltaProveedor) {
   const { userProfile, authUserId } = useApp()
   const [iniciales] = useState(() => valoresInicialesAlta(nombreInicial, nifInicial))
   const [name, setName] = useState(iniciales.nombre)
@@ -84,6 +90,9 @@ export function FormularioAltaProveedor({ accountId, otros, nombreInicial, nifIn
   const nifAlMomento = useMemo(() => avisoNifAlta(nif), [nif])
   const nota = useMemo(() => (notaNif && nif.trim() && !nifAlMomento ? notaNif(nif) : null), [notaNif, nif, nifAlMomento])
 
+  // TER2 · Sin NIF la base no puede decir que ya está: si en otra empresa hay uno con ese mismo nombre y sin NIF, se ofrece (y se puede crear otro).
+  const conEseNombre = useMemo(() => (alUsar && !nif.trim() ? otros.find((o) => o.id && o.deOtra && !nifClave(o.taxId) && esElDeOtra(name, { nombre: o.name, nif: null })) ?? null : null), [alUsar, nif, name, otros])
+
   async function enviar(e?: React.FormEvent) {
     e?.preventDefault()
     const r = revisarAlta({ nombre: name, nif }, otros)
@@ -97,6 +106,8 @@ export function FormularioAltaProveedor({ accountId, otros, nombreInicial, nifIn
         nifComprobado: !!norm, entityKind: norm ? tipoEntidadPorNif(norm) : null,
         createdBy: authUserId ?? null, createdByName: userProfile?.displayName ?? null,
       })
+      // TER2 · En un despacho, queda en esta empresa. Si no se puede apuntar, el alta vale igual: en cuanto se guarde la factura, ya es suyo.
+      if (empresaId) await ponerProveedorEnEmpresa(empresaId, creado.id).catch((e4: unknown) => console.error('[alta de proveedor] no queda apuntado en la empresa', e4))
       if (delPapel) {
         // Lo demás del papel, con la misma regla que al validar (ficha recién creada: todo le falta).
         const c = completarFicha({ nif: norm, nombreFiscal: null, calle: null, codigoPostal: null, ciudad: null },
@@ -116,7 +127,7 @@ export function FormularioAltaProveedor({ accountId, otros, nombreInicial, nifIn
       alCrear(creado)
     } catch (e2) {
       // X24 · La base lo ha parado por el NIF: la misma frase, con «Abrirlo», no un error.
-      if (e2 instanceof NifRepetidoError) setRepetido(e2.repetido)
+      if (e2 instanceof NifRepetidoError) setRepetido({ ...e2.repetido, deOtra: otros.find((o) => o.id === e2.repetido.id)?.deOtra })
       else setFallo(e2 instanceof Error ? e2.message : 'No se pudo crear.')
       setOcupado(false)
     }
@@ -134,13 +145,17 @@ export function FormularioAltaProveedor({ accountId, otros, nombreInicial, nifIn
       <Campo campo="nuevo-name" etiqueta="Nombre con el que lo conocéis" error={errores.nombre} ayuda={delPapel && !iniciales.nombre ? NO_VIENE : undefined}>
         {(p) => <input {...p} className="cx-input" value={name} onChange={(e) => setName(e.target.value)} />}
       </Campo>
+      {conEseNombre && alUsar && (
+        <p className="cx-ayuda" role="status" data-prueba="mismo-nombre">En otra empresa ya hay un «{conEseNombre.name}», sin NIF. <button type="button" className="cx-enlace" onClick={() => alUsar(conEseNombre as ProveedorConFicha)}>Usar su ficha</button></p>
+      )}
       <Campo campo="nuevo-nif" etiqueta="NIF (opcional)" error={repetido ? null : errores.nif ?? nifAlMomento} aviso={repetido ? null : nota}
         ayuda={delPapel ? (iniciales.nif ? 'Lo comprobamos al momento.' : `${NO_VIENE} Si lo tienes, lo comprobamos al momento.`) : 'Lo comprobamos al momento. El resto se completa en su ficha.'}>
         {(p) => <input {...p} className="cx-input" value={nif} onChange={(e) => { setNif(e.target.value); setRepetido(null) }} autoCapitalize="characters" />}
       </Campo>
       {repetido && (
         <div className="cx-aviso" role="alert" data-prueba="nif-repetido">
-          {textoNifRepetido('archivado' in repetido && repetido.archivado ? `${repetido.name} (archivado)` : repetido.name)}{repetido.id && <> <Link to={rutaFichaProveedor(repetido.id)}>Abrirlo</Link></>}
+          {textoNifRepetido('archivado' in repetido && repetido.archivado ? `${repetido.name} (archivado)` : repetido.name, repetido.deOtra)}
+          {alUsar && repetido.id && !('archivado' in repetido && repetido.archivado) && <> <button type="button" className="cx-enlace" onClick={() => alUsar(repetido as ProveedorConFicha)}>Usar su ficha</button></>}{repetido.id && <> <Link to={rutaFichaProveedor(repetido.id)}>Abrirlo</Link></>}
         </div>
       )}
       {delPapel && (

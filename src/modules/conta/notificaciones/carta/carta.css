@@ -1,0 +1,38 @@
+/* src/modules/conta/notificaciones/carta/carta.css · NOT5 · Una carta abierta y sus cinco pasos. Solo tokens --s-*. El amarillo es lo que dice la carta. */
+.ntc { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); --ntc-carta: #FFF3B0; --ntc-carta-tinta: #18181B; }
+.ntc-arriba { display: grid; gap: var(--s-2); justify-items: stretch; outline: none; }
+.ntc-arriba > .s-boton { justify-self: start; }
+.ntc mark { padding: 1px 3px; border-radius: 3px; background: var(--ntc-carta); color: var(--ntc-carta-tinta); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.ntc-barra { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2) var(--s-5); padding: var(--s-3) var(--s-4); border: 1px solid var(--s-borde-decorativo); border-radius: 12px; background: var(--s-superficie); }
+.ntc-pasos { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin: 0; padding: 0; list-style: none; }
+.ntc-pasos button { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 36px; padding: 0; border: 0; background: none; color: var(--s-apoyo); font: inherit; font-size: var(--s-t-m); font-weight: var(--s-peso-medio); cursor: pointer; }
+.ntc-pasos button:focus-visible { outline: none; box-shadow: var(--s-foco); border-radius: var(--s-radio-boton); }
+.ntc-pasos b { display: grid; place-items: center; box-sizing: border-box; width: 24px; height: 24px; border: 1.5px solid var(--s-borde-control); border-radius: 50%; font-size: 12px; font-weight: var(--s-peso-fuerte); }
+.ntc-pasos [data-hecho] { color: var(--s-tinta); }
+.ntc-pasos [data-hecho] b { border-color: var(--s-accion); background: var(--s-accion); color: var(--s-superficie); }
+.ntc-pasos [aria-current] { color: var(--s-tinta); font-weight: var(--s-peso-fuerte); }
+.ntc-pasos [aria-current] b { border-color: var(--s-tinta); background: var(--s-tinta); color: var(--s-superficie); }
+.ntc-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); align-items: start; gap: var(--s-6) var(--s-8); }
+.ntc-papel, .ntc-paso { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-4); min-width: 0; }
+.ntc-pdf { box-sizing: border-box; width: 100%; height: min(78vh, 900px); border: 1px solid var(--s-borde-decorativo); border-radius: 4px; background: var(--s-superficie); box-shadow: var(--s-sombra); }
+.ntc-hoja { display: grid; gap: var(--s-3); padding: var(--s-8); border: 1px solid var(--s-borde-decorativo); border-radius: 2px; background: var(--s-superficie); box-shadow: var(--s-sombra); font-size: var(--s-t-m); line-height: 1.55; overflow-wrap: anywhere; }
+.ntc-hoja p, .ntc-titulo p, .ntc-paso p { margin: 0; }
+.ntc-datos summary { cursor: pointer; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+.ntc-datos[open] summary { margin-bottom: var(--s-3); }
+.ntc-titulo { display: grid; gap: var(--s-1); }
+.ntc-titulo h2 { margin: 0; font-size: 22px; font-weight: var(--s-peso-fuerte); line-height: 1.25; letter-spacing: -0.015em; text-wrap: balance; }
+.ntc-titulo p { color: var(--s-apoyo); font-size: var(--s-t-m); line-height: 1.5; }
+.nbz-bloque .ntc-resumen { color: var(--s-tinta); font-size: var(--s-t-m); line-height: 1.5; }
+.nbz-bloque ul.ntc-cuadros { display: flex; flex-wrap: wrap; gap: 6px; padding: 0; list-style: none; }
+.ntc-cuadros li { display: grid; place-items: center; width: 34px; height: 38px; border: 1px solid var(--s-accion-borde); border-radius: 5px; background: var(--s-accion-suave); color: var(--s-accion); font-size: 12px; font-weight: var(--s-peso-fuerte); }
+.ntc-cuadros li[data-falta] { border: 1.5px dashed var(--s-falta); background: var(--s-falta-fondo); color: var(--s-falta); }
+.ntc-falta { display: grid; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.ntc-falta li { padding: var(--s-3) var(--s-4); border-left: 3px solid var(--s-falta); border-radius: 4px; background: var(--s-superficie); font-size: var(--s-t-m); font-weight: var(--s-peso-medio); overflow-wrap: anywhere; }
+.nbz-bloque .ntc-mensaje { color: var(--s-tinta); font-size: var(--s-t-m); line-height: 1.5; }
+.ntc-borrador { display: grid; gap: var(--s-3); }
+.ntc-borrador .nbz-borrador { min-height: 420px; padding: var(--s-5); font-size: var(--s-t-m); line-height: 1.6; }
+.ntc-presentar { display: grid; gap: var(--s-4); margin: 0; padding: 0; list-style: none; counter-reset: ntc; }
+.ntc-presentar li { position: relative; display: grid; gap: var(--s-2); padding: 0 0 var(--s-4) 40px; border-bottom: 1px solid var(--s-borde-decorativo); counter-increment: ntc; }
+.ntc-presentar li::before { content: counter(ntc); position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--s-tinta); color: var(--s-superficie); font-size: 13px; font-weight: var(--s-peso-fuerte); }
+.ntc-presentar p { color: var(--s-apoyo); font-size: var(--s-t-s); }
+@media (max-width: 760px) { .ntc-barra { position: static; } .ntc-paso { order: -1; } .ntc-hoja { padding: var(--s-5); } }

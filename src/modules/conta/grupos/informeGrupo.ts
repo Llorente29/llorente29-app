@@ -29,6 +29,14 @@ export interface EmpresaConSaldos {
 export interface FilaGrupo { id: string; texto: string; total: boolean; nivel: number; empresas: number[]; entre: number | null; grupo: number }
 export interface TablaGrupo { titulo: string; filas: FilaGrupo[] }
 
+const claveNif = (nif: string | null): string => (nif ?? '').replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+/** NIF1 · Las del grupo, arriba, y las demás que se pueden meter. Otra ficha con el NIF de una que ya está es la misma empresa: no se ofrece. */
+export function paraElegir<T extends { id: string; nif: string | null }>(delGrupo: readonly T[], elegibles: readonly T[]): T[] {
+  const ids = new Set(delGrupo.map((e) => e.id))
+  const nifs = new Set(delGrupo.map((e) => claveNif(e.nif)).filter(Boolean))
+  return [...delGrupo, ...elegibles.filter((e) => !ids.has(e.id) && !nifs.has(claveNif(e.nif)))]
+}
+
 /** El modelo con el que se comparan: el de todas si coinciden; si no, el abreviado. */
 export const modeloComun = (empresas: readonly Pick<EmpresaConSaldos, 'modelo'>[]): Modelo =>
   empresas.length > 0 && empresas.every((e) => e.modelo === empresas[0].modelo) ? empresas[0].modelo : 'abreviado'

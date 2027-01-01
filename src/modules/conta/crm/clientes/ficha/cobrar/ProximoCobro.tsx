@@ -1,7 +1,7 @@
 // src/modules/conta/crm/clientes/ficha/cobrar/ProximoCobro.tsx
 //
 // Lo primero de la pestaña Cobros: qué se le va a cobrar, qué día y con qué líneas (la nota de cargo del mes, preparada o
-// estimada: notaDeCargo/datosNota.ts), y lo que se puede hacer con ello: añadir un cobro puntual, dejar el mes sin cobrar e
+// estimada: notaDeCargo/datosNota.ts; si lo cobra GoCardless, sus cargos de allí: cobroDeGocardless.ts), y lo que se puede hacer con ello: añadir un cobro puntual, dejar el mes sin cobrar e
 // ir a aprobarlo. Aquí no se cobra nada: el cargo sale con los cerrojos de siempre.
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -20,12 +20,6 @@ import { ORIGEN_EN_PALABRAS, type AvisoNota, type NotaPanel, type OrigenLinea, t
 const TONO: Record<Tono, TonoChip> = { bien: 'verde', aviso: 'ambar', mal: 'rojo', neutro: 'gris' }
 const TONO_ORIGEN: Record<OrigenLinea, TonoChip> = { cuota: 'azul', suelto: 'cielo', laboral: 'violeta' }
 const soloMes = (mesTexto: string) => mesTexto.replace(/ de \d{4}$/, '')
-/** «Cambiar» está en cada servicio de «Su tarifa», en la misma pestaña: se lleva allí y se deja listo el primero. */
-const irASuTarifa = () => {
-  const t = document.getElementById('su-tarifa')
-  t?.scrollIntoView({ block: 'center' })
-  t?.querySelector<HTMLButtonElement>('.f4-prox-lineas button')?.focus()
-}
 const conMayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 function Avisos({ avisos }: { avisos: readonly AvisoNota[] }) {
@@ -54,8 +48,8 @@ function Lineas({ n }: { n: NotaPanel }) {
       </ul>
       {n.cifras ? (
         <dl className="f4-prox-suma">
-          <div><dt>Base</dt><dd>{n.cifras.base}</dd></div>
-          <div><dt>IVA</dt><dd>{n.cifras.iva}</dd></div>
+          {n.cifras.base && <div><dt>Base</dt><dd>{n.cifras.base}</dd></div>}
+          {n.cifras.iva && <div><dt>IVA</dt><dd>{n.cifras.iva}</dd></div>}
           {n.cifras.retencion && <div><dt>Retención</dt><dd>{n.cifras.retencion}</dd></div>}
           <div className="f4-prox-total"><dt>Se le cobrará</dt><dd>{n.cifras.total}</dd></div>
         </dl>
@@ -67,7 +61,7 @@ function Lineas({ n }: { n: NotaPanel }) {
   )
 }
 
-function DeEmpresa({ e, ctx, varias, alAnadir }: { e: NotaDeEmpresa; ctx: ContextoFicha; varias: boolean; alAnadir: () => void }) {
+function DeEmpresa({ e, ctx, varias, alAnadir, alCambiarPrecio }: { e: NotaDeEmpresa; ctx: ContextoFicha; varias: boolean; alAnadir: () => void; alCambiarPrecio: () => void }) {
   const avisar = useAviso()
   const refrescar = useRefrescarCobro(ctx.cuenta)
   const mes = e.proximo.hay ? e.proximo.nota.mes : e.proximo.mes
@@ -81,17 +75,21 @@ function DeEmpresa({ e, ctx, varias, alAnadir }: { e: NotaDeEmpresa; ctx: Contex
     setOcupado(true); setFallo(null)
     try { avisar(await f()); setPorque(null); await refrescar() } catch (x) { setFallo((x as Error).message) } finally { setOcupado(false) }
   }
-  const titulo = n && !fuera.data ? `Próximo cobro: ${diaLargoDe(n.cargo.fecha) ?? n.cargo.texto}` : `Próximo cobro: ${mesTexto}`
-  const estado = fuera.data ? <Chip tono="rojo">{conMayuscula(mesTexto)} no se cobra</Chip>
+  // Lo cobra GoCardless: dejarlo fuera del mes en Sumied no para su cargo, así que ni se ofrece ni lo tapa (el aviso lo dice).
+  const deGc = n?.modo === 'gocardless'
+  const estaFuera = deGc ? null : fuera.data
+  const titulo = n && !estaFuera ? `Próximo cobro: ${diaLargoDe(n.cargo.fecha) ?? n.cargo.texto}` : `Próximo cobro: ${mesTexto}`
+  const estado = estaFuera ? <Chip tono="rojo">{conMayuscula(mesTexto)} no se cobra</Chip>
     : !n ? <Chip tono="gris">{e.proximo.hay ? '' : e.proximo.titulo}</Chip>
+    : deGc ? <Chip tono={n.cargoCreado ? 'verde' : 'gris'} titulo={n.marca}>{n.cargoCreado ? 'Cargo creado en GoCardless' : 'Lo cobra GoCardless'}</Chip>
     : n.modo === 'estimada' ? <Chip tono="ambar" titulo={n.marca}>Estimado, sin preparar</Chip>
     : <Chip tono={TONO[n.estado?.tono ?? 'neutro']} titulo={n.marca}>{n.estado?.texto ?? 'Preparado'}{n.numero ? ` · ${n.numero}` : ''}</Chip>
   return (
     <div className="f4-prox" data-prueba="proximo-cobro">
       <Tarjeta titulo={titulo} etiqueta="Próximo cobro" sub={varias ? e.empresa ?? undefined : undefined} derecha={estado}>
-        {fuera.data ? (
+        {estaFuera ? (
           <>
-            <p>Este cliente queda fuera del cobro de {mesTexto}. Motivo: {fuera.data.motivo}.{fuera.data.por ? ` Lo dijo ${fuera.data.por}.` : ''}</p>
+            <p>Este cliente queda fuera del cobro de {mesTexto}. Motivo: {estaFuera.motivo}.{estaFuera.por ? ` Lo dijo ${estaFuera.por}.` : ''}</p>
             <div className="f4-prox-botones">
               <button type="button" className="eq-boton" disabled={ocupado} onClick={() => void hacer(() => volverAIncluirEnElMes(e.empresaId, mes, ctx.partyId))}>{ocupado ? 'Incluyendo…' : 'Volver a incluirlo'}</button>
             </div>
@@ -101,13 +99,14 @@ function DeEmpresa({ e, ctx, varias, alAnadir }: { e: NotaDeEmpresa; ctx: Contex
             {n ? <Lineas n={n} /> : <p>{e.proximo.hay ? '' : e.proximo.porque}</p>}
             {n && n.parado.length > 0 && <div className="f4-aviso f4-aviso-rojo" role="alert"><AlertTriangle size={15} aria-hidden /><span><b>Está parado: así no se cobra.</b> {n.parado.join('. ')}.</span></div>}
             {n?.pideClic && <div className="f4-aviso f4-aviso-ambar" role="status"><AlertTriangle size={15} aria-hidden /><span><b>{n.pideClic.texto}.</b> {n.pideClic.detalle}</span></div>}
-            <CuotaAprobada cuenta={ctx.cuenta} partyId={ctx.partyId} empresaId={e.empresaId} mes={mes} />
+            {deGc && <p className="f4-tenue">Es lo que GoCardless va a cobrarle, solo de esta empresa. Los importes son los de GoCardless.</p>}
+            {!deGc && <CuotaAprobada cuenta={ctx.cuenta} partyId={ctx.partyId} empresaId={e.empresaId} mes={mes} />}
             <div className="f4-prox-botones">
               <button type="button" className="eq-boton eq-boton-accion" onClick={alAnadir}><Plus size={14} aria-hidden />Añadir cobro puntual</button>
-              {n && !n.numero && <button type="button" className="eq-boton" onClick={irASuTarifa}>Cambiar un precio</button>}
-              {n && !n.numero && <button type="button" className="eq-boton" aria-expanded={porque !== null} onClick={() => { setPorque(porque === null ? '' : null); setFallo(null) }}>No cobrar {mesTexto}</button>}
-              <Link className="eq-boton" to={rutaConta(CONTA.rutas.cuotasDelMes)}>Facturar el mes</Link>
-              <Link className="eq-boton" to={rutaCobroGestoria(e.empresaId, mes)}>Revisar el cobro</Link>
+              {n && !deGc && !n.numero && <button type="button" className="eq-boton" onClick={alCambiarPrecio}>Cambiar un precio</button>}
+              {n && !deGc && !n.numero && <button type="button" className="eq-boton" aria-expanded={porque !== null} onClick={() => { setPorque(porque === null ? '' : null); setFallo(null) }}>No cobrar {mesTexto}</button>}
+              {!deGc && <Link className="eq-boton" to={rutaConta(CONTA.rutas.cuotasDelMes)}>Facturar el mes</Link>}
+              {!deGc && <Link className="eq-boton" to={rutaCobroGestoria(e.empresaId, mes)}>Revisar el cobro</Link>}
             </div>
             {n?.numero && <p className="f4-tenue">Ya tiene su nota emitida: este cobro no se cambia. Lo que falte se cobra aparte o entra en el mes siguiente.</p>}
             {porque !== null && (
@@ -127,11 +126,11 @@ function DeEmpresa({ e, ctx, varias, alAnadir }: { e: NotaDeEmpresa; ctx: Contex
   )
 }
 
-export default function ProximoCobro({ ctx, alAnadir }: { ctx: ContextoFicha; alAnadir: () => void }) {
+export default function ProximoCobro({ ctx, alAnadir, alCambiarPrecio }: { ctx: ContextoFicha; alAnadir: () => void; alCambiarPrecio: () => void }) {
   const q = ctx.nota
   if (!q || q.isLoading) return <Tarjeta titulo="Próximo cobro"><Esqueleto filas={4} etiqueta="Calculando su próximo cobro…" /></Tarjeta>
   if (q.isError) return <Tarjeta titulo="Próximo cobro"><p className="eq-error" role="alert">No se ha podido leer: {(q.error as Error).message}</p></Tarjeta>
   const empresas = q.data?.porEmpresa ?? []
   if (empresas.length === 0) return <Tarjeta titulo="Próximo cobro"><p>No le cobra ninguna empresa del despacho.</p></Tarjeta>
-  return <>{empresas.map((e) => <DeEmpresa key={e.empresaId} e={e} ctx={ctx} varias={empresas.length > 1} alAnadir={alAnadir} />)}</>
+  return <>{empresas.map((e) => <DeEmpresa key={e.empresaId} e={e} ctx={ctx} varias={empresas.length > 1} alAnadir={alAnadir} alCambiarPrecio={alCambiarPrecio} />)}</>
 }
