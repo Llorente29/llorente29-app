@@ -78,6 +78,8 @@ describe('elegirAdjuntos', () => {
   })
   it('busca desde la fecha que se le dice, y solo lo que manda el despacho', () => {
     for (const q of busquedas('2026-04-01', 'Contacto@ejemplo.invalid')) expect(q).toMatch(/from:ejemplo\.invalid after:2026\/04\/01$/)
+    // Gmail busca por palabras enteras: «130» no encuentra «M130 3T 2026.pdf».
+    expect(busquedas('2026-04-01', 'Contacto@ejemplo.invalid').some((q) => q.startsWith('filename:M130 '))).toBe(true)
   })
   it('un correo de otro no vale, aunque se parezca', () => {
     const b = 'contacto@ejemplo.invalid'
