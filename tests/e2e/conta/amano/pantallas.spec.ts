@@ -23,6 +23,8 @@ async function otroPeriodo(periodo: Locator, fecha: () => Promise<string>) {
     otro = await periodo.evaluate((s) => { const v = (s as HTMLSelectElement).value; return [...(s as HTMLSelectElement).options].filter((o) => o.value && o.value !== v && !o.disabled).map((o) => ({ id: o.value, anio: o.text }))[0] ?? null })
     return otro?.anio ?? null
   }, { message: 'la empresa de prueba tiene otro ejercicio abierto', timeout: 20_000 }).not.toBeNull()
+  // Como una persona: el clic en la casilla suelta antes la de la fecha, que a veces tiene el cursor.
+  await periodo.click()
   await periodo.selectOption(otro!.id)
   await expect(periodo).toHaveValue(otro!.id)
   await expect.poll(fecha).toContain(otro!.anio)
