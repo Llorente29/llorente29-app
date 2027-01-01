@@ -109,7 +109,10 @@ export default function ClientesPage() {
   }, [lista, agrupar])
   const equipo = useMemo(() => [...new Map(delGrupo.filter((f) => f.x.contable && f.quien).map((f) => [f.x.contable!, f.quien!]))].sort((a, b) => a[1].localeCompare(b[1], 'es')), [delGrupo])
 
-  const abrir = () => guardarListaDeOrigen({ ids: lista.map((f) => f.id), etiqueta: `Clientes · ${GRUPOS.find((g) => g.id === grupo)!.etiqueta}` })
+  const abrir = () => {
+    performance.mark?.('ficha-clic') // lo que tarda en abrir la ficha se mide desde aquí
+    guardarListaDeOrigen({ ids: lista.map((f) => f.id), etiqueta: `Clientes · ${GRUPOS.find((g) => g.id === grupo)!.etiqueta}${texto.trim() ? ` · «${texto.trim()}»` : ''}` })
+  }
   const entrar = (e: string) => { if (e !== activa?.id) elegir(e); navegar(DE_SIEMPRE.libros()) }
   const listo = !q.isPending && !extrasQ.isPending && !(cobradoras.length > 0 && debeQ.isPending)
   const elegirGrupo = (g: Grupo | 'todos') => { setGrupo(g); setHasta(DE_100_EN_100) }
