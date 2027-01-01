@@ -8,7 +8,7 @@ import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { AREAS, HOY, INICIO, REVISAR } from '@/modules/conta/menu/datosMenu'
 import { areasQueSalen, cuentaDelArea, dondeEstas, sueltasQueSalen, todasLasQueSalen } from '@/modules/conta/menu/modeloMenu'
 import { conMisPermisos } from '@/modules/conta/menu/permisosDelMenu'
-import { abrirCliente, cerrarCliente, leerAbiertos, TOPE_CLIENTES, type Abiertos } from '@/modules/conta/menu/ordenado/clientesAbiertos'
+import { abrirCliente, cerrarCliente, colorDe, coloresDe, leerAbiertos, TOPE_CLIENTES, type Abiertos } from '@/modules/conta/menu/ordenado/clientesAbiertos'
 import { esUnDespacho, fichaDeLaDireccion, ordenarMenu, SIN_SITIO } from '@/modules/conta/menu/ordenado/ordenar'
 import { CLIENTE, DESPACHO, DE_UNA_EMPRESA, PERSONA, SOLO_DE_UN_DESPACHO, VISTAS, ZONAS_CLIENTE, ZONAS_DESPACHO, ZONAS_EMPRESA } from '@/modules/conta/menu/ordenado/reparto'
 
@@ -122,5 +122,20 @@ describe('Menú ordenado · los clientes abiertos', () => {
   })
   it('lo guardado que no se entiende no rompe nada', () => {
     for (const x of [null, '{roto', '[]', '{"clientes":3}', '{"clientes":[{"nombre":1}]}']) expect(leerAbiertos(x).clientes).toEqual([])
+  })
+})
+
+describe('Menú ordenado · el color de cada cliente', () => {
+  const c = (empresa: string, color: number) => ({ ficha: null, empresa, nombre: empresa, nif: null, color, url: '/conta' })
+  it('manda el que su empresa ha elegido, y nadie más abierto lo lleva', () => {
+    const elegidos = new Map([['b', { color: '#1E63C9', serie: 2 }]])
+    expect(coloresDe([c('a', 2), c('b', 5), c('d', 3)], elegidos)).toEqual([colorDe(4), '#1E63C9', colorDe(3)])
+  })
+  it('sin elegir, cada uno el suyo de serie', () => {
+    expect(coloresDe([c('a', 2), c('b', 5)], new Map())).toEqual([colorDe(2), colorDe(5)])
+  })
+  it('dos que han elegido el mismo lo llevan los dos', () => {
+    const suyo = { color: '#1E63C9', serie: 2 }
+    expect(coloresDe([c('a', 1), c('b', 5)], new Map([['a', suyo], ['b', suyo]]))).toEqual(['#1E63C9', '#1E63C9'])
   })
 })

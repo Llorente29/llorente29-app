@@ -18,8 +18,8 @@ import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { normal, type Resultado } from '@/modules/conta/marco/nuevo/buscar'
 import { INICIO, type Area, type Pantalla } from '../datosMenu'
 import { buscarEnElMenu, dondeEstas } from '../modeloMenu'
-import { abrirCliente, cerrarCliente, colorDe, colorLibre, esElMismo, useClientesAbiertos, type ClienteAbierto } from './clientesAbiertos'
-import { useClientesDelDespacho, useNombreDelCliente } from './datosClientes'
+import { abrirCliente, cerrarCliente, colorDe, coloresDe, colorLibre, esElMismo, useClientesAbiertos, type ClienteAbierto } from './clientesAbiertos'
+import { useClientesDelDespacho, useColoresElegidos, useNombreDelCliente } from './datosClientes'
 import type { ClienteDelMenu } from './Lado'
 import { esUnDespacho, fichaDeLaDireccion, ordenarMenu, type AreaOrdenada } from './ordenar'
 
@@ -50,6 +50,8 @@ export function usePestanasClientes({ encendido, salen, sueltas, ctx, sabido, al
   const despacho = encendido && sabido && esUnDespacho(ctx)
   const { abiertos, poner } = useClientesAbiertos(accountId)
   const del = useClientesDelDespacho(accountId, despacho)
+  const elegidos = useColoresElegidos(accountId, despacho)
+  const colores = useMemo(() => coloresDe(abiertos.clientes, elegidos), [abiertos.clientes, elegidos])
   const ficha = despacho ? fichaDeLaDireccion(camino) : null
   const suNombre = useNombreDelCliente(accountId, ficha)
   const existe = useCallback((id: string | null | undefined): id is string => !!id && (empresas.some((e) => e.id === id) || (inactivas ?? []).some((e) => e.id === id)), [empresas, inactivas])
@@ -129,7 +131,7 @@ export function usePestanasClientes({ encendido, salen, sueltas, ctx, sabido, al
 
   const nombre = actual?.nombre ?? quien?.nombre ?? null
   const cliente: ClienteDelMenu | null = despacho && enCliente
-    ? { nombre: nombre ?? 'Abriendo el cliente…', nif: actual?.nif ?? quien?.nif ?? null, color: colorDe(actual?.color ?? colorLibre(nombre ?? '', abiertos.clientes)), propia: esPropia, sinEmpresa: !!ficha && del.listo && !suEmpresa }
+    ? { nombre: nombre ?? 'Abriendo el cliente…', nif: actual?.nif ?? quien?.nif ?? null, color: actual ? colores[abiertos.clientes.indexOf(actual)] : (quien?.empresa && elegidos.get(quien.empresa)?.color) || colorDe(colorLibre(nombre ?? '', abiertos.clientes)), propia: esPropia, sinEmpresa: !!ficha && del.listo && !suEmpresa }
     : null
   const laOtra = esPropia && propias.length > 1 ? propias[(propias.indexOf(activa!.id) + 1) % propias.length] : null
   const nombreActiva = activa?.nombre ?? ''
@@ -151,6 +153,6 @@ export function usePestanasClientes({ encendido, salen, sueltas, ctx, sabido, al
     /** La empresa, arriba: la del cliente, la del despacho en lo suyo, y siempre en una cuenta sin clientes. En la ficha, solo el nombre. */
     conEmpresaArriba: !encendido || !despacho || enSuEmpresa || conLaPropia,
     fichaArriba: !!ficha,
-    pestanas: { clientes: abiertos.clientes, actual, enElDespacho: !enCliente, irAlDespacho, ir, cerrar, abrirOtro: rutaConta('crm/clientes') },
+    pestanas: { clientes: abiertos.clientes, colores, actual, enElDespacho: !enCliente, irAlDespacho, ir, cerrar, abrirOtro: rutaConta('crm/clientes') },
   }
 }
