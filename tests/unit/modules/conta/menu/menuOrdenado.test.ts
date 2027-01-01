@@ -64,6 +64,19 @@ describe.each(Object.entries(EMPRESAS))('Menú ordenado · %s que no es un despa
   })
 })
 
+describe('Menú ordenado · una cuenta con solo el CRM contratado', () => {
+  const ctx: Contexto = { ...base, interruptores: new Set(), crm: true, soloCrm: true }
+  const m = ordenar(ctx, { ficha: null, hayEmpresa: true })
+  it('lleva lo mismo que el menú de antes: sin Inicio ni pantallas de contabilidad', () => {
+    expect(idsDe(m).sort()).toEqual(salen(ctx).filter((id) => id !== INICIO.id).sort())
+    expect(areasDe(m).flatMap((a) => a.tarjetas).filter((t) => t.titulo === SIN_SITIO)).toEqual([])
+  })
+  it('empieza por sus contactos y acaba en Ajustes', () => {
+    expect(m.cliente.map((a) => a.nombre)).toEqual(['Contactos', 'Mensajes', 'Tareas', 'Ajustes'])
+    expect(m.cliente.some((a) => a.grupo)).toBe(false)
+  })
+})
+
 describe('Menú ordenado · lo del cliente', () => {
   const ctx = DESPACHOS['un despacho con una sociedad']
   it('con ficha y empresa: Ficha y su trabajo; sin empresa, solo la ficha; la propia, Inicio', () => {
