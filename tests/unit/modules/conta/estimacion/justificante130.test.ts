@@ -2,7 +2,7 @@
 // AEAT que saca ERP10 (las cajas de las casillas en x≈464, los importes alineados a la derecha en x≈520 y la misma fila
 // con 1–3 puntos de diferencia). Datos INVENTADOS (NIF 12345678Z, justificante y CSV de prueba).
 import { describe, expect, it } from 'vitest'
-import { JustificanteNoLeido, leerJustificante130, type PaginaTexto, type Trozo } from '@/modules/conta/estimacion/justificante130'
+import { justificante130DeLaEmpresa, JustificanteNoLeido, leerJustificante130, type PaginaTexto, type Trozo } from '@/modules/conta/estimacion/justificante130'
 
 const tz = (x: number, y: number, str: string): Trozo => ({ x, y, str })
 
@@ -108,5 +108,67 @@ describe('leerJustificante130', () => {
   it('el borrador de otro modelo pegado detrás no estorba', () => {
     const borrador: PaginaTexto = { trozos: [tz(100, 800, 'Borrador no válido para su presentación'), tz(464, 600, '10'), tz(520, 600, '99,00')] }
     expect(leerJustificante130([...justificante(), borrador]).casillas['01']).toBe(4155791)
+  })
+})
+
+describe('justificante130DeLaEmpresa', () => {
+  const PRESENTADOR = '12345678Z', CLIENTE = '00000000T', OTRO = '11111111H'
+  /** Un 130 de `nif`, presentado por PRESENTADOR: el modelo lleva el NIF de quien declara y la hoja, el de quien presenta. */
+  const de = (nif: string | null, o: { periodo?: string; csv?: string; cuando?: string; c01?: string } = {}): PaginaTexto[] => {
+    const [hoja, modelo] = justificante(o)
+    return [
+      { trozos: hoja.trozos.map((t) => ({ ...t, str: t.str.replace('PRUEBA0000000001', o.csv ?? 'PRUEBA0000000001').replace('09-10-2030 a las 12:06:45', o.cuando ?? '09-10-2030 a las 12:06:45') })) },
+      { trozos: modelo.trozos.flatMap((t) => t.str !== PRESENTADOR ? [t] : nif ? [{ ...t, str: nif }] : []) },
+    ]
+  }
+  const en = (nif: string, trimestre = 3) => ({ nif, ejercicio: 2030, trimestre })
+
+  it('el NIF de quien lo presentó no vale como el de la empresa', () => {
+    expect(() => justificante130DeLaEmpresa(de(CLIENTE), en(PRESENTADOR))).toThrow(/es de 00000000T, no de esta empresa \(12345678Z\)/)
+    expect(justificante130DeLaEmpresa(de(CLIENTE), en('00.000.000-t')).j.nifDeclarante).toBe(CLIENTE)
+  })
+
+  it('sin NIF en la ficha, o sin verse el de quien declara, no se guarda', () => {
+    expect(() => justificante130DeLaEmpresa(de(CLIENTE), en(''))).toThrow(/no tiene NIF en su ficha/)
+    expect(() => justificante130DeLaEmpresa(de(null), en(PRESENTADOR))).toThrow(/no se ve un único NIF/)
+  })
+
+  it('con varios 130 en el PDF coge el de la empresa y el trimestre, esté donde esté', () => {
+    const pdf = [...de(OTRO), ...de(CLIENTE, { periodo: '2T', csv: 'PRUEBA0000000002' }), ...de(CLIENTE, { csv: 'PRUEBA0000000003' })]
+    expect(justificante130DeLaEmpresa(pdf, en(CLIENTE)).j.csv).toBe('PRUEBA0000000003')
+    expect(justificante130DeLaEmpresa(pdf, en(CLIENTE, 2)).j.csv).toBe('PRUEBA0000000002')
+    expect(() => justificante130DeLaEmpresa(pdf, en(CLIENTE, 1))).toThrow(/es del 2T de 2030 y del 3T de 2030, y estás en el 1T de 2030/)
+    expect(() => justificante130DeLaEmpresa(pdf, en(OTRO, 2))).toThrow(/es del 3T de 2030/)
+  })
+
+  it('de dos del mismo trimestre manda el último; si no se sabe cuál es, ninguno', () => {
+    const uno = de(CLIENTE), otro = de(CLIENTE, { csv: 'PRUEBA0000000002', cuando: '09-10-2030 a las 13:00:00' })
+    expect(justificante130DeLaEmpresa([...otro, ...uno], en(CLIENTE)).j.csv).toBe('PRUEBA0000000002')
+    expect(justificante130DeLaEmpresa([...uno, ...uno], en(CLIENTE)).j.csv).toBe('PRUEBA0000000001')
+    expect(() => justificante130DeLaEmpresa([...uno, ...de(CLIENTE, { csv: 'PRUEBA0000000002' })], en(CLIENTE))).toThrow(/no se sabe cuál es el último/)
+  })
+
+  it('uno posterior del mismo trimestre sin un único NIF no se calla: no se guarda el viejo', () => {
+    const [hoja, modelo] = de(CLIENTE, { csv: 'PRUEBA0000000002', cuando: '15-10-2030 a las 10:00:00' })
+    const dosNif: PaginaTexto[] = [hoja, { trozos: [...modelo.trozos, tz(300, 700, OTRO)] }]
+    expect(() => justificante130DeLaEmpresa([...de(CLIENTE), ...dosNif], en(CLIENTE))).toThrow(/no se ve un único NIF/)
+  })
+
+  it('uno sin hora entre tres del mismo día impide saber el último', () => {
+    const pdf = [...de(CLIENTE, { cuando: '09-10-2030 a las 13:00:00' }), ...de(CLIENTE, { csv: 'PRUEBA0000000002' }), ...de(CLIENTE, { csv: 'PRUEBA0000000003', cuando: '09-10-2030' })]
+    expect(() => justificante130DeLaEmpresa(pdf, en(CLIENTE))).toThrow(/no se sabe cuál es el último/)
+  })
+
+  it('el mismo justificante repetido sin CSV es uno', () => {
+    const uno = de(CLIENTE, { csv: 'ilegible' })
+    expect(justificante130DeLaEmpresa([...uno, ...uno], en(CLIENTE)).j.csv).toBeNull()
+  })
+
+  it('un 130 del PDF que no se puede leer se dice, y no tapa al bueno', () => {
+    const malo = de(CLIENTE, { c01: '1,00', csv: 'PRUEBA0000000002' })
+    const x = justificante130DeLaEmpresa([...malo, ...de(CLIENTE)], en(CLIENTE))
+    expect(x.j.csv).toBe('PRUEBA0000000001')
+    expect(x.sinLeer).toEqual(['Las cifras leídas no casan (03 ≠ 01 − 02).'])
+    expect(() => justificante130DeLaEmpresa(malo, en(CLIENTE))).toThrow(/03 ≠ 01 − 02/)
   })
 })
