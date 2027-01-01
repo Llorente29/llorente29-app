@@ -1,7 +1,8 @@
 // CRM07 · El CRM en el menú: solo para quien lo tiene encendido en su perfil, en los dos marcos, con el nombre de MARCA_CRM.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { crmDeFabrica, MARCA_CRM, PAGINAS_CRM, PAGINAS_CRM_EN_MENU, crmDeLaDireccion, crmQueVale } from '@/modules/conta/crm/menu'
+import { crmContratado, crmSale, MARCA_CRM, PAGINAS_CRM, PAGINAS_CRM_EN_MENU, crmDeLaDireccion, crmQueVale } from '@/modules/conta/crm/menu'
+import { loQueSeVe } from '@/modules/conta/crm/contrato/contrato'
 import { dondeEsta, productosVisibles, pestanasVisibles, type Contexto } from '@/modules/conta/esqueleto/productos'
 import { cintaVisible, MODULOS, modulosVisibles, sitioDe } from '@/modules/conta/nucleo/mapa'
 
@@ -12,8 +13,7 @@ const TODO: Contexto = {
 }
 
 describe('CRM07 · el interruptor de la persona', () => {
-  it('de fábrica, encendido solo en un despacho; la dirección manda, luego el perfil, luego el navegador', () => {
-    expect([crmDeFabrica(true), crmDeFabrica(false)]).toEqual(['encendido', 'apagado'])
+  it('la dirección manda, luego el perfil, luego el navegador', () => {
     expect(crmQueVale({ direccion: null, perfil: null, navegador: null })).toBeNull()
     expect(crmQueVale({ direccion: null, perfil: 'encendido', navegador: 'apagado' })).toBe('encendido')
     expect(crmQueVale({ direccion: 'apagado', perfil: 'encendido', navegador: null })).toBe('apagado')
@@ -26,6 +26,34 @@ describe('CRM07 · el interruptor de la persona', () => {
     expect(crmDeLaDireccion('?vista=motor&crm=apagado')).toBe('apagado')
     expect(crmDeLaDireccion('?crm=1')).toBeNull()
     expect(crmDeLaDireccion('')).toBeNull()
+  })
+})
+
+describe('El CRM se contrata por cuenta', () => {
+  it('manda el interruptor de la cuenta; sin fila, encendido solo en un despacho', () => {
+    expect([crmContratado(null, true), crmContratado(null, false)]).toEqual([true, false])
+    expect([crmContratado(false, true), crmContratado(true, false)]).toEqual([false, true])
+  })
+  it('la persona lo puede quitar de su menú, pero no encender sin contratar', () => {
+    expect(crmSale({ contratado: true, persona: null })).toBe(true)
+    expect(crmSale({ contratado: true, persona: 'apagado' })).toBe(false)
+    expect(crmSale({ contratado: false, persona: 'encendido' })).toBe(false)
+  })
+  it('si es lo único contratado, sale siempre', () => {
+    expect(crmSale({ contratado: true, persona: 'apagado', soloCrm: true })).toBe(true)
+  })
+  it('sin contratar, las pantallas del CRM enseñan el aviso; mientras no se sabe, no', () => {
+    expect(loQueSeVe('crm', '/conta/crm/tareas', { contratado: false, soloCrm: false })).toBe('sin-crm')
+    expect(loQueSeVe('crm', '/conta/crm/tareas', { contratado: true, soloCrm: false })).toBe('pantalla')
+    expect(loQueSeVe('crm', '/conta/crm/tareas', null)).toBe('pantalla')
+    expect(loQueSeVe('conta', '/conta/libros/diario', { contratado: false, soloCrm: false })).toBe('pantalla')
+  })
+  it('con solo el CRM: la entrada es Hoy, los Ajustes se abren y la contabilidad no', () => {
+    const solo = { contratado: true, soloCrm: true }
+    expect(loQueSeVe('conta', '/conta/inicio', solo)).toBe('hoy')
+    expect(loQueSeVe('conta', '/conta/ajustes/empresa', solo)).toBe('pantalla')
+    expect(loQueSeVe('conta', '/conta/libros/diario', solo)).toBe('sin-conta')
+    expect(loQueSeVe('crm', '/conta/crm/hoy', solo)).toBe('pantalla')
   })
 })
 

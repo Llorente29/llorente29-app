@@ -7,7 +7,7 @@
 // quién se le puede hacer se SIMULAN en lo que lee el navegador, y el paso de los libros se comprueba y no se manda (lo prueba el SQL de la tanda):
 // staging no recibe facturas. Todo inventado (T11).
 import { test, expect, type Page, type Route } from '@playwright/test'
-import { CUENTA_A, entrarComo, pedirSesion, anonKey, STAGING_URL, type Sesion } from '../sesion'
+import { CUENTA_A, entrarComo, pedirSesion, anonKey, STAGING_URL, type Sesion, conCrmContratado } from '../sesion'
 import { clienteInventado } from './mesa-datos'
 
 const ANO = 2025
@@ -122,6 +122,7 @@ test('pre-rentas: preparar varias, ver lo que falta, volver a calcular y el enla
   await expect(pre).not.toContainText('apúntalas en «Deducciones»')
 
   // El enlace de los avisos y las tareas a su ficha del CRM abre la mesa.
+  await conCrmContratado(page)
   await page.goto(`/conta/crm?ficha=${r1.registro_id}`)
   await expect(page).toHaveURL(/\/conta\/renta\/declaraciones\?.*ficha=/, { timeout: 30_000 })
   await expect(panel).toBeVisible({ timeout: 30_000 })

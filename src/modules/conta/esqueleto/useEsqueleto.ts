@@ -11,12 +11,12 @@
 //   · Mientras se lee la empresa, nada de hostelería ni de Diez: mejor que
 //     salga un momento tarde que un momento de más.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { crearPreferencias, guardarPreferencias, leerContexto, leerPreferencias } from '@/modules/conta/services/esqueletoService'
 import { DE_SERIE, deNavegador, type Preferencias } from './preferencias'
 import type { Analitica, Contexto } from './productos'
 import { analiticaSabida } from './analiticaSabida'
-import { ponerCuentaDeDespacho, useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
+import { ponerCuentaDelCrm, useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 import { useRentaEnElMenu } from '@/modules/conta/renta/useRentaEnElMenu'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
@@ -106,10 +106,14 @@ export function useContextoEsqueleto(accountId: string | null, companyId: string
     return () => { vivo = false }
   }, [accountId, companyId, clave, vuelta])
   const alDia = estado.clave === clave
-  // CRM07 · El CRM en el menú es de la PERSONA (su perfil); si no ha dicho nada, sale en las cuentas de despacho. Se suma
-  // aquí y lo ven todos los marcos.
-  const despacho = alDia && !estado.error ? estado.ctx.asesoria === true : null
-  useEffect(() => { if (despacho !== null) ponerCuentaDeDespacho(despacho) }, [despacho])
+  // CRM07 · El CRM sale si la CUENTA lo tiene contratado y la PERSONA no lo ha quitado (crm/menu.ts). Se suma aquí y lo ven
+  // todos los marcos.
+  const sabido = alDia && !estado.error ? estado.ctx : null
+  // Antes de pintar: el menú no sale un momento sin el CRM.
+  useLayoutEffect(() => {
+    // Sin saber si lo tiene contratado (no ha contestado la base), se queda lo que ya se supiera.
+    if (sabido && sabido.crmContratado !== undefined) ponerCuentaDelCrm({ despacho: sabido.asesoria === true, contratado: sabido.crmContratado, soloCrm: sabido.soloCrm === true })
+  }, [sabido])
   const crm = useCrmEnElMenu()
   const ctxBase = alDia ? estado.ctx : CONTEXTO_VACIO
   // Renta P1 · Lo mismo para «Renta» (renta/menu.ts).

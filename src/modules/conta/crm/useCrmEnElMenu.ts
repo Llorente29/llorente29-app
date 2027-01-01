@@ -1,9 +1,10 @@
 // src/modules/conta/crm/useCrmEnElMenu.ts
 //
 // CRM07 · Dónde vive el interruptor «el CRM en el menú» (menu.ts dice qué vale): en el perfil de la persona
-// (user_metadata, `sumied_crm`), copiado en este navegador para que el menú no parpadee al entrar.
+// (user_metadata, `sumied_crm`), copiado en este navegador para que el menú no parpadee al entrar. Y si la cuenta lo tiene
+// contratado, que lo dice el esqueleto en cuanto lo lee.
 //
-// Lo de este navegador solo vale mientras se lee el perfil: leído, manda el perfil (y si no dice nada, lo de fábrica: encendido en un despacho). Así
+// Lo de este navegador solo vale mientras se lee el perfil: leído, manda el perfil (y si no dice nada, sale si está contratado). Así
 // otra persona que entre después en el mismo ordenador no hereda el menú de la anterior.
 //
 // Si el perfil no se puede guardar (sin red), queda en este navegador y se vuelve a intentar al siguiente cambio: nunca
@@ -12,7 +13,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
-import { CLAVE_NAVEGADOR_CRM, CLAVE_PERFIL_CRM, crmDeFabrica, crmDeLaDireccion, crmQueVale, type EstadoCrm } from './menu'
+import { CLAVE_NAVEGADOR_CRM, CLAVE_PERFIL_CRM, crmDeLaDireccion, crmQueVale, crmSale, type EstadoCrm } from './menu'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
 const leerLocal = (k: string): string | null => { try { return almacen()?.getItem(k) ?? null } catch { return null } }
@@ -24,8 +25,9 @@ let estado: EstadoCrm | null = crmQueVale({
   perfil: null,
   navegador: leerLocal(CLAVE_NAVEGADOR_CRM),
 })
-/** ¿La cuenta en la que está es un despacho? Lo dice el esqueleto en cuanto lo sabe (useContextoEsqueleto). */
-let enDespacho = false
+/** Lo de la cuenta en la que está; null hasta que el esqueleto lo sabe (useContextoEsqueleto). */
+export interface CuentaDelCrm { despacho: boolean; contratado: boolean; soloCrm: boolean }
+let cuenta: CuentaDelCrm | null = null
 const oyentes = new Set<() => void>()
 const avisar = () => oyentes.forEach((f) => f())
 let perfilLeido = false
@@ -61,14 +63,15 @@ function suscribir(f: () => void) {
   return () => { oyentes.delete(f) }
 }
 
-/** De qué cuenta se trata, para lo de fábrica: un despacho lo ve encendido sin hacer nada. */
-export function ponerCuentaDeDespacho(si: boolean) {
-  if (si === enDespacho) return
-  enDespacho = si
+/** Lo que se sabe de la cuenta: si es un despacho, si tiene el CRM contratado y si es lo único que tiene. */
+export function ponerCuentaDelCrm(c: CuentaDelCrm) {
+  if (cuenta && c.despacho === cuenta.despacho && c.contratado === cuenta.contratado && c.soloCrm === cuenta.soloCrm) return
+  cuenta = c
   avisar()
 }
 
-const queVale = (): EstadoCrm => estado ?? crmDeFabrica(enDespacho)
+const queVale = (): EstadoCrm | null => estado
+const laCuenta = () => cuenta
 
 /** Enciende o apaga el CRM en el menú de esta persona: al momento aquí, y en su perfil detrás. */
 export function cambiarCrmEnElMenu(valor: EstadoCrm) {
@@ -80,19 +83,21 @@ export function cambiarCrmEnElMenu(valor: EstadoCrm) {
   void guardarEnPerfil(valor)
 }
 
+/** Lo de la cuenta en la que está, o null mientras no se sabe. */
+export const useCuentaDelCrm = (): CuentaDelCrm | null => useSyncExternalStore(suscribir, laCuenta, laCuenta)
+
 /** ¿Sale el CRM en el menú de esta persona? Si la dirección trae `?crm=…`, lo aplica y lo guarda. */
 export function useCrmEnElMenu(): boolean {
   const valor = useSyncExternalStore(suscribir, queVale, queVale)
+  const c = useCuentaDelCrm()
   const { search } = useLocation()
   const pedido = crmDeLaDireccion(search)
   useEffect(() => { if (pedido) cambiarCrmEnElMenu(pedido) }, [pedido])
-  return (pedido ?? valor) === 'encendido'
+  return c !== null && crmSale({ contratado: c.contratado, persona: pedido ?? valor, soloCrm: c.soloCrm })
 }
-
-const enUnDespacho = () => enDespacho
 
 /** ¿Se le puede pedir algo a un cliente por Nexo? En un despacho que tiene Nexo en su menú. */
 export function usePideAlCliente(): boolean {
-  const despacho = useSyncExternalStore(suscribir, enUnDespacho, enUnDespacho)
-  return useCrmEnElMenu() && despacho
+  const c = useCuentaDelCrm()
+  return useCrmEnElMenu() && c?.despacho === true
 }

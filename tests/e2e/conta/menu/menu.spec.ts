@@ -4,7 +4,7 @@
 // cada pantalla se nombra una vez, y no hay otro menú al que volver. En ordenador y en móvil.
 
 import { test, expect, type Page } from '@playwright/test'
-import { CUENTA_A, CUENTA_D, entrarComo } from '../sesion'
+import { CUENTA_A, CUENTA_D, entrarComo, conCrmContratado } from '../sesion'
 
 const marco = (page: Page) => page.locator('[data-prueba="marco-menu"]')
 async function abrirArea(page: Page, id: string, movil: boolean) {
@@ -63,6 +63,7 @@ test('Revisar se abre en la lista, con todo junto o de un tipo', async ({ page }
 
 test('Nexo se abre al lado de cualquier pantalla de la empresa y se cierra', async ({ page }) => {
   await entrarComo(page, CUENTA_D.email)
+  await conCrmContratado(page)
   await page.goto('/conta/ajustes/empresa?crm=encendido')
   try {
     await expect(marco(page)).toBeVisible({ timeout: 40_000 })

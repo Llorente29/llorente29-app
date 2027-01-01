@@ -1,0 +1,22 @@
+{
+ "_que": "El CRM por cuenta. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T11:41Z",
+ "tanda": {
+  "supabase/migrations/20270101T1150_s22trm_interruptor_crm.sql": "44e0df16bcd837d3d4fcf43fe7d96b07"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_interruptores_de_cuenta(uuid)",
+   "public.conta_interruptor_cambiar(uuid,text,boolean,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

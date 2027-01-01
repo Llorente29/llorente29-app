@@ -330,7 +330,7 @@ function Marco({ children, entera, alElegirRef }: { children: ReactNode; entera:
             <span className="m-de">{despacho ? TEXTOS.deTodos : TEXTOS.deLaCuenta}</span>
             {areas.filter((a) => a.de === 'todos').map(deArea)}
             <span className="m-de">{TEXTOS.deLaEmpresa}</span>
-            {suelta(INICIO)}
+            {!ctx.soloCrm && suelta(INICIO)}
             {areas.filter((a) => a.de === 'empresa').map(deArea)}
           </nav>
         )}

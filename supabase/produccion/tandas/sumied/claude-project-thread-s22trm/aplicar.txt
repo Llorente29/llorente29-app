@@ -1,0 +1,4 @@
+# El CRM se contrata por cuenta: el interruptor conta_crm en la ficha de la cuenta. Rama claude/project-thread-s22trm.
+#   Añade una función interna y reemplaza las dos de la ficha con la misma firma. No escribe en ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-s22trm.sql
+supabase/migrations/20270101T1150_s22trm_interruptor_crm.sql

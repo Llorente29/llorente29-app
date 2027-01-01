@@ -172,7 +172,8 @@ export interface ModuleDefinition {
   // Interruptor de `feature_flags` que hace falta para que el módulo salga en
   // la barra de Folvy (C00). Sin él, la entrada no se pinta; las rutas siguen
   // montadas (las protege la RLS, no el menú).
-  featureFlag?: string
+  // Con varios, basta uno (contabilidad y CRM se contratan por separado).
+  featureFlag?: string | readonly string[]
 
   // Eventos (opcional)
   publishes?: EventDescriptor[]

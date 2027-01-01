@@ -8,15 +8,21 @@ import { cumple, type Contexto } from '@/modules/conta/mapa/condiciones'
 import { normal, type Resultado } from '@/modules/conta/marco/nuevo/buscar'
 import { AREAS, HOY, INICIO, MEDIDAS, REVISAR, ZONAS, type Area, type Pantalla, type Tarjeta } from './datosMenu'
 
+/** Con solo el CRM contratado, lo que queda del menú. */
+const CON_SOLO_CRM: readonly string[] = ['clientes', 'crm', 'ajustes']
+const quedaConSoloCrm = (a: Area, t: Tarjeta) => a.id === 'crm' || t.conSoloCrm === true || t.tambienConCrm === true
+
 /** Las áreas con lo que sale en esta empresa; una tarjeta sin nada, fuera. */
 export function areasQueSalen(ctx: Contexto): Area[] {
   const rutas = rutasDelMenuDeAntes(ctx)
   const despacho = llevaClientes(ctx)
-  const sale = (a: Area, p: Pantalla) => cumple(p.solo, ctx) && (rutas.has(p.saleCon ?? p.ruta) || (!p.segun && (!a.interruptor || ctx.interruptores.has(a.interruptor))))
-  return AREAS.filter((a) => cumple(a.solo, ctx)).map((a) => ({
+  // Una empresa con el CRM tiene sus clientes, pero nada de lo que es solo de un despacho.
+  const empresaConCrm = !despacho && ctx.crm === true
+  const sale = (a: Area, p: Pantalla) => (despacho || !p.soloDespacho) && cumple(p.solo, ctx) && (rutas.has(p.saleCon ?? p.ruta) || (!p.segun && (!a.interruptor || ctx.interruptores.has(a.interruptor))))
+  return AREAS.filter((a) => cumple(a.solo, ctx) && (!ctx.soloCrm || CON_SOLO_CRM.includes(a.id))).map((a) => ({
     ...a,
-    nombre: despacho ? a.nombre : a.nombreSinDespacho ?? a.nombre,
-    tarjetas: a.tarjetas.filter((t) => despacho || !t.soloDespacho).map((t) => ({ ...t, pantallas: t.pantallas.filter((p) => sale(a, p)) })).filter((t) => t.pantallas.length + (t.sinHacer?.length ?? 0) > 0),
+    nombre: despacho || (empresaConCrm && a.tarjetas.some((t) => t.tambienConCrm)) ? a.nombre : a.nombreSinDespacho ?? a.nombre,
+    tarjetas: a.tarjetas.filter((t) => (despacho || !t.soloDespacho || (empresaConCrm && t.tambienConCrm)) && (!ctx.soloCrm || quedaConSoloCrm(a, t))).map((t) => ({ ...t, pantallas: t.pantallas.filter((p) => sale(a, p)) })).filter((t) => t.pantallas.length + (t.sinHacer?.length ?? 0) > 0),
   })).filter((a) => a.tarjetas.some((t) => t.pantallas.length > 0))
 }
 
@@ -24,10 +30,10 @@ export function areasQueSalen(ctx: Contexto): Area[] {
 export const apartadosDe = (a: Area): string[] => [...new Set(a.tarjetas.flatMap((t) => (t.apartado ? [t.apartado] : [])))]
 
 /** ¿La cuenta es un despacho? Una empresa suelta no ve la cartera, las cuotas ni «Todos los clientes». */
-export const llevaClientes = (ctx: Contexto): boolean => ctx.asesoria === true || ctx.gestoria === true || ctx.crm === true
+export const llevaClientes = (ctx: Contexto): boolean => ctx.asesoria === true || ctx.gestoria === true
 
 /** Los botones sueltos que salen: «Hoy» es la cola del CRM, así que solo con él. */
-export const sueltasQueSalen = (ctx: Contexto): Pantalla[] => [HOY, REVISAR].filter((p) => cumple(p.solo, ctx))
+export const sueltasQueSalen = (ctx: Contexto): Pantalla[] => [HOY, REVISAR].filter((p) => cumple(p.solo, ctx) && !(ctx.soloCrm && p.id === REVISAR.id))
 
 /** La dirección de una vecina con lo que se lleva de la de ahora. */
 export function rutaDeVecina(ruta: string, conserva: readonly string[] | undefined, search: string): string {

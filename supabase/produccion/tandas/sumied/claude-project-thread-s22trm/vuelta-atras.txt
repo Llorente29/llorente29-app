@@ -1,0 +1,3 @@
+# El CRM por cuenta · la vuelta atrás: las dos funciones, desde su respaldo, y fuera la nueva. Las filas conta_crm se quedan.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-s22trm.sql
+supabase/vuelta-atras/20270101T1150_s22trm_interruptor_crm.down.sql

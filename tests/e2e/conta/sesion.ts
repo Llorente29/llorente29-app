@@ -135,10 +135,27 @@ export async function pedirSesion(email: string): Promise<Sesion> {
     body: JSON.stringify({ email, password: clave }),
   })
   if (!r.ok) throw new Error(`No se pudo entrar como ${email}: HTTP ${r.status}`)
-  const s = await r.json() as Sesion & { user: { user_metadata?: Record<string, unknown> } }
-  // Nexo sale de fábrica en el menú de un despacho; las cuentas de prueba son empresas, así que las pruebas de Nexo lo encienden.
-  const deNexo = fichero().startsWith('crm/') ? { sumied_crm: 'encendido' } : {}
-  return { ...s, user: { ...s.user, user_metadata: { ...(s.user.user_metadata ?? {}), ...deNexo } } } as Sesion
+  const s = await r.json() as Sesion
+  return s
+}
+
+/**
+ * La cuenta, con el CRM contratado (feature_flags conta_crm) solo para esta página: en la base de prueba no se cambia nada.
+ * Con `solo`, sin Contabilidad.
+ */
+export async function conCrmContratado(page: Page, { solo = false }: { solo?: boolean } = {}): Promise<void> {
+  // En el contexto y no en la página: así sigue aunque la prueba quite las suyas (page.unrouteAll) o abra otra pestaña.
+  await page.context().route(/\/rest\/v1\/feature_flags\?.*conta_crm/, async (r) => {
+    try {
+      const res = await r.fetch()
+      if (!res.ok()) return await r.fulfill({ response: res })
+      const filas = (await res.json() as { feature_key: string }[]).filter((f) => f.feature_key !== 'conta_crm' && !(solo && f.feature_key === 'conta'))
+      await r.fulfill({ response: res, json: [...filas, { feature_key: 'conta_crm', enabled: true, expires_at: null }] })
+    } catch {
+      // La página se ha cerrado o ha cambiado con la lectura a medias. Si no fuera eso, la pantalla se queda sin el CRM y la prueba lo ve.
+      await r.abort().catch(() => undefined)
+    }
+  })
 }
 
 /**
@@ -146,6 +163,8 @@ export async function pedirSesion(email: string): Promise<Sesion> {
  */
 export async function entrarComo(page: Page, email: string): Promise<Sesion> {
   const s = await pedirSesion(email)
+  // El CRM se contrata por cuenta; las cuentas de prueba son empresas y no lo tienen: en las pruebas del CRM, sí.
+  if (fichero().startsWith('crm/')) await conCrmContratado(page)
   await page.addInitScript(([clave, valor]) => {
     window.localStorage.setItem(clave, valor)
     // La franja «NO ES PRODUCCIÓN» va encima del menú nuevo y le quita alto. En producción no está: fuera, para medir la pantalla como la ve la persona.

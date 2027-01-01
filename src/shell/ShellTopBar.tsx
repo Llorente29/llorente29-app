@@ -126,7 +126,7 @@ export default function ShellTopBar({
   // fuera (es del Shell, no un módulo, y siempre se ve).
   const visibleModules = modules
     .filter(m => isModuleVisible(m, hasPermission, role))
-    .filter(m => !m.featureFlag || tieneInterruptor(m.featureFlag))
+    .filter(m => !m.featureFlag || [m.featureFlag].flat().some(f => tieneInterruptor(f)))
   // R1.3b: en móvil, los módulos del overflow (Team) se listan en el menú del
   // avatar (no caben en la barra inferior por el héroe IA central).
   const overflowModules = isMobile ? visibleModules.filter(m => isMobileOverflowModule(m.id)) : []
