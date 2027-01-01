@@ -341,6 +341,60 @@ describe('presentar el 111 y el 115: los mismos pasos que el 303', () => {
   })
 })
 
+describe('presentar el 130, el 131 y el 390: los mismos pasos que los demás', () => {
+  const quien = { usuario: 'u-1', confirmacion: CONF, declaracion: DECL }
+  const PERSONA = { ejercicio: 2026, periodo: '4T', nif: '00000000T', nombre: 'APELLIDO INVENTADO', nombre_pila: 'NOMBRE', tipo: 'U', iban: 'ES0000000000000000000000', detalle: null }
+  const ceros = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [String(i + 1).padStart(2, '0'), 0]))
+  const C130 = { ...PERSONA, modelo: '130', casillas: { ...ceros(19), '01': 10000, '02': 4000, '03': 6000, '04': 1200, '05': 300, '06': 100, '07': 800, '12': 800, '14': 800, '17': 800, '19': 800 } }
+  const C390 = {
+    ...PERSONA, modelo: '390', periodo: '0A', nif: 'B00000000', nombre: 'EMPRESA INVENTADA SL', nombre_pila: null, tipo: null, iban: null, redeme: false, caja: false,
+    actividades: [{ descripcion: 'COMERCIO DE PRUEBA', codigo: '471', epigrafe: '647' }], casillas: {},
+  }
+
+  it('el 130: domiciliado, con su fichero y el NIF de quien hace el programa; queda «Presentado» con su justificante', async () => {
+    const e = entorno({ datos: C130 })
+    expect(await presentar(e.d, quien)).toMatchObject({ ok: true, modelo: '130', pide_pdf: false })
+    const [consulta, envio] = (e.hacienda as HaciendaDoble).llamadas
+    expect(consulta.peticion).toMatchObject({ ANR: 'APELLIDO INVENTADO NOMBRE', MOD: '130', EJF: '2026' })
+    expect(envio.peticion).toMatchObject({ MODELO: '130', EJERCICIO: '2026', PERIODO: '4T' })
+    expect(e.rpcs[1].params).toMatchObject({ p_ok: true, p_diseno: 'DR130e15v12' })
+    expect(e.fns()).toContain('conta_impuesto_presentada')
+  })
+  it('un 130 que Hacienda rechazaría (las sumas no dan, sin cuenta) no abre el certificado, y dice cómo presentarlo a mano', async () => {
+    for (const malo of [{ casillas: { ...C130.casillas, '07': 900 } }, { iban: null }]) {
+      const e = entorno({ datos: { ...C130, ...malo } })
+      expect(await presentar(e.d, quien)).toMatchObject({ ok: false, motivo: 'fichero' })
+      expect(e.abiertos).toEqual([])
+      expect((e.hacienda as HaciendaDoble).llamadas).toEqual([])
+    }
+  })
+  it('el 131 sin el detalle de sus actividades no sale', async () => {
+    const e = entorno({ datos: { ...PERSONA, modelo: '131', casillas: { ...ceros(15), '01': 5000, '02': 200, '07': 200, '10': 200, '13': 200, '15': 200 } } })
+    expect(await presentar(e.d, quien)).toMatchObject({ ok: false, motivo: 'fichero' })
+    expect(e.abiertos).toEqual([])
+  })
+  it('sin el NIF de quien hace el programa, ni el 130 ni el 390', async () => {
+    for (const datos of [C130, C390]) {
+      const e = entorno({ datos })
+      expect(await presentar({ ...e.d, programa: { version: '0001', nifDesarrollo: '' } }, quien)).toMatchObject({ ok: false, motivo: 'fichero' })
+      expect(e.abiertos).toEqual([])
+    }
+  })
+  it('de verdad, solo si Julio ha autorizado ese modelo', async () => {
+    for (const datos of [C130, C390]) {
+      const e = entorno({ datos })
+      expect(await presentar({ ...e.d, modelos: ['111', '115'] }, quien)).toMatchObject({ ok: false, motivo: 'modelo' })
+      expect((e.hacienda as HaciendaDoble).llamadas).toEqual([])
+    }
+  })
+  it('el 390: por la empresa, del año entero (0A) y con su diseño', async () => {
+    const e = entorno({ datos: C390 })
+    const s = await presentar(e.d, quien)
+    expect(s).toMatchObject({ ok: true, modelo: '390' })
+    expect((e.hacienda as HaciendaDoble).llamadas[1].peticion).toMatchObject({ MODELO: '390', EJERCICIO: '2026', PERIODO: '0A' })
+  })
+})
+
 describe('lo que nunca puede pasar al presentar', () => {
   const quien = { usuario: 'u-1', confirmacion: CONF, declaracion: DECL }
 

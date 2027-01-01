@@ -5,23 +5,28 @@
 //   · Los datos-base (personas, toneladas, vehículos…) se TECLEAN por actividad y año (la API de ERP10 no los da): botón «Datos-base».
 //   · El rendimiento sale del motor de la Orden (modulos.ts: fases 1 a 4) y se enseña fase a fase; el 131 lo reparte entre las 15 casillas.
 //   · Sin datos-base, sin tabla del epígrafe o de temporada: no se calcula y se dice qué falta (nunca un cero).
-//   · Fuera de aquí (M131d): el fichero oficial de la AEAT y el cuadre casilla a casilla con el 131 presentado en ERP10 (REGLA 1).
+//   · Se presenta como el 130: lo manda Sumied (PresentarDirecto) o se baja el fichero oficial y se marca a mano.
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BookOpen, ChevronLeft, ChevronRight, Download, FileText, Paperclip, RefreshCw, Send, SlidersHorizontal } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { validarIban } from '@/modules/conta/lib/iban'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { PresentarDirecto } from '@/modules/conta/impuestos/PresentarDirecto'
 import { leerBienes } from '@/modules/conta/services/bienesService'
-import { bajarDocumentoModelo, guardarAjustes130, leerAjustes130, subirDocumentoModelo } from '@/modules/conta/services/modelo130Service'
+import { bajarDocumentoModelo, declaracionParaEnviar, guardarAjustes130, leerAjustes130, leerIbanEmpresa, subirDocumentoModelo } from '@/modules/conta/services/modelo130Service'
 import {
   borrarModulos, deshacerPresentado131, guardarModulos, leerModelos131, leerModulos, leerVentas131, marcarEstado131, marcarPresentado131, guardarPresentadoFuera131, type DatoBaseTecleado,
 } from '@/modules/conta/services/modelo131Service'
 import { eur, fechaEs, limitesTrimestre, type Trimestre } from './libro'
 import { porqueSinTabla, tablaDe, tablaIvaDe, unidadesQueTeclear, type Casilla131, type Trimestre131 } from './modulos'
+import { faltaDomiciliar, pagoDelEnvio, plazoFraccionado } from './envioFraccionado'
 import { datosFichero131 } from './fichero131Desde'
-import { bytesLatin1, fichero131 } from './modelo131Fichero'
-import { armar131, diferencias131, filasCuadre131, type ActividadResuelta, type FilaModulos } from './modelo131Pantalla'
+import { detalle131, FicheroNoValeFraccionado, generar131 } from './ficheroFraccionado'
+import type { FormaPago } from './modelo130'
+import { bytesLatin1, tipo131 } from './modelo131Fichero'
+import { armar131, casillas131AEuros, diferencias131, filasCuadre131, type ActividadResuelta, type FilaModulos } from './modelo131Pantalla'
 import { RegistrarPresentado131 } from './RegistrarPresentado131'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
@@ -31,7 +36,6 @@ import './estimacion.css'
 import './banco.css'
 import './modelo130.css'
 
-const PLAZO: Record<Trimestre, string> = { 1: 'del 1 al 20 de abril', 2: 'del 1 al 20 de julio', 3: 'del 1 al 20 de octubre', 4: 'del 1 al 30 de enero' }
 type Comp = ['ok' | 'av' | 'mal', string]
 const coma = (n: number) => String(n).replace('.', ',')
 
@@ -48,14 +52,16 @@ export default function Modelo131Page() {
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   const [panel, setPanel] = useState<null | { que: 'datos'; actividadId: string } | { que: 'presentar' } | { que: 'fuera' }>(null)
   const [ocupado, setOcupado] = useState(false)
+  const [forma, setForma] = useState<FormaPago>('domiciliacion')
+  const [ibanTecleado, setIban] = useState<string | null>(null)
   const [rendTecleado, setRendTecleado] = useState<string | null>(null)
   const selector = useRef<HTMLInputElement>(null)
 
   const d = useLeer(e.accountId && e.companyId && e.datos ? async () => {
     const a = e.accountId!, c = e.companyId!
     const { desde, hasta } = limitesTrimestre(anio, t, 'trimestre')
-    const [modulos, modelos, ajustes, ventas, bienes] = await Promise.all([leerModulos(a, c, anio), leerModelos131(a, c, anio), leerAjustes130(a, c, anio), leerVentas131(a, c, desde, hasta), leerBienes(a, c)])
-    return { modulos, modelos, ajustes, ventas, bienes: bienes.bienes }
+    const [modulos, modelos, ajustes, ventas, bienes, ibanEmpresa] = await Promise.all([leerModulos(a, c, anio), leerModelos131(a, c, anio), leerAjustes130(a, c, anio), leerVentas131(a, c, desde, hasta), leerBienes(a, c), leerIbanEmpresa(a, c)])
+    return { modulos, modelos, ajustes, ventas, bienes: bienes.bienes, ibanEmpresa }
   } : null, `${e.companyId}:m131:${anio}:${t}:${vuelta}:${e.datos ? 'si' : 'no'}`)
 
   const calc = useMemo(() => {
@@ -103,17 +109,26 @@ export default function Modelo131Page() {
     } catch (x) { setAviso({ tono: 'mal', texto: x instanceof Error ? x.message : String(x) }) }
   }
 
+  // Cómo se paga: lo que se elige arriba (la cuenta, la de la empresa si no se teclea otra).
+  const iban = (presentado ? guardado?.iban : null) ?? ibanTecleado ?? d.datos?.ibanEmpresa ?? ''
+  const aPagar = (v?.['15'] ?? 0) > 0
+  const tipo = v ? tipo131(v['15'], t, forma) : 'N'
+  /** El fichero de lo que se ve, comprobado, o por qué no sale. */
+  const prepararFichero = () => {
+    if (!v || !calc) return { falta: 'El 131 no se puede calcular todavía.' }
+    const r = datosFichero131({ ejercicio: anio, trimestre: t, nif, nombre, calculo: { ...calc, casillas: v }, rendimientoAnterior: d.datos?.ajustes.rendimientoAnterior ?? null, forma, iban: iban || null })
+    if (!r.ok) return { falta: r.falta }
+    try { return { falta: null, fichero: generar131(r.datos), detalle: detalle131(r.datos) } } catch (x) { return { falta: x instanceof FicheroNoValeFraccionado ? x.fallos.join(' ') : 'No se ha podido generar el fichero.' } }
+  }
   const bajarFichero = () => {
-    if (!v || !calc) return
-    const r = datosFichero131({
-      ejercicio: anio, trimestre: t, nif, nombre, calculo: { ...calc, casillas: v }, rendimientoAnterior: d.datos?.ajustes.rendimientoAnterior ?? null,
-      forma: guardado?.iban ? 'domiciliacion' : 'ingreso', iban: guardado?.iban ?? null, tipoGuardado: (['I', 'N', 'G', 'U', 'B'] as const).find((x) => x === guardado?.tipo) ?? null,
-    })
-    if (!r.ok) { setAviso({ tono: 'mal', texto: r.falta }); return }
-    const blob = new Blob([bytesLatin1(fichero131(r.datos)) as BlobPart], { type: 'text/plain;charset=iso-8859-1' })
+    if (!v) return
+    const r = prepararFichero()
+    const cuenta = tipo === 'U' && iban ? validarIban(iban) : null
+    if (r.falta !== null || (cuenta && !cuenta.ok)) { setAviso({ tono: 'mal', texto: `No se ha descargado: ${r.falta ?? `la cuenta no vale. ${cuenta && !cuenta.ok ? cuenta.motivo : ''}`}` }); return }
+    const blob = new Blob([bytesLatin1(r.fichero) as BlobPart], { type: 'text/plain;charset=iso-8859-1' })
     const nombreF = `131_${nif || 'sin-nif'}_${anio}_${t}T.txt`
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombreF; a.click(); URL.revokeObjectURL(a.href)
-    setAviso({ tono: 'ok', texto: `Descargado ${nombreF}: el fichero oficial del 131 del ${t}T de ${anio} (diseño de registro DR131 de la AEAT), casilla 15 ${eur(v['15'])} €. Se importa en el formulario del 131 de la Sede de la AEAT.` })
+    setAviso({ tono: 'ok', texto: `Descargado ${nombreF}: el fichero oficial del 131 del ${t}T de ${anio} (comprobado contra el diseño de la AEAT), casilla 15 ${eur(v['15'])} €. Se importa en el formulario del 131 de la Sede de la AEAT.` })
   }
 
   // ── Comprobaciones ──
@@ -159,6 +174,12 @@ export default function Modelo131Page() {
               {([1, 2, 3, 4] as Trimestre131[]).map((x) => <button key={x} type="button" aria-pressed={t === x} onClick={() => ir({ t: x })}>{x}T{d.datos?.modelos.modelos.get(x)?.estado === 'presentado' && <span className="m1-ok" aria-label="presentado">✓</span>}{d.datos?.modelos.modelos.get(x)?.estado === 'presentado' && !d.datos.modelos.modelos.get(x)?.documento && <span className="m1-sinpdf" title="Falta el PDF oficial de la AEAT" aria-label="falta el PDF oficial">!</span>}</button>)}
             </div>
           </div>
+          <label className="au-campo"><span>Forma de pago</span>
+            <select className="au-control" style={{ width: 150 }} aria-label="Forma de pago" disabled={!aPagar || presentado} value={aPagar ? forma : ''} onChange={(x) => setForma(x.target.value as FormaPago)}>
+              {!aPagar ? <option value="">—</option> : <><option value="domiciliacion">Domiciliación</option><option value="ingreso">Ingreso</option><option value="cuenta_corriente">Cuenta corriente tributaria</option></>}
+            </select></label>
+          <label className="au-campo" style={{ flex: 1, minWidth: 220 }}><span>IBAN</span>
+            <input className="au-control" aria-label="IBAN" disabled={!aPagar || presentado || forma !== 'domiciliacion'} placeholder={forma === 'domiciliacion' && aPagar ? 'La cuenta donde se domicilia' : ''} value={!aPagar || forma !== 'domiciliacion' ? '' : iban.replace(/(.{4})(?=.)/g, '$1 ')} onChange={(x) => setIban(x.target.value.toUpperCase().replace(/\s/g, ''))} /></label>
         </div>
         {aviso && <div className="au-caja au-resultado" data-tono={aviso.tono} role="status" style={{ marginBottom: 8 }}><span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div></div>}
         {d.error && <div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{d.error}</div></div>}
@@ -213,7 +234,7 @@ export default function Modelo131Page() {
               </div>
               {presentado && guardado
                 ? <div className="m1-banda" data-prueba="banda-131"><b>DECLARADA</b><span>Fecha de presentación: <b>{fechaEs(guardado.presentadoEl ?? '')}</b></span><span>N.º justificante: <b>{guardado.justificante ?? '—'}</b></span><span>CSV: <b>{guardado.csv ?? '—'}</b></span></div>
-                : <div className="m1-banda" data-borr="si" data-prueba="banda-131"><b>{estado === 'revisado' ? 'REVISADA' : 'BORRADOR'}</b><span>Sin presentar · plazo {PLAZO[t as Trimestre]} de {t === 4 ? anio + 1 : anio}</span><span /><span /></div>}
+                : <div className="m1-banda" data-borr="si" data-prueba="banda-131"><b>{estado === 'revisado' ? 'REVISADA' : 'BORRADOR'}</b><span>Sin presentar · plazo {plazoFraccionado(anio, t as Trimestre)}</span><span /><span /></div>}
             </div>
 
             <h2 style={{ margin: '16px 0 6px' }}>Datos-base y rendimiento por actividad</h2>
@@ -257,6 +278,12 @@ export default function Modelo131Page() {
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || difs.length > 0 || sinRecalcular} onClick={() => setPanel({ que: 'presentar' })}><Send aria-hidden /> Marcar como presentado…</button>
                     <button type="button" className="au-hb" disabled={ocupado || !v || difs.length > 0 || sinRecalcular} onClick={bajarFichero} data-prueba="fichero-131"><Download aria-hidden /> Descargar fichero AEAT</button>
                     <button type="button" className="au-hb" disabled={ocupado} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'borrador', null))}>Volver a borrador</button>
+                    {v && e.companyId && (
+                      <PresentarDirecto modelo="131" empresa={e.companyId} nombre={nombre} ejercicio={anio} periodo={`${t}T`} hoy={hoy} domiciliado={null} {...pagoDelEnvio(v['15'], tipo, iban)}
+                        declaracion={async () => { const r = prepararFichero(); if (r.falta !== null) throw new Error(r.falta); return declaracionParaEnviar(e.companyId!, '131', anio, t, casillas131AEuros(v), tipo, iban, r.detalle) }}
+                        falta={difs.length || sinRecalcular ? 'Los datos han cambiado desde que se revisó: vuelve a borrador y revísalo otra vez.' : faltaDomiciliar('131', v['15'], tipo) ?? prepararFichero().falta}
+                        alHacer={(h) => { setAviso({ tono: h.tono === 'ok' ? 'ok' : 'mal', texto: h.texto }); setVuelta((x) => x + 1) }} />
+                    )}
                   </>) : (<>
                     <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !hoyC || !!sinBase} onClick={() => void hacer(() => marcarEstado131(e.companyId!, anio, t, 'revisado', hoyC))} data-prueba="revisar-131">Marcar como revisado</button>
                     <button type="button" className="au-hb" disabled><Send aria-hidden /> Presentar · primero revisado</button>
@@ -306,7 +333,7 @@ export default function Modelo131Page() {
       {panel?.que === 'fuera' && <RegistrarPresentado131 t={t} anio={anio} hoy={hoyC} ocupado={ocupado} alCerrar={() => setPanel(null)}
         alGuardar={(j) => void hacer(() => guardarPresentadoFuera131(e.companyId!, anio, t, j.casillas, { fecha: j.fecha, justificante: j.justificante, csv: j.csv }))} />}
       {panel?.que === 'presentar' && v && <Presentar t={t} anio={anio} v15={v['15']} ocupado={ocupado} revisado={estado === 'revisado'} alCerrar={() => setPanel(null)}
-        alPresentar={(x) => void hacer(() => marcarPresentado131(e.companyId!, anio, t, v, x))} />}
+        alPresentar={(x) => void hacer(() => marcarPresentado131(e.companyId!, anio, t, v, { ...x, tipo, iban: tipo === 'U' ? iban || null : null }))} />}
     </div>
   )
 }
@@ -468,7 +495,6 @@ function Presentar({ t, anio, v15, ocupado, revisado, alCerrar, alPresentar }: {
         <label className="au-campo"><span>CSV (16 letras y cifras)</span><input className="au-control" aria-label="CSV" value={csv} onChange={(x) => setCsv(x.target.value.toUpperCase())} style={{ width: 220 }} />
           {csv && !csvOk && <span className="au-nota" style={{ color: 'var(--au-mal)' }}>Son 16 letras y cifras.</span>}</label>
       </div>
-      <p className="au-nota">El fichero oficial del 131 para la AEAT llega en M131d; mientras, se presenta en la Sede o en ERP10 y se apunta aquí.</p>
     </Panel>
   )
 }
