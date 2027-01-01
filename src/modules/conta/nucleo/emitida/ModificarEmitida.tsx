@@ -143,7 +143,7 @@ type Estado = { cliente: Cliente; fecha: string; lineas: Linea[]; suplidos: Supl
   fechaOperacion?: string | null }
 type Como = 'ver' | 'libre' | 'fijo' | 'calc'
 /** Lo menos que ocupa la ficha junto al documento sin cortar nada. */
-const MINIMO_FICHA = 820
+const MINIMO_FICHA = 860
 /** La fecha de operación que se guarda: solo si no es la de la factura (btgor2). Lo escrito se ve siempre. */
 const operacionDe = (x: { fecha: string; fechaOperacion?: string | null }): string | null => (x.fechaOperacion && x.fechaOperacion !== x.fecha ? x.fechaOperacion : null)
 

@@ -179,8 +179,8 @@
 .e8-corrige tfoot td { background: #FAFBFC; }
 .e8-al-emitir { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; white-space: nowrap; color: var(--pl-tinta, #16202E); margin-right: 4px; }
 .e8-hacienda { margin-top: 10px; }
-/* 21/12 · Tableta y ventana estrecha (en la cinta): el documento, debajo de la ficha, y la barra en dos líneas. */
-@media (max-width: 1240px) {
+/* 21/12 y 1/01 · Tableta y ventana estrecha (en la cinta, hasta 1340: al lado no caben la ficha y el documento): el documento, debajo de la ficha, y la barra en dos líneas. */
+@media (max-width: 1340px) {
   [data-nucleo-fuera='si'] .e8-cuerpo { overflow: auto; }
   [data-nucleo-fuera='si'] .e8-cuerpo > div, [data-nucleo-fuera='si'] .e8-cuerpo .kp-con-documento { flex: none; display: flex; flex-direction: column; }
   [data-nucleo-fuera='si'] .e8-cuerpo .kp-con-documento-izq[hidden] { display: flex; }
