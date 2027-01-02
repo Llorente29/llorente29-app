@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2110-1",
+  "pr": 2110,
+  "fecha": "2027-01-02T10:54:09Z",
+  "producto": "sumied",
+  "apartado": "Elige el año en el Mayor y en los listados",
+  "frase": "el desplegable está al lado de las fechas. Si escribes una fecha de 2026, te lleva a 2026, y con Intro pasas a la fecha siguiente.",
+  "ruta": null
+ }
+]
