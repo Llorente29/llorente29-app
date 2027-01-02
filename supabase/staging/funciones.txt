@@ -41,3 +41,5 @@ conta-crm-papeles
 conta-identificacion
 # PED1 · Lo que contesta un cliente a «Pedir la factura» (27/12), nueva, de la rama claude/project-thread-duc8e9: no manda nada a nadie.
 conta-banco-respuestas
+# A1 · Los envíos laborales (02/01), nueva, de la rama claude/project-thread-16slzu: solo envíos de prueba, contra un doble; no habla con ningún organismo.
+conta-laboral-envio

@@ -7,7 +7,7 @@
 
 import {
   AlarmClock, ArrowLeftRight, Banknote, Building2, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand, LayoutDashboard, ListChecks, Sigma, UserRound,
-  History, Hourglass, MapPin, NotebookPen, Radio, ScrollText, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
+  History, Hourglass, MapPin, NotebookPen, Radio, ScrollText, SearchCheck, Send, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
 } from 'lucide-react'
 import { CONTA } from '@/config/navegacion'
 import type { Pantalla, Tarjeta, TipoTarjeta } from './datosMenu'
@@ -136,7 +136,12 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
     ]],
     ['Fuera de plazo o aparte', ['Atrasos', 'Salarios de tramitación', 'Otras liquidaciones']],
     ['Personas', ['Altas y bajas en bloque', 'Días de prácticas', 'Planes de pensiones'], 'consultar'],
-    ['Ficheros', ['Abrir SILTRA', 'Control de envíos', 'Corregir un fichero', 'Corregir un CRA'], 'configurar'],
+    ['Ficheros', [
+      'Abrir SILTRA',
+      // A1 · La bandeja de lo que va a la Seguridad Social y al SEPE, con sus estados.
+      { pantalla: { id: 'laboralEnvios', nombre: 'Control de envíos', icono: Send, ruta: 'laboral/envios', segun: true } },
+      'Corregir un fichero', 'Corregir un CRA',
+    ], 'configurar'],
   ]),
   apartado('Trámites', 'trabajar', [
     ['Contratos', [

@@ -98,12 +98,13 @@ function conFp1(v: unknown): unknown {
  */
 /**
  * LAB9a (27/12) · Y «Vencimientos», para quien tiene Laboral: justo delante de «Equipo», en el menú y en el buscador.
+ * A1 (02/01) · Y «Control de envíos», entre los dos.
  */
 function conVencimientos(v: unknown): unknown {
   const x = v as { menu: string[]; ordenes: string[] }
   if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
-  const menu = x.menu.map((l) => l.replace(/^(laboral: (?:empresas )?)equipo /, '$1vencimientos equipo '))
-  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.equipo' ? ['ir.laboral.vencimientos', o] : [o]))
+  const menu = x.menu.map((l) => l.replace(/^(laboral: (?:empresas )?)equipo /, '$1vencimientos envios equipo '))
+  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.equipo' ? ['ir.laboral.vencimientos', 'ir.laboral.envios', o] : [o]))
   return { ...x, menu, ordenes }
 }
 

@@ -1850,6 +1850,16 @@
         "pestana": "Vencimientos"
        },
        {
+        "id": "laboral.envios",
+        "etiqueta": "Control de envíos",
+        "icono": "personas",
+        "ruta": "laboral/envios",
+        "prefijos": [
+         "laboral/envios"
+        ],
+        "pestana": "Control de envíos"
+       },
+       {
         "id": "laboral.equipo",
         "etiqueta": "Equipo",
         "icono": "personas",

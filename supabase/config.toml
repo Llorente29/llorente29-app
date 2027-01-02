@@ -226,6 +226,11 @@ verify_jwt = false
 [functions.conta-nomina-calcular]
 verify_jwt = true
 
+# (02/01) conta-laboral-envio · A1. Manda un envío laboral o consulta en qué quedó, con la sesión de quien pulsa (Laboral, modificar, en esa empresa).
+# Hoy solo atiende envíos de prueba, contra un doble: no habla con ningún organismo. Nada la llama sola.
+[functions.conta-laboral-envio]
+verify_jwt = true
+
 # (30/11) conta-cp-buscar · R23h. El código postal que falta, en el callejero de CartoCiudad (IGN), como propuesta.
 # Con la sesión de quien pulsa (administrador o encargado).
 [functions.conta-cp-buscar]
