@@ -2,7 +2,7 @@
  "_que": "WAF1 · los ficheros de WhatsApp, a la carpeta del cliente. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-02T07:40Z",
  "tanda": {
-  "supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql": "91c7e27928a89e62d16019caf3ec58ea"
+  "supabase/migrations/20270102T1100_b8ucmc_ctl3_resumen_del_control.sql": "145718d3c269f25f2b53335c39c32c59"
  },
  "contexto": {
   "tablas": [],
