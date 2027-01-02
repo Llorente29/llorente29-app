@@ -7,6 +7,7 @@
 // (modelo.ts) y lo que hacer al pulsar. Palabras de oficina; el CRM, por su
 // nombre.
 
+import { ANTES_NOMBRE, ANTES_NOTA } from '../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { rutaDatosClientes } from '@/config/navegacion'
@@ -192,6 +193,20 @@ export function Clientes(p: PropsClientes) {
             <div className="g4-cifra-linea">Cobrado con tarjeta sin asignar a ningún cliente (no se descuenta): <button type="button" className="g4-cifra-boton" onClick={() => setLista({ lista: nc.tarjetaSinAsignar!, fuente: 'Según el banco' })}>{euros(nc.tarjetaSinAsignar.totalCent)}</button> ({nc.tarjetaSinAsignar.filas.length.toLocaleString('es-ES')} abonos)</div>
           )}
         </div>
+        {m.cifras.antes.filas.length > 0 && (
+          <div className="g4-cifra" data-cifra="antes">
+            <div className="g4-cifra-titulo">{ANTES_NOMBRE} <span className="g4-fuente">· según GoCardless y el banco</span></div>
+            <div className="g4-cifra-valor"><button type="button" className="g4-cifra-boton" onClick={() => setLista({ lista: m.cifras.antes, fuente: 'Según GoCardless y el banco' })}>{euros(m.cifras.antes.totalCent)}</button></div>
+            <div className="g4-cifra-linea">{miles(new Set(m.cifras.antes.filas.map((x) => x.fichaId)).size)} clientes · {ANTES_NOTA}</div>
+          </div>
+        )}
+        {m.cifras.antesSinFicha.recibos > 0 && (
+          <div className="g4-cifra" data-cifra="antes-sin-ficha">
+            <div className="g4-cifra-titulo">Antes de noviembre, sin ficha de cliente</div>
+            <div className="g4-cifra-valor">{euros(m.cifras.antesSinFicha.cent)}</div>
+            <div className="g4-cifra-linea">{miles(m.cifras.antesSinFicha.recibos)} recibos de GoCardless que no son de un solo cliente de Sumied. No están en la cifra de arriba.</div>
+          </div>
+        )}
         <div className="g4-cifra" data-tono="aviso">
           <div className="g4-cifra-titulo">Dejas de cobrar</div>
           <div className="g4-cifra-valor">{miles(m.dejasDeCobrar.activosSinCuota)} {m.dejasDeCobrar.activosSinCuota === 1 ? 'cliente' : 'clientes'}</div>
@@ -279,7 +294,14 @@ export function Clientes(p: PropsClientes) {
       {lista && <PanelLista lista={lista.lista} fuente={lista.fuente} alCerrar={() => setLista(null)} />}
       {panel && <PanelCliente fila={panel} crm={p.crm} alCerrar={() => setAbierta(null)} rutaFicha={p.rutaFicha(panel.clienteId, panel.empresaId)} rutaTarifa={p.rutaTarifa} rutaCrm={p.rutaCrm(panel)}
         rutaPonerCuota={p.rutaPonerCuota(panel.clienteId, panel.empresaId)} hoy={p.hoy}
-        alCobradoPorOtraVia={(cargos, via, fecha) => p.alCobradoPorOtraVia(panel.empresaId!, cargos, via, fecha)} />}
+        alCobradoPorOtraVia={async (cargos, via, fecha) => {
+          // CLI30 · Cada cargo con su empresa: la fila puede llevar lo de una empresa en la que no tiene fila.
+          const porEmpresa = new Map<string, string[]>()
+          for (const id of cargos) { const e = panel.devueltos.find((x) => x.id === id)?.empresaId ?? panel.empresaId!; porEmpresa.set(e, [...(porEmpresa.get(e) ?? []), id]) }
+          const frases: string[] = []
+          for (const [e, ids] of porEmpresa) frases.push(await p.alCobradoPorOtraVia(e, ids, via, fecha))
+          return frases.join(' ')
+        }} />}
     </div>
   )
 }
@@ -319,7 +341,7 @@ export function PanelCliente({ fila: f, crm, alCerrar, rutaFicha, rutaTarifa, ru
           <div className="g4-tres">
             <div className="g4-mini"><div className="g4-mini-titulo">Este mes</div><div className="g4-mini-valor">{f.esteMes.principalCent === null ? '—' : euros(f.esteMes.principalCent)}</div>
               {f.esteMes.alLado && <div className="g4-mini-titulo">{f.esteMes.alLado}</div>}</div>
-            <div className="g4-mini"><div className="g4-mini-titulo">Debe</div><div className="g4-mini-valor" style={f.debeCent > 0 ? { color: '#A11B12' } : undefined}>{f.debeCent > 0 ? euros(f.debeCent) : '0 €'}</div></div>
+            <div className="g4-mini"><div className="g4-mini-titulo">Debe</div><div className="g4-mini-valor" style={f.debeCent > 0 ? { color: '#A11B12' } : undefined}>{f.debeCent > 0 ? euros(f.debeCent) : '0 €'}</div>{f.antesCent > 0 && <div className="g4-mini-titulo">Antes de noviembre, sin confirmar: {euros(f.antesCent)}</div>}</div>
             <div className="g4-mini"><div className="g4-mini-titulo">Último cobro</div>
               <div className="g4-mini-valor" data-texto="">{f.ultimoCargo ? `${f.ultimoCargo.estado} · ${fecha(f.ultimoCargo.fecha)}` : 'Ninguno en GoCardless'}</div>
               {f.ultimoCargo && <div className="g4-mini-titulo">{euros(f.ultimoCargo.importeCent)}</div>}</div>
@@ -330,7 +352,7 @@ export function PanelCliente({ fila: f, crm, alCerrar, rutaFicha, rutaTarifa, ru
             <div className="g4-aviso-titulo">{f.aviso.titulo}</div>
             <div className="g4-aviso-texto">{f.aviso.texto}</div>
             {otraVia && f.aviso.accion === 'otra_via'
-              ? <OtraVia cargos={f.devueltos} hoy={hoy} alGuardar={alCobradoPorOtraVia} alCancelar={() => setOtraVia(false)} />
+              ? <OtraVia cargos={f.devueltos.filter((x) => x.marcable !== false)} hoy={hoy} alGuardar={alCobradoPorOtraVia} alCancelar={() => setOtraVia(false)} />
               : <div className="g4-aviso-botones">
                 {f.aviso.accion === 'otra_via' && <button type="button" className="g4-aviso-boton" onClick={() => setOtraVia(true)}>{f.aviso.boton}</button>}
                 {f.aviso.accion === 'poner_cuota' && <Link className="g4-aviso-boton" to={rutaPonerCuota}>{f.aviso.boton}</Link>}

@@ -15,6 +15,9 @@
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { ORIGEN_QBO } from '../decisionesQbo'
+import { leerCuotas } from '@/modules/conta/crm/clientes/api'
+import type { CuotaClasificada } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { leerAntes, type ReciboDeAntes } from '../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
 
 export type Fila = Record<string, unknown>
 
@@ -44,6 +47,10 @@ export interface DatosClientes {
   delCobro?: Fila
   /** R20b · conta_cifras_del_banco: lo cruzado con el banco por el K14 (recibos de GoCardless que pagó el banco y el TPV sin asignar). */
   delBanco?: Fila
+  /** CLI30 · Lo que debe cada uno, del motor de impagados (la cuenta de la lista de Clientes y de «Recibos y deudas»). Sin él no se pinta «Debe» del motor. */
+  motor?: { empresaId: string; cuotas: CuotaClasificada[] }[]
+  /** CLI30 · conta_clientes_antes_de_noviembre: lo de antes sin pago comprobado, aparte de «Debe». */
+  antes?: ReciboDeAntes[]
   /** C0 · conta_fiscal_del_cobro: con tarifas sin IVA, la base, el IVA y la retención de la ficha (lo que se cobra). */
   fiscal?: Fila
   /** C5b (b) · Las notas de cargo emitidas (conta_recibo con número): cuentan como lo que GoCardless cobrará, con las suscripciones pausadas. */
@@ -75,7 +82,11 @@ export async function leerClientes(accountId: string): Promise<DatosClientes> {
   const nt = await tabla('conta_recibo').select('company_id, party_id, mes, numero, gc_cobro_id, cobrar_cent, total_cent, cargo_el, estado, anulada_motivo')
     .eq('account_id', accountId).not('numero', 'is', null).order('id').limit(5000)
   if (nt.error) throw new Error(mensaje('No se han podido leer las notas de cargo', nt.error as never))
+  // CLI30 · «Debe», del motor y de las empresas que cobran (las de la lista de Clientes); lo de antes de noviembre, aparte.
+  const cobradoras = [...new Set(filas(d.cuotas_gc).map((c) => String(c.empresa_id)))]
+  const [motor, antes] = await Promise.all([leerCuotas(cobradoras), rpc<unknown>('conta_clientes_antes_de_noviembre', { p_cuenta: accountId })])
   return {
+    motor, antes: leerAntes(antes),
     notas: filas(nt.data),
     clientes: filas(d.clientes), cuotasGc: filas(d.cuotas_gc), proximos: filas(d.proximos), cargos: filas(d.cargos), queHacer: filas(d.que_hacer),
     asignaciones: filas(d.asignaciones), precios: filas(d.precios), servicios: filas(d.servicios), niveles: filas(d.niveles), paquetes: filas(d.paquetes),

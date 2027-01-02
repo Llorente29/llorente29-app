@@ -38,7 +38,9 @@ export function conLoQueDebe(m: ModeloFicha, devueltos: Devuelto[]): ModeloFicha
   const estado = debeCent > 0
     ? { texto: 'Devuelto', detalle: `${cuotas} sin pagar desde ${MES_DESDE.slice(5)}/${MES_DESDE.slice(0, 4)}`, tono: 'mal' as const }
     : antes.estado.texto === 'Devuelto' ? { texto: 'Al día', detalle: '', tono: 'bien' as const } : antes.estado
-  const aviso = debeCent > 0
+  const aviso = debeCent > 0 && !devueltos.some((x) => x.marcable !== false)
+    ? { titulo: `Debe ${euros(debeCent)}`, texto: 'Deuda anterior apuntada a mano. Se gestiona en «Recibos y deudas».', accion: null, boton: null }
+    : debeCent > 0
     ? { titulo: `Debe ${cuotas} (${euros(debeCent)})`, texto: 'Sin cobrar. Si te lo pagó por transferencia o en efectivo, márcalo: solo se guarda en Sumied.', accion: 'otra_via' as const, boton: 'Cobrado por otra vía' }
     : antes.aviso?.accion === 'otra_via' ? null : antes.aviso
   return { ...m, fila: { ...antes, debeCent, devuelto: debeCent > 0, devueltos, estado, aviso } }

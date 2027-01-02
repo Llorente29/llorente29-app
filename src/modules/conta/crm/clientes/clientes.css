@@ -35,9 +35,9 @@
 .cll27 .tar-herramientas { gap: 6px; flex-wrap: wrap; } .cll27 .tar-hueco { flex: 1; }
 .cll27 :is(.tar-buscar, .tar-select, .tl-filtro) { min-height: 32px; height: 32px; box-sizing: border-box; border-radius: 6px; border-color: var(--s-borde-decorativo); font-size: var(--s-t-s); } .cll27 .tar-select { max-width: 215px; }
 .cll-tabla { border: 1px solid var(--s-borde-decorativo); border-radius: 6px; background: var(--s-superficie); overflow-x: auto; font-size: 13px; color: var(--s-tinta); }
-.cll-cabeza, .cll-total, .cll-grupo, .cll-fila { display: grid; grid-template-columns: var(--cn); gap: 0 14px; align-items: center; padding: 0 16px; min-width: 1180px; }
-.cll-tabla { --cn: minmax(200px, 1.5fr) 92px 84px minmax(130px, 170px) 136px 56px 92px 88px 56px 122px minmax(120px, 1fr) 84px; }
-.cll-tabla[data-vista='revisar'] { --cn: minmax(200px, 1.5fr) 92px 84px minmax(130px, 170px) 126px 170px 88px 56px 122px minmax(120px, 1fr) 152px; }
+.cll-cabeza, .cll-total, .cll-grupo, .cll-fila { display: grid; grid-template-columns: var(--cn); gap: 0 14px; align-items: center; padding: 0 16px; min-width: 1320px; }
+.cll-tabla { --cn: minmax(200px, 1.5fr) 92px 84px minmax(130px, 170px) 136px 56px 92px 88px 124px 56px 122px minmax(120px, 1fr) 84px; }
+.cll-tabla[data-vista='revisar'] { --cn: minmax(200px, 1.5fr) 92px 84px minmax(130px, 170px) 126px 170px 88px 124px 56px 122px minmax(120px, 1fr) 152px; }
 .cll-cabeza { min-height: 34px; background: var(--s-suave); }
 .cll-cabeza > :is(span, button) { padding: 0; border: 0; background: none; color: var(--s-apoyo); font: inherit; font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); text-align: left; white-space: nowrap; }
 .cll-cabeza > button { cursor: pointer; } .cll-cabeza > button:hover, .cll-cabeza > button[data-puesto='true'] { color: var(--s-tinta); }
@@ -46,7 +46,7 @@
 .cll-fila { min-height: 38px; border-top: 1px solid var(--s-borde-decorativo); cursor: pointer; } .cll-fila:hover { background: var(--s-suave); }
 .cll-fila > *, .cll-total > * { min-width: 0; } .cll-corta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cll-fila a { color: inherit; text-decoration: none; } .cll-fila a:hover { text-decoration: underline; } .cll-nombre { font-weight: var(--s-peso-medio); }
-.cll-tenue { color: var(--s-apoyo); } .cll-debe { color: var(--s-falta); }
+.cll-tenue { color: var(--s-apoyo); } .cll-debe { color: var(--s-falta); } .cll-antes { color: var(--s-apoyo); } .cll-nota { margin: 0; font-size: 12px; color: var(--s-apoyo); }
 .cll-quien { display: flex; align-items: center; gap: 7px; } .cll-hueco { flex: none; width: 22px; height: 22px; border: 1.5px dashed var(--s-borde-control); border-radius: 50%; }
 .cll-estado { white-space: nowrap; } .cll-estado::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--s-apoyo); }
 .cll-estado[data-tono='ok']::before { background: var(--s-ok); } .cll-estado[data-tono='falta']::before { background: var(--s-falta); } .cll-estado[data-tono='duda']::before { background: var(--s-duda); }
@@ -58,6 +58,6 @@
 @container cn (max-width: 860px) {
   .cll27 .tar-herramientas .tar-tramos { flex: 1 1 100%; overflow-x: auto; scrollbar-width: none; } .cll27 .tar-hueco { display: none; } .cll27 .tar-buscar { flex: 1 1 100%; height: 44px; }
   .cll-cabeza { display: none; } .cll-total, .cll-grupo, .cll-fila { min-width: 0; grid-template-columns: minmax(0, 1fr) auto; }
-  .cll-fila { min-height: 54px; padding-block: 6px; } .cll-fila > * { display: none; } .cll-fila > .cll-nombre, .cll-fila > .cll-cuota { display: block; } .cll-fila > .cll-estado { display: block; grid-row: 2; color: var(--s-apoyo); } .cll-fila > .cll-debe { display: block; grid-row: 2; } .cll-fila > .cll-acciones { display: flex; grid-column: 1 / -1; grid-row: 3; padding-top: 6px; } .cll-acciones .cll-accion { min-height: 44px; padding-inline: 16px; }
+  .cll-fila { min-height: 54px; padding-block: 6px; } .cll-fila > * { display: none; } .cll-fila > .cll-nombre, .cll-fila > .cll-cuota { display: block; } .cll-fila > .cll-estado { display: block; grid-row: 2; color: var(--s-apoyo); } .cll-fila > .cll-debe { display: block; grid-row: 2; } .cll-fila > .cll-antes:not(:empty) { display: block; grid-column: 1 / -1; grid-row: 3; } .cll-fila > .cll-antes:not(:empty)::before { content: 'Antes de noviembre, sin confirmar: '; } .cll-fila > .cll-acciones { display: flex; grid-column: 1 / -1; grid-row: 3; padding-top: 6px; } .cll-acciones .cll-accion { min-height: 44px; padding-inline: 16px; }
   .cll-total > *, .cll-grupo > * { display: none; } .cll-total > :first-child, .cll-total > .cll-cuota, .cll-grupo > :first-child, .cll-grupo > .cll-cuota { display: block; }
 }
