@@ -9,7 +9,7 @@
 --   · _conta_drive_control_resumen (NUEVA): qué ha pasado con cada adjunto y por qué. Solo lee.
 -- cambia: public._conta_drive_guardar_tomar(uuid) · prueba: supabase/staging/sql/20270102_b8ucmc_ctl3_prueba.sql
 -- cambia: public._conta_drive_guardar_despertar() · prueba: supabase/staging/sql/20270102_b8ucmc_ctl3_prueba.sql
--- cambia: public._conta_drive_control_reintentar(uuid, integer) · prueba: supabase/staging/sql/20270102_b8ucmc_ctl3_prueba.sql
+-- cambia: public._conta_drive_control_reintentar(uuid,integer) · prueba: supabase/staging/sql/20270102_b8ucmc_ctl3_prueba.sql
 -- No borra ni mueve nada. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20270102T1100_b8ucmc_ctl3_resumen_del_control.down.sql
 
