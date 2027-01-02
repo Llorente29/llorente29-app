@@ -1,0 +1,3 @@
+# REC1 · la vuelta atrás: quita las seis funciones. No se pierde ningún dato.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
+supabase/vuelta-atras/20270102T1100_3lkfl1_rec1_recorrido.down.sql

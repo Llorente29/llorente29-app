@@ -24,6 +24,8 @@ const DEL_ADJUNTO: Record<string, string> = {
 
 export const porqueDelCorreo = (c: Pick<CorreoControl, 'motivo'>) => DEL_CORREO[c.motivo ?? ''] ?? 'Algún fichero no se ha podido guardar.'
 
+export const porqueDelAdjunto = (m: string) => DEL_ADJUNTO[m] ?? 'no se ha podido guardar'
+
 /** Los ficheros que cuentan: los que no han llegado, con su porqué. Si falta el correo entero, solo los nombres. */
 export function ficherosDe(c: Pick<CorreoControl, 'motivo' | 'adjuntos'>): string[] {
   return c.adjuntos.filter((a: ApunteAdjunto) => a.e === 'falta' || a.e === 'a_mano' || a.e === 'otro').map((a) => (a.m && DEL_ADJUNTO[a.m] ? `${a.n} (${DEL_ADJUNTO[a.m]})` : a.n))

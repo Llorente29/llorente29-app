@@ -739,6 +739,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 50 },
     ] },
+  // REC1 (02/01) · Los documentos que se han quedado a mitad de camino, de cualquier entrada.
+  { id: 'queFalta', tipo: 'pantalla', nombre: 'Qué falta por llegar', icono: 'empresa', ruta: R.despachoQueFalta, prefijos: [R.despachoQueFalta], pestanaTrabajo: 'Qué falta por llegar', ve: { soloAlguna: ['asesoria', 'gestoria'] },
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 15 },
+    ] },
   // SEM1b (19/12) · Despacho › Empresas › Semáforo de autónomos: qué usa cada autónomo de ERP10 que Sumied aún no hace.
   { id: 'semaforoAutonomos', tipo: 'pantalla', nombre: 'Semáforo de autónomos', icono: 'empresa', ruta: 'despacho/semaforo-autonomos', prefijos: ['despacho/semaforo-autonomos'], pestanaTrabajo: 'Semáforo de autónomos',
     en: [
