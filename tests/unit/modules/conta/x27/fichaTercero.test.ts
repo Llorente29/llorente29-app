@@ -80,6 +80,12 @@ describe('X27 · Movimientos y Saldos', () => {
     const s = saldosPorMes([M('2026-10-20', 0, 121), M('2026-10-21', 0, 121)], { inicio: '2026-01-01', fin: '2026-12-31' })
     expect(s.meses[9]).toMatchObject({ mes: '2026-10', haber: 242, saldo: -242 })
   })
+  it('SAL3 · el mismo proveedor en 2026 y en 2027: lo que deja diciembre es la apertura de enero', () => {
+    const a = saldosPorMes(movs, { inicio: '2026-01-01', fin: '2026-12-31' })
+    const b = saldosPorMes(movs, { inicio: '2027-01-01', fin: '2027-12-31' })
+    expect(b.apertura).toBe(a.meses[11].saldo)
+    expect(b.meses[0]).toMatchObject({ mes: '2027-01', debe: 0, haber: 0, saldo: -292.5 })
+  })
   it('un ejercicio que no empieza en enero: sus doce meses, cruzando el año', () => {
     const s = saldosPorMes([], { inicio: '2025-07-01', fin: '2026-06-30' })
     expect(s.meses.map((m) => m.mes)).toEqual(['2025-07', '2025-08', '2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06'])

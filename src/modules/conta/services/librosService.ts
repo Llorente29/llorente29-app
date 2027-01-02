@@ -341,6 +341,8 @@ export async function resultadoRepartido(companyId: string, desde: string, hasta
 export interface Movimiento {
   entryId: string; serie: number; numero: number | null; fecha: string; concepto: string; cuenta: string; nombreCuenta: string; plantilla: string | null
   debe: number; haber: number; localId: string | null; marcaId: string | null; comun: boolean; origen: string; documento: string | null
+  /** Anulado, y el asiento que anula si es un contraasiento. */
+  anulado?: boolean; anulaA?: string | null
 }
 
 /** Los apuntes del Mayor entre dos fechas; `cuenta` filtra por prefijo (una cuenta o un nivel). */
@@ -349,7 +351,7 @@ export async function movimientos(accountId: string, companyId: string, desde: s
   const lote = 1000
   for (let desdeFila = 0; ; desdeFila += lote) {
     let q = tabla('journal_ledger')
-      .select('entry_id, series, number, entry_date, concept, account_code, account_name, template_code, debit, credit, location_id, brand_id, is_common, source_type, document_ref, position')
+      .select('entry_id, series, number, entry_date, concept, account_code, account_name, template_code, debit, credit, location_id, brand_id, is_common, source_type, document_ref, position, status, reverses_entry_id')
       .eq('account_id', accountId).eq('company_id', companyId).gte('entry_date', desde).lte('entry_date', hasta)
     if (cuenta) q = q.like('account_code', `${cuenta}%`)
     const { data, error } = await q.order('entry_date').order('series').order('number').order('position').range(desdeFila, desdeFila + lote - 1)
@@ -359,10 +361,45 @@ export async function movimientos(accountId: string, companyId: string, desde: s
       entryId: String(f.entry_id), serie: num(f.series), numero: numO(f.number), fecha: String(f.entry_date), concepto: String(f.concept ?? ''),
       cuenta: String(f.account_code), nombreCuenta: String(f.account_name), plantilla: txt(f.template_code), debe: num(f.debit), haber: num(f.credit),
       localId: txt(f.location_id), marcaId: txt(f.brand_id), comun: f.is_common === true, origen: String(f.source_type), documento: txt(f.document_ref),
+      anulado: f.status === 'anulado', anulaA: txt(f.reverses_entry_id),
     })
     if (filas.length < lote) break
   }
   return fuera
+}
+
+/**
+ * SAL3 · Lo que viene del año anterior mientras ese año no está cerrado: el saldo de cada cuenta al empezar el ejercicio de
+ * `fecha`, como un apunte del día de antes (así es «Saldo inicial» y no una fila con su asiento, que no existe). En cuanto
+ * la apertura está validada no viene nada, y manda ella. La cifra la da la base (conta_saldos_que_vienen), la misma que usan
+ * Sumas y saldos, el Balance y los bancos.
+ */
+export async function saldosQueVienen(companyId: string, fecha: string, cuenta?: string): Promise<Movimiento[]> {
+  const filas = await leerTodas<Fila>((a, b) => rpcFilas('conta_saldos_que_vienen', { p_company: companyId, p_fecha: fecha, p_por_local: true, p_cuenta: cuenta ?? null })
+    .select('*').order('code').order('company_account_id').order('location_id').order('brand_id').order('comun').range(a, b), 'los saldos que vienen del año anterior')
+  return filas.map((f) => ({
+    entryId: '', serie: 0, numero: null, fecha: String(f.hasta), concepto: `Saldo de ${String(f.hasta).slice(0, 4)}`, cuenta: String(f.code), nombreCuenta: String(f.name),
+    plantilla: txt(f.template_code), debe: num(f.debe), haber: num(f.haber), localId: txt(f.location_id), marcaId: txt(f.brand_id), comun: f.comun === true,
+    origen: VIENE_DEL_ANTERIOR, documento: null,
+  }))
+}
+/** El origen de esos saldos: no son de ningún asiento. */
+export const VIENE_DEL_ANTERIOR = 'viene_del_anterior'
+
+/**
+ * Los apuntes del ejercicio que empieza en `inicio`, con lo que viene del anterior delante: lo que lee un mayor (no un diario).
+ * Sin la apertura que se anuló al reabrir el año anterior ni su contraasiento: lleva la fecha del día en que se reabrió, y los
+ * meses de en medio contarían dos veces los saldos (igual que en la base). Los dos siguen en el libro diario.
+ */
+export async function movimientosConSaldos(accountId: string, companyId: string, inicio: string, hasta: string, cuenta?: string): Promise<Movimiento[]> {
+  const [vienen, ms] = await Promise.all([saldosQueVienen(companyId, inicio, cuenta), movimientos(accountId, companyId, inicio, hasta, cuenta)])
+  const anuladas = new Set(ms.filter((m) => m.origen === 'opening' && m.anulado).map((m) => m.entryId))
+  return [...vienen, ...ms.filter((m) => !anuladas.has(m.entryId) && !(m.anulaA && anuladas.has(m.anulaA)))]
+}
+
+/** Para Acumulados: lo que viene, en el primer mes, donde estaría su asiento de apertura. */
+export async function movimientosParaAcumular(accountId: string, companyId: string, inicio: string, fin: string): Promise<Movimiento[]> {
+  return (await movimientosConSaldos(accountId, companyId, inicio, fin)).map((m) => (m.fecha < inicio ? { ...m, fecha: inicio } : m))
 }
 
 /** Las cuentas de apunte con movimiento o saldo en el ejercicio (para elegir en el Mayor). */

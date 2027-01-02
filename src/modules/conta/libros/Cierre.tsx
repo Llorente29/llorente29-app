@@ -33,7 +33,7 @@ import { mesDelCierre } from '@/modules/conta/bancos/navegacion'
 import { prepararCierre, sumas, type AsientoCierre, type SaldoACerrar } from '@/modules/conta/lib/cierre'
 import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { cerrarMes, leerCierres, reabrirMes } from '@/modules/conta/services/diarioService'
-import { cerrarEjercicio, cuenta129, prepararCierreEnBase, reabrirEjercicio, saldosCuentas, type EjercicioLibros } from '@/modules/conta/services/librosService'
+import { cerrarEjercicio, cuenta129, prepararCierreEnBase, reabrirEjercicio, saldosCuentas, saldosQueVienen, type EjercicioLibros } from '@/modules/conta/services/librosService'
 import { MARCA } from '../cuenta/marca'
 
 const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
@@ -206,7 +206,7 @@ export function CierreEjercicio() {
   const traido = e.origen === 'migrated'
 
   const d = useLeer(traido ? null : async () => {
-    const [saldos, c129] = await Promise.all([saldosCuentas(L.companyId, e.inicio, e.fin, true), cuenta129(L.accountId, L.companyId)])
+    const [saldos, c129, vienen] = await Promise.all([saldosCuentas(L.companyId, e.inicio, e.fin, true), cuenta129(L.accountId, L.companyId), saldosQueVienen(L.companyId, e.fin)])
     const lista: SaldoACerrar[] = saldos.map((s) => ({
       code: s.code, name: s.name, templateCode: s.templateCode, locationId: s.locationId, brandId: s.brandId,
       // Todo lo del ejercicio salvo el cierre. La regularización SÍ entra: si ya hay una validada (al reabrir se
@@ -214,7 +214,7 @@ export function CierreEjercicio() {
       debe: s.inicialDebe + s.aperturaDebe + s.periodoDebe + s.regularizacionDebe,
       haber: s.inicialHaber + s.aperturaHaber + s.periodoHaber + s.regularizacionHaber,
     }))
-    return { lista, c129 }
+    return { lista, c129, vieneDe: vienen[0]?.fecha.slice(0, 4) ?? null }
   }, `${L.companyId}:${e.id}:${L.vuelta}`)
 
   // S01e: sin ejercicio siguiente se calculan igual la regularización y el cierre; solo la apertura espera.
@@ -232,7 +232,7 @@ export function CierreEjercicio() {
   // Regularización y cierre ya preparados sin apertura, y ahora existe el siguiente: solo falta ella.
   const soloApertura = !!(e.cierre?.cierre && !e.cierre.apertura && siguiente && plan?.ok?.apertura)
   const cerrado = e.estado === 'closed'
-  const puedePreparar = !cerrado && !!plan?.ok && (soloApertura || !regDoble)
+  const puedePreparar = !cerrado && !!plan?.ok && !d.datos?.vieneDe && (soloApertura || !regDoble)
   const puedeCerrar = !cerrado && e.cierre?.estado === 'preparado' && !!e.cierre.apertura
 
   async function preparar() {
@@ -258,6 +258,8 @@ export function CierreEjercicio() {
 
   // Por qué no se puede preparar o cerrar, dicho en el paso (nunca un botón mudo).
   const porQueNoPreparar = cerrado ? null
+    // SAL3 · Sus saldos aún vienen sumados del año anterior, sin asiento de apertura: su cierre no cuadraría (la base tampoco lo deja).
+    : d.datos?.vieneDe ? `Antes hay que cerrar el ejercicio ${d.datos.vieneDe}: sus saldos aún vienen sumados, sin su asiento de apertura.`
     : !d.datos?.c129 ? 'Falta la cuenta 129 (Resultado del ejercicio) en el plan contable.'
       : plan?.error ? plan.error
         : regDoble && !soloApertura ? 'Ya hay una regularización enlazada sin validar: valídala en el libro diario.' : null
