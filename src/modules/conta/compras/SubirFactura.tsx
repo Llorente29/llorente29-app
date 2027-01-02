@@ -90,7 +90,7 @@ export default function SubirFactura({ accountId, empresaId, ficheros, alCerrar,
 
   useEffect(() => {
     let vivo = true
-    Promise.all([proveedoresDeLaCuenta(accountId, empresaId), listarLocales(accountId)]).then(([ps, ls]) => {
+    Promise.all([proveedoresDeLaCuenta(accountId, empresaId), listarLocales(accountId, empresaId)]).then(([ps, ls]) => {
       if (!vivo) return
       setProveedores(ps)
       setLocales(ls)

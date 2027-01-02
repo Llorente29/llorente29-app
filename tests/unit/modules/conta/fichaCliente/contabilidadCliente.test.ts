@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Pendientes } from '@/modules/conta/lib/cifrasLibro'
 import type { EmpresaResumen } from '@/modules/conta/empresa/contexto'
 import { ESPERA_DESHACER, type BandejaEmpresa, type ItemBandeja, type Resultado } from '@/modules/conta/bandeja/bandeja'
-import { contabilidadDe, filasDelCliente, type LeidoCliente } from '@/modules/conta/fichaCliente/contabilidadCliente'
+import { contabilidadDe, cuentaDeLaEmpresa, filasDelCliente, type LeidoCliente } from '@/modules/conta/fichaCliente/contabilidadCliente'
 import { abrirCola, type EstadoAprobar } from '@/modules/conta/bandeja/colaAprobar'
 
 const P = (o: Partial<Pendientes> = {}): Pendientes => ({
@@ -29,7 +29,13 @@ describe('de la ficha del CRM a su contabilidad', () => {
   it('sin fila, sin contabilidad y en otra cuenta se distinguen: nunca pasan por «nada pendiente»', () => {
     expect(contabilidadDe(null, [empresa('e1')]).que).toBe('sin_unir')
     expect(contabilidadDe({ company_id: null }, [empresa('e1')]).que).toBe('sin_contabilidad')
-    expect(contabilidadDe({ company_id: 'ajena' }, [empresa('e1')]).que).toBe('otra_cuenta')
+    expect(contabilidadDe({ company_id: 'ajena' }, [empresa('e1')])).toEqual({ que: 'otra_cuenta', companyId: 'ajena' })
+  })
+  it('en otra cuenta tuya se puede entrar; si no es tuya, no', () => {
+    const cuenta = { account_id: 'c2', nombre: 'Cuenta Inventada', slug: null, logo: null, rol: 'admin', solo_sumied: true, activa: false,
+      sociedades: [{ id: 'ajena', nombre: 'Taller Inventado S.L.', razon_social: null, color: null, logo: null }] }
+    expect(cuentaDeLaEmpresa([cuenta], 'ajena')?.account_id).toBe('c2')
+    expect(cuentaDeLaEmpresa([cuenta], 'otra')).toBeNull()
   })
 })
 

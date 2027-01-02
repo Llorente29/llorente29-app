@@ -8,6 +8,7 @@
 // modelo (modelo.ts · modeloFicha) y lo que hacer al pulsar. Cada acción
 // confirma con su frase o dice por qué no (regla 8).
 
+import { ANTES_NOMBRE, ANTES_NOTA } from '../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { ModeloFicha } from './modelo'
@@ -145,6 +146,7 @@ export function Ficha(p: PropsFicha) {
         <div className="g4-cifra"><div className="g4-cifra-titulo">Se le cobra al mes</div><div className="g4-cifra-valor">{f.esteMes.principalCent === null ? '—' : euros(f.esteMes.principalCent)}</div>
           {f.esteMes.alLado && <div className="g4-cifra-linea">En GoCardless · {f.esteMes.alLado}</div>}</div>
         <div className="g4-cifra"><div className="g4-cifra-titulo">Debe</div><div className="g4-cifra-valor" style={f.debeCent ? { color: '#A11B12' } : undefined}>{f.debeCent ? euros(f.debeCent) : '0 €'}</div></div>
+        {f.antesCent > 0 && <div className="g4-cifra" data-cifra="antes"><div className="g4-cifra-titulo">{ANTES_NOMBRE}</div><div className="g4-cifra-valor">{euros(f.antesCent)}</div><div className="g4-cifra-linea">{ANTES_NOTA}</div></div>}
         <div className="g4-cifra"><div className="g4-cifra-titulo">Último cobro</div><div className="g4-cifra-valor" data-sin-dato="" data-tono={f.ultimoCargo?.tono}>{f.ultimoCargo ? `${f.ultimoCargo.estado} · ${Number(f.ultimoCargo.fecha.slice(8, 10))}/${f.ultimoCargo.fecha.slice(5, 7)}` : 'Ninguno en GoCardless'}</div></div>
         <div className="g4-cifra" data-tono="aviso"><div className="g4-cifra-titulo">Precio revisado</div><div className="g4-cifra-valor" data-sin-dato="">Aún sin dato</div>
           <div className="g4-cifra-linea">Sumied guarda los cambios de precio desde el 07/11/2026</div></div>
@@ -153,7 +155,7 @@ export function Ficha(p: PropsFicha) {
       {f.aviso?.accion === 'otra_via' ? (
         <div role="note" className="g4-nota">
           <div className="g4-nota-textos"><div className="g4-aviso-titulo">{f.aviso.titulo}</div><div className="g4-aviso-texto">{f.aviso.texto}</div></div>
-          {otraVia ? <OtraVia cargos={f.devueltos} hoy={p.hoy} alGuardar={p.acciones.cobradoPorOtraVia} alCancelar={() => setOtraVia(false)} />
+          {otraVia ? <OtraVia cargos={f.devueltos.filter((x) => x.marcable !== false)} hoy={p.hoy} alGuardar={p.acciones.cobradoPorOtraVia} alCancelar={() => setOtraVia(false)} />
             : <div className="g4-aviso-botones"><button type="button" className="g4-aviso-boton" onClick={() => setOtraVia(true)}>Cobrado por otra vía</button></div>}
         </div>
       ) : pendiente ? (

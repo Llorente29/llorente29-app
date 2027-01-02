@@ -94,9 +94,9 @@ describe('CLI27 · la tabla', () => {
     expect(situacionDe(de('a', {}, { debeCent: 100, suspendido: true })).texto).toBe('Suspendido')
     expect(situacionDe(de('d')).texto).toBe('Por revisar')
   })
-  it('los tramos: deben, sin responsable y de baja en Bitrix', () => {
-    const filas = [de('a', { contable: 'u1' }, { debeCent: 500 }), de('b', { situacion: 'baja' }, { debeCent: null })]
-    expect(TRAMOS.map((t) => filas.filter(t.vale).map((f) => f.id).join())).toEqual(['a,b', 'a', '', 'b', 'b'])
+  it('los tramos: deben, antes de noviembre, sin responsable y de baja en Bitrix', () => {
+    const filas = [de('a', { contable: 'u1' }, { debeCent: 500 }), de('b', { situacion: 'baja' }, { debeCent: null, antesCent: 100 })]
+    expect(TRAMOS.map((t) => filas.filter(t.vale).map((f) => f.id).join())).toEqual(['a,b', 'a', 'b', '', 'b', 'b'])
   })
   it('sociedad o autónomo por la letra del NIF', () => {
     expect([tipoDe('B00000000'), tipoDe('00000000T'), tipoDe('X0000000T'), tipoDe(null)]).toEqual(['Sociedad', 'Autónomo', 'Autónomo', ''])

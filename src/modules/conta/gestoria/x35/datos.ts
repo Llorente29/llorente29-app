@@ -81,7 +81,7 @@ export function entradaDelMes(mes: string, hoy: string, empresa: { id: string; n
       // La autónoma: Sumied no le manda nada a Cegid todavía (Q10, respuesta 3, punto 6): sin «Por facturar».
       plan: retiene ? null : pc.plan, planes: retiene ? null : pc.planes,
       mandadas: l ? l.md.filter((m) => (VIVAS as readonly string[]).includes(m.estado)).length : 0,
-      noCobrado: cuenta?.noCobrado ?? null, cuotas: cuenta?.cuotas ?? null, nombreCegid: pc.nombreCegid,
+      noCobrado: cuenta?.noCobrado ?? null, antes: cuenta?.antes ?? null, cuotas: cuenta?.cuotas ?? null, nombreCegid: pc.nombreCegid,
     },
   }
 }

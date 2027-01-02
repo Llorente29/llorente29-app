@@ -108,7 +108,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
   const emp = useUltimo(empL.datos, empresa ?? '')
   const calendario = useLeer(accountId && empresa ? () => calendarioDe(accountId, empresa) : null, `${accountId}:${empresa}:calendario`).datos ?? null
   const ejercicios = useLeer(accountId && empresa ? () => leerEjercicios(accountId, empresa) : null, `${accountId}:${empresa}:ejercicios`).datos ?? []
-  const localesL = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}:locales`).datos
+  const localesL = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, empresa) : null, `${accountId}:${empresa}:${ejeLocal ? 'con' : 'sin'}:locales`).datos
   const locales = useMemo(() => localesL ?? [], [localesL])
   const cola = useUltimo(useLeer(de === 'asiento' && accountId && empresa ? () => colaEmitidas(accountId, empresa) : null, `${accountId}:${empresa}:cola-emitidas:${vuelta}`).datos, empresa ?? '')
   // E3 · Envuelto: datos null es «leyendo»; { r: null }, que no tiene documento (sin envolver, la que no lo tiene se quedaba «cargando»).

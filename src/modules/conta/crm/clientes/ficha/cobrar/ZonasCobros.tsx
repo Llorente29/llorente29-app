@@ -106,10 +106,10 @@ export function ZonaDeuda({ ctx }: { ctx: ContextoFicha }) {
             <ul className="f4-prox-lineas" aria-label="Recibos sin cobrar">
               {devueltos.map((d) => (
                 <li key={d.id} className="f4-lineas-envuelve">
-                  <span><span className="f4-prox-concepto">Recibo del {fechaCorta(d.fecha) ?? d.fecha}<Chip tono="rojo">Devuelto</Chip></span></span>
+                  <span><span className="f4-prox-concepto">{d.anterior ? 'Deuda anterior a noviembre' : <>Recibo del {fechaCorta(d.fecha) ?? d.fecha}<Chip tono="rojo">Devuelto</Chip></>}</span></span>
                   <b>{eur2(d.importeCent)}</b>
-                  {empresa && <span className="f4-cuota-acc"><button type="button" className="cl-enlace" aria-expanded={abierto === d.id} onClick={() => setAbierto(abierto === d.id ? null : d.id)}>Ya lo ha pagado</button></span>}
-                  {abierto === d.id && empresa && <YaPagado ctx={ctx} empresa={empresa} cobro={d.id} cent={d.importeCent} hoy={hoy} alAcabar={() => setAbierto(null)} />}
+                  {(d.empresaId ?? empresa) && d.marcable !== false && <span className="f4-cuota-acc"><button type="button" className="cl-enlace" aria-expanded={abierto === d.id} onClick={() => setAbierto(abierto === d.id ? null : d.id)}>Ya lo ha pagado</button></span>}
+                  {abierto === d.id && (d.empresaId ?? empresa) && <YaPagado ctx={ctx} empresa={(d.empresaId ?? empresa)!} cobro={d.id} cent={d.importeCent} hoy={hoy} alAcabar={() => setAbierto(null)} />}
                 </li>
               ))}
             </ul>

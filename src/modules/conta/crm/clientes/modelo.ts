@@ -148,8 +148,10 @@ export function marcarSuspendidos(clientes: readonly Cliente[], suspendidos: Rea
 
 /** Lo que la tabla enseña de cada cliente además de su estado (conta_crm_clientes_lista). */
 export interface ExtraCliente {
-  /** Las empresas que le cobran una cuota en marcha. */
+  /** Las empresas que le cobran una cuota en marcha o a las que paga por transferencia. */
   cobra: string[]
+  /** CLI29 · Paga cada mes por transferencia o Bizum, sin cuota domiciliada. */
+  transferencia?: boolean
   contable: string | null; tareas: number
   situacion: string | null; ultimo_mes: string | null; ultimo_cent: number | null
 }
@@ -180,6 +182,22 @@ export function enCorto(nombre: string): string {
   return persona ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p
 }
 
+const POR_TRANSFERENCIA = ' · transferencia'
+
+/** CLI29 · Quién le cobra, en palabras; quien paga por transferencia lo dice. */
+export function cobraEnPalabras(nombres: readonly (string | undefined)[], transferencia?: boolean): string | null {
+  const t = nombres.filter(Boolean).join(' y ')
+  return t ? t + (transferencia ? POR_TRANSFERENCIA : '') : null
+}
+
+/** Lo mismo en la columna estrecha: el nombre corto de cada empresa. */
+export function cobraEnCorto(f: { cobra: string | null }): string | undefined {
+  if (!f.cobra) return undefined
+  const transferencia = f.cobra.endsWith(POR_TRANSFERENCIA)
+  const t = (transferencia ? f.cobra.slice(0, -POR_TRANSFERENCIA.length) : f.cobra).split(' y ').map(enCorto).join(' y ')
+  return t + (transferencia ? ' · transf.' : '')
+}
+
 /** Una línea de la tabla: el cliente con lo suyo ya unido. */
 export interface FilaCliente extends Cliente {
   x: ExtraCliente
@@ -192,12 +210,15 @@ export interface FilaCliente extends Cliente {
   cobra: string | null
   /** Lo que debe hoy, con la cuenta de Recibos y deudas. null: no se sabe (no se ha podido leer o no ve los cobros). */
   debeCent: number | null
+  /** CLI30 · Antes de noviembre sin pago comprobado: aparte, no suma en «Debe». */
+  antesCent?: number | null
 }
 
-export type Tramo = 'todos' | 'deben' | 'suspendidos' | 'sin_responsable' | 'baja'
+export type Tramo = 'todos' | 'deben' | 'antes' | 'suspendidos' | 'sin_responsable' | 'baja'
 export const TRAMOS: { id: Tramo; nombre: string; vale: (f: FilaCliente) => boolean }[] = [
   { id: 'todos', nombre: 'Todos', vale: () => true },
   { id: 'deben', nombre: 'Deben', vale: (f) => (f.debeCent ?? 0) > 0 },
+  { id: 'antes', nombre: 'Antes de noviembre', vale: (f) => (f.antesCent ?? 0) > 0 },
   { id: 'suspendidos', nombre: 'Suspendidos', vale: (f) => !!f.suspendido },
   { id: 'sin_responsable', nombre: 'Sin responsable', vale: (f) => !f.x.contable },
   { id: 'baja', nombre: 'De baja en Bitrix', vale: (f) => f.x.situacion === 'baja' },
@@ -220,8 +241,8 @@ export const cuotaCent = (f: Cliente) => Math.round((f.cobroAlMes ?? 0) * 100)
 export function excelDeListaClientes(nombre: string, lista: readonly FilaCliente[]): ListaExcel {
   const si = (v: unknown) => (v ? 'Sí' : null)
   return {
-    nombre, columnas: ['Cliente', 'NIF', 'Tipo', 'Lo lleva', 'Grupo', 'Situación', 'Cobra', 'Cuota al mes', 'Debe', 'Tareas', 'Teléfono', 'Correo', 'Contabilidad en Sumied', 'Último pago, mes', 'Último pago', 'Posible duplicado', 'Archivado'],
+    nombre, columnas: ['Cliente', 'NIF', 'Tipo', 'Lo lleva', 'Grupo', 'Situación', 'Cobra', 'Cuota al mes', 'Debe', 'Antes de noviembre, sin confirmar', 'Tareas', 'Teléfono', 'Correo', 'Contabilidad en Sumied', 'Último pago, mes', 'Último pago', 'Posible duplicado', 'Archivado'],
     filas: lista.map((f) => [f.nombre, f.nif, tipoDe(f.nif) || null, f.quien ?? (f.x.contable ? 'Ya no está' : 'Sin responsable'), GRUPOS.find((g) => g.id === f.grupo)!.etiqueta, situacionDe(f).texto, f.cobra,
-      cuotaCent(f) ? { cent: cuotaCent(f) } : null, f.debeCent ? { cent: f.debeCent } : null, f.x.tareas || null, f.telefono, f.correo, si(f.empresa), f.x.ultimo_mes, f.x.ultimo_cent ? { cent: f.x.ultimo_cent } : null, si(f.duplicado), si(f.archivado)]),
+      cuotaCent(f) ? { cent: cuotaCent(f) } : null, f.debeCent ? { cent: f.debeCent } : null, f.antesCent ? { cent: f.antesCent } : null, f.x.tareas || null, f.telefono, f.correo, si(f.empresa), f.x.ultimo_mes, f.x.ultimo_cent ? { cent: f.x.ultimo_cent } : null, si(f.duplicado), si(f.archivado)]),
   }
 }

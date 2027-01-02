@@ -147,7 +147,7 @@ async function leerFicha(
     listarContactos(supplierId),
     listarPropuestas(supplierId),
     listarTiposGasto(accountId, opciones.empresa?.id ?? null),
-    listarLocales(accountId),
+    listarLocales(accountId, opciones.empresa?.id ?? null),
     listarFacturas(accountId, supplierId),
     listarDocumentos(accountId, supplierId),
     listarProveedores(accountId),

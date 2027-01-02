@@ -20,6 +20,8 @@ import { leerCobrosCliente, leerFichaResto, leerFiscalCliente, leerResponsableBi
 import { datosClave, haceCuanto, lineaDeTiempo } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { clienteDesdeTexto, resumenCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
+import { ANTES_NOMBRE, ANTES_NOTA } from '../../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
+import { recibosDevueltos } from '@/modules/conta/crm/clientes/ficha/loQueDebe'
 import { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 import { PanelUltimaFactura } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/PanelNota'
 import { Cabecera } from '@/modules/conta/crm/clientes/ficha/Cabecera'
@@ -184,7 +186,7 @@ export default function FichaClientePage() {
   const avisosModulos = ctx ? avisosRegistrados().map((a) => ({ a, v: a.leer(ctx) })).filter((x) => !!x.v) : []
   // Ficha v4 · PR 2 · «Necesita atención» con la regla (a): plazos legales, deuda vencida, FD9 y lo pospuesto.
   const hoy = hoyEnMadrid(ahora)
-  const devueltosFechas = useMemo(() => (paga.data?.fila.devueltos ?? []).map((x) => x.fecha), [paga.data])
+  const devueltosFechas = useMemo(() => (paga.data ? recibosDevueltos(paga.data) : []).map((x) => x.fecha), [paga.data])
   const pospuestos = useMemo(() => q.data?.extra?.pospuestos ?? [], [q.data])
   // El teléfono de «Llamar» en el aviso de deuda: el mismo que el de «Datos» y los accesos (telefonoDe, regla 30).
   const telefonoAviso = useMemo(() => (q.data?.party ? telefonoDe(fiscalQ.data ?? null, datosClave(q.data.party, q.data.fuentes)) : null), [q.data, fiscalQ.data])
@@ -202,7 +204,7 @@ export default function FichaClientePage() {
   const tramitesAlDia = useMemo(() => tramitesAbiertos.filter((t) => !tramiteParado(t)), [tramitesAbiertos])
   const at = useAtencion({
     cuenta: cuenta ?? '', partyId: cliente, listo: !!q.data, vencimientos: venceQ.data ?? null, pospuestos,
-    debeCent: paga.data?.fila.debeCent ?? null, diasDeuda: diasDeLaDeuda(devueltosFechas, hoy), devueltos: paga.data ? paga.data.fila.devueltos.length : null,
+    debeCent: paga.data?.fila.debeCent ?? null, diasDeuda: diasDeLaDeuda(devueltosFechas, hoy), devueltos: paga.data ? recibosDevueltos(paga.data).length : null,
     suspendido: suspensiones.length > 0, telefono: telefonoAviso, tramites: tramitesAbiertos,
   })
   const nModulos = avisosModulos.length
@@ -295,14 +297,14 @@ export default function FichaClientePage() {
   const plazos = venceQ.data ? resumir(venceQ.data) : null
   const sig = plazos?.siguiente ?? null
   const contacto = contactoCorto(haceCuanto(ctx.ultimoContacto, ahora))
-  // «—» es «no se sabe» (sin dato o sin leer); «0 €» y «Ninguno», lo comprobado. Con suspensión, «Debe» sale de la misma
-  // fuente que la banda (la deuda de la suspensión), para que nunca se contradigan.
-  const deudaSusp = suspensiones.length ? suspensiones.reduce((t, x) => t + Math.max(0, x.deuda_cent), 0) : null
-  const debeVisto = deudaSusp ?? debeCent
+  // «—» es «no se sabe» (sin dato o sin leer); «0 €» y «Ninguno», lo comprobado. CLI29 · «Debe» es siempre el de la lista de
+  // Clientes; la banda de suspensión suma además los recargos y lo dice.
+  const debeVisto = debeCent
+  const antesCent = paga.data?.fila.antesCent ?? 0
   // Leído sin error: si no hay deuda, está comprobado que no debe nada.
   const debeComprobado = !paga.isLoading && !paga.isError
   const vencidas = plazos?.atrasadas ?? 0
-  const devueltos = paga.data?.fila.devueltos.length ?? 0
+  const devueltos = paga.data ? recibosDevueltos(paga.data).length : 0
   // El próximo cobro es el de la empresa que tiene nota (la primera); si le cobran varias, el resto está en Cobros.
   const prox = nota.data?.porEmpresa[0]?.proximo ?? null
   const sc = sinContabQ.data
@@ -313,9 +315,8 @@ export default function FichaClientePage() {
       vacia: !nota.isLoading && !prox?.hay, alPulsar: () => ir('cobros') },
     // D1 · Comprobado y sin deuda: «0 €», no «—» («—» es solo «no se sabe»).
     { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading ? '…' : debeComprobado ? '0 €' : '—') : eurV4(debeVisto), rojo: debeEnRojo(debeVisto),
-      pie: devueltos ? `${devueltos} ${devueltos === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : undefined,
-      tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'
-        : debeCent === null ? (debeComprobado ? 'Comprobado: no tiene recibos vencidos con el despacho' : 'No se sabe: no se han podido leer sus cobros') : cDebe?.sub || 'Lo vencido y sin cobrar',
+      pie: [devueltos ? `${devueltos} ${devueltos === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : null, antesCent ? `aparte, ${eurV4(antesCent)} de antes de nov.` : null].filter(Boolean).join(' · ') || undefined,
+      tip: debeCent === null ? (debeComprobado ? 'Comprobado: no tiene recibos vencidos con el despacho' : 'No se sabe: no se han podido leer sus cobros') : cDebe?.sub || 'Lo vencido y sin cobrar',
       vacia: debeVisto === null && !debeComprobado, alPulsar: () => ir('cobros') },
     // Sin próximo plazo y con algo vencido, la casilla cuenta lo vencido, en rojo.
     { id: 'plazo', etiqueta: !sig && vencidas ? 'Fuera de plazo' : 'Próximo plazo',
@@ -326,7 +327,7 @@ export default function FichaClientePage() {
         vencidas ? `${vencidas} fuera de plazo y sin presentar` : null].filter(Boolean).join(' · '),
       vacia: !sig && !vencidas, alPulsar: () => ir('obligaciones') },
     { id: 'sincontab', etiqueta: 'Sin contabilizar', valor: sinContabQ.isError ? '—' : !sc ? '…' : !sc.lleva ? '—' : sc.n === null ? '—' : String(sc.n),
-      pie: sc && !sc.lleva ? 'Sin contabilidad aquí' : undefined,
+      pie: sc && !sc.lleva ? (sc.otraCuenta ? 'En otra cuenta' : 'Sin contabilidad aquí') : undefined,
       tip: sinContabQ.isError || (sc?.lleva && sc.n === null) ? 'No se ha podido contar' : sc && !sc.lleva ? 'Su contabilidad no está en esta cuenta de Sumied' : 'Facturas, asientos y movimientos del banco que esperan',
       vacia: !!sc && (!sc.lleva || !sc.n), alPulsar: () => ir('contabilidad') },
     { id: 'contacto', etiqueta: 'Último contacto', valor: contacto ?? 'Nunca', tip: contacto ? 'Último correo, WhatsApp o llamada' : 'Sin correos, WhatsApp ni llamadas apuntados', vacia: !contacto, alPulsar: () => ir('actividad') },
@@ -367,13 +368,13 @@ export default function FichaClientePage() {
   const detalleEstado = suspensiones.length
     ? <div className="f4-estado-detalle">{suspensiones.map((s) => <p key={s.id}>{fraseBanda(s)}</p>)}<p className="fc-tenue">Se levanta sola al pagar todo lo vencido. Contestarle no pide motivo.</p></div>
     : <BandaEstado e={e ?? null} ahora={ahora} decidir={async (que) => { const r = await decidirEstado(cuenta!, cliente, que); await qc.invalidateQueries({ queryKey: ['crm', cuenta] }); return r }}
-        comprobaciones={comprobacionesBanda({ activas: ctx.resumen ? ctx.resumen.activas : null, devueltos: paga.data ? paga.data.fila.devueltos.length : null, responsable: respQ.data ?? null })} />
+        comprobaciones={comprobacionesBanda({ activas: ctx.resumen ? ctx.resumen.activas : null, devueltos: paga.data ? recibosDevueltos(paga.data).length : null, responsable: respQ.data ?? null })} />
 
   return (
     <MarcoCrm actual="clientes">
       <ProveedorAvisos>
       <div className="f4" data-suspendido={suspensiones.length ? 'si' : undefined} data-bajado={bajado ? 'si' : undefined}>
-        {suspensiones.length > 0 && <div className="f4-banda" ref={medirBanda}><BandaSuspendido cuenta={cuenta!} partyId={cliente} ficha /></div>}
+        {suspensiones.length > 0 && <div className="f4-banda" ref={medirBanda}><BandaSuspendido cuenta={cuenta!} partyId={cliente} ficha debe={paga.data?.fila.devueltos} /></div>}
         <TiraFicha vecinos={vec.vecinos} etiquetaLista={vec.etiqueta} porQueNo={vec.porQueNo} alAnterior={anterior} alSiguiente={siguiente}
           area={area} alCambiarArea={cambiarArea} alPersonalizar={esAdmin ? () => setCajon(true) : undefined} enlaceCrm={clave.enlaceCrm ?? null}
           tareas={tareas} alIrATareas={aTareas} />
@@ -404,6 +405,7 @@ export default function FichaClientePage() {
                 <button type="button" className="f4-enlace" onClick={() => setVerFactura(true)}>Última factura</button>
               </div>
             )}
+            {pestana === 'cobros' && antesCent > 0 && <p className="cll-nota" data-cifra="antes">{ANTES_NOMBRE}: <b>{eurV4(antesCent)}</b>. {ANTES_NOTA}</p>}
             {pestana === 'mas' && (
               <DatosLado ir={ir} datos={datosDeLado({
                 razon: ctx.fiscal?.legal_name ?? d.party.name, nif: clave.nif, forma: formaJuridica(ctx.fiscal?.entity_kind),

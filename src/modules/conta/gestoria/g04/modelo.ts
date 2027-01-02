@@ -14,7 +14,10 @@ import { figura } from '../vista'
 import { euros, reciboDelMes, type Objetivo } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { catalogoYAsignaciones } from '../../../../../supabase/functions/_shared/cobro/datos'
 import { SE_COBRA, SIN_EMPRESA, type CargoDeGoCardless, type FilaDeCliente, type Situacion } from '../../../../../supabase/functions/_shared/tarifa/lista'
-import { cargosParaDeuda, cifrasDeCuotas, notasDelCobro, suscripcionesConNotas, delCobro, fraseDiferencia, nombreDelMes, mesAnterior, noCobrado, recibosDeLaEmpresa, cruceDelBanco, type CifrasDeCuotas, type NoCobrado } from '../../../../../supabase/functions/_shared/tarifa/cifras'
+import { cargosParaDeuda, cifrasDeCuotas, notasDelCobro, suscripcionesConNotas, delCobro, fraseDiferencia, nombreDelMes, mesAnterior, noCobrado, lista, recibosDeLaEmpresa, cruceDelBanco, type CifrasDeCuotas, type NoCobrado, type Lista } from '../../../../../supabase/functions/_shared/tarifa/cifras'
+import { esDeudaAnterior } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { ANTES_NOMBRE, sumaDeAntes } from '../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
+import { debeDe as debeDeLaCuota } from '../../facturacion/recibos/teDeben'
 import { cifraDeCobro, type CifraDeCobro } from '../../../../../supabase/functions/_shared/tarifa/mandaEnLosCobros'
 import type { DatosClientes, DatosFicha, Fila } from './datos'
 
@@ -50,7 +53,10 @@ export interface FilaDeLaLista extends FilaDeCliente {
   /** El último cobro de verdad en GoCardless, con su estado. */
   ultimoCargo: { estado: string; tono: Tono; fecha: string; importeCent: number } | null
   /** Los cargos devueltos que cuentan en «Debe» (para «Cobrado por otra vía»). */
-  devueltos: { id: string; fecha: string; importeCent: number }[]
+  /** CLI29 · En la ficha del CRM: además, de qué empresa es cada uno, si es deuda de antes de Sumied y si se puede marcar «cobrado por otra vía». */
+  devueltos: { id: string; fecha: string; importeCent: number; empresaId?: string; anterior?: boolean; marcable?: boolean; recargoCent?: number }[]
+  /** CLI30 · Lo de antes de noviembre sin pago comprobado: no suma en «Debe». */
+  antesCent: number
   /** El aviso del panel, con su acción concreta. */
   aviso: { titulo: string; texto: string; accion: 'otra_via' | 'poner_cuota' | null; boton: string | null } | null
 }
@@ -64,7 +70,7 @@ export interface ModeloClientes {
    * del próximo cobro, las cuotas de Sumied de ese mismo mes, su diferencia en sus listas, las altas y las bajas (de
    * las líneas de Sumied), y «GoCardless no cobró» (o «Te deben», cruzado con el banco).
    */
-  cifras: { cuotas: CifrasDeCuotas; noCobrado: NoCobrado; leidoAt: string | null; porRevisar: number }
+  cifras: { cuotas: CifrasDeCuotas; noCobrado: NoCobrado; antes: Lista; antesSinFicha: { recibos: number; cent: number }; leidoAt: string | null; porRevisar: number }
   dejasDeCobrar: { activosSinCuota: number }
   tareas: Tarea[]
 }
@@ -109,24 +115,48 @@ export function modeloClientes(d: DatosClientes, empresas: readonly Empresa[], e
   const nombreDe = (id: string) => nombreDeFicha.get(id) || null
   // R20b · Cruzado con el banco (K14, conta_cifras_del_banco): lo que pagó el banco no es deuda; el TPV sin asignar, aparte.
   const banco = cruceDelBanco(d.delBanco, elegidas, (id) => nombreEmpresa.get(id) ?? 'la otra empresa')
-  const nc = noCobrado(cargosParaDeuda(d.cargos.filter((c) => enElegidas(c.empresa_id)), nombreDe), hoy, banco)
+  let nc = noCobrado(cargosParaDeuda(d.cargos.filter((c) => enElegidas(c.empresa_id)), nombreDe), hoy, banco)
   const enLaLista = new Set(nc.lista.filas.map((f) => f.id))
-  const deben = { cargos: cargos.filter((c) => enLaLista.has(c.id)) }
+  // Lo que debe cada ficha, cargo a cargo: [ficha, empresa, cargo].
+  let debidos: [string, string, FilaDeLaLista['devueltos'][number]][] = cargos.filter((c) => enLaLista.has(c.id))
+    .flatMap((c) => c.clientes.map((cl): [string, string, FilaDeLaLista['devueltos'][number]] => [cl, c.empresaId, { id: c.id, fecha: c.fecha, importeCent: c.importeCent }]))
+  // CLI30 · Con el motor de impagados (lo normal), «Debe» y «Te deben» son los suyos: la misma cuenta que la lista de Clientes.
+  if (d.motor) {
+    const mandatoDe = new Map(cargos.map((c) => [c.id, c.mandatoActivo]))
+    const vistas = new Set<string>()
+    const suyas = d.motor.filter((x) => enElegidas(x.empresaId)).flatMap((x) => x.cuotas.map((c) => ({ empresaId: x.empresaId, c })))
+      .filter(({ empresaId, c }) => debeDeLaCuota(c) > 0 && !vistas.has(`${empresaId}|${c.gcId}`) && !!vistas.add(`${empresaId}|${c.gcId}`))
+    debidos = suyas.filter(({ c }) => !!c.partyId).map(({ empresaId, c }) => [c.partyId!, empresaId, { id: c.gcId, empresaId, fecha: c.fecha, importeCent: debeDeLaCuota(c),
+      recargoCent: c.recargoCent, anterior: esDeudaAnterior(c), marcable: c.estadoGc === 'failed' || c.estadoGc === 'charged_back' }])
+    const anteriores = new Set(suyas.filter(({ c }) => esDeudaAnterior(c)).map(({ c }) => c.gcId))
+    const delMotor = suyas.map(({ empresaId, c }) => ({ id: c.gcId, empresaId, fichaId: c.partyId, nombre: (c.partyId ? nombreDe(c.partyId) : null) ?? 'Cliente de GoCardless sin ficha',
+      suscripcionId: null, estado: c.estadoGc === 'failed' ? 'failed' : 'charged_back', fecha: c.fecha, importeCent: debeDeLaCuota(c), mandatoActivo: mandatoDe.get(c.gcId) ?? true,
+      cobradoDespues: false, cobradoPorOtraVia: false }))
+    nc = { ...noCobrado(delMotor, hoy, banco && { cruzadas: banco.cruzadas, faltan: banco.faltan, pagadosPorElBanco: new Map(), tarjeta: banco.tarjeta }), pagadoPorElBanco: nc.pagadoPorElBanco }
+    for (const f of nc.lista.filas) if (anteriores.has(f.id)) f.detalle = 'Deuda anterior, apuntada a mano'
+  }
+  // CLI30 · Antes de noviembre sin pago comprobado: aparte.
+  const antes = (d.antes ?? []).filter((x) => x.partyId && enElegidas(x.empresaId))
+  // Lo de antes sin ficha de cliente (o atado a dos): no es de nadie en Clientes, así que va en su línea, sin sumar en ninguna cifra.
+  const sinFicha = (d.antes ?? []).filter((x) => !x.partyId && enElegidas(x.empresaId))
+  const listaAntes = lista(ANTES_NOMBRE, antes.map((x) => ({ id: x.gcId, texto: nombreDe(x.partyId) ?? 'Sin nombre', fichaId: x.partyId, fecha: x.fecha, importeCent: x.cent,
+    detalle: `${x.estado === 'charged_back' ? 'Devuelto' : 'Fallido'} el ${fechaCorta(x.fecha)} · sin pago comprobado` })))
+  // A cada fila (ficha y empresa); quien no tiene fila en esa empresa, a su primera: nada se queda sin sitio.
+  const filasQueHay = new Set(d.clientes.map((r) => `${String(r.cliente_id)}|${str(r.empresa_id)}`))
+  const primera = new Map<string, string>()
+  for (const r of d.clientes) if (!primera.has(String(r.cliente_id)) && (str(r.empresa_id) === null || enElegidas(r.empresa_id))) primera.set(String(r.cliente_id), `${String(r.cliente_id)}|${str(r.empresa_id)}`)
+  const claveDe = (cl: string, e: string) => (filasQueHay.has(`${cl}|${e}`) ? `${cl}|${e}` : primera.get(cl) ?? `${cl}|${e}`)
   const debeDe = new Map<string, { cent: number; n: number; masAntiguo: string }>()
-  for (const c of deben.cargos as typeof cargos) {
-    for (const cl of c.clientes) {
-      const k = `${cl}|${c.empresaId}`
-      const x = debeDe.get(k) ?? { cent: 0, n: 0, masAntiguo: c.fecha }
-      x.cent += c.importeCent; x.n++; if (c.fecha < x.masAntiguo) x.masAntiguo = c.fecha
-      debeDe.set(k, x)
-    }
+  const devueltosDe = new Map<string, FilaDeLaLista['devueltos']>()
+  for (const [cl, e, c] of debidos) {
+    const k = claveDe(cl, e)
+    const x = debeDe.get(k) ?? { cent: 0, n: 0, masAntiguo: c.fecha }
+    x.cent += c.importeCent; x.n++; if (c.fecha < x.masAntiguo) x.masAntiguo = c.fecha
+    debeDe.set(k, x)
+    devueltosDe.set(k, [...(devueltosDe.get(k) ?? []), c])
   }
-
-  const devueltosDe = new Map<string, { id: string; fecha: string; importeCent: number }[]>()
-  for (const c of deben.cargos as typeof cargos) for (const cl of c.clientes) {
-    const k = `${cl}|${c.empresaId}`
-    devueltosDe.set(k, [...(devueltosDe.get(k) ?? []), { id: c.id, fecha: c.fecha, importeCent: c.importeCent }])
-  }
+  const antesDe = new Map<string, number>()
+  for (const x of antes) { const k = claveDe(x.partyId, x.empresaId); antesDe.set(k, (antesDe.get(k) ?? 0) + x.cent) }
 
   // R20 · Las cuotas, del MES DEL PRÓXIMO COBRO de GoCardless a los dos lados (la forma de contar de la copia): lo que
   // GoCardless cobrará ese mes, suscripción a suscripción con su ficha atada, y el recibo de Sumied de ese mismo mes.
@@ -189,8 +219,11 @@ export function modeloClientes(d: DatosClientes, empresas: readonly Empresa[], e
         const e = ESTADO_DEL_COBRO[estado] ?? { texto: estado, tono: 'neutro' as Tono }
         return { estado: e.texto, tono: e.tono, fecha, importeCent: cent(r.ultimo_cargo_importe) }
       })(),
-      devueltos: devueltosDe.get(`${clienteId}|${empresaId}`) ?? [],
-      aviso: debe ? { titulo: `Debe ${debe.n} ${debe.n === 1 ? 'recibo' : 'recibos'} (${euros(debe.cent)})`,
+      devueltos: devueltosDe.get(`${clienteId}|${empresaId}`) ?? [], antesCent: antesDe.get(`${clienteId}|${empresaId}`) ?? 0,
+      // Solo la deuda anterior apuntada a mano: no hay cargo de GoCardless que marcar.
+      aviso: debe && !(devueltosDe.get(`${clienteId}|${empresaId}`) ?? []).some((x) => x.marcable !== false)
+        ? { titulo: `Debe ${euros(debe.cent)}`, texto: 'Deuda anterior apuntada a mano. Se gestiona en «Recibos y deudas».', accion: null, boton: null }
+        : debe ? { titulo: `Debe ${debe.n} ${debe.n === 1 ? 'recibo' : 'recibos'} (${euros(debe.cent)})`,
           texto: 'Devuelto en GoCardless y sin cobrar después. Si te lo pagó por transferencia o en efectivo, márcalo: solo se guarda en Sumied.', accion: 'otra_via', boton: 'Cobrado por otra vía' }
         : sinCuota ? { titulo: `Activo en ${crm}, pero no se le cobra nada`, texto: 'Ni en Sumied ni en GoCardless tiene una cuota este mes.', accion: 'poner_cuota', boton: 'Ponerle la cuota' }
         : mandato === 'por_firmar' ? { titulo: 'El mandato SEPA está sin firmar', texto: 'Sin mandato firmado no entra en el cobro de GoCardless. Se firma desde el enlace que le envía GoCardless.', accion: null, boton: null }
@@ -229,7 +262,7 @@ export function modeloClientes(d: DatosClientes, empresas: readonly Empresa[], e
 
   return {
     filas, tareas,
-    cifras: { cuotas: cuotasR20, noCobrado: nc, leidoAt, porRevisar },
+    cifras: { cuotas: cuotasR20, noCobrado: nc, antes: listaAntes, antesSinFicha: { recibos: sinFicha.length, cent: sumaDeAntes(sinFicha) }, leidoAt, porRevisar },
     dejasDeCobrar: { activosSinCuota },
   }
 }
@@ -297,8 +330,14 @@ export function modeloFicha(d: DatosClientes, suyo: DatosFicha, empresas: readon
   pendientes: { id: string; tipo: string; porque: string }[]): ModeloFicha | null {
   const elegidas = empresaId ? [empresaId] : empresas.map((e) => e.id)
   const m = modeloClientes(d, empresas, elegidas, hoy)
-  const fila = m.filas.find((f) => f.clienteId === clienteId && f.empresaId === empresaId) ?? m.filas.find((f) => f.clienteId === clienteId)
+  let fila = m.filas.find((f) => f.clienteId === clienteId && f.empresaId === empresaId) ?? m.filas.find((f) => f.clienteId === clienteId)
   if (!fila) return null
+  // CLI30 · Sin empresa elegida (la ficha del CRM y la pestaña de Bitrix24), lo que debe y lo de antes son los de todas, como en la lista.
+  if (!empresaId) {
+    const suyasDeTodas = m.filas.filter((f) => f.clienteId === clienteId)
+    const devueltos = suyasDeTodas.flatMap((f) => f.devueltos)
+    fila = { ...fila, devueltos, devuelto: devueltos.length > 0, debeCent: devueltos.reduce((t, x) => t + x.importeCent, 0), antesCent: suyasDeTodas.reduce((t, f) => t + f.antesCent, 0) }
+  }
   const { catalogo, asignaciones } = catalogoYAsignaciones(d)
   const mes = hoy.slice(0, 7)
   const siguiente = (() => { const a = Number(mes.slice(0, 4)); const n = Number(mes.slice(5, 7)); return n === 12 ? `${a + 1}-01` : `${a}-${String(n + 1).padStart(2, '0')}` })()

@@ -5,7 +5,8 @@
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { cuotasDelMotor, type ImpagadosBd } from '@/modules/conta/facturacion/recibos/modelo'
 import { debePorCliente } from '@/modules/conta/facturacion/recibos/teDeben'
-import { clasificar } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { clasificar, type CuotaClasificada } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { leerAntes as antesDeLaBase, antesPorCliente } from '../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
 import {
   armarClientes, contactosPorCliente, duplicadosPorCliente,
   type Cliente, type ExtrasClientes, type FilaEstado,
@@ -72,9 +73,22 @@ export function leerExtras(cuenta: string): Promise<ExtrasClientes> {
  */
 export async function leerDebe(cobradoras: readonly string[]): Promise<Map<string, number>> {
   const m = new Map<string, number>()
-  for (const imp of await Promise.all(cobradoras.map((e) => rpc<ImpagadosBd>('conta_impagados', { p_company: e, p_hoy: null })))) {
-    const { cuotas, sinCuota } = cuotasDelMotor(imp)
-    for (const [party, cent] of debePorCliente(clasificar(cuotas, sinCuota, imp.hoy))) m.set(party, (m.get(party) ?? 0) + cent)
+  for (const { cuotas } of await leerCuotas(cobradoras)) {
+    for (const [party, cent] of debePorCliente(cuotas)) m.set(party, (m.get(party) ?? 0) + cent)
   }
   return m
+}
+
+/** CLI29 · Las cuotas del motor de cada empresa que cobra: de aquí salen el «Debe» de la lista y el de la ficha. */
+export async function leerCuotas(cobradoras: readonly string[]): Promise<{ empresaId: string; cuotas: CuotaClasificada[] }[]> {
+  return Promise.all(cobradoras.map(async (empresaId) => {
+    const imp = await rpc<ImpagadosBd>('conta_impagados', { p_company: empresaId, p_hoy: null })
+    const { cuotas, sinCuota } = cuotasDelMotor(imp)
+    return { empresaId, cuotas: clasificar(cuotas, sinCuota, imp.hoy) }
+  }))
+}
+
+/** CLI30 · Lo de antes de noviembre sin pago comprobado, por cliente, en céntimos. Aparte de «Debe»: no suma en él. */
+export async function leerAntes(cuenta: string): Promise<Map<string, number>> {
+  return antesPorCliente(antesDeLaBase(await rpc<unknown>('conta_clientes_antes_de_noviembre', { p_cuenta: cuenta })))
 }

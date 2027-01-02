@@ -16,6 +16,7 @@
 // conta_cerrar_mes, conta_reabrir_mes; pgc_account (code, name, plan) y
 // company_account.kind / plain_name / template_code / plan (12/10).
 
+import { esDeDespacho, localesVisibles } from '@/modules/conta/services/localesDeEmpresaService'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas, POR_PAGINA } from '@/modules/conta/lib/leerTodas'
 import { leerPorFechas } from '@/modules/conta/lib/leerPorFechas'
@@ -250,10 +251,11 @@ export async function noConfirmadosDelResumen(accountId: string, companyId: stri
 }
 
 export interface LocalEmpresa { id: string; nombre: string }
-export async function localesDeLaCuenta(accountId: string): Promise<LocalEmpresa[]> {
-  const { data, error } = await tabla('locations').select('id, name').eq('account_id', accountId).order('name')
+/** Los locales que puede elegir una empresa: los de la cuenta y, en la de un despacho, solo los suyos (MUD3). */
+export async function localesDeLaCuenta(accountId: string, companyId: string | null): Promise<LocalEmpresa[]> {
+  const [{ data, error }, despacho] = await Promise.all([tabla('locations').select('id, name, company_id').eq('account_id', accountId).order('name'), esDeDespacho(accountId)])
   if (error) throw new Error(mensaje('No se han podido leer los locales', error))
-  return ((data ?? []) as Fila[]).map((f) => ({ id: String(f.id), nombre: String(f.name) }))
+  return localesVisibles((data ?? []) as Fila[], companyId, despacho).map((f) => ({ id: String(f.id), nombre: String(f.name) }))
 }
 
 /** El resultado del mes por local (lo común repartido si hay regla). */

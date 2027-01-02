@@ -88,7 +88,7 @@ export default function PagosPage() {
   const [vuelta, setVuelta] = useState(0)
   const datos = useLeer(activa ? () => leerPagos(activa.id, hoy) : null, `${activa?.id}:${hoy}:${vuelta}:pagos`)
   const losBancos = useLeer(accountId && activa ? () => bancos.bancosDeLaEmpresa(accountId, activa.id) : null, `${accountId}:${activa?.id}:bancos-pagos`)
-  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
+  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, activa?.id ?? null) : null, `${accountId}:${activa?.id}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   // Sobre la dirección de ESE momento, no la del último pintado: si se pulsa una pestaña y enseguida se
   // escribe en el buscador, el buscador no puede devolver la pestaña de antes (e2e 945). setQuery con
   // función NO basta: recibe la dirección del último pintado. B01 · Cola 1e (02/11, medido en local con la
