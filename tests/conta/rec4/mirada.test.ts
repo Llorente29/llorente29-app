@@ -2,7 +2,7 @@
 //
 // REC4 · Cuántas carpetas tiene cada cliente, quién las usa y quién entra. Nombres, NIF y correos inventados.
 import { describe, expect, it } from 'vitest'
-import { hallar, mirarTodas, mirarUna } from '../../../supabase/functions/_shared/drive/mirada'
+import { compartidas, hallar, mirarTodas, mirarUna } from '../../../supabase/functions/_shared/drive/mirada'
 import type { CarpetaVista, SinCarpeta } from '../../../supabase/functions/_shared/drive/rastreo'
 
 const H = (id: string, nombre: string, padre: string | null = null): CarpetaVista => ({ id, nombre, padre, unidad: null })
@@ -57,5 +57,13 @@ describe('REC4 · por dentro', () => {
     const filas = [{ party_id: 'p', folder_id: 'a', dentro: [] }, { party_id: 'p', folder_id: 'b', dentro: [] }]
     expect((await mirarTodas(f, 't', filas, () => 0, 1)).map((x) => x.fallo)).toEqual(['Drive: sin permiso', 'Drive: sin permiso'])
     expect(await mirarTodas(f, 't', filas, () => 2, 1)).toEqual([])
+  })
+})
+
+describe('REC5 · las que comparten los clientes', () => {
+  it('la primera que se ve de cada dueño, con lo de dentro; ni las de una unidad compartida ni las que cuelgan de otra', () => {
+    const D = (id: string, nombre: string, padre: string | null, dueno: string | null, unidad: string | null = null): CarpetaVista => ({ id, nombre, padre, unidad, dueno })
+    expect(compartidas([D('a', 'GESTOR', 'noSeVe', 'cliente@inventado.test'), D('b', 'Octubre', 'a', 'cliente@inventado.test'), D('M', 'CLIENTES', null, 'despacho@inventado.test'), D('c', 'De otro, ya dentro', 'M', 'cliente@inventado.test'), D('u', 'Unidad', null, null, 'U')]))
+      .toEqual([{ folder_id: 'a', nombre: 'GESTOR', dueno: 'cliente@inventado.test', dentro: ['b'] }, { folder_id: 'M', nombre: 'CLIENTES', dueno: 'despacho@inventado.test', dentro: ['c'] }])
   })
 })

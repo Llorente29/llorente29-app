@@ -37,4 +37,8 @@ select clave, valor::text from (
   select 100 + (xpath('/row/orden/text()', r.x))[1]::text::int, 'REC4 · ' || (xpath('/row/orden/text()', r.x))[1]::text || ' · ' || (xpath('/row/clave/text()', r.x))[1]::text, (xpath('/row/valor/text()', r.x))[1]::text::bigint
     from (select unnest(xpath('/table/row', query_to_xml(case when to_regprocedure('public._conta_drive_mirada_numeros(uuid)') is null then 'select 1 where false'
             else 'select n.* from public.conta_drive_mirada m cross join lateral public._conta_drive_mirada_numeros(m.account_id) n' end, false, false, ''))) as x) r
+  union all
+  select 300 + (xpath('/row/orden/text()', r.x))[1]::text::int, 'REC5 · ' || (xpath('/row/orden/text()', r.x))[1]::text || ' · ' || (xpath('/row/clave/text()', r.x))[1]::text, (xpath('/row/valor/text()', r.x))[1]::text::bigint
+    from (select unnest(xpath('/table/row', query_to_xml(case when to_regprocedure('public._conta_drive_compartidas_numeros(uuid)') is null then 'select 1 where false'
+            else 'select n.* from public.conta_drive_compartida_busca m cross join lateral public._conta_drive_compartidas_numeros(m.account_id) n' end, false, false, ''))) as x) r
 ) t order by o;
