@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { modeloPestana, reciboPrevisto } from '@/publicas/bitrixPestanaModelo'
+import { veLaFicha } from '../../../../../supabase/functions/conta-bitrix-pestana/puro'
 import { soloLoSuyo } from '../../../../../supabase/functions/conta-bitrix-pestana/suyo'
 import { clientes, conNiveles, Q, respuesta } from '../../../../e2e/conta/gb/respuesta'
 
@@ -20,11 +21,10 @@ function conAjeno(base = respuesta()) {
       clientes: [...c.clientes, { ...clientes.clientes[0], cliente_id: AJENO, cliente: `${AJENO} nombre`, nif: `${AJENO}-nif`, telefonos: [`${AJENO}-tel`], correos: [`${AJENO}-correo`] }],
       asignaciones: [...c.asignaciones, { ...clientes.asignaciones[0], id: `${AJENO}-a`, cliente_id: AJENO, empleado_nombre: `${AJENO} persona` }],
       precios: [...c.precios, { ...clientes.precios[0], id: `${AJENO}-p`, cliente_id: AJENO }],
-      cargos: [...c.cargos, { ...clientes.cargos[0], gc_id: `${AJENO}-cargo`, clientes: [AJENO] }],
+      cargos: [...c.cargos, { ...clientes.cargos[0], gc_id: `${AJENO}-cargo`, clientes: [AJENO] }, { ...clientes.cargos[0], gc_id: 'compartido', clientes: ['1', AJENO] }],
       cuotas_gc: [{ empresa_id: Q, al_mes: 605, marca: `${AJENO}-cartera` }],
       proximos: [{ empresa_id: Q, marca: `${AJENO}-cartera` }],
       que_hacer: [{ empresa_id: Q, marca: `${AJENO}-cartera` }],
-      ajustes: [{ company_id: `${AJENO}-emp` }],
       fiscal: { empresas: [{ company_id: `${AJENO}-emp` }], retienen: [{ party_id: AJENO, pct: 15 }], servicios_sin_retencion: [] },
       clave_nueva: [{ marca: `${AJENO}-nueva` }],
     },
@@ -37,6 +37,12 @@ describe('la respuesta de la pestaña de Bitrix24', () => {
       expect(JSON.stringify(soloLoSuyo(conAjeno(respuesta({ cliente }))))).not.toContain(AJENO)
     }
     expect(JSON.stringify(soloLoSuyo(respuesta({ cliente: '1' })))).not.toContain('Cliente 2')
+  })
+  it('Bitrix24 tiene que devolver, a quien mira, la ficha que pide', () => {
+    expect(veLaFicha({ result: { ID: '123' } }, '123')).toBe(true)
+    for (const no of [null, { error: 'ACCESS_DENIED' }, { result: null }, { result: {} }, { result: { ID: '124' } }]) expect(veLaFicha(no, '123')).toBe(false)
+    const index = readFileSync('supabase/functions/conta-bitrix-pestana/index.ts', 'utf8')
+    expect(index.slice(index.indexOf('async function quienMira('), index.indexOf('async function bloqueado('))).toContain('veLaFicha(ficha, id)')
   })
   it('sin cliente, no sale ninguna ficha de nadie', () => {
     const r = soloLoSuyo(conAjeno(respuesta({ cliente: '' }))).clientes as Record<string, unknown[]>

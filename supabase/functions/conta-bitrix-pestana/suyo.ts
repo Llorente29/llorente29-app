@@ -2,16 +2,16 @@
 //
 // La forma de la respuesta de la pestaña: lo del cliente de la ficha abierta.
 //
-// Es una lista cerrada: una clave que no esté aquí NO sale. Quien añada algo a
-// «clientes» tiene que decidir aquí de qué cliente es.
+// «clientes» es una lista cerrada: una clave suya que no esté aquí NO sale. Quien
+// añada algo a «clientes» tiene que decidir aquí de qué cliente es.
 // Puro y sin red (tests/unit/modules/conta/gb/suyo.test.ts).
 
 type Fila = Record<string, unknown>
 const filas = (x: unknown): Fila[] => (Array.isArray(x) ? (x as Fila[]) : [])
 const objeto = (x: unknown): Fila => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Fila) : {})
 
-/** La tarifa del despacho: no es de ningún cliente y sale entera. */
-const DEL_DESPACHO = ['servicios', 'niveles', 'paquetes', 'lineas_de_paquete', 'crm'] as const
+/** La tarifa del despacho y sus ajustes (el cálculo lee el primero): no son de ningún cliente y salen enteros. */
+const DEL_DESPACHO = ['servicios', 'niveles', 'paquetes', 'lineas_de_paquete', 'ajustes', 'crm'] as const
 
 /** La respuesta de la lectura, recortada al cliente de la ficha (r.cliente). Sin cliente, no sale nada de Clientes. */
 export function soloLoSuyo(r: Fila): Fila {
@@ -21,7 +21,10 @@ export function soloLoSuyo(r: Fila): Fila {
 
   const lista = suyas('clientes', 'cliente_id')
   const asignaciones = suyas('asignaciones', 'cliente_id')
-  const cargos = cliente ? filas(d.cargos).filter((c) => Array.isArray(c.clientes) && (c.clientes as unknown[]).map(String).includes(cliente)) : []
+  // Un cargo compartido entre varias fichas sale solo con esta.
+  const cargos = cliente
+    ? filas(d.cargos).filter((c) => Array.isArray(c.clientes) && (c.clientes as unknown[]).map(String).includes(cliente)).map((c) => ({ ...c, clientes: [cliente] }))
+    : []
 
   // Las empresas de la cuenta también son clientes del despacho: salen las que cobran y las de este cliente.
   const conEmpresa = new Set([
@@ -40,7 +43,6 @@ export function soloLoSuyo(r: Fila): Fila {
     asignaciones,
     cargos,
     precios: filas(d.precios).filter((p) => !p.cliente_id || String(p.cliente_id) === cliente),
-    ajustes: deEsas(d.ajustes),
     // Cifras de toda la cartera: la pestaña no las pinta.
     cuotas_gc: [],
     proximos: [],

@@ -35,7 +35,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import {
-  correoDelIntento, decidirBloqueo, direccionDeLaPagina, FRASES, HUECOS, leerLlegada, necesitaInterruptor, NO_DISPONIBLE, pasoDelIntento, portalLimpio, portalPermitido, personaDeBitrix, porqueApp, porqueUsuario, puedeLlamar, TITULO_PESTANA, usuarioDeBitrix,
+  correoDelIntento, decidirBloqueo, direccionDeLaPagina, FRASES, HUECOS, leerLlegada, necesitaInterruptor, NO_DISPONIBLE, pasoDelIntento, portalLimpio, portalPermitido, personaDeBitrix, porqueApp, porqueUsuario, puedeLlamar, TITULO_PESTANA, usuarioDeBitrix, veLaFicha,
   type TipoFicha,
 } from './puro.ts'
 import { soloLoSuyo } from './suyo.ts'
@@ -150,6 +150,12 @@ async function quienMira(cuerpo: Record<string, unknown>, paraLeer = false): Pro
     return { ok: false, respuesta: json(200, { estado: 'no_es_sumied', frase: FRASES.no_es_sumied }) }
   }
   if (!usuario && !paraLeer) return { ok: false, respuesta: json(200, { estado: 'solo_lectura', frase: FRASES.solo_lectura }) }
+  // El número de la ficha lo dice quien llama: Bitrix24 tiene que dejarle ver esa ficha, con su token.
+  const ficha = await bitrix(portal, tipo === 'empresa' ? 'crm.company.get' : 'crm.contact.get', auth, { id }).catch(() => null)
+  if (!veLaFicha(ficha, id)) {
+    console.warn(JSON.stringify({ gb: 'no_es_sumied', porque: 'ficha no devuelta por Bitrix24' }))
+    return { ok: false, respuesta: json(200, { estado: 'no_es_sumied', frase: FRASES.no_es_sumied }) }
+  }
   return { ok: true, auth, portal, tipo, id, correo: usuario?.correo ?? '', usuario: persona.id, nombre: persona.nombre }
 }
 
