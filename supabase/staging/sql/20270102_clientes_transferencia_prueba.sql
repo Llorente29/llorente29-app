@@ -7,6 +7,7 @@
 --       una persona dijo «Ya no», lo que está por confirmar y lo pagado a una empresa que no cobra.
 --   2 · Quien además tiene su cobro en GoCardless sigue como estaba.
 --   3 · La lista dice quién le cobra y que es por transferencia.
+--   4 · La vuelta atrás, sobre esos datos: la función nueva desaparece y el motor de antes lo vuelve a dar por inactivo.
 \set ON_ERROR_STOP on
 begin;
 do $$ begin
@@ -75,5 +76,14 @@ end $$;
 reset role;
 do $$ begin
   if has_function_privilege('anon', 'public._conta_pagan_por_transferencia(uuid)', 'execute') then raise exception 'PRUEBA CLI29 · 3: anon puede ejecutarla.'; end if;
+end $$;
+
+\i supabase/vuelta-atras/20270102T0400_x04hbn_clientes_transferencia.down.sql
+do $$
+declare a uuid := 'c01a0000-0000-4000-8000-00000000000a';
+begin
+  if to_regprocedure('public._conta_pagan_por_transferencia(uuid)') is not null then raise exception 'PRUEBA CLI29 · 4: la función nueva sigue.'; end if;
+  perform public.conta_crm_identidad_calcular(a);
+  if (select estado from public.conta_crm_cliente_estado where party_id = (select ref from _t where k = 'paga')) <> 'inactivo' then raise exception 'PRUEBA CLI29 · 4: el motor de antes no lo devuelve a inactivo.'; end if;
 end $$;
 rollback;
