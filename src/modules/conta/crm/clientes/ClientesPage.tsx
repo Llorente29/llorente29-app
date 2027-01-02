@@ -23,7 +23,7 @@ import { sacarAExcel } from '@/modules/conta/crm/listas/sacar'
 import { leerClientes, leerDebe, leerEmpresaDeCadaCliente, leerExtras, leerResumenIdentidad } from '@/modules/conta/crm/clientes/api'
 import { NuevasDeBitrix } from '@/modules/conta/crm/clientes/NuevasDeBitrix'
 import {
-  buscarClientes, cuotaCent, enCorto, excelDeListaClientes, grupoDe, GRUPOS, marcarSuspendidos, situacionDe, tipoDe, TRAMOS,
+  buscarClientes, cuotaCent, cobraEnCorto, cobraEnPalabras, excelDeListaClientes, grupoDe, GRUPOS, marcarSuspendidos, situacionDe, tipoDe, TRAMOS,
   type ExtraCliente, type FilaCliente as Fila, type Grupo, type Tramo,
 } from '@/modules/conta/crm/clientes/modelo'
 import { decidirEstado, type DecisionEstado } from '@/modules/conta/crm/clientes/ficha/datosEstado'
@@ -88,7 +88,7 @@ export default function ClientesPage() {
     return marcarSuspendidos(q.data ?? [], new Set(susp.indice.porCliente.keys())).map((c) => {
       const x = extrasQ.data?.clientes[c.id] ?? SIN, e = empresaQ.data?.get(c.id)
       return { ...c, x, grupo: grupoDe(c, x), empresa: e && hay.has(e) ? e : undefined, quien: x.contable ? persona(x.contable)?.nombre ?? null : null,
-        cobra: x.cobra.map((id) => hay.get(id)).filter(Boolean).join(' y ') || null, debeCent: debeQ.data ? debeQ.data.get(c.id) ?? 0 : null }
+        cobra: cobraEnPalabras(x.cobra.map((id) => hay.get(id)), x.transferencia), debeCent: debeQ.data ? debeQ.data.get(c.id) ?? 0 : null }
     })
   }, [q.data, extrasQ.data, debeQ.data, empresaQ.data, empresas, inactivas, susp.indice, persona])
   const delGrupo = useMemo(() => filas.filter((f) => grupo === 'todos' || f.grupo === grupo), [filas, grupo])
@@ -190,7 +190,7 @@ export default function ClientesPage() {
                       <span className="cll-tenue">{tipoDe(f.nif)}</span>
                       <span className="cll-quien">{f.x.contable ? <><Cara persona={persona(f.x.contable)} nombre={f.quien} tam={22} titulo={false} /><span className="cll-corta">{f.quien ?? 'Ya no está'}</span></> : <><span className="cll-hueco" aria-hidden /><span className="cll-tenue">Sin responsable</span></>}</span>
                       {revisar ? <><span className="cll-estado" data-tono="duda">{f.x.situacion === 'moroso' ? 'Moroso' : 'Activo'}</span><span className={f.x.ultimo_mes ? undefined : 'cll-tenue'}>{f.x.ultimo_mes ? `${mes(f.x.ultimo_mes)} · ${eur(f.x.ultimo_cent ?? 0)}` : cobradoras.length ? 'Ninguno desde noviembre' : '—'}</span></>
-                        : <><span className="cll-estado" data-tono={s.tono}>{s.texto}</span><span className="cll-tenue cll-corta" title={f.cobra ?? undefined}>{f.cobra?.split(' y ').map(enCorto).join(' y ')}</span><span className="cll-num cll-cuota">{cuotaCent(f) ? eur(cuotaCent(f)) : ''}</span></>}
+                        : <><span className="cll-estado" data-tono={s.tono}>{s.texto}</span><span className="cll-tenue cll-corta" title={f.cobra ?? undefined}>{cobraEnCorto(f)}</span><span className="cll-num cll-cuota">{cuotaCent(f) ? eur(cuotaCent(f)) : ''}</span></>}
                       <span className="cll-num cll-debe">{f.debeCent ? eur(f.debeCent) : ''}</span>
                       <span className="cll-num">{f.x.tareas || ''}</span>
                       <span>{f.telefono && <a href={telefonoParaLlamar(f.telefono)}>{telefonoBonito(f.telefono)}</a>}</span>

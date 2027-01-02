@@ -8,6 +8,7 @@
 // las pausó: pausa_suspension_id), y debajo las «Sugeridas», con «Crear» al pasar el ratón; nunca repiten un aviso.
 // La columna de la derecha: Tareas (con las sugeridas), el Resumen plegado, las personas de contacto y lo contratado. En
 // pantallas estrechas va debajo. «Quién lo lleva» y lo de Bitrix24 están en «Datos y contrato» (LadoMas, abajo).
+import { recibosDevueltos } from '@/modules/conta/crm/clientes/ficha/loQueDebe'
 import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -53,7 +54,7 @@ export function LadoFicha({ ctx, ir, avisos, vencimientos, tramites, personas, c
   const abiertas = tareasAbiertas(d.tareas)
   const hoy = hoyEnMadrid(ahora)
   const sug = sinRepetirAvisos(sugeridas({
-    revisar: !!d.estado?.revisar, revisarPorque: d.estado?.porque, devueltos: ctx.paga.data ? ctx.paga.data.fila.devueltos.length : null,
+    revisar: !!d.estado?.revisar, revisarPorque: d.estado?.porque, devueltos: ctx.paga.data ? recibosDevueltos(ctx.paga.data).length : null,
     activas: ctx.resumen ? ctx.resumen.activas : null, proximo: ctx.resumen?.proximo ?? null, relaciones: relacionesPorResolver(d.duplicados),
     abiertas: d.tareas.filter((t) => !t.hecha_at && t.estado !== 'hecha' && t.estado !== 'cancelada').map((t) => t.titulo), hoy,
     plazos: vencimientos ?? [], tramites: tramites ?? [],

@@ -1,0 +1,19 @@
+{
+ "_que": "CLI29 · el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T04:00Z",
+ "tanda": {
+  "supabase/migrations/20270102T0400_x04hbn_clientes_transferencia.sql": "270017bb790a9892ff1ffdc91226b97c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

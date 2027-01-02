@@ -1,5 +1,6 @@
 // CRM27 · F1 · Lo que registra el NÚCLEO (y lo contratado/cobrado, hasta que Cobros tenga su carpeta): sus 5 secciones y
 // las 6 cifras del diseño. Trabajadores y Próximo plazo no se registran hasta F4 y F5.
+import { recibosDevueltos } from '@/modules/conta/crm/clientes/ficha/loQueDebe'
 import { lazy } from 'react'
 import SeccionActividad from '@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad'
 import { euros } from '@/modules/conta/lib/formato'
@@ -65,7 +66,7 @@ registrarCifra({ id: 'debe', etiqueta: 'Debe', orden: 30, irA: 'cobros',
     if (!m) return c.paga.isLoading ? { valor: '…', sub: 'Cargando' } : { valor: 'Sin cobros con el despacho', sub: '', vacio: true }
     const debe = m.fila.debeCent / 100
     const barras = cobradoPorMes(m.cobros, 8).map((x) => ({ alto: x.devuelto > 0 ? 1 : x.cobrado > 0 ? 1 : 0.3, tono: (x.devuelto > 0 ? 'mal' : x.cobrado > 0 ? 'bien' : 'neutro') as 'mal' | 'bien' | 'neutro' }))
-    return { valor: euros(debe), tono: debe > 0 ? 'mal' : undefined, sub: m.fila.devueltos.length ? `${m.fila.devueltos.length} ${m.fila.devueltos.length === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : 'Nada pendiente', barras }
+    return { valor: euros(debe), tono: debe > 0 ? 'mal' : undefined, sub: recibosDevueltos(m).length ? `${recibosDevueltos(m).length} ${recibosDevueltos(m).length === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : debe > 0 ? 'Deuda anterior' : 'Nada pendiente', barras }
   } })
 // Trabajadores (F4/Laboral) y Próximo plazo (F5/Obligaciones) NO se registran hasta que exista su módulo (§4.2): la rejilla
 // toma 4 columnas y el hueco no se rellena con un «—». Cada módulo registrará la suya con registrarCifra.
