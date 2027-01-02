@@ -18,7 +18,7 @@
 //   · AyudaTeclas: cada tecla en su recuadro; por debajo de 800 de alto no sale
 //     (decisión 13, en el CSS).
 
-import { useState, type ReactNode } from 'react'
+import { useState, type KeyboardEvent, type ReactNode } from 'react'
 import { fechaEscrita, fechaVista } from './teclas'
 import './ficha.css'
 
@@ -77,6 +77,20 @@ export interface LineaAsiento { codigo: string; nombre: string; debe: number | n
  * escribe sin ratón. Se entiende al salir de la casilla; si no es una fecha, lo
  * dice y no la cambia.
  */
+/**
+ * SAL4 · Fuera de una ficha (donde Intro ya recorre sus casillas), Intro en una fecha hace lo que el tabulador: la pone y pasa a
+ * lo siguiente (Julio, 2/01). Si no hay nada detrás, la pone igual.
+ */
+function introComoTabulador(e: KeyboardEvent<HTMLInputElement>) {
+  if (e.key !== 'Enter') return
+  e.preventDefault()
+  e.stopPropagation()
+  const todos = [...document.querySelectorAll<HTMLElement>('input, select, textarea, button, summary, a[href], [tabindex="0"]')]
+    .filter((x) => x === e.currentTarget || (x.tabIndex >= 0 && !x.matches(':disabled') && x.getClientRects().length > 0))
+  const siguiente = todos[todos.indexOf(e.currentTarget) + 1]
+  if (siguiente) { siguiente.focus(); if (siguiente instanceof HTMLInputElement) siguiente.select() } else e.currentTarget.blur()
+}
+
 export function CasillaFecha({ id, iso, poner, hoy, etiqueta, casilla = true, ayuda = 'dd/mm/aaaa' }: {
   id: string; iso: string; poner: (iso: string) => void; hoy: string; etiqueta: string; casilla?: boolean
   /** El texto de ayuda de la casilla vacía. K13: la ficha 17b, como ERP10, la enseña vacía (''). */
@@ -89,6 +103,7 @@ export function CasillaFecha({ id, iso, poner, hoy, etiqueta, casilla = true, ay
       value={texto ?? fechaVista(iso)} aria-invalid={mal || undefined} title={mal ? 'No es una fecha: escríbela como 01/07/2026.' : undefined}
       onFocus={(e) => { setTexto(fechaVista(iso)); e.target.select() }}
       onChange={(e) => setTexto(e.target.value)}
+      onKeyDown={casilla ? undefined : introComoTabulador}
       onBlur={() => { const f = texto !== null ? fechaEscrita(texto, hoy) : null; if (f) poner(f); else if (texto !== null && texto.trim() === '') poner(''); setTexto(null) }} />
   )
 }
