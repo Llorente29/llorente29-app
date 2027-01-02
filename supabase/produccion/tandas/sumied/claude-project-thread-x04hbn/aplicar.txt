@@ -1,5 +1,5 @@
-# CLI30 · Lo de antes de noviembre sin confirmar, aparte de «Debe». Rama claude/project-thread-x04hbn.
+# CLI30 · La deuda de Anny de antes de noviembre, cerrada el 16/12. Rama claude/project-thread-x04hbn.
 #
-#   0500  Una función nueva que solo lee, y las marcas «no se debe» del pendiente de la empresa cerrada (Julio, 26/12). Nada en el camino del pedido.
+#   0800  Solo marcas «no se debe» de recibos de Anny anteriores a noviembre que no entraron en la deuda cerrada. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-x04hbn.sql
-supabase/migrations/20270102T0500_x04hbn_antes_de_noviembre.sql
+supabase/migrations/20270102T0800_x04hbn_anny_deuda_cerrada.sql

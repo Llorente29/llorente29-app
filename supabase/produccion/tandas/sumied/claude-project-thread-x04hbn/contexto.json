@@ -1,8 +1,8 @@
 {
- "_que": "CLI30 · el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2027-01-02T05:00Z",
+ "_que": "CLI30 · marcas «no se debe» de Anny; el contexto lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T06:45Z",
  "tanda": {
-  "supabase/migrations/20270102T0500_x04hbn_antes_de_noviembre.sql": "5daeedeac7a384e9115f1360a49f07a5"
+  "supabase/migrations/20270102T0800_x04hbn_anny_deuda_cerrada.sql": "97f186d72a82bedaeb0921539cdd1cfe"
  },
  "contexto": {
   "tablas": [],
