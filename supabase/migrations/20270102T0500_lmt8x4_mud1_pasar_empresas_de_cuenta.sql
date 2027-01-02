@@ -164,6 +164,11 @@ begin
   insert into party (id, account_id, name, source, created_by_name) select m.plataforma, p_a, p.name || ' (plataforma)', 'manual', p_por from _mud_mapa m join party p on p.id = m.viejo where m.plataforma is not null;
   insert into conta_mudanza_fila (mudanza_id, tabla, clave, antes) select v_m, 'party', jsonb_build_object('id', plataforma), '{}' from _mud_mapa where plataforma is not null;
 
+  -- Los datos de facturar a un cliente repetido, si el de destino no los tenía. Si los tenía, mandan los suyos.
+  insert into conta_mudanza_fila (mudanza_id, tabla, clave, antes) select v_m, 'customer_fiscal', jsonb_build_object('party_id', m.nuevo), '{}' from customer_fiscal c join _mud_mapa m on m.tipo = 'party' and m.viejo = c.party_id
+   where c.account_id = p_de and not exists (select 1 from customer_fiscal d where d.party_id = m.nuevo);
+  insert into customer_fiscal select (jsonb_populate_record(c, jsonb_build_object('party_id', m.nuevo, 'account_id', p_a))).* from customer_fiscal c join _mud_mapa m on m.tipo = 'party' and m.viejo = c.party_id
+   where c.account_id = p_de and not exists (select 1 from customer_fiscal d where d.party_id = m.nuevo);
   -- El permiso para que el despacho presente los impuestos es entre dos cuentas. Dentro de la del despacho no hace falta (ninguna empresa suya lo tiene): se apunta entero y se quita.
   insert into conta_mudanza_fila (mudanza_id, tabla, clave, antes) select v_m, 'company_tax_presenter', jsonb_build_object('company_id', p.company_id), to_jsonb(p) from company_tax_presenter p
    where p.company_id = any (v_empresas) and p.account_id = p_de and p.mode = 'advisor' and p.advisor_account_id = p_a;
@@ -176,7 +181,7 @@ begin
     v_n := _conta_mud_cambiar(v_m, t.r, array['account_id'], format('account_id = %L', p_a), '', format('t.account_id = %L', p_de) || case t.r
       when 'party' then ' and not exists (select 1 from _mud_mapa m where m.tipo = ''party'' and m.viejo = t.id)'
       when 'supplier' then ' and not exists (select 1 from _mud_mapa m where m.tipo = ''supplier'' and m.viejo = t.id)'
-      when 'party_role' then ' and not exists (select 1 from _mud_mapa m where m.tipo = ''party'' and m.viejo = t.party_id and not (m.plataforma is not null and t.role = ''platform''))'
+      when 'party_role' then ' and not exists (select 1 from _mud_mapa m where m.tipo = ''party'' and m.viejo = t.party_id and t.role <> ''platform'' and exists (select 1 from party_role q where q.party_id = m.nuevo and q.role = t.role))'
       when 'customer_fiscal' then ' and not exists (select 1 from _mud_mapa m where m.tipo = ''party'' and m.viejo = t.party_id)'
       when 'supplier_contact' then ' and not exists (select 1 from _mud_mapa m where m.tipo = ''supplier'' and m.viejo = t.supplier_id)'
       when 'account_connector' then ' and t.scope <> ''account'''
@@ -189,7 +194,8 @@ begin
              from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped and a.atttypid = 'uuid'::regtype
             where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and not c.relispartition and c.relname !~ '(^_|backup|respaldo|merge|mudanza)'
               and c.relname not in ('customer_fiscal', 'supplier_contact') and a.attname ~ '(party|supplier|proveedor|cliente|tercero)' and a.attname !~ 'invoice' order by 1, 2 loop
-    v_n := _conta_mud_cambiar(v_m, t.r, array[t.col], format(case when t.r in ('party_role', 'channel_settlement', 'platform_store') then '%I = coalesce(m.plataforma, m.nuevo)' else '%I = m.nuevo' end, t.col),
+    v_n := _conta_mud_cambiar(v_m, t.r, array[t.col], format(case when t.r = 'party_role' and t.col = 'party_id' then '%I = case t.role when ''platform'' then m.plataforma else m.nuevo end'
+               when t.r in ('channel_settlement', 'platform_store') then '%I = coalesce(m.plataforma, m.nuevo)' else '%I = m.nuevo' end, t.col),
              'from _mud_mapa m', format('m.tipo = %L and t.%I = m.viejo', t.tipo, t.col) || case when t.r = 'party_role' then format(' and t.account_id = %L', p_a) else '' end);
     if v_n > 0 then v_filas := v_filas || jsonb_build_object(t.r || '.' || t.col, v_n); end if;
   end loop;
@@ -209,12 +215,12 @@ begin
   v_despues := _conta_mud_foto(v_empresas);
   if v_despues <> v_antes then
     raise exception 'MUD1: algo no es igual que antes: %', (select jsonb_object_agg(a.key || '.' || b.key, jsonb_build_array(b.value, v_despues->a.key->b.key))
-      from jsonb_each(v_antes) a, jsonb_each(a.value) b where b.value is distinct from v_despues->a.key->b.key); end if;
+      from jsonb_each(v_antes) a, jsonb_each(a.value) b where b.value is distinct from v_despues->a.key->b.key) using errcode = 'MUD01'; end if;
   foreach v_e in array v_empresas loop
-    if _conta_cadena_rota(v_e) <> 0 then raise exception 'MUD1: la cadena de huellas de % no cuadra después.', v_e; end if;
+    if _conta_cadena_rota(v_e) <> 0 then raise exception 'MUD1: la cadena de huellas de % no cuadra después.', v_e using errcode = 'MUD02'; end if;
   end loop;
   v_cruces := _conta_mud_cruces(p_de, p_a);
-  if v_cruces <> '{}'::jsonb then raise exception 'MUD1: quedan filas de una cuenta que apuntan a la otra: %', v_cruces; end if;
+  if v_cruces <> '{}'::jsonb then raise exception 'MUD1: quedan filas de una cuenta que apuntan a la otra: %', v_cruces using errcode = 'MUD03'; end if;
   update conta_mudanza set resumen = jsonb_build_object('filas', v_filas, 'foto', v_antes, 'enlaces', v_enlaces, 'terceros', (select count(*) from _mud_mapa where tipo = 'party'), 'proveedores', (select count(*) from _mud_mapa where tipo = 'supplier')) where id = v_m;
   drop table _mud_mapa;
   return jsonb_build_object('id', v_m, 'empresas', cardinality(v_empresas), 'filas', v_filas);
@@ -243,6 +249,7 @@ begin
       using m.id, g.cols;
     get diagnostics v_n = row_count; v_total := v_total + v_n;
   end loop;
+  delete from customer_fiscal c using conta_mudanza_fila f where f.mudanza_id = m.id and f.tabla = 'customer_fiscal' and f.antes = '{}' and c.party_id = (f.clave->>'party_id')::uuid;
   delete from party p using conta_mudanza_fila f where f.mudanza_id = m.id and f.tabla = 'party' and f.antes = '{}' and p.id = (f.clave->>'id')::uuid;
   insert into company_tax_presenter select (jsonb_populate_record(null::company_tax_presenter, f.antes)).* from conta_mudanza_fila f
    where f.mudanza_id = m.id and f.tabla = 'company_tax_presenter' and f.antes ? 'mode' on conflict (company_id) do nothing;
@@ -259,12 +266,12 @@ begin
   end loop;
   execute 'set local session_replication_role = origin';
   v_despues := _conta_mud_foto(m.empresas);
-  if v_despues <> v_antes then raise exception 'MUD1: al deshacer, algo no es igual que antes.'; end if;
+  if v_despues <> v_antes then raise exception 'MUD1: al deshacer, algo no es igual que antes.' using errcode = 'MUD04'; end if;
   foreach v_e in array m.empresas loop
-    if _conta_cadena_rota(v_e) <> 0 then raise exception 'MUD1: la cadena de huellas de % no cuadra al deshacer.', v_e; end if;
+    if _conta_cadena_rota(v_e) <> 0 then raise exception 'MUD1: la cadena de huellas de % no cuadra al deshacer.', v_e using errcode = 'MUD05'; end if;
   end loop;
   v_cruces := _conta_mud_cruces(m.de, m.a) - array(select jsonb_object_keys(m.resumen->'enlaces'));
-  if v_cruces <> '{}'::jsonb then raise exception 'MUD1: al deshacer quedan filas nuevas que apuntan a la otra cuenta; se miran antes: %', v_cruces; end if;
+  if v_cruces <> '{}'::jsonb then raise exception 'MUD1: al deshacer quedan filas nuevas que apuntan a la otra cuenta; se miran antes: %', v_cruces using errcode = 'MUD06'; end if;
   update conta_mudanza set deshecha_en = now() where id = m.id;
   return jsonb_build_object('filas', v_total, 'nuevas', v_nuevas);
 end $$;

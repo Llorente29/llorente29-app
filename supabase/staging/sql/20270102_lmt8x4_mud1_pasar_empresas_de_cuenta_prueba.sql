@@ -37,6 +37,11 @@ insert into public.supplier (id, account_id, name, tax_id) values (pg_temp.i('51
 insert into public.party_role (account_id, party_id, role, supplier_id, channel_id) values
   (pg_temp.i('a0'), pg_temp.i('f1'), 'supplier', pg_temp.i('51'), null), (pg_temp.i('b0'), pg_temp.i('f2'), 'supplier', pg_temp.i('52'), null), (pg_temp.i('b0'), pg_temp.i('f3'), 'supplier', pg_temp.i('53'), null),
   (pg_temp.i('b0'), pg_temp.i('f5'), 'platform', null, pg_temp.i('90'));
+-- Un cliente del grupo (f7) que en el despacho (f6) está, pero no como cliente ni con sus datos de facturar; y un proveedor cuyo tercero está en el despacho y su ficha de proveedor no.
+insert into public.party (id, account_id, name, tax_id) values (pg_temp.i('f6'), pg_temp.i('a0'), 'Cliente Inventado', 'B00000077'), (pg_temp.i('f7'), pg_temp.i('b0'), 'Cliente Inventado SL', 'B00000077');
+insert into public.customer_fiscal (party_id, account_id, legal_name) values (pg_temp.i('f7'), pg_temp.i('b0'), 'Cliente Inventado SL');
+insert into public.supplier (id, account_id, name) values (pg_temp.i('57'), pg_temp.i('b0'), 'Cliente Inventado SL');
+insert into public.party_role (account_id, party_id, role, supplier_id) values (pg_temp.i('b0'), pg_temp.i('f7'), 'customer', null), (pg_temp.i('b0'), pg_temp.i('f7'), 'supplier', pg_temp.i('57'));
 insert into public.channel_settlement (account_id, import_key, party_id, channel_id) values (pg_temp.i('b0'), 'prueba-mud1', pg_temp.i('f5'), pg_temp.i('90'));
 insert into public.company_account (account_id, company_id, plan, code, template_code, name, kind, source)
 select c.account_id, c.id, 'general', x, left(x, 3), 'Cuenta ' || x, 'own', 'manual' from public.company c, unnest(array['40000001', '40000002', '57200001', '60000001']) x where c.id in (pg_temp.i('c1'), pg_temp.i('c2'));
@@ -63,7 +68,7 @@ create function pg_temp.huella(todo boolean) returns text language sql as $$
     union all select to_jsonb(t)::text from public.company t where todo or t.id = pg_temp.i('c1') union all select to_jsonb(t)::text from public.party t where todo or t.id in (pg_temp.i('f1'), pg_temp.i('f4'))
     union all select to_jsonb(t)::text from public.supplier t where todo or t.id = pg_temp.i('51') union all select to_jsonb(t)::text from public.party_role t where todo or t.party_id in (pg_temp.i('f1'), pg_temp.i('f4'))
     union all select to_jsonb(t)::text from public.supplier_invoice t where todo union all select to_jsonb(t)::text from public.company_account_link t where todo union all select to_jsonb(t)::text from public.company_account t where todo
-    union all select to_jsonb(t)::text from public.channel_settlement t where todo union all select to_jsonb(t)::text from public.sales_channel t where todo union all select to_jsonb(t)::text from public.conta_despacho_empresa t where todo union all select to_jsonb(t)::text from public.company_tax_presenter t where todo union all select to_jsonb(t)::text from public.document_inbox t where todo) z
+    union all select to_jsonb(t)::text from public.channel_settlement t where todo union all select to_jsonb(t)::text from public.sales_channel t where todo union all select to_jsonb(t)::text from public.conta_despacho_empresa t where todo union all select to_jsonb(t)::text from public.company_tax_presenter t where todo union all select to_jsonb(t)::text from public.document_inbox t where todo union all select to_jsonb(t)::text from public.customer_fiscal t where todo) z
 $$;
 create temp table _a as select pg_temp.huella(true) entera, pg_temp.huella(false) norte;
 create function pg_temp.falla(sql text, dice text) returns void language plpgsql as $$
@@ -97,7 +102,9 @@ begin
   if public._conta_cadena_rota(pg_temp.i('c2')) <> 0 then raise exception 'PRUEBA MUD1: la cadena.'; end if;
   if (select supplier_id from public.supplier_invoice where id = pg_temp.i('71')) <> pg_temp.i('51') then raise exception 'PRUEBA MUD1: la factura no va al proveedor del despacho.'; end if;
   if (select array_agg(entity_id::uuid order by entity_id) from public.company_account_link where company_id = pg_temp.i('c2')) <> array[pg_temp.i('51'), pg_temp.i('53')] then raise exception 'PRUEBA MUD1: las subcuentas.'; end if;
-  if (select count(*) from public.supplier where account_id = d) <> 2 or (select account_id from public.supplier where id = pg_temp.i('52')) <> pg_temp.i('b0') then raise exception 'PRUEBA MUD1: los proveedores.'; end if;
+  if (select count(*) from public.supplier where account_id = d) <> 3 or (select account_id from public.supplier where id = pg_temp.i('52')) <> pg_temp.i('b0') then raise exception 'PRUEBA MUD1: los proveedores.'; end if;
+  if (select array_agg(role || account_id order by role) from public.party_role where party_id = pg_temp.i('f6')) <> array['customer' || d, 'supplier' || d] or not exists (select 1 from public.customer_fiscal where party_id = pg_temp.i('f6') and account_id = d)
+    then raise exception 'PRUEBA MUD1: el cliente repetido pierde su papel o sus datos de facturar.'; end if;
   if exists (select 1 from public.party_role where party_id = pg_temp.i('f4')) then raise exception 'PRUEBA MUD1: la ficha común no puede ser plataforma.'; end if;
   if not exists (select 1 from public.party p join public.party_role r on r.party_id = p.id and r.role = 'platform' join public.channel_settlement s on s.party_id = p.id
                   where p.account_id = d and r.account_id = d and s.account_id = d and p.tax_id is null and p.name = 'Reparto Inventado SL (plataforma)') then raise exception 'PRUEBA MUD1: la plataforma.'; end if;

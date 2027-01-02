@@ -2,7 +2,7 @@
  "_que": "Las tres empresas de Piri Piri, a la cuenta de QBO. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-02T04:50Z",
  "tanda": {
-  "supabase/migrations/20270102T0500_lmt8x4_mud1_pasar_empresas_de_cuenta.sql": "da8d9c44b543890ceec29e81054070ee",
+  "supabase/migrations/20270102T0500_lmt8x4_mud1_pasar_empresas_de_cuenta.sql": "cf0e65125c8cd509be539eb73ac6b88f",
   "supabase/migrations/20270102T0510_lmt8x4_mud2_piripiri_a_qbo.sql": "6ff08dcfbfe0296bca9fd63ff3b2af20"
  },
  "contexto": {
