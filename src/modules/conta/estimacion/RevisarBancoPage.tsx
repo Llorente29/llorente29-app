@@ -34,6 +34,7 @@ import { cambiarRegla, contarPorRevisar, deshacer, encenderPedir, guardarRegla, 
 import { eur, fechaEs, type Grupo } from './libro'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
+import { SelectorEjercicio } from './SelectorEjercicio'
 import { SinEstimacion } from './SinEstimacion'
 import {
   ACCIONES_ABONO, ACCIONES_CARGO, agruparIguales, buscarMovimientos, claveConcepto, claveRegla, comoLoElegido, contar, lineaPedida, ordenarIguales, saludo, sumaDe, correoPedir, pestanaDe, porRevisar, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
@@ -67,7 +68,7 @@ export default function RevisarBancoPage() {
   const navegar = useNavigate()
   const despacho = useFeatureGate().account?.name ?? 'el despacho'
   const hoy = hoyEnMadrid()
-  const anio = hoyTrimestre(hoy).anio
+  const [anio, setAnio] = useState(hoyTrimestre(hoy).anio)
   const [t, setT] = useState<1 | 2 | 3 | 4>(hoyTrimestre(hoy).trimestre)
   const { desde, hasta } = trimestre(anio, t)
   const [cuentaId, setCuentaId] = useState<string | null>(null)
@@ -111,6 +112,7 @@ export default function RevisarBancoPage() {
             {(d?.cuentas ?? []).map((c) => <option key={c.id} value={c.id}>{c.ultimos ? `··${c.ultimos}  ·  ` : ''}{c.nombre}</option>)}
             {d && d.cuentas.length === 0 && <option value="">Sin cuentas del banco</option>}
           </select>
+          <SelectorEjercicio anio={anio} anioDeHoy={hoyTrimestre(hoy).anio} alCambiar={setAnio} />
           <div className="au-seg" role="group" aria-label="Trimestre">
             {([1, 2, 3, 4] as const).map((q) => <button key={q} type="button" aria-pressed={t === q} onClick={() => setT(q)}>{q}T</button>)}
           </div>
