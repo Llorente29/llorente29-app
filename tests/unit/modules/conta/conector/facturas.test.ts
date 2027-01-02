@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { consultarSumied, type ClienteBd } from '../../../../../supabase/functions/_shared/conector/consultar.ts'
 import { pedidoDe } from '../../../../../supabase/functions/_shared/conector/facturas.ts'
-import { conceptoTapado, esEmpresa, numeroTapado } from '../../../../../supabase/functions/_shared/conector/tapar.ts'
+import { conceptoTapado, esEmpresa, esGenerico, numeroTapado, sinElNombre } from '../../../../../supabase/functions/_shared/conector/tapar.ts'
 
 const CUENTA = 'c0000000-0000-4000-8000-000000000001', PARTY = 'a0000000-0000-4000-8000-000000000001', EMPRESA = 'e0000000-0000-4000-8000-000000000001'
 type Fila = Record<string, unknown>
@@ -72,6 +72,36 @@ describe('lo que se tapa', () => {
   it('el número, con su prefijo; una palabra larga, no', () => {
     expect(numeroTapado('F-2026/001')).toBe('F-2026/001')
     expect(numeroTapado('SUPUESTA-3')).toBe('[tapado]-3')
+  })
+})
+
+describe('lo que se repite (IAN6)', () => {
+  it('del concepto se quita el nombre que ya se ve, entero o cortado; una sola palabra en común, no', () => {
+    const n = ['Hoteles Inventados del Norte SL']
+    expect(sinElNombre('H-7-HOTELES INVENTADOS DEL NORTE, S', n)).toBe('H-7')
+    expect(sinElNombre('H-7-HOTELES INVENTA', n)).toBe('H-7')
+    expect(sinElNombre('Hoteles Inventados del Norte SL - 3 noches', n)).toBe('3 noches')
+    expect(sinElNombre('H-7-Hoteles Inventados del Norte, S.L.', n)).toBe('H-7')
+    expect(sinElNombre('Hoteles en Roma', n)).toBe('Hoteles en Roma')
+    expect(sinElNombre('Hoteles Inventados', [])).toBe('Hoteles Inventados')
+  })
+  it('la ficha genérica, solo si el nombre entero lo dice', () => {
+    for (const x of ['CLIENTES', 'Clientes varios', 'Cliente contado', 'Varios clientes', 'Público general']) expect(esGenerico(x), x).toBe(true)
+    for (const x of ['Clientes Supuesta', 'Fulanita', 'Ventas Mengano', '', null]) expect(esGenerico(x), String(x)).toBe(false)
+  })
+  it('en la tabla: el genérico con su nombre, el concepto repetido vacío y la persona, tapada en los dos sitios', async () => {
+    const { bd } = base({
+      ...enlazado,
+      customer_invoice: [venta({ id: 'v1', number_text: '77', customer: { nombre: 'CLIENTES' } }), venta({ id: 'v2', number_text: '78', customer: { nombre: 'Fulanita Supuesta' } })],
+      customer_invoice_line: [{ id: 'l1', account_id: CUENTA, invoice_id: 'v1', position: 1, concept: '77-CLIENTES' }, { id: 'l2', account_id: CUENTA, invoice_id: 'v2', position: 1, concept: '78-Fulanita Supuesta' }],
+      supplier: [{ id: 's1', account_id: CUENTA, name: 'Inventos Varios', legal_name: null }, { id: 's2', account_id: CUENTA, name: 'Grupo Dudoso' }],
+      supplier_invoice: [compra({ id: 'c1', supplier_id: 's1', issuer_name: 'Inventos Varios SL', invoice_number: '5', entry_concept: '5-INVENTOS VARIOS' }), compra({ id: 'c2', supplier_id: 's2', invoice_number: '6', entry_concept: '6-GRUPO DUDOSO' })],
+    })
+    const v = (await pide(bd, { tipo: 'venta' })).texto, c = (await pide(bd, { tipo: 'compra' })).texto
+    expect(v).toContain('| 77 | Clientes varios | — |')
+    expect(v).toMatch(/\| 78 \| Particular o autónomo [0-9a-f]{8} \| 78-\[tapado\] \|/)
+    expect(c).toContain('| 5 | Inventos Varios SL | — |')
+    expect(c).toMatch(/\| 6 \| Particular o autónomo [0-9a-f]{8} \| 6-GRUPO \[tapado\] \|/)
   })
 })
 

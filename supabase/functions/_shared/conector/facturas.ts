@@ -8,7 +8,7 @@
 import { euros } from '../cobros/desgloseCarta.ts'
 import { huellaDe } from './oauth.ts'
 import { fecha, limpio } from './respuestas.ts'
-import { conceptoTapado, esEmpresa, numeroTapado } from './tapar.ts'
+import { conceptoTapado, esEmpresa, esGenerico, numeroTapado, sinElNombre } from './tapar.ts'
 
 export type TipoFactura = 'compra' | 'venta'
 export interface PedidoFacturas { tipo: TipoFactura; desde: string; hasta: string; buscar: string }
@@ -72,7 +72,7 @@ async function sinParar(p: Promise<Fila[]>): Promise<Fila[]> {
   try { return await p } catch (e) { console.warn('[facturas] sin detalle:', (e as { message?: string })?.message ?? String(e)); return [] }
 }
 
-interface Cruda { id: string; asiento: string | null; fecha: string; numero: unknown; nombre: string | null; nif: string | null; clave: string | null; concepto: string | null; base: number; iva: number; retencion: number; total: number; estado: string; suma: boolean }
+interface Cruda { id: string; asiento: string | null; fecha: string; numero: unknown; nombre: string | null; otros?: (string | null)[]; nif: string | null; clave: string | null; concepto: string | null; base: number; iva: number; retencion: number; total: number; estado: string; suma: boolean }
 
 /** Las filas del libro (una por tipo de IVA) juntas en su factura. */
 function delLibro(filas: Fila[]): Cruda[] {
@@ -126,17 +126,28 @@ async function crudas(bd: BdTablas, cuenta: string, empresa: string, p: PedidoFa
     const c = (x: unknown) => signo * cent(x) || 0
     return {
       id: String(f.id), asiento: txt(f.journal_entry_id), fecha: String(f.invoice_date), numero: f.invoice_number,
-      nombre: txt(s?.legal_name) ?? txt(s?.name) ?? txt(f.issuer_name), nif: txt(s?.tax_id) ?? txt(f.issuer_tax_id), clave: txt(f.supplier_id), concepto: txt(f.entry_concept),
+      nombre: txt(s?.legal_name) ?? txt(s?.name) ?? txt(f.issuer_name), otros: [txt(s?.name), txt(f.issuer_name)], nif: txt(s?.tax_id) ?? txt(f.issuer_tax_id), clave: txt(f.supplier_id), concepto: txt(f.entry_concept),
       base: c(f.tax_base_total), iva: c(f.tax_total) + c(f.surcharge_total), retencion: c(f.withholding_amount), total: f.grand_total == null ? c(f.tax_base_total) + c(f.tax_total) + c(f.surcharge_total) : c(f.grand_total),
       estado: [f.journal_entry_id ? 'contabilizada' : 'sin contabilizar', abono ? 'abono' : ''].filter(Boolean).join(', '), suma: true,
     }
   }), ...delLibro(enLibro.filter((f) => !ids.has(String(f.source_id)) && !asientos.has(txt(f.entry_id))))] }
 }
 
+/** El nombre que se puede enseñar: el primero que diga que es una empresa. Null si es una persona o no está claro. */
+const nombreDeEmpresa = (f: Cruda) => [f.nombre, ...(f.otros ?? [])].find((n) => n && esEmpresa(n, f.nif)) ?? null
+/** El concepto, sin repetir ni el número ni el nombre que ya salen en sus columnas. El de una persona no se quita: se tapa. */
+function conceptoDe(f: Cruda, x: unknown): string {
+  const nombres = nombreDeEmpresa(f) || esGenerico(f.nombre) ? [f.nombre, ...(f.otros ?? [])].filter((n): n is string => !!n) : []
+  const t = nombres.length ? sinElNombre(x, nombres) : String(x ?? '')
+  return t === String(f.numero ?? '').trim() ? '' : conceptoTapado(t)
+}
+
 /** Con quién es: el nombre si es una empresa; si es una persona, un código que se repite en sus facturas y no dice quién es. */
 async function quienDe(f: Cruda, empresa: string, tipo: TipoFactura): Promise<string> {
   if (!f.nombre && !f.nif) return tipo === 'venta' ? 'Sin destinatario' : 'Sin identificar'
-  if (esEmpresa(f.nombre, f.nif) && f.nombre) return limpio(f.nombre)
+  if (esGenerico(f.nombre)) return tipo === 'venta' ? 'Clientes varios' : 'Varios'
+  const e = nombreDeEmpresa(f)
+  if (e) return limpio(e)
   return `Particular o autónomo ${(await huellaDe(`${empresa}|${f.clave ?? f.nif ?? f.nombre}`)).slice(0, 8)}`
 }
 
@@ -161,9 +172,9 @@ export async function leerFacturas(bd: BdTablas, cuenta: string, party: string, 
   const lineas = await sinParar(p.tipo === 'venta'
     ? porTrozos(ids, (x) => bd.from('customer_invoice_line').select('id, invoice_id, position, concept').eq('account_id', cuenta).in('invoice_id', x))
     : porTrozos(ids, (x) => bd.from('supplier_invoice_line').select('id, supplier_invoice_id, position, raw_text').in('supplier_invoice_id', x)))
-  const conceptos = new Map<string, string[]>()
+  const conceptos = new Map<string, string[]>(), porId = new Map(conDetalle.map((f) => [f.id, f]))
   for (const l of lineas.sort((a, b) => Number(a.position ?? 0) - Number(b.position ?? 0))) {
-    const de = String(l.invoice_id ?? l.supplier_invoice_id), t = conceptoTapado(l.concept ?? l.raw_text)
+    const de = String(l.invoice_id ?? l.supplier_invoice_id), f = porId.get(de), t = f ? conceptoDe(f, l.concept ?? l.raw_text) : ''
     if (t) conceptos.set(de, [...(conceptos.get(de) ?? []), t])
   }
   const sin = conDetalle.filter((f) => !conceptos.has(f.id) && !f.concepto)
@@ -173,7 +184,7 @@ export async function leerFacturas(bd: BdTablas, cuenta: string, party: string, 
     const ls = [...new Set(conceptos.get(f.id) ?? [])]
     return {
       fecha: f.fecha, numero: numeroTapado(f.numero), quien: await quienDe(f, empresa, p.tipo),
-      concepto: ls.length ? ls.slice(0, 4).join('; ') + (ls.length > 4 ? `; y ${ls.length - 4} líneas más` : '') : conceptoTapado(f.concepto ?? deAsiento.get(f.asiento ?? '')),
+      concepto: ls.length ? ls.slice(0, 4).join('; ') + (ls.length > 4 ? `; y ${ls.length - 4} líneas más` : '') : conceptoDe(f, f.concepto ?? deAsiento.get(f.asiento ?? '')),
       base: f.base, iva: f.iva, retencion: f.retencion, total: f.total, estado: f.estado, suma: f.suma,
     }
   }))
@@ -189,7 +200,7 @@ export function textoFacturas(cliente: string, p: PedidoFacturas, facturas: Fact
   const que = p.tipo === 'compra' ? 'compra' : 'venta'
   const cab = `# ${cliente}\nFacturas de ${que} con fecha del ${fecha(p.desde)} al ${fecha(p.hasta)}${p.buscar ? `, con «${limpio(p.buscar)}» en lo que se ve` : ''}. Leído el ${fecha(hoy)}.`
   const pie = [
-    'Los particulares y los autónomos salen con un código, el mismo en todas sus facturas de este cliente. Del concepto solo salen palabras corrientes, números cortos y fechas: lo demás pone [tapado], y puede ser un nombre o solo una palabra que Sumied no conoce.',
+    'Los particulares y los autónomos salen con un código, el mismo en todas sus facturas de este cliente; también una empresa de la que Sumied no sepa el NIF ni la forma jurídica. Un concepto que solo repite el número y el nombre sale vacío. Del concepto solo salen palabras corrientes, números cortos y fechas: lo demás pone [tapado], y puede ser un nombre o solo una palabra que Sumied no conoce.',
     sinFecha ? `Además hay ${sinFecha} ${sinFecha === 1 ? 'factura recibida sin fecha, que no sale' : 'facturas recibidas sin fecha, que no salen'} aquí.` : '',
     p.tipo === 'compra' ? 'Las que están sin contabilizar también suman. Lo que ha llegado y aún no se ha leído como factura no sale.' : 'Los borradores no salen.',
   ].filter(Boolean).join(' ')
