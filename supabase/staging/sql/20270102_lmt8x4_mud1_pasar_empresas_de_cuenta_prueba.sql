@@ -105,6 +105,7 @@ begin
   if (select count(*) from public.supplier where account_id = d) <> 3 or (select account_id from public.supplier where id = pg_temp.i('52')) <> pg_temp.i('b0') then raise exception 'PRUEBA MUD1: los proveedores.'; end if;
   if (select array_agg(role || account_id order by role) from public.party_role where party_id = pg_temp.i('f6')) <> array['customer' || d, 'supplier' || d] or not exists (select 1 from public.customer_fiscal where party_id = pg_temp.i('f6') and account_id = d)
     then raise exception 'PRUEBA MUD1: el cliente repetido pierde su papel o sus datos de facturar.'; end if;
+  if exists (select 1 from public.party where account_id = d and source = 'manual' and id not in (pg_temp.i('f1'), pg_temp.i('f4'), pg_temp.i('f6'))) then raise exception 'PRUEBA MUD1: un cliente de la empresa pasaría por cliente del despacho.'; end if;
   if exists (select 1 from public.party_role where party_id = pg_temp.i('f4')) then raise exception 'PRUEBA MUD1: la ficha común no puede ser plataforma.'; end if;
   if not exists (select 1 from public.party p join public.party_role r on r.party_id = p.id and r.role = 'platform' join public.channel_settlement s on s.party_id = p.id
                   where p.account_id = d and r.account_id = d and s.account_id = d and p.tax_id is null and p.name = 'Reparto Inventado SL (plataforma)') then raise exception 'PRUEBA MUD1: la plataforma.'; end if;

@@ -161,7 +161,7 @@ begin
     if x.activa then raise exception 'MUD1: % ya está activa en el destino.', x.legal_name; end if;
     perform _conta_mud_cambiar(v_m, 'company', array['tax_id'], 'tax_id = null', '', format('t.id = %L', x.id));
   end loop;
-  insert into party (id, account_id, name, source, created_by_name) select m.plataforma, p_a, p.name || ' (plataforma)', 'manual', p_por from _mud_mapa m join party p on p.id = m.viejo where m.plataforma is not null;
+  insert into party (id, account_id, name, source, created_by_name) select m.plataforma, p_a, p.name || ' (plataforma)', 'migrated', p_por from _mud_mapa m join party p on p.id = m.viejo where m.plataforma is not null;
   insert into conta_mudanza_fila (mudanza_id, tabla, clave, antes) select v_m, 'party', jsonb_build_object('id', plataforma), '{}' from _mud_mapa where plataforma is not null;
 
   -- Los datos de facturar a un cliente repetido, si el de destino no los tenía. Si los tenía, mandan los suyos.
@@ -173,6 +173,9 @@ begin
   insert into conta_mudanza_fila (mudanza_id, tabla, clave, antes) select v_m, 'company_tax_presenter', jsonb_build_object('company_id', p.company_id), to_jsonb(p) from company_tax_presenter p
    where p.company_id = any (v_empresas) and p.account_id = p_de and p.mode = 'advisor' and p.advisor_account_id = p_a;
   delete from company_tax_presenter p where p.company_id = any (v_empresas) and p.account_id = p_de and p.mode = 'advisor' and p.advisor_account_id = p_a;
+
+  -- Los clientes de estas empresas no son clientes del despacho: «manual» en su cuenta quiere decir «dado de alta por él» (DIR1). Quedan como los de las demás empresas que lleva.
+  perform _conta_mud_cambiar(v_m, 'party', array['source'], 'source = ''migrated''', '', format('t.account_id = %L and t.source in (''manual'', ''crm'')', p_de) || ' and not exists (select 1 from _mud_mapa m where m.tipo = ''party'' and m.viejo = t.id)');
 
   -- 3 · La cuenta de cada fila.
   for t in select c.relname::text r from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and not c.relispartition
