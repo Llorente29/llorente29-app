@@ -35,5 +35,9 @@ describe('GDR1e · descodificar el adjunto', () => {
     expect(cabeEnLaPasada(0, MAX_BYTES_PASADA * 2)).toBe(true)
     expect(cabeEnLaPasada(MAX_BYTES_PASADA - 10, 10)).toBe(true)
     expect(cabeEnLaPasada(MAX_BYTES_PASADA - 10, 11)).toBe(false)
+    const MB = 1024 * 1024 // CTL4 · uno grande, solo con la pasada casi vacía
+    expect(cabeEnLaPasada(3 * MB, 23 * MB)).toBe(true)
+    expect(cabeEnLaPasada(6 * MB, 23 * MB)).toBe(false)
+    expect(cabeEnLaPasada(23 * MB, 2 * MB)).toBe(true)
   })
 })
