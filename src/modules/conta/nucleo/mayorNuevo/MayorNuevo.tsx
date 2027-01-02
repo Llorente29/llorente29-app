@@ -9,6 +9,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaAsiento, rutaLibros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEjercicioElegido } from '@/modules/conta/empresa/ejercicioElegido'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -48,7 +49,7 @@ export default function MayorNuevo() {
   useConPropias()
 
   const ejs = useLeer(accountId && activa ? () => leerEjerciciosLibros(accountId, activa.id) : null, `${accountId}:${activa?.id}`)
-  const pedido = params.get('ejercicio')
+  const pedido = useEjercicioElegido(activa?.id ?? null)
   const ejercicio = ejs.datos ? (ejs.datos.find((e) => e.code === pedido) ?? ejs.datos.find((e) => hoy >= e.inicio && hoy <= e.fin) ?? ejs.datos[0] ?? null) : null
   const cuenta = (params.get('cuenta') ?? '').trim()
   const { desde, hasta } = ejercicio ? fechasDe(ejercicio, hoy, params.get('desde'), params.get('hasta')) : { desde: '', hasta: '' }

@@ -41,6 +41,7 @@ import { fechasAlEscribir } from './fechaDeOtroAnio'
 import { rutaAsiento, rutaLibros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEjercicioElegido } from '@/modules/conta/empresa/ejercicioElegido'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -154,7 +155,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
 
   // ── El ejercicio: el elegido al lado de las fechas (?ejercicio=), o el de hoy.
   const ejs = useLeer(accountId && activa ? () => leerEjerciciosLibros(accountId, activa.id) : null, `${accountId}:${activa?.id}`)
-  const pedido = params.get('ejercicio')
+  const pedido = useEjercicioElegido(activa?.id ?? null)
   const ejercicio = ejs.datos ? (ejs.datos.find((e) => e.code === pedido) ?? ejs.datos.find((e) => hoy >= e.inicio && hoy <= e.fin) ?? ejs.datos[0] ?? null) : null
   const periodos = useMemo(() => (ejercicio ? periodosDe(ejercicio.inicio, ejercicio.fin, hoy) : []), [ejercicio, hoy])
   /** ¿Hay ejercicio para esas fechas? (si no, la columna de comparar no inventa ceros). */

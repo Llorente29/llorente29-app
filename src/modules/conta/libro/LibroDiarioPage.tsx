@@ -36,6 +36,7 @@ import { rutaAsiento, rutaMayor, rutaNuevoAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { abrirFacturaAdjunta } from '@/modules/conta/services/documentosService'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEjercicioElegido } from '@/modules/conta/empresa/ejercicioElegido'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { Dialogo } from '@/modules/conta/proveedor/piezas'
 import { Chip, ErrorConReintento, Guardado, Hueso, Vacio } from '@/modules/conta/ui/piezas'
@@ -224,7 +225,7 @@ export default function LibroDiarioPage() {
   // C12: con el traspaso mensual, nada se manda suelto (ni «Validar y enviar», ni «Reintentar», ni «para enviar a Diez»).
   const mensual = envioDiez?.mensual === true
   const alMomento = encendido && !mensual
-  const { datos, error } = useLibro(cargando ? null : accountId, activa?.id ?? null, params.get('ejercicio'), vuelta)
+  const { datos, error } = useLibro(cargando ? null : accountId, activa?.id ?? null, useEjercicioElegido(activa?.id ?? null), vuelta)
   // Mientras llega el resto del ejercicio, ni totales ni lo que depende de tenerlo todo (26/12).
   const leyendo = datos?.leyendo === true
   const [hecho, setHecho] = useState<string | null>(null)
