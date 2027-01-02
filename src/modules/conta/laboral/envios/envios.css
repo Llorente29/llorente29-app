@@ -1,0 +1,16 @@
+/* src/modules/conta/laboral/envios/envios.css
+ *
+ * Lo propio de «Control de envíos» sobre las piezas de Sumied: las dos líneas de una celda y lo de dentro del panel. Todo con los tokens `--s-*`.
+ */
+.cx .lab-env { min-width: 0; }
+.cx .lab-env-dos { display: flex; flex-direction: column; gap: 2px; }
+.cx .lab-env-dos small { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-env [data-pasado], .cx .lab-env-panel [data-pasado] { color: var(--s-falta); }
+.cx .lab-env-panel { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.cx .lab-env-panel p { margin: 0; }
+.cx .lab-env-panel h3 { margin: 0; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); }
+.cx .lab-env-datos { display: grid; gap: var(--s-3); margin: 0; }
+.cx .lab-env-datos dt { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.cx .lab-env-datos dd { margin: 0; overflow-wrap: anywhere; }
+.cx .lab-env-pasos { display: grid; gap: var(--s-3); margin: 0; padding: 0; list-style: none; }
+.cx .lab-env-pasos small { display: block; color: var(--s-apoyo); font-size: var(--s-t-s); }

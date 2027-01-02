@@ -29,6 +29,8 @@ const PANTALLAS: Record<string, Pantalla> = {
   empresas: lazy(() => import('./DespachoPersonasPage')),
   // LAB9a · Los vencimientos de contratos de todas las empresas (no depende de la abierta).
   vencimientos: lazy(() => import('./vencimientos/VencimientosPage')),
+  // A1 · Lo que va a la Seguridad Social y al SEPE, de todas las empresas (no depende de la abierta).
+  envios: lazy(() => import('./envios/EnviosPage')),
   // ASP7 · Los convenios del despacho (valen para todas sus empresas).
   convenios: lazy(() => import('./convenios/ConveniosPagina')),
   'ahora-mismo': lazy(() => import('@/pages/AhoraMismoPage')),
@@ -89,7 +91,7 @@ export default function LaboralPage() {
   }
   return conProductoLaboral(producto, (
     <div className="s-laboral" data-laboral-pagina={pagina || 'equipo'}>
-      {pagina !== 'empresas' && pagina !== 'vencimientos' && pagina !== 'convenios' && <SinEmpresa />}
+      {pagina !== 'empresas' && pagina !== 'vencimientos' && pagina !== 'envios' && pagina !== 'convenios' && <SinEmpresa />}
       <AvisoSinGente pagina={pagina} />
       {/* La clave: al cambiar de empresa la pantalla se vuelve a montar y no queda nada de la anterior. */}
       <Suspense key={producto.empresaId ?? ''} fallback={<Cargando />}>

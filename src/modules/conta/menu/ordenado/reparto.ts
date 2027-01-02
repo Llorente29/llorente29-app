@@ -54,7 +54,7 @@ export const DESPACHO: readonly AreaDelReparto[] = [
     ap('Campaña', 'impuestos', ['renta', 'rentaClientes', 'rentaDeclaraciones'], { conserva: ['ano'] }),
     ap('Recordatorios', 'trabajar', ['rentaRecordatorios'], { conserva: ['ano'] }), ap('Ejemplos', 'consultar', ['rentaEjemplos'], { conserva: ['ano'] }),
   ] },
-  { id: 'laboralClientes', nombre: 'Laboral', icono: IdCard, apartados: [ap('Contratos que vencen', 'revisar', ['laboralVencimientos']), ap('Trabajadores', 'consultar', ['laboralTodas'])] },
+  { id: 'laboralClientes', nombre: 'Laboral', icono: IdCard, apartados: [ap('Contratos que vencen', 'revisar', ['laboralVencimientos']), ap('Envíos', 'trabajar', ['laboralEnvios']), ap('Trabajadores', 'consultar', ['laboralTodas'])] },
   { id: 'notificaciones', nombre: 'Notificaciones', icono: Bell, pestanasPropias: true, apartados: [
     ap('Mi trabajo', 'trabajar', ['notificaciones']), ap('Cartas', 'impuestos', ['notificacionesCartas']),
     ap('Prevenir', 'revisar', ['simulacro', 'simulacroCartas', 'simulacroAplazamientos']), ap('Accesos', 'configurar', ['certificados']),
@@ -152,7 +152,7 @@ export const DE_UNA_EMPRESA: readonly AreaDelReparto[] = [
 /** Lo que una empresa no ve porque solo es de un despacho (si su cuenta enciende el CRM, el menú de ahora se lo enseña). */
 export const SOLO_DE_UN_DESPACHO: ReadonlySet<string> = new Set([
   'alta', 'queFalta', 'importarEmpresa', 'eliminarEmpresa', 'semaforo', 'grupos', 'gruposInformes', 'impuestosClientes', 'notificaciones', 'simulacro', 'certificados', 'servicio', 'subvenciones',
-  'configuracionAutomatico', 'agentes', 'papelesPedidos', 'constituciones', 'cobros', 'copiaBitrix', 'repartoBitrix', 'laboralTodas', 'laboralVencimientos',
+  'configuracionAutomatico', 'agentes', 'papelesPedidos', 'constituciones', 'cobros', 'copiaBitrix', 'repartoBitrix', 'laboralTodas', 'laboralVencimientos', 'laboralEnvios',
   'resumenDespacho', 'cobrosDespacho', 'elMes', 'cuotasMes', 'cobroMes', 'facturarMes', 'facturasMes', 'cuotas', 'tarifas', 'datosClientes', 'recibos', 'gocardless',
 ])
 

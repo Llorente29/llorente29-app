@@ -377,6 +377,15 @@
     ]
    },
    {
+    "id": "envios",
+    "etiqueta": "Control de envíos",
+    "icono": "presentados",
+    "ruta": "laboral/envios",
+    "prefijos": [
+     "laboral/envios"
+    ]
+   },
+   {
     "id": "equipo",
     "etiqueta": "Equipo",
     "icono": "usuarios",
