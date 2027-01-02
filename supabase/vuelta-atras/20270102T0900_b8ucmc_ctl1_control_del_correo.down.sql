@@ -7,7 +7,7 @@ begin
 end $$;
 drop function if exists public._conta_drive_control_aviso();
 drop function if exists public.conta_drive_control_desde(uuid, date);
-drop function if exists public.conta_drive_control_decidir(uuid, uuid, text, text, uuid, boolean, text);
+drop function if exists public.conta_drive_control_decidir(uuid, uuid, text, text, uuid, boolean, text, text);
 drop function if exists public.conta_drive_control_clientes(uuid, text);
 drop function if exists public.conta_drive_control_leer(uuid, integer);
 drop function if exists public._conta_drive_control_mirado(uuid, boolean);
@@ -16,6 +16,7 @@ drop function if exists public._conta_drive_control_apuntar(jsonb);
 drop function if exists public._conta_drive_control_del_crm(uuid, integer);
 drop function if exists public._conta_drive_control_nuevos(uuid, uuid, text[]);
 drop function if exists public._conta_drive_control_en_marcha(uuid, uuid, text);
+drop function if exists public._conta_drive_cliente_comercial(uuid, uuid);
 drop function if exists public._conta_drive_control_cliente(uuid, text, uuid, text);
 drop table if exists public.conta_drive_correo_remitente;
 drop table if exists public.conta_drive_correo;

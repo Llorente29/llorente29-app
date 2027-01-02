@@ -2,7 +2,7 @@
  "_que": "CTL1 y CTL2 · que ningún documento del correo se pierda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-02T06:30Z",
  "tanda": {
-  "supabase/migrations/20270102T0900_b8ucmc_ctl1_control_del_correo.sql": "638334ce515da0989264707dca93b452",
+  "supabase/migrations/20270102T0900_b8ucmc_ctl1_control_del_correo.sql": "3a9e7d2479ba1a512fc312f222c91d5c",
   "supabase/migrations/20270102T0910_b8ucmc_ctl2_recuperar_diciembre.sql": "8aaae7be5ad38f9c4713d2733ce13346"
  },
  "contexto": {

@@ -2,6 +2,8 @@
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { adjuntosDe, estadoDe, mirarAdjunto, nombreEnDrive, soloMirar, traeEnlace, traer, type Apunte, type Puertas } from '../../../supabase/functions/_shared/drive/control'
+import { descodificarSegunLlega } from '../../../supabase/functions/_shared/drive/adjunto'
+import { subirFichero } from '../../../supabase/functions/_shared/drive/escritor'
 import { nombreFichero } from '../../../supabase/functions/_shared/drive/guardar'
 import { leerZip, sacarDelZip } from '../../../supabase/functions/_shared/drive/zip'
 
@@ -41,10 +43,12 @@ describe('CTL1 · qué se hace con cada adjunto', () => {
     expect(mirarAdjunto(A('diciembre', { tipo: 'application/x-zip-compressed' })).que).toBe('abrir')
     expect(mirarAdjunto(A('todo.rar')).que).toBe('a_mano')
     expect(mirarAdjunto(A('video.mp4'))).toEqual({ que: 'falta', m: 'formato' })
-    expect(mirarAdjunto(A('enorme.pdf', { tamano: 22e6 }))).toEqual({ que: 'falta', m: 'grande' })
+    expect(mirarAdjunto(A('enorme.pdf', { tamano: 50e6 }))).toEqual({ que: 'falta', m: 'grande' })
     expect(mirarAdjunto(A('Nóminas diciembre.xlsx'))).toEqual({ que: 'otro', m: 'otro_documento' })
     expect(mirarAdjunto(A('logo.png', { tipo: 'image/png', tamano: 3000 })).que).toBe('logo')
     expect(mirarAdjunto(A('cita.ics')).que).toBe('logo')
+    expect(mirarAdjunto(A('grande.pdf', { tamano: 36e6 })).que).toBe('copiar')
+    expect(mirarAdjunto(A('winmail.dat'))).toEqual({ que: 'falta', m: 'formato' })
     expect(mirarAdjunto(A('ingresos.xlsx'), true)).toEqual({ que: 'falta', m: 'formato' })
   })
   it('no se salta un fichero que Gmail manda sin nombre o con el contenido dentro', () => {
@@ -60,6 +64,28 @@ describe('CTL1 · qué se hace con cada adjunto', () => {
     const m = (html: string) => ({ id: 'm', payload: { mimeType: 'text/html', body: { data: Buffer.from(html).toString('base64url') } } })
     expect(traeEnlace(m('<a href="https://we.tl/t-abc">aquí</a>'))).toBe(true)
     expect(traeEnlace(m('<p>hola</p><div class="gmail_quote"><a href="https://we.tl/t-abc">x</a></div>'))).toBe(false)
+  })
+})
+
+describe('CTL1 · los ficheros grandes', () => {
+  it('descodifica según llega, aunque el JSON venga en trozos y «size» no diga la verdad', async () => {
+    const datos = new Uint8Array(200_000).map((_, i) => (i * 7) % 251)
+    for (const size of [200_000, 10, null]) {
+      const json = new TextEncoder().encode(`{${size == null ? '' : `"size": ${size}, `}"data": "${Buffer.from(datos).toString('base64url')}"}`)
+      let i = 0
+      const cuerpo = new ReadableStream<Uint8Array>({ pull(c) { if (i >= json.length) c.close(); else { c.enqueue(json.subarray(i, i + (i < 40 ? 7 : 33_333))); i += i < 40 ? 7 : 33_333 } } })
+      expect(Buffer.from((await descodificarSegunLlega(cuerpo))!).equals(Buffer.from(datos)), String(size)).toBe(true)
+    }
+    expect(await descodificarSegunLlega(new Response('{"size": 0}').body!)).toBeNull()
+  })
+  it('lo que pasa de 5 MB se sube en dos pasos', async () => {
+    const pedidos: string[] = []
+    const f = (async (u: string, i: RequestInit) => {
+      pedidos.push(`${i.method} ${new URL(u).searchParams.get('uploadType') ?? 'sitio'}`)
+      return i.method === 'POST' ? new Response('', { headers: { location: 'https://subida.example/x' } }) : new Response('{"id":"f1","md5Checksum":"m"}')
+    }) as never
+    expect(await subirFichero(f, 't', 'padre', 'a.zip', new Uint8Array(6 * 1024 * 1024), 'application/zip', 'h')).toEqual({ id: 'f1', md5: 'm' })
+    expect(pedidos).toEqual(['POST resumable', 'PUT sitio'])
   })
 })
 

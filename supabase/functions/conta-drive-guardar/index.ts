@@ -28,6 +28,7 @@ import { acceso as accesoGmail, abrirMensaje, direcciones, FalloCorreo, gmail, t
 import { consultaGmail, empresaPorContenido, reglaDe } from '../_shared/drive/proveedores.ts'
 import { cabeEnLaPasada, descodificarData, fetchDeAdjunto } from '../_shared/drive/adjunto.ts'
 import { adjuntosDe, consultaControl, estadoDe, nombreEnDrive, soloMirar, traeEnlace, traer, type AdjuntoCompleto, type Apunte, type Puertas } from '../_shared/drive/control.ts'
+import { porQueEsSuya } from '../_shared/drive/rastreo.ts'
 import { carpetaDelEnlace } from '../_shared/drive/lector.ts'
 import {
   acceso as accesoDrive, asegurarRuta, cambiarCodigo, crearCarpeta, FalloEscritura, nombreDe, paginaDeGoogle, quienEs, subcarpetas, subirFichero,
@@ -161,13 +162,25 @@ interface Cliente { party_id: string; nombre: string; nif: string | null; folder
 interface Fichero { nombre: string; tipo: string; bytes: Uint8Array; momento: string; canal: 'correo' | 'whatsapp'; mensaje: string | null; colaId: string | null }
 interface Resumen { copiados: number; repetidos: number; saltados: number; carpetasCreadas: number; correos: number; fallos: number; proveedores?: number }
 
-/** La carpeta del cliente: la apuntada; si no, una de CLIENTES por NIF o nombre; solo si no hay ninguna, se crea. */
-async function carpetaDe(db: SupabaseClient, token: string, cuenta: string, madre: string, c: Cliente, hijas: { cache?: { id: string; name: string }[] }, r: Resumen): Promise<string> {
+/** CTL1 · Puede que el cliente ya tenga carpeta con otro nombre: ni se adivina ni se crea una repetida, lo dice una persona en la lista. */
+class CarpetaDudosa extends Error {
+  constructor(public carpetas: { id: string; nombre: string }[]) { super(`Puede que ya tenga carpeta: ${carpetas.map((x) => x.nombre).join(', ')}.`) }
+}
+
+/** La carpeta del cliente: la apuntada; si no, una de CLIENTES por NIF o nombre; solo si no hay ninguna ni una que se le parezca, se crea. */
+async function carpetaDe(db: SupabaseClient, token: string, cuenta: string, madre: string, c: Cliente, hijas: { cache?: { id: string; name: string }[] }, r: Resumen, crear = false): Promise<string> {
   if (c.folder_id) return c.folder_id
   hijas.cache ??= await subcarpetas(fetch, token, madre)
   // Las carpetas ya apuntadas a otro cliente de esta cuenta no se reparten otra vez (aunque el nombre case).
   const { data: apuntadas } = await db.from('conta_drive_cliente').select('folder_id').eq('account_id', cuenta)
-  const h = buscarCarpetaDelCliente(hijas.cache, c.nombre, c.nif, new Set((apuntadas ?? []).map((x) => x.folder_id as string)))
+  const ocupadas = new Set<string>((apuntadas ?? []).map((x: { folder_id: string }) => x.folder_id))
+  const h = buscarCarpetaDelCliente(hijas.cache, c.nombre, c.nif, ocupadas)
+  if (!h && !crear) {
+    const { data: comercial } = await db.rpc('_conta_drive_cliente_comercial', { p_cuenta: cuenta, p_party: c.party_id })
+    const suyo = { company_id: '', nombres: [c.nombre], comercial: typeof comercial === 'string' ? comercial : null, nif: c.nif, codigo: null }
+    const parecidas = hijas.cache.filter((x) => !ocupadas.has(x.id) && porQueEsSuya(x.name, suyo))
+    if (parecidas.length) throw new CarpetaDudosa(parecidas.slice(0, 6).map((x) => ({ id: x.id, nombre: x.name })))
+  }
   let id: string, nombre: string, origen: 'nif' | 'nombre' | 'creada'
   if (h) { id = h.id; nombre = h.nombre; origen = h.origen } else {
     nombre = nombreCarpetaNueva(c.nombre, c.nif)
@@ -376,7 +389,7 @@ async function controlar(db: SupabaseClient, token: string, cuenta: string, madr
     permisos.set(buzon, await accesoGmail(fetch, CRED, ren))
   }
 
-  interface Uno { buzon_id: string; gmail_id: string; mensaje_id: string | null; party_id?: string | null; proveedor: string | null; adjuntos?: Apunte[] }
+  interface Uno { buzon_id: string; gmail_id: string; mensaje_id: string | null; party_id?: string | null; proveedor: string | null; adjuntos?: Apunte[]; crear_carpeta?: boolean }
   let mirados = 0
   let seguidos = 0 // tres fallos seguidos: lo más probable es Google caído, no un correo
   let empezado = false // el intento de este correo ya está apuntado
@@ -427,8 +440,16 @@ async function controlar(db: SupabaseClient, token: string, cuenta: string, madr
     await apuntarlo({ party_id: party, estado: 'mirando' })
     empezado = true
     const previos = u.adjuntos?.length ? u.adjuntos : await yaCopiado(db, u.buzon_id, u.gmail_id, u.mensaje_id)
+    let carpeta = ''
+    if (soloMirar(adjuntos, 'x').some((x) => x.m === 'x')) {
+      try { carpeta = await carpetaDe(db, token, cuenta, madre, c, como.hijas, r, u.crear_carpeta === true) } catch (e) {
+        if (!(e instanceof CarpetaDudosa)) throw e
+        const a = soloMirar(adjuntos, 'carpeta_dudosa')
+        await apuntarlo({ party_id: party, adjuntos: a, carpetas: e.carpetas, ...cerrarCon(m, a, 'carpeta_dudosa') }); return true
+      }
+    }
     const t = await traer(adjuntos, previos, puertas(tg, u.gmail_id, bajado, hastaMs, r, async (f) =>
-      await copiar(db, token, cuenta, await carpetaDe(db, token, cuenta, madre, c, como.hijas, r), c, { ...f, momento: momentoDe(m), canal: 'correo', mensaje: u.mensaje_id, colaId: null }, como.rutas)))
+      await copiar(db, token, cuenta, carpeta, c, { ...f, momento: momentoDe(m), canal: 'correo', mensaje: u.mensaje_id, colaId: null }, como.rutas)))
     await apuntarlo({ party_id: party, adjuntos: t.apuntes, ...(t.aMedias ? { estado: 'mirando' } : cerrarCon(m, t.apuntes)) })
     return !t.aMedias
   }
@@ -519,6 +540,7 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
     for (const m of correos) {
       if (Date.now() > hastaMs - 25_000) break
       let intentoAbierto: string | null = null
+      let completo: MensajeGmail | null = null
       try {
         const c = m.party_id ? await cliente(m.party_id) : null
         if (!c || !c.activa) { await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'sin_cliente', p_guardados: 0 }); continue }
@@ -534,7 +556,7 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
           if (typeof ren !== 'string' || !ren || !CRED) throw new Error('Falta el permiso de Gmail del buzón: reconéctalo en el CRM.')
           tg = await accesoGmail(fetch, CRED, ren); gmailPorBuzon.set(m.buzon_id, tg)
         }
-        const completo = await gmail<MensajeGmail>(fetch, tg, `/messages/${m.gmail_id}?format=full`)
+        completo = await gmail<MensajeGmail>(fetch, tg, `/messages/${m.gmail_id}?format=full`)
         const adjuntos = adjuntosDe(completo)
         // GDR1c · Lo que ya se copió de este correo en una pasada anterior no se vuelve a bajar de Gmail ni a apuntar.
         const t = await traer(adjuntos, await yaCopiado(db, m.buzon_id, m.gmail_id, m.mensaje_id), puertas(tg, m.gmail_id, bajado, hastaMs, r, async (f) =>
@@ -547,6 +569,13 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
         r.correos++
         seguidos = 0
       } catch (e) {
+        if (e instanceof CarpetaDudosa && completo) {
+          const a = soloMirar(adjuntosDe(completo), 'carpeta_dudosa')
+          await apuntarCorreo(db, cuenta, m.buzon_id, completo, { mensaje_id: m.mensaje_id, party_id: m.party_id, adjuntos: a, carpetas: e.carpetas, ...cerrarCon(completo, a, 'carpeta_dudosa') })
+          await db.rpc('_conta_drive_mensaje_hecho', { p_mensaje: m.mensaje_id, p_resultado: 'hecho', p_guardados: 0 })
+          r.correos++
+          continue
+        }
         // Un fallo de infraestructura (permiso, cuota, caída de Google, permiso de Gmail del buzón) para la pasada SIN gastar
         // intentos del correo: se reintenta entera en la siguiente. Una carpeta de cliente borrada en Drive se olvida para
         // buscarla o crearla de nuevo. Solo lo propio de ESE correo cuenta un intento (3 y se deja).

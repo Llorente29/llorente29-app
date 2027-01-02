@@ -33,6 +33,8 @@ create table if not exists public.conta_drive_correo (
   estado text not null check (estado in ('mirando', 'reintentar', 'completo', 'falta', 'otros', 'cerrado')),
   motivo text,
   adjuntos jsonb not null default '[]'::jsonb,
+  carpetas jsonb, -- carpeta_dudosa: las de Drive que se le parecen
+  crear_carpeta boolean not null default false, -- una persona ha dicho que ninguna es la suya
   intentos integer not null default 0,
   visto_at timestamptz not null default now(),
   repasado_at timestamptz not null default now(),
@@ -105,6 +107,13 @@ begin
   return jsonb_build_object('party', null, 'motivo', case when v_fuera = 'bloqueado' then 'ignorado' when v_fuera is not null then 'automatico' else 'sin_cliente' end, 'candidatos', '[]'::jsonb);
 end $$;
 
+-- El nombre comercial de la empresa de un cliente: su carpeta puede llamarse así.
+create or replace function public._conta_drive_cliente_comercial(p_cuenta uuid, p_party uuid) returns text
+language sql stable security definer set search_path = public as $$
+  select c.trade_name from public.conta_despacho_empresa d join public.company c on c.id = d.company_id and c.account_id = d.account_id
+   where d.account_id = p_cuenta and d.party_id = p_party and nullif(btrim(c.trade_name), '') is not null limit 1
+$$;
+
 -- ¿Lo va a copiar la pasada de siempre (correo del CRM, con cliente y sin acabar)? Entonces el control espera a que lo haga ella.
 create or replace function public._conta_drive_control_en_marcha(p_cuenta uuid, p_buzon uuid, p_gmail text) returns boolean
 language sql stable security definer set search_path = public as $$
@@ -144,16 +153,16 @@ $$;
 
 create or replace function public._conta_drive_control_apuntar(p jsonb) returns void
 language sql security definer set search_path = public as $$
-  insert into public.conta_drive_correo (buzon_id, gmail_id, account_id, mensaje_id, momento_at, de, asunto, party_id, estado, motivo, adjuntos, intentos)
+  insert into public.conta_drive_correo (buzon_id, gmail_id, account_id, mensaje_id, momento_at, de, asunto, party_id, estado, motivo, adjuntos, carpetas, intentos)
   select b.id, p->>'gmail_id', b.account_id, nullif(p->>'mensaje_id', '')::uuid, (p->>'momento_at')::timestamptz, left(lower(p->>'de'), 320), left(p->>'asunto', 300),
          (select pa.id from public.party pa where pa.id = nullif(p->>'party_id', '')::uuid and pa.account_id = b.account_id),
-         p->>'estado', p->>'motivo', coalesce(p->'adjuntos', '[]'::jsonb), case when p->>'estado' = 'mirando' then 1 else 0 end
+         p->>'estado', p->>'motivo', coalesce(p->'adjuntos', '[]'::jsonb), p->'carpetas', case when p->>'estado' = 'mirando' then 1 else 0 end
     from public.conta_crm_canal_buzon b where b.id = (p->>'buzon_id')::uuid and b.account_id = (p->>'cuenta')::uuid
   on conflict (buzon_id, gmail_id) do update set
     mensaje_id = coalesce(excluded.mensaje_id, conta_drive_correo.mensaje_id), momento_at = coalesce(excluded.momento_at, conta_drive_correo.momento_at),
     de = coalesce(excluded.de, conta_drive_correo.de), asunto = coalesce(excluded.asunto, conta_drive_correo.asunto),
     party_id = coalesce(excluded.party_id, conta_drive_correo.party_id),
-    estado = excluded.estado, motivo = excluded.motivo,
+    estado = excluded.estado, motivo = excluded.motivo, carpetas = excluded.carpetas,
     adjuntos = case when p ? 'adjuntos' then excluded.adjuntos else conta_drive_correo.adjuntos end,
     -- Un intento por cada vez que se empieza; al acabar, o al avanzar sin acabar, se ponen a cero.
     intentos = case when excluded.estado <> 'mirando' or p ? 'adjuntos' then 0 else conta_drive_correo.intentos + 1 end,
@@ -169,6 +178,9 @@ begin
   update public.conta_drive_correo set estado = 'falta', motivo = 'fallo' where account_id = p_cuenta and estado = 'mirando' and intentos >= 3;
   -- Lo que falló pudo ser Google caído: se vuelve a probar solo, cada 6 horas.
   update public.conta_drive_correo set estado = 'reintentar', intentos = 0 where account_id = p_cuenta and estado = 'falta' and motivo = 'fallo' and visto_at < now() - interval '6 hours';
+  -- La carpeta que no estaba clara ya lo está: lo de ese cliente sigue solo.
+  update public.conta_drive_correo d set estado = 'reintentar', intentos = 0 where d.account_id = p_cuenta and d.estado = 'falta' and d.motivo = 'carpeta_dudosa'
+     and exists (select 1 from public.conta_drive_cliente k where k.account_id = p_cuenta and k.party_id = d.party_id);
   with cola as (
     select c.buzon_id, c.gmail_id from public.conta_drive_correo c
      where c.account_id = p_cuenta and c.estado = 'falta' and c.motivo in ('sin_cliente', 'varios_clientes', 'automatico', 'despacho') order by c.repasado_at limit 60
@@ -179,7 +191,7 @@ begin
   update public.conta_drive_correo c set repasado_at = now(), estado = case when m.ya then 'reintentar' else c.estado end, intentos = case when m.ya then 0 else c.intentos end
     from mirados m where c.buzon_id = m.buzon_id and c.gmail_id = m.gmail_id;
   select coalesce(jsonb_agg(x), '[]'::jsonb) into v from (
-    select c.buzon_id, c.gmail_id, c.mensaje_id, c.party_id, c.adjuntos, pc.resultado as proveedor from public.conta_drive_correo c
+    select c.buzon_id, c.gmail_id, c.mensaje_id, c.party_id, c.adjuntos, c.crear_carpeta, pc.resultado as proveedor from public.conta_drive_correo c
       join public.conta_crm_canal_buzon b on b.id = c.buzon_id and b.estado = 'conectada'
       left join public.conta_drive_proveedor_correo pc on pc.buzon_id = c.buzon_id and pc.gmail_id = c.gmail_id
      where c.account_id = p_cuenta and c.estado in ('reintentar', 'mirando')
@@ -193,10 +205,10 @@ language sql security definer set search_path = public as $$
   update public.conta_drive_conexion set control_mirado_at = now(), control_entero_at = case when p_entero then now() else control_entero_at end where account_id = p_cuenta
 $$;
 
-revoke all on function public._conta_drive_control_cliente(uuid, text, uuid, text), public._conta_drive_control_en_marcha(uuid, uuid, text), public._conta_drive_control_nuevos(uuid, uuid, text[]),
+revoke all on function public._conta_drive_cliente_comercial(uuid, uuid), public._conta_drive_control_cliente(uuid, text, uuid, text), public._conta_drive_control_en_marcha(uuid, uuid, text), public._conta_drive_control_nuevos(uuid, uuid, text[]),
   public._conta_drive_control_del_crm(uuid, integer), public._conta_drive_control_apuntar(jsonb), public._conta_drive_control_reintentar(uuid, integer), public._conta_drive_control_mirado(uuid, boolean)
   from public, anon, authenticated;
-grant execute on function public._conta_drive_control_cliente(uuid, text, uuid, text), public._conta_drive_control_en_marcha(uuid, uuid, text), public._conta_drive_control_nuevos(uuid, uuid, text[]),
+grant execute on function public._conta_drive_cliente_comercial(uuid, uuid), public._conta_drive_control_cliente(uuid, text, uuid, text), public._conta_drive_control_en_marcha(uuid, uuid, text), public._conta_drive_control_nuevos(uuid, uuid, text[]),
   public._conta_drive_control_del_crm(uuid, integer), public._conta_drive_control_apuntar(jsonb), public._conta_drive_control_reintentar(uuid, integer), public._conta_drive_control_mirado(uuid, boolean)
   to service_role;
 
@@ -214,7 +226,7 @@ begin
   select coalesce(jsonb_object_agg(k, n), '{}'::jsonb) into v_cuentas from (
     select estado || coalesce(':' || case when estado = 'falta' then motivo end, '') k, count(*) n from public.conta_drive_correo where account_id = p_cuenta group by 1) q;
   select coalesce(jsonb_agg(x order by x.momento_at desc nulls last), '[]'::jsonb) into v_lista from (
-    select d.buzon_id as buzon, d.gmail_id, d.momento_at, d.de, d.asunto, d.estado, d.motivo, d.adjuntos, d.party_id, pa.name as cliente, b.correo as en,
+    select d.buzon_id as buzon, d.gmail_id, d.momento_at, d.de, d.asunto, d.estado, d.motivo, d.adjuntos, d.carpetas, d.party_id, pa.name as cliente, b.correo as en,
            case when d.motivo = 'varios_clientes' then (select jsonb_agg(jsonb_build_object('id', e->>'company_id', 'nombre', e->'nombres'->>0))
              from jsonb_array_elements(public._conta_drive_control_cliente(p_cuenta, d.de, d.buzon_id, d.gmail_id) -> 'candidatos') e) end as candidatos
       from public.conta_drive_correo d
@@ -247,9 +259,9 @@ begin
 end $$;
 
 -- Lo que decide una persona: reintentar · cliente (es de este cliente; p_siempre: lo de ese remitente, siempre) · cerrar (ya está resuelto) ·
--- ignorar (ese remitente no manda documentación). Devuelve cuántos correos cambia.
+-- carpeta (la de Drive de ese cliente: una de las propuestas o, sin p_carpeta, una nueva) · ignorar (ese remitente no manda documentación). Devuelve cuántos correos cambia.
 create or replace function public.conta_drive_control_decidir(p_cuenta uuid, p_buzon uuid, p_gmail text, p_accion text, p_party uuid default null, p_siempre boolean default false,
-                                                               p_quien text default null) returns jsonb
+                                                               p_quien text default null, p_carpeta text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare d record; v_n int := 0;
 begin
@@ -275,6 +287,18 @@ begin
        where account_id = p_cuenta and de = d.de and estado = 'falta' and party_id is null and motivo in ('sin_cliente', 'varios_clientes', 'automatico', 'despacho');
       get diagnostics v_n = row_count; v_n := v_n + 1;
     end if;
+  elsif p_accion = 'carpeta' then
+    if d.party_id is null or d.motivo is distinct from 'carpeta_dudosa' then raise exception 'Ese correo no está esperando una carpeta.' using errcode = '22023'; end if;
+    if p_carpeta is not null then
+      if not exists (select 1 from jsonb_array_elements(coalesce(d.carpetas, '[]'::jsonb)) x where x->>'id' = p_carpeta) then raise exception 'Esa carpeta no es una de las propuestas.' using errcode = '22023'; end if;
+      if exists (select 1 from public.conta_drive_cliente where account_id = p_cuenta and folder_id = p_carpeta and party_id <> d.party_id) then
+        raise exception 'Esa carpeta ya es de otro cliente.' using errcode = '23505';
+      end if;
+      perform public._conta_drive_cliente_apuntar(p_cuenta, d.party_id, p_carpeta, (select x->>'nombre' from jsonb_array_elements(d.carpetas) x where x->>'id' = p_carpeta limit 1), 'apuntada', p_quien);
+    end if;
+    update public.conta_drive_correo set estado = 'reintentar', crear_carpeta = p_carpeta is null, intentos = 0, visto_at = now(), decidido_por = left(p_quien, 200), decidido_at = now()
+     where account_id = p_cuenta and party_id = d.party_id and estado = 'falta' and motivo = 'carpeta_dudosa';
+    get diagnostics v_n = row_count;
   elsif p_accion = 'cerrar' then
     update public.conta_drive_correo set estado = 'cerrado', decidido_por = left(p_quien, 200), decidido_at = now() where buzon_id = p_buzon and gmail_id = p_gmail;
     v_n := 1;
@@ -305,9 +329,9 @@ begin
   return jsonb_build_object('ok', true, 'cambia', v_n = 1);
 end $$;
 
-revoke all on function public.conta_drive_control_leer(uuid, integer), public.conta_drive_control_clientes(uuid, text), public.conta_drive_control_decidir(uuid, uuid, text, text, uuid, boolean, text),
+revoke all on function public.conta_drive_control_leer(uuid, integer), public.conta_drive_control_clientes(uuid, text), public.conta_drive_control_decidir(uuid, uuid, text, text, uuid, boolean, text, text),
   public.conta_drive_control_desde(uuid, date) from public, anon;
-grant execute on function public.conta_drive_control_leer(uuid, integer), public.conta_drive_control_clientes(uuid, text), public.conta_drive_control_decidir(uuid, uuid, text, text, uuid, boolean, text),
+grant execute on function public.conta_drive_control_leer(uuid, integer), public.conta_drive_control_clientes(uuid, text), public.conta_drive_control_decidir(uuid, uuid, text, text, uuid, boolean, text, text),
   public.conta_drive_control_desde(uuid, date) to authenticated, service_role;
 
 -- ── El aviso de cada mañana: cuántos faltan y por qué, y si el control se ha parado ────────────────────────────────────────
@@ -319,7 +343,7 @@ begin
   for c in select * from public.conta_drive_conexion where activa and estado = 'conectada' loop
     select coalesce(sum(n), 0), string_agg('· ' || n || ' · ' || porque, chr(10) order by n desc) into v_total, v_lineas from (
       select case d.motivo when 'sin_cliente' then 'no se sabe de qué cliente es' when 'varios_clientes' then 'el remitente tiene varios clientes: hay que elegir'
-               when 'a_revisar' then 'factura de proveedor sin empresa clara' when 'cliente_apagado' then 'el cliente tiene apagada su carpeta' when 'enlace' then 'manda los documentos con un enlace'
+               when 'a_revisar' then 'factura de proveedor sin empresa clara' when 'carpeta_dudosa' then 'puede que el cliente ya tenga carpeta con otro nombre: hay que elegir' when 'cliente_apagado' then 'el cliente tiene apagada su carpeta' when 'enlace' then 'manda los documentos con un enlace'
                when 'spam' then 'está en Spam' when 'fallo' then 'ha fallado tres veces' else 'algún fichero no se ha podido copiar' end porque, count(*) n
         from public.conta_drive_correo d
        where d.account_id = c.account_id and d.estado = 'falta' and coalesce(d.motivo, '') not in ('automatico', 'despacho') group by 1) q;

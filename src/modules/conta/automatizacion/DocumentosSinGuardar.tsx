@@ -9,7 +9,7 @@ import { buscarClientes, controlarDesde, decidirCorreo, leerControl, type Accion
 import { controlParado, enGmail, ficherosDe, grupoDe, porqueDelCorreo, totales, type Grupo } from './porQueFalta'
 
 type Aviso = { texto: string; tono?: 'falta' }
-type Hacer = (c: CorreoControl, accion: AccionControl, cliente?: { id: string; nombre: string }, siempre?: boolean) => void
+type Hacer = (c: CorreoControl, accion: AccionControl, cliente?: { id: string; nombre: string }, siempre?: boolean, carpeta?: string | null) => void
 const correos = (n: number) => (n === 1 ? '1 correo' : `${n} correos`)
 
 function ElegirCliente({ cuenta, c, ocupado, hacer }: { cuenta: string; c: CorreoControl; ocupado: boolean; hacer: Hacer }) {
@@ -37,6 +37,7 @@ function Fila({ cuenta, c, ocupado, hacer }: { cuenta: string; c: CorreoControl;
   const [eligiendo, setEligiendo] = useState(false)
   const sinCliente = !c.party_id && c.estado === 'falta' && c.motivo !== 'a_revisar' && c.motivo !== 'borrado'
   const ficheros = ficherosDe(c)
+  const carpetas = c.motivo === 'carpeta_dudosa' && c.estado === 'falta' ? c.carpetas ?? [] : null
   return (
     <li data-prueba="documento-sin-guardar">
       <div className="aut-fila">
@@ -48,7 +49,9 @@ function Fila({ cuenta, c, ocupado, hacer }: { cuenta: string; c: CorreoControl;
         </div>
         <a className="cxdo-boton-blanco" href={enGmail(c)} target="_blank" rel="noreferrer">Ver el correo</a>
         {sinCliente && <button type="button" className="cxdo-boton-azul" aria-expanded={eligiendo} disabled={ocupado} onClick={() => setEligiendo(!eligiendo)}>Decir de quién es</button>}
-        {c.estado === 'falta' && !sinCliente && c.motivo !== 'borrado' && c.motivo !== 'a_revisar' && <button type="button" className="cxdo-boton-blanco" disabled={ocupado} onClick={() => hacer(c, 'reintentar')}>Reintentar</button>}
+        {carpetas?.map((x) => <button key={x.id} type="button" className="cxdo-boton-azul" disabled={ocupado} onClick={() => hacer(c, 'carpeta', undefined, false, x.id)}>Es «{x.nombre}»</button>)}
+        {carpetas && <button type="button" className="cxdo-boton-blanco" disabled={ocupado} onClick={() => hacer(c, 'carpeta', undefined, false, null)}>Ninguna: crea una nueva</button>}
+        {c.estado === 'falta' && !sinCliente && !carpetas && c.motivo !== 'borrado' && c.motivo !== 'a_revisar' && <button type="button" className="cxdo-boton-blanco" disabled={ocupado} onClick={() => hacer(c, 'reintentar')}>Reintentar</button>}
         <button type="button" className="cxdo-boton-blanco" disabled={ocupado} onClick={() => hacer(c, 'cerrar')}>Ya está resuelto</button>
         {sinCliente && c.de && <button type="button" className="cxdo-boton-blanco" disabled={ocupado} onClick={() => hacer(c, 'ignorar')}>No manda documentos</button>}
       </div>
@@ -71,9 +74,10 @@ export function DocumentosSinGuardar({ cuenta, quien }: { cuenta: string; quien:
     setOcupado(true); setAviso(null)
     try { setAviso({ texto: await f() }) } catch (e) { setAviso({ texto: (e as Error).message, tono: 'falta' }) } finally { setOcupado(false); setVuelta((v) => v + 1) }
   }
-  const hacer: Hacer = (c, accion, cliente, siempre) => void con(async () => {
-    const { correos: n } = await decidirCorreo(cuenta, c, accion, quien, cliente?.id, siempre)
+  const hacer: Hacer = (c, accion, cliente, siempre, carpeta) => void con(async () => {
+    const { correos: n } = await decidirCorreo(cuenta, c, accion, quien, cliente?.id, siempre, carpeta)
     if (accion === 'cliente') return `${correos(n)} de ${c.de ?? 'ese remitente'}: se ${n === 1 ? 'copia' : 'copian'} a la carpeta de ${cliente!.nombre} en la próxima pasada (cada 5 minutos).`
+    if (accion === 'carpeta') return `Hecho: ${n === 1 ? 'su correo se copia' : `sus ${n} correos se copian`} en la próxima pasada (cada 5 minutos), y lo que mande después va solo a esa carpeta.`
     if (accion === 'reintentar') return 'Se vuelve a probar en la próxima pasada (cada 5 minutos).'
     return accion === 'ignorar' ? `No se avisa más de lo que mande ${c.de}. ${n === 1 ? 'Quitado 1 correo' : `Quitados ${n} correos`} de la lista.` : `Quitado de la lista: «${c.asunto || 'sin asunto'}».`
   })

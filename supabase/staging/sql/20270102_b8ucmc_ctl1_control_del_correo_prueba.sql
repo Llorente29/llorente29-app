@@ -101,6 +101,19 @@ select pg_temp.igual('4 recordado', pg_temp.quien('otro@otrositio.example')->>'p
 select pg_temp.apuntar('g3', 'nuevo@otrositio.example', 'falta', 'sin_cliente');
 select pg_temp.igual('4 cerrado se queda', split_part(pg_temp.fila('g3'), ':', 1), 'cerrado');
 
+-- 7 · La carpeta que puede ser suya: una de las propuestas, o una nueva, para todos sus correos.
+select pg_temp.apuntar('h1', 'uno@inventado.example', 'falta', 'carpeta_dudosa', '{"party_id":"c7110000-0000-4000-8000-000000000001","carpetas":[{"id":"carpeta-inventada-1","nombre":"INVENTADO"}]}'),
+       pg_temp.apuntar('h2', 'uno@inventado.example', 'falta', 'carpeta_dudosa', '{"party_id":"c7110000-0000-4000-8000-000000000001","carpetas":[{"id":"carpeta-inventada-1","nombre":"INVENTADO"}]}');
+set local role authenticated;
+do $$
+declare c constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; b constant uuid := 'c7110000-0000-4000-8000-0000000000b1';
+begin
+  perform pg_temp.falla(format('select public.conta_drive_control_decidir(%L, %L, %L, %L, p_carpeta := %L)', c, b, 'h1', 'carpeta', 'otra-carpeta-cualquiera'), 'no es una de las propuestas');
+  perform pg_temp.igual('7 las dos', public.conta_drive_control_decidir(c, b, 'h1', 'carpeta', p_carpeta => 'carpeta-inventada-1')->>'correos', '2');
+end $$;
+reset role;
+select pg_temp.igual('7 apuntada', (select folder_id || origen from public.conta_drive_cliente where party_id = 'c7110000-0000-4000-8000-000000000001'), 'carpeta-inventada-1apuntada');
+
 -- 5
 select pg_temp.apuntar('g8', 'algo@otrositio.example', 'falta', 'sin_cliente'), pg_temp.apuntar('g9', 'noreply@otrositio.example', 'falta', 'automatico');
 create temp table _ctl1_aviso (asunto text, texto text) on commit drop;

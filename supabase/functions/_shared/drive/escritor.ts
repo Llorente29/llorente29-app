@@ -154,8 +154,25 @@ export async function renombrar(f: Fetch, token: string, id: string, nombre: str
   })
 }
 
+/** Por encima de esto Google pide subirlo en dos pasos; además, así no hace falta otra copia en memoria. */
+const DE_UNA_VEZ = 5 * 1024 * 1024
+async function subirGrande(f: Fetch, token: string, padre: string, nombre: string, bytes: Uint8Array, tipo: string, sha256: string): Promise<{ id: string; md5: string }> {
+  const r = await f(`${SUBIDA}?uploadType=resumable&fields=id,md5Checksum&${COMUN}`, {
+    method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': tipo, 'X-Upload-Content-Length': String(bytes.length) },
+    body: JSON.stringify({ name: nombre, parents: [padre], ...(sha256 ? { appProperties: { gdr1_sha256: sha256 } } : {}) }),
+  })
+  const sitio = r.headers?.get('location')
+  if (!r.ok || !sitio) {
+    const j = await r.json().catch(() => null) as { error?: { message?: string } } | null
+    throw new FalloEscritura(r.status === 401 ? 'permiso' : r.status === 404 ? 'no_esta' : 'otro', j?.error?.message ?? `HTTP ${r.status}`)
+  }
+  const x = await llamar<{ id: string; md5Checksum?: string }>(f, token, sitio, { method: 'PUT', headers: { 'Content-Type': tipo }, body: bytes as unknown as BodyInit })
+  return { id: x.id, md5: x.md5Checksum ?? '' }
+}
+
 /** Sube un fichero (multipart) a una carpeta. Devuelve su id y su md5. */
 export async function subirFichero(f: Fetch, token: string, padre: string, nombre: string, bytes: Uint8Array, tipo: string, sha256 = ''): Promise<{ id: string; md5: string }> {
+  if (bytes.length > DE_UNA_VEZ) return await subirGrande(f, token, padre, nombre, bytes, tipo, sha256)
   const lim = `gdr1-${crypto.randomUUID()}`
   const enc = new TextEncoder()
   const cabeza = enc.encode(`--${lim}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: nombre, parents: [padre], ...(sha256 ? { appProperties: { gdr1_sha256: sha256 } } : {}) })}\r\n--${lim}\r\nContent-Type: ${tipo || 'application/octet-stream'}\r\n\r\n`)

@@ -6,8 +6,11 @@
 //   · Un comprimido que no se puede abrir (con clave, roto, RAR) se copia tal cual y queda «a mano».
 
 import { abrirMensaje, type Adjunto, type MensajeGmail } from '../../conta-crm-correo-gmail/correo.ts'
-import { MAX_BYTES, MIN_BYTES, porQueNoSeGuarda } from './guardar.ts'
+import { MIN_BYTES, porQueNoSeGuarda } from './guardar.ts'
 import { esRelleno, FalloZip, leerZip, sacarDelZip } from './zip.ts'
+
+/** Lo más grande que se trae. Gmail no recibe ficheros de más de unos 37 MB: por su tamaño no se queda fuera ninguno. */
+export const MAX_BYTES = 40 * 1024 * 1024
 
 /** e: qué ha pasado («abierto»: un ZIP mirado entero; lo de dentro va aparte). m: el porqué (lo traduce la pantalla). */
 export interface Apunte { n: string; e: 'abierto' | 'copiado' | 'repetido' | 'logo' | 'otro' | 'falta' | 'a_mano'; m?: string }
@@ -18,7 +21,7 @@ const OFICINA = /\.(xlsx?|xlsm|xlsb|ods|csv|docx?|odt|rtf|txt|tiff?|heif|gif|bmp
 const CERRADO = /\.(rar|7z|tar|gz|tgz|bz2)$/i
 const ZIP_TIPO = /^application\/(x-)?zip(-compressed)?$/i
 /** Lo que acompaña a un correo y no es un documento: invitaciones, tarjetas de visita y firmas digitales. */
-const ACOMPANA = /\.(ics|vcf|p7s|asc)$|^winmail\.dat$|^noname$/i
+const ACOMPANA = /\.(ics|vcf|p7s|asc)$/i
 
 export type Veredicto = { que: 'copiar' | 'abrir' | 'a_mano' } | { que: 'logo' | 'otro' | 'falta'; m: string }
 
@@ -28,7 +31,7 @@ export function mirarAdjunto(a: Adjunto, soloLegible = false): Veredicto {
   if (ACOMPANA.test(n)) return { que: 'logo', m: 'acompana' }
   if (a.tamano > MAX_BYTES) return { que: 'falta', m: 'grande' }
   if (/\.zip$/i.test(n) || (ZIP_TIPO.test(a.tipo) && !/\.[a-z0-9]{2,8}$/i.test(n))) return { que: 'abrir' }
-  const motivo = porQueNoSeGuarda(a)
+  const motivo = porQueNoSeGuarda({ ...a, tamano: Math.min(a.tamano, 1024 * 1024) })
   if (!motivo) return { que: 'copiar' }
   if (/firma|logo|icono/.test(motivo)) return { que: 'logo', m: 'logo' }
   if (/el nombre dice/.test(motivo)) return { que: 'otro', m: 'otro_documento' }
@@ -46,7 +49,7 @@ export function adjuntosDe(m: MensajeGmail): AdjuntoCompleto[] {
   const mirar = (p: NonNullable<MensajeGmail['payload']>) => {
     const id = p.body?.attachmentId, tipo = (p.mimeType ?? '').toLowerCase()
     if (id ? !vistos.has(id) : p.filename && p.body?.data) {
-      r.push({ id: id ?? '', nombre: p.filename || `adjunto sin nombre.${tipo.split('/')[1] ?? 'bin'}`, tipo: tipo || 'application/octet-stream', tamano: p.body?.size ?? 0, enLinea: null, ...(id ? {} : { datos: p.body?.data }) })
+      r.push({ id: id ?? '', nombre: p.filename || `adjunto sin nombre.${tipo.split('/')[1] ?? 'bin'}`, tipo: tipo || 'application/octet-stream', tamano: p.body?.size ?? 0, enLinea: p.filename ? null : 'sin nombre', ...(id ? {} : { datos: p.body?.data }) })
     } else for (const h of p.parts ?? []) mirar(h)
   }
   if (m.payload) mirar(m.payload)
