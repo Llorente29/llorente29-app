@@ -10,8 +10,13 @@ import type { Fetch } from './lector.ts'
 /** Lo que se baja como mucho en una pasada; lo que no quepa sigue en la siguiente (cada 5 min). */
 export const MAX_BYTES_PASADA = 30 * 1024 * 1024
 
-/** ¿Cabe este adjunto en lo que queda de pasada? El primero cabe siempre: si no, un correo no avanzaría nunca. */
-export const cabeEnLaPasada = (bajados: number, tamano: number) => bajados === 0 || bajados + tamano <= MAX_BYTES_PASADA
+/** CTL4 · Un fichero grande solo entra con la pasada casi vacía: un PDF de 23 MB detrás de otros la mataba por memoria, y con ella 7 minutos (02/01/2027). */
+const GRANDE = 10 * 1024 * 1024
+const CASI_VACIA = 4 * 1024 * 1024
+
+/** ¿Cabe este adjunto en lo que queda de pasada? El primero cabe siempre: si no, un correo no avanzaría nunca. Si no cabe, es de los primeros de la siguiente. */
+export const cabeEnLaPasada = (bajados: number, tamano: number) =>
+  bajados === 0 || (tamano > GRANDE ? bajados <= CASI_VACIA : bajados + tamano <= MAX_BYTES_PASADA)
 
 const VALOR = new Int8Array(256).fill(-1)
 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'.split('').forEach((c, i) => { VALOR[c.charCodeAt(0)] = i })
