@@ -1,14 +1,14 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
 --
 -- REC2 y REC3 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda no cambia ninguna fila: todo tiene que salir igual. Mide la regla de Julio (02/01): cada cliente activo con cuota
--- tiene empresa en Sumied, carpeta en lectura y Cegid. Solo números. Solo los despachos con su Drive conectado. Con corte fijo, el 02/01/2027 a las 09:00 UTC.
+-- tiene empresa en Sumied, carpeta en lectura y Cegid. Solo números. Solo los despachos con su Drive conectado. Con corte fijo, el 02/01/2027 a las 09:00 UTC, y para las carpetas a las 11:30: se siguen poniendo según llegan documentos.
 with a as materialized ( -- quieta: solo cambia cuando un cliente empieza o deja de pagar, o una persona da de alta su empresa, pone su carpeta o enciende su subida a Cegid
   select p.id, t.solo_renta, e.id as empresa,
-         exists (select 1 from public.conta_drive_carpeta k where k.company_id = e.id and k.activa) as carpeta,
+         exists (select 1 from public.conta_drive_carpeta k where k.company_id = e.id and k.activa and k.creada_at < timestamptz '2027-01-02 11:30:00+00') as carpeta,
          exists (select 1 from public.conta_erp10_salida_empresa z where z.company_id = e.id and z.encendida and not coalesce(z.es_pruebas, false)) as cegid,
          exists (select 1 from public.conta_erp10_salida_empresa z where z.company_id = e.id) as cegid_puesto,
          exists (select 1 from public.conta_despacho_empresa d where d.account_id = t.account_id and d.party_id = p.id and d.company_id is null and d.origen = 'erp10') as en_cegid_sin_traer,
-         exists (select 1 from public.conta_drive_cliente h where h.account_id = t.account_id and h.party_id = p.id and h.activa) as tiene_carpeta
+         exists (select 1 from public.conta_drive_cliente h where h.account_id = t.account_id and h.party_id = p.id and h.activa and h.creada_at < timestamptz '2027-01-02 11:30:00+00') as tiene_carpeta
     from public.conta_crm_cliente_estado t
     join public.conta_drive_conexion x on x.account_id = t.account_id and x.estado = 'conectada'
     join public.party p on p.id = t.party_id and p.archived_at is null and p.created_at < timestamptz '2027-01-02 09:00:00+00'
