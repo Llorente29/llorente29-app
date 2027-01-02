@@ -1,4 +1,5 @@
 # CNO1 · Laboral › «CNO de la plantilla». Rama claude/project-thread-96fe5z. Se ensaya y se aplica desde main, antes de fusionar.
-#   Dos funciones nuevas (leer la lista y confirmar un código). No toca datos al aplicarse. Nada en el camino del pedido.
+#   Leer la lista y confirmar un código; y «Actualizar con Cegid» no pisa lo confirmado (cambia _lab_listado_mirar, con su copia).
+#   No toca datos al aplicarse. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-96fe5z.sql
 supabase/migrations/20270102T1200_96fe5z_cno1_plantilla.sql

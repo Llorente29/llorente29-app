@@ -1,4 +1,5 @@
 -- supabase/migrations/20270102T1200_96fe5z_cno1_plantilla.sql
+-- cambia: _lab_listado_mirar · prueba: supabase/staging/sql/20270102_96fe5z_cno1_prueba.sql
 --
 -- CNO1 · Laboral › «CNO de la plantilla» (plazo de la Seguridad Social: 01/02/2027).
 --   1. lab_cno_lista(): un trabajador en alta por fila (su contrato abierto más reciente), con su código CNO o sin él,
@@ -7,7 +8,8 @@
 --      condición vigente (no abre otra: no es un cambio de puesto) y deja línea en lab_cambio (antes, después, quién).
 --
 -- Permisos: leer, como «Contratos que vencen» (cuenta con marca, perfil de Laboral y solo sus empresas); confirmar, nivel 2.
--- SOLO AÑADE: dos funciones. No envía nada, no genera ficheros, nada en el camino del pedido.
+--   3. «Actualizar con Cegid» (_lab_listado_mirar) no pisa un código confirmado por una persona; la diferencia queda a la vista.
+-- Funciones nuevas y un cambio en _lab_listado_mirar (con su copia). No toca datos, no envía nada, nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20270102T1200_96fe5z_cno1_plantilla.down.sql
 set local lock_timeout = '10s';
 
@@ -44,6 +46,11 @@ begin
   )
   select jsonb_build_object(
     'hoy', v_hoy,
+    -- De alta en la ficha y sin contrato en Sumied: no salen en la lista, pero se dice cuántos.
+    'sin_contrato', (select count(*) from public.employees e left join public.lab_persona p on p.employee_id = e.id
+                      where e.account_id = v_acc and e.active and (v_libre or public._acc_ve_empresa(e.company_id)) and not coalesce(p.autonomo, false)
+                        and (e.end_date is null or e.end_date >= v_hoy)
+                        and not exists (select 1 from public.lab_contrato k where k.employee_id = e.id and k.account_id = v_acc)),
     'puede_cambiar', v_libre or public._lab_en_cuenta(v_acc, 2),
     'autonomos', (select count(*) from filas where autonomo),
     'filas', coalesce((select jsonb_agg(jsonb_build_object(
@@ -110,3 +117,30 @@ begin
 end $$;
 revoke all on function public.lab_cno_confirmar(uuid, text, text) from public, anon;
 grant execute on function public.lab_cno_confirmar(uuid, text, text) to authenticated;
+
+-- ── «Actualizar con Cegid» respeta el código que ha confirmado una persona ──
+create or replace function public._lab_cno_confirmado(p_employee uuid, p_cno text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((select c.despues #>> '{}' = btrim(p_cno) from public.lab_cambio c
+                    where c.employee_id = p_employee and c.campo = 'cno' and c.motivo = 'CNO confirmado'
+                    order by c.cuando desc, c.id desc limit 1), false)
+$$;
+revoke all on function public._lab_cno_confirmado(uuid, text) from public, anon, authenticated;
+grant execute on function public._lab_cno_confirmado(uuid, text) to service_role;
+
+do $$
+declare
+  v_firma constant text := 'public._lab_listado_mirar(uuid)';
+  v_def text := pg_get_functiondef(v_firma::regprocedure);
+  v_antes constant text := $a$              r := public._lab_listado_comparar('lab_contrato_condicion', to_jsonb(cc), v_cond - 'location_id', v_pisar);
+$a$;
+  v_luego constant text := $b$              if v_desp is not null and public._lab_cno_confirmado(k.employee_id, cc.cno) then v_pisar := v_pisar - 'lab_contrato_condicion.cno'; end if;
+$b$;
+begin
+  if position('_lab_cno_confirmado' in v_def) > 0 then return; end if;  -- ya puesta
+  if (length(v_def) - length(replace(v_def, v_antes, ''))) <> length(v_antes) then
+    raise exception 'CNO1: _lab_listado_mirar no es la que se esperaba; no se toca.';
+  end if;
+  perform public._respaldar_funcion(v_firma, '20270102T1200_96fe5z_cno1_plantilla');
+  execute replace(v_def, v_antes, v_luego || v_antes);
+end $$;

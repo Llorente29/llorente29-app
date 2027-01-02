@@ -24,6 +24,8 @@ export interface ListaCno {
   hoy: string
   puede_cambiar: boolean
   autonomos: number
+  /** De alta en la ficha y sin contrato en Sumied. */
+  sin_contrato?: number
   filas: FilaCno[]
   /** [código, nombre] de la tabla oficial T-90. */
   ocupaciones: [string, string][]
@@ -40,16 +42,18 @@ export interface Propuesta {
 export const limpio = (t: string | null | undefined): string =>
   (t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
-type Regla = [RegExp, string[]]
-// En orden: la primera que casa manda. Con un solo código, solo lo que no admite otra lectura.
+/** [patrón, códigos, segura]. «Segura»: el texto ENTERO no admite otra lectura; solo esas salen marcadas. */
+type Regla = [RegExp, string[], boolean?]
+// En orden: la primera que casa manda.
 const REGLAS: Regla[] = [
-  [/\b(ayudantes?|ayte|aux|auxiliar) (de )?cocina\b|\bpinche\b|\bfriegaplatos\b/, ['9310']],
+  [/\bcamarer[oa]( a)? (de )?pisos?\b/, ['9210']],
+  [/^((ayudantes?|ayte|aux|auxiliar) (de )?cocina|pinche( de cocina)?|friegaplatos)$/, ['9310'], true],
+  [/^cociner[oa]( a)?$/, ['5110'], true],
+  [/^((ayudante|ayte|aux|auxiliar) (de )?)?camarer[oa]( a)?$/, ['5120'], true],
+  [/^dependient[ea]( a)?$/, ['5220'], true],
   [/\bjef[ea] (de )?cocina\b|\bchef\b/, ['3734', '5110']],
-  [/^(ayudante|ayte|aux|auxiliar) (de )?camarer[oa]\b/, ['5120']],
-  [/\bcamarer[oa] (de )?pisos?\b/, ['9210']],
   [/^(jef[ea]|encargad[oa]|responsable|supervisor[a]?)\b/, []],
-  [/^cociner[oa]( a)?$/, ['5110']],
-  [/^camarer[oa]( a)?$/, ['5120']],
+  [/\b(ayudantes?|ayte|aux|auxiliar) (de )?cocina\b|\bpinche\b|\bfriegaplatos\b/, ['9310']],
   [/\brecepcionista\b/, ['4422', '4412']],
   [/\b(administrativ[oa]|aux(iliar)? admin\w*)\b/, ['4309', '4500']],
   [/\b(administrador[a]?|gerente|director[a]?)\b/, ['1120', '1421', '1432']],
@@ -60,38 +64,41 @@ const REGLAS: Regla[] = [
   [/\bpeon\b/, ['9700', '9602', '9811']],
 ]
 
-function porTexto(texto: string): string[] {
+function porTexto(texto: string): { codigos: string[]; segura: boolean } {
   const t = limpio(texto)
-  if (!t) return []
-  return REGLAS.find(([patron]) => patron.test(t))?.[1] ?? []
+  const r = t ? REGLAS.find(([patron]) => patron.test(t)) : undefined
+  return { codigos: r?.[1] ?? [], segura: !!r?.[2] }
 }
 
 /** El código que ya tienen los compañeros de la misma empresa con el mismo puesto, del más repetido al menos. */
-function deCompaneros(f: FilaCno, filas: readonly FilaCno[]): { codigo: string; n: number }[] {
+function deCompaneros(f: FilaCno, filas: readonly FilaCno[]): { codigo: string; n: number; confirmado: boolean }[] {
   const puesto = limpio(f.puesto)
   if (!puesto) return []
-  const veces = new Map<string, number>()
+  const veces = new Map<string, { n: number; confirmado: boolean }>()
   for (const x of filas) {
     if (x.employee_id !== f.employee_id && x.company_id === f.company_id && x.cno && x.cno_valido && limpio(x.puesto) === puesto) {
-      veces.set(x.cno, (veces.get(x.cno) ?? 0) + 1)
+      const v = veces.get(x.cno) ?? { n: 0, confirmado: false }
+      veces.set(x.cno, { n: v.n + 1, confirmado: v.confirmado || !!x.confirmado })
     }
   }
-  return [...veces].map(([codigo, n]) => ({ codigo, n })).sort((a, b) => b.n - a.n)
+  return [...veces].map(([codigo, v]) => ({ codigo, ...v })).sort((a, b) => b.n - a.n)
 }
 
 export function proponer(f: FilaCno, filas: readonly FilaCno[]): Propuesta {
   const iguales = deCompaneros(f, filas)
-  const porPuesto = porTexto(f.puesto ?? '')
-  const codigos = porPuesto.length ? porPuesto : porTexto(f.categoria ?? '')
-  const de = porPuesto.length ? 'por su puesto' : 'por su categoría'
-  if (iguales.length === 1 && (codigos.length === 0 || codigos.includes(iguales[0].codigo))) {
-    const n = iguales[0].n
-    return { clase: 'clara', codigos: [iguales[0].codigo], porque: n === 1 ? 'Igual que un compañero con el mismo puesto' : `Igual que ${n} compañeros con el mismo puesto` }
+  // La categoría solo cuenta si no hay puesto, y nunca sale marcada.
+  const hayPuesto = !!limpio(f.puesto)
+  const { codigos, segura } = porTexto((hayPuesto ? f.puesto : f.categoria) ?? '')
+  const de = hayPuesto ? 'por su puesto' : 'por su categoría'
+  // Un compañero manda si una persona confirmó su código o si coincide con lo que dice el puesto.
+  const unico = iguales.length === 1 ? iguales[0] : null
+  if (unico && (codigos.length === 0 ? unico.confirmado : codigos.includes(unico.codigo) && (unico.confirmado || segura))) {
+    return { clase: 'clara', codigos: [unico.codigo], porque: unico.n === 1 ? 'Igual que un compañero con el mismo puesto' : `Igual que ${unico.n} compañeros con el mismo puesto` }
   }
   const todos = [...new Set([...iguales.map((i) => i.codigo), ...codigos])]
   if (todos.length === 0) return { clase: 'ninguna', codigos: [], porque: f.puesto || f.categoria ? 'Su puesto no basta para proponerlo' : 'No tiene puesto en Sumied' }
-  if (todos.length === 1) return { clase: 'clara', codigos: todos, porque: `Propuesto ${de}` }
-  return { clase: 'varias', codigos: todos, porque: iguales.length ? 'Sus compañeros del mismo puesto no tienen todos el mismo' : `Varios posibles ${de}` }
+  if (todos.length === 1 && segura && hayPuesto) return { clase: 'clara', codigos: todos, porque: `Propuesto ${de}` }
+  return { clase: 'varias', codigos: todos, porque: iguales.length ? 'Por compañeros del mismo puesto: compruébalo' : todos.length === 1 ? `Posible ${de}: compruébalo` : `Varios posibles ${de}` }
 }
 
 export const sinCodigo = (f: FilaCno): boolean => !f.cno || !f.cno_valido

@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router-dom'
 import { rutaFichaPersona } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { useLeer } from '@/modules/conta/libros/contexto'
+import { useLeerConservando } from '@/modules/conta/libros/contexto'
 import { fechaLarga } from '@/modules/conta/lib/formato'
 import { Boton, Chip, Dialogo, Tarjeta } from '@/modules/conta/diseno'
 import { FiltroSelector, FiltrosLista, PestanasEstado, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
@@ -34,7 +34,7 @@ export default function CnoPage() {
   const [busca, setBusca] = useState('')
   const [aviso, setAviso] = useState<{ texto: string; mal?: boolean } | null>(null)
   const [ocupado, setOcupado] = useState(false)
-  const lista = useLeer(accountId ? async () => ({ l: await leerCno() }) : null, `${accountId}:cno1`)
+  const lista = useLeerConservando(accountId ? async () => ({ l: await leerCno() }) : null, `${accountId}:cno1`, `${accountId}:cno1`)
   const l = lista.datos?.l ?? null
   const nombres = useMemo(() => new Map(l?.ocupaciones ?? []), [l])
   const marco = (texto: string, dentro: React.ReactNode, acciones?: React.ReactNode) => (
@@ -48,7 +48,9 @@ export default function CnoPage() {
   }
   if (!lista.datos) return marco('Cargando…', <p role="status">Cargando…</p>)
   if (!l) return marco('Esta lista es para quien administra la cuenta o lleva Laboral.', null)
-  if (l.filas.length === 0) return marco('No hay ningún trabajador en alta en Sumied.', null)
+  const sinContrato = l.sin_contrato ?? 0
+  const avisoSinContrato = sinContrato > 0 && <p className="lab-cno-gris" data-prueba="cno-sin-contrato">{sinContrato === 1 ? '1 persona de alta no tiene contrato en Sumied y no sale aquí.' : `${sinContrato} personas de alta no tienen contrato en Sumied y no salen aquí.`}</p>
+  if (l.filas.length === 0) return marco('No hay ningún contrato en alta en Sumied.', avisoSinContrato || null)
 
   const todas = cuentas(l.filas, empresa)
   const actual: Filtros['vista'] = vista ?? (todas.sin > 0 ? 'sin' : 'todos')
@@ -93,7 +95,7 @@ export default function CnoPage() {
     return (
       <span className="lab-cno-dos">
         {f.cno && <span data-mal="">{f.cno} no está en la tabla oficial</span>}
-        {p.clase === 'clara' ? <span>Propuesta: {conNombre(p.codigos[0])}</span> : p.clase === 'varias' ? <span>Elegir entre {p.codigos.join(', ')}</span> : <span>Sin propuesta</span>}
+        {p.clase === 'clara' ? <span>Propuesta: {conNombre(p.codigos[0])}</span> : p.clase === 'varias' ? <span>{p.codigos.length === 1 ? `Posible: ${conNombre(p.codigos[0])}` : `Elegir entre ${p.codigos.join(', ')}`}</span> : <span>Sin propuesta</span>}
         <small>{p.porque}</small>
       </span>
     )
@@ -131,6 +133,7 @@ export default function CnoPage() {
       )}
       {aviso && !elegida && <p className="s-aviso-lista" data-tono={aviso.mal ? 'falta' : 'seguro'} role={aviso.mal ? 'alert' : 'status'} data-prueba="cno-aviso">{aviso.texto}</p>}
       {l.autonomos > 0 && <p className="lab-cno-gris">No incluye {l.autonomos === 1 ? '1 autónomo' : `${l.autonomos} autónomos`}.</p>}
+      {avisoSinContrato}
       {vistas.length === 0
         ? <Tarjeta><p className="lab-cno-gris">{actual === 'sin' ? 'Nadie sin código.' : 'Nada con esos filtros.'}</p></Tarjeta>
         : (

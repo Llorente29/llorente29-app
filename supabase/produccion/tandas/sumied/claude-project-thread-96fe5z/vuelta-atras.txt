@@ -1,3 +1,3 @@
-# CNO1 · la vuelta atrás: quita las dos funciones.
+# CNO1 · la vuelta atrás: _lab_listado_mirar como estaba y fuera las funciones nuevas.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-96fe5z.sql
 supabase/vuelta-atras/20270102T1200_96fe5z_cno1_plantilla.down.sql

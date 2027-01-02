@@ -17,18 +17,25 @@ describe('propuesta por puesto', () => {
     for (const t of ['Cocinera', 'AYUDANTE DE COCINA', 'Camarero/a']) expect(p(t).clase).toBe('clara')
   })
   it('lo dudoso se elige, no se propone uno', () => {
-    for (const t of ['Administrador', 'Conductor', 'Peón', 'Limpieza', 'Administrativo', 'Jefe de cocina', 'Repartidor']) expect(p(t).clase, t).toBe('varias')
+    for (const t of ['Administrador', 'Conductor', 'Peón', 'Limpieza', 'Administrativo', 'Jefe de cocina', 'Repartidor', 'Vendedor de seguros', 'Repartidor y ayudante de cocina']) expect(p(t).clase, t).not.toBe('clara')
+    expect(p('Ayudante de camarera de pisos').codigos).toEqual(['9210'])
+    // Con puesto, la categoría no cuenta; sin él, nunca sale marcada.
+    expect(proponer(fila(1, 'Jefe de sala', { categoria: 'Camarero' }), []).clase).toBe('ninguna')
+    expect(proponer(fila(1, null, { categoria: 'Camarero' }), [])).toMatchObject({ clase: 'varias', codigos: ['5120'] })
+    // Un compañero sin confirmar no basta.
+    expect(proponer(fila(1, 'Conductor'), [fila(2, 'Conductor', { cno: '8412', cno_valido: true })]).clase).toBe('varias')
   })
   it('lo que no se sabe, sin propuesta', () => {
     expect(p('Encargado de cocina')).toMatchObject({ clase: 'ninguna', codigos: [] })
     expect(p(null)).toMatchObject({ clase: 'ninguna', porque: 'No tiene puesto en Sumied' })
   })
   it('los compañeros de la misma empresa con el mismo puesto', () => {
-    const otros = [fila(2, 'Encargado', { cno: '5210', cno_valido: true }), fila(3, 'Encargado', { cno: '1421', cno_valido: true, company_id: 'c2' })]
+    const otros = [fila(2, 'Encargado', { cno: '5210', cno_valido: true, confirmado: { por: 'Gestora', en: '2027-01-02' } }), fila(3, 'Encargado', { cno: '1421', cno_valido: true, company_id: 'c2' })]
     expect(proponer(fila(1, 'encargado'), otros)).toMatchObject({ clase: 'clara', codigos: ['5210'] })
     expect(proponer(fila(1, 'encargado'), [...otros, fila(4, 'Encargado', { cno: '1432', cno_valido: true })]).clase).toBe('varias')
     // Si el compañero contradice lo que dice el puesto, se elige.
     expect(proponer(fila(1, 'Cocinero'), [fila(2, 'Cocinero', { cno: '9310', cno_valido: true })])).toMatchObject({ clase: 'varias', codigos: ['9310', '5110'] })
+    expect(proponer(fila(1, 'Cocinero'), [fila(2, 'Cocinero', { cno: '5110', cno_valido: true })]).clase).toBe('clara')
   })
 })
 

@@ -99,5 +99,91 @@ do $$ begin
   assert (select count(*) from public.lab_cambio where employee_id = pg_temp.i('11') and campo = 'cno' and despues #>> '{}' = '5110') = 1, 'historial';
   assert (select cno from public.lab_contrato_condicion where contrato_id = pg_temp.i('23')) is null, 'la de c2, sin tocar';
 end $$;
+
+-- ═══ «Actualizar con Cegid» no pisa el código que confirmó una persona ═══
+create function pg_temp.igual(p_que text, a text, b text) returns void language plpgsql as $$
+begin
+  if a is distinct from b then raise exception 'PRUEBA Igual que en Cegid · %: salió «%» y se esperaba «%»', p_que, a, b; end if;
+  raise notice 'ok · % = %', p_que, a;
+end $$;
+create function pg_temp.k(n text) returns uuid language sql immutable as $$ select ('9d9d0000-0000-4000-8000-0000000000' || n)::uuid $$;
+create function pg_temp.con(p_claims jsonb, p_role text, p_sql text) returns jsonb language plpgsql as $$
+declare r jsonb;
+begin
+  perform set_config('request.jwt.claims', p_claims::text, true); perform set_config('role', p_role, true);
+  begin execute p_sql into r; exception when others then perform set_config('role', 'none', true); perform set_config('request.jwt.claims', '{"role":"service_role"}', true); raise; end;
+  perform set_config('role', 'none', true); perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  return r;
+end $$;
+create function pg_temp.comok(p_sql text) returns jsonb language sql as $$ select pg_temp.con(jsonb_build_object('sub', pg_temp.k('e1'), 'role', 'authenticated'), 'authenticated', p_sql) $$;
+create function pg_temp.listado(p_que text, p jsonb) returns jsonb language sql as $$
+  select pg_temp.con('{"role":"service_role"}', 'service_role', format('select public._lab_cegid_listado(%L, %L, %L)', current_setting('p.turno'), p_que, p)) $$;
+-- La prueba no depende de la hora ni llama a nadie: solo en esta transacción.
+create or replace function public._lab_cegid_hora() returns boolean language sql stable as $$ select true $$;
+create or replace function public._lab_cegid_despertar() returns boolean language sql as $$ select true $$;
+
+insert into public.accounts (id, name, slug, product_brand) values (pg_temp.k('a0'), 'Despacho de Prueba Igual', 'prueba-cno1-cegid', 'sumied');
+insert into public.company (id, account_id, legal_name, tax_id, is_active) values (pg_temp.k('c1'), pg_temp.k('a0'), 'Empresa Inventada, S.L.', 'B00000111', true);
+insert into auth.users (id, email) values (pg_temp.k('e1'), 'e1@prueba-cno1-cegid.example');
+insert into public.user_profiles (user_id, account_id, role, active, display_name) values (pg_temp.k('e1'), pg_temp.k('a0'), 'admin', true, 'Administra');
+insert into public.conta_despacho_empresa (id, account_id, codigo, company_id) values (pg_temp.k('d1'), pg_temp.k('a0'), '9199', pg_temp.k('c1'));
+insert into public.account_connector (account_id, connector_id, scope) select pg_temp.k('a0'), c.id, 'account' from public.connector c where c.code = 'erp10_laboral';
+
+-- Lo que da Cegid: una fila por persona («p») y una por contrato («k»).
+create temp table cegid (cod text primary key, p jsonb, k jsonb) on commit drop;
+create function pg_temp.pon(p_cod text, p jsonb, k jsonb default null) returns void language sql as $$
+  insert into cegid values (p_cod, p, coalesce(k, '[]')) on conflict (cod) do update set p = jsonb_strip_nulls(cegid.p || excluded.p), k = case when $3 is null then cegid.k else excluded.k end $$;
+-- Una lectura entera, como la hace el servidor (p_servidor) o como quien sube un listado. Devuelve lo que ha salido de cada persona.
+create function pg_temp.leer(p_servidor boolean default true, p_aplicar boolean default true) returns text language plpgsql as $$
+declare v_lote text; v_res jsonb; v_filas jsonb; v_n int; v_sale text; v_map jsonb;
+begin
+  with x as (select row_number() over (order by cod) n, * from cegid),
+  f as (select n fila, 'trabajadores' hoja, '{"empresa_codigo":"9199"}'::jsonb || jsonb_build_object('trabajador_codigo', cod) || p datos from x
+        union all select n * 1000 + t.o, 'contratos', '{"empresa_codigo":"9199"}'::jsonb || jsonb_strip_nulls(jsonb_build_object('trabajador_codigo', x.cod, 'nif', x.p ->> 'nif')) || t.v from x, jsonb_array_elements(x.k) with ordinality t(v, o))
+  select jsonb_agg(to_jsonb(f)), count(*) into v_filas, v_n from f;
+  v_map := '{"trabajadores":["empresa_codigo","trabajador_codigo","nif","naf","nombre","apellido1","nacimiento","puesto","domicilio","alta","baja"],"contratos":["ocupacion","empresa_codigo","trabajador_codigo","nif","contrato_codigo","contrato_alta","contrato_fin","contrato_baja","puesto"]}';
+  if p_servidor then
+    v_lote := pg_temp.listado('abrir', jsonb_build_object('nombre', 'Conexión con Cegid · Empresa Inventada (9199)', 'huella', encode(sha256(convert_to(clock_timestamp()::text, 'UTF8')), 'hex'), 'cabeceras', v_map)) ->> 'id';
+    perform pg_temp.listado('cargar', jsonb_build_object('lote', v_lote, 'de_nuevo', false, 'filas', v_filas));
+    perform pg_temp.listado('mapear', jsonb_build_object('lote', v_lote, 'mapeo', (select jsonb_object_agg(h.key, (select jsonb_object_agg(c, c) from jsonb_array_elements_text(h.value) c)) from jsonb_each(v_map) h)));
+    v_res := pg_temp.listado('ensayar', jsonb_build_object('lote', v_lote, 'filas', v_n));
+  else
+    v_lote := pg_temp.comok(format('select public.lab_listado_abrir(%L, %L, %L)', 'Listado inventado', encode(sha256(convert_to(clock_timestamp()::text, 'UTF8')), 'hex'), v_map)) ->> 'id';
+    perform pg_temp.comok(format('select to_jsonb(1) from (select public.lab_listado_cargar(%L, %L, false)) x', v_lote, v_filas));
+    perform pg_temp.comok(format('select to_jsonb(1) from (select public.lab_listado_mapear(%L, %L)) x', v_lote, (select jsonb_object_agg(h.key, (select jsonb_object_agg(c, c) from jsonb_array_elements_text(h.value) c)) from jsonb_each(v_map) h)));
+    v_res := pg_temp.comok(format('select public.lab_listado_ensayar(%L, %s)', v_lote, v_n));
+  end if;
+  select string_agg(c.cod || ' ' || (select string_agg(distinct f.accion, '+' order by f.accion) from public.lab_import_fila f where f.lote_id = v_lote::uuid and (f.fila_n = c.n or f.fila_n / 1000 = c.n)), ', ' order by c.cod)
+    into v_sale from (select row_number() over (order by cod) n, cod from cegid) c;
+  perform set_config('p.lote', v_lote, true);
+  if p_aplicar then perform pg_temp.listado('aplicar', jsonb_build_object('lote', v_lote, 'resumen', v_res)); end if;
+  return v_sale;
+end $$;
+-- Cómo queda alguien en Sumied: situación, código, NIF, puesto y sus contratos (alta, fin previsto, baja).
+create function pg_temp.queda(p_nombre text) returns text language sql stable as $$
+  select concat_ws(' · ', case when e.active then 'alta' else 'baja' end || coalesce(' ' || e.end_date, ''), p.codigo_cegid, e.dni, nullif(e."position", ''),
+    (select string_agg(concat_ws('/', k.fecha_alta, coalesce(k.fecha_fin_prevista::text, '-'), coalesce(k.fecha_baja::text, '-')), ' ' order by k.fecha_alta) from public.lab_contrato k where k.employee_id = e.id))
+    from public.employees e join public.lab_persona p on p.employee_id = e.id where e.account_id = pg_temp.k('a0') and e.name = p_nombre $$;
+
+select pg_temp.igual('se pide', public._lab_cegid_pedir(pg_temp.k('a0'), pg_temp.k('e1'), false)::text, 'true');
+select set_config('p.turno', pg_temp.con('{"role":"service_role"}', 'service_role', 'select public._lab_cegid_tomar()') ->> 'turno', true) is not null as v \gset
+create function pg_temp.cno(p_ocupacion text) returns void language sql as $$
+  select pg_temp.pon(c, jsonb_build_object('nif', nif, 'naf', naf, 'nombre', c, 'apellido1', 'INVENTADO', 'nacimiento', '1990-01-01', 'alta', '2024-03-01'),
+                     jsonb_build_array(jsonb_build_object('contrato_codigo', '100', 'contrato_alta', '2024-03-01', 'ocupacion', p_ocupacion)))
+    from (values ('UNO', '00000001R', '280000000192'), ('DOS', '00000002W', '280000000293')) x(c, nif, naf) $$;
+create function pg_temp.hay(p_nombre text) returns text language sql stable as $$
+  select cc.cno from public.employees e join public.lab_contrato k on k.employee_id = e.id join public.lab_contrato_condicion cc on cc.contrato_id = k.id
+   where e.account_id = pg_temp.k('a0') and e.name = p_nombre || ' INVENTADO' order by cc.vigente_desde desc limit 1 $$;
+select pg_temp.cno('5120');
+select pg_temp.leer() as v \gset
+select pg_temp.igual('entran con el código de Cegid', pg_temp.hay('UNO') || ' ' || pg_temp.hay('DOS'), '5120 5120');
+-- UNO lo confirma una persona con otro código.
+update public.lab_contrato_condicion cc set cno = '5110' from public.lab_contrato k, public.employees e
+ where cc.contrato_id = k.id and k.employee_id = e.id and e.account_id = pg_temp.k('a0') and e.name = 'UNO INVENTADO';
+insert into public.lab_cambio (account_id, employee_id, tabla, campo, despues, motivo)
+select e.account_id, e.id, 'lab_contrato_condicion', 'cno', '"5110"'::jsonb, 'CNO confirmado' from public.employees e where e.account_id = pg_temp.k('a0') and e.name = 'UNO INVENTADO';
+select pg_temp.cno('9310');
+select pg_temp.leer() as v \gset
+select pg_temp.igual('lo confirmado se queda y lo demás sigue a Cegid', pg_temp.hay('UNO') || ' ' || pg_temp.hay('DOS'), '5110 9310');
 \echo PRUEBA CNO1 OK
 rollback;
