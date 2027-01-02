@@ -1,0 +1,29 @@
+[
+ {
+  "id": "2086-1",
+  "pr": 2086,
+  "fecha": "2027-01-02T12:16:06Z",
+  "producto": "sumied",
+  "apartado": "Menú nuevo con solo el CRM",
+  "frase": "Quien tiene contratado solo el CRM ve Contactos, Mensajes, Tareas y Ajustes, y nada de contabilidad.",
+  "ruta": null
+ },
+ {
+  "id": "2086-2",
+  "pr": 2086,
+  "fecha": "2027-01-02T12:16:06Z",
+  "producto": "sumied",
+  "apartado": "El nombre de Sumied, a la vista",
+  "frase": "En el menú nuevo, arriba a la izquierda, también con el menú plegado.",
+  "ruta": null
+ },
+ {
+  "id": "2086-3",
+  "pr": 2086,
+  "fecha": "2027-01-02T12:16:06Z",
+  "producto": "sumied",
+  "apartado": "Clientes",
+  "frase": "El título «Antes de noviembre, sin confirmar» ya no se monta en «Tareas».",
+  "ruta": null
+ }
+]
