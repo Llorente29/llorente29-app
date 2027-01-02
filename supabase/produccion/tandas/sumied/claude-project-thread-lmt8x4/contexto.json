@@ -3,7 +3,7 @@
  "medido": "2027-01-02T04:50Z",
  "tanda": {
   "supabase/migrations/20270102T0500_lmt8x4_mud1_pasar_empresas_de_cuenta.sql": "f6fabf8c79d123f6b92a258b58032966",
-  "supabase/migrations/20270102T0510_lmt8x4_mud2_piripiri_a_qbo.sql": "9a9793ef99e26a16c4fb8afc562dde61"
+  "supabase/migrations/20270102T0510_lmt8x4_mud2_piripiri_a_qbo.sql": "960f5756389e0789a615eabf141d43bc"
  },
  "contexto": {
   "tablas": [],
