@@ -80,9 +80,9 @@ export default function Permiso() {
               <h1>¿Dejas que {paso.p.ia === 'Un programa de este ordenador' ? 'un programa de este ordenador' : paso.p.ia} lea en Sumied?</h1>
               <p>Despacho: <b>{paso.p.despacho.nombre}</b></p>
               <ul>
-                <li>Podrá buscar clientes, ver su ficha, ver lo que deben, uno a uno o en lista, y preparar el correo de cobro pendiente. No envía nada. Lo mismo que ves tú, y nada más.</li>
+                <li>Podrá buscar clientes, ver su ficha, ver lo que deben, uno a uno o en lista, preparar el correo de cobro pendiente y ver las facturas de compra y de venta de su contabilidad. No envía nada. Lo mismo que ves tú, y nada más.</li>
                 <li>No podrá cambiar, borrar ni enviar nada.</li>
-                <li>Los DNI, NIF, IBAN y números de la Seguridad Social le llegan tapados.</li>
+                <li>Los DNI, NIF, IBAN y números de la Seguridad Social le llegan tapados. En las facturas, también los nombres de particulares y autónomos.</li>
                 <li>Lo que le preguntes sobre un cliente llega a tu IA. Sumied apunta qué consultas hace.</li>
               </ul>
               <p className="cn-nota">Solo si acabas de pedirlo tú desde tu IA. Lo cortas cuando quieras en Administración › Configuración › Conexión con tu IA.</p>

@@ -1,6 +1,6 @@
 // tests/unit/modules/conta/conector/conector.test.ts
 //
-// IAN1 · El conector de Sumied para la IA de cada usuario: el permiso (OAuth con PKCE), lo que ve la IA (cinco consultas de
+// IAN1 · El conector de Sumied para la IA de cada usuario: el permiso (OAuth con PKCE), lo que ve la IA (seis consultas de
 // solo leer) y lo que se le contesta (cifras del motor de siempre, identificadores tapados). Y que las direcciones públicas,
 // la función y la base digan lo mismo.
 import { existsSync, readFileSync } from 'node:fs'
@@ -70,9 +70,9 @@ describe('lo que habla con la IA', () => {
     expect((await pide('initialize', { protocolVersion: '2025-06-18' }))!.result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'sumied' } })
     expect((await pide('initialize', { protocolVersion: '1999-01-01' }))!.result).toMatchObject({ protocolVersion: VERSIONES[0] })
   })
-  it('cinco consultas y todas de solo leer', async () => {
+  it('seis consultas y todas de solo leer', async () => {
     const r = (await pide('tools/list'))!.result as { tools: typeof CONSULTAS }
-    expect(r.tools.map((t) => t.name)).toEqual(['buscar_cliente', 'ver_ficha', 'ver_lo_que_debe', 'correo_cobro_pendiente', 'ver_quien_debe'])
+    expect(r.tools.map((t) => t.name)).toEqual(['buscar_cliente', 'ver_ficha', 'ver_lo_que_debe', 'correo_cobro_pendiente', 'ver_quien_debe', 'ver_facturas'])
     expect(r.tools.every((t) => t.annotations.readOnlyHint && !t.annotations.destructiveHint)).toBe(true)
   })
   it('ejecuta la que existe, con su dato; sin él o con otra, lo dice', async () => {
@@ -179,7 +179,7 @@ describe('las direcciones, la función y la base dicen lo mismo', () => {
   it('solo lee: la función no toca ninguna tabla por su cuenta', () => {
     expect(funcion).not.toMatch(/(admin|bd)\s*\.from\(|\.(insert|update|upsert)\(/)
   })
-  it('las cinco consultas corren con la sesión de la persona, no con la del servidor', () => {
+  it('las consultas corren con la sesión de la persona, no con la del servidor', () => {
     expect(funcion).toContain('consultarSumied(await comoLaPersona(')
     for (const f of ['conta_crm_conector_buscar', 'conta_crm_conector_ficha', 'conta_cobro_conector_deuda', 'conta_cobro_conector_correo', 'conta_cobro_conector_deudores']) {
       expect(leer('supabase/functions/_shared/conector/consultar.ts')).toContain(`bd.rpc('${f}'`)
