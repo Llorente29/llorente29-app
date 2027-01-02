@@ -28,4 +28,13 @@ select clave, valor::text from (
   union all select 10, 'marcados como solo renta', count(*) from a where solo_renta
   union all select 11, 'solo renta a los que les falta algo', count(*) from a where solo_renta and not (empresa is not null and carpeta and cegid)
   union all select 12, 'tope de empresas que se empiezan a leer solas (-1, sin tope)', coalesce(min(x.leer_solo), -1) from public.conta_drive_conexion x where x.estado = 'conectada' -- quieta: solo lo cambia una persona
+  union all select 13, 'apagadas: la subida se enciende sola a todos (1) o solo a los elegidos (0)', coalesce(max((c.subida = 'todos')::int), 0) from public.conta_erp10_traida_libros_cuenta c where c.account_id in (select x.account_id from public.conta_drive_conexion x where x.estado = 'conectada')
+  union all select 14, 'apagadas: elegidas, esperando a que su Cegid cuadre', count(*) from a join public.conta_erp10_salida_empresa z on z.company_id = a.empresa where not a.cegid and z.subida_elegida and z.recibidas_solas_en is null
+  union all select 15, 'apagadas: ya se encendió o la apagó una persona', count(*) from a join public.conta_erp10_salida_empresa z on z.company_id = a.empresa where not a.cegid and z.recibidas_solas_en is not null
+  union all select 16, 'apagadas: con su código de Cegid puesto', count(*) from a join public.conta_erp10_salida_empresa z on z.company_id = a.empresa where not a.cegid and nullif(btrim(z.codigo_erp10), '') is not null
+  -- REC4 · los números de la búsqueda, cuando ya está puesta. Van cambiando mientras mira. Sin la función, nada.
+  union all
+  select 100 + (xpath('/row/orden/text()', r.x))[1]::text::int, 'REC4 · ' || (xpath('/row/orden/text()', r.x))[1]::text || ' · ' || (xpath('/row/clave/text()', r.x))[1]::text, (xpath('/row/valor/text()', r.x))[1]::text::bigint
+    from (select unnest(xpath('/table/row', query_to_xml(case when to_regprocedure('public._conta_drive_mirada_numeros(uuid)') is null then 'select 1 where false'
+            else 'select n.* from public.conta_drive_mirada m cross join lateral public._conta_drive_mirada_numeros(m.account_id) n' end, false, false, ''))) as x) r
 ) t order by o;
