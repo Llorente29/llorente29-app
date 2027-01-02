@@ -43,6 +43,7 @@ select c.account_id, c.id, 'general', x, left(x, 3), 'Cuenta ' || x, 'own', 'man
 insert into public.company_account_link (account_id, company_id, company_account_id, entity, entity_id, role, source)
 select a.account_id, a.company_id, a.id, 'supplier', case a.code when '40000001' then pg_temp.i('52') else pg_temp.i('53') end::text, 'principal', 'manual' from public.company_account a where a.company_id = pg_temp.i('c2') and a.code like '400%';
 insert into public.supplier_invoice (id, account_id, company_id, supplier_id, invoice_number, invoice_date, status) values (pg_temp.i('71'), pg_temp.i('b0'), pg_temp.i('c2'), pg_temp.i('52'), 'F-1', '2026-10-02', 'en_revision');
+insert into public.document_inbox (id, account_id, company_id, channel, file_path) values (pg_temp.i('81'), pg_temp.i('b0'), pg_temp.i('c2'), 'subida', pg_temp.i('b0') || '/inventado.pdf');
 create function pg_temp.asi(e text, n int, tercero uuid, importe numeric) returns void language plpgsql as $$
 declare v uuid := gen_random_uuid();
 begin
@@ -62,7 +63,7 @@ create function pg_temp.huella(todo boolean) returns text language sql as $$
     union all select to_jsonb(t)::text from public.company t where todo or t.id = pg_temp.i('c1') union all select to_jsonb(t)::text from public.party t where todo or t.id in (pg_temp.i('f1'), pg_temp.i('f4'))
     union all select to_jsonb(t)::text from public.supplier t where todo or t.id = pg_temp.i('51') union all select to_jsonb(t)::text from public.party_role t where todo or t.party_id in (pg_temp.i('f1'), pg_temp.i('f4'))
     union all select to_jsonb(t)::text from public.supplier_invoice t where todo union all select to_jsonb(t)::text from public.company_account_link t where todo union all select to_jsonb(t)::text from public.company_account t where todo
-    union all select to_jsonb(t)::text from public.channel_settlement t where todo union all select to_jsonb(t)::text from public.sales_channel t where todo union all select to_jsonb(t)::text from public.conta_despacho_empresa t where todo union all select to_jsonb(t)::text from public.company_tax_presenter t where todo) z
+    union all select to_jsonb(t)::text from public.channel_settlement t where todo union all select to_jsonb(t)::text from public.sales_channel t where todo union all select to_jsonb(t)::text from public.conta_despacho_empresa t where todo union all select to_jsonb(t)::text from public.company_tax_presenter t where todo union all select to_jsonb(t)::text from public.document_inbox t where todo) z
 $$;
 create temp table _a as select pg_temp.huella(true) entera, pg_temp.huella(false) norte;
 create function pg_temp.falla(sql text, dice text) returns void language plpgsql as $$
@@ -72,6 +73,7 @@ begin
 end $$;
 
 -- 1
+select pg_temp.falla(format('insert into public.document_inbox (account_id, channel, file_path) values (%L, ''subida'', %L)', pg_temp.i('d0'), pg_temp.i('b0') || '/x.pdf'), 'document_inbox_check4');
 select pg_temp.falla(format('select public._conta_cuenta_pasar(%L, %L, ''p'')', pg_temp.i('b0'), pg_temp.i('d0')), 'no es de un despacho');
 select pg_temp.falla(format('select public._conta_cuenta_pasar(%L, %L, ''p'')', pg_temp.i('b0'), pg_temp.i('a0')), 'no lleva todas');
 set local session_replication_role = replica;
@@ -104,6 +106,7 @@ begin
   if pg_temp.huella(false) <> (select norte from _a) then raise exception 'PRUEBA MUD1: ha cambiado algo de otra empresa del despacho.'; end if;
 end $$;
 -- 4
+select pg_temp.falla(format('insert into public.document_inbox (account_id, channel, file_path) values (%L, ''subida'', %L)', pg_temp.i('d0'), pg_temp.i('b0') || '/x.pdf'), 'document_inbox_check4');
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.i('e1'), 'role', 'authenticated')::text, true);
 set local role authenticated;
 do $$ begin if not public._conta_carpeta_mudada('9a030000-0000-4000-8000-0000000000b0') or public._conta_carpeta_mudada('9a030000-0000-4000-8000-0000000000d0') then raise exception 'PRUEBA MUD1: la jefa no lee la carpeta.'; end if; end $$;
@@ -121,12 +124,16 @@ select pg_temp.falla(format('select public._conta_cuenta_pasar_deshacer(%L)', (s
 rollback to savepoint antes_de_deshacer;
 set local session_replication_role = replica;
 select pg_temp.asi('c2', 4, pg_temp.i('f3'), 40.04);
+insert into public.document_inbox (account_id, company_id, channel, file_path) values (pg_temp.i('a0'), pg_temp.i('c2'), 'subida', pg_temp.i('a0') || '/de-despues.pdf');
 select public._conta_erp10_cambio_encadenar(pg_temp.i('c2'), 4);
 set local session_replication_role = origin;
 select public._conta_cuenta_pasar_deshacer((select (r->>'id')::uuid from _r));
 do $$ begin
-  if (select count(*) from public.journal_entry where company_id = pg_temp.i('c2') and account_id = pg_temp.i('b0')) <> 4 or public._conta_cadena_rota(pg_temp.i('c2')) <> 0 then raise exception 'PRUEBA MUD1: el asiento de después no ha vuelto.'; end if;
+  if (select count(*) from public.journal_entry where company_id = pg_temp.i('c2') and account_id = pg_temp.i('b0')) <> 4 or (select count(*) from public.document_inbox where account_id = pg_temp.i('b0')) <> 2 or public._conta_cadena_rota(pg_temp.i('c2')) <> 0 then raise exception 'PRUEBA MUD1: el asiento de después no ha vuelto.'; end if;
 end $$;
+\i supabase/vuelta-atras/20270102T0500_lmt8x4_mud1_pasar_empresas_de_cuenta.down.sql
+do $$ begin if to_regclass('public.conta_mudanza') is null or to_regproc('public._conta_cuenta_pasar') is not null then raise exception 'PRUEBA MUD1: con un documento de después, se queda su regla y nada más.'; end if; end $$;
+delete from public.document_inbox where file_path like '%de-despues.pdf';
 \i supabase/vuelta-atras/20270102T0500_lmt8x4_mud1_pasar_empresas_de_cuenta.down.sql
 do $$ begin if to_regclass('public.conta_mudanza') is not null or to_regproc('public._conta_cuenta_pasar') is not null then raise exception 'PRUEBA MUD1: la vuelta atrás deja algo.'; end if; end $$;
 \echo PRUEBA MUD1 · TODO BIEN

@@ -8,6 +8,8 @@
 --   · No cambia ningún importe, fecha, número ni subcuenta: lo compara antes y después, y falla entera si algo no es igual.
 --   · La huella de cada asiento lleva dentro su tercero. Si cambia el tercero, la cadena se vuelve a encadenar desde ahí con la función de siempre.
 --   · Los PDF no se mueven de sitio: quien puede ver la cuenta de destino puede leer la carpeta de la de origen (la política, en la 0510).
+--   · La bandeja de documentos exige que la ruta del PDF empiece por su cuenta. Sigue igual para todas, salvo para las que han pasado de cuenta, que además valen con la de origen.
+-- cambia: public.document_inbox · prueba: supabase/staging/sql/20270102_lmt8x4_mud1_pasar_empresas_de_cuenta_prueba.sql
 -- Solo el servidor. Vuelta atrás: supabase/vuelta-atras/20270102T0500_lmt8x4_mud1_pasar_empresas_de_cuenta.down.sql
 set local lock_timeout = '5s';
 
@@ -271,6 +273,16 @@ end $$;
 create or replace function public._conta_carpeta_mudada(p_carpeta text) returns boolean language sql stable security definer set search_path = public as $$
   select exists (select 1 from conta_mudanza m where m.de::text = p_carpeta and m.deshecha_en is null and m.a = any (current_user_account_ids()))
 $$;
+
+/* El PDF está en la carpeta de la otra cuenta de una mudanza: vale en los dos sentidos, para que al deshacerla quepa lo que entró después. */
+create or replace function public._conta_ruta_mudada(p_cuenta uuid, p_ruta text) returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from conta_mudanza m where (m.a = p_cuenta and p_ruta like m.de::text || '/%') or (m.de = p_cuenta and p_ruta like m.a::text || '/%'))
+$$;
+revoke all on function public._conta_ruta_mudada(uuid, text) from public, anon;
+grant execute on function public._conta_ruta_mudada(uuid, text) to authenticated, service_role;
+alter table public.document_inbox drop constraint if exists document_inbox_check4;
+alter table public.document_inbox add constraint document_inbox_check4
+  check (file_path is null or file_path like account_id::text || '/%' or public._conta_ruta_mudada(account_id, file_path));
 
 revoke all on function public._conta_mud_clave(text), public._conta_mud_cambiar(uuid, text, text[], text, text, text), public._conta_mud_foto(uuid[]), public._conta_mud_cruces(uuid, uuid),
   public._conta_cuenta_pasar(uuid, uuid, text), public._conta_cuenta_pasar_deshacer(uuid), public._conta_carpeta_mudada(text) from public, anon, authenticated;

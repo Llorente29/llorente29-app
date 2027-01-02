@@ -1,6 +1,6 @@
 # Las tres empresas de Piri Piri, a la cuenta de QBO. Rama claude/project-thread-lmt8x4. EL REAL, SOLO CON EL SÍ DE JULIO.
 #
-#   0500  Añade dos tablas de registro y las funciones de pasar y deshacer. No mueve nada.
+#   0500  Añade dos tablas de registro y las funciones de pasar y deshacer, y deja que la bandeja admita la ruta de la cuenta de la que se viene. No mueve nada.
 #   0510  Pasa la 1557, la 1558 y la 1559. Cambia la cuenta de sus filas y une los terceros con el mismo N.I.F. Falla entera si un importe, un saldo o un libro no es igual.
 # Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lmt8x4.sql
