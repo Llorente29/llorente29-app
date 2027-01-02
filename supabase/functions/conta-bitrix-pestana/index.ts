@@ -35,9 +35,10 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import {
-  correoDelIntento, decidirBloqueo, direccionDeLaPagina, FRASES, HUECOS, leerLlegada, necesitaInterruptor, NO_DISPONIBLE, pasoDelIntento, portalLimpio, portalPermitido, personaDeBitrix, porqueApp, porqueUsuario, puedeLlamar, TITULO_PESTANA, usuarioDeBitrix,
+  correoDelIntento, decidirBloqueo, direccionDeLaPagina, FRASES, HUECOS, leerLlegada, necesitaInterruptor, NO_DISPONIBLE, pasoDelIntento, portalLimpio, portalPermitido, personaDeBitrix, porqueApp, porqueUsuario, puedeLlamar, TITULO_PESTANA, usuarioDeBitrix, veLaFicha,
   type TipoFicha,
 } from './puro.ts'
+import { soloLoSuyo } from './suyo.ts'
 import { camposDeSumied, ponerSeccionSumied, seccionEnEstePortal } from './seccion.ts'
 import { correoDeLaRed, cuandoEnMadrid, decidirRed, enlaceDeLaFicha, notaDeLaRed, quienDeLaRed, redEnEstePortal, resultadoDelCorreo } from './red.ts'
 import { BUZON_FACTURAS } from '../_shared/facturaVentaCorreo.ts'
@@ -149,6 +150,12 @@ async function quienMira(cuerpo: Record<string, unknown>, paraLeer = false): Pro
     return { ok: false, respuesta: json(200, { estado: 'no_es_sumied', frase: FRASES.no_es_sumied }) }
   }
   if (!usuario && !paraLeer) return { ok: false, respuesta: json(200, { estado: 'solo_lectura', frase: FRASES.solo_lectura }) }
+  // El número de la ficha lo dice quien llama: Bitrix24 tiene que dejarle ver esa ficha, con su token.
+  const ficha = await bitrix(portal, tipo === 'empresa' ? 'crm.company.get' : 'crm.contact.get', auth, { id }).catch(() => null)
+  if (!veLaFicha(ficha, id)) {
+    console.warn(JSON.stringify({ gb: 'no_es_sumied', porque: 'ficha no devuelta por Bitrix24' }))
+    return { ok: false, respuesta: json(200, { estado: 'no_es_sumied', frase: FRASES.no_es_sumied }) }
+  }
   return { ok: true, auth, portal, tipo, id, correo: usuario?.correo ?? '', usuario: persona.id, nombre: persona.nombre }
 }
 
@@ -216,7 +223,8 @@ async function lectura(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok
     if (eFis) return { ok: false, respuesta: json(500, { estado: 'error', frase: 'No se ha podido leer Sumied. Vuelve a abrir la pestaña en un momento.' }) }
     d.clientes = { ...cl, fiscal }
   }
-  return { ok: true, d: { ...d, portal: m.portal } }
+  // Hacia el navegador (y para lo que sigue), solo lo del cliente de esta ficha: suyo.ts.
+  return { ok: true, d: { ...soloLoSuyo(d), portal: m.portal } }
 }
 
 async function leer(cuerpo: Record<string, unknown>): Promise<Response> {
