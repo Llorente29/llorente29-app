@@ -2,7 +2,7 @@
 // (supabase/functions/conta-bitrix-pestana/suyo.ts). Todo inventado (T11).
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { modeloPestana, reciboPrevisto } from '@/publicas/bitrixPestanaModelo'
+import { modeloPestana, pendientesDe, reciboPrevisto } from '@/publicas/bitrixPestanaModelo'
 import { veLaFicha } from '../../../../../supabase/functions/conta-bitrix-pestana/puro'
 import { soloLoSuyo } from '../../../../../supabase/functions/conta-bitrix-pestana/suyo'
 import { clientes, conNiveles, Q, respuesta } from '../../../../e2e/conta/gb/respuesta'
@@ -27,6 +27,8 @@ function conAjeno(base = respuesta()) {
       que_hacer: [{ empresa_id: Q, marca: `${AJENO}-cartera` }],
       fiscal: { empresas: [{ company_id: `${AJENO}-emp` }], retienen: [{ party_id: AJENO, pct: 15 }], servicios_sin_retencion: [] },
       clave_nueva: [{ marca: `${AJENO}-nueva` }],
+      motor_bd: [{ empresa_id: Q, hoy: HOY, cuotas: [{ party_id: AJENO, gc_id: `${AJENO}-cuota` }], cobros_sin_cuota: [{ party_id: AJENO, marca: `${AJENO}-cobro` }] }],
+      antes_de_noviembre: [{ party_id: AJENO, empresa_id: Q, gc_id: `${AJENO}-antes`, fecha: '2026-09-04', cent: 100, estado: 'failed' }],
     },
   }
 }
@@ -37,6 +39,19 @@ describe('la respuesta de la pestaña de Bitrix24', () => {
       expect(JSON.stringify(soloLoSuyo(conAjeno(respuesta({ cliente }))))).not.toContain(AJENO)
     }
     expect(JSON.stringify(soloLoSuyo(respuesta({ cliente: '1' })))).not.toContain('Cliente 2')
+  })
+  it('CLI30 · lo suyo de antes de noviembre y del motor de impagados sí pasa, y la pestaña lo dice aparte', () => {
+    const base = respuesta({ cliente: '1' })
+    const r = { ...base, clientes: { ...base.clientes,
+      motor_bd: [{ empresa_id: Q, hoy: HOY, cuotas: [], cobros_sin_cuota: [] }],
+      antes_de_noviembre: [{ party_id: '1', empresa_id: Q, gc_id: 'PM_1', fecha: '2026-09-04', cent: 6050, estado: 'failed' }] } }
+    const m = modeloPestana(soloLoSuyo(r), HOY)!
+    expect(m.antes).toBe('Antes de noviembre, sin confirmar: 60,50 €. No suma en «Debe» y no se reclama.')
+    expect((soloLoSuyo(r).clientes as Record<string, unknown>).motor_bd).toEqual([])
+    // Con el motor, un cobro fallido del historial no sale como pendiente.
+    expect(pendientesDe({ ...m, cobros: [{ fecha: '4 sept', importe: '60,50 €', estado: 'Devuelto', tono: 'mal' }] }, null).filter((x) => x.etiqueta === 'Cobros' && x.tono === 'mal' && x.texto.startsWith('Recibo'))).toEqual([])
+    // Y el motor se pregunta solo a las empresas que cobran.
+    expect(readFileSync('supabase/functions/conta-bitrix-pestana/index.ts', 'utf8')).toContain('Array.isArray(cl.cuotas_gc)')
   })
   it('Bitrix24 tiene que devolver, a quien mira, la ficha que pide', () => {
     expect(veLaFicha({ result: { ID: '123' } }, '123')).toBe(true)
