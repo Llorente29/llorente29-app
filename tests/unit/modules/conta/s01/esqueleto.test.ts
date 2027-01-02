@@ -111,6 +111,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     importarEmpresa: 'despacho',
     despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
     despachoConexionCegid: 'despacho', // LCN1b · Despacho › Conexión con Cegid (27/12)
+    despachoQueFalta: 'despacho', // REC1 · Clientes › Qué falta por llegar (02/01)
     grupos: 'despacho', gruposInformes: 'despacho', informeGrupo: 'contabilidad.listados', // Los grupos de empresas (26/12)
     fichaCliente: null, // Sumied (21/12) · Paso a la ficha del cliente (la del CRM): cinta › Clientes › Ficha 360 y Hoy
     eliminarEmpresa: 'despacho',

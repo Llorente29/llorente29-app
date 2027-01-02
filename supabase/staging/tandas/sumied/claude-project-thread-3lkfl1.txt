@@ -1,0 +1,3 @@
+# REC1 · Qué falta por llegar. Solo añade funciones que leen; se puede pasar dos veces.
+supabase/migrations/20270102T1000_3lkfl1_rec1_recorrido.sql
+supabase/staging/sql/20270102_3lkfl1_rec1_recorrido_prueba.sql
