@@ -25,6 +25,7 @@ import { Navigate, useParams, useSearchParams } from 'react-router-dom'
 import { rutaLibros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useEjercicioElegido } from '@/modules/conta/empresa/ejercicioElegido'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useAnalitica, useDatosEnCinta, type DatosCinta } from '@/modules/conta/marco/nuevo/contexto'
 import { BotonPeriodo } from '@/modules/conta/marco/BotonPeriodo'
@@ -154,7 +155,7 @@ export default function LibrosPage({ area: areaFija, accion: accionFija }: { are
 
   const hoy = hoyEnMadrid()
   const ejercicios = useMemo(() => base.datos?.ejercicios ?? [], [base.datos])
-  const pedido = query.get('ejercicio')
+  const pedido = useEjercicioElegido(activa?.id ?? null)
   const ejercicio = ejercicios.find((e) => e.code === pedido) ?? ejercicios.find((e) => hoy >= e.inicio && hoy <= e.fin) ?? ejercicios[0] ?? null
   const anterior = ejercicio ? ejercicios.find((e) => e.id === ejercicio.anteriorId) ?? null : null
   const trimestre = ejercicio ? trimestreDe(hoy >= ejercicio.inicio && hoy <= ejercicio.fin ? hoy : ejercicio.fin) : null

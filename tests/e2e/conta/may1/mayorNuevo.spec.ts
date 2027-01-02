@@ -91,6 +91,14 @@ test('SAL4 · el año se elige al lado de las fechas, y escribir una de 2026 lle
   await expect(page).toHaveURL(/desde=2026-10-01/)
   await expect(page).toHaveURL(/hasta=2026-10-31/)
 
+  // SAL5 · El año sigue al pasar de pestaña; al volver a entrar, el año en curso.
+  await page.getByRole('link', { name: 'Sumas y saldos', exact: true }).first().click()
+  const sumas = page.locator('[data-prueba="listado-nucleo"][data-listado="sumas"]').last()
+  await expect(sumas.getByRole('combobox', { name: 'Ejercicio' })).toHaveValue('2026', { timeout: 60_000 })
+  await expect(page).not.toHaveURL(/ejercicio=/)
+  await page.getByRole('link', { name: 'Balance', exact: true }).first().click()
+  await expect(page.locator('.c360-periodo').getByRole('combobox', { name: 'Ejercicio' })).toHaveValue('2026', { timeout: 60_000 })
+
   // Y en el mayor de siempre, Sumas y saldos y Acumulados, el mismo desplegable.
   for (const libro of ['libro-mayor', 'sumas-saldos', 'acumulados']) {
     await page.goto(`/conta/libros/mayor/${libro}`, { timeout: 30_000 })
