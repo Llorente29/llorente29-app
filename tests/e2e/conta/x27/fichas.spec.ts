@@ -147,6 +147,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(fichaProv(page).locator('[data-prueba="saldo-final"]')).toHaveText(/^Saldo -?[\d.]+,\d\d$/)
     console.log(`[X27] Movimientos · ${await suya.textContent()} · ${await fichaProv(page).locator('[data-prueba="saldo-final"]').textContent()}`)
     await fichaProv(page).getByRole('tab', { name: 'Saldos' }).click()
+    await fichaProv(page).getByLabel('Ejercicio', { exact: true }).selectOption({ label: '2026' })
     const octubre = fichaProv(page).getByRole('table', { name: 'Sus saldos por mes' }).locator('tbody tr', { hasText: 'Octubre 2026' })
     await expect(octubre).toBeVisible({ timeout: 30_000 })
     const haberOct = await octubre.locator('td').nth(2).textContent()
