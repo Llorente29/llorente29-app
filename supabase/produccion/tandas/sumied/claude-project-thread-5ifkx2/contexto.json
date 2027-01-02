@@ -1,0 +1,19 @@
+{
+ "_que": "SAL3 · contexto medido en la base local de staging. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T07:00Z",
+ "tanda": {
+  "supabase/migrations/20270102T0730_5ifkx2_sal3_saldos_que_vienen.sql": "b75273e5cbb687d349cd955a214f780c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

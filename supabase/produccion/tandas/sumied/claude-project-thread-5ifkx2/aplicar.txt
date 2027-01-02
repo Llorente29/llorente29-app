@@ -1,0 +1,7 @@
+# SAL3 · Los saldos de 2026 en enero de 2027, mientras 2026 no está cerrado (2/01: Sumas y saldos, Balance, bancos y pendientes empezaban 2027 a 0). Rama claude/project-thread-5ifkx2.
+#
+#   0730  Cuatro funciones nuevas de solo lectura y nueve con la misma firma que pasan a usarlas: el saldo de cada cuenta al empezar el ejercicio si el anterior no tiene
+#         apertura. Compara en la misma transacción todas las empresas: lo de 2026 y antes, idéntico; 2027 empieza como acabó 2026. Falla si una cifra cambia.
+#         No crea ningún asiento, no cierra ningún ejercicio y no escribe en ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-5ifkx2.sql
+supabase/migrations/20270102T0730_5ifkx2_sal3_saldos_que_vienen.sql
