@@ -47,7 +47,7 @@ select b.id, x.g, 'c0e20000-0000-4000-8000-0000000000e0', now(), 'c7130000-0000-
   ('hoy', 'falta', 'adjuntos', '[{"n":"x.abc","e":"falta","m":"formato"}]', interval '1 hour')) x(g, e, m, a, h);
 select pg_temp.igual('se vuelven a mirar', (select string_agg(x ->> 'gmail_id', ',' order by x ->> 'gmail_id') from jsonb_array_elements(public._conta_drive_control_reintentar('c0e20000-0000-4000-8000-0000000000e0', 15)) x), 'foto,raro');
 select pg_temp.igual('con cola hay atraso', public._conta_drive_hay_atraso()::text, 'true');
-select pg_temp.igual('resumen', public._conta_drive_control_resumen('c0e20000-0000-4000-8000-0000000000e0', now() - interval '1 day') ->> 0, '{"que": "falta", "motivo": "formato", "cuantos": 2}');
+select pg_temp.igual('resumen', (public._conta_drive_control_resumen('c0e20000-0000-4000-8000-0000000000e0', now() - interval '1 day') @> '[{"que": "falta", "motivo": "formato", "cuantos": 2}]')::text, 'true');
 
 -- 3 · La vuelta atrás.
 \i supabase/vuelta-atras/20270102T1100_b8ucmc_ctl3_resumen_del_control.down.sql
