@@ -9,27 +9,27 @@ import { useId, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, Check, Copy, History, Link2, Mail, Unlock } from 'lucide-react'
 import { leerHistorial, levantarSuspension, prepararEnlacePago } from '@/modules/conta/crm/suspension/api'
-import { errorMotivo, fraseBanda, fraseFicha, nombreEvento, urlPago, type Suspendido } from '@/modules/conta/crm/suspension/modelo'
+import { errorMotivo, fraseBanda, fraseFicha, nombreEvento, urlPago, type CuotaDeLaFicha, type Suspendido } from '@/modules/conta/crm/suspension/modelo'
 import { claveSuspendidos, useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import './suspension.css'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** Por cliente (party) o por ficha del CRM (registro). Sin suspensión, no pinta nada. */
-export function BandaSuspendido({ cuenta, partyId, registroId, compacta, ficha, sinRecargosCent }: {
+export function BandaSuspendido({ cuenta, partyId, registroId, compacta, ficha, debe }: {
   cuenta: string; partyId?: string | null; registroId?: string | null; compacta?: boolean
   /** Ficha v4 · PR 2: la frase de la maqueta («Cliente suspendido desde el …» y «Motivo: impago · …»), solo en la ficha. */
   ficha?: boolean
-  /** CLI29 · Lo que debe sin recargos (el «Debe» de la ficha), para decir de dónde sale la diferencia. */
-  sinRecargosCent?: number | null
+  /** CLI29 · Las cuotas que componen el «Debe» de la ficha, para decir de dónde sale la diferencia con la banda. */
+  debe?: readonly CuotaDeLaFicha[]
 }) {
   const { indice } = useSuspendidos(cuenta)
   const lista = (partyId ? indice.porCliente.get(partyId) : registroId ? indice.porFicha.get(registroId) : undefined) ?? []
   if (!lista.length) return null
-  return <>{lista.map((s) => <Banda key={s.id} cuenta={cuenta} s={s} compacta={compacta} ficha={ficha} sinRecargosCent={lista.length === 1 ? sinRecargosCent : null} />)}</>
+  return <>{lista.map((s) => <Banda key={s.id} cuenta={cuenta} s={s} compacta={compacta} ficha={ficha} debe={debe} />)}</>
 }
 
-function Banda({ cuenta, s, compacta, ficha, sinRecargosCent }: { cuenta: string; s: Suspendido; compacta?: boolean; ficha?: boolean; sinRecargosCent?: number | null }) {
+function Banda({ cuenta, s, compacta, ficha, debe }: { cuenta: string; s: Suspendido; compacta?: boolean; ficha?: boolean; debe?: readonly CuotaDeLaFicha[] }) {
   const qc = useQueryClient()
   const [abierto, setAbierto] = useState<null | 'enlace' | 'levantar' | 'historial'>(null)
   const [enlace, setEnlace] = useState<{ ok: boolean; texto: string; url?: string } | null>(null)
@@ -76,7 +76,7 @@ function Banda({ cuenta, s, compacta, ficha, sinRecargosCent }: { cuenta: string
       <div className="sus-cab">
         <Ban size={16} aria-hidden />
         {ficha ? (
-          <p className="sus-frase sus-frase-ficha"><b>{fraseFicha(s).titulo}</b><span>{fraseFicha(s, sinRecargosCent).detalle}</span></p>
+          <p className="sus-frase sus-frase-ficha"><b>{fraseFicha(s).titulo}</b><span>{fraseFicha(s, debe).detalle}</span></p>
         ) : <p className="sus-frase"><b>{s.cliente}</b> · {fraseBanda(s)}</p>}
       </div>
       <div className="sus-botones">

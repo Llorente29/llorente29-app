@@ -1,6 +1,7 @@
 // La pestaña Cobros de la ficha: el próximo cobro y una línea por cada parte, que abre la ventana de cobros en el centro, encima de
 // la ficha (cobrar/VentanaCobros.tsx). Aquí se lee; lo que se cambia, en la ventana, y al volver la ficha ya está al día.
 // Las cifras salen del mismo sitio que las de arriba (cobrar/useResumenVentana.ts).
+import { recibosDevueltos } from '@/modules/conta/crm/clientes/ficha/loQueDebe'
 import { ChevronRight } from 'lucide-react'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { Tarjeta } from '@/modules/conta/crm/clientes/ficha/piezas'
@@ -22,7 +23,7 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
       {estado?.tono === 'mal' && (
         <div className="fc-estado-cobros" role="status">
           <Chip tono="rojo">{estado.texto}</Chip>
-          <span className="fc-estado-detalle">{m && m.fila.devueltos.length > 0 ? `${m.fila.devueltos.length} ${m.fila.devueltos.length === 1 ? 'recibo devuelto' : 'recibos devueltos'} sin cobrar por otra vía` : 'Ningún recibo devuelto pendiente'}</span>
+          <span className="fc-estado-detalle">{m && recibosDevueltos(m).length > 0 ? `${recibosDevueltos(m).length} ${recibosDevueltos(m).length === 1 ? 'recibo devuelto' : 'recibos devueltos'} sin cobrar por otra vía` : 'Ningún recibo devuelto pendiente'}</span>
         </div>
       )}
       <CuotaEnEspera ctx={ctx} />

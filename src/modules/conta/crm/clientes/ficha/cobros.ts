@@ -6,7 +6,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { leerFicha } from '@/modules/conta/gestoria/g04/datos'
-import { leerCuotas } from '@/modules/conta/crm/clientes/api'
+import { leerCuotas, leerExtras } from '@/modules/conta/crm/clientes/api'
 import { conLoQueDebe, devueltosDelCliente } from '@/modules/conta/crm/clientes/ficha/loQueDebe'
 import { leerPantallaCompartida } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 import { modeloFicha, type ModeloFicha } from '@/modules/conta/gestoria/g04/modelo'
@@ -41,8 +41,8 @@ export function useLoQuePaga(cuenta: string | null, partyId: string) {
       const pendientes = extra.pendientes.map((x) => ({ id: String(x.id), tipo: String(x.tipo), porque: String(x.porque ?? '') }))
       const m = modeloFicha(datos, extra, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), partyId, null, hoyEnMadrid(), pendientes)
       if (!m) return null
-      // CLI29 · Lo que debe, del motor de impagados (como la lista). Las empresas que cobran: las de los cargos que esta persona ve.
-      const cobradoras = [...new Set(datos.cargos.map((c) => String(c.empresa_id)))]
+      // CLI29 · Lo que debe, del motor de impagados y de las mismas empresas que la lista de Clientes.
+      const { cobradoras } = await qc.fetchQuery({ queryKey: ['crm', cuenta, 'clientes-lista'], staleTime: 60_000, queryFn: () => leerExtras(cuenta!) })
       return conLoQueDebe(m, devueltosDelCliente(await leerCuotas(cobradoras), partyId))
     },
   })

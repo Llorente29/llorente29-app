@@ -20,11 +20,14 @@ export function devueltosDelCliente(porEmpresa: readonly { empresaId: string; cu
       vistas.add(c.gcId)
       const importeCent = debeDe(c)
       if (importeCent <= 0) continue
-      r.push({ id: c.gcId, empresaId, fecha: c.fecha, importeCent, anterior: esDeudaAnterior(c), marcable: c.estadoGc === 'failed' || c.estadoGc === 'charged_back' })
+      r.push({ id: c.gcId, empresaId, fecha: c.fecha, importeCent, recargoCent: c.recargoCent, anterior: esDeudaAnterior(c), marcable: c.estadoGc === 'failed' || c.estadoGc === 'charged_back' })
     }
   }
   return r.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id))
 }
+
+/** Los recibos devueltos de verdad: la deuda anterior se debe, pero no es un recibo devuelto. */
+export const recibosDevueltos = (m: ModeloFicha): Devuelto[] => m.fila.devueltos.filter((d) => !d.anterior)
 
 /** La ficha de cobros con lo que debe según el motor: la cifra, la lista, el estado y el aviso, de la misma lista. */
 export function conLoQueDebe(m: ModeloFicha, devueltos: Devuelto[]): ModeloFicha {

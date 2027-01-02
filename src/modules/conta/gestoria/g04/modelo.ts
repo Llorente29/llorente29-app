@@ -51,7 +51,7 @@ export interface FilaDeLaLista extends FilaDeCliente {
   ultimoCargo: { estado: string; tono: Tono; fecha: string; importeCent: number } | null
   /** Los cargos devueltos que cuentan en «Debe» (para «Cobrado por otra vía»). */
   /** CLI29 · En la ficha del CRM: además, de qué empresa es cada uno, si es deuda de antes de Sumied y si se puede marcar «cobrado por otra vía». */
-  devueltos: { id: string; fecha: string; importeCent: number; empresaId?: string; anterior?: boolean; marcable?: boolean }[]
+  devueltos: { id: string; fecha: string; importeCent: number; empresaId?: string; anterior?: boolean; marcable?: boolean; recargoCent?: number }[]
   /** El aviso del panel, con su acción concreta. */
   aviso: { titulo: string; texto: string; accion: 'otra_via' | 'poner_cuota' | null; boton: string | null } | null
 }

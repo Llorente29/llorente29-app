@@ -246,7 +246,9 @@ begin
     select t.party_id, t.company_id, 0, false, t.ultimo from public._conta_pagan_por_transferencia(p_cuenta) t
      where not exists (select 1 from public.conta_crm_cliente_decision d where d.party_id = t.party_id and d.account_id = p_cuenta and d.decision = 'ya_no')
   ), gc as (
-    select c.party_id, string_agg(distinct coalesce(co.trade_name, co.legal_name, 'GoCardless'), ' y ') as empresas,
+    -- Con cuota y además transferencias, se nombra solo a quien le cobra la cuota.
+    select c.party_id, coalesce(string_agg(distinct coalesce(co.trade_name, co.legal_name, 'GoCardless'), ' y ') filter (where c.transferencia is null),
+             string_agg(distinct coalesce(co.trade_name, co.legal_name, 'GoCardless'), ' y ')) as empresas,
            coalesce(sum(c.al_mes), 0) as al_mes, bool_or(c.sumied) as sumied,
            -- Solo cuenta como «por transferencia» si no tiene además una cuota en GoCardless o en Sumied.
            case when bool_and(c.transferencia is not null) then max(c.transferencia) end as transferencia

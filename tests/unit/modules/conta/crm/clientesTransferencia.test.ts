@@ -27,10 +27,12 @@ describe('CLI29 · Debe en la ficha', () => {
     const m = conLoQueDebe(ficha, [])
     expect([m.fila.debeCent, m.fila.devuelto, m.fila.estado.texto, m.fila.aviso]).toEqual([0, false, 'Al día', null])
   })
-  it('la banda de suspensión dice que suma recargos', () => {
-    const s = { desde_at: '2026-12-19T10:00:00Z', deuda_cent: 20730, quien: null, empresa: null }
-    expect(fraseFicha(s, 20330).detalle).toMatch(/debe 207,30\s€ con recargos \(203,30\s€ sin ellos\)/)
-    expect(fraseFicha(s, 20730).detalle).not.toContain('recargos')
+  it('la banda de suspensión solo llama recargos a los recargos', () => {
+    const s = { desde_at: '2026-12-19T10:00:00Z', deuda_cent: 6250, quien: null, empresa: null, company_id: 'e1' }
+    const debe = devueltosDelCliente(porEmpresa, 'c1')
+    expect(fraseFicha(s, debe).detalle).toMatch(/debe 62,50\s€ con recargos \(60,50\s€ sin ellos\)/)
+    expect(fraseFicha({ ...s, deuda_cent: 6050 }, debe).detalle).not.toMatch(/recargos|recibo/)
+    expect(fraseFicha({ ...s, deuda_cent: 12100 }, debe).detalle).toContain('según su último recibo')
   })
 })
 
