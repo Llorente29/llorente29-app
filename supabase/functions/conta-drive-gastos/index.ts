@@ -52,7 +52,7 @@ import { accesoDrive, bajarDeDrive, carpetaDelEnlace, claveDeServicio, FalloDriv
 import { acceso as accesoDespacho, esDelDespacho, renombrar, subcarpetas } from "../_shared/drive/escritor.ts";
 import { buscarParaLeer, porQueNoSeLee, repartirCarpetas, type PorBuscar } from "../_shared/drive/aPunto.ts";
 import { ficherosDesde, rastrear, sinCliente, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
-import { hallar, mirarTodas, type PorMirar } from "../_shared/drive/mirada.ts";
+import { compartidas, hallar, mirarTodas, type PorMirar } from "../_shared/drive/mirada.ts";
 import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
 import { partesGuardadas, type Entendido } from "../_shared/variasFacturas.ts";
@@ -548,6 +548,32 @@ async function hacerMirada(sb: Sb, permiso: (cuenta: string) => Promise<string>,
   }
 }
 
+/** REC5 · Las carpetas que los clientes comparten con el despacho, si hay una búsqueda pedida. Solo lee Drive, igual que la mirada. null: no había, o ha fallado. */
+async function hacerCompartidas(sb: Sb, permiso: (cuenta: string) => Promise<string>, empezo: number): Promise<Record<string, unknown> | null> {
+  const { data: t, error } = await sb.rpc("_conta_drive_compartidas_tomar");
+  if (error) { console.error(`conta-drive-gastos · tomar las compartidas: ${error.code}`); return null; }
+  if (!t) return null;
+  const x = t as { account_id: string; paso: "buscar" | "mirar"; filas: PorMirar[] };
+  try {
+    const token = await permiso(x.account_id);
+    if (x.paso === "mirar") {
+      const vistas = await mirarTodas(fetch, token, x.filas, Date.now, empezo + 80_000);
+      const { data: quedan, error: e } = await sb.rpc("_conta_drive_compartidas_vistas", { p_cuenta: x.account_id, p_filas: vistas });
+      if (e) throw new Error(`guardar lo visto: ${e.message}`);
+      return { vistas: vistas.length, quedan };
+    }
+    const carpetas = await todasLasCarpetas(fetch, token, Date.now, empezo + 85_000);
+    const { data: halladas, error: e } = await sb.rpc("_conta_drive_compartidas_guardar", { p_cuenta: x.account_id, p_completa: carpetas.completa, p_filas: compartidas(carpetas.filas) });
+    if (e) throw new Error(`guardar las carpetas: ${e.message}`);
+    return { carpetas: carpetas.filas.length, halladas };
+  } catch (e) {
+    const fallo = (e as Error).message;
+    console.error(`conta-drive-gastos · compartidas · ${fallo}`);
+    await sb.rpc("_conta_drive_compartidas_fallo", { p_cuenta: x.account_id, p_fallo: fallo });
+    return null;
+  }
+}
+
 async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: number, permiso: (cuenta: string) => Promise<string>) {
   const pasada = (await sb.rpc("_conta_drive_tomar", { p_carpeta: c.id, p_por: por })).data as string | null;
   if (!pasada) return { carpeta: c.id, ok: true, texto: "Ya se está pasando esta carpeta: espera un momento." };
@@ -587,6 +613,8 @@ Deno.serve(async (req) => {
     if (rastreo) return json({ ok: true, rastreo });
     const mirada = await hacerMirada(srv, permiso, empezo);
     if (mirada) return json({ ok: true, mirada });
+    const comp = await hacerCompartidas(srv, permiso, empezo);
+    if (comp) return json({ ok: true, compartidas: comp });
     // LOT1 · Primero, lo mandado en vueltas anteriores. Si falla, la pasada sigue.
     let recogidas = null;
     try { recogidas = await recogerPendientes(puertoLotes(srv), { limite: 200, aLaVez: 5, hastaMs: empezo + RECOGER_HASTA_MS }); } catch (e) {

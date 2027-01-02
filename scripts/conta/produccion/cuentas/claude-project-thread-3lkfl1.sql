@@ -1,14 +1,14 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
 --
 -- REC2 y REC3 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda no cambia ninguna fila: todo tiene que salir igual. Mide la regla de Julio (02/01): cada cliente activo con cuota
--- tiene empresa en Sumied, carpeta en lectura y Cegid. Solo números. Solo los despachos con su Drive conectado. Con corte fijo, el 02/01/2027 a las 09:00 UTC.
+-- tiene empresa en Sumied, carpeta en lectura y Cegid. Solo números. Solo los despachos con su Drive conectado. Con corte fijo, el 02/01/2027 a las 09:00 UTC, y para las carpetas a las 11:30: se siguen poniendo según llegan documentos.
 with a as materialized ( -- quieta: solo cambia cuando un cliente empieza o deja de pagar, o una persona da de alta su empresa, pone su carpeta o enciende su subida a Cegid
   select p.id, t.solo_renta, e.id as empresa,
-         exists (select 1 from public.conta_drive_carpeta k where k.company_id = e.id and k.activa) as carpeta,
+         exists (select 1 from public.conta_drive_carpeta k where k.company_id = e.id and k.activa and k.creada_at < timestamptz '2027-01-02 11:30:00+00') as carpeta,
          exists (select 1 from public.conta_erp10_salida_empresa z where z.company_id = e.id and z.encendida and not coalesce(z.es_pruebas, false)) as cegid,
          exists (select 1 from public.conta_erp10_salida_empresa z where z.company_id = e.id) as cegid_puesto,
          exists (select 1 from public.conta_despacho_empresa d where d.account_id = t.account_id and d.party_id = p.id and d.company_id is null and d.origen = 'erp10') as en_cegid_sin_traer,
-         exists (select 1 from public.conta_drive_cliente h where h.account_id = t.account_id and h.party_id = p.id and h.activa) as tiene_carpeta
+         exists (select 1 from public.conta_drive_cliente h where h.account_id = t.account_id and h.party_id = p.id and h.activa and h.creada_at < timestamptz '2027-01-02 11:30:00+00') as tiene_carpeta
     from public.conta_crm_cliente_estado t
     join public.conta_drive_conexion x on x.account_id = t.account_id and x.estado = 'conectada'
     join public.party p on p.id = t.party_id and p.archived_at is null and p.created_at < timestamptz '2027-01-02 09:00:00+00'
@@ -28,4 +28,17 @@ select clave, valor::text from (
   union all select 10, 'marcados como solo renta', count(*) from a where solo_renta
   union all select 11, 'solo renta a los que les falta algo', count(*) from a where solo_renta and not (empresa is not null and carpeta and cegid)
   union all select 12, 'tope de empresas que se empiezan a leer solas (-1, sin tope)', coalesce(min(x.leer_solo), -1) from public.conta_drive_conexion x where x.estado = 'conectada' -- quieta: solo lo cambia una persona
+  union all select 13, 'apagadas: la subida se enciende sola a todos (1) o solo a los elegidos (0)', coalesce(max((c.subida = 'todos')::int), 0) from public.conta_erp10_traida_libros_cuenta c where c.account_id in (select x.account_id from public.conta_drive_conexion x where x.estado = 'conectada') -- quieta: solo lo cambia una persona
+  union all select 14, 'apagadas: elegidas, esperando a que su Cegid cuadre', count(*) from a join public.conta_erp10_salida_empresa z on z.company_id = a.empresa where not a.cegid and z.subida_elegida and z.recibidas_solas_en is null -- quieta: solo cambia cuando una persona elige, enciende o apaga un cliente, o cuando se enciende uno elegido
+  union all select 15, 'apagadas: ya se encendió o la apagó una persona', count(*) from a join public.conta_erp10_salida_empresa z on z.company_id = a.empresa where not a.cegid and z.recibidas_solas_en is not null -- quieta: solo cambia cuando una persona elige, enciende o apaga un cliente, o cuando se enciende uno elegido
+  union all select 16, 'apagadas: con su código de Cegid puesto', count(*) from a join public.conta_erp10_salida_empresa z on z.company_id = a.empresa where not a.cegid and nullif(btrim(z.codigo_erp10), '') is not null -- quieta: solo cambia cuando una persona elige, enciende o apaga un cliente, o cuando se enciende uno elegido
+  -- REC4 · los números de la búsqueda, cuando ya está puesta. Van cambiando mientras mira. Sin la función, nada.
+  union all
+  select 100 + (xpath('/row/orden/text()', r.x))[1]::text::int, 'REC4 · ' || (xpath('/row/orden/text()', r.x))[1]::text || ' · ' || (xpath('/row/clave/text()', r.x))[1]::text, (xpath('/row/valor/text()', r.x))[1]::text::bigint -- quieta: solo se mueve mientras esa búsqueda está mirando; acabada, no
+    from (select unnest(xpath('/table/row', query_to_xml(case when to_regprocedure('public._conta_drive_mirada_numeros(uuid)') is null then 'select 1 where false'
+            else 'select n.* from public.conta_drive_mirada m cross join lateral public._conta_drive_mirada_numeros(m.account_id) n' end, false, false, ''))) as x) r
+  union all
+  select 300 + (xpath('/row/orden/text()', r.x))[1]::text::int, 'REC5 · ' || (xpath('/row/orden/text()', r.x))[1]::text || ' · ' || (xpath('/row/clave/text()', r.x))[1]::text, (xpath('/row/valor/text()', r.x))[1]::text::bigint -- quieta: solo se mueve mientras esa búsqueda está mirando; acabada, no
+    from (select unnest(xpath('/table/row', query_to_xml(case when to_regprocedure('public._conta_drive_compartidas_numeros(uuid)') is null then 'select 1 where false'
+            else 'select n.* from public.conta_drive_compartida_busca m cross join lateral public._conta_drive_compartidas_numeros(m.account_id) n' end, false, false, ''))) as x) r
 ) t order by o;
