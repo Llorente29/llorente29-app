@@ -1,0 +1,4 @@
+# Las tres empresas vuelven a su cuenta y se quitan las funciones.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lmt8x4.sql
+supabase/vuelta-atras/20270102T0510_lmt8x4_mud2_piripiri_a_qbo.down.sql
+supabase/vuelta-atras/20270102T0500_lmt8x4_mud1_pasar_empresas_de_cuenta.down.sql
