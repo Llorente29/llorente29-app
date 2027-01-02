@@ -1,4 +1,3 @@
-# CTL1 y CTL2 · Que ningún documento del correo se pierda en silencio. Solo añaden; se pueden pasar dos veces.
-supabase/migrations/20270102T0900_b8ucmc_ctl1_control_del_correo.sql
-supabase/migrations/20270102T0910_b8ucmc_ctl2_recuperar_diciembre.sql
-supabase/staging/sql/20270102_b8ucmc_ctl1_control_del_correo_prueba.sql
+# WAF1 · Los ficheros que los clientes mandan por WhatsApp, a la carpeta del cliente. Solo añade; se puede pasar dos veces.
+supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql
+supabase/staging/sql/20270102_b8ucmc_waf1_ficheros_de_whatsapp_prueba.sql

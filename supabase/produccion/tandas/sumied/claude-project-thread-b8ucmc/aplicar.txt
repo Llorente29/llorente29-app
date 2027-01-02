@@ -1,7 +1,4 @@
-# CTL1 y CTL2 · Que ningún documento del correo se pierda en silencio. Rama claude/project-thread-b8ucmc.
-#   CTL1: dos tablas nuevas, tres columnas vacías en conta_drive_conexion, funciones nuevas y un reloj a las 6:30 UTC. Pone control_desde en hoy.
-#   CTL2: el control pasa a cuadrar desde el 1 de diciembre de 2026 (una fecha en las conexiones encendidas): recupera lo atrasado. Pide «autorizo».
-#   Nada en el camino del pedido.
+# WAF1 · Los ficheros que los clientes mandan por WhatsApp, a la carpeta del cliente. Rama claude/project-thread-b8ucmc.
+#   Solo añade: dos tablas nuevas, funciones nuevas y un reloj a las 6:35 UTC. No cambia ninguna función ni dato. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
-supabase/migrations/20270102T0900_b8ucmc_ctl1_control_del_correo.sql
-supabase/migrations/20270102T0910_b8ucmc_ctl2_recuperar_diciembre.sql
+supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql

@@ -20,7 +20,7 @@ import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { elMarco } from '../empresa'
 import { rest } from '../api'
-import { DESPACHO, simular } from './siembra'
+import { alMesPasadoSiAcabaDeEmpezar, DESPACHO, simular } from './siembra'
 import { encender } from '../d5/comun'
 import type { Locator, Page } from '@playwright/test'
 
@@ -79,6 +79,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
     const Q = r.datos?.[0]?.id
     if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
+    await alMesPasadoSiAcabaDeEmpezar(page)
     const sim = await simular(page, Q)
     // El marco del núcleo con la piel nueva, como lo ve QBO (cinta, módulos A·D·L·C·F·O·S): solo en lo que lee el navegador.
     await encender(page, ['conta_nucleo'])

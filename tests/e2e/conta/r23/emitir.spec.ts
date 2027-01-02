@@ -157,7 +157,9 @@ async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
     trabajo: null as null | { lecturas: number; serie1: Fila[]; contasimple: boolean }, relacionCuadra: true, guardadas: [] as Fila[],
     // F27 · ERP10 antes de emitir: que no conteste, una factura hecha fuera en su contabilidad (la 2026/2/37), o solo en su
     // facturación (aún sin contabilizar); y si ya se ha traído.
-    erp10Falla: false, erp10Contabilizada: false, erp10Facturada: false, traida: false }
+    erp10Falla: false, erp10Contabilizada: false, erp10Facturada: false, traida: false,
+    // La hora del navegador, si la prueba la fija: la de la lectura de Cegid ha de ser la misma.
+    ahora: null as Date | null }
   const de = (serie: string) => e.emitidas.filter((x) => x.serie === serie).length
   // R23f · La relación de cobros y facturas del mes (conta_qbo_relacion_del_mes): cuadra, salvo que la prueba diga otra cosa.
   await page.route(/\/rest\/v1\/rpc\/conta_qbo_relacion_del_mes/, (r) => objeto(r, relacionInventada(e.relacionCuadra, e.emitidas)))
@@ -251,7 +253,7 @@ async function simularEmitir(page: Page, vb = { total: 629.2, facturas: 4 }) {
     if (b.accion !== 'ultimas') return r.fallback()
     e.pedidas.push(b)
     const ultimo: Record<string, number> = { 1: 2749, 2: e.erp10Facturada || e.erp10Contabilizada ? 37 : 36, 3: 134 }
-    return objeto(r, { ok: true, ejercicio: 2026, leido_at: new Date().toISOString(), leidas: (b.series as string[]).map((x) => ({ serie: x, ultimo: ultimo[x] ?? null })),
+    return objeto(r, { ok: true, ejercicio: 2026, leido_at: (e.ahora ?? new Date()).toISOString(), leidas: (b.series as string[]).map((x) => ({ serie: x, ultimo: ultimo[x] ?? null })),
       frase: 'Leído de Cegid ahora: serie 1, la 2026/1/2749; serie 3, la 2026/3/134.' })
   })
   // F27 · «Traer lo nuevo de ERP10» antes de emitir: lo que Sumied ya conoce, las páginas de ERP10 y lo que entra.
@@ -437,6 +439,9 @@ async function abrirEmitir(page: Page) {
   const e = await simularEmitir(page)
   await revisadas(page, mandadas)
   e.vistoBueno = true
+  // Noviembre de 2026 se emite en diciembre de 2026: la numeración sale del año de ese día.
+  e.ahora = new Date('2026-12-04T10:00:00+01:00')
+  await page.clock.setFixedTime(e.ahora)
   await page.goto(`/conta/ventas/clientes-y-cuotas/facturar?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
   await pasoActivo(page, 4)
   await page.locator('[data-prueba="emitir-sumied"]').getByRole('button', { name: 'Emitir las facturas' }).click()

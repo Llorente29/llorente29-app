@@ -15,6 +15,7 @@
 //   · POST { accion: 'pasar', cuenta }: una pasada ahora (administrador o encargado).
 //   · CTL1 (02/01/2027): en la misma pasada, el CONTROL cuadra cada correo con ficheros de Gmail con lo que se ha copiado
 //     (conta_drive_correo): lo que no llega a su sitio queda apuntado con su porqué. Las reglas, en _shared/drive/control.ts.
+//   · WAF1 (02/01/2027): y los ficheros que mandan por WhatsApp (conta_drive_whatsapp; de Bitrix24 solo se lee). Las reglas, en _shared/drive/whatsapp.ts.
 //
 // Credenciales: las mismas del alta de Sumied en Google Cloud que el Gmail del CRM (CRM_GMAIL_CLIENT_ID y _SECRET). Hay que
 // dar de alta, en esa app, la vuelta https://<proyecto>.supabase.co/functions/v1/conta-drive-guardar y activar la API de Drive.
@@ -28,6 +29,8 @@ import { acceso as accesoGmail, abrirMensaje, direcciones, FalloCorreo, gmail, t
 import { consultaGmail, empresaPorContenido, reglaDe } from '../_shared/drive/proveedores.ts'
 import { cabeEnLaPasada, descodificarData, fetchDeAdjunto } from '../_shared/drive/adjunto.ts'
 import { adjuntosDe, consultaControl, estadoDe, nombreEnDrive, soloMirar, traeEnlace, traer, type AdjuntoCompleto, type Apunte, type Puertas } from '../_shared/drive/control.ts'
+import { adjuntosDelChat, bajarDeBitrix, type ArchivoDeChat } from '../_shared/drive/whatsapp.ts'
+import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
 import { porQueEsSuya } from '../_shared/drive/rastreo.ts'
 import { carpetaDelEnlace } from '../_shared/drive/lector.ts'
 import {
@@ -495,12 +498,89 @@ async function controlar(db: SupabaseClient, token: string, cuenta: string, madr
   if (delCrm.length < 100) await pedir('_conta_drive_control_mirado', { p_cuenta: cuenta, p_entero: entero })
 }
 
+const WHATSAPP_POR_PASADA = 20
+const esperar = (ms: number) => new Promise<void>((x) => setTimeout(x, ms))
+/** Un fallo de red de Deno lleva la dirección entera, que es la llave de Bitrix24: aquí se queda en una frase. */
+const sinDireccion = async (u: string, init?: RequestInit): Promise<Response> => {
+  try { return await fetch(u, { ...init, signal: AbortSignal.timeout(60_000) }) } catch { throw new Error('Bitrix24 no contesta.') }
+}
+
+/**
+ * WAF1 · Los ficheros que los clientes mandan por WhatsApp (conta_drive_whatsapp, que llena la copia de Bitrix24): a la carpeta del cliente, o por qué no.
+ * Se bajan con la clave de las tareas, que es la que puede leer ficheros; si no la hay, con la de la conexión.
+ */
+async function whatsapp(db: SupabaseClient, token: string, cuenta: string, madre: string, hastaMs: number, r: Resumen, bajado: Bajado, como: ComoCopiar): Promise<void> {
+  interface Uno { ref: string; momento_at: string; archivos: ArchivoDeChat[]; party_id: string | null; adjuntos: Apunte[]; crear_carpeta: boolean; quien: { party: string | null; motivo: string | null } }
+  const pedir = async <T>(f: string, p: Record<string, unknown>): Promise<T> => {
+    const { data, error } = await db.rpc(f, p)
+    if (error) throw new Error(`No se han podido mirar los ficheros de WhatsApp (${f}): ${error.message}`)
+    return data as T
+  }
+  if (Date.now() > hastaMs - 25_000) return
+  const toca = await pedir<Uno[]>('_conta_drive_whatsapp_toca', { p_cuenta: cuenta, p_limite: WHATSAPP_POR_PASADA })
+  if (!toca.length) return
+  let clave: string | null = null
+  const laClave = async (): Promise<string> => {
+    if (clave) return clave
+    const sec = await pedir<{ entorno: Entorno; url: string }[] | null>('conta_crm_secreto', { p_account: cuenta, p_crm: 'bitrix24' })
+    const con = sec?.[0]
+    if (!con?.url) throw new Error('No se han podido mirar los ficheros de WhatsApp: esta cuenta no tiene Bitrix24 conectado.')
+    const puede = await puedeLeer(db as never, cuenta, con.entorno)
+    if (!puede.lee) throw new Error(`No se han podido mirar los ficheros de WhatsApp: ${puede.porque}`)
+    const tareas = await pedir<string | null>('conta_crm_tareas_clave_secreto', { p_account: cuenta })
+    const mismo = tareas && /^https:\/\//.test(tareas.trim()) && new URL(tareas.trim()).host === new URL(con.url.trim()).host
+    return (clave = (mismo ? tareas! : con.url).trim())
+  }
+  let seguidos = 0
+  for (const u of toca) {
+    if (Date.now() > hastaMs - 25_000) return
+    const apuntar = (extra: Record<string, unknown>) => pedir('_conta_drive_whatsapp_apuntar', { p: { cuenta, ref: u.ref, ...extra } })
+    const cerrar = (a: Apunte[], motivo = 'adjuntos') => { const estado = estadoDe(a); return { adjuntos: a, estado, motivo: estado === 'completo' ? null : motivo } }
+    const adjuntos = adjuntosDelChat(u.archivos)
+    const party = u.party_id ?? u.quien.party
+    let empezado = false
+    try {
+      if (!party && u.quien.motivo === 'ignorado') { await apuntar({ estado: 'cerrado', motivo: 'ignorado', adjuntos: soloMirar(adjuntos, 'ignorado') }); continue }
+      const c = party ? await como.cliente(party) : null
+      if (!c || !c.activa) { const m = c ? 'cliente_apagado' : u.quien.motivo ?? 'sin_cliente'; await apuntar({ party_id: party, ...cerrar(soloMirar(adjuntos, m), m) }); continue }
+      await apuntar({ party_id: party, estado: 'mirando' }) // el intento, antes de bajar nada (GDR1c)
+      empezado = true
+      let carpeta = ''
+      if (soloMirar(adjuntos, 'x').some((x) => x.m === 'x')) {
+        try { carpeta = await carpetaDe(db, token, cuenta, madre, c, como.hijas, r, u.crear_carpeta) } catch (e) {
+          if (!(e instanceof CarpetaDudosa)) throw e
+          await apuntar({ party_id: party, carpetas: e.carpetas, ...cerrar(soloMirar(adjuntos, 'carpeta_dudosa'), 'carpeta_dudosa') }); continue
+        }
+      }
+      const t = await traer(adjuntos, u.adjuntos, {
+        bajar: async (a) => { const b = await bajarDeBitrix(sinDireccion, await laClave(), esperar, a.id); bajado.bytes += b?.length ?? 0; return b },
+        copiar: async (f) => {
+          const x = await copiar(db, token, cuenta, carpeta, c, { ...f, momento: u.momento_at, canal: 'whatsapp', mensaje: null, colaId: null }, como.rutas)
+          if (x === 'guardado') r.copiados++; else r.repetidos++
+          return x
+        },
+        cabe: (n) => cabeEnLaPasada(bajado.bytes, n), hayTiempo: () => Date.now() <= hastaMs - 15_000,
+      })
+      await apuntar({ party_id: party, ...(t.aMedias ? { adjuntos: t.apuntes, estado: 'mirando' } : cerrar(t.apuntes)) })
+      if (t.aMedias) return
+      seguidos = 0
+    } catch (e) {
+      if (e instanceof FalloEscritura && e.tipo === 'permiso') throw e
+      if (e instanceof FalloEscritura && e.tipo === 'no_esta' && party) await db.from('conta_drive_cliente').delete().eq('account_id', cuenta).eq('party_id', party)
+      r.fallos++
+      console.error(`conta-drive-guardar · ${u.ref} · ${(e as Error).message}`)
+      if (!empezado || ++seguidos >= 3) throw e
+    }
+  }
+}
+
 async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
   const { data: tomada } = await db.rpc('_conta_drive_guardar_tomar', { p_cuenta: cuenta })
   if (tomada !== true) return { ok: true, texto: 'Ya se está pasando: espera un momento.' }
   const r: Resumen = { copiados: 0, repetidos: 0, saltados: 0, carpetasCreadas: 0, correos: 0, fallos: 0 }
   let fallo: string | null = null
   let demo = false
+  let falloWhatsapp: string | null = null
   try {
     // Una cuenta de demostración no escribe en ningún Drive.
     if (!(await cuentaPuedeSalir(db, cuenta))) { demo = true; throw new Error(EN_LA_DEMO) }
@@ -603,6 +683,12 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
         console.error(`conta-drive-guardar · ${m.mensaje_id} · ${(e as Error).message}`) // el intento ya está apuntado (arriba)
       }
     }
+    // 2b · WAF1 · Lo que llega por WhatsApp. Un fallo suyo no para el correo: se dice al acabar.
+    try { await whatsapp(db, token, cuenta, con.carpeta_madre_id, hastaMs, r, bajado, { hijas, rutas, cliente }) } catch (e) {
+      if (e instanceof FalloEscritura && e.tipo === 'permiso') throw e
+      falloWhatsapp = (e as Error).message
+      console.error(`conta-drive-guardar · WhatsApp · ${cuenta} · ${falloWhatsapp}`)
+    }
     // 3 · Facturas de proveedores apuntadas por el despacho (GDP1).
     await proveedores(db, token, cuenta, hastaMs, r, bajado)
     // 4 · CTL1 · El control: cada correo con ficheros, cuadrado contra Gmail.
@@ -612,6 +698,7 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
     if (e instanceof FalloEscritura && e.tipo === 'permiso') await db.rpc('_conta_drive_quitar', { p_cuenta: cuenta, p_estado: 'reconectar', p_motivo: fallo })
     if (!demo) console.error(`conta-drive-guardar · ${cuenta} · ${fallo}`)
   }
+  fallo ??= falloWhatsapp
   const texto = demo ? EN_LA_DEMO : fallo ? `No se ha podido guardar: ${fallo}`
     : `${r.correos} ${r.correos === 1 ? 'correo mirado' : 'correos mirados'}: ${r.copiados} ${r.copiados === 1 ? 'fichero copiado' : 'ficheros copiados'}, ${r.repetidos} repetidos, ${r.saltados} sin copiar (firmas, nóminas…)${r.carpetasCreadas ? `, ${r.carpetasCreadas} ${r.carpetasCreadas === 1 ? 'carpeta de cliente creada' : 'carpetas de cliente creadas'}` : ''}${r.proveedores ? `, ${r.proveedores} ${r.proveedores === 1 ? 'correo de proveedor' : 'correos de proveedores'}` : ''}${r.fallos ? `, ${r.fallos} con fallo (se reintenta)` : ''}.`
   await db.rpc('_conta_drive_guardar_acabar', { p_cuenta: cuenta, p_texto: texto, p_fallo: fallo })

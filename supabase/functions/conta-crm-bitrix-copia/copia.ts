@@ -248,6 +248,45 @@ export function mensajesDeHistorial(r: unknown): { id: string; direccion: 'entra
   return out
 }
 
+export interface MensajeConFicheros { id: string; momento: string; ficheros: { id: string; nombre: string; bytes: number }[] }
+
+/**
+ * WAF1 · Los mensajes del cliente que traen ficheros, tengan texto o no. El mensaje dice los suyos en params (FILE_ID o fileId, según la versión de
+ * Bitrix24) y `files` su nombre y tamaño. Un fichero del cliente que ningún mensaje reclama cuenta como un mensaje propio: no se pierde.
+ */
+export function ficherosDeHistorial(r: unknown): MensajeConFicheros[] {
+  const res = (r as { result?: { message?: unknown; users?: unknown; files?: unknown } } | null)?.result
+  const crudos = Array.isArray(res?.message) ? res!.message as Fila[] : Object.values((res?.message ?? {}) as Record<string, Fila>)
+  const usuarios = (res?.users ?? {}) as Record<string, Fila>
+  const files = new Map((Array.isArray(res?.files) ? res!.files as Fila[] : Object.values((res?.files ?? {}) as Record<string, Fila>)).map((f) => [texto(f.id), f]))
+  const delCliente = (autor: string) => {
+    const u = usuarios[autor] ?? {}
+    return u.connector === true || u.extranet === true || texto(u.external_auth_id) === 'imconnector'
+  }
+  const uno = (id: string) => ({ id, nombre: texto(files.get(id)?.name) || `archivo-${id}`, bytes: Number(files.get(id)?.size) || 0 })
+  const out: MensajeConFicheros[] = []
+  const vistos = new Set<string>()
+  for (const m of crudos) {
+    const p = (m.params && !Array.isArray(m.params) ? m.params : {}) as Fila
+    const de = p.FILE_ID ?? p.fileId
+    const ids = (Array.isArray(de) ? de : de && typeof de === 'object' ? Object.values(de) : de ? [de] : []).map(texto).filter((x) => /^\d+$/.test(x))
+    for (const id of ids) vistos.add(id)
+    if (!ids.length || p.IS_DELETED === 'Y' || !texto(m.date) || !delCliente(texto(m.author_id ?? m.senderid ?? m.senderId))) continue
+    out.push({ id: texto(m.id), momento: texto(m.date), ficheros: ids.map(uno) })
+  }
+  for (const [id, f] of files) {
+    const momento = texto(f.date)
+    if (!vistos.has(id) && /^\d+$/.test(id) && momento && delCliente(texto(f.authorid ?? f.authorId))) out.push({ id, momento, ficheros: [uno(id)] })
+  }
+  return out
+}
+
+/** WAF1 · La página siguiente del historial de una sesión (trae 200 mensajes como mucho); null si no hay más. */
+export function paginaSiguiente(r: unknown): { LAST_ID: unknown; LAST_DATE?: unknown } | null {
+  const x = (r as { result?: Fila } | null)?.result
+  return x?.hasNextPage === true && x.nextId ? { LAST_ID: x.nextId, ...(x.nextDate ? { LAST_DATE: x.nextDate } : {}) } : null
+}
+
 // ── CRM07 · Las líneas de producto de las negociaciones y la definición de los campos ───────────────────────────
 
 /** Una página de líneas de producto de varias negociaciones a la vez (ownerType D = negociación). */
