@@ -16,6 +16,7 @@
 //   · CTL1 (02/01/2027): en la misma pasada, el CONTROL cuadra cada correo con ficheros de Gmail con lo que se ha copiado
 //     (conta_drive_correo): lo que no llega a su sitio queda apuntado con su porqué. Las reglas, en _shared/drive/control.ts.
 //   · WAF1 (02/01/2027): y los ficheros que mandan por WhatsApp (conta_drive_whatsapp; de Bitrix24 solo se lee). Las reglas, en _shared/drive/whatsapp.ts.
+//   · REC3 (02/01/2027): y la carpeta de cada cliente activo, sin esperar a su primer documento, si el despacho lo tiene encendido.
 //
 // Credenciales: las mismas del alta de Sumied en Google Cloud que el Gmail del CRM (CRM_GMAIL_CLIENT_ID y _SECRET). Hay que
 // dar de alta, en esa app, la vuelta https://<proyecto>.supabase.co/functions/v1/conta-drive-guardar y activar la API de Drive.
@@ -255,6 +256,31 @@ async function apuntarCorreo(db: SupabaseClient, cuenta: string, buzon: string, 
 const saltados = (apuntes: Apunte[]) => apuntes.filter((x) => x.e === 'logo' || x.e === 'otro' || x.e === 'falta').length
 
 const CORREOS_PROVEEDOR_POR_PASADA = 8
+const CARPETAS_POR_PASADA = 8
+
+/**
+ * REC3 · La carpeta de cada cliente activo, sin esperar a su primer documento. A quién le toca lo dice la base, y solo con el interruptor del despacho
+ * encendido. Si puede que ya la tenga, no se crea otra: se apunta para que lo diga una persona y no se vuelve a mirar hasta el día siguiente.
+ */
+async function carpetasDeActivos(db: SupabaseClient, token: string, cuenta: string, madre: string, hastaMs: number, r: Resumen, como: Pick<ComoCopiar, 'hijas' | 'cliente'>): Promise<void> {
+  const { data, error } = await db.rpc('_conta_drive_activos_sin_carpeta', { p_cuenta: cuenta, p_limite: CARPETAS_POR_PASADA })
+  if (error) throw new Error(`No se ha podido mirar a qué clientes activos les falta carpeta: ${error.message}`)
+  for (const party of (data ?? []) as string[]) {
+    if (Date.now() > hastaMs - 40_000) return
+    let texto: string | null = null
+    try {
+      const c = await como.cliente(party)
+      if (!c) continue
+      await carpetaDe(db, token, cuenta, madre, c, como.hijas, r)
+    } catch (e) {
+      // Google caído, sin cuota o sin permiso no es culpa de este cliente: se deja para la pasada siguiente.
+      if (e instanceof FalloEscritura) throw e
+      texto = (e as Error).message
+    }
+    const { error: eApunte } = await db.rpc('_conta_drive_activo_mirado', { p_cuenta: cuenta, p_party: party, p_texto: texto })
+    if (eApunte) throw new Error(`No se ha podido apuntar la carpeta de un cliente activo: ${eApunte.message}`)
+  }
+}
 
 /**
  * GDP1 · Pasada 3: las facturas de proveedores. Por cada buzón compartido conectado, busca en Gmail los correos con adjunto de los
@@ -581,6 +607,7 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
   let fallo: string | null = null
   let demo = false
   let falloWhatsapp: string | null = null
+  let falloCarpetas: string | null = null
   try {
     // Una cuenta de demostración no escribe en ningún Drive.
     if (!(await cuentaPuedeSalir(db, cuenta))) { demo = true; throw new Error(EN_LA_DEMO) }
@@ -689,6 +716,12 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
       falloWhatsapp = (e as Error).message
       console.error(`conta-drive-guardar · WhatsApp · ${cuenta} · ${falloWhatsapp}`)
     }
+    // 2c · REC3 · La carpeta de los clientes activos. Antes del control, que gasta el tiempo que queda. Un fallo suyo no para lo demás.
+    try { await carpetasDeActivos(db, token, cuenta, con.carpeta_madre_id, hastaMs, r, { hijas, cliente }) } catch (e) {
+      if (e instanceof FalloEscritura && e.tipo === 'permiso') throw e
+      falloCarpetas = (e as Error).message
+      console.error(`conta-drive-guardar · carpetas de activos · ${cuenta} · ${falloCarpetas}`)
+    }
     // 3 · Facturas de proveedores apuntadas por el despacho (GDP1).
     await proveedores(db, token, cuenta, hastaMs, r, bajado)
     // 4 · CTL1 · El control: cada correo con ficheros, cuadrado contra Gmail.
@@ -698,7 +731,7 @@ async function pasar(db: SupabaseClient, cuenta: string, hastaMs: number) {
     if (e instanceof FalloEscritura && e.tipo === 'permiso') await db.rpc('_conta_drive_quitar', { p_cuenta: cuenta, p_estado: 'reconectar', p_motivo: fallo })
     if (!demo) console.error(`conta-drive-guardar · ${cuenta} · ${fallo}`)
   }
-  fallo ??= falloWhatsapp
+  fallo ??= falloWhatsapp ?? falloCarpetas
   const texto = demo ? EN_LA_DEMO : fallo ? `No se ha podido guardar: ${fallo}`
     : `${r.correos} ${r.correos === 1 ? 'correo mirado' : 'correos mirados'}: ${r.copiados} ${r.copiados === 1 ? 'fichero copiado' : 'ficheros copiados'}, ${r.repetidos} repetidos, ${r.saltados} sin copiar (firmas, nóminas…)${r.carpetasCreadas ? `, ${r.carpetasCreadas} ${r.carpetasCreadas === 1 ? 'carpeta de cliente creada' : 'carpetas de cliente creadas'}` : ''}${r.proveedores ? `, ${r.proveedores} ${r.proveedores === 1 ? 'correo de proveedor' : 'correos de proveedores'}` : ''}${r.fallos ? `, ${r.fallos} con fallo (se reintenta)` : ''}.`
   await db.rpc('_conta_drive_guardar_acabar', { p_cuenta: cuenta, p_texto: texto, p_fallo: fallo })

@@ -1,8 +1,9 @@
 {
- "_que": "REC2 · la regla de los clientes activos y su aviso. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "REC2 y REC3 · la regla de los clientes activos, su aviso y su carpeta. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-02T07:45Z",
  "tanda": {
-  "supabase/migrations/20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera.sql": "1cea9ffcb7796ded840a6b7898d93bc8"
+  "supabase/migrations/20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera.sql": "1cea9ffcb7796ded840a6b7898d93bc8",
+  "supabase/migrations/20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia.sql": "9d8e341131007817e4cb5c59f4e445d7"
  },
  "contexto": {
   "tablas": [],

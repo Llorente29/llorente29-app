@@ -1,6 +1,6 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
 --
--- REC2 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda no cambia ninguna fila: todo tiene que salir igual. Mide la regla de Julio (02/01): cada cliente activo con cuota
+-- REC2 y REC3 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda no cambia ninguna fila: todo tiene que salir igual. Mide la regla de Julio (02/01): cada cliente activo con cuota
 -- tiene empresa en Sumied, carpeta en lectura y Cegid. Solo números. Solo los despachos con su Drive conectado. Con corte fijo, el 02/01/2027 a las 09:00 UTC.
 with a as materialized ( -- quieta: solo cambia cuando un cliente empieza o deja de pagar, o una persona da de alta su empresa, pone su carpeta o enciende su subida a Cegid
   select p.id, t.solo_renta, e.id as empresa,
@@ -27,4 +27,5 @@ select clave, valor::text from (
   union all select 9, 'sin carpeta de cliente en Drive', count(*) from a where not tiene_carpeta and not carpeta
   union all select 10, 'marcados como solo renta', count(*) from a where solo_renta
   union all select 11, 'solo renta a los que les falta algo', count(*) from a where solo_renta and not (empresa is not null and carpeta and cegid)
+  union all select 12, 'tope de empresas que se empiezan a leer solas (-1, sin tope)', coalesce(min(x.leer_solo), -1) from public.conta_drive_conexion x where x.estado = 'conectada' -- quieta: solo lo cambia una persona
 ) t order by o;
