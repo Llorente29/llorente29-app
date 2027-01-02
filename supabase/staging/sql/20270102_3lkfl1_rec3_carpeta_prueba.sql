@@ -68,6 +68,13 @@ begin
   if has_function_privilege('authenticated', 'public._conta_drive_activos_sin_carpeta(uuid,integer)', 'execute') or has_function_privilege('authenticated', 'public._conta_drive_activo_mirado(uuid,uuid,text)', 'execute')
      or has_function_privilege('authenticated', 'public._conta_activos_a_punto(integer)', 'execute') then raise exception 'REC3 6 · abiertas'; end if;
 end $$;
+-- REC3b · el encendido y su vuelta atrás, sobre este despacho (los demás de la base, desconectados mientras dura la prueba).
+update public.conta_drive_conexion set activa = false where account_id <> pg_temp.i('a0');
+update public.conta_drive_conexion set carpetas_de_activos = false;
+\i supabase/migrations/20270102T1510_3lkfl1_rec3b_encender_las_carpetas.sql
+do $$ begin if not (select carpetas_de_activos from public.conta_drive_conexion where account_id = pg_temp.i('a0')) then raise exception 'REC3b · no enciende'; end if; end $$;
+\i supabase/vuelta-atras/20270102T1510_3lkfl1_rec3b_encender_las_carpetas.down.sql
+do $$ begin if exists (select 1 from public.conta_drive_conexion where carpetas_de_activos) then raise exception 'REC3b · no apaga'; end if; end $$;
 \i supabase/vuelta-atras/20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia.down.sql
 do $$ begin
   if to_regclass('public.conta_drive_sin_carpeta') is not null then raise exception 'REC3 · la vuelta atrás deja la tabla'; end if;
