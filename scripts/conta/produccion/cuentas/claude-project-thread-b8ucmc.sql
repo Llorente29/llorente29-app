@@ -2,8 +2,8 @@
 --
 -- ENG1 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda solo cambia dos funciones: todo esto tiene que salir igual.
 -- Además mide, para Julio (02/01), qué empresas reciben documentos en su carpeta de Drive y no tienen ninguna carpeta que Sumied lea, y cómo va la copia de WhatsApp.
--- Solo números: ni nombres ni importes. Con corte fijo, el 02/01/2027 a las 08:30 UTC.
-with k as materialized (select timestamptz '2027-01-02 08:30:00+00' corte),
+-- Solo números: ni nombres ni importes. Con corte fijo, el 02/01/2027 a las 08:45 UTC.
+with k as materialized (select timestamptz '2027-01-02 08:45:00+00' corte),
 cx as materialized (select account_id from public.conta_drive_conexion where estado = 'conectada'), -- quieta: solo cambia cuando una persona conecta un Drive
 recibe as materialized (
   select g.account_id, g.party_id, count(*) n from public.conta_drive_guardado g, k
@@ -34,9 +34,23 @@ w as materialized (select estado, motivo, intentos from public.conta_drive_whats
 b as materialized (select cursores->'ficheros' f, ultima_pasada->'chats' ch, ultimo_error_at, ultima_pasada_at, carga_inicial_at from public.conta_crm_bitrix_copia where encendida), -- quieta: una fila por despacho
 p as materialized (
   select i.id from public.supplier_invoice i, k where i.company_id in (select company_id from public.conta_alta_sociedad) and i.status = 'en_revision' and i.discarded_at is null
-     and i.raw_document_url is not null and i.invoice_date between date '2026-01-01' and date '2026-09-30' and i.created_at < k.corte)
+     and i.raw_document_url is not null and i.invoice_date between date '2026-01-01' and date '2026-09-30' and i.created_at < k.corte),
+serv as materialized (
+  select l.account_id, l.party_id, l.servicio_id from public.conta_linea l where l.tipo = 'cuota' and l.party_id is not null and (l.hasta is null or l.hasta > date '2027-01-01') and l.created_at < (select corte from k)
+  union select c.account_id, c.party_id, x.servicio_id from public.conta_cliente_paquete c join public.conta_paquete_linea x on x.paquete_id = c.paquete_id
+         where (c.hasta is null or c.hasta > date '2027-01-01') and c.created_at < (select corte from k)),
+q as materialized (
+  select u.*, exists (select 1 from serv v where v.account_id = u.account_id and v.party_id = u.party_id) cuota,
+         exists (select 1 from serv v join public.conta_servicio z on z.id = v.servicio_id where v.account_id = u.account_id and v.party_id = u.party_id
+                  and z.nombre || ' ' || coalesce(z.incluye, '') || ' ' || z.clave ~* '(contab|fiscal|impuest|iva|aut[oó]nom|sociedad|empresa)') lleva,
+         exists (select 1 from serv v join public.conta_servicio z on z.id = v.servicio_id where v.account_id = u.account_id and v.party_id = u.party_id
+                  and z.nombre || ' ' || z.clave ~* '(labor|n[oó]min|emplead|trabajador)') laboral
+    from (select account_id, party_id, docs, estado, solo_renta, true empresa from t where not lee and not contable
+          union all select r.account_id, r.party_id, r.n, coalesce(s.estado, ''), coalesce(s.solo_renta, false), false
+            from recibe r left join public.conta_crm_cliente_estado s on s.party_id = r.party_id -- quieta: se calcula de noche
+           where not exists (select 1 from e where e.account_id = r.account_id and e.party_id = r.party_id)) u)
 select clave, valor::text from (
-  select 1 o, 'asientos' clave, count(*) valor from public.journal_entry, k where created_at < k.corte
+  select 1 o, 'asientos' clave, count(*) valor from public.journal_entry where created_at < timestamptz '2027-01-02 08:45:00+00'
   union all select 2, 'empresas con Drive conectado', count(*) from t
   union all select 3, 'sin carpeta en lectura', count(*) from t where not lee
   union all select 4, 'sin lectura · con ficha de cliente', count(*) from t where not lee and party_id is not null
@@ -84,4 +98,23 @@ select clave, valor::text from (
   union all select 46, 'lectura · tope en dólares', coalesce(sum(round((public._conta_drive_gasto(account_id)->>'tope')::numeric)), 0)::bigint from cx
   union all select 47, 'de enero a septiembre · por revisar con documento', count(*) from p
   union all select 48, 'de enero a septiembre · chocan con lo ya apuntado', count(*) from p where public.conta_recibida_repetida(p.id) is not null
+  union all select 49, 'sin llevar · activas con empresa', count(*) from q where empresa and estado <> 'inactivo' and not solo_renta
+  union all select 50, 'sin llevar · activas con empresa y cuota', count(*) from q where empresa and estado <> 'inactivo' and not solo_renta and cuota
+  union all select 51, 'sin llevar · activas con empresa y cuota de contabilidad o impuestos', count(*) from q where empresa and estado <> 'inactivo' and not solo_renta and lleva
+  union all select 52, 'reciben con empresa', count(*) from q where empresa and docs > 0
+  union all select 53, 'reciben con empresa · inactivas', count(*) from q where empresa and docs > 0 and estado = 'inactivo'
+  union all select 54, 'reciben con empresa · con cuota', count(*) from q where empresa and docs > 0 and cuota
+  union all select 55, 'reciben con empresa · con cuota de contabilidad o impuestos', count(*) from q where empresa and docs > 0 and lleva
+  union all select 56, 'reciben con empresa · con laboral', count(*) from q where empresa and docs > 0 and laboral
+  union all select 57, 'reciben sin empresa', count(*) from q where not empresa
+  union all select 58, 'reciben sin empresa · inactivos', count(*) from q where not empresa and estado = 'inactivo'
+  union all select 59, 'reciben sin empresa · solo renta', count(*) from q where not empresa and solo_renta
+  union all select 60, 'reciben sin empresa · con cuota', count(*) from q where not empresa and cuota
+  union all select 61, 'reciben sin empresa · con cuota de contabilidad o impuestos', count(*) from q where not empresa and lleva
+  union all select 62, 'reciben sin empresa · con laboral', count(*) from q where not empresa and laboral
+  union all select 63, 'documentos de los que tienen cuota de contabilidad o impuestos', coalesce(sum(docs), 0) from q where lleva
+  union all select 64, 'bitrix · error de permiso', count(*) from public.conta_crm_bitrix_copia where encendida and ultimo_error ~* 'permis|scope|denied' -- quieta: una fila por despacho
+  union all select 65, 'bitrix · error de tiempo o de límite', count(*) from public.conta_crm_bitrix_copia where encendida and ultimo_error ~* 'time|limit|tard|aborted' -- quieta: una fila por despacho
+  union all select 66, 'bitrix · error de la base', count(*) from public.conta_crm_bitrix_copia where encendida and ultimo_error ~* '^(_?conta_|rpc)' -- quieta: una fila por despacho
+  union all select 67, 'bitrix · minuto del error', coalesce(max(to_char(ultimo_error_at, 'YYYYMMDDHH24MI')::bigint), 0) from public.conta_crm_bitrix_copia where encendida -- quieta: una fila por despacho
 ) t order by o;
