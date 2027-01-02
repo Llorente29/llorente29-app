@@ -1375,6 +1375,16 @@
   "pestana": "Vencimientos"
  },
  {
+  "id": "laboral.cno",
+  "etiqueta": "CNO de la plantilla",
+  "icono": "personas",
+  "ruta": "laboral/cno",
+  "prefijos": [
+   "laboral/cno"
+  ],
+  "pestana": "CNO de la plantilla"
+ },
+ {
   "id": "laboral.equipo",
   "etiqueta": "Equipo",
   "icono": "personas",

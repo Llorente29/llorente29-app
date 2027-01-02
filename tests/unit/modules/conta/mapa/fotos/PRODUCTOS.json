@@ -377,6 +377,15 @@
     ]
    },
    {
+    "id": "cno",
+    "etiqueta": "CNO de la plantilla",
+    "icono": "certificados",
+    "ruta": "laboral/cno",
+    "prefijos": [
+     "laboral/cno"
+    ]
+   },
+   {
     "id": "equipo",
     "etiqueta": "Equipo",
     "icono": "usuarios",

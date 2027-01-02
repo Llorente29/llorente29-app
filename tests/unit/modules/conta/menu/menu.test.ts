@@ -270,7 +270,7 @@ describe('ASP1 · el menú de Laboral', () => {
     expect(pedidas.map((x) => x.join('|')).filter((x) => !hay.has(x))).toEqual([])
   })
   it('las pantallas de antes del cambio siguen teniendo sitio, y las hechas después', () => {
-    const deAntes = ['laboralTodas', 'laboralVencimientos', 'laboralEquipo', 'laboralAlta', 'ausencias', 'nominas', 'formacion', 'centros', 'portal', 'laboralImportar', 'laboralEmpresa',
+    const deAntes = ['laboralTodas', 'laboralVencimientos', 'laboralCno', 'laboralEquipo', 'laboralAlta', 'ausencias', 'nominas', 'formacion', 'centros', 'portal', 'laboralImportar', 'laboralEmpresa',
       // ASP6b
       'nominasVa', 'nominasResumen',
       // ASP7b

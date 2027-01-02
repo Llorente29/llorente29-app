@@ -25,7 +25,7 @@ const ANTES = JSON.parse(readFileSync(join(__dirname, 'foto-antes.json'), 'utf8'
 const ASESORIAS = new Set(HOY.filter((e) => e.asesoria).map((e) => e.quien))
 const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => {
   const v = conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))
-  return [c, conAutomatizacion(conConvenios(conVencimientos(conAlta(ASESORIAS.has(quien) ? conLab3a(v) : v))))]
+  return [c, conAutomatizacion(conConvenios(conCno(conVencimientos(conAlta(ASESORIAS.has(quien) ? conLab3a(v) : v)))))]
 }))
 
 /**
@@ -104,6 +104,17 @@ function conVencimientos(v: unknown): unknown {
   if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
   const menu = x.menu.map((l) => l.replace(/^(laboral: (?:empresas )?)equipo /, '$1vencimientos equipo '))
   const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.equipo' ? ['ir.laboral.vencimientos', o] : [o]))
+  return { ...x, menu, ordenes }
+}
+
+/**
+ * CNO1 (02/01) · Y «CNO de la plantilla», para quien tiene Laboral: justo detrás de «Vencimientos».
+ */
+function conCno(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
+  const menu = x.menu.map((l) => l.replace(/^(laboral: (?:empresas )?vencimientos) /, '$1 cno '))
+  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.vencimientos' ? [o, 'ir.laboral.cno'] : [o]))
   return { ...x, menu, ordenes }
 }
 
