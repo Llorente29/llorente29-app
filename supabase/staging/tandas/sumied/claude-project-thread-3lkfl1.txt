@@ -1,6 +1,8 @@
-# REC1, REC2 y REC3 · Qué falta por llegar, la regla, el aviso y la carpeta desde el primer día. Se pueden pasar dos veces.
+# REC1 a REC4 · Qué falta por llegar, la regla, el aviso y la carpeta desde el primer día. Se pueden pasar dos veces.
 supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql
 supabase/migrations/20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera.sql
 supabase/migrations/20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia.sql
+supabase/migrations/20270102T1700_3lkfl1_rec4_cuantas_carpetas_tiene_cada_uno.sql
 supabase/staging/sql/20270102_3lkfl1_rec2_aviso_prueba.sql
 supabase/staging/sql/20270102_3lkfl1_rec3_carpeta_prueba.sql
+supabase/staging/sql/20270102_3lkfl1_rec4_mirada_prueba.sql
