@@ -1,0 +1,3 @@
+# A1 · Bandeja de envíos laborales (lab_envio): cuatro tablas y sus funciones, todo nuevo. Se puede pasar dos veces.
+supabase/migrations/20270102T1600_16slzu_lab_envio.sql
+supabase/staging/sql/20270102_16slzu_lab_envio_prueba.sql
