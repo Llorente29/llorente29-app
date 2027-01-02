@@ -3,6 +3,7 @@ import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { adjuntosDe, estadoDe, mirarAdjunto, nombreEnDrive, soloMirar, traeEnlace, traer, type Apunte, type Puertas } from '../../../supabase/functions/_shared/drive/control'
 import { descodificarSegunLlega } from '../../../supabase/functions/_shared/drive/adjunto'
+import { gmail } from '../../../supabase/functions/conta-crm-correo-gmail/correo'
 import { subirFichero } from '../../../supabase/functions/_shared/drive/escritor'
 import { destino, nombreFichero } from '../../../supabase/functions/_shared/drive/guardar'
 import { porQueNoSeLee } from '../../../supabase/functions/_shared/drive/aPunto'
@@ -43,14 +44,25 @@ describe('CTL1 · qué se hace con cada adjunto', () => {
     expect(mirarAdjunto(A('diciembre.zip')).que).toBe('abrir')
     expect(mirarAdjunto(A('diciembre', { tipo: 'application/x-zip-compressed' })).que).toBe('abrir')
     expect(mirarAdjunto(A('todo.rar')).que).toBe('a_mano')
-    expect(mirarAdjunto(A('video.mp4'))).toEqual({ que: 'falta', m: 'formato' })
+    expect(mirarAdjunto(A('video.mp4'))).toEqual({ que: 'a_mano', m: 'formato_raro' })
     expect(mirarAdjunto(A('enorme.pdf', { tamano: 50e6 }))).toEqual({ que: 'falta', m: 'grande' })
     expect(mirarAdjunto(A('Nóminas diciembre.xlsx'))).toEqual({ que: 'otro', m: 'otro_documento' })
     expect(mirarAdjunto(A('logo.png', { tipo: 'image/png', tamano: 3000 })).que).toBe('logo')
     expect(mirarAdjunto(A('cita.ics')).que).toBe('logo')
     expect(mirarAdjunto(A('grande.pdf', { tamano: 36e6 })).que).toBe('copiar')
-    expect(mirarAdjunto(A('winmail.dat'))).toEqual({ que: 'falta', m: 'formato' })
+    expect(mirarAdjunto(A('winmail.dat'))).toEqual({ que: 'a_mano', m: 'formato_raro' })
+    expect(mirarAdjunto(A('raro.abc'), true)).toEqual({ que: 'falta', m: 'formato' })
     expect(mirarAdjunto(A('ingresos.xlsx'), true)).toEqual({ que: 'falta', m: 'formato' })
+  })
+  it('una imagen pequeña con nombre de foto o de tique se copia; con nombre de firma, no', () => {
+    const im = (n: string, tamano = 60_000) => mirarAdjunto(A(n, { tipo: 'image/jpeg', tamano, enLinea: 'c1' })).que
+    for (const n of ['IMG_9246.jpeg', 'ticket gasolina.jpg', 'Factura 12.png', 'WhatsApp Image 1.jpeg', '20261214_101010.jpg']) expect(im(n), n).toBe('copiar')
+    for (const n of ['image001.png', 'logo.png', 'Outlook-abc.png', 'facebook.png', 'firma.jpg']) expect(im(n), n).toBe('logo')
+  })
+  it('si Google no contesta, es un fallo que se dice y no una pasada colgada', async () => {
+    const mudo = (async (_u: string, i?: RequestInit) => { if (!i?.signal) throw new Error('sin plazo'); throw new DOMException('fin', 'TimeoutError') }) as never
+    await expect(gmail(mudo, 't', '/messages/1')).rejects.toMatchObject({ tipo: 'otro', message: 'Gmail no contesta.' })
+    await expect(subirFichero(mudo, 't', 'p', 'a.pdf', new Uint8Array(3), 'application/pdf', 'h')).rejects.toMatchObject({ tipo: 'otro', message: 'Google Drive no contesta.' })
   })
   it('no se salta un fichero que Gmail manda sin nombre o con el contenido dentro', () => {
     const r = adjuntosDe({ id: 'm', payload: { mimeType: 'multipart/mixed', parts: [
@@ -95,8 +107,8 @@ describe('CTL1 · los ZIP', () => {
     const z = zip([{ n: 'facturas/' }, { n: 'facturas/uno.pdf', b: pdf('1') }, { n: '__MACOSX/._uno.pdf', b: pdf('x') }, { n: 'mas.zip', b: zip([{ n: 'dos.pdf', b: pdf('2') }]) }, { n: 'raro.mp4', b: pdf('3') }])
     const m = mundo({ 'd.zip': z })
     const r = await traer([A('d.zip')], [], m.p)
-    expect(m.copiados).toEqual(['d.zip › facturas/uno.pdf', 'd.zip › mas.zip › dos.pdf'])
-    expect(r.apuntes.filter((x) => x.e === 'falta')).toEqual([{ n: 'd.zip › raro.mp4', e: 'falta', m: 'formato' }])
+    expect(m.copiados).toEqual(['d.zip › facturas/uno.pdf', 'd.zip › mas.zip › dos.pdf', 'd.zip › raro.mp4'])
+    expect(r.apuntes.filter((x) => x.e === 'a_mano')).toEqual([{ n: 'd.zip › raro.mp4', e: 'a_mano', m: 'formato_raro' }])
     expect(estadoDe(r.apuntes)).toBe('falta')
   })
   it('con clave o roto: se copia el propio ZIP y queda para abrirlo a mano', async () => {

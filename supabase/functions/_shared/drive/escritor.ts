@@ -31,7 +31,7 @@ export function paginaDeGoogle(c: Credenciales, vuelta: string, state: string, c
 
 interface RespuestaToken { access_token?: string; refresh_token?: string; scope?: string; error?: string }
 async function aToken(f: Fetch, cuerpo: Record<string, string>) {
-  const res = await f(TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(cuerpo).toString() })
+  const res = await conPlazo(f, TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(cuerpo).toString() })
   return { estado: res.status, r: (await res.json().catch(() => ({}))) as RespuestaToken }
 }
 
@@ -65,8 +65,17 @@ export async function quienEs(f: Fetch, token: string): Promise<string> {
   return j.user.emailAddress
 }
 
+/** CTL3 · Google a veces no contesta nunca: sin un plazo, la pasada se quedaba colgada y no se guardaba nada durante 15 minutos. */
+const PLAZO_MS = 60_000
+async function conPlazo(f: Fetch, url: string, init?: RequestInit): Promise<Response> {
+  try { return await f(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(PLAZO_MS) }) } catch (e) {
+    if ((e as Error)?.name === 'TimeoutError') throw new FalloEscritura('otro', 'Google Drive no contesta.')
+    throw e
+  }
+}
+
 async function llamar<T>(f: Fetch, token: string, url: string, init?: RequestInit): Promise<T> {
-  const res = await f(url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) } })
+  const res = await conPlazo(f, url, { ...init, headers: { Authorization: `Bearer ${token}`, ...(init?.headers ?? {}) } })
   const cuerpo = await res.json().catch(() => null)
   if (res.ok) return cuerpo as T
   const msg = (cuerpo as { error?: { message?: string } } | null)?.error?.message ?? `HTTP ${res.status}`
@@ -157,7 +166,7 @@ export async function renombrar(f: Fetch, token: string, id: string, nombre: str
 /** Por encima de esto Google pide subirlo en dos pasos; además, así no hace falta otra copia en memoria. */
 const DE_UNA_VEZ = 5 * 1024 * 1024
 async function subirGrande(f: Fetch, token: string, padre: string, nombre: string, bytes: Uint8Array, tipo: string, sha256: string): Promise<{ id: string; md5: string }> {
-  const r = await f(`${SUBIDA}?uploadType=resumable&fields=id,md5Checksum&${COMUN}`, {
+  const r = await conPlazo(f, `${SUBIDA}?uploadType=resumable&fields=id,md5Checksum&${COMUN}`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': tipo, 'X-Upload-Content-Length': String(bytes.length) },
     body: JSON.stringify({ name: nombre, parents: [padre], ...(sha256 ? { appProperties: { gdr1_sha256: sha256 } } : {}) }),
   })

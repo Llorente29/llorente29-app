@@ -95,7 +95,7 @@ export function permisosBastan(scope: string | null | undefined): string | null 
 interface RespuestaToken { access_token?: string; refresh_token?: string; scope?: string; error?: string }
 
 async function aToken(f: Fetch, cuerpo: Record<string, string>): Promise<{ estado: number; r: RespuestaToken }> {
-  const res = await f(TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(cuerpo).toString() })
+  const res = await conPlazo(f, TOKEN, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(cuerpo).toString() })
   return { estado: res.status, r: (await res.json().catch(() => ({}))) as RespuestaToken }
 }
 
@@ -129,8 +129,17 @@ export async function acceso(f: Fetch, c: Credenciales, renovacion: string): Pro
 }
 
 /** Una llamada a la API de Gmail con su fallo tipificado. */
+/** CTL3 · Gmail a veces no contesta nunca: con un plazo, es un fallo que se dice y se vuelve a probar, y no una pasada colgada. */
+const PLAZO_MS = 60_000
+async function conPlazo(f: Fetch, url: string, init: RequestInit): Promise<Response> {
+  try { return await f(url, { ...init, signal: init.signal ?? AbortSignal.timeout(PLAZO_MS) }) } catch (e) {
+    if ((e as Error)?.name === 'TimeoutError') throw new FalloCorreo('otro', 'Gmail no contesta.')
+    throw e
+  }
+}
+
 export async function gmail<T>(f: Fetch, token: string, ruta: string, init?: RequestInit): Promise<T> {
-  const res = await f(`${GMAIL}${ruta}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init?.headers ?? {}) } })
+  const res = await conPlazo(f, `${GMAIL}${ruta}`, { ...init, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', ...(init?.headers ?? {}) } })
   const cuerpo = await res.json().catch(() => null)
   if (res.ok) return cuerpo as T
   const tipo = res.status === 404 ? 'otro' : tipoDeFallo(res.status, cuerpo)
