@@ -114,7 +114,8 @@ end $$;
 reset role;
 select pg_temp.igual('7 apuntada', (select folder_id || origen from public.conta_drive_cliente where party_id = 'c7110000-0000-4000-8000-000000000001'), 'carpeta-inventada-1apuntada');
 
--- 5
+-- 5 · En staging puede haber otra conexión encendida: aquí, solo la de la prueba (se deshace con el ROLLBACK).
+update public.conta_drive_conexion set activa = false where account_id <> 'c0e20000-0000-4000-8000-0000000000e0' and activa;
 select pg_temp.apuntar('g8', 'algo@otrositio.example', 'falta', 'sin_cliente'), pg_temp.apuntar('g9', 'noreply@otrositio.example', 'falta', 'automatico');
 create temp table _ctl1_aviso (asunto text, texto text) on commit drop;
 create or replace function public._queue_system_alert(p_kind text, p_subject text, p_message text, p_debounce_kind text default null, p_debounce_window interval default interval '20 hours') returns void
