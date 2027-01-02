@@ -1,8 +1,8 @@
 {
- "_que": "CLI29 · el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2027-01-02T04:00Z",
+ "_que": "CLI30 · el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T05:00Z",
  "tanda": {
-  "supabase/migrations/20270102T0400_x04hbn_clientes_transferencia.sql": "270017bb790a9892ff1ffdc91226b97c"
+  "supabase/migrations/20270102T0500_x04hbn_antes_de_noviembre.sql": "2981738de5a84089df36ba890b26bb91"
  },
  "contexto": {
   "tablas": [],
