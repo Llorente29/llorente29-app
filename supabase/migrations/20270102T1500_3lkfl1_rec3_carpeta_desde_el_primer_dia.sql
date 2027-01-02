@@ -13,6 +13,10 @@
 
 set local lock_timeout = '5s';
 
+-- La de antes, guardada para la vuelta atrás.
+select public._respaldar_funcion('public.conta_clientes_a_punto(integer)', '20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia');
+select public._respaldar_funcion('public._conta_recorrido_aviso(uuid)', '20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia');
+
 alter table public.conta_drive_conexion add column if not exists carpetas_de_activos boolean not null default false;
 comment on column public.conta_drive_conexion.carpetas_de_activos is 'REC3 · Con esto encendido, todo cliente activo tiene su carpeta creada y leída sin esperar a su primer documento ni a estar en Cegid.';
 alter table public.conta_cliente_a_punto add column if not exists antes_de_cegid boolean not null default false;

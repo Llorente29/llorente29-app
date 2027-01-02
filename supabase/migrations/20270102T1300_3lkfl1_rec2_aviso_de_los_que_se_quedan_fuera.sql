@@ -15,6 +15,10 @@
 
 set local lock_timeout = '5s';
 
+-- La de antes, guardada para la vuelta atrás.
+select public._respaldar_funcion('public._conta_recorrido_docs(uuid)', '20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera');
+select public._respaldar_funcion('public.conta_recorrido_leer(uuid)', '20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera');
+
 create or replace function public._conta_recorrido_docs(p_cuenta uuid)
 returns table (party_id uuid, company_id uuid, paso integer, fuente text, grupo text, tipo text, ref text, nombre text, detalle text, momento timestamptz, importe numeric, motivo text, n integer, enlace text)
 language plpgsql stable security definer set search_path = public as $$
