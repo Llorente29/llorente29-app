@@ -1,18 +1,15 @@
 {
- "_que": "CNX1 y DSP1 · conectar el banco y el Drive sin ayuda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2027-01-01T20:30Z",
+ "_que": "CTL1 y CTL2 · que ningún documento del correo se pierda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T06:30Z",
  "tanda": {
-  "supabase/migrations/20270101T2330_b8ucmc_cnx1_banco_con_su_credencial.sql": "97b01fcab47eeb0764a021083c963ef6",
-  "supabase/migrations/20270101T2340_b8ucmc_dsp1_carpetas_compartidas_del_despacho.sql": "d6ad034327386be879f80da4a0d6ddf6"
+  "supabase/migrations/20270102T0900_b8ucmc_ctl1_control_del_correo.sql": "3a9e7d2479ba1a512fc312f222c91d5c",
+  "supabase/migrations/20270102T0910_b8ucmc_ctl2_recuperar_diciembre.sql": "8aaae7be5ad38f9c4713d2733ce13346"
  },
  "contexto": {
   "tablas": [
-   "public.bank_aggregator_connection",
-   "public.conta_drive_carpeta"
+   "public.conta_drive_conexion"
   ],
-  "funciones": [
-   "public._conta_drive_avisar()"
-  ],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {

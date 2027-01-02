@@ -1,4 +1,4 @@
-# CNX1 y DSP1 · la vuelta atrás, de la última a la primera. Quita las conexiones de banco hechas desde Bancos y apaga las carpetas compartidas; lo que entró se queda.
+# CTL1 y CTL2 · la vuelta atrás, de la última a la primera. Se pierde la lista de lo que falta; lo copiado a Drive se queda.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
-supabase/vuelta-atras/20270101T2340_b8ucmc_dsp1_carpetas_compartidas_del_despacho.down.sql
-supabase/vuelta-atras/20270101T2330_b8ucmc_cnx1_banco_con_su_credencial.down.sql
+supabase/vuelta-atras/20270102T0910_b8ucmc_ctl2_recuperar_diciembre.down.sql
+supabase/vuelta-atras/20270102T0900_b8ucmc_ctl1_control_del_correo.down.sql

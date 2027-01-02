@@ -10,8 +10,10 @@
 .aut-filas > li { border-top: var(--s-linea) solid var(--s-borde-decorativo); padding: var(--s-3) 0; }
 .aut-filas > li:first-child { border-top: none; }
 .aut-fila { display: flex; align-items: center; gap: var(--s-3); }
+.aut-documento { flex-wrap: wrap; }
 .aut-que { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .aut-que strong { color: var(--s-tinta); font-weight: var(--s-peso-fuerte); }
+.aut-documento .aut-que { flex: 1 1 100%; }
 .aut-que span { font-size: var(--s-t-s); color: var(--s-apoyo); overflow-wrap: anywhere; }
 .aut-chip { flex: none; padding: 2px var(--s-3); border-radius: var(--s-radio-pildora); font-size: var(--s-t-s); white-space: nowrap; background: var(--s-fondo); color: var(--s-apoyo); }
 .aut-cuerpo { margin-top: var(--s-3); }
