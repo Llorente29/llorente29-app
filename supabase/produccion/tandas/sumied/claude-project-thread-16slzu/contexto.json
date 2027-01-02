@@ -1,0 +1,19 @@
+{
+ "_que": "A1 · la bandeja de envíos laborales. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T11:45Z",
+ "tanda": {
+  "supabase/migrations/20270102T1600_16slzu_lab_envio.sql": "ae820eb9d75de66dad4739e840dad2c5"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
