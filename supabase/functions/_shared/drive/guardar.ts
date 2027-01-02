@@ -94,7 +94,9 @@ export function nombreCarpetaNueva(nombre: string, nif: string | null): string {
 
 /** Limpia un nombre de fichero para Drive. */
 export function nombreFichero(s: string): string {
-  return (s ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 150) || 'adjunto'
+  const n = (s ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '_').replace(/\s+/g, ' ').trim()
+  const ext = n.length > 150 ? /\.[A-Za-z0-9]{1,8}$/.exec(n)?.[0] ?? '' : '' // al cortarlo, la extensión se queda
+  return (ext ? n.slice(0, 150 - ext.length) + ext : n.slice(0, 150)) || 'adjunto'
 }
 
 /** El día de un instante en Europe/Madrid, como AAAA-MM-DD. */

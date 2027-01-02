@@ -138,7 +138,7 @@ export default function PantallaConciliar() {
   const datos = useUltimo(useLeer(accountId && companyId ? () => leerDatosBancos(accountId, companyId) : null, `${accountId}:${companyId}:${vuelta}:datos`).datos, `${accountId}:${companyId}`)
   const base = useUltimo(useLeer(accountId && companyId ? async () => {
     const [cuentas, locales, marcas, plataformas, hosteleria] = await Promise.all([
-      cuentasDeApunte(accountId, companyId), localesDeLaCuenta(accountId), marcasDeLaCuenta(accountId), plataformasDeLaCuenta(accountId), esDeHosteleria(companyId)])
+      cuentasDeApunte(accountId, companyId), localesDeLaCuenta(accountId, companyId), marcasDeLaCuenta(accountId, companyId), plataformasDeLaCuenta(accountId, companyId), esDeHosteleria(companyId)])
     const locs: Opcion[] = [...locales.map((l, i) => ({ id: l.id, codigo: String(i + 1), descripcion: l.nombre })), { id: 'comun', codigo: 'C', descripcion: 'Común a todos los locales' }]
     return { cuentas, locales: locs, marcas, plataformas, hosteleria }
   } : null, `${accountId}:${companyId}:${vuelta}:base`).datos, `${accountId}:${companyId}`)

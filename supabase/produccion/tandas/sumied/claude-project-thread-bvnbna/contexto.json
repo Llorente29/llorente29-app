@@ -1,0 +1,19 @@
+{
+ "_que": "Clientes, la lista · una función nueva que solo lee. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-01T21:42Z",
+ "tanda": {
+  "supabase/migrations/20270101T2200_bvnbna_clientes_lista.sql": "caf9b0a52b80cbc85f7c9d1a91530e5c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

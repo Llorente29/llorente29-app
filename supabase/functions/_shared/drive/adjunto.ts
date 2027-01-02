@@ -52,10 +52,52 @@ export function descodificarData(json: Uint8Array): Uint8Array | null {
   return n ? json.subarray(0, n) : null
 }
 
+/**
+ * CTL1 · Lo mismo, según va llegando: un ZIP de 25 MB son 34 MB de respuesta, y así nunca están enteros en memoria. Los bytes del fichero van a un
+ * sitio del tamaño que dice «size»; si no lo dice o se queda corto, crece.
+ */
+export async function descodificarSegunLlega(cuerpo: ReadableStream<Uint8Array>): Promise<Uint8Array | null> {
+  const lector = cuerpo.getReader()
+  let cabeza = new Uint8Array(0), fuera: Uint8Array | null = null, n = 0, acumulado = 0, bits = 0
+  const descodificar = (b: Uint8Array): boolean => {
+    let f = fuera!
+    const falta = n + Math.ceil((b.length * 3) / 4) + 3
+    if (falta > f.length) { const g = new Uint8Array(Math.max(falta, Math.ceil(f.length * 1.5))); g.set(f.subarray(0, n)); f = fuera = g }
+    for (let i = 0; i < b.length; i++) {
+      const c = b[i]
+      if (c === COMILLAS) return true
+      const v = VALOR[c]
+      if (v < 0) continue
+      acumulado = ((acumulado << 6) | v) & 0xffffff
+      bits += 6
+      if (bits >= 8) { bits -= 8; f[n++] = (acumulado >> bits) & 255 }
+    }
+    return false
+  }
+  for (;;) {
+    const { done, value } = await lector.read()
+    if (done) break
+    let trozo = value
+    if (!fuera) {
+      const junto = new Uint8Array(cabeza.length + trozo.length)
+      junto.set(cabeza); junto.set(trozo, cabeza.length)
+      const texto = new TextDecoder('latin1').decode(junto.subarray(0, 65_536))
+      const clave = /"data"\s*:\s*"/.exec(texto)
+      if (!clave) { if (junto.length > 65_536) break; cabeza = junto; continue }
+      const size = Number(/"size"\s*:\s*(\d+)/.exec(texto.slice(0, clave.index))?.[1] ?? 0)
+      fuera = new Uint8Array(Math.min(size, 60 * 1024 * 1024) + 64)
+      trozo = junto.subarray(clave.index + clave[0].length)
+    }
+    if (descodificar(trozo)) break
+  }
+  await lector.cancel().catch(() => {})
+  return n ? fuera!.subarray(0, n) : null
+}
+
 /** Un `fetch` cuya respuesta buena ya viene descodificada en `json()`: así `gmail()` sigue tipificando los fallos igual. */
 export const fetchDeAdjunto = (f: Fetch): Fetch => async (url, init) => {
   const res = await f(url, init)
   if (!res.ok) return res
-  const bytes = descodificarData(new Uint8Array(await res.arrayBuffer()))
+  const bytes = res.body ? await descodificarSegunLlega(res.body) : descodificarData(new Uint8Array(await res.arrayBuffer()))
   return { ok: true, status: res.status, json: () => Promise.resolve({ bytes }) } as unknown as Response
 }

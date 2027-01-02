@@ -147,7 +147,7 @@ describe('B·Tarjetas · (c) la noche, con una cuenta y dos tarjetas en la misma
 })
 
 describe('B·Tarjetas · (d) la función de la noche y la tanda', () => {
-  const fuente = readFileSync('supabase/functions/conta-banco-agregador/index.ts', 'utf8')
+  const fuente = readFileSync('supabase/functions/_shared/bancos/agregadorBd.ts', 'utf8')
   const tanda = readFileSync('supabase/migrations/20261211T1110_b_tarjetas_y_anny_agregador.sql', 'utf8')
   it('la noche lee bancos y tarjetas con «*» (card_last4 llega con la tanda) y lo ya emparejado', () => {
     expect(fuente).toMatch(/from\("treasury_account"\)\.select\("\*"\)/)

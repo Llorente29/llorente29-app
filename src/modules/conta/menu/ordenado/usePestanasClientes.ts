@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useSyncExternalStore } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { rutaConta } from '@/config/navegacion'
+import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -31,6 +31,8 @@ const guardarPropia = (cuenta: string | null, id: string) => { try { localStorag
 let dejando: string | null = null
 /** La última navegación en la que ya se ha mirado qué empresa toca. */
 let revisada: string | null = null
+/** El alta es una ventana que se abre y se cierra: no es «por dónde iba» en el despacho (volver a ella atrapaba a quien cerraba la ventana). */
+const esElAlta = (u: string | null): boolean => !!u && u.split('?')[0].replace(/\/$/, '') === rutaAltaEmpresa()
 const oyentes = new Set<() => void>()
 const oir = (f: () => void) => { oyentes.add(f); return () => { oyentes.delete(f) } }
 const darPorRevisada = (key: string) => { revisada = key; oyentes.forEach((f) => f()) }
@@ -93,7 +95,7 @@ export function usePestanasClientes({ encendido, salen, sueltas, ctx, sabido, al
   useEffect(() => {
     if (dejando === key || !despacho || !del.listo) return
     if (quien) poner((a) => abrirCliente(a, { ...quien, url }))
-    else if (enElDespacho) poner((a) => (a.despacho === url ? a : { ...a, despacho: url }))
+    else if (enElDespacho && !esElAlta(url)) poner((a) => (a.despacho === url ? a : { ...a, despacho: url }))
   }, [despacho, del.listo, quien, enElDespacho, url, key, poner])
   useEffect(() => { if (esPropia && enSuEmpresa && activa) guardarPropia(accountId, activa.id) }, [esPropia, enSuEmpresa, activa, accountId])
 
@@ -103,14 +105,14 @@ export function usePestanasClientes({ encendido, salen, sueltas, ctx, sabido, al
     if (existe(empresa) && empresa !== activa?.id) elegir(empresa)
     navegar(a)
   }
-  const irAlDespacho = () => irse(() => irA(null, abiertos.despacho ?? rutaConta(menu.despacho[0]?.tarjetas[0].pantallas[0].ruta ?? 'crm/clientes')))
+  const irAlDespacho = () => irse(() => irA(null, (esElAlta(abiertos.despacho) ? null : abiertos.despacho) ?? rutaConta(menu.despacho[0]?.tarjetas[0].pantallas[0].ruta ?? 'crm/clientes')))
   const ir = (c: ClienteAbierto) => { if (c !== actual) irse(() => irA(c.empresa, c.url)) }
   const cerrar = (c: ClienteAbierto) => {
     if (c !== actual) { poner((a) => cerrarCliente(a, c)); return }
     irse(() => {
       const i = abiertos.clientes.indexOf(c)
       const otro = abiertos.clientes[i + 1] ?? abiertos.clientes[i - 1]
-      irA(otro?.empresa ?? null, otro?.url ?? abiertos.despacho ?? rutaConta('crm/clientes'))
+      irA(otro?.empresa ?? null, otro?.url ?? (esElAlta(abiertos.despacho) ? null : abiertos.despacho) ?? rutaConta('crm/clientes'))
       poner((a) => cerrarCliente(a, c))
     })
   }
@@ -131,7 +133,7 @@ export function usePestanasClientes({ encendido, salen, sueltas, ctx, sabido, al
 
   const nombre = actual?.nombre ?? quien?.nombre ?? null
   const cliente: ClienteDelMenu | null = despacho && enCliente
-    ? { nombre: nombre ?? 'Abriendo el cliente…', nif: actual?.nif ?? quien?.nif ?? null, color: actual ? colores[abiertos.clientes.indexOf(actual)] : (quien?.empresa && elegidos.get(quien.empresa)?.color) || colorDe(colorLibre(nombre ?? '', abiertos.clientes)), propia: esPropia, sinEmpresa: !!ficha && del.listo && !suEmpresa }
+    ? { nombre: nombre ?? 'Abriendo el cliente…', nif: actual?.nif ?? quien?.nif ?? null, color: actual ? colores[abiertos.clientes.indexOf(actual)] : (quien?.empresa && elegidos.get(quien.empresa)?.color) || colorDe(colorLibre(nombre ?? '', abiertos.clientes)), propia: esPropia, sinEmpresa: !!ficha && del.listo && !suEmpresa, enOtraCuenta: !!empresaDeLaFicha && !suEmpresa }
     : null
   const laOtra = esPropia && propias.length > 1 ? propias[(propias.indexOf(activa!.id) + 1) % propias.length] : null
   const nombreActiva = activa?.nombre ?? ''

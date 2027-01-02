@@ -285,7 +285,7 @@ function BarraIa({ calc, estado, modelo, plantilla, plantillaAnterior }: {
   }
   if (estado === 'pyg' && calc.bal === null) {
     const r = resultadoTresCifras(calc.pyg, calc.pyg, 0)
-    notas.push({ titulo: `Resultado ${r.pyg >= 0 ? 'positivo' : 'negativo'}: ${eurosExactos(r.pyg)}.`, texto: 'Es la misma cifra que sale en el balance como resultado del ejercicio; al regularizar pasa a la 129.' })
+    notas.push({ titulo: `Resultado ${r.pyg >= 0 ? 'positivo' : 'negativo'}: ${eurosExactos(r.pyg)}.`, texto: 'En el balance va en el resultado del ejercicio, junto con el del año anterior mientras siga en la 129 sin repartir; al regularizar pasa a la 129.' })
   }
   return <Barra notas={notas} estado={estado} />
 }

@@ -8,6 +8,7 @@ import type { DatosFirma } from '../crm/firma.ts'
 import type { MaterialFicha } from '../crm/resumenFicha.ts'
 import { hoyMadrid } from '../despacho.ts'
 import { textoCorreo, type EmpresaCorreo, type MaterialCorreo } from './correoCobro.ts'
+import { leerFacturas, pedidoDe, textoFacturas, type BdTablas } from './facturas.ts'
 import type { IdConsulta, Resultado } from './mcp.ts'
 import { textoBusqueda, textoDeuda, textoDeudores, textoError, textoFicha, type Busqueda, type Deudores, type EmpresaQueCobra } from './respuestas.ts'
 
@@ -51,7 +52,7 @@ async function extrasConForma(bd: ClienteBd, cuenta: string, empresa: string, pa
 }
 
 /** Contesta una consulta con la sesión de la persona (`bd`): su RLS, su permiso y el despacho que tiene abierto. */
-export async function consultarSumied(bd: ClienteBd, q: { cuenta: string; despacho: string }, consulta: IdConsulta, valor: string): Promise<Resultado & { filas?: number }> {
+export async function consultarSumied(bd: ClienteBd, q: { cuenta: string; despacho: string }, consulta: IdConsulta, valor: string, args: Record<string, unknown> = {}): Promise<Resultado & { filas?: number }> {
   const hoy = hoyMadrid()
   if (consulta === 'buscar_cliente') {
     const { data, error } = await bd.rpc('conta_crm_conector_buscar', { p_cuenta: q.cuenta, p_texto: valor })
@@ -80,6 +81,18 @@ export async function consultarSumied(bd: ClienteBd, q: { cuenta: string; despac
     await Promise.all(m.empresas.map(async (e) => { e.extras = await extrasConForma(bd, q.cuenta, e.company_id, valor, hoy, e.extras) }))
     const extras = new Map(await Promise.all(m.empresas.map(async (e) => [e.company_id, await detalleDe(bd, e, valor)] as const)))
     return { texto: textoCorreo(m, valor, extras, (firma.data ?? null) as DatosFirma | null, hoy), filas: m.empresas.length }
+  }
+  if (consulta === 'ver_facturas') {
+    const p = pedidoDe(args, hoy)
+    if (typeof p === 'string') return { texto: p, error: true }
+    try {
+      const r = await leerFacturas(bd as unknown as BdTablas, q.cuenta, valor, p)
+      if (typeof r === 'string') return { texto: r, error: true }
+      return { texto: textoFacturas(r.cliente, p, r.facturas, r.sinFecha, hoy), filas: r.facturas.length }
+    } catch (x) {
+      console.error('[consultas] facturas:', (x as { message?: string })?.message ?? String(x))
+      return { texto: textoError(x as { code?: string; message?: string }, q.despacho), error: true }
+    }
   }
   const { data, error } = await bd.rpc('conta_cobro_conector_deuda', { p_cuenta: q.cuenta, p_party: valor })
   if (error) return { texto: textoError(error, q.despacho), error: true }

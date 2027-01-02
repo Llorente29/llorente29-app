@@ -39,6 +39,10 @@
 // VAR1 (30/12): un PDF con varias facturas se separa y cada una entra como un papel propio (./pasada.ts, _shared/variasFacturas.ts). Cómo se separa se pregunta
 // una vez a ocr-albaran (modo «partir») y se guarda en conta_drive_reparto. «mirar_leidos», solo del servidor, mira los que ya se leyeron enteros.
 //
+// DSP1 (01/01): un despacho puede compartir con el lector la carpeta donde tiene las de todos sus clientes, en vez de dar el permiso de su Drive.
+// «mirar_despacho» dice qué subcarpeta es de cada empresa (las confirma una persona, conta_drive_carpetas_poner) y esas se leen con el lector, como las
+// que encuentra Sumied (lotes, filtro y tope de gasto) y sin marca en el nombre: el lector no puede cambiarlo.
+//
 // verify_jwt = false (config.toml): el reloj no trae token; a una persona se la comprueba dentro, con su token.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -46,7 +50,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { falloDeLlamada, type ClaseFallo } from "../_shared/lecturaFallo.ts";
 import { accesoDrive, bajarDeDrive, carpetaDelEnlace, claveDeServicio, FalloDrive, listarCarpeta, nombreDeCarpeta } from "../_shared/drive/lector.ts";
 import { acceso as accesoDespacho, esDelDespacho, renombrar, subcarpetas } from "../_shared/drive/escritor.ts";
-import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/aPunto.ts";
+import { buscarParaLeer, porQueNoSeLee, repartirCarpetas, type PorBuscar } from "../_shared/drive/aPunto.ts";
 import { ficherosDesde, rastrear, sinCliente, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
 import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
 import { PDFDocument } from "npm:pdf-lib@1.17.1";
@@ -426,7 +430,7 @@ function puertoPapel(sb: Sb, acceso: string): PuertoPapel {
   };
 }
 
-type FilaCarpeta = { id: string; account_id: string; folder_id: string; desde: string; automatica: boolean };
+type FilaCarpeta = { id: string; account_id: string; folder_id: string; desde: string; automatica: boolean; /** DSP1 · Cuelga de una carpeta compartida con el lector: se lee con él. */ madre_compartida?: string | null };
 
 /** El permiso de Drive de cada despacho, una vez por llamada. */
 function permisos(sb: Sb) {
@@ -516,11 +520,12 @@ async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: 
   const pasada = (await sb.rpc("_conta_drive_tomar", { p_carpeta: c.id, p_por: por })).data as string | null;
   if (!pasada) return { carpeta: c.id, ok: true, texto: "Ya se está pasando esta carpeta: espera un momento." };
   try {
-    if (!c.automatica && !CLAVE) throw new FalloDrive("sin_clave", SIN_CLAVE);
-    const acceso = c.automatica ? await permiso(c.account_id) : await accesoDrive(fetch, CLAVE!);
+    const conLector = !c.automatica || !!c.madre_compartida;
+    if (conLector && !CLAVE) throw new FalloDrive("sin_clave", SIN_CLAVE);
+    const acceso = !conLector ? await permiso(c.account_id) : await accesoDrive(fetch, CLAVE!);
     const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}) };
     const porLotes = POR_LOTES && c.automatica && por === "reloj"; // quien pulsa «pasar ahora» está esperando
-    const marca = await permisoParaMarcar(c.automatica, acceso, () => permiso(c.account_id), () => esDelDespacho(fetch, acceso, c.folder_id));
+    const marca = c.madre_compartida ? null : await permisoParaMarcar(c.automatica, acceso, () => permiso(c.account_id), () => esDelDespacho(fetch, acceso, c.folder_id));
     const r = await pasarCarpeta(carpeta, puerto(sb, acceso, marca, !c.automatica, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
     await sb.rpc("_conta_drive_acabar", { p_pasada: pasada, p: {
       en_drive: r.enDrive, nuevos: r.nuevos, facturas: r.facturas, repetidas: r.repetidas, fuera: r.fuera, otros: r.otros,
@@ -553,7 +558,7 @@ Deno.serve(async (req) => {
     try { recogidas = await recogerPendientes(puertoLotes(srv), { limite: 200, aLaVez: 5, hastaMs: empezo + RECOGER_HASTA_MS }); } catch (e) {
       console.error(`conta-drive-gastos · recoger los lotes · ${(e as Error).message}`);
     }
-    const { data, error } = await srv.from("conta_drive_carpeta").select("id, account_id, folder_id, desde, automatica").eq("activa", true)
+    const { data, error } = await srv.from("conta_drive_carpeta").select("id, account_id, folder_id, desde, automatica, madre_compartida").eq("activa", true)
       .or(`automatica.eq.false,ultima_pasada_at.is.null,ultima_pasada_at.lt.${new Date(empezo - DESCANSO_AUTOMATICA_MS).toISOString()}`)
       .order("automatica", { ascending: true }).order("ultima_pasada_at", { ascending: true, nullsFirst: true });
     if (error) return json({ ok: false, texto: error.message }, 500);
@@ -627,11 +632,40 @@ Deno.serve(async (req) => {
     }
   }
 
+  // DSP1 · Qué subcarpeta es de cada empresa del despacho que aún no tiene la suya. No guarda nada. Sin enlace, la carpeta de la última vez.
+  if (body.accion === "mirar_despacho") {
+    const cuenta = typeof body.cuenta === "string" ? body.cuenta : "";
+    const { data: puede } = await usr.rpc("current_user_is_admin_or_manager_of", { p_account_id: cuenta });
+    if (puede !== true) return json({ ok: false, texto: "Solo un administrador o un encargado de la cuenta." }, 403);
+    if (!CLAVE) return json({ ok: false, texto: SIN_CLAVE });
+    const [{ data: empresas, error: e1 }, { data: puestas, error: e2 }] = await Promise.all([
+      srv.from("company").select("id, legal_name, trade_name, tax_id").eq("account_id", cuenta).eq("is_active", true).order("legal_name").limit(1000),
+      srv.from("conta_drive_carpeta").select("company_id, folder_id, madre_compartida, creada_at").eq("account_id", cuenta).order("creada_at", { ascending: false }).limit(1000),
+    ]);
+    if (e1 || e2) return json({ ok: false, texto: "No se han podido leer las empresas. Vuelve a intentarlo." }, 500);
+    const ya = (puestas ?? []) as { company_id: string; folder_id: string; madre_compartida: string | null }[];
+    const enlace = typeof body.enlace === "string" ? body.enlace.trim() : "";
+    const madre = enlace ? carpetaDelEnlace(enlace) : ya.find((k) => k.madre_compartida)?.madre_compartida ?? null;
+    if (!madre) return json({ ok: false, texto: "Eso no es el enlace de una carpeta de Drive. Cópialo de la barra del navegador, con la carpeta abierta." });
+    try {
+      const acceso = await accesoDrive(fetch, CLAVE);
+      const nombre = await nombreDeCarpeta(fetch, acceso, madre);
+      const hijas = await subcarpetas(fetch, acceso, madre);
+      const todas = ((empresas ?? []) as { id: string; legal_name: string; trade_name: string | null; tax_id: string | null }[]).map((c) => ({ id: c.id, nombre: c.legal_name || c.trade_name || "", nif: c.tax_id }));
+      const conCarpeta = new Set(ya.map((k) => k.company_id));
+      return json({ ok: true, madre, nombre, subcarpetas: hijas.length, ya: todas.filter((c) => conCarpeta.has(c.id)).length,
+        empresas: repartirCarpetas(cuenta, madre, hijas, todas.filter((c) => !conCarpeta.has(c.id)), new Set(ya.map((k) => k.folder_id)), todas.map((c) => c.nombre)) });
+    } catch (e) {
+      const m = (e as Error).message;
+      return json({ ok: false, texto: e instanceof FalloDrive && e.tipo !== "otro" ? `${m} El correo del lector es ${CLAVE.correo}.` : `No se ha podido mirar la carpeta: ${m}` });
+    }
+  }
+
   if (body.accion === "pasar") {
     const carpeta = typeof body.carpeta === "string" ? body.carpeta : "";
     const { data: puede } = await usr.rpc("conta_drive_puede_pasar", { p_carpeta: carpeta });
     if (puede !== true) return json({ ok: false, texto: "Solo un administrador o un encargado de la cuenta." }, 403);
-    const { data: c } = await srv.from("conta_drive_carpeta").select("id, account_id, folder_id, desde, activa, automatica").eq("id", carpeta).single();
+    const { data: c } = await srv.from("conta_drive_carpeta").select("id, account_id, folder_id, desde, activa, automatica, madre_compartida").eq("id", carpeta).single();
     if (!c?.activa) return json({ ok: false, texto: "La carpeta está apagada: enciéndela para que se lea." });
     if (c.automatica && !await freno(srv).puede(c.account_id)) return json({ ok: false, texto: "La lectura de Drive ha llegado a su tope de gasto de este mes. No se pierde nada: se leerá después." });
     return json(await pasar(srv, c as FilaCarpeta, "persona", empezo + TOPE_MS, permisos(srv)));

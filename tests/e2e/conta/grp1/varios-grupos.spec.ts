@@ -196,6 +196,9 @@ test('GRP1 · una factura repartida en varios grupos: el «+», sus líneas, «V
   // 4 · El libro de gastos la reparte por grupo: dos filas con su parte, que suman el total de la factura.
   await page.goto(`/conta/estimacion/libro-gastos?empresa=${Q}`, { timeout: 30_000 })
   const libro = page.locator('[data-prueba="libro-gastos"]')
+  // Las facturas son de 2026: el libro se abre en el año en curso.
+  await page.getByRole('spinbutton', { name: 'Año' }).fill('2026')
+  await page.getByRole('group', { name: 'Trimestre' }).getByRole('button', { name: '4T' }).click()
   await expect(libro.locator('table.au-libro tbody tr', { hasText: 'CW-260120' })).toHaveCount(2, { timeout: 40_000 })
   const partes = libro.locator('table.au-libro tbody tr', { hasText: 'CW-260120' })
   await expect(partes.nth(0)).toContainText('/1')

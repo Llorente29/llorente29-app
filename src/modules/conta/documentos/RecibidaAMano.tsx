@@ -73,7 +73,7 @@ export default function RecibidaAMano({ enLibros = false }: { enLibros?: boolean
   const proveedores = useLeer(accountId && !cargandoEmpresas ? () => proveedoresDeLaCuenta(accountId, activa?.id) : null, `${accountId}:${activa?.id}:${cargandoEmpresas}:proveedores-a-mano`)
   const tipos = useLeer(accountId ? () => tiposDeIvaRecibida(accountId) : null, `${accountId}:tipos-iva-recibida`)
   const { local: ejeLocal } = useAnalitica()
-  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales-a-mano`)
+  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, activa?.id ?? null) : null, `${accountId}:${activa?.id}:${ejeLocal ? 'con' : 'sin'}-local:locales-a-mano`)
   const cuentas = useLeer(accountId && activa ? () => cuentasDeGasto(accountId, activa.id) : null, `${accountId}:${activa?.id}:gastos-a-mano`)
 
   const [b, setB] = useState<BorradorFicha>(() => leerGuardado(hoy))

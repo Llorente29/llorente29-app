@@ -1,0 +1,19 @@
+{
+ "_que": "CLI30 · marcas «no se debe» de Anny; el contexto lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T06:45Z",
+ "tanda": {
+  "supabase/migrations/20270102T0800_x04hbn_anny_deuda_cerrada.sql": "97f186d72a82bedaeb0921539cdd1cfe"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

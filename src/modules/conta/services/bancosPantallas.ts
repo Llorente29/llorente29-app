@@ -7,6 +7,7 @@
 // Nombres de tabla y de función entre comillas (regla 40): comprobados contra
 // las migraciones 20261101T0100–0140 de este frente.
 
+import { esDeDespacho, localesVisibles } from '@/modules/conta/services/localesDeEmpresaService'
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
@@ -77,7 +78,7 @@ export async function leerDatosBancos(accountId: string, companyId: string): Pro
     leer(tabla('bank_card').select('id, treasury_account_id, last4, holder_name, location_id').eq('account_id', accountId).eq('company_id', companyId).eq('is_active', true).order('created_at', { ascending: true }), 'las tarjetas'),
     leer(tabla('bank_statement').select('id, treasury_account_id, file_name, format, period_from, period_to, opening_balance, closing_balance, movements_count, new_count, repeated_count, balanced, unchecked_reason, continuity, continuity_gap, imported_at, imported_by_name')
       .eq('account_id', accountId).eq('company_id', companyId).order('period_to', { ascending: false }).order('imported_at', { ascending: false }).limit(200), 'los extractos'),
-    leer(tabla('locations').select('id, name').eq('account_id', accountId).order('name'), 'los locales'),
+    Promise.all([leer(tabla('locations').select('id, name, company_id').eq('account_id', accountId).order('name'), 'los locales'), esDeDespacho(accountId)]).then(([ls, d]) => localesVisibles(ls, companyId, d)),
     // A25: el plan entero y todos los movimientos que piden algo, aunque pasen de 1.000.
     leerTodas((a, b) => tabla('company_account').select('code, name, plain_name').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan'),
     leer(tabla('bank_movement').select('op_date').eq('account_id', accountId).eq('company_id', companyId).order('op_date', { ascending: true }).limit(1), 'el primer movimiento'),

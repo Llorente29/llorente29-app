@@ -22,8 +22,7 @@ import { eurosExactos } from '@/modules/conta/lib/formato'
 import { OPCIONES_POR_DEFECTO, filasQueNoSuman, sumasYSaldos, totales, type Nivel, type OpcionesSumas } from '@/modules/conta/lib/sumasSaldos'
 import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { excelTabla, pdfTabla } from '@/modules/conta/libros/exportar'
-import { saldosCuentas } from '@/modules/conta/services/librosService'
-import { tabla, mensaje } from '@/modules/conta/services/bd'
+import { movimientosParaAcumular, saldosCuentas } from '@/modules/conta/services/librosService'
 
 const NIVELES: { id: Nivel; texto: string }[] = [
   { id: 'grupo', texto: 'Grupo' }, { id: 'subgrupo', texto: 'Subgrupo' }, { id: 'cuenta', texto: 'Cuenta' }, { id: 'subcuenta', texto: 'Subcuenta' },
@@ -120,12 +119,8 @@ const mesCorto = (m: string): string => `${MESES_CORTOS[Number(m.slice(5, 7)) - 
 /** Acumulados: el saldo de cada cuenta al final de cada mes del ejercicio. */
 export function Acumulados() {
   const L = useLibros()
-  const d = useLeer(async () => {
-    const { data, error } = await tabla('journal_ledger').select('account_code, account_name, entry_date, debit, credit')
-      .eq('account_id', L.accountId).eq('company_id', L.companyId).gte('entry_date', L.ejercicio.inicio).lte('entry_date', L.ejercicio.fin)
-    if (error) throw new Error(mensaje('No se han podido leer los movimientos', error))
-    return (data ?? []) as { account_code: string; account_name: string; entry_date: string; debit: number; credit: number }[]
-  }, `${L.companyId}:${L.ejercicio.id}:${L.vuelta}`)
+  // SAL3 · Por páginas (de una vez, la base cortaba en 1.000 apuntes sin avisar) y con lo que viene del año anterior.
+  const d = useLeer(() => movimientosParaAcumular(L.accountId, L.companyId, L.ejercicio.inicio, L.ejercicio.fin), `${L.companyId}:${L.ejercicio.id}:${L.vuelta}`)
   const meses = useMemo(() => {
     const r: string[] = []
     let y = Number(L.ejercicio.inicio.slice(0, 4)); let m = Number(L.ejercicio.inicio.slice(5, 7))
@@ -136,10 +131,10 @@ export function Acumulados() {
     if (!d.datos) return []
     const m = new Map<string, { nombre: string; mov: Map<string, number> }>()
     for (const x of d.datos) {
-      const f = m.get(x.account_code) ?? { nombre: x.account_name, mov: new Map() }
-      const mes = x.entry_date.slice(0, 7)
-      f.mov.set(mes, (f.mov.get(mes) ?? 0) + Math.round(Number(x.debit) * 100) - Math.round(Number(x.credit) * 100))
-      m.set(x.account_code, f)
+      const f = m.get(x.cuenta) ?? { nombre: x.nombreCuenta, mov: new Map() }
+      const mes = x.fecha.slice(0, 7)
+      f.mov.set(mes, (f.mov.get(mes) ?? 0) + Math.round(x.debe * 100) - Math.round(x.haber * 100))
+      m.set(x.cuenta, f)
     }
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([code, f]) => {
       let acc = 0

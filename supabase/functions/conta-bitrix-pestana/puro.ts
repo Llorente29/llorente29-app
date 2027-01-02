@@ -181,6 +181,12 @@ export const FRASES: Record<string, string> = {
   solo_lectura: 'Desde aquí solo se puede mirar. Para cambiar algo, entra en Sumied.',
 }
 
+/** ¿Ha devuelto Bitrix24, con el token de quien mira, la ficha que se pide? (crm.company.get / crm.contact.get). */
+export function veLaFicha(respuesta: unknown, id: string): boolean {
+  const r = (respuesta as { result?: { ID?: unknown } } | null)?.result
+  return !!r && typeof r === 'object' && String(r.ID ?? '') === id
+}
+
 /**
  * BQ1 (30/11) · Lo que recibe un usuario de Bitrix24 bloqueado (conta_bitrix_pestana_bloqueado), en cualquier paso:
  * nada. Ni un dato, ni el nombre de Sumied, ni por qué. La página pinta una pestaña vacía con «No disponible».

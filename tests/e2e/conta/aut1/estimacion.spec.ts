@@ -179,7 +179,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   await page.screenshot({ path: `${DIR}/0_ficha-con-el-regimen-1366.png` })
 
   // 2 · El menú de Contabilidad con estimación: los ingresos y los gastos, sin diario ni mayor.
-  await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}`, { timeout: 30_000 })
+  await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}&anio=2026`, { timeout: 30_000 })
   const exp = page.locator('[data-prueba="facturas-ingresos"]')
   await expect(exp.getByRole('heading', { name: 'Introducción de facturas expedidas' })).toBeVisible({ timeout: 40_000 })
   await elMenuDeEstimacion(page)
@@ -280,6 +280,9 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   // 5 · El libro de ingresos del 4T acumulado: todas las expedidas (entran solas), la T/5 corregida al 02, y el otro ingreso.
   await page.goto(`/conta/estimacion/libro-ingresos?empresa=${Q}`, { timeout: 30_000 })
   const li = page.locator('[data-prueba="libro-ingresos"]')
+  // Las facturas son de 2026: el libro se abre en el año en curso.
+  await page.getByRole('spinbutton', { name: 'Año' }).fill('2026')
+  await page.getByRole('group', { name: 'Trimestre' }).getByRole('button', { name: '4T' }).click()
   await expect(li.getByRole('button', { name: '4T' })).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 })
   const base = 1335 + 540 + 1100 + 1225 + 840 + 630 + 30 + 3.12
   const eur = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -308,6 +311,9 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   // 6 · El libro de gastos: la recibida guardada (03), las cuotas de autónomos (08); la propuesta, dicha.
   await page.goto(`/conta/estimacion/libro-gastos?empresa=${Q}`, { timeout: 30_000 })
   const lg = page.locator('[data-prueba="libro-gastos"]')
+  // Las facturas son de 2026: el libro se abre en el año en curso.
+  await page.getByRole('spinbutton', { name: 'Año' }).fill('2026')
+  await page.getByRole('group', { name: 'Trimestre' }).getByRole('button', { name: '4T' }).click()
   await expect(lg.locator('tr.au-tot')).toContainText('3 anotaciones', { timeout: 40_000 })
   await expect(lg.getByLabel('Totales por grupo')).toContainText(`08 · SEGURIDAD SOCIAL EMPRESA${eur(588)}`)
   await expect(lg.locator('[data-prueba="libro-propuestas"]')).toContainText('2 facturas propuestas por Sumied')

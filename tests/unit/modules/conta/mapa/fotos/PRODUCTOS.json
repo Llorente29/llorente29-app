@@ -10,6 +10,7 @@
    "administracion/eliminar-empresa",
    "despacho/empresas",
    "despacho/conexion-cegid",
+   "despacho/que-falta",
    "despacho/grupos"
   ],
   "solo": "asesoria",

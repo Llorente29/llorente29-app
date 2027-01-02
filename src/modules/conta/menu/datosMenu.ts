@@ -204,6 +204,9 @@ export const AREAS: readonly Area[] = [
     { titulo: 'Cartera', tipo: 'consultar', soloDespacho: true, pantallas: [
       { id: 'semaforo', nombre: 'Semáforo de autónomos', icono: TrafficCone, ruta: 'despacho/semaforo-autonomos' },
     ] },
+    { titulo: 'Documentos', tipo: 'revisar', soloDespacho: true, pantallas: [
+      { id: 'queFalta', nombre: 'Qué falta por llegar', icono: Signpost, ruta: 'despacho/que-falta', segun: true },
+    ] },
     { titulo: 'Grupos', tipo: 'consultar', soloDespacho: true, pantallas: [
       { id: 'grupos', nombre: 'Grupos de empresas', icono: Network, ruta: 'despacho/grupos', segun: true },
       { id: 'gruposInformes', nombre: 'Informes del grupo', icono: Blocks, ruta: 'despacho/grupos/informes', segun: true },

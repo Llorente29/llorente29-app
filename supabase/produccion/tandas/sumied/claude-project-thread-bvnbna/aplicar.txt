@@ -1,0 +1,5 @@
+# «Clientes»: la lista como tabla de CRM. Rama claude/project-thread-bvnbna.
+#
+#   2200  Una función nueva que solo lee. No toca ninguna fila ni nada de lo que ya hay. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-bvnbna.sql
+supabase/migrations/20270101T2200_bvnbna_clientes_lista.sql

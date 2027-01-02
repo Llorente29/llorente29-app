@@ -11,7 +11,7 @@
 //
 // Las cuentas, puras: contabilidadCliente.ts. Las lecturas: services/fichaClienteService.ts y las del Inicio de una empresa.
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { rutaBancos, rutaImpuestos, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -33,14 +33,14 @@ import { useForma } from '@/modules/conta/crm/piel/forma'
 import { Esqueleto } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { contabilidadDe, filasDelCliente, type ContabilidadDe, type TrabajoCliente } from './contabilidadCliente'
+import { useOtraCuenta } from './otraCuenta'
 import './contabilidadCliente.css'
 
 const euros = (n: number): string => `${formatoImporte(n)} €`
 
-const SIN: Record<Exclude<ContabilidadDe['que'], 'empresa'>, { titulo: string; texto: string }> = {
+const SIN: Record<Exclude<ContabilidadDe['que'], 'empresa' | 'otra_cuenta'>, { titulo: string; texto: string }> = {
   sin_unir: { titulo: 'No está unido a ninguna empresa de Sumied', texto: 'Se une solo por el NIF. Si no lo tiene puesto, o lo comparte con otra empresa del despacho, no lo uno por mi cuenta.' },
   sin_contabilidad: { titulo: 'Su contabilidad no está en Sumied', texto: 'Está en la lista del despacho, sin contabilidad aquí. Cuando se traiga o se dé de alta, saldrá en esta pestaña.' },
-  otra_cuenta: { titulo: 'Lleva su contabilidad en su propia cuenta de Sumied', texto: 'Desde esta cuenta no se puede leer. Entra en la suya para verla.' },
 }
 
 export default function SeccionContabilidad({ ctx }: { ctx: ContextoFicha }) {
@@ -57,7 +57,23 @@ export default function SeccionContabilidad({ ctx }: { ctx: ContextoFicha }) {
           ? <Esqueleto filas={4} etiqueta="Buscando su contabilidad…" />
           : de.que === 'empresa'
             ? <DeEmpresa key={de.empresa.id} empresa={de.empresa} />
-            : <div className="fcl-caja fcl-sin" data-prueba={`ficha-contabilidad-${de.que}`}><strong>{SIN[de.que].titulo}</strong><span className="fcl-apoyo">{SIN[de.que].texto}</span></div>}
+            : de.que === 'otra_cuenta'
+              ? <DeOtraCuenta companyId={de.companyId} />
+              : <div className="fcl-caja fcl-sin" data-prueba={`ficha-contabilidad-${de.que}`}><strong>{SIN[de.que].titulo}</strong><span className="fcl-apoyo">{SIN[de.que].texto}</span></div>}
+    </div>
+  )
+}
+
+function DeOtraCuenta({ companyId }: { companyId: string }) {
+  const otra = useOtraCuenta(companyId)
+  const [fallo, setFallo] = useState('')
+  if (!otra.listo) return <Esqueleto filas={4} etiqueta="Buscando su contabilidad…" />
+  return (
+    <div className="fcl-caja fcl-sin" data-prueba="ficha-contabilidad-otra_cuenta">
+      <strong>{otra.cuenta ? `Su contabilidad está en la cuenta «${otra.cuenta.nombre}»` : 'Su contabilidad está en otra cuenta de Sumied'}</strong>
+      <span className="fcl-apoyo">{otra.cuenta ? 'Al entrar se abre esa cuenta. No se mezcla nada entre las dos.' : 'No tienes acceso a esa cuenta.'}</span>
+      {otra.cuenta && <span><Boton variante="secundario" onClick={() => { void otra.entrar(rutaLibroDiario('revisar')).catch((e: unknown) => setFallo(e instanceof Error ? e.message : String(e))) }}>Entrar en su contabilidad</Boton></span>}
+      {fallo && <span role="alert">{fallo}</span>}
     </div>
   )
 }

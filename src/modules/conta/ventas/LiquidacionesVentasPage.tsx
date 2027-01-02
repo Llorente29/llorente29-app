@@ -96,7 +96,7 @@ export default function LiquidacionesVentasPage() {
   const datos = useLeer(accountId && activa && ver === 'mes' ? () => leerLiquidacionesMes(activa.id, mes) : null, `${empresa}:mes:${mes}:${ver}`)
   const quienes = useLeer(accountId ? () => leerIntermediarios(accountId) : null, `${accountId}:${vuelta}:quienes`)
   // Los locales, siempre: la pregunta de la tienda sin local los necesita, con hostelería o sin ella.
-  const locales = useLeer(accountId ? () => leerLocales(accountId) : null, `${accountId}:locales`)
+  const locales = useLeer(accountId ? () => leerLocales(accountId, activa?.id ?? null) : null, `${accountId}:${activa?.id}:locales`)
   const sinPropuesta = useLeer(accountId && activa && ver === 'mes' ? () => leerNoPropuestoPorOrigen(accountId, activa.id) : null, `${empresa}:sin-propuesta:${ver}`)
   // S01p·18 · 6: las liquidaciones del mes que están en los libros sin tienda asignada (sin local o marca).
   const finDeMes = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).toISOString().slice(0, 10)

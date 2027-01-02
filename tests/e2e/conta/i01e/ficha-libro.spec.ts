@@ -70,6 +70,8 @@ test('La ficha de un proveedor traído de Diez enseña sus facturas del libro y 
   try {
     await entrarComo(page, CUENTA_A.email)
     await conSuLibro(page, id)
+    // «Comprado este año»: sus facturas son de 2026, así que el navegador va a octubre de 2026 (como compras.spec.ts).
+    await page.clock.setFixedTime(new Date('2026-10-15T10:00:00+02:00'))
 
     // La portada: las cifras ya no dicen «Aún no hay facturas suyas».
     await page.goto(`/kitchen/proveedores/${id}`)

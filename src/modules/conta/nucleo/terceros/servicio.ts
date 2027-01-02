@@ -59,7 +59,7 @@ export async function baseDeLaFicha(accountId: string, companyId: string): Promi
     leerTodas((a, b) => tabla('company_account').select('id, code, name, status').eq('account_id', accountId).eq('company_id', companyId).order('code').order('id').range(a, b), 'las subcuentas'),
     leer(tabla('tax_rate').select('id, name, rate').or(sistemaOCuenta).order('rate', { ascending: false }), 'los tipos de IVA'),
     leer(tabla('withholding_rate').select('id, name, rate').or(sistemaOCuenta).neq('code', 'trabajo').order('rate'), 'las retenciones'),
-    localesDeLaCuenta(accountId), marcasDeLaCuenta(accountId), plataformasDeLaCuenta(accountId),
+    localesDeLaCuenta(accountId, companyId), marcasDeLaCuenta(accountId, companyId), plataformasDeLaCuenta(accountId, companyId),
     leer(tabla('treasury_account').select('id, name, iban, is_active').eq('account_id', accountId).eq('company_id', companyId).order('name'), 'las cuentas de cobro'),
     leer(tabla('company_account_link').select('company_account_id, entity_id').eq('account_id', accountId).eq('company_id', companyId).eq('entity', 'bank_account').eq('role', 'principal'), 'las subcuentas de los bancos'),
     leerEjercicios(accountId, companyId),
@@ -172,7 +172,7 @@ export async function vecinos(accountId: string, companyId: string, tipo: TipoTe
 /** Su mayor: los apuntes de su subcuenta (la pestaña «Movimientos» y la de «Saldos»). */
 export async function movimientos(accountId: string, companyId: string, subcuentaId: string): Promise<Movimiento[]> {
   const ap = await apuntesDeCuentas(accountId, companyId, [subcuentaId])
-  return ap.map((a) => ({ fecha: a.fecha, documento: a.documento, concepto: a.concepto, debe: a.debe, haber: a.haber, asiento: a.enlace?.id ?? null, anulado: !!a.asiento?.anulado }))
+  return ap.map((a) => ({ fecha: a.fecha, documento: a.documento, concepto: a.concepto, debe: a.debe, haber: a.haber, asiento: a.enlace?.id ?? null, anulado: !!(a.asiento?.anulado || a.asiento?.contra) }))
 }
 
 // ── Guardar ────────────────────────────────────────────────────────────────

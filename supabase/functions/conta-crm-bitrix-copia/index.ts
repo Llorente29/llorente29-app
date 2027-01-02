@@ -24,7 +24,7 @@ import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
 import { portalDe } from '../conta-bitrix-leer/lectura.ts'
 import {
   FUENTES_FIJAS, METODOS_DE_LECTURA, camposQueSePiden, campoNifDelMapa, cierreDe, cursorNuevo, etapaDe, filasDe, fuenteDeProceso,
-  normalizar, peticionDeCambios, peticionDeSesiones, peticionDeSesionesAtras, ahoraBitrix, cursorAtras, chatDeSesion, mensajesDeHistorial, procesosDeEstados, categoriasDeEtapas, siguiente,
+  normalizar, peticionDeCambios, peticionDeSesiones, peticionDeSesionesAtras, ahoraBitrix, cursorAtras, chatDeSesion, mensajesDeHistorial, ficherosDeHistorial, paginaSiguiente, procesosDeEstados, categoriasDeEtapas, siguiente,
   peticionDeProductos, peticionDeProductosDeUna, productosPorNegociacion, lineasDeLasPedidas, camposParaGuardar, type Fuente, type MetodoDeLectura,
   personaDeBitrix, departamentoDeBitrix, rutaDeFoto, FOTO_MAX_BYTES,
   vueltaDe, tocaBuscarBorradas, peticionDeNumeros, numerosDe, faltanDemasiadas, peticionDeComentarios, comentariosDe, quedanComentarios, loteDeLecturas, type Comentario,
@@ -159,7 +159,10 @@ async function leerEstructura(db: SupabaseClient, bx: Bitrix, cuenta: string, av
 }
 
 type Cursores = Record<string, { desde?: string | null; hasta?: string | null; terminado?: boolean }>
-type ResumenChats = { sesiones: number; mensajes_nuevos: number; sin_telefono: number; cortada: boolean; atras_hasta?: string | null; atras_terminado?: boolean }
+type ResumenChats = { sesiones: number; mensajes_nuevos: number; ficheros_nuevos: number; sin_telefono: number; cortada: boolean; atras_hasta?: string | null; atras_terminado?: boolean }
+
+/** Una sesión muy larga, hasta 2.000 mensajes. */
+const HISTORIAL_PAGINAS = 10
 
 /** Una sesión de canal abierto → su historial, guardado en la bandeja con quién la lleva en Bitrix24. */
 async function guardarSesion(db: SupabaseClient, bx: Bitrix, cuenta: string, a: Record<string, unknown>, r: ResumenChats) {
@@ -168,10 +171,18 @@ async function guardarSesion(db: SupabaseClient, bx: Bitrix, cuenta: string, a: 
   const d = (await bx.leer('imopenlines.dialog.get', { SESSION_ID: c.sesion })).result as { id?: number | string; chat_id?: number | string } | undefined
   const chat = d?.id ?? d?.chat_id
   if (chat) {
-    const h = await bx.leer('imopenlines.session.history.get', { CHAT_ID: chat, SESSION_ID: c.sesion })
-    const g = await rpc<{ guardados: number; porque?: string }>(db, 'conta_crm_bitrix_chat_guardar', {
-      p_cuenta: cuenta, p_chat: { contacto: c.contacto, nombre: c.nombre, ficha: c.ficha, responsable_id: c.responsable }, p_mensajes: mensajesDeHistorial(h) })
-    r.sesiones++; r.mensajes_nuevos += g.guardados; if (g.porque) r.sin_telefono++
+    const p_chat = { contacto: c.contacto, nombre: c.nombre, ficha: c.ficha, responsable_id: c.responsable }
+    let pagina: Record<string, unknown> | null = {}
+    for (let i = 0; pagina && i < HISTORIAL_PAGINAS; i++) {
+      const h = await bx.leer('imopenlines.session.history.get', { CHAT_ID: chat, SESSION_ID: c.sesion, LIMIT: 200, ...pagina })
+      const g = await rpc<{ guardados: number; porque?: string }>(db, 'conta_crm_bitrix_chat_guardar', { p_cuenta: cuenta, p_chat, p_mensajes: mensajesDeHistorial(h) })
+      r.mensajes_nuevos += g.guardados; if (g.porque && i === 0) r.sin_telefono++
+      // WAF1 · Los ficheros que manda el cliente, aunque el mensaje no traiga texto: conta-drive-guardar los lleva a su carpeta.
+      const conFicheros = ficherosDeHistorial(h)
+      if (conFicheros.length) r.ficheros_nuevos += await rpc<number>(db, '_conta_drive_whatsapp_llegan', { p_cuenta: cuenta, p_chat, p_mensajes: conFicheros })
+      pagina = paginaSiguiente(h)
+    }
+    r.sesiones++
   }
   return c
 }
@@ -183,7 +194,7 @@ async function guardarSesion(db: SupabaseClient, bx: Bitrix, cuenta: string, a: 
  * ahora y la vuelta atrás desde ahora: lo que ya estaba copiado se vuelve a pasar sin duplicar (para marcar quién lo lleva).
  */
 async function copiarChats(db: SupabaseClient, bx: Bitrix, cuenta: string, cursores: Cursores, agotado: () => boolean, agotadoAtras: () => boolean) {
-  const r: ResumenChats = { sesiones: 0, mensajes_nuevos: 0, sin_telefono: 0, cortada: false }
+  const r: ResumenChats = { sesiones: 0, mensajes_nuevos: 0, ficheros_nuevos: 0, sin_telefono: 0, cortada: false }
   if (!cursores.chat_atras) {
     const ahora = ahoraBitrix()
     cursores.chat = { desde: ahora }
@@ -206,6 +217,34 @@ async function copiarChats(db: SupabaseClient, bx: Bitrix, cuenta: string, curso
     start = siguiente(pag)
   }
   cursores.chat = { desde: visto }
+  // WAF1 · Los ficheros de antes: las sesiones ya copiadas se vuelven a leer hacia atrás hasta el día desde el que se guarda en Drive.
+  // Va antes que la vuelta atrás de las conversaciones, que es larga y no le dejaba tiempo (02/01: ningún fichero en media hora).
+  // Si ese día cambia a uno anterior, se empieza otra vez; lo ya apuntado no se repite.
+  const suelo = r.cortada ? null : await rpc<string | null>(db, '_conta_drive_whatsapp_desde', { p_cuenta: cuenta })
+  const antes = cursores.ficheros
+  if (suelo && !(antes?.terminado && antes.desde && Date.parse(antes.desde) <= Date.parse(suelo))) {
+    const sigue = !!antes?.hasta && !antes.terminado && antes.desde === suelo
+    const hasta0 = sigue ? antes!.hasta! : ahoraBitrix()
+    let hasta = hasta0, terminado = false
+    start = 0
+    while (start !== null && !terminado && !r.cortada) {
+      if (agotadoAtras()) { r.cortada = true; break }
+      const p = peticionDeSesionesAtras(hasta0, start)
+      const pag = await bx.leer(p.metodo, p.cuerpo)
+      for (const a of filasDe(pag)) {
+        if (agotadoAtras()) { r.cortada = true; break }
+        const modificado = chatDeSesion(a).modificado
+        // Una sesión que no ha cambiado desde ese día no tiene mensajes de después.
+        if (modificado && Date.parse(modificado) < Date.parse(suelo)) { terminado = true; break }
+        await guardarSesion(db, bx, cuenta, a, r)
+        hasta = cursorAtras(hasta, [modificado])
+      }
+      if (r.cortada || terminado) break
+      start = siguiente(pag)
+      if (start === null) terminado = true
+    }
+    cursores.ficheros = { desde: suelo, hasta, terminado }
+  }
   // Vuelta atrás: lo viejo, de lo más reciente a lo más antiguo.
   const atras = cursores.chat_atras
   if (!r.cortada && atras && !atras.terminado && atras.hasta) {

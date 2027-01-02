@@ -51,6 +51,7 @@ import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClav
 import { actividadParaGrupo, actividadPropuesta, contextoDe, eur, fechaEs, grupoDeFactura, historialDeFacturas, repartida, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
 import { POR_ASIGNAR, type ResolucionActividad } from './actividad'
 import { esEstimacion } from './regimen'
+import { SelectorEjercicio } from './SelectorEjercicio'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import VentanaTraer from './VentanaTraer'
@@ -106,13 +107,18 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const emitidas = tipo === 'ingresos'
   const documento = emitidas ? 'emitida' : 'recibida'
   const titulo = emitidas ? 'Introducción de facturas expedidas' : 'Introducción de facturas recibidas'
-  const [consulta] = useSearchParams()
+  const [consulta, setConsulta] = useSearchParams()
   // AUT2 · Se llega también desde Hoy, el buscador o un enlace de antes: con su factura, su año o «lo que falta por guardar» ya puestos.
   const { key: llegadaDeAhora, state: alLlegar } = useLocation()
   const llega = alLlegar as LlegadaAlLibro | null
   const avisoDeAntes = llega?.aviso ?? null
   const anioDeHoy = hoyTrimestre(hoyEnMadrid()).anio
-  const anio = emitidas ? anioDeHoy : anioDe(consulta, anioDeHoy)
+  const anio = anioDe(consulta, anioDeHoy)
+  // El ejercicio va en la dirección (?anio=): al cambiarlo se suelta la factura abierta, que era de otro año.
+  const elegirAnio = (a: number) => {
+    const q = new URLSearchParams(consulta); q.set('anio', String(a)); q.delete('factura')
+    setElegida(null); setDeTercero(null); setConsulta(q, { replace: true })
+  }
   const [vuelta, setVuelta] = useState(0)
   const [elegida, setElegida] = useState<string | null>(emitidas ? null : consulta.get('factura'))
   const [pestana, setPestana] = useState<'todas' | 'propuestas'>(!emitidas && consulta.get('ver') === 'propuestas' ? 'propuestas' : 'todas')
@@ -443,6 +449,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     <div className="au au-in" data-llena="si" data-prueba={`facturas-${tipo}`}>
       <header className="au-cab au-in-cab">
         <h1>{titulo}</h1>
+        <SelectorEjercicio anio={anio} anioDeHoy={anioDeHoy} alCambiar={elegirAnio} />
         <span className="au-sepv" />
         <button type="button" className="au-ib" title="Guardar" aria-label="Guardar la factura" onClick={() => void guardar()} disabled={!listo}><Save aria-hidden /></button>
         <button type="button" className="au-ib" title={emitidas ? (puesto ? 'Quitar la corrección: vuelve al grupo y la actividad de su serie' : 'Una factura emitida se anula en Facturación, no aquí') : puesto ? 'Borrar: quitarla de los libros (vuelve a propuesta)' : 'Una propuesta que no es una factura se descarta en «Corregir los datos»'}

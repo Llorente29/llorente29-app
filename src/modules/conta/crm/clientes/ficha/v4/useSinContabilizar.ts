@@ -10,7 +10,7 @@ import { filaDelCliente } from '@/modules/conta/services/fichaClienteService'
 import { contabilidadDe } from '@/modules/conta/fichaCliente/contabilidadCliente'
 
 /** `n` null: tiene contabilidad, pero no se ha podido contar. */
-export type SinContabilizar = { lleva: true; n: number | null } | { lleva: false }
+export type SinContabilizar = { lleva: true; n: number | null } | { lleva: false; otraCuenta?: boolean }
 
 export function useSinContabilizar(cuenta: string | null, partyId: string, listo: boolean) {
   const { empresas, inactivas, cargando } = useEmpresas()
@@ -18,7 +18,7 @@ export function useSinContabilizar(cuenta: string | null, partyId: string, listo
     queryKey: ['crm', cuenta, 'ficha-sin-contabilizar', partyId, empresas.length], enabled: !!cuenta && listo && !cargando, staleTime: 60_000, retry: false,
     queryFn: async (): Promise<SinContabilizar> => {
       const de = contabilidadDe(await filaDelCliente(cuenta!, partyId), [...empresas, ...(inactivas ?? [])])
-      if (de.que !== 'empresa') return { lleva: false }
+      if (de.que !== 'empresa') return { lleva: false, otraCuenta: de.que === 'otra_cuenta' }
       const p = await leerPendientes(de.empresa.id)
       // Las compras por decidir son de toda la cuenta, no de este cliente: no se cuentan aquí.
       return { lleva: true, n: p ? sumaEntera([p.facturasParaMirar, p.facturasPorAclarar, p.asientosPorValidar, p.bancosConfirmar, p.bancosAclarar]) : null }

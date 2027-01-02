@@ -43,7 +43,7 @@ export function PestanasClientes({ clientes, colores, actual, enElDespacho, irAl
   )
 }
 
-export interface ClienteDelMenu { nombre: string; nif: string | null; color: string; propia: boolean; sinEmpresa: boolean }
+export interface ClienteDelMenu { nombre: string; nif: string | null; color: string; propia: boolean; sinEmpresa: boolean; enOtraCuenta?: boolean }
 
 export function LadoOrdenado({ areas, actual, abierta, cliente, otraPropia, plegado, plegar, cuantas, abrirPanel, alIr, nuestra }: {
   areas: readonly AreaOrdenada[]; actual: string | null; abierta: string | null
@@ -83,7 +83,7 @@ export function LadoOrdenado({ areas, actual, abierta, cliente, otraPropia, pleg
             flecha={todas(a) > 1 && !plegado ? { abierta: abierta === a.id, abrir: (b) => abrirPanel(a.id, b) } : undefined} />
         </div>
       ))}
-      {cliente?.sinEmpresa && !plegado && <p className="mo-nota">No le llevamos la contabilidad en Sumied: de este cliente hay ficha, no libros.</p>}
+      {cliente?.sinEmpresa && !plegado && <p className="mo-nota">{cliente.enOtraCuenta ? 'Su contabilidad está en otra cuenta de Sumied: se entra desde su ficha.' : 'No le llevamos la contabilidad en Sumied: de este cliente hay ficha, no libros.'}</p>}
     </nav>
   )
 }

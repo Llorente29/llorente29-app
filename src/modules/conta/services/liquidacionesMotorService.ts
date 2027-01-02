@@ -15,6 +15,7 @@
 //   · dar de alta a quien te paga: conta_intermediario_asegurar (2253).
 // Cada acción devuelve la frase que dice lo que ha hecho (regla 8).
 
+import { esDeDespacho, localesVisibles } from '@/modules/conta/services/localesDeEmpresaService'
 import * as XLSX from 'xlsx'
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
@@ -185,10 +186,10 @@ export async function reclamacionLlegada(resolucionId: string, fecha: string, im
 }
 
 /** Los locales de la cuenta (locations: id, name, active), para «Apuntar a mano». */
-export async function leerLocales(accountId: string): Promise<{ id: string; nombre: string; abierto: boolean }[]> {
-  const { data, error } = await tabla('locations').select('id, name, active').eq('account_id', accountId).order('name')
+export async function leerLocales(accountId: string, companyId: string | null): Promise<{ id: string; nombre: string; abierto: boolean }[]> {
+  const [{ data, error }, despacho] = await Promise.all([tabla('locations').select('id, name, active, company_id').eq('account_id', accountId).order('name'), esDeDespacho(accountId)])
   if (error) throw new Error(mensaje('No se han podido leer tus locales', error))
-  return ((data ?? []) as Record<string, unknown>[]).map((l) => ({ id: String(l.id), nombre: String(l.name), abierto: l.active !== false }))
+  return localesVisibles((data ?? []) as Record<string, unknown>[], companyId, despacho).map((l) => ({ id: String(l.id), nombre: String(l.name), abierto: l.active !== false }))
 }
 
 // ── S01q · PR C · El mes en una pantalla ────────────────────────────────────

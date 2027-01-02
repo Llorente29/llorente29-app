@@ -1,3 +1,3 @@
-# AUT2 · la vuelta atrás: la función como estaba y fuera lo nuevo. Cada empresa se queda con lo que esté haciendo.
+# WAF1 · la vuelta atrás. Se pierde la lista de lo que falta de WhatsApp; lo copiado a Drive se queda.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
-supabase/vuelta-atras/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.down.sql
+supabase/vuelta-atras/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.down.sql

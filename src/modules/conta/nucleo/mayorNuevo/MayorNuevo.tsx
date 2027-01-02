@@ -12,7 +12,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useConPropias } from '@/modules/conta/marco/nuevo/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { datosFiscales, leerEjerciciosLibros, movimientos, nombresPgc, planDeEmpresa, saldosCuentas } from '@/modules/conta/services/librosService'
+import { datosFiscales, leerEjerciciosLibros, movimientos, movimientosConSaldos, nombresPgc, planDeEmpresa, saldosCuentas } from '@/modules/conta/services/librosService'
 import { CasillaFecha } from '../ficha/piezas'
 import { PanelDocumento } from '../ficha/PanelDocumento'
 import { alPonerDesde, cuentaDeListado } from '../ficha/teclas'
@@ -78,7 +78,7 @@ export default function MayorNuevo() {
   const rango = useMemo(() => rangoDeCuenta(cuenta), [cuenta])
   const crudo = useLeer(listo && cuenta ? async () => {
     const [ms, cp] = await Promise.all([
-      movimientos(accountId!, activa!.id, ejercicio!.inicio, hasta, rango.prefijo),
+      movimientosConSaldos(accountId!, activa!.id, ejercicio!.inicio, hasta, rango.prefijo),
       contrapartida ? movimientos(accountId!, activa!.id, desde, hasta, contrapartida) : Promise.resolve(null),
     ])
     return { ms, cp: cp ? new Set(cp.map((m) => m.entryId)) : null }

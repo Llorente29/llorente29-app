@@ -1,0 +1,3 @@
+# SAL3 · los saldos que vienen del año anterior mientras no está cerrado. Solo funciones que leen. Se puede pasar dos veces.
+supabase/migrations/20270102T0730_5ifkx2_sal3_saldos_que_vienen.sql
+supabase/staging/sql/20270102_5ifkx2_sal3_saldos_que_vienen_prueba.sql

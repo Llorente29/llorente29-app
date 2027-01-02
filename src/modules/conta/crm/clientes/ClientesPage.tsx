@@ -1,208 +1,220 @@
 // src/modules/conta/crm/clientes/ClientesPage.tsx
 //
-// CRM22 · «Clientes»: la lista de clientes del despacho (módulo 3 del mapa, PR 2 de 5). DIR1: los clientes de sus clientes no
-// entran aquí (lo decide la base, _conta_clientes_del_despacho). Un cliente = una fila, con su
-// estado ESTIMADO (cuota en marcha) y por qué, lo que paga al mes, cómo localizarlo, y si es «solo renta»,
-// «por revisar» o un posible duplicado. Lo nuevo de Bitrix24 que aún no tiene cliente sale aparte, sin esconderse
-// (regla 7), con «Dar de alta» en cada uno (CRM24, NuevasDeBitrix.tsx). Bitrix24 nunca cambia desde aquí. El nombre abre
-// la ficha 360 (CRM23). En /conta/crm/clientes.
-import { telefonoBonito, telefonoParaLlamar } from '@/modules/conta/crm/modelo'
-import { useMemo, useState, type ReactNode } from 'react'
+// «Clientes»: la lista de clientes del despacho. DIR1: los clientes de sus clientes no entran aquí (lo decide la base).
+// CLI27 (Julio, 1/01/2027, con «Tareas» de referencia) · Una tabla: una línea por cliente con quién lo lleva, su situación, su cuota, lo que debe y
+// sus tareas. Cada cliente está en un grupo y solo en uno, y los grupos suman «Todos» (regla 9). Nada se esconde (regla 7).
+// El nombre abre su ficha; «Entrar», su contabilidad. Lo nuevo de Bitrix24 sin cliente sigue abajo (NuevasDeBitrix.tsx).
+import { cuentaDeLaEmpresa } from '@/modules/conta/fichaCliente/contabilidadCliente'
+import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
+import { abrirEmpresa } from '@/modules/multitenancy/services/empresasService'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
+import { ListFilter, MoreHorizontal, Plus, Search } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
-import { AlertTriangle, Ban, BookOpen, CircleCheck, Copy, FileText, Mail, Phone, Search, SlidersHorizontal, Upload, Users } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { DE_SIEMPRE } from '@/modules/conta/hoy/rutasHoy'
-import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
-import { leerClientes, leerEmpresaDeCadaCliente, leerResumenIdentidad } from '@/modules/conta/crm/clientes/api'
+import { telefonoBonito, telefonoParaLlamar } from '@/modules/conta/crm/modelo'
+import { Cara } from '@/modules/conta/crm/equipo/Cara'
+import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import { BotonExcel } from '@/modules/conta/crm/listas/BotonesLista'
 import { sacarAExcel } from '@/modules/conta/crm/listas/sacar'
+import { ANTES_NOMBRE, ANTES_NOTA } from '../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
+import { leerAntes, leerClientes, leerDebe, leerEmpresaDeCadaCliente, leerExtras, leerResumenIdentidad } from '@/modules/conta/crm/clientes/api'
 import { NuevasDeBitrix } from '@/modules/conta/crm/clientes/NuevasDeBitrix'
 import {
-  buscarClientes, contarPorFiltro, cumple, euros, excelDeListaClientes, FILTROS, marcarSuspendidos, ordenarClientes, resumenClientes,
-  type Cliente, type Filtro, type Orden,
+  buscarClientes, cuotaCent, cobraEnCorto, cobraEnPalabras, excelDeListaClientes, grupoDe, GRUPOS, marcarSuspendidos, situacionDe, tipoDe, TRAMOS,
+  type ExtraCliente, type FilaCliente as Fila, type Grupo, type Tramo,
 } from '@/modules/conta/crm/clientes/modelo'
-import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
-import { BandaSuspendido } from '@/modules/conta/crm/suspension/BandaSuspendido'
-import { chipSuspendido, type Suspendido } from '@/modules/conta/crm/suspension/modelo'
+import { decidirEstado, type DecisionEstado } from '@/modules/conta/crm/clientes/ficha/datosEstado'
+import { guardarListaDeOrigen, precargarFicha } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
+import { Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
 import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import '@/modules/conta/crm/equipo/equipo.css'
-import { guardarListaDeOrigen, precargarFicha } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
+import '@/modules/conta/crm/tareas/tareas.css'
+import '@/modules/conta/crm/tareas/lista.css'
 import './clientes.css'
 
 const DE_100_EN_100 = 100
+const SIN: ExtraCliente = { cobra: [], contable: null, tareas: 0, situacion: null, ultimo_mes: null, ultimo_cent: null }
+type Orden = 'nombre' | 'quien' | 'cuota' | 'debe' | 'antes' | 'tareas'
+const num = (n: number) => n.toLocaleString('es-ES', { useGrouping: 'always' })
+const eur = (cent: number) => (cent / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' })
+const suma = (fs: readonly Fila[], de: (f: Fila) => number) => fs.reduce((s, f) => s + de(f), 0)
+const mes = (m: string) => new Date(`${m}-15`).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })
+const fallo = (que: string, e: unknown) => `${que}: ${e instanceof Error ? e.message : String(e)}`
+type Aviso = { mal?: boolean; t: string; deshacer?: () => void }
 
-export default function ClientesPage() {
-  const { accountId: cuenta } = useCuentaConta()
-  const q = useQuery({ queryKey: ['crm', cuenta, 'clientes'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerClientes(cuenta!) })
-  const resumenQ = useQuery({ queryKey: ['crm', cuenta, 'identidad-resumen'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerResumenIdentidad(cuenta!) })
-  // Ficha única, paso 1 · «Entrar» en la contabilidad del cliente, solo si su empresa está en Sumied (de esta cuenta, activa o inactiva).
-  const empresaQ = useQuery({ queryKey: ['crm', cuenta, 'empresa-de-cada-cliente'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerEmpresaDeCadaCliente(cuenta!) })
-  const { empresas, inactivas, activa, elegir } = useEmpresas()
-  const navegar = useNavigate()
-  const empresaDe = useMemo(() => {
-    const en = new Set([...(empresas ?? []), ...(inactivas ?? [])].map((e) => e.id))
-    const m = new Map<string, string>()
-    for (const [party, company] of empresaQ.data ?? new Map<string, string>()) if (en.has(company)) m.set(party, company)
-    return m
-  }, [empresaQ.data, empresas, inactivas])
-  const [soloConta, setSoloConta] = useState(false)
-  const entrar = (company: string) => { if (company !== activa?.id) elegir(company); navegar(DE_SIEMPRE.libros()) }
-  // SUS1 · La marca roja de los suspendidos por impago (si su lectura falla, la lista sale igual y lo dice).
-  const susp = useSuspendidos(cuenta)
-  const clientes = useMemo(() => marcarSuspendidos(q.data ?? [], new Set(susp.indice.porCliente.keys())), [q.data, susp.indice])
-  const [filtro, setFiltro] = useState<Filtro>('activos')
-  const [texto, setTexto] = useState('')
-  const [excel, setExcel] = useState<{ ok: boolean; t: string } | null>(null)
-  const [orden, setOrden] = useState<Orden>('nombre')
-  // «Ver 100 más» vale para la vista que lo pidió: al cambiar de filtro, búsqueda u orden, vuelve a 100.
-  const vista = `${filtro}|${texto}|${orden}|${soloConta}`
-  const [mas, setMas] = useState<{ vista: string; hasta: number }>({ vista, hasta: DE_100_EN_100 })
-  const hasta = mas.vista === vista ? mas.hasta : DE_100_EN_100
-
-  const cuantos = useMemo(() => contarPorFiltro(clientes), [clientes])
-  const cobro = useMemo(() => clientes.reduce((s, c) => s + (c.estado === 'activo' ? c.cobroAlMes ?? 0 : 0), 0), [clientes])
-  const lista = useMemo(
-    () => ordenarClientes(buscarClientes(clientes.filter((c) => cumple(c, filtro) && (!soloConta || empresaDe.has(c.id))), texto), orden),
-    [clientes, filtro, texto, orden, soloConta, empresaDe],
-  )
-  // Si el filtro elegido no deja ninguno pero buscando en todos sí, se dice (nada se queda sin encontrar en silencio).
-  // Ficha v4 · J/K en la ficha recorren ESTA lista (con su filtro, búsqueda y orden); al pasar por un nombre, su ficha se
-  // precarga para que abra en menos de 300 ms (requisito de la obra 1).
-  const qc = useQueryClient()
-  const alAbrir = () => { performance.mark?.('ficha-clic'); abrirLista() }
-  const abrirLista = () => guardarListaDeOrigen({ ids: lista.map((c) => c.id), etiqueta: `Clientes · ${FILTROS.find((f) => f.id === filtro)!.etiqueta}${texto.trim() ? ` · «${texto.trim()}»` : ''}` })
-  const alAsomar = (id: string) => precargarFicha(qc, cuenta, id)
-  const enOtros = useMemo(() => (texto.trim() && lista.length === 0 && filtro !== 'todos' ? buscarClientes(clientes, texto).length : 0), [clientes, texto, lista.length, filtro])
-  const sin = resumenQ.data?.sin_cliente
-  const nuevas = resumenQ.data?.nuevas ?? []
-
+/** Un botón que abre su panel; se cierra al pulsar fuera o con Escape. */
+function Desplegable({ boton, clase, nombre, puesto, children }: { boton: ReactNode; clase: string; nombre: string; puesto?: boolean; children: ReactNode }) {
+  const [abierto, setAbierto] = useState(false)
+  const caja = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!abierto) return
+    const fuera = (e: MouseEvent) => { if (!caja.current?.contains(e.target as Node)) setAbierto(false) }
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') setAbierto(false) }
+    document.addEventListener('mousedown', fuera)
+    document.addEventListener('keydown', tecla)
+    return () => { document.removeEventListener('mousedown', fuera); document.removeEventListener('keydown', tecla) }
+  }, [abierto])
   return (
-    <MarcoCrm actual="clientes">
-      <Cabecera titulo="Directorio"
-        sub={q.isLoading ? 'Cargando los clientes…' : resumenClientes(cuantos, cobro)}
-        derecha={(
-          <>
-            <label className="eq-buscar">
-              <Search size={15} aria-hidden />
-              <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, NIF, correo o teléfono" aria-label="Buscar clientes" />
-            </label>
-            <Link className="eq-boton" to={rutaConta('crm/clientes/duplicados')}><Copy size={14} aria-hidden /> Duplicados y relaciones</Link>
-            <BotonExcel cuantas={lista.length} clase="eq-boton" alBajar={() => void sacarAExcel(excelDeListaClientes(`Clientes ${FILTROS.find((f) => f.id === filtro)!.etiqueta.toLowerCase()}`, lista), 'cliente', 'clientes').then((t) => setExcel({ ok: true, t }), (e) => setExcel({ ok: false, t: `No se ha podido sacar el Excel: ${e instanceof Error ? e.message : String(e)}` }))} />
-            <Link className="eq-boton" to={rutaConta('crm/clientes/importar')}><Upload size={14} aria-hidden /> Importar</Link>
-            {/* NAV1 (navegabilidad, 18/12) · Los campos de la ficha no tenían camino: solo se llegaba escribiendo la dirección. */}
-            <Link className="eq-boton" to={rutaConta('crm/clientes/campos')}><SlidersHorizontal size={14} aria-hidden /> Campos de la ficha</Link>
-            <label className="cl-orden">Ordenar
-              <select value={orden} onChange={(e) => setOrden(e.target.value as Orden)} aria-label="Ordenar la lista">
-                <option value="nombre">Por nombre</option>
-                <option value="cobro">Por lo que paga al mes</option>
-                <option value="revisar">Lo dudoso primero</option>
-              </select>
-            </label>
-          </>
-        )} />
-      <div className="crm-cuerpo cl">
-        {excel && <p className={excel.ok ? 'cl-excel' : 'eq-error'} role="status">{excel.t} <button type="button" className="cl-enlace" onClick={() => setExcel(null)}>Cerrar</button></p>}
-        {q.isError && <p className="eq-error" role="alert">{(q.error as Error).message}</p>}
-        {susp.isError && <p className="eq-error" role="alert">No he podido leer qué clientes están suspendidos: {(susp.error as Error).message}</p>}
-
-        {!q.isLoading && clientes.length > 0 && (
-          <section className="crm-totales" aria-label="Resumen de clientes">
-            <Total icono={CircleCheck} color="verde" etiqueta="Activos" cifra={cuantos.activos} sub={`${euros(cobro)} al mes · estimado`} alAbrir={() => setFiltro('activos')} />
-            <Total icono={Users} color="gris" etiqueta="Inactivos" cifra={cuantos.inactivos} sub="Sin cuota en marcha" alAbrir={() => setFiltro('inactivos')} />
-            <Total icono={AlertTriangle} color="ambar" etiqueta="Por revisar" cifra={cuantos.revisar} sub="Sumied y tu CRM anterior no coinciden" alAbrir={() => setFiltro('revisar')} />
-            <Total icono={FileText} color="turquesa" etiqueta="Solo renta" cifra={cuantos.solo_renta} sub="Les hacemos la renta y nada más" alAbrir={() => setFiltro('solo_renta')} />
-            {cuantos.suspendidos > 0 && <Total icono={Ban} color="rosa" etiqueta="Suspendidos" cifra={cuantos.suspendidos} sub="Por impago: se levanta al pagar" alAbrir={() => setFiltro('suspendidos')} />}
-          </section>
-        )}
-
-        <div className="cl-filtros" role="tablist" aria-label="Qué clientes ver">
-          {FILTROS.map((f) => (
-            <button key={f.id} role="tab" className="eq-pestana" aria-selected={filtro === f.id} onClick={() => setFiltro(f.id)}>
-              {f.etiqueta} <span className="eq-num">{cuantos[f.id].toLocaleString('es-ES')}</span>
-            </button>
-          ))}
-          <label className="cl-casilla">
-            <input type="checkbox" checked={soloConta} onChange={(e) => setSoloConta(e.target.checked)} />
-            Con contabilidad en Sumied <span className="eq-num">{clientes.filter((c) => empresaDe.has(c.id)).length.toLocaleString('es-ES')}</span>
-          </label>
-        </div>
-        {empresaQ.isError && <p className="eq-error" role="alert">No he podido leer qué clientes tienen su contabilidad en Sumied: {(empresaQ.error as Error).message}</p>}
-
-        {!q.isLoading && !q.isError && clientes.length === 0 && (
-          <Vacio icono={Users} titulo="Aún no hay clientes aquí">
-            Los clientes salen de la facturación de Sumied y de lo que se copia de tu CRM anterior (cada 10 minutos se unen y se calcula su estado).
-          </Vacio>
-        )}
-        {clientes.length > 0 && lista.length === 0 && (
-          <Vacio icono={Search} titulo={texto.trim() ? `Nadie encaja con «${texto.trim()}» en «${FILTROS.find((f) => f.id === filtro)!.etiqueta}»` : 'Ningún cliente en este grupo'}>
-            {enOtros > 0
-              ? <>Pero hay {enOtros} en otros grupos. <button className="cl-enlace" onClick={() => setFiltro('todos')}>Buscar en todos</button></>
-              : 'Prueba con otra parte del nombre, el NIF o el correo.'}
-          </Vacio>
-        )}
-
-        {lista.length > 0 && (
-          <section className="cl-tabla" aria-label="Lista de clientes">
-            <div className="cl-fila cl-cabeza" aria-hidden>
-              <span>Cliente</span><span>Estado</span><span className="cl-der">Al mes</span><span>Contacto</span><span>Contabilidad</span>
-            </div>
-            {lista.slice(0, hasta).map((c) => (
-              <Fila key={c.id} c={c} susp={susp.indice.porCliente.get(c.id)} alAbrir={alAbrir} alAsomar={alAsomar} empresa={empresaDe.get(c.id)} alEntrar={entrar}
-                banda={filtro === 'suspendidos' && cuenta ? <BandaSuspendido cuenta={cuenta} partyId={c.id} compacta /> : null} />
-            ))}
-            <div className="cl-pie">
-              Mostrando {Math.min(hasta, lista.length).toLocaleString('es-ES')} de {lista.length.toLocaleString('es-ES')}
-              {lista.length > hasta && <button className="eq-boton" onClick={() => setMas({ vista, hasta: hasta + DE_100_EN_100 })}>Ver {Math.min(DE_100_EN_100, lista.length - hasta)} más</button>}
-            </div>
-          </section>
-        )}
-
-        {sin && (sin.empresas > 0 || sin.contactos_sueltos > 0) && <NuevasDeBitrix cuenta={cuenta!} sin={sin} nuevas={nuevas} />}
-      </div>
-    </MarcoCrm>
+    <div className="cll-desplegable" ref={caja}>
+      <button type="button" className={clase} aria-haspopup="dialog" aria-expanded={abierto} data-puesto={puesto} onClick={() => setAbierto(!abierto)}>{boton}</button>
+      {abierto && <div className="lst-panel" data-lado="derecha" role="dialog" aria-label={nombre}>{children}</div>}
+    </div>
   )
 }
 
-function Fila({ c, susp, banda, alAbrir, alAsomar, empresa, alEntrar }: { empresa?: string; alEntrar?: (company: string) => void; c: Cliente; susp?: Suspendido[]; banda?: ReactNode; alAbrir?: () => void; alAsomar?: (id: string) => void }) {
-  const chip = chipSuspendido(susp)
+export default function ClientesPage() {
+  const { accountId: cuenta } = useCuentaConta()
+  const qc = useQueryClient(), navegar = useNavigate()
+  const q = useQuery({ queryKey: ['crm', cuenta, 'clientes'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerClientes(cuenta!) })
+  const extrasQ = useQuery({ queryKey: ['crm', cuenta, 'clientes-lista'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerExtras(cuenta!) })
+  // Lo que debe cada uno, con la misma cuenta que Recibos y deudas. Sin cobradoras (no cobra por GoCardless, o quien mira no ve los cobros) no se sabe.
+  const cobradoras = extrasQ.data?.cobradoras ?? []
+  const debeQ = useQuery({ queryKey: ['crm', cuenta, 'clientes-debe', cobradoras], enabled: cobradoras.length > 0, staleTime: 60_000, queryFn: () => leerDebe(cobradoras) })
+  // CLI30 · Antes de noviembre sin pago comprobado: su columna, aparte de «Debe».
+  const antesQ = useQuery({ queryKey: ['crm', cuenta, 'clientes-antes'], enabled: cobradoras.length > 0, staleTime: 60_000, queryFn: () => leerAntes(cuenta!) })
+  const resumenQ = useQuery({ queryKey: ['crm', cuenta, 'identidad-resumen'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerResumenIdentidad(cuenta!) })
+  const empresaQ = useQuery({ queryKey: ['crm', cuenta, 'empresa-de-cada-cliente'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerEmpresaDeCadaCliente(cuenta!) })
+  const { empresas, inactivas, activa, elegir } = useEmpresas()
+  const { persona } = useEquipo(cuenta)
+  const susp = useSuspendidos(cuenta)
+  const [grupo, setGrupo] = useState<Grupo | 'todos'>('activos'), [tramo, setTramo] = useState<Tramo>('todos')
+  const [texto, setTexto] = useState(''), [quien, setQuien] = useState(''), [clase, setClase] = useState(''), [agrupar, setAgrupar] = useState('')
+  const [orden, setOrden] = useState<Orden>('nombre'), [hasta, setHasta] = useState(DE_100_EN_100), [conta, setConta] = useState(''), [dup, setDup] = useState(false)
+  const [aviso, setAviso] = useState<Aviso | null>(null), [decidiendo, setDecidiendo] = useState<string | null>(null)
+
+  const filas = useMemo((): Fila[] => {
+    const hay = new Map([...(empresas ?? []), ...(inactivas ?? [])].map((e) => [e.id, e.nombre]))
+    return marcarSuspendidos(q.data ?? [], new Set(susp.indice.porCliente.keys())).map((c) => {
+      const x = extrasQ.data?.clientes[c.id] ?? SIN, e = empresaQ.data?.get(c.id)
+      return { ...c, x, grupo: grupoDe(c, x), empresa: e && hay.has(e) ? e : undefined, quien: x.contable ? persona(x.contable)?.nombre ?? null : null,
+        cobra: cobraEnPalabras(x.cobra.map((id) => hay.get(id)), x.transferencia), debeCent: debeQ.data ? debeQ.data.get(c.id) ?? 0 : null, antesCent: antesQ.data ? antesQ.data.get(c.id) ?? 0 : null }
+    })
+  }, [q.data, extrasQ.data, debeQ.data, antesQ.data, empresaQ.data, empresas, inactivas, susp.indice, persona])
+  const delGrupo = useMemo(() => filas.filter((f) => grupo === 'todos' || f.grupo === grupo), [filas, grupo])
+  const filtradas = useMemo(() => {
+    const ok = new Set(buscarClientes(delGrupo, texto).map((c) => c.id))
+    return delGrupo.filter((f) => ok.has(f.id) && (!quien || (quien === 'nadie' ? !f.x.contable : f.x.contable === quien)) && (!clase || tipoDe(f.nif) === clase)
+      && (!conta || (conta === 'si') === !!f.empresa) && (!dup || !!f.duplicado))
+  }, [delGrupo, texto, quien, clase, conta, dup])
+  const conTramos = grupo === 'activos'
+  const lista = useMemo(() => {
+    const vale = conTramos ? TRAMOS.find((t) => t.id === tramo)!.vale : () => true
+    const nombre = (a: Fila, b: Fila) => a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+    const por: Record<Orden, (a: Fila, b: Fila) => number> = { nombre, quien: (a, b) => (a.quien ?? '~').localeCompare(b.quien ?? '~', 'es'), cuota: (a, b) => cuotaCent(b) - cuotaCent(a), debe: (a, b) => (b.debeCent ?? 0) - (a.debeCent ?? 0), antes: (a, b) => (b.antesCent ?? 0) - (a.antesCent ?? 0), tareas: (a, b) => b.x.tareas - a.x.tareas }
+    return filtradas.filter(vale).sort((a, b) => por[orden](a, b) || nombre(a, b))
+  }, [filtradas, tramo, orden, conTramos])
+  const grupos = useMemo(() => {
+    if (!agrupar) return [{ nombre: '', suyas: lista }]
+    const m = new Map<string, Fila[]>()
+    for (const f of lista) { const k = agrupar === 'quien' ? f.quien ?? 'Sin responsable' : agrupar === 'cobra' ? f.cobra ?? 'Sin cuota' : tipoDe(f.nif) || 'Sin NIF'; m.set(k, [...(m.get(k) ?? []), f]) }
+    return [...m].map(([nombre, suyas]) => ({ nombre, suyas })).sort((a, b) => b.suyas.length - a.suyas.length)
+  }, [lista, agrupar])
+  const equipo = useMemo(() => [...new Map(delGrupo.filter((f) => f.x.contable && f.quien).map((f) => [f.x.contable!, f.quien!]))].sort((a, b) => a[1].localeCompare(b[1], 'es')), [delGrupo])
+
+  const abrir = () => {
+    performance.mark?.('ficha-clic') // lo que tarda en abrir la ficha se mide desde aquí
+    guardarListaDeOrigen({ ids: lista.map((f) => f.id), etiqueta: `Clientes · ${GRUPOS.find((g) => g.id === grupo)!.etiqueta}${texto.trim() ? ` · «${texto.trim()}»` : ''}` })
+  }
+  // Si la lleva en otra cuenta tuya, se abre esa cuenta (no se puede elegir desde esta).
+  const misCuentas = useMisEmpresas()
+  const entrar = (e: string) => {
+    const otra = cuentaDeLaEmpresa(misCuentas, e)
+    if (otra && !otra.activa) { void abrirEmpresa(otra.account_id, e, DE_SIEMPRE.libros()); return }
+    if (e !== activa?.id) elegir(e)
+    navegar(DE_SIEMPRE.libros())
+  }
+  const listo = !q.isPending && !extrasQ.isPending && !(cobradoras.length > 0 && (debeQ.isPending || antesQ.isPending))
+  const elegirGrupo = (g: Grupo | 'todos') => { setGrupo(g); setHasta(DE_100_EN_100) }
+  // Al buscar en un grupo lo que está en otro, se dice: nada se queda sin encontrar en silencio.
+  const enOtros = useMemo(() => (texto.trim() && !lista.length && grupo !== 'todos' ? buscarClientes(filas, texto).length : 0), [filas, texto, lista.length, grupo])
+  const decidir = (f: Fila, que: DecisionEstado | null) => {
+    setDecidiendo(f.id)
+    decidirEstado(cuenta!, f.id, que).then(async (r) => {
+      await qc.invalidateQueries({ queryKey: ['crm', cuenta] })
+      setAviso({ t: r.frase, deshacer: que ? () => decidir(f, null) : undefined })
+    }).catch((e) => setAviso({ mal: true, t: fallo(`No se ha podido cambiar ${f.nombre}`, e) })).finally(() => setDecidiendo(null))
+  }
+  const sacarExcel = () => void sacarAExcel(excelDeListaClientes(`Clientes ${GRUPOS.find((g) => g.id === grupo)!.etiqueta.toLowerCase()}`, lista), 'cliente', 'clientes').then((t) => setAviso({ t }), (e) => setAviso({ mal: true, t: fallo('No se ha podido sacar el Excel', e) }))
+  const revisar = grupo === 'revisar', sin = resumenQ.data?.sin_cliente
+  const cab = (o: Orden, t: string, n = false) => <button type="button" className={n ? 'cll-num' : undefined} data-puesto={orden === o} onClick={() => setOrden(o)}>{t}{orden === o ? ' ↓' : ''}</button>
+  const sumas = (fs: readonly Fila[]) => <><span /><span /><span /><span />{revisar ? <span /> : <><span /><span className="cll-num cll-cuota">{eur(suma(fs, cuotaCent))}</span></>}<span className="cll-num">{debeQ.data ? eur(suma(fs, (f) => f.debeCent ?? 0)) : '—'}</span><span className="cll-num cll-antes">{antesQ.data ? eur(suma(fs, (f) => f.antesCent ?? 0)) : '—'}</span><span className="cll-num">{num(suma(fs, (f) => f.x.tareas))}</span><span /><span /><span /></>
+
   return (
-    <>
-    <article className={`cl-fila${c.estado === 'inactivo' ? ' cl-inactivo' : ''}${c.suspendido ? ' cl-suspendido' : ''}`}>
-      <div className="cl-cliente">
-        <span className={`eq-cara eq-cara-${colorDe(c.id)}`} style={{ width: 34, height: 34, fontSize: 13 }} aria-hidden>{iniciales(c.nombre)}</span>
-        <div>
-          <Link className="cl-nombre cl-a-ficha" to={rutaConta(`crm/clientes/${encodeURIComponent(c.id)}`)} onClick={alAbrir}
-            onMouseEnter={() => alAsomar?.(c.id)} onFocus={() => alAsomar?.(c.id)}>{c.nombre}</Link>
-          <div className="cl-nif">{c.nif ?? 'Sin NIF'}</div>
+    <MarcoCrm actual="clientes">
+      <div className="cll27">
+        <Cabecera titulo="Clientes" derecha={<>
+          <Desplegable clase="tar-boton" nombre="Más de Clientes" boton={<><MoreHorizontal size={15} aria-hidden />Más</>}>
+            <Link to={rutaConta('crm/clientes/duplicados')}>Duplicados y relaciones</Link>
+            <Link to={rutaConta('crm/clientes/importar')}>Importar</Link>
+            <Link to={rutaConta('crm/clientes/campos')}>Campos de la ficha</Link>
+          </Desplegable>
+          <BotonExcel cuantas={lista.length} clase="tar-boton" alBajar={sacarExcel} />
+          <button type="button" className="tar-boton principal tar3-nueva" onClick={() => navegar(rutaConta('alta'))}><Plus size={15} aria-hidden />Nuevo cliente</button>
+        </>} />
+        <div className="crm-cuerpo">
+          <div className="tar-barra-vistas" role="tablist" aria-label="Qué clientes ver">
+            {GRUPOS.map((g) => <button key={g.id} type="button" role="tab" data-grupo={g.id} aria-selected={grupo === g.id} onClick={() => elegirGrupo(g.id)}>{g.etiqueta}{' '}{listo && <span className="tar-num">{num(g.id === 'todos' ? filas.length : filas.filter((f) => f.grupo === g.id).length)}</span>}</button>)}
+          </div>
+          <div className="tar-herramientas">
+            {conTramos && <div className="tar-tramos" role="group" aria-label="Cuáles">{TRAMOS.filter((t) => (t.id !== 'deben' && t.id !== 'antes') || cobradoras.length > 0).map((t) => <button key={t.id} type="button" aria-pressed={tramo === t.id} onClick={() => setTramo(t.id)}>{t.nombre}{' '}<span>{listo ? filtradas.filter(t.vale).length : ''}</span></button>)}</div>}
+            <span className="tar-hueco" />
+            <label className="tar-buscar"><Search size={14} aria-hidden /><input value={texto} onChange={(e) => { setTexto(e.target.value); setHasta(DE_100_EN_100) }} placeholder="Nombre, NIF, correo o teléfono" aria-label="Buscar clientes" /></label>
+            <select className="tar-select" aria-label="Persona" value={quien} onChange={(e) => setQuien(e.target.value)}><option value="">Cualquier persona</option>{equipo.map(([u, n]) => <option key={u} value={u}>{n}</option>)}<option value="nadie">Sin responsable</option></select>
+            <select className="tar-select" aria-label="Tipo" value={clase} onChange={(e) => setClase(e.target.value)}><option value="">Autónomos y sociedades</option><option value="Autónomo">Autónomos</option><option value="Sociedad">Sociedades</option></select>
+            <Desplegable clase="tl-filtro" nombre="Filtros" puesto={!!conta || dup} boton={<><ListFilter size={14} aria-hidden />Filtros</>}>
+                <label><input type="checkbox" checked={conta === 'si'} onChange={() => setConta(conta === 'si' ? '' : 'si')} />Con contabilidad en Sumied<span>{delGrupo.filter((f) => f.empresa).length}</span></label>
+                <label><input type="checkbox" checked={conta === 'no'} onChange={() => setConta(conta === 'no' ? '' : 'no')} />Sin contabilidad en Sumied<span>{delGrupo.filter((f) => !f.empresa).length}</span></label>
+                <label><input type="checkbox" checked={dup} onChange={() => setDup(!dup)} />Posibles duplicados<span>{delGrupo.filter((f) => f.duplicado).length}</span></label>
+            </Desplegable>
+            <select className="tar-select" aria-label="Agrupar" value={agrupar} onChange={(e) => setAgrupar(e.target.value)}><option value="">Sin agrupar</option><option value="quien">Agrupar: quién lo lleva</option>{cobradoras.length > 0 && <option value="cobra">Agrupar: quién cobra</option>}<option value="tipo">Agrupar: tipo</option></select>
+          </div>
+          {aviso && <p className={aviso.mal ? 'eq-error' : 'cl-excel'} role="status">{aviso.t} {aviso.deshacer && <button type="button" className="cl-enlace" onClick={aviso.deshacer}>Deshacer</button>} <button type="button" className="cl-enlace" onClick={() => setAviso(null)}>Cerrar</button></p>}
+          {[{ q, t: 'No he podido leer los clientes' }, { q: extrasQ, t: 'No he podido leer quién lo lleva ni sus tareas' }, { q: debeQ, t: 'No he podido leer lo que debe cada uno' }, { q: antesQ, t: 'No he podido leer lo de antes de noviembre' }, { q: empresaQ, t: 'No he podido leer qué clientes tienen su contabilidad en Sumied' }, { q: susp, t: 'No he podido leer qué clientes están suspendidos' }]
+            .filter((x) => x.q.isError).map((x) => <p key={x.t} className="eq-error" role="alert">{fallo(x.t, x.q.error)}</p>)}
+
+          {!!antesQ.data?.size && <p className="cll-nota">«{ANTES_NOMBRE}»: recibos de GoCardless de antes de noviembre de 2026 sin pago comprobado. {ANTES_NOTA}</p>}
+          <section className="cll-tabla" data-vista={revisar ? 'revisar' : 'normal'} aria-label="Lista de clientes">
+            <div className="cll-cabeza">{cab('nombre', 'Cliente')}<span>NIF</span><span>Tipo</span>{cab('quien', 'Lo lleva')}<span>{revisar ? 'En Bitrix' : 'Situación'}</span>
+              {revisar ? <span>Último pago</span> : <><span>Cobra</span>{cab('cuota', 'Cuota al mes', true)}</>}{cab('debe', 'Debe', true)}{cab('antes', ANTES_NOMBRE, true)}{cab('tareas', 'Tareas', true)}<span>Teléfono</span><span>Correo</span><span>{revisar ? '¿Sigue siendo cliente?' : 'Contabilidad'}</span></div>
+            {listo && <div className="cll-total"><span>{num(lista.length)} {lista.length === 1 ? 'cliente' : 'clientes'}</span>{sumas(lista)}</div>}
+            {grupos.map(({ nombre, suyas }, i) => {
+              const antes = grupos.slice(0, i).reduce((n, g) => n + g.suyas.length, 0), ver = suyas.slice(0, Math.max(0, hasta - antes))
+              return <Fragment key={nombre}>
+                {nombre && <div className="cll-grupo"><span>{nombre}<small>{num(suyas.length)}</small></span>{sumas(suyas)}</div>}
+                {ver.map((f) => {
+                  const s = situacionDe(f), ruta = rutaConta(`crm/clientes/${encodeURIComponent(f.id)}`)
+                  return (
+                    <div key={f.id} className="cll-fila" onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) { abrir(); navegar(ruta) } }} onMouseEnter={() => precargarFicha(qc, cuenta, f.id)}>
+                      <Link className="cll-nombre cll-corta cl-a-ficha" to={ruta} onClick={abrir} onFocus={() => precargarFicha(qc, cuenta, f.id)} title={f.nombre}>{f.nombre}</Link>
+                      <span className="cll-tenue">{f.nif ?? 'Sin NIF'}</span>
+                      <span className="cll-tenue">{tipoDe(f.nif)}</span>
+                      <span className="cll-quien">{f.x.contable ? <><Cara persona={persona(f.x.contable)} nombre={f.quien} tam={22} titulo={false} /><span className="cll-corta">{f.quien ?? 'Ya no está'}</span></> : <><span className="cll-hueco" aria-hidden /><span className="cll-tenue">Sin responsable</span></>}</span>
+                      {revisar ? <><span className="cll-estado" data-tono="duda">{f.x.situacion === 'moroso' ? 'Moroso' : 'Activo'}</span><span className={f.x.ultimo_mes ? undefined : 'cll-tenue'}>{f.x.ultimo_mes ? `${mes(f.x.ultimo_mes)} · ${eur(f.x.ultimo_cent ?? 0)}` : cobradoras.length ? 'Ninguno desde noviembre' : '—'}</span></>
+                        : <><span className="cll-estado" data-tono={s.tono}>{s.texto}</span><span className="cll-tenue cll-corta" title={f.cobra ?? undefined}>{cobraEnCorto(f)}</span><span className="cll-num cll-cuota">{cuotaCent(f) ? eur(cuotaCent(f)) : ''}</span></>}
+                      <span className="cll-num cll-debe">{f.debeCent ? eur(f.debeCent) : ''}</span>
+                      <span className="cll-num cll-antes">{f.antesCent ? eur(f.antesCent) : ''}</span>
+                      <span className="cll-num">{f.x.tareas || ''}</span>
+                      <span>{f.telefono && <a href={telefonoParaLlamar(f.telefono)}>{telefonoBonito(f.telefono)}</a>}</span>
+                      <span className="cll-corta">{f.correo && <a href={`mailto:${f.correo}`}>{f.correo}</a>}</span>
+                      {revisar ? <span className="cll-acciones">{(['sigue', 'ya_no'] as const).map((d) => <button key={d} type="button" className="cll-accion" disabled={decidiendo !== null} aria-label={`${d === 'sigue' ? 'Sigue' : 'Ya no'}: ${f.nombre}`} onClick={() => decidir(f, d)}>{d === 'sigue' ? 'Sigue' : 'Ya no'}</button>)}</span>
+                        : <span>{f.empresa && <button type="button" className="cll-entrar" onClick={() => entrar(f.empresa!)}>Entrar</button>}</span>}
+                    </div>)
+                })}
+              </Fragment>
+            })}
+            {!listo && !q.isError && !extrasQ.isError && <p className="cll-pie">Cargando los clientes…</p>}
+            {listo && !lista.length && <p className="cll-pie cll-vacio">{!filas.length ? 'Aún no hay clientes aquí. Salen de la facturación de Sumied y de lo que se copia de tu CRM anterior.'
+              : texto.trim() ? `Nadie encaja con «${texto.trim()}» en «${GRUPOS.find((g) => g.id === grupo)!.etiqueta}».` : 'Ningún cliente con lo que has elegido.'}
+              {enOtros > 0 && <button type="button" className="cll-accion" onClick={() => { elegirGrupo('todos'); setTramo('todos') }}>Hay {enOtros} en todos: verlos</button>}</p>}
+            {lista.length > hasta && <div className="cll-pie">Se ven {num(hasta)} de {num(lista.length)}<button type="button" className="cll-accion" onClick={() => setHasta(hasta + DE_100_EN_100)}>Ver {Math.min(DE_100_EN_100, lista.length - hasta)} más</button></div>}
+          </section>
+          {sin && (sin.empresas > 0 || sin.contactos_sueltos > 0) && <NuevasDeBitrix cuenta={cuenta!} sin={sin} nuevas={resumenQ.data?.nuevas ?? []} />}
         </div>
       </div>
-      <div className="cl-estado">
-        <div className="cl-chips">
-          {chip && <Chip tono="rojo" icono={Ban} titulo="Suspendido por impago: se levanta solo al pagar todo lo vencido">{chip}</Chip>}
-          <Chip tono={c.estado === 'activo' ? 'verde' : 'gris'} titulo={c.estimado ? 'Estimado' : undefined}>{c.estado === 'activo' ? 'Activo' : 'Inactivo'}{c.estimado ? ' (est.)' : ''}</Chip>
-          {c.revisar && <Chip tono="ambar" icono={AlertTriangle}>Por revisar</Chip>}
-          {c.soloRenta && <Chip tono="cielo">Solo renta</Chip>}
-          {c.duplicado && <Chip tono="violeta" icono={Copy} titulo="Sumied ha encontrado otra ficha parecida">{c.duplicado === 'confirmar' ? 'Posible duplicado' : 'Duplicado a revisar'}</Chip>}
-          {c.archivado && <Chip tono="gris">Archivado</Chip>}
-        </div>
-        <div className="cl-porque">{c.porque}</div>
-      </div>
-      <div className="cl-der cl-importe">{c.cobroAlMes !== null && c.cobroAlMes > 0 ? euros(c.cobroAlMes) : <span className="cl-sin">—</span>}</div>
-      <div className="cl-contacto crm-attrs">
-        {c.telefono && <Atributo icono={Phone} nombre="Teléfono"><a href={telefonoParaLlamar(c.telefono)}>{telefonoBonito(c.telefono)}</a></Atributo>}
-        {c.correo && <Atributo icono={Mail} nombre="Correo"><a href={`mailto:${c.correo}`}>{c.correo}</a></Atributo>}
-        {!c.telefono && !c.correo && <span className="cl-sin">Sin contacto en Nexo</span>}
-      </div>
-      <div className="cl-entrar">
-        {empresa
-          ? <button type="button" className="eq-boton" onClick={() => alEntrar?.(empresa)}><BookOpen size={14} aria-hidden /> Entrar</button>
-          : <span className="cl-sin">No la llevamos</span>}
-      </div>
-    </article>
-    {banda}
-    </>
+    </MarcoCrm>
   )
 }

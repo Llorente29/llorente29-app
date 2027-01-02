@@ -99,8 +99,8 @@ export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCo
     if (cargando || !accountId || !activa) return
     let vivo = true
     Promise.all([
-      cuentasDeApunte(accountId, activa.id), leerEjercicios(accountId, activa.id), localesDeLaCuenta(accountId),
-      marcasDeLaCuenta(accountId), plataformasDeLaCuenta(accountId), tercerosDeLaCuenta(accountId, activa.id),
+      cuentasDeApunte(accountId, activa.id), leerEjercicios(accountId, activa.id), localesDeLaCuenta(accountId, activa.id),
+      marcasDeLaCuenta(accountId, activa.id), plataformasDeLaCuenta(accountId, activa.id), tercerosDeLaCuenta(accountId, activa.id),
       entryId ? leerAsientoGeneral(accountId, activa.id, entryId) : Promise.resolve(null),
     ]).then(([cuentas, ejercicios, locales, marcas, plataformas, terceros, a]) => {
       if (!vivo) return
@@ -184,7 +184,7 @@ export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCo
     if (!accountId || !activa || !ed.cuentaId) return
     let vivo = true
     const clave = `${ed.cuentaId}:${cab.fecha}`
-    saldoALaFecha(accountId, activa.id, ed.cuentaId, cab.fecha).then((x) => { if (vivo) setSaldo({ clave, valor: x }) }, () => { if (vivo) setSaldo({ clave, valor: null }) })
+    saldoALaFecha(activa.id, ed.cuentaId, cab.fecha).then((x) => { if (vivo) setSaldo({ clave, valor: x }) }, () => { if (vivo) setSaldo({ clave, valor: null }) })
     return () => { vivo = false }
   }, [accountId, activa, ed.cuentaId, cab.fecha])
   const saldo = ed.cuentaId && saldoLeido?.clave === claveSaldo ? saldoLeido.valor : null

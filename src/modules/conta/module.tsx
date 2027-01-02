@@ -98,6 +98,7 @@ const InformeAccesosPage = aparte(() => import('@/modules/conta/administracion/I
 const ConfiguracionDespacho = aparte(() => import('@/modules/conta/administracion/ConfiguracionDespacho'))
 const EmpresasDespacho = aparte(() => import('@/modules/conta/seleccion/EmpresasDespacho'))
 const ConexionCegid = aparte(() => import('@/modules/conta/seleccion/ConexionCegid'))
+const QueFaltaPage = aparte(() => import('@/modules/conta/recorrido/QueFaltaPage'))
 const FacturarMesPage = aparte(() => import('@/modules/conta/gestoria/r21/pagina').then((m) => ({ default: m.FacturarMesPage })))
 const RecibosCobrosPage = aparte(() => import('@/modules/conta/facturacion/recibos/RecibosCobrosPage'))
 const ImportacionEmpresa = aparte(() => import('@/modules/conta/administracion/ImportacionEmpresa'))
@@ -326,6 +327,8 @@ export const contaModule: ModuleDefinition = {
     // E7a (08/12) · Despacho › Empresas: la lista de las empresas del despacho con su ficha (maqueta E7, estado 3).
     { path: CONTA.rutas.despachoEmpresas, element: enMarco(<EmpresasDespacho />, 'Empresas') },
     { path: CONTA.rutas.despachoConexionCegid, element: enMarco(<ConexionCegid />, 'Conexión con Cegid') },
+    // REC1 (02/01) · Clientes › Qué falta por llegar: correo, Drive, Sumied y Cegid.
+    { path: CONTA.rutas.despachoQueFalta, element: enMarco(<QueFaltaPage />, 'Qué falta por llegar') },
     // Sumied (21/12) · Abre la ficha del cliente (la del CRM, crm/clientes/:cliente) de una empresa; sin ella, la de la activa.
     // Fuera de las ventanas del núcleo, como el CRM: es un paso, no una pantalla que se quede abierta.
     { path: CONTA.rutas.fichaCliente, element: enCrm(<AbrirFichaCliente />) },

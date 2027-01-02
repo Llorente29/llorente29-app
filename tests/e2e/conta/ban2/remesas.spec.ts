@@ -38,7 +38,13 @@ const GI = [['01', 'INGRESOS DE EXPLOTACIÓN'], ['07', 'OTROS INGRESOS']]
 const mid = (n: number) => `b2700000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const eid = (n: number) => `b2720000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const kid = (n: number) => `b2760000-0000-4000-8000-${String(n).padStart(12, '0')}`
-const ANIO = new Date().getFullYear()
+const ANIO = 2026
+
+/** Los datos inventados son del 4T de 2026: la pantalla abre en el trimestre de hoy, así que se eligen. */
+async function elegir4T2026(page: Page) {
+  await page.getByRole('combobox', { name: 'Ejercicio' }).selectOption('2026', { timeout: 40_000 })
+  await page.getByRole('group', { name: 'Trimestre' }).getByRole('button', { name: '4T' }).click()
+}
 const T4 = (md: string) => `${ANIO}-${md}`
 const GOC = 'TRANSFER INMEDIATA · GOCARDLESS SAS'
 
@@ -190,6 +196,7 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
 
   // 1 · Al abrir, la remesa del 03/12 se casa sola con su payout, y la pasada lo dice.
   await page.goto(`/conta/estimacion/revisar-el-banco?empresa=${Q}`, { timeout: 30_000 })
+  await elegir4T2026(page)
   await expect(page.getByRole('heading', { name: 'Revisar el banco' })).toBeVisible({ timeout: 40_000 })
   await expect(page.getByText('Nada entra en el libro ni en el 130 sin que alguien lo apruebe.')).toBeVisible({ timeout: 30_000 })
   await elMenuDeEstimacion(page)
@@ -272,6 +279,7 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
   estado.factura = true
   await page.setViewportSize({ width: 1366, height: 768 })
   await page.reload()
+  await elegir4T2026(page)
   // Después de recargar, el marco pone también el nombre de la ventana (h2): se mira el título de la pantalla (h1).
   await expect(page.getByRole('heading', { name: 'Revisar el banco', level: 1 })).toBeVisible({ timeout: 40_000 })
   await expect(page.locator('.bn-aviso[data-tono="info"]')).toContainText('1 comisión de GoCardless va en la factura mensual de GoCardless: no entra aparte.', { timeout: 30_000 })

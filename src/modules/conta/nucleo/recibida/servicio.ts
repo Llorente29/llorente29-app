@@ -17,11 +17,12 @@
 //   · La marca que tiene la factura (no se puede cambiar desde aquí: 0790 no
 //     la guarda).
 
+import { conMarcasYPlataformas } from '@/modules/conta/services/localesDeEmpresaService'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
 import { cargarContexto } from '@/modules/conta/services/propuestasLibroService'
-import type { Apunte } from '@/modules/conta/lib/cuentasProveedor'
+import { sinAnulados, type Apunte } from '@/modules/conta/lib/cuentasProveedor'
 import type { CuentasFicha } from '@/modules/conta/documentos/fichaRecibida'
 import { claseIva, type FichaIva } from '@/modules/conta/lib/ivaProveedor'
 import { esOperacion, operacionDeLaClase, presentadosDe, type Operacion } from './cabecera'
@@ -88,7 +89,7 @@ export async function delProveedor(accountId: string, companyId: string, supplie
 /** El mayor del proveedor: sus apuntes validados, y el saldo a hoy (lo que le debes: haber − debe). */
 export async function mayorDelProveedor(accountId: string, companyId: string, subcuentaId: string, hoy: string): Promise<{ apuntes: Apunte[]; saldo: number }> {
   const todos = await apuntesDeCuentas(accountId, companyId, [subcuentaId])
-  const apuntes = todos.filter((a) => a.fecha <= hoy && !a.asiento?.anulado)
+  const apuntes = sinAnulados(todos).filter((a) => a.fecha <= hoy)
   const saldo = apuntes.reduce((t, a) => t + Math.round(a.haber * 100) - Math.round(a.debe * 100), 0) / 100
   return { apuntes, saldo }
 }
@@ -285,7 +286,8 @@ export async function cabeceraDeLaFactura(accountId: string, invoiceId: string):
 }
 
 /** Las marcas de la cuenta que se pueden poner: activas y sin archivar. Sin ninguna, la casilla no sale. */
-export async function marcasParaPoner(accountId: string): Promise<{ id: string; nombre: string; codigo: string }[]> {
+export async function marcasParaPoner(accountId: string, companyId: string | null): Promise<{ id: string; nombre: string; codigo: string }[]> {
+  if (!(await conMarcasYPlataformas(accountId, companyId))) return []
   const { data, error } = await tabla('brand').select('id, name, slug, is_active, archived_at').eq('account_id', accountId).order('name')
   if (error) throw new Error(`No se han podido leer las marcas: ${error.message}`)
   // K11b · El código corto (su slug, el de la analítica) para cuando el nombre no cabe en la casilla.

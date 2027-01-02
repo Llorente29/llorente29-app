@@ -38,6 +38,7 @@ import { DialogoBancoNuevo } from '@/modules/conta/bancos/DialogoBancoNuevo'
 import { ACCION_NUEVO, PARAM_NUEVO, VALOR_NUEVO } from '@/modules/conta/bancos/bancoNuevo'
 import { lineaConexion, type ConexionCuenta } from '@/modules/conta/lib/agregadorBanco'
 import { textoHueco } from '@/modules/conta/lib/huecoBanco'
+import { TarjetaBancoDirecto } from '@/modules/conta/bancos/directo/ConectarBanco'
 import { TarjetaRevolut } from '@/modules/conta/bancos/revolut/ConectarRevolut'
 
 type Aviso = { tipo: 'ok' | 'error'; texto: string } | null
@@ -74,6 +75,8 @@ export function CuentasYExtractos() {
           <p>Aún no hay ningún banco. Dalo de alta con «{ACCION_NUEVO}»{(porDar.datos?.length ?? 0) > 0 ? ', o desde una de las cuentas del plan de abajo' : ''}. También puedes subir su primer extracto: trae el IBAN y te ofrezco darlo de alta con él.</p>
         </div>
       )}
+      {/* CNX1 · Conectar el banco de la empresa (open-banking.io), sin ayuda. */}
+      <TarjetaBancoDirecto />
       {/* B01 Revolut · Conectar Revolut Business, y su estado (Al día · hace 5 min). */}
       <TarjetaRevolut />
       {datos.bancos.map((b) => (

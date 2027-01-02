@@ -16,6 +16,7 @@ test('la bandeja de duplicados abre con sus pestañas y no inventa', async ({ pa
 
   // Desde la lista de clientes, su botón.
   await page.goto('/conta/crm/clientes')
+  await page.getByRole('button', { name: 'Más', exact: true }).click()
   await page.getByRole('link', { name: 'Duplicados y relaciones' }).click()
   await expect(page.getByRole('heading', { name: 'Duplicados y relaciones', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/propuestas por decidir/)).toBeVisible({ timeout: 30_000 })

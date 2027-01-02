@@ -3,7 +3,7 @@
 // C04 · Lo que se lee del libro diario. El Mayor del C02, la ficha del
 // proveedor y la del tercero dejan de estar vacíos: leen los apuntes
 // validados de `journal_ledger` (vista con la RLS de quien lee, filtrada por
-// cuenta y empresa, regla 9) y las sumas y saldos de `conta_sumas_saldos`.
+// cuenta y empresa, regla 9) y las sumas y saldos de `conta_saldos_cuentas`.
 // Un asiento anulado y su contraasiento salen los dos: se compensan y nada
 // validado desaparece.
 //
@@ -18,7 +18,8 @@
 // role, account_id, company_id) y company_account (id, code, is_common,
 // account_id, company_id).
 
-import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { tabla, mensaje } from '@/modules/conta/services/bd'
+import { saldosCuentas } from '@/modules/conta/services/librosService'
 import type { Apunte } from '@/modules/conta/lib/cuentasProveedor'
 import { origenDelAsiento, type FilaLibroProveedor } from '@/modules/conta/lib/libroProveedor'
 
@@ -50,6 +51,7 @@ export async function apuntesDeCuentas(accountId: string, companyId: string, cue
     filas.push(...trozo)
     if (trozo.length < POR_PAGINA) break
   }
+  const contras = new Set(filas.filter((f) => f.status === 'anulado' && f.voided_by_entry_id).map((f) => String(f.voided_by_entry_id)))
   return filas.map((f) => ({
     fecha: String(f.entry_date),
     documento: f.document_ref ? String(f.document_ref) : `${f.series}/${f.number}`,
@@ -57,7 +59,7 @@ export async function apuntesDeCuentas(accountId: string, companyId: string, cue
     debe: num(f.debit),
     haber: num(f.credit),
     enlace: { tipo: 'asiento' as const, id: String(f.entry_id) },
-    asiento: { serie: Number(f.series), numero: Number(f.number), anulado: f.status === 'anulado' },
+    asiento: { serie: Number(f.series), numero: Number(f.number), anulado: f.status === 'anulado', contra: contras.has(String(f.entry_id)) },
     origen: origenDelAsiento(f.source_type ? String(f.source_type) : null, f.external_program ? String(f.external_program) : null),
   }))
 }
@@ -140,11 +142,13 @@ export interface SumaCuenta { companyAccountId: string; code: string; name: stri
 
 /** Sumas y saldos de la empresa en un periodo (fechas 'YYYY-MM-DD'). */
 export async function sumasYSaldos(companyId: string, desde: string, hasta: string): Promise<SumaCuenta[]> {
-  const filas = (await rpc('conta_sumas_saldos', { p_company: companyId, p_desde: desde, p_hasta: hasta })) as Fila[] | null
-  return (filas ?? []).map((f) => ({
-    companyAccountId: String(f.company_account_id), code: String(f.code), name: String(f.name),
-    debe: num(f.debe), haber: num(f.haber), saldo: num(f.saldo),
-  }))
+  // SAL3 · Con los saldos de siempre (saldosCuentas): todas las cuentas y, con el año anterior sin cerrar, lo que viene de él.
+  const c = (...xs: number[]) => xs.reduce((a, x) => a + Math.round(x * 100), 0)
+  return (await saldosCuentas(companyId, desde, hasta)).map((s) => {
+    const debe = c(s.inicialDebe, s.aperturaDebe, s.periodoDebe, s.regularizacionDebe, s.cierreDebe)
+    const haber = c(s.inicialHaber, s.aperturaHaber, s.periodoHaber, s.regularizacionHaber, s.cierreHaber)
+    return { companyAccountId: s.companyAccountId, code: s.code, name: s.name, debe: debe / 100, haber: haber / 100, saldo: (debe - haber) / 100 }
+  })
 }
 
 /** El tercero (party) de un proveedor de Cocina, si lo tiene: party_role con su supplier_id. */

@@ -1,0 +1,2 @@
+# CLI30 · La deuda de Anny de antes de noviembre, cerrada. Se puede pasar dos veces.
+supabase/migrations/20270102T0800_x04hbn_anny_deuda_cerrada.sql

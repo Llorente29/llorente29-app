@@ -41,7 +41,7 @@ function filaDe(page: Page, nombre: RegExp) {
     : page.getByRole('list', { name: 'Asientos del libro diario' }).getByRole('button', { name: nombre })
 }
 async function abrirAsiento(page: Page, concepto: RegExp): Promise<string> {
-  await page.goto('/conta/libros/diario')
+  await page.goto('/conta/libros/diario?ejercicio=2026')
   await filaDe(page, concepto).first().click()
   if (lado(page) === 'ordenador') await page.getByRole('link', { name: 'Abrir el asiento' }).click()
   await expect(page).toHaveURL(/\/conta\/libros\/diario\/[0-9a-f-]{36}/)
@@ -136,7 +136,7 @@ test('A · encendido: junto al número, «En Diez · 9/5» o «No enviado · mot
   await expect(detalle.getByText('En Diez · 4/3.158')).toBeVisible()
 
   // El libro: la columna de Diez y el detalle de la fila (el motivo, en su title).
-  await page.goto('/conta/libros/diario')
+  await page.goto('/conta/libros/diario?ejercicio=2026')
   if (lado(page) === 'ordenador') {
     await expect(page.getByRole('columnheader', { name: 'Diez' })).toBeVisible()
     await expect(filaDe(page, /Nóminas de septiembre/).locator('.cxd-diez')).toHaveText(/^9\/5/)

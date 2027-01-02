@@ -13,7 +13,7 @@
 
 import {
   Bell, BookOpen, ChartPie, Folder, HeartHandshake, House, IdCard, Landmark, ListTodo, MessagesSquare, PiggyBank, ReceiptText,
-  Settings, Stamp, Sun, Users, UserRound, Wallet, BriefcaseBusiness, type LucideIcon,
+  Settings, Signpost, Stamp, Sun, Users, UserRound, Wallet, BriefcaseBusiness, type LucideIcon,
 } from 'lucide-react'
 import { PESTANAS } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import type { Pantalla, TipoTarjeta } from '../datosMenu'
@@ -47,6 +47,7 @@ export const DESPACHO: readonly AreaDelReparto[] = [
   { id: 'clientes', nombre: 'Clientes', icono: Users, grupo: 'De los clientes', apartados: [
     ap('Clientes', 'consultar', ['clientes', 'alta', 'importar', 'importarEmpresa', 'duplicados']), ap('Grupos', 'consultar', ['grupos', 'gruposInformes']),
   ] },
+  { id: 'queFalta', nombre: 'Qué falta por llegar', icono: Signpost, apartados: [ap('Qué falta por llegar', 'revisar', ['queFalta'])] },
   { id: 'contabilidadClientes', nombre: 'Contabilidad', icono: BookOpen, apartados: [ap('Por revisar', 'revisar', ['revisar'])] },
   { id: 'impuestosClientes', nombre: 'Impuestos', icono: Stamp, apartados: [ap('Impuestos de todos', 'impuestos', ['impuestosClientes'])] },
   { id: 'renta', nombre: 'Renta', icono: PiggyBank, apartados: [
@@ -150,7 +151,7 @@ export const DE_UNA_EMPRESA: readonly AreaDelReparto[] = [
 ]
 /** Lo que una empresa no ve porque solo es de un despacho (si su cuenta enciende el CRM, el menú de ahora se lo enseña). */
 export const SOLO_DE_UN_DESPACHO: ReadonlySet<string> = new Set([
-  'alta', 'importarEmpresa', 'eliminarEmpresa', 'semaforo', 'grupos', 'gruposInformes', 'impuestosClientes', 'notificaciones', 'simulacro', 'certificados', 'servicio', 'subvenciones',
+  'alta', 'queFalta', 'importarEmpresa', 'eliminarEmpresa', 'semaforo', 'grupos', 'gruposInformes', 'impuestosClientes', 'notificaciones', 'simulacro', 'certificados', 'servicio', 'subvenciones',
   'configuracionAutomatico', 'agentes', 'papelesPedidos', 'constituciones', 'cobros', 'copiaBitrix', 'repartoBitrix', 'laboralTodas', 'laboralVencimientos',
   'resumenDespacho', 'cobrosDespacho', 'elMes', 'cuotasMes', 'cobroMes', 'facturarMes', 'facturasMes', 'cuotas', 'tarifas', 'datosClientes', 'recibos', 'gocardless',
 ])

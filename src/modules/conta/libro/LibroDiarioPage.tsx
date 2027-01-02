@@ -41,8 +41,8 @@ import { Dialogo } from '@/modules/conta/proveedor/piezas'
 import { Chip, ErrorConReintento, Guardado, Hueso, Vacio } from '@/modules/conta/ui/piezas'
 import { diaMesCorto, eurosExactos, euros, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import {
-  NOMBRE_SITIO, cifras, deDondeSale, delLibroDiario, dondeSeDecide, estadoDe, filtrar, filtrosVisibles, importe, loQueHeHechoYo, mesAnterior, mesDe, nombreMes, numeroVisible,
-  pasosCierre, pastillas, pedirCierre, seDecideEnSuSitio, sePuedeCerrar, sinValidarPorSitio, type AsientoDiario, type CierreMes, type FiltroDiario, type FuenteCierre,
+  NOMBRE_SITIO, cifras, deDondeSale, delLibroDiario, dondeSeDecide, estadoDe, filtrar, filtrosVisibles, importe, loQueHeHechoYo, mesAnterior, mesDe, mesDeUnEjercicioPorCerrar, nombreMes, numeroVisible,
+  finDeMes, pasosCierre, pastillas, pedirCierre, seDecideEnSuSitio, sePuedeCerrar, sinValidarPorSitio, type AsientoDiario, type CierreMes, type FiltroDiario, type FuenteCierre,
 } from '@/modules/conta/lib/diario'
 import { NOMBRE_SERIE } from '@/modules/conta/lib/libro'
 import {
@@ -123,7 +123,7 @@ function useLibro(accountId: string | null, companyId: string | null, codigo: st
     if (!accountId || !companyId) return
     let vivo = true
     ;(async () => {
-      const [ejercicios, cierres, locales, horaCierre] = await Promise.all([leerEjercicios(accountId, companyId), leerCierres(accountId, companyId), localesDeLaCuenta(accountId), horaDeCierre(accountId, companyId)])
+      const [ejercicios, cierres, locales, horaCierre] = await Promise.all([leerEjercicios(accountId, companyId), leerCierres(accountId, companyId), localesDeLaCuenta(accountId, companyId), horaDeCierre(accountId, companyId)])
       const hoy = hoyEnMadrid()
       const ejercicio = ejercicios.find((e) => e.code === codigo) ?? ejercicios.find((e) => hoy >= e.inicio && hoy <= e.fin) ?? ejercicios[0] ?? null
       if (!ejercicio) return { horaCierre, ejercicios, ejercicio, asientos: [], enSuSitio: [], cierres, mes: mesDe(hoy), resultado: null, resultadoError: null, cierre: null, conDiez: new Map<string, ConDiez>(), conDiezError: null, envios: new Map<string, EnvioAsiento>(), contras: new Map<string, EnvioAsiento>(), esperan: new Map<string, MotivoEspera[]>(), esperanError: null, leyendo: false }
@@ -152,19 +152,28 @@ function useLibro(accountId: string | null, companyId: string | null, codigo: st
       const anterior = mesAnterior(mes)
       // M01 (Julio, 16/10): el cierre del mes anterior no se pide si ya está
       // cerrado fuera (la regla de la validación, de la base: pedirCierre).
-      const pedir = anterior >= ejercicio.inicio && pedirCierre(anterior, await primerDiaAbierto(companyId, anterior), cierres)
+      const pedir = mesDeUnEjercicioPorCerrar(anterior, ejercicio, ejercicios) && pedirCierre(anterior, await primerDiaAbierto(companyId, anterior), cierres)
+      // En enero el mes anterior es de otro ejercicio: sus asientos no están entre los leídos.
+      const delCierre = pedir && anterior < ejercicio.inicio ? await leerAsientos(accountId, companyId, anterior, finDeMes(anterior)) : leidos
       // C07: los que pueden estar en Diez (lo traído, la apertura, el cierre y las plantillas no van).
       const enviables = asientos.filter((a) => (a.estado === 'validado' || a.estado === 'anulado') && !['migrated', 'opening', 'closing', 'template'].includes(a.origen))
-      const [resultado, cierre, conDiez, esperan, leidosEnvios] = await Promise.all([
+      // Lo propuesto de otro ejercicio también espera por lo suyo: sus motivos se piden con sus fechas.
+      const fechasFuera = deFuera.map((a) => a.fecha).sort()
+      const pideEsperanFuera = fechasFuera.length === 0 ? Promise.resolve(new Map<string, MotivoEspera[]>())
+        : leerEsperan(companyId, fechasFuera[0], fechasFuera[fechasFuera.length - 1])
+          .catch((e: unknown) => { esperanError = e instanceof Error ? e.message : String(e); return new Map<string, MotivoEspera[]>() })
+      const [resultado, cierre, conDiez, esperanDelEjercicio, leidosEnvios, esperanFuera] = await Promise.all([
         pideResultado,
         // El cierre sigue pidiendo que lo propuesto en su sitio esté decidido, pero dice dónde.
-        pedir ? fuenteCierre(accountId, companyId, anterior, asientos, cierres.some((c) => c.mes === anterior))
-          .then((f) => ({ ...f, enSuSitio: sinValidarPorSitio(leidos, anterior).enSuSitio })) : Promise.resolve(null),
+        pedir ? fuenteCierre(accountId, companyId, anterior, delLibroDiario(delCierre), cierres.some((c) => c.mes === anterior))
+          .then((f) => ({ ...f, enSuSitio: sinValidarPorSitio(delCierre, anterior).enSuSitio })) : Promise.resolve(null),
         leerConDiez(accountId, companyId, asientos.filter((a) => a.origen === 'sales_day').map((a) => a.id))
           .catch((e: unknown) => { conDiezError = e instanceof Error ? e.message : String(e); return new Map<string, ConDiez>() }),
         pideEsperan,
         pideEnvios,
+        pideEsperanFuera,
       ])
+      const esperan = new Map([...esperanDelEjercicio, ...esperanFuera])
       const envios = repartirEnvios(leidosEnvios, enviables.map((a) => a.id), new Map(enviables.filter((a) => a.anuladoCon).map((a) => [a.id, a.anuladoCon!])))
       return { horaCierre, ejercicios, ejercicio, asientos, enSuSitio, cierres, mes, resultado, resultadoError, cierre, conDiez, conDiezError, envios: envios.envios, contras: envios.contras, esperan, esperanError, leyendo: false }
     })().then((datos) => { if (vivo) setR({ clave, datos, error: null }) },
@@ -232,8 +241,11 @@ export default function LibroDiarioPage() {
   const [vista, setVista] = useState<'esperan' | null>(null)
 
   const visibles = useMemo(() => (datos ? filtrosVisibles(datos.asientos) : []), [datos])
-  // V04 · El candado del IVA: los periodos presentados del ejercicio (el mes lo lleva, y lo que cierra no se ofrece validar).
-  const ejerciciosIva = useMemo(() => (datos?.ejercicio ? [...new Set([Number(datos.ejercicio.inicio.slice(0, 4)), Number(datos.ejercicio.fin.slice(0, 4))])] : []), [datos])
+  // V04 · El candado del IVA: los periodos presentados del ejercicio (el mes lo lleva, y lo que cierra no se ofrece validar)
+  // y los de lo propuesto de otros años, que también sale aquí.
+  const ejerciciosIva = useMemo(() => (datos?.ejercicio
+    ? [...new Set([datos.ejercicio.inicio, datos.ejercicio.fin, ...datos.asientos.filter((a) => a.estado === 'propuesto').map((a) => a.fecha)].map((f) => Number(f.slice(0, 4))))]
+    : []), [datos])
   const iva = useIvaPresentado(activa?.id, ejerciciosIva)
   const pedido = params.get('ver') as FiltroDiario | null
   const filtro: FiltroDiario = visibles.some((f) => f.id === pedido) ? pedido! : 'todos'

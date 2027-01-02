@@ -25,7 +25,17 @@ export const DESPACHO = 'Gestoría Inventada Sur'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
 
 /** Hoy en Madrid (AAAA-MM-DD) y un día desde hoy. */
-export const hoy = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+export const hoy = () => fijado ?? new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+let fijado: string | null = null
+/** Los cargos de la siembra son de hace seis días: del 1 al 6 caerían en el mes anterior y el recibo de este mes no
+ *  cuadraría. Esos días, la siembra y el navegador van al último día del mes pasado (se llama antes de `simular`). */
+export async function alMesPasadoSiAcabaDeEmpezar(page: Page) {
+  fijado = null
+  const d = hoy()
+  if (Number(d.slice(8)) > 6) return
+  fijado = new Date(Date.parse(`${d.slice(0, 7)}-01T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+  await page.clock.setFixedTime(new Date(`${fijado}T12:00:00Z`))
+}
 const dia = (n: number) => new Date(Date.parse(`${hoy()}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 
 const cobrada = (id: string, cent: number, fecha: string, concepto = 'GESTORIA MENSUAL') => ({ via: 'gocardless', id, clase: 'cobrado', cent, fecha, motivo: null, concepto, estado_gc: 'paid_out' })

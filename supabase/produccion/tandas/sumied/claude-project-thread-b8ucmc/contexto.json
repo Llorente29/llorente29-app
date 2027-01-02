@@ -1,12 +1,12 @@
 {
- "_que": "AUT2 · lo normal del despacho. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2027-01-01T12:30Z",
+ "_que": "WAF1 · los ficheros de WhatsApp, a la carpeta del cliente. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T07:40Z",
  "tanda": {
-  "supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql": "34325d99c7cff0925d5f3fe8f01854c1"
+  "supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql": "91c7e27928a89e62d16019caf3ec58ea"
  },
  "contexto": {
-  "tablas": ["public.company", "public.company_purchase_setting", "public.company_tax_profile"],
-  "funciones": ["public.conta_ajustes_compras_guardar(uuid,boolean,boolean,text)"],
+  "tablas": [],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {

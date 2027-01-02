@@ -102,6 +102,7 @@ function pintar(p: Pestana) {
           vista.hecho.deshacer && p.empresaId ? ' · ' : null,
           vista.hecho.deshacer && p.empresaId ? enlaceBoton('Deshacer', () => void deshacerCambio(vista.hecho!.deshacer!.cuando, p.empresaId!)) : null)) : null,
       p.aviso ? h('div', { class: 'aviso', role: 'status', 'data-tono': p.aviso.tono }, p.aviso.texto) : null,
+      p.antes ? h('div', { class: 'aviso', role: 'status', 'data-tono': 'neutro', 'data-prueba': 'antes-de-noviembre' }, p.antes) : null,
       vista.soloLectura ? h('div', { class: 'aviso', role: 'status', 'data-tono': 'neutro', 'data-prueba': 'solo-lectura' }, FRASE_DE.solo_lectura) : null,
       h('div', { class: 'rejilla' }, h('div', { class: 'columna' }, ...izquierda), h('div', { class: 'columna' }, ...derecha, abrir))))
   // Lo que mide la e2e: cuánto tarda en estar pintada desde que se abre (menos de 1 s).

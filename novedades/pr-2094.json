@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2094-1",
+  "pr": 2094,
+  "fecha": "2027-01-02T05:30:05Z",
+  "producto": "sumied",
+  "apartado": "Clientes",
+  "frase": "columna «Antes de noviembre, sin confirmar» en la lista y en la ficha; no suma en «Debe».",
+  "ruta": null
+ },
+ {
+  "id": "2094-2",
+  "pr": 2094,
+  "fecha": "2027-01-02T05:30:05Z",
+  "producto": "sumied",
+  "apartado": "Clientes y cuotas",
+  "frase": "«Debe» es el mismo que en Clientes.",
+  "ruta": null
+ }
+]

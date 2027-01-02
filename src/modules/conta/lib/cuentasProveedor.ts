@@ -296,13 +296,15 @@ export interface Apunte {
   haber: number
   /** A qué lleva el apunte: la factura, el pago o su asiento del libro (C04). */
   enlace: { tipo: 'factura' | 'pago' | 'asiento'; id: string } | null
-  /** C04: el asiento del que sale (serie/número), y si está anulado. */
-  asiento?: { serie: number; numero: number; anulado: boolean }
+  /** C04: el asiento del que sale (serie/número), y si está anulado. SAL3: `contra`, es el que anula a otro de los leídos. */
+  asiento?: { serie: number; numero: number; anulado: boolean; contra?: boolean }
   /** I01e: de dónde viene el asiento (traído de Diez, una factura subida, el banco…). */
   origen?: OrigenApunte
 }
 /** I01e: el origen de un asiento (lib/libroProveedor.ts lo dice en palabras). */
 export type OrigenApunte = 'diez' | 'factura' | 'banco' | 'ventas' | 'sumied'
+/** SAL3 · Sin los anulados ni sus contraasientos: los dos o ninguno. Quitar solo el anulado deja el saldo movido al revés. */
+export const sinAnulados = (apuntes: readonly Apunte[]): Apunte[] => apuntes.filter((a) => !a.asiento?.anulado && !a.asiento?.contra)
 export interface FilaExtracto extends Apunte { saldo: number }
 
 /**

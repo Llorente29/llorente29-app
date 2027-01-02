@@ -72,15 +72,31 @@ export function fraseBanda(s: Suspendido): string {
   return `Suspendido por impago${emp}: ${debe}. Desde el ${desde}${quien}.`
 }
 
+/** Una cuota de las que suman el «Debe» de la ficha. */
+export interface CuotaDeLaFicha { empresaId?: string; importeCent: number; recargoCent?: number }
+
+/**
+ * CLI29 · La banda sale del último recibo guardado de la empresa que suspende; «Debe», de las cuotas de todas. Solo se llama «recargos» a lo que
+ * lo es: si la banda es justo las cuotas de esa empresa más sus recargos. Si no cuadra así, se dice de dónde sale.
+ */
+function porQueDifiere(s: { deuda_cent: number; company_id?: string }, debe?: readonly CuotaDeLaFicha[]): string {
+  if (!debe) return ''
+  const suyas = debe.filter((d) => d.empresaId === s.company_id)
+  const cent = suyas.reduce((t, d) => t + d.importeCent, 0), recargo = suyas.reduce((t, d) => t + (d.recargoCent ?? 0), 0)
+  if (s.deuda_cent === cent) return ''
+  return recargo > 0 && s.deuda_cent === cent + recargo ? ` con recargos (${eurosCent(cent)} sin ellos)` : ' según su último recibo'
+}
+
 /**
  * Ficha v4 · PR 2 · La frase de la banda en la ficha, la de la maqueta aprobada (en vez de la de SUS1, que sigue en Bandeja
  * y en el buscador): «Cliente suspendido desde el 12/11» y, debajo, «Motivo: impago · debe 370,00 € · lo suspendió Ana».
  * Solo se muestra: la suspensión no cambia.
  */
-export function fraseFicha(s: Pick<Suspendido, 'desde_at' | 'deuda_cent' | 'quien' | 'empresa'>): { titulo: string; detalle: string } {
+export function fraseFicha(s: Pick<Suspendido, 'desde_at' | 'deuda_cent' | 'quien' | 'empresa'> & { company_id?: string }, debe?: readonly CuotaDeLaFicha[]): { titulo: string; detalle: string } {
   const d = new Date(s.desde_at)
   const desde = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' })
-  const partes = ['Motivo: impago', s.deuda_cent > 0 ? `debe ${eurosCent(s.deuda_cent)}` : 'ya no debe nada vencido (se reactivará al leer el banco)']
+  const conRecargos = porQueDifiere(s, debe)
+  const partes = ['Motivo: impago', s.deuda_cent > 0 ? `debe ${eurosCent(s.deuda_cent)}${conRecargos}` : 'ya no debe nada vencido (se reactivará al leer el banco)']
   if (s.empresa?.trim()) partes.push(`con ${s.empresa.trim()}`)
   if (s.quien?.trim()) partes.push(`lo suspendió ${s.quien.trim()}`)
   return { titulo: `Cliente suspendido${desde ? ` desde el ${desde}` : ''}`, detalle: partes.join(' · ') }

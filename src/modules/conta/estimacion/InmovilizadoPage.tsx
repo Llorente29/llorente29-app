@@ -22,6 +22,7 @@ import {
 } from './bienes'
 import { eur, fechaEs, type Trimestre } from './libro'
 import { esEstimacion } from './regimen'
+import { SelectorEjercicio } from './SelectorEjercicio'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import './estimacion.css'
@@ -35,7 +36,7 @@ type Pestana = 'relacion' | 'datos' | 'observaciones'
 export default function InmovilizadoPage() {
   const e = useEstimacion('gastos')
   const hoy = hoyTrimestre(hoyEnMadrid())
-  const anio = hoy.anio
+  const [anio, setAnio] = useState(hoy.anio)
   const [vuelta, setVuelta] = useState(0)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -110,6 +111,7 @@ export default function InmovilizadoPage() {
     <div className="au au-in au-inm" data-llena="si" data-prueba="inmovilizado">
       <header className="au-cab au-in-cab">
         <h1>Introducción de inmovilizado</h1>
+        <SelectorEjercicio anio={anio} anioDeHoy={hoy.anio} alCambiar={setAnio} />
         <span className="au-sepv" />
         <button type="button" className="au-ib" title="Guardar" aria-label="Guardar" onClick={() => void guardar()} disabled={!listo}><Save aria-hidden /></button>
         <button type="button" className="au-ib" title="Borrar" aria-label="Borrar" onClick={borrar} disabled={!elegido || ocupado}><X aria-hidden /></button>

@@ -2,8 +2,8 @@
 // de conta_crm_cliente_estado, conta_crm_fuente y conta_crm_duplicado.
 import { describe, expect, it } from 'vitest'
 import {
-  armarClientes, buscarClientes, contactosPorCliente, contarPorFiltro, cumple, duplicadosPorCliente, euros, ordenarClientes, resumenClientes,
-  type FilaEstado,
+  armarClientes, buscarClientes, contactosPorCliente, duplicadosPorCliente, enCorto, euros, excelDeListaClientes, grupoDe, GRUPOS, situacionDe, tipoDe, TRAMOS,
+  type Cliente, type ExtraCliente, type FilaCliente, type FilaEstado,
 } from '@/modules/conta/crm/clientes/modelo'
 
 const fila = (id: string, nombre: string | null, extra: Partial<FilaEstado> = {}): FilaEstado => ({
@@ -48,14 +48,6 @@ describe('CRM22 · armar la lista', () => {
   })
 })
 
-describe('CRM22 · filtros y cuentas', () => {
-  it('cada filtro cuenta lo que luego enseña', () => {
-    const n = contarPorFiltro(clientes)
-    expect(n).toEqual({ todos: 5, activos: 2, inactivos: 3, revisar: 2, solo_renta: 1, duplicados: 2, suspendidos: 0 })
-    for (const f of Object.keys(n) as (keyof typeof n)[]) expect(clientes.filter((c) => cumple(c, f)).length, f).toBe(n[f])
-  })
-})
-
 describe('CRM22 · buscar', () => {
   it('sin mayúsculas ni acentos, por nombre o por cualquier palabra', () => {
     expect(buscarClientes(clientes, 'nandu').map((c) => c.id)).toEqual(['a'])
@@ -72,29 +64,50 @@ describe('CRM22 · buscar', () => {
   })
 })
 
-describe('CRM22 · orden', () => {
-  it('por nombre, A→Z con la Ñ y los acentos como en español', () => {
-    expect(ordenarClientes(clientes, 'nombre').map((c) => c.id)).toEqual(['b', 'a', 'c', 'e', 'd'])
-  })
-  it('por cobro, de más a menos y los que no pagan al final por nombre', () => {
-    expect(ordenarClientes(clientes, 'cobro').map((c) => c.id)).toEqual(['b', 'a', 'c', 'e', 'd'])
-  })
-  it('lo dudoso primero, sin quitar a nadie', () => {
-    const o = ordenarClientes(clientes, 'revisar').map((c) => c.id)
-    expect(o.slice(0, 2).sort()).toEqual(['b', 'd'])
-    expect(o).toHaveLength(5)
-  })
-})
-
 describe('CRM22 · textos', () => {
   it('euros sin decimales cuando son redondos', () => {
     expect(euros(121)).toMatch(/^121\s€$/)
     expect(euros(48.4)).toMatch(/^48,40\s€$/)
   })
-  it('la frase del título habla de estimación y concuerda en singular', () => {
-    expect(resumenClientes(contarPorFiltro([]), 0)).toBe('Aún no hay clientes en esta cuenta.')
-    expect(resumenClientes(contarPorFiltro(clientes), 169.4)).toContain('2 activos')
-    expect(resumenClientes(contarPorFiltro(clientes), 169.4)).toContain('estimación')
-    expect(resumenClientes(contarPorFiltro(clientes.slice(0, 1)), 48.4)).toContain('1 cliente:')
+})
+
+describe('CLI27 · la tabla', () => {
+  const x = (e: Partial<ExtraCliente> = {}): ExtraCliente => ({ cobra: [], contable: null, tareas: 0, situacion: null, ultimo_mes: null, ultimo_cent: null, ...e })
+  const de = (id: string, e: Partial<ExtraCliente> = {}, f: Partial<FilaCliente> = {}): FilaCliente => {
+    const c = clientes.find((k) => k.id === id) as Cliente
+    return { ...c, x: x(e), grupo: grupoDe(c, x(e)), quien: null, cobra: null, debeCent: 0, ...f }
+  }
+  it('cada cliente está en un grupo y solo en uno: un activo por revisar sigue en Activos', () => {
+    const baja = { ...clientes[4], id: 'f' }
+    const todos = [...clientes.map((c) => grupoDe(c)), grupoDe(baja, x({ situacion: 'baja' }))]
+    expect(todos).toEqual(['activos', 'activos', 'solo_renta', 'revisar', 'sin_clasificar', 'bajas'])
+    expect(GRUPOS.map((g) => g.id).slice(0, 5).sort()).toEqual([...new Set(todos)].sort())
+  })
+  it('al que se le dice «Ya no» pasa a Bajas, aunque en Bitrix siga activo', () => {
+    expect(grupoDe({ ...clientes[3], revisar: false, estimado: false }, x({ situacion: 'activo' }))).toBe('bajas')
+  })
+  it('la situación dice lo más urgente, y «Al día» solo si se sabe lo que debe', () => {
+    expect(situacionDe(de('a')).texto).toBe('Al día')
+    expect(situacionDe(de('a', {}, { debeCent: null })).texto).toBe('Activo')
+    expect(situacionDe(de('a', { situacion: 'baja' })).texto).toBe('De baja en Bitrix')
+    expect(situacionDe(de('a', { situacion: 'baja' }, { debeCent: 100 })).texto).toBe('Debe')
+    expect(situacionDe(de('a', {}, { debeCent: 100, suspendido: true })).texto).toBe('Suspendido')
+    expect(situacionDe(de('d')).texto).toBe('Por revisar')
+  })
+  it('los tramos: deben, antes de noviembre, sin responsable y de baja en Bitrix', () => {
+    const filas = [de('a', { contable: 'u1' }, { debeCent: 500 }), de('b', { situacion: 'baja' }, { debeCent: null, antesCent: 100 })]
+    expect(TRAMOS.map((t) => filas.filter(t.vale).map((f) => f.id).join())).toEqual(['a,b', 'a', 'b', '', 'b', 'b'])
+  })
+  it('sociedad o autónomo por la letra del NIF', () => {
+    expect([tipoDe('B00000000'), tipoDe('00000000T'), tipoDe('X0000000T'), tipoDe(null)]).toEqual(['Sociedad', 'Autónomo', 'Autónomo', ''])
+  })
+  it('el nombre de quien cobra, en una palabra', () => {
+    expect([enCorto('GESTORÍA INVENTADA S.L.'), enCorto('INVENTADA PRUEBA, CARLA MARÍA'), enCorto('Modelo, S.L.')]).toEqual(['GESTORÍA', 'Carla', 'Modelo'])
+  })
+  it('el Excel lleva lo que se ve, con los importes como números', () => {
+    const e = excelDeListaClientes('Clientes activos', [de('a', { contable: 'u1', tareas: 2, ultimo_mes: '2026-12', ultimo_cent: 4840 }, { quien: 'Persona Inventada', cobra: 'Gestoría Inventada', debeCent: 9680, empresa: 'e1' })])
+    expect(e.filas[0]).toHaveLength(e.columnas.length)
+    const celda = (c: string) => e.filas[0][e.columnas.indexOf(c)]
+    expect([celda('Lo lleva'), celda('Situación'), celda('Cuota al mes'), celda('Debe'), celda('Tareas'), celda('Contabilidad en Sumied')]).toEqual(['Persona Inventada', 'Debe', { cent: 4840 }, { cent: 9680 }, 2, 'Sí'])
   })
 })

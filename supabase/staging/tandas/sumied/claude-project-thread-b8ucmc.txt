@@ -1,3 +1,3 @@
-# AUT2 · lo normal del despacho en «Qué hace Sumied solo». Solo añade, y cambia una función con la misma firma. Se puede pasar dos veces.
-supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
-supabase/staging/sql/20270101_b8ucmc_aut2_lo_normal_del_despacho_prueba.sql
+# WAF1 · Los ficheros que los clientes mandan por WhatsApp, a la carpeta del cliente. Solo añade; se puede pasar dos veces.
+supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql
+supabase/staging/sql/20270102_b8ucmc_waf1_ficheros_de_whatsapp_prueba.sql

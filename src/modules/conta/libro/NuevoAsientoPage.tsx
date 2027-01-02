@@ -86,7 +86,7 @@ export default function NuevoAsientoPage({ tipo }: { tipo?: string } = {}) {
   useEffect(() => {
     if (cargando || !accountId || !activa) return
     let vivo = true
-    Promise.all([cuentasDeApunte(accountId, activa.id), localesDeLaCuenta(accountId), leerEjercicios(accountId, activa.id)])
+    Promise.all([cuentasDeApunte(accountId, activa.id), localesDeLaCuenta(accountId, activa.id), leerEjercicios(accountId, activa.id)])
       .then(([cuentas, locales, ejercicios]) => { if (vivo) { setBase({ cuentas, locales, ejercicios }); setError(null) } },
         (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }

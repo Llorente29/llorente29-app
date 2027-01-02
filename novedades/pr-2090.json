@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2090-1",
+  "pr": 2090,
+  "fecha": "2027-01-02T04:22:11Z",
+  "producto": "sumied",
+  "apartado": "Clientes",
+  "frase": "quien paga cada mes por transferencia o Bizum sale como activo.",
+  "ruta": null
+ },
+ {
+  "id": "2090-2",
+  "pr": 2090,
+  "fecha": "2027-01-02T04:22:11Z",
+  "producto": "sumied",
+  "apartado": "Clientes",
+  "frase": "la ficha enseña en «Debe» la misma cifra que la lista.",
+  "ruta": null
+ }
+]

@@ -505,6 +505,17 @@ export function pedirCierre(mes: string, primerDiaAbierto: string | null, cierre
   return primerDiaAbierto !== null && primerDiaAbierto >= mes && primerDiaAbierto <= finDeMes(mes)
 }
 
+/**
+ * ¿El mes anterior es de un ejercicio que se puede mirar? El del que se está
+ * viendo, siempre; y en el primer mes de un ejercicio, el último del ejercicio
+ * de antes mientras siga abierto: en enero es cuando se cierra diciembre.
+ */
+export function mesDeUnEjercicioPorCerrar(
+  mes: string, visto: { inicio: string }, ejercicios: readonly { inicio: string; fin: string; abierto: boolean }[],
+): boolean {
+  return mes >= visto.inicio || ejercicios.some((e) => e.abierto && mes >= e.inicio && mes <= e.fin)
+}
+
 /** ¿Se puede cerrar? Todo lo anterior hecho. Si no, qué falta (en una frase). */
 export function sePuedeCerrar(pasos: readonly PasoCierre[]): { puede: boolean; falta: string | null } {
   const faltan = pasos.slice(0, -1).filter((p) => !p.hecho)

@@ -7,19 +7,22 @@
 
 import { useEffect, useState } from 'react'
 import { tabla } from '@/modules/conta/services/bd'
+import { conMarcasYPlataformas } from '@/modules/conta/services/localesDeEmpresaService'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { vendePorPlataformas } from '@/modules/conta/lib/terceros'
 
 export function useVendePorPlataformas(): boolean {
   const { accountId } = useCuentaConta()
+  const companyId = useEmpresas().activa?.id ?? null
   const [vende, setVende] = useState(false)
   useEffect(() => {
     if (!accountId) return
     let vivo = true
-    void Promise.resolve(tabla('sales_channel').select('slug').eq('account_id', accountId)).then(({ data, error }) => {
-      if (vivo) setVende(!error && vendePorPlataformas((data ?? []) as { slug?: string | null }[]))
-    })
+    void Promise.all([tabla('sales_channel').select('slug').eq('account_id', accountId), conMarcasYPlataformas(accountId, companyId)]).then(([{ data, error }, si]) => {
+      if (vivo) setVende(si && !error && vendePorPlataformas((data ?? []) as { slug?: string | null }[]))
+    }, () => { if (vivo) setVende(false) })
     return () => { vivo = false }
-  }, [accountId])
+  }, [accountId, companyId])
   return vende
 }

@@ -446,7 +446,7 @@ export default function Modelo130Page() {
 
       {panel?.que === 'casilla' && v && calc && d.datos && <DeDonde n={panel.n} t={t} anio={anio} v={v} presentado={presentado ? guardado ?? null : null} calc={calc} libros={d.datos.libros} rendimiento={calc.rendimiento}
         alCerrar={() => setPanel(null)} abrir={(r) => { setPanel(null); navegar(r) }} />}
-      {panel?.que === 'fuera' && <RegistrarPresentado130 t={t} anio={anio} nif={nif} hoy={hoyC} ocupado={ocupado} alCerrar={() => setPanel(null)}
+      {panel?.que === 'fuera' && <RegistrarPresentado130 key={`${e.companyId}:${anio}:${t}`} t={t} anio={anio} nif={nif} hoy={hoyC} ocupado={ocupado} alCerrar={() => setPanel(null)}
         alGuardar={(j) => void hacer(async () => { await guardarPresentadoFuera(e.companyId!, anio, t, j.casillas, { fecha: j.presentadoEl, justificante: j.justificante, csv: j.csv }); setPanel(null)
           return `Guardado: el 130 del ${t}T de ${anio} queda presentado el ${fechaEs(j.presentadoEl)}${j.justificante ? ` (justificante ${j.justificante})` : ''} con las casillas del justificante, tal cual. Casilla 01 ${eur(j.casillas['01'])} € · casilla 19 ${eur(j.casillas['19'])} €.` })} />}
       {panel?.que === 'presentar' && v && <Presentar t={t} anio={anio} v={v} tipo={tipo} ocupado={ocupado} revisado={estado === 'revisado'} alCerrar={() => setPanel(null)}

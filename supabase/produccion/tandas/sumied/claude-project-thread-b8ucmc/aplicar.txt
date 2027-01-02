@@ -1,5 +1,4 @@
-# AUT2 · Lo normal del despacho en «Qué hace Sumied solo», que siguen sus empresas. Rama claude/project-thread-b8ucmc.
-#   Una tabla vacía, una columna en falso, dos disparadores (company y company_tax_profile) y dos funciones nuevas; reemplaza conta_ajustes_compras_guardar
-#   con la misma firma. No escribe en ninguna fila: ninguna empresa cambia al aplicarla. Nada en el camino del pedido.
+# WAF1 · Los ficheros que los clientes mandan por WhatsApp, a la carpeta del cliente. Rama claude/project-thread-b8ucmc.
+#   Solo añade: dos tablas nuevas, funciones nuevas y un reloj a las 6:35 UTC. No cambia ninguna función ni dato. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
-supabase/migrations/20270101T1400_b8ucmc_aut2_lo_normal_del_despacho.sql
+supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql

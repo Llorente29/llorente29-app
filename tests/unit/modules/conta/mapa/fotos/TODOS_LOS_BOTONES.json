@@ -1767,6 +1767,20 @@
   "pestana": "Empresas"
  },
  {
+  "id": "queFalta",
+  "etiqueta": "Qué falta por llegar",
+  "icono": "empresa",
+  "ruta": "despacho/que-falta",
+  "prefijos": [
+   "despacho/que-falta"
+  ],
+  "soloAlguna": [
+   "asesoria",
+   "gestoria"
+  ],
+  "pestana": "Qué falta por llegar"
+ },
+ {
   "id": "semaforoAutonomos",
   "etiqueta": "Semáforo de autónomos",
   "icono": "empresa",

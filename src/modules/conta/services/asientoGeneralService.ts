@@ -12,9 +12,11 @@
 //   · El justificante, como la expedida: se sube a conta-documentos y se enlaza (conta_documento_justificante_guardar).
 //   · El ancho del documento de cada persona, en la base (conta_user_pref.reparto_documento).
 
+import { conMarcasYPlataformas } from '@/modules/conta/services/localesDeEmpresaService'
 import { fichasDeEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { tabla, rpc, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
+import { aSaldoCuenta, saldosCuentas } from '@/modules/conta/services/librosService'
 import { supabase } from '@/lib/supabase'
 import { ficheroAPdf } from '@/modules/conta/services/documentosService'
 import { MAX_BYTES_EXPEDIDA, nombreExpedida, rutaExpedida, tamano } from '@/modules/conta/lib/expedidaPdf'
@@ -32,14 +34,16 @@ export const SERIE_ASIENTO_GENERAL = 4
 export interface Opcion { id: string; codigo: string; descripcion: string; comercial?: string | null; nif?: string | null }
 
 /** Las plataformas (canales de venta) de la cuenta. */
-export async function plataformasDeLaCuenta(accountId: string): Promise<Opcion[]> {
+export async function plataformasDeLaCuenta(accountId: string, companyId: string | null): Promise<Opcion[]> {
+  if (!(await conMarcasYPlataformas(accountId, companyId))) return []
   const { data, error } = await tabla('sales_channel').select('id, name, slug').eq('account_id', accountId).order('name')
   if (error) throw new Error(mensaje('No se han podido leer las plataformas', error))
   return ((data ?? []) as Fila[]).map((f) => ({ id: String(f.id), codigo: String(f.slug ?? f.name), descripcion: String(f.name) }))
 }
 
 /** Las marcas de la cuenta que se pueden poner. */
-export async function marcasDeLaCuenta(accountId: string): Promise<Opcion[]> {
+export async function marcasDeLaCuenta(accountId: string, companyId: string | null): Promise<Opcion[]> {
+  if (!(await conMarcasYPlataformas(accountId, companyId))) return []
   const { data, error } = await tabla('brand').select('id, name, is_active, archived_at').eq('account_id', accountId).order('name')
   if (error) throw new Error(mensaje('No se han podido leer las marcas', error))
   return ((data ?? []) as Fila[]).filter((b) => b.is_active !== false && !b.archived_at)
@@ -55,14 +59,15 @@ export async function tercerosDeLaCuenta(accountId: string, companyId: string): 
   return filas.filter((f) => !suyas || suyas.has(String(f.id))).map((f) => ({ id: String(f.id), codigo: String(f.tax_id ?? ''), descripcion: String(f.name), nif: s(f.tax_id) }))
 }
 
-/** El saldo de una cuenta a una fecha (debe − haber de lo validado y los borradores, como el mayor de la ficha). */
-export async function saldoALaFecha(accountId: string, companyId: string, cuentaId: string, fecha: string): Promise<number> {
-  // Por páginas: una cuenta con más de 1.000 apuntes (hoy 27, la mayor con 8.651) daba el saldo de los 1.000 primeros, sin avisar.
-  const filas = await leerTodas<Fila>((a, b) => tabla('journal_ledger').select('debit, credit')
-    .eq('account_id', accountId).eq('company_id', companyId).eq('company_account_id', cuentaId)
-    .in('status', ['borrador', 'validado']).lte('entry_date', fecha).order('id').range(a, b), 'el saldo de la cuenta')
-  const c = filas.reduce((t, l) => t + Math.round(Number(l.debit ?? 0) * 100) - Math.round(Number(l.credit ?? 0) * 100), 0)
-  return c / 100
+/**
+ * El saldo de una cuenta a una fecha (debe − haber). SAL3: el de Sumas y saldos, para que diga lo mismo. Antes leía los apuntes ordenados por
+ * una columna que no existe (`id`): la base daba error y el saldo no salía nunca.
+ */
+export async function saldoALaFecha(companyId: string, cuentaId: string, fecha: string): Promise<number> {
+  const s = (await saldosCuentas(companyId, fecha, fecha)).find((x) => x.companyAccountId === cuentaId)
+  if (!s) return 0
+  const { debe, haber } = aSaldoCuenta(s, 'balance')
+  return (Math.round(debe * 100) - Math.round(haber * 100)) / 100
 }
 
 export interface LineaGeneral {

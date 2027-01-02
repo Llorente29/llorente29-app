@@ -1,0 +1,3 @@
+# SAL3 · la vuelta atrás: las nueve funciones, como estaban, y fuera las cuatro nuevas. No toca ninguna fila.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-5ifkx2.sql
+supabase/vuelta-atras/20270102T0730_5ifkx2_sal3_saldos_que_vienen.down.sql

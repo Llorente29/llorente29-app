@@ -48,7 +48,7 @@ async function desdeLaLista(page: Page, nombre: string) {
   await page.goto('/conta/crm/clientes')
   await expect(page.getByRole('tab', { name: /^Activos \d/ })).toHaveAttribute('aria-selected', 'true', { timeout: 45_000 })
   const enlace = page.locator('a.cl-a-ficha', { hasText: nombre })
-  await expect(page.locator('a.cl-a-ficha, .crm-vacio').first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('a.cl-a-ficha, .cll-vacio').first()).toBeVisible({ timeout: 30_000 })
   if (!(await enlace.count())) await page.getByRole('textbox', { name: 'Buscar clientes' }).fill(nombre)
   await expect(enlace).toBeVisible({ timeout: 30_000 })
   await enlace.hover()

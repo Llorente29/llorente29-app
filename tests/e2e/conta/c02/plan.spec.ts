@@ -173,6 +173,9 @@ test('cuenta A: pinchar en una cuenta lleva a su Mayor; en una con hijas, abre e
   // (seed_c05_staging.sql, 55,00). En el ordenador es el listado del núcleo; el del teléfono va en su prueba.
   const mayor = page.getByRole('main')
   await expect(mayor.getByRole('row').filter({ hasText: 'Hermanos Ruiz' }).first()).toContainText('1.228,15')
+  // SAL3: en el ejercicio de hoy ese saldo puede venir de 2026 (Saldo inicial); la factura, apunte a apunte, está en el suyo.
+  await page.goto('/conta/plan/40000002?ejercicio=2026')
+  await expect(mayor.getByRole('row').filter({ hasText: 'Hermanos Ruiz' }).first()).toContainText('1.228,15')
   await expect(mayor.getByText(/F-2026-0915/).first()).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: `${DIR}/mayor-ordenador.png`, fullPage: true })

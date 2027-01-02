@@ -63,14 +63,14 @@ async function comoLaPersona(correo: string, persona: string): Promise<SupabaseC
   return createClient(SUPABASE_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } })
 }
 
-// ── Las cinco consultas ──────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Las seis consultas ───────────────────────────────────────────────────────────────────────────────────────────────────
 interface Quien { permiso: string; cuenta: string; persona: string; correo: string | null; despacho: string; porque_no: string | null }
 
-async function consultar(q: Quien, consulta: IdConsulta, valor: string): Promise<Resultado & { filas?: number }> {
-  return await consultarSumied(await comoLaPersona(q.correo!, q.persona), { cuenta: q.cuenta, despacho: q.despacho }, consulta, valor)
+async function consultar(q: Quien, consulta: IdConsulta, valor: string, args: Record<string, unknown>): Promise<Resultado & { filas?: number }> {
+  return await consultarSumied(await comoLaPersona(q.correo!, q.persona), { cuenta: q.cuenta, despacho: q.despacho }, consulta, valor, args)
 }
 
-async function ejecutar(q: Quien, consulta: IdConsulta, valor: string): Promise<Resultado> {
+async function ejecutar(q: Quien, consulta: IdConsulta, valor: string, args: Record<string, unknown>): Promise<Resultado> {
   if (q.porque_no) return { texto: q.porque_no, error: true }
   if (!q.correo) return { texto: 'Tu usuario de Sumied no tiene correo de entrada. Habla con el administrador de tu despacho.', error: true }
   const deUnCliente = consulta !== 'buscar_cliente' && consulta !== 'ver_quien_debe'
@@ -79,7 +79,7 @@ async function ejecutar(q: Quien, consulta: IdConsulta, valor: string): Promise<
   if (error) { console.error('[conta-conector] apuntar:', error.message); return { texto: textoError(error, q.despacho), error: true } }
   if (peticion === null) return { texto: 'Has llegado al tope de preguntas de hoy a Sumied. Mañana se pone a cero.', error: true }
   let r: Resultado & { filas?: number }
-  try { r = await consultar(q, consulta, valor) } catch (e) {
+  try { r = await consultar(q, consulta, valor, args) } catch (e) {
     console.error('[conta-conector]', consulta, e instanceof Error ? e.message : String(e))
     r = { texto: textoError({}, q.despacho), error: true }
   }
@@ -103,7 +103,7 @@ async function mcp(req: Request, base: string): Promise<Response> {
   const mensajes = lote ? cuerpo as unknown[] : [cuerpo]
   if (!mensajes.length || mensajes.length > 10) return json(400, { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Demasiados mensajes juntos.' } })
   const respuestas = []
-  for (const m of mensajes) { const r = await atender(m, (c, v) => ejecutar(data as Quien, c, v)); if (r) respuestas.push(r) }
+  for (const m of mensajes) { const r = await atender(m, (c, v, a) => ejecutar(data as Quien, c, v, a)); if (r) respuestas.push(r) }
   if (!respuestas.length) return new Response(null, { status: 202, headers: CORS })
   return json(200, lote ? respuestas : respuestas[0])
 }
