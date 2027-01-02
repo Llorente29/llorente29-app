@@ -17,7 +17,7 @@ const DEL_CORREO: Record<string, string> = {
   despacho: 'Lo manda alguien del despacho: no sé de qué cliente es.',
 }
 const DEL_ADJUNTO: Record<string, string> = {
-  grande: 'pesa más de 40 MB', formato: 'es un tipo de fichero que no se guarda', vacio: 'está vacío o Gmail no lo da', otro_documento: 'por su nombre es una nómina, un DNI, un modelo o un contrato',
+  grande: 'pesa más de 40 MB', formato: 'es un tipo de fichero que no se guarda', vacio: 'está vacío o no se puede descargar', otro_documento: 'por su nombre es una nómina, un DNI, un modelo o un contrato',
   zip_clave: 'tiene contraseña: está en Drive, pero hay que abrirlo a mano', zip_roto: 'está dañado y no se puede abrir', zip_grande: 'es demasiado grande para abrirlo', zip_sin_abrir: 'es un ZIP sin abrir',
   cerrado: 'no es un ZIP y no lo sé abrir: está en Drive, hay que abrirlo a mano',
 }
