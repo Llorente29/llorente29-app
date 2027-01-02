@@ -1,12 +1,13 @@
 {
- "_que": "REC1 · qué falta por llegar: seis funciones que solo leen. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "REC2 y REC3 · la regla de los clientes activos, su aviso y su carpeta. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-02T07:45Z",
  "tanda": {
-  "supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql": "8b2619263d47d57c82ba12b1a35513de"
+  "supabase/migrations/20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera.sql": "200708b062f931dbb31e730381b41049",
+  "supabase/migrations/20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia.sql": "c02846090e16bb64c00f5296a6196504",
+  "supabase/migrations/20270102T1510_3lkfl1_rec3b_encender_las_carpetas.sql": "31880251bf28a24b3f12b3a2a2686fd1"
  },
  "contexto": {
-  "tablas": [
-  ],
+  "tablas": [],
   "funciones": [],
   "filas": {},
   "otras": {},

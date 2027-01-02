@@ -1,3 +1,5 @@
-# REC1 · la vuelta atrás: quita las seis funciones. No se pierde ningún dato.
+# REC3 y REC2 · la vuelta atrás, primero la última. Quita el aviso, la separación y el interruptor de las carpetas. Antes, volver a la conta-drive-guardar anterior. Las carpetas ya creadas en Drive se quedan.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
-supabase/vuelta-atras/20270102T1100_3lkfl1_rec1_recorrido.down.sql
+supabase/vuelta-atras/20270102T1510_3lkfl1_rec3b_encender_las_carpetas.down.sql
+supabase/vuelta-atras/20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia.down.sql
+supabase/vuelta-atras/20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera.down.sql
