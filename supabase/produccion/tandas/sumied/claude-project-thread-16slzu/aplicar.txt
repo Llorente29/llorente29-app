@@ -1,0 +1,3 @@
+# A1 · Bandeja de envíos laborales. Solo añade: cuatro tablas vacías (una, con seis trámites), sus funciones y su clasificación de permisos. Nada se envía: la puerta nace cerrada. Nada en el camino del pedido. Rama claude/project-thread-16slzu.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-16slzu.sql
+supabase/migrations/20270102T1600_16slzu_lab_envio.sql

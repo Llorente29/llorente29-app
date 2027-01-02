@@ -1,0 +1,3 @@
+# A1 · la vuelta atrás. Quita la bandeja entera; para si ya hay un envío de verdad o una puerta abierta.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-16slzu.sql
+supabase/vuelta-atras/20270102T1600_16slzu_lab_envio.down.sql
