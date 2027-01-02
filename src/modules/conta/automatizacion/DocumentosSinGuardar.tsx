@@ -4,7 +4,7 @@
 // lo que se puede hacer. El control cuadra cada correo con ficheros contra Gmail. Solo administrador o encargado.
 import { useState } from 'react'
 import { diaYHora } from '@/lib/fechas'
-import { useLeer } from '@/modules/conta/libros/contexto'
+import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { buscarClientes, controlarDesde, decidirCorreo, leerControl, type AccionControl, type CorreoControl } from '@/modules/conta/services/driveControlService'
 import { controlParado, enGmail, ficherosDe, grupoDe, porqueDelCorreo, totales, type Grupo } from './porQueFalta'
 
@@ -40,14 +40,14 @@ function Fila({ cuenta, c, ocupado, hacer }: { cuenta: string; c: CorreoControl;
   const carpetas = c.motivo === 'carpeta_dudosa' && c.estado === 'falta' ? c.carpetas ?? [] : null
   return (
     <li data-prueba="documento-sin-guardar">
-      <div className="aut-fila">
+      <div className="aut-fila aut-documento">
         <div className="aut-que">
           <strong>{c.cliente ?? c.de ?? 'Remitente desconocido'}</strong>
           <span>{c.momento_at ? `${diaYHora(c.momento_at)} · ` : ''}«{c.asunto || 'sin asunto'}»{c.cliente && c.de ? ` · ${c.de}` : ''}</span>
           {c.estado === 'falta' && <span>{porqueDelCorreo(c)}</span>}
           {ficheros.length > 0 && <span>{ficheros.slice(0, 6).join(' · ')}{ficheros.length > 6 ? ` y ${ficheros.length - 6} más` : ''}</span>}
         </div>
-        <a className="cxdo-boton-blanco" href={enGmail(c)} target="_blank" rel="noreferrer">Ver el correo</a>
+        <a className="cxdo-enlace" href={enGmail(c)} target="_blank" rel="noreferrer">Ver el correo</a>
         {sinCliente && <button type="button" className="cxdo-boton-azul" aria-expanded={eligiendo} disabled={ocupado} onClick={() => setEligiendo(!eligiendo)}>Decir de quién es</button>}
         {carpetas?.map((x) => <button key={x.id} type="button" className="cxdo-boton-azul" disabled={ocupado} onClick={() => hacer(c, 'carpeta', undefined, false, x.id)}>Es «{x.nombre}»</button>)}
         {carpetas && <button type="button" className="cxdo-boton-blanco" disabled={ocupado} onClick={() => hacer(c, 'carpeta', undefined, false, null)}>Ninguna: crea una nueva</button>}
@@ -62,7 +62,7 @@ function Fila({ cuenta, c, ocupado, hacer }: { cuenta: string; c: CorreoControl;
 
 export function DocumentosSinGuardar({ cuenta, quien }: { cuenta: string; quien: string | null }) {
   const [vuelta, setVuelta] = useState(0)
-  const r = useLeer(() => leerControl(cuenta), `ctl:${cuenta}:${vuelta}`)
+  const r = useLeerConservando(() => leerControl(cuenta), `ctl:${cuenta}:${vuelta}`, `ctl:${cuenta}`)
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [desde, setDesde] = useState('')

@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { adjuntosDe, estadoDe, mirarAdjunto, nombreEnDrive, soloMirar, traeEnlace, traer, type Apunte, type Puertas } from '../../../supabase/functions/_shared/drive/control'
 import { descodificarSegunLlega } from '../../../supabase/functions/_shared/drive/adjunto'
 import { subirFichero } from '../../../supabase/functions/_shared/drive/escritor'
-import { nombreFichero } from '../../../supabase/functions/_shared/drive/guardar'
+import { destino, nombreFichero } from '../../../supabase/functions/_shared/drive/guardar'
+import { porQueNoSeLee } from '../../../supabase/functions/_shared/drive/aPunto'
 import { leerZip, sacarDelZip } from '../../../supabase/functions/_shared/drive/zip'
 
 const crc = (b: Uint8Array) => { let c = ~0; for (const x of b) { c ^= x; for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1 } return ~c >>> 0 }
@@ -144,5 +145,21 @@ describe('CTL1 · lo ya copiado y lo que no se sabe de quién es', () => {
     expect(estadoDe(soloMirar([firma, A('f.pdf')], 'sin_cliente'))).toBe('falta')
     expect(estadoDe(soloMirar([firma], 'sin_cliente'))).toBe('completo')
     expect(estadoDe(soloMirar([A('DNI.pdf')], 'sin_cliente'))).toBe('otros')
+  })
+})
+
+describe('CTL1 · las ventas que vienen en un ZIP no se leen como compras', () => {
+  const lee = (original: string) => {
+    const d = destino('2026-12-06T10:00:00Z', 'correo', nombreEnDrive(original))
+    return porQueNoSeLee({ nombre: d.nombre, ruta: d.carpetas.join('/') }) === null
+  }
+  it('la carpeta de dentro del ZIP, o el ZIP, dice que son ventas', () => {
+    expect(lee('docs.zip › VENTAS/F-12.pdf')).toBe(false)
+    expect(lee('ventas noviembre.zip › 12.pdf')).toBe(false)
+    expect(lee('docs.zip › Emitidas/1.pdf')).toBe(false)
+  })
+  it('las compras se leen, también si el fichero lleva «ventas» en su nombre', () => {
+    expect(lee('docs.zip › COMPRAS/1.pdf')).toBe(true)
+    expect(lee('Ventas Online Inventada SL.pdf')).toBe(true)
   })
 })

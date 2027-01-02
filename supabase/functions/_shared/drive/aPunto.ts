@@ -32,12 +32,14 @@ export function buscarParaLeer(hijas: readonly SubcarpetaDrive[], c: PorBuscar):
 
 const OTRO_PAPEL = /(nomina|seguros? social|\btc[12]\b|\bdni\b|\bnie\b|pasaporte|passport|\bmodelos?\b|contrato|escritura|poder notarial|certificado|vida laboral|\brenta (20)?\d\d\b|extracto|\bemitidas?\b)/
 const CARPETA_DE_VENTAS = /\b(ventas?|ingresos?)\b/
+/** CTL1 · Lo que Sumied saca de un ZIP lleva en el nombre la carpeta de dentro: «2026-12-06 correo - zip - VENTAS - F12.pdf». Sin la última parte, que es el fichero. */
+const dentroDelZip = (nombre: string) => (/^\d{4}-\d\d-\d\d (correo|whatsapp) - /.test(nombre) ? nombre.split(' - ').slice(1, -1).join(' ') : '')
 const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')
 
 /** ¿Por qué no se lee este fichero de la carpeta entera de un cliente? null si se lee. Leer cuesta, y ahí hay de todo. */
 export function porQueNoSeLee(f: { nombre: string; ruta: string }): string | null {
   const ruta = llano(f.ruta)
-  return OTRO_PAPEL.test(ruta) || OTRO_PAPEL.test(llano(f.nombre)) || CARPETA_DE_VENTAS.test(ruta)
+  return OTRO_PAPEL.test(ruta) || OTRO_PAPEL.test(llano(f.nombre)) || CARPETA_DE_VENTAS.test(ruta) || CARPETA_DE_VENTAS.test(llano(dentroDelZip(f.nombre)))
     ? 'Por su nombre o su carpeta no es una factura recibida: no se lee.' : null
 }
 

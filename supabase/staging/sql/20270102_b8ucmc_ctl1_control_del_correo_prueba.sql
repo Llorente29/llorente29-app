@@ -131,5 +131,5 @@ select pg_temp.igual('6 desde el 1/12', (select to_char(control_desde at time zo
 \i supabase/vuelta-atras/20270102T0910_b8ucmc_ctl2_recuperar_diciembre.down.sql
 \i supabase/vuelta-atras/20270102T0900_b8ucmc_ctl1_control_del_correo.down.sql
 select pg_temp.igual('vuelta atrás', to_regclass('public.conta_drive_correo')::text, null);
+select 'PRUEBA CTL1: bien.' as resultado;
 rollback;
-\echo 'PRUEBA CTL1: bien.'
