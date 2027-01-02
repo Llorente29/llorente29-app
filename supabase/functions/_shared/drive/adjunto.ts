@@ -7,8 +7,8 @@
 
 import type { Fetch } from './lector.ts'
 
-/** Lo que se baja como mucho en una pasada; lo que no quepa sigue en la siguiente (cada 5 min). */
-export const MAX_BYTES_PASADA = 30 * 1024 * 1024
+/** Lo que se baja como mucho en una pasada; lo que no quepa sigue en la siguiente, que empieza en menos de un minuto. CTL5: con 30 MB, una pasada de fotos de 5 MB se quedaba sin memoria. */
+export const MAX_BYTES_PASADA = 16 * 1024 * 1024
 
 /** CTL4 · Un fichero grande solo entra con la pasada casi vacía: un PDF de 23 MB detrás de otros la mataba por memoria, y con ella 7 minutos (02/01/2027). */
 const GRANDE = 10 * 1024 * 1024
