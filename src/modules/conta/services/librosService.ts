@@ -9,6 +9,7 @@
 // conta_mapeo_volver_al_estandar, conta_cierre_enlazar, conta_cierre_cerrar,
 // conta_cierre_reabrir, journal_entry_proponer, conta_resultado_por_local.
 
+import { conMarcasYPlataformas, esDeDespacho, localesVisibles } from '@/modules/conta/services/localesDeEmpresaService'
 import { rpc, rpcFilas, tabla, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { Estado, FilaMapeo, LineaModelo, Modelo } from '@/modules/conta/lib/cuentasAnuales'
@@ -264,16 +265,17 @@ export async function altaBien(accountId: string, companyId: string, b: Omit<Bie
 
 // ── Locales y marcas (regla 10) ─────────────────────────────────────────────
 
-export async function localesYMarcas(accountId: string): Promise<{ locales: { id: string; nombre: string }[]; marcas: { id: string; nombre: string }[] }> {
-  const [l, m] = await Promise.all([
-    tabla('locations').select('id, name').eq('account_id', accountId).order('name'),
+export async function localesYMarcas(accountId: string, companyId: string | null): Promise<{ locales: { id: string; nombre: string }[]; marcas: { id: string; nombre: string }[] }> {
+  const [l, m, despacho, conMarcas] = await Promise.all([
+    tabla('locations').select('id, name, company_id').eq('account_id', accountId).order('name'),
     tabla('brand').select('id, name').eq('account_id', accountId).order('name'),
+    esDeDespacho(accountId), conMarcasYPlataformas(accountId, companyId),
   ])
   if (l.error) throw new Error(mensaje('No se han podido leer los locales', l.error))
   if (m.error) throw new Error(mensaje('No se han podido leer las marcas', m.error))
   return {
-    locales: ((l.data ?? []) as Fila[]).map((f) => ({ id: String(f.id), nombre: String(f.name) })),
-    marcas: ((m.data ?? []) as Fila[]).map((f) => ({ id: String(f.id), nombre: String(f.name) })),
+    locales: localesVisibles((l.data ?? []) as Fila[], companyId, despacho).map((f) => ({ id: String(f.id), nombre: String(f.name) })),
+    marcas: (conMarcas ? (m.data ?? []) as Fila[] : []).map((f) => ({ id: String(f.id), nombre: String(f.name) })),
   }
 }
 

@@ -81,7 +81,7 @@ export default function CobrosPage() {
   const [vuelta, setVuelta] = useState(0)
   const datos = useLeer(activa ? () => leerCobros(activa.id, hoy) : null, `${activa?.id}:${hoy}:${vuelta}:cobros`)
   const losBancos = useLeer(accountId && activa ? () => bancos.bancosDeLaEmpresa(accountId, activa.id) : null, `${accountId}:${activa?.id}:bancos-cobros`)
-  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
+  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, activa?.id ?? null) : null, `${accountId}:${activa?.id}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   const cambiar = (c: Record<string, string | null>) => setQuery((antes) => new URLSearchParams(conCambio(antes.toString(), c)), { replace: true })
 
   const pestana = leerPestana(query.get('pestana'))

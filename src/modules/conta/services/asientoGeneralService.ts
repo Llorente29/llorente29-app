@@ -12,6 +12,7 @@
 //   · El justificante, como la expedida: se sube a conta-documentos y se enlaza (conta_documento_justificante_guardar).
 //   · El ancho del documento de cada persona, en la base (conta_user_pref.reparto_documento).
 
+import { conMarcasYPlataformas } from '@/modules/conta/services/localesDeEmpresaService'
 import { fichasDeEmpresa } from '@/modules/conta/services/clientesDeEmpresaService'
 import { tabla, rpc, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
@@ -32,14 +33,16 @@ export const SERIE_ASIENTO_GENERAL = 4
 export interface Opcion { id: string; codigo: string; descripcion: string; comercial?: string | null; nif?: string | null }
 
 /** Las plataformas (canales de venta) de la cuenta. */
-export async function plataformasDeLaCuenta(accountId: string): Promise<Opcion[]> {
+export async function plataformasDeLaCuenta(accountId: string, companyId: string | null): Promise<Opcion[]> {
+  if (!(await conMarcasYPlataformas(accountId, companyId))) return []
   const { data, error } = await tabla('sales_channel').select('id, name, slug').eq('account_id', accountId).order('name')
   if (error) throw new Error(mensaje('No se han podido leer las plataformas', error))
   return ((data ?? []) as Fila[]).map((f) => ({ id: String(f.id), codigo: String(f.slug ?? f.name), descripcion: String(f.name) }))
 }
 
 /** Las marcas de la cuenta que se pueden poner. */
-export async function marcasDeLaCuenta(accountId: string): Promise<Opcion[]> {
+export async function marcasDeLaCuenta(accountId: string, companyId: string | null): Promise<Opcion[]> {
+  if (!(await conMarcasYPlataformas(accountId, companyId))) return []
   const { data, error } = await tabla('brand').select('id, name, is_active, archived_at').eq('account_id', accountId).order('name')
   if (error) throw new Error(mensaje('No se han podido leer las marcas', error))
   return ((data ?? []) as Fila[]).filter((b) => b.is_active !== false && !b.archived_at)

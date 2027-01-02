@@ -11,6 +11,7 @@
 // (regla 40 de CLAUDE.md). Comprobados contra staging-conta el 02/10/2026 con
 // la estructura del C01 aplicada.
 
+import { esDeDespacho, localesVisibles } from '@/modules/conta/services/localesDeEmpresaService'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { supabase, isSupabaseEnabled } from '@/lib/supabase'
 import { mensaje, rpc } from '@/modules/conta/services/bd'
@@ -461,12 +462,14 @@ export async function listarTiposGasto(accountId: string, companyId: string | nu
 
 export interface Local { id: string; name: string }
 
-export async function listarLocales(accountId: string): Promise<Local[]> {
+export async function listarLocales(accountId: string, companyId: string | null): Promise<Local[]> {
   requireSupabase()
-  const { data, error } = await from('locations')
-    .select('id, name').eq('account_id', accountId).eq('active', true).order('name')
+  const [{ data, error }, despacho] = await Promise.all([
+    from('locations').select('id, name, company_id').eq('account_id', accountId).eq('active', true).order('name'),
+    esDeDespacho(accountId),
+  ])
   if (error) throw new Error(mensaje('No se pudieron cargar los locales', error))
-  return ((data as Fila[] | null) ?? []).map((r) => ({ id: r.id as string, name: r.name as string }))
+  return localesVisibles((data as Fila[] | null) ?? [], companyId, despacho).map((r) => ({ id: r.id as string, name: r.name as string }))
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

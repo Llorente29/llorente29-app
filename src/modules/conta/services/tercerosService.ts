@@ -5,6 +5,7 @@
 // regla 9); escrituras por las funciones de la 0140, que comprueban quién
 // llama y devuelven lo que ha pasado para que la pantalla lo diga.
 
+import { conMarcasYPlataformas, esDeDespacho, localesVisibles } from '@/modules/conta/services/localesDeEmpresaService'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { Papel, Tercero } from '@/modules/conta/lib/terceros'
@@ -253,9 +254,9 @@ export async function cargarFichaTercero(accountId: string, companyId: string | 
     liquidacionesSocioDe(accountId, partyId),
     leer(tabla('brand_licensing_agreement').select('id, brand_id, revenue_share_pct, starts_on, ends_on, brand(name)').eq('account_id', accountId).eq('party_id', partyId), 'sus marcas'),
     leer(tabla('brand_partner_contribution').select('id, location_id, contributed_on, kind, amount, note').eq('account_id', accountId).eq('party_id', partyId).order('contributed_on', { ascending: false }), 'sus aportaciones'),
-    leer(tabla('locations').select('id, name').eq('account_id', accountId).order('name'), 'los locales'),
+    Promise.all([leer(tabla('locations').select('id, name, company_id').eq('account_id', accountId).order('name'), 'los locales'), esDeDespacho(accountId)]).then(([ls, d]) => localesVisibles(ls, companyId, d)),
     companyId ? leer(tabla('treasury_account').select('id, name, iban').eq('account_id', accountId).eq('company_id', companyId).eq('kind', 'bank').eq('is_active', true).order('name'), 'los bancos') : Promise.resolve([]),
-    leer(tabla('sales_channel').select('id, name, slug').eq('account_id', accountId).order('name'), 'los canales de venta'),
+    conMarcasYPlataformas(accountId, companyId).then((si) => (si ? leer(tabla('sales_channel').select('id, name, slug').eq('account_id', accountId).order('name'), 'los canales de venta') : [])),
     // S01 · PR 3 (1103): la del trabajo es de las nóminas; un contacto no es un trabajador.
     leer(tabla('withholding_rate').select('id, name, rate').or(`is_system.eq.true,account_id.eq.${accountId}`).neq('code', 'trabajo').order('rate'), 'las retenciones'),
     companyId ? cuentasDeTercero(accountId, companyId, partyId, supplierId) : Promise.resolve({ suyas: [], sinDueno: [], activo: false }),

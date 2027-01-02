@@ -241,7 +241,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const proveedores = useMemo(() => proveedoresL ?? [], [proveedoresL])
   // K10 · El proveedor, también por su código en la empresa (como en ERP10).
   const codigosProv = useLeer(accountId && empresa ? () => codigosDeProveedores(accountId, empresa) : null, `${accountId}:${empresa}:codigos-proveedores:${vueltaProv}`).datos ?? null
-  const localesL = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}:locales`).datos
+  const localesL = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, empresa) : null, `${accountId}:${empresa}:${ejeLocal ? 'con' : 'sin'}:locales`).datos
   const locales = useMemo(() => localesL ?? [], [localesL])
   // K10 · La contrapartida, con cualquier subcuenta: primero las del 6, después el resto (21x, 480…).
   const cuentasGastoL = useLeer(accountId && empresa ? () => cuentasDeContrapartida(accountId, empresa) : null, `${accountId}:${empresa}:contrapartidas`).datos
@@ -253,7 +253,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const cabLeida = useUltimo(useLeer(accountId && id && !aMano ? () => cabeceraDeLaFactura(accountId, id) : null, `${accountId}:${id}:cabecera:${vuelta}`).datos, id ?? '')
   // X40 · Modificando, lo escrito en la cabecera (tipo de operación, concepto, observaciones) se ve encima de lo leído.
   const cab = enModificar && modificando ? cabeceraVista(cabLeida, modificando.cab) : cabLeida
-  const marcas = useLeer(accountId ? () => marcasParaPoner(accountId) : null, `${accountId}:marcas`).datos ?? []
+  const marcas = useLeer(accountId ? () => marcasParaPoner(accountId, empresa) : null, `${accountId}:${empresa}:marcas`).datos ?? []
   const ejercicios = useLeer(accountId && empresa ? () => leerEjercicios(accountId, empresa) : null, `${accountId}:${empresa}:ejercicios`).datos ?? []
   const presentados = useLeer(accountId && empresa ? () => trimestresPresentados(accountId, empresa) : null, `${accountId}:${empresa}:303-presentados`).datos ?? null
   // K11b · «Otros datos» y lo de cada línea (K11a, 0839; las fechas, K11f1), las plataformas (hostelería) y sus catálogos.
@@ -261,7 +261,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // X40 · Modificando, la fecha contable escrita (aún sin guardar) encima de la leída.
   const otrosL = otrosLeidos && enModificar && modificando && modificando.cab.fechaContable !== undefined ? { ...otrosLeidos, fechaContable: modificando.cab.fechaContable } : otrosLeidos
   const catalogos = useLeer(accountId ? () => catalogosDeLaRecibida() : null, `${accountId}:catalogos-recibida`).datos ?? null
-  const plataformas = useLeer(accountId && ejePlataforma ? () => plataformasDeLaCuenta(accountId) : null, `${accountId}:plataformas:${ejePlataforma ? 'si' : 'no'}`).datos ?? null
+  const plataformas = useLeer(accountId && ejePlataforma ? () => plataformasDeLaCuenta(accountId, empresa) : null, `${accountId}:${empresa}:plataformas:${ejePlataforma ? 'si' : 'no'}`).datos ?? null
   const [otrosAbierto, setOtrosAbierto] = useState<string | null>(null)
   // 17d · El mayor del proveedor, en el lado del documento (lo abre la lupa grande del saldo, como ERP10).
   const [verMayorDe, setVerMayorDe] = useState<string | null>(null)

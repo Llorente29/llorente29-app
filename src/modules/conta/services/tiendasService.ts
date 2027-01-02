@@ -7,6 +7,7 @@
 // las liquidaciones, 13/11), que comprueba quién llama y da a sus
 // liquidaciones sin marca ni local las que se elijan.
 
+import { conMarcasYPlataformas } from '@/modules/conta/services/localesDeEmpresaService'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import type { Opcion, TiendaPlataforma } from '@/modules/conta/lib/tiendas'
 
@@ -26,7 +27,7 @@ export async function leerTiendas(accountId: string, companyId: string, channelI
     leer(tabla('platform_store').select('id, external_text, brand_id, location_id, treasury_account_id')
       .eq('account_id', accountId).eq('company_id', companyId).eq('channel_id', channelId).order('external_text'), 'sus tiendas'),
     leer(tabla('channel_settlement').select('store_id').eq('account_id', accountId).eq('channel_id', channelId).not('store_id', 'is', null), 'las liquidaciones de sus tiendas'),
-    leer(tabla('brand').select('id, name, is_active, archived_at').eq('account_id', accountId).order('name'), 'las marcas'),
+    conMarcasYPlataformas(accountId, companyId).then((si) => (si ? leer(tabla('brand').select('id, name, is_active, archived_at').eq('account_id', accountId).order('name'), 'las marcas') : [])),
   ])
   const cuantas = new Map<string, number>()
   for (const l of liqs) cuantas.set(String(l.store_id), (cuantas.get(String(l.store_id)) ?? 0) + 1)

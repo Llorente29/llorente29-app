@@ -148,7 +148,7 @@ export default function LibrosPage({ area: areaFija, accion: accionFija }: { are
   const enLaPortada = !params.area && !areaFija
 
   const base = useLeer(accountId && activa ? async () => {
-    const [ejercicios, lm] = await Promise.all([leerEjerciciosLibros(accountId, activa.id), localesYMarcas(accountId)])
+    const [ejercicios, lm] = await Promise.all([leerEjerciciosLibros(accountId, activa.id), localesYMarcas(accountId, activa.id)])
     return { ejercicios, ...lm }
   } : null, `${accountId}:${activa?.id}:${vuelta}`)
 
