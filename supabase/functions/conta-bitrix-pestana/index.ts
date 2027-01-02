@@ -38,6 +38,7 @@ import {
   correoDelIntento, decidirBloqueo, direccionDeLaPagina, FRASES, HUECOS, leerLlegada, necesitaInterruptor, NO_DISPONIBLE, pasoDelIntento, portalLimpio, portalPermitido, personaDeBitrix, porqueApp, porqueUsuario, puedeLlamar, TITULO_PESTANA, usuarioDeBitrix,
   type TipoFicha,
 } from './puro.ts'
+import { soloLoSuyo } from './suyo.ts'
 import { camposDeSumied, ponerSeccionSumied, seccionEnEstePortal } from './seccion.ts'
 import { correoDeLaRed, cuandoEnMadrid, decidirRed, enlaceDeLaFicha, notaDeLaRed, quienDeLaRed, redEnEstePortal, resultadoDelCorreo } from './red.ts'
 import { BUZON_FACTURAS } from '../_shared/facturaVentaCorreo.ts'
@@ -216,7 +217,8 @@ async function lectura(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok
     if (eFis) return { ok: false, respuesta: json(500, { estado: 'error', frase: 'No se ha podido leer Sumied. Vuelve a abrir la pestaña en un momento.' }) }
     d.clientes = { ...cl, fiscal }
   }
-  return { ok: true, d: { ...d, portal: m.portal } }
+  // Hacia el navegador (y para lo que sigue), solo lo del cliente de esta ficha: suyo.ts.
+  return { ok: true, d: { ...soloLoSuyo(d), portal: m.portal } }
 }
 
 async function leer(cuerpo: Record<string, unknown>): Promise<Response> {
