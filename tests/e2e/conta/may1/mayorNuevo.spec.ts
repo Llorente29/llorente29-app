@@ -19,7 +19,7 @@ test('el mayor nuevo: una cuenta en corto, un movimiento y las cifras del mayor 
   test.skip(info.project.name === 'movil', 'El mayor de siempre con el que se compara es el de ordenador')
   test.setTimeout(180_000)
   await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/libros/mayor/mayor-nuevo', { timeout: 30_000 })
+  await page.goto('/conta/libros/mayor/mayor-nuevo?ejercicio=2026', { timeout: 30_000 })
   const lista = nuevo(page).locator('[data-prueba="mayor-nuevo-lista"]')
   await expect(lista).toBeVisible({ timeout: 60_000 })
   const codigo = ((await lista.locator('li button', { hasText: /^43\d{6}/ }).first().locator('span').first().textContent()) ?? '').trim()

@@ -64,10 +64,12 @@ function vigilar(page: Page): string[] {
 }
 
 // ── Lo simulado: fechas relativas a hoy ──────────────────────────────────────
-const dias = (n: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
-const hace = (horas: number) => new Date(Date.now() - horas * 3_600_000).toISOString()
+// Qué va tarde y en qué orden depende del día del mes: las fuentes y el navegador van a un día a mitad de mes.
+const AHORA = new Date('2026-12-15T10:00:00+01:00')
+const dias = (n: number) => { const d = new Date(AHORA); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const hace = (horas: number) => new Date(AHORA.getTime() - horas * 3_600_000).toISOString()
 /** El mismo día de los meses de antes (1 = el mes pasado). */
-const mensual = (dia: number, meses: number[]) => meses.map((i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); d.setUTCDate(dia); return d.toISOString().slice(0, 10) })
+const mensual = (dia: number, meses: number[]) => meses.map((i) => { const d = new Date(AHORA); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); d.setUTCDate(dia); return d.toISOString().slice(0, 10) })
 const fuente = (o: Record<string, unknown>) => ({
   grupo: null, proveedor_id: null, dia: null, dia_semana: null, cada: null, margen: null, activa: true, origen: 'aprendido', cubierta: false,
   llegadas: [], pedida: null, local: null, tocada: false, cubre: [], familia: 'proveedor', canal: null, correo: null, ...o,
@@ -148,6 +150,7 @@ function puertaPapeleria() {
 
 /** Simula las funciones de Documentos (solo esas: lo demás es staging). Devuelve lo que se ha llamado. */
 async function simular(page: Page, datos: { puerta: unknown; fuentes: unknown }): Promise<{ llamadas: { f: string; cuerpo: Record<string, unknown> }[] }> {
+  await page.clock.setFixedTime(AHORA)
   const llamadas: { f: string; cuerpo: Record<string, unknown> }[] = []
   const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo) })
   const apuntar = (f: string, respuesta: unknown) => (r: Route) => { llamadas.push({ f, cuerpo: r.request().postDataJSON() }); return json(r, respuesta) }

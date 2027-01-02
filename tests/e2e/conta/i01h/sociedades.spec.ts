@@ -101,6 +101,14 @@ async function sinDesbordar(page: Page) {
   const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(sobra, 'la página se sale de lado').toBeLessThanOrEqual(1)
 }
+/** La base solo enseña los pagos del año en curso y los que ya tienen declaración: los de 2026, que mira la prueba,
+ *  se calculan antes (sin 200, cada uno dice el que le falta). */
+async function conPagosDe2026(s: Sesion, empresa: string) {
+  for (const p_period of ['1P', '2P', '3P']) {
+    const r = await rest(s, 'POST', 'rpc/conta_impuesto_202_calcular', { p_company: empresa, p_year: 2026, p_period })
+    expect(r.status, `calcular el ${p_period}/2026: ${JSON.stringify(r.datos)}`).toBeLessThan(300)
+  }
+}
 const dice = (page: Page) => page.locator('.s-impuestos-hecho[role=status]')
 const pago = (page: Page, p: string, y: number) => page.locator(`[data-prueba="pago-${p}-${y}"]`)
 
@@ -124,6 +132,8 @@ async function conEmpresa(page: Page, l: string, cuerpo: (s: Sesion, empresa: st
 test('El 202 desde el último 200: el 200 a mano, «No hay que presentarlo» con su porqué, lo que queda por cobrar y el calendario', async ({ page }) => {
   test.skip(lado(page) === 'movil', 'Escribe un 200: una vez, en el ordenador. El móvil mira la misma pestaña.')
   await conEmpresa(page, 'ordenador', async (s, empresa) => {
+    await ir(page, 'impuestos/sociedades')
+    await conPagosDe2026(s, empresa)
     await ir(page, 'impuestos/sociedades')
     // Sin ningún 200: el 2P de 2026 pide el de 2025, y no inventa la base.
     await expect(pago(page, '2P', 2026)).toContainText('Falta el Impuesto de sociedades del 2025: escribe su cuota abajo y Sumied lo calcula.')
@@ -168,6 +178,7 @@ test('El 202 desde el último 200: el 200 a mano, «No hay que presentarlo» con
 test('En el móvil: la pestaña del Impuesto de sociedades en una columna', async ({ page }) => {
   test.skip(lado(page) !== 'movil', 'El ordenador ya la recorre entera.')
   await conEmpresa(page, 'movil', async (s, empresa) => {
+    await conPagosDe2026(s, empresa)
     await poner(s, empresa, 2025)
     await poner(s, empresa, 2024)
     await ir(page, 'impuestos/sociedades')
