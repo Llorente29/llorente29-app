@@ -1,4 +1,4 @@
-# CTL3 · El resumen de qué ha pasado con cada adjunto del correo. Rama claude/project-thread-b8ucmc.
-#   Solo añade una función que solo lee. Nada en el camino del pedido.
+# CTL3 · Que la recuperación de documentos no se pare entre pasadas ni se quede colgada. Rama claude/project-thread-b8ucmc.
+#   Dos funciones nuevas y tres de Drive que cambian (con su copia). No borra ni mueve datos. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
 supabase/migrations/20270102T1100_b8ucmc_ctl3_resumen_del_control.sql

@@ -1,3 +1,3 @@
-# CTL3 · la vuelta atrás: solo se quita la función de lectura.
+# CTL3 · la vuelta atrás: el reloj y las tres funciones, a como estaban.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
 supabase/vuelta-atras/20270102T1100_b8ucmc_ctl3_resumen_del_control.down.sql
