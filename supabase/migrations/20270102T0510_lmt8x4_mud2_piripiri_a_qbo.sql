@@ -9,12 +9,16 @@ set local lock_timeout = '5s';
 set local statement_timeout = '10min';
 
 do $$
-declare v_de uuid := 'a175c0b8-2eaf-4285-9688-53042910a86e'; v_a uuid := 'f4e8032d-510a-4e57-914c-4b67732d8655';
+declare v_de uuid := 'a175c0b8-2eaf-4285-9688-53042910a86e'; v_a uuid := 'f4e8032d-510a-4e57-914c-4b67732d8655'; v_antes uuid[]; v_despues uuid[];
 begin
   if not exists (select 1 from public.company where account_id = v_de) then return; end if;
   if (select array_agg(d.codigo order by d.codigo) from public.company c join public.conta_despacho_empresa d on d.company_id = c.id and d.account_id = v_a where c.account_id = v_de) <> array['1557', '1558', '1559']
      or (select count(*) from public.company where account_id = v_de) <> 3 then raise exception 'MUD2: en la cuenta de origen no están solo la 1557, la 1558 y la 1559.'; end if;
+  -- El Directorio del despacho no puede ganar ni perder a nadie: los clientes de un cliente no son suyos (DIR1).
+  select array_agg(x::text::uuid order by x::text) into v_antes from public._conta_clientes_del_despacho(v_a) x;
   perform public._conta_cuenta_pasar(v_de, v_a, 'Piripiri a QBO (Julio, 2/01/2027)');
+  select array_agg(x::text::uuid order by x::text) into v_despues from public._conta_clientes_del_despacho(v_a) x;
+  if v_antes is distinct from v_despues then raise exception 'MUD2: el Directorio del despacho cambia: % antes, % después.', cardinality(v_antes), cardinality(v_despues) using errcode = 'MUD07'; end if;
 end $$;
 
 do $$ begin
