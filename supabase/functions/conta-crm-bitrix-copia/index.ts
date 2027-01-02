@@ -217,31 +217,8 @@ async function copiarChats(db: SupabaseClient, bx: Bitrix, cuenta: string, curso
     start = siguiente(pag)
   }
   cursores.chat = { desde: visto }
-  // Vuelta atrás: lo viejo, de lo más reciente a lo más antiguo.
-  const atras = cursores.chat_atras
-  if (!r.cortada && atras && !atras.terminado && atras.hasta) {
-    const hasta0 = atras.hasta
-    let hasta = hasta0
-    let terminado = false
-    start = 0
-    while (start !== null) {
-      if (agotadoAtras()) { r.cortada = true; break }
-      const p = peticionDeSesionesAtras(hasta0, start)
-      const pag = await bx.leer(p.metodo, p.cuerpo)
-      const filas = filasDe(pag)
-      for (const a of filas) {
-        if (agotadoAtras()) { r.cortada = true; break }
-        const c = await guardarSesion(db, bx, cuenta, a, r)
-        hasta = cursorAtras(hasta, [c.modificado])
-      }
-      if (r.cortada) break
-      start = siguiente(pag)
-      if (start === null) terminado = true
-    }
-    cursores.chat_atras = { hasta, terminado }
-    r.atras_hasta = hasta; r.atras_terminado = terminado
-  }
   // WAF1 · Los ficheros de antes: las sesiones ya copiadas se vuelven a leer hacia atrás hasta el día desde el que se guarda en Drive.
+  // Va antes que la vuelta atrás de las conversaciones, que es larga y no le dejaba tiempo (02/01: ningún fichero en media hora).
   // Si ese día cambia a uno anterior, se empieza otra vez; lo ya apuntado no se repite.
   const suelo = r.cortada ? null : await rpc<string | null>(db, '_conta_drive_whatsapp_desde', { p_cuenta: cuenta })
   const antes = cursores.ficheros
@@ -267,6 +244,30 @@ async function copiarChats(db: SupabaseClient, bx: Bitrix, cuenta: string, curso
       if (start === null) terminado = true
     }
     cursores.ficheros = { desde: suelo, hasta, terminado }
+  }
+  // Vuelta atrás: lo viejo, de lo más reciente a lo más antiguo.
+  const atras = cursores.chat_atras
+  if (!r.cortada && atras && !atras.terminado && atras.hasta) {
+    const hasta0 = atras.hasta
+    let hasta = hasta0
+    let terminado = false
+    start = 0
+    while (start !== null) {
+      if (agotadoAtras()) { r.cortada = true; break }
+      const p = peticionDeSesionesAtras(hasta0, start)
+      const pag = await bx.leer(p.metodo, p.cuerpo)
+      const filas = filasDe(pag)
+      for (const a of filas) {
+        if (agotadoAtras()) { r.cortada = true; break }
+        const c = await guardarSesion(db, bx, cuenta, a, r)
+        hasta = cursorAtras(hasta, [c.modificado])
+      }
+      if (r.cortada) break
+      start = siguiente(pag)
+      if (start === null) terminado = true
+    }
+    cursores.chat_atras = { hasta, terminado }
+    r.atras_hasta = hasta; r.atras_terminado = terminado
   }
   return r
 }
