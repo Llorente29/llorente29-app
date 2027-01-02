@@ -601,6 +601,48 @@
       "tipo": "pdf",
       "url": "https://www.boe.es/boe/dias/2026/11/18/pdfs/BOE-A-2026-24120.pdf",
       "debeContener": "1.033,58"
+    },
+    {
+      "clave": "rdl-8-2015",
+      "nombre": "Real Decreto Legislativo 8/2015, Ley General de la Seguridad Social (NOM5)",
+      "tipo": "boe",
+      "id": "BOE-A-2015-11724",
+      "debeContener": "ncapacidad temporal"
+    },
+    {
+      "clave": "rdl-2-2015",
+      "nombre": "Real Decreto Legislativo 2/2015, Estatuto de los Trabajadores (NOM5)",
+      "tipo": "boe",
+      "id": "BOE-A-2015-11430",
+      "debeContener": "Estatuto de los Trabajadores"
+    },
+    {
+      "clave": "decreto-3158-1966",
+      "nombre": "Decreto 3158/1966, cuantía de las prestaciones económicas del Régimen General (NOM5)",
+      "tipo": "boe",
+      "id": "BOE-A-1966-21116",
+      "debeContener": "prestaciones"
+    },
+    {
+      "clave": "decreto-1646-1972",
+      "nombre": "Decreto 1646/1972, base reguladora de la incapacidad temporal (NOM5)",
+      "tipo": "boe",
+      "id": "BOE-A-1972-944",
+      "debeContener": "ncapacidad"
+    },
+    {
+      "clave": "orden-25-11-1966",
+      "nombre": "Orden de 25 de noviembre de 1966, colaboración de las empresas y pago delegado (NOM5)",
+      "tipo": "boe",
+      "id": "BOE-A-1966-21078",
+      "debeContener": "olaboración"
+    },
+    {
+      "clave": "rd-2064-1995",
+      "nombre": "Real Decreto 2064/1995, Reglamento General sobre Cotización y Liquidación (NOM5)",
+      "tipo": "boe",
+      "id": "BOE-A-1996-1579",
+      "debeContener": "otización"
     }
   ]
 }
