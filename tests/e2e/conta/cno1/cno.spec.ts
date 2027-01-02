@@ -54,8 +54,9 @@ test('CNO1 · quién falta, la propuesta y la confirmación', async ({ page }, i
   expect(guardados).toEqual([])
   await page.screenshot({ path: `${DIR}/propuesta-${info.project.name}.png` })
   await page.locator('[data-prueba="cno-confirmar"]').click()
+  await expect.poll(() => guardados, { timeout: 15_000 }).toEqual([{ p_employee_id: id(1), p_cno: '5110', p_antes: null }])
   // Sigue con el siguiente sin código; sin propuesta clara, no hay nada marcado.
-  await expect(page.locator('[data-prueba="cno-confirmar"]')).toBeDisabled({ timeout: 15_000 })
-  expect(guardados).toEqual([{ p_employee_id: id(1), p_cno: '5110', p_antes: null }])
+  await expect(page.getByRole('dialog')).toContainText('Leo Inventado', { timeout: 15_000 })
+  await expect(page.locator('[data-prueba="cno-confirmar"]')).toBeDisabled()
   expect(errores, 'errores de la página').toEqual([])
 })
