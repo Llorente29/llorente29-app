@@ -2,10 +2,10 @@
 //
 // REC1 · «Qué falta por llegar»: lo que no se comprueba nunca sale como cero ni como «Al día», los filtros y el porqué de cada documento. Todo inventado.
 import { describe, expect, it } from 'vitest'
-import { celda, enlaceSeguro, entradas, filasDe, noCaben, porqueDe, sinMirar, totalDelPaso } from '@/modules/conta/recorrido/recorrido'
+import { celda, enlaceSeguro, entradas, filasDe, grupoDelCliente, leFalta, regla, noCaben, porqueDe, sinMirar, totalDelPaso } from '@/modules/conta/recorrido/recorrido'
 import type { ClienteRecorrido, DocRecorrido, Recorrido } from '@/modules/conta/services/recorridoService'
 
-const cliente = (x: Partial<ClienteRecorrido>): ClienteRecorrido => ({ clave: x.nombre ?? 'x', nombre: 'x', nif: null, company_id: null, party_id: null, contabilidad: 'aqui', docs: [], sin: {}, ...x })
+const cliente = (x: Partial<ClienteRecorrido>): ClienteRecorrido => ({ clave: x.nombre ?? 'x', nombre: 'x', nif: null, company_id: null, party_id: null, contabilidad: 'aqui', docs: [], sin: {}, falta: null, filtrado: null, ...x })
 const R: Recorrido = {
   leido_at: '2027-01-02T07:00:00Z', fuentes: { correo: 'Está apagado.', personales: 'No se miran.' }, sueltos: 0,
   clientes: [
@@ -56,6 +56,20 @@ describe('la lista', () => {
   it('por entrada y por nombre, sin tildes', () => {
     expect(nombres({ fuente: 'drive' })).toEqual(['Álamo', 'Cedro'])
     expect(nombres({ busca: 'alamo' })).toEqual(['Álamo'])
+  })
+})
+describe('la regla: activo con cuota = carpeta, Sumied y Cegid', () => {
+  const activos = { ...R, clientes: [cliente({ nombre: 'Completo', falta: [] }), cliente({ nombre: 'Sin nada', falta: ['empresa', 'carpeta', 'cegid'] }), cliente({ nombre: 'Sin Cegid', falta: ['cegid'] }),
+    cliente({ nombre: 'De fuera' }), cliente({ nombre: 'Descartado', filtrado: { por: 'Jefa', en: '2027-01-02T07:00:00Z' } }), cliente({ clave: 'sin', nombre: 'Sin cliente conocido', contabilidad: 'nadie' })] }
+  it('cuenta a cuántos les falta algo, y qué', () => { expect(regla(activos)).toEqual({ activos: 3, incompletos: 2, por: { empresa: 1, carpeta: 1, cegid: 2 } }) })
+  it('cada cliente está en un grupo, y ninguno se queda sin él', () => {
+    expect(activos.clientes.map(grupoDelCliente)).toEqual(['activos', 'activos', 'activos', 'resto', 'filtrados', 'activos'])
+  })
+  it('un activo que se filtró antes vuelve a salir', () => { expect(grupoDelCliente(cliente({ falta: [], filtrado: { por: null, en: '' } }))).toBe('activos') })
+  it('dice lo que falta, y solo si falta', () => {
+    expect(leFalta(activos.clientes[1])).toBe('Le falta: empresa en Sumied, carpeta en lectura, Cegid')
+    expect(leFalta(activos.clientes[0])).toBeNull()
+    expect(filasDe(activos, { paso: null, fuente: null, busca: '', grupo: 'activos', soloIncompletos: true }).map((x) => x.cliente.nombre)).toEqual(['Sin Cegid', 'Sin nada'])
   })
 })
 describe('las entradas', () => {

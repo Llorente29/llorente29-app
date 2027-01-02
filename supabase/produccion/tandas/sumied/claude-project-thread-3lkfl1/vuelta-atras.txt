@@ -1,3 +1,3 @@
-# REC1 · la vuelta atrás: quita las seis funciones. No se pierde ningún dato.
+# REC2 · la vuelta atrás: quita el aviso y la separación, y deja la pantalla como en REC1. Se pierde solo a quién se había filtrado.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
-supabase/vuelta-atras/20270102T1100_3lkfl1_rec1_recorrido.down.sql
+supabase/vuelta-atras/20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera.down.sql

@@ -1,3 +1,4 @@
-# REC1 · Qué falta por llegar. Solo añade funciones que leen; se puede pasar dos veces.
+# REC1 y REC2 · Qué falta por llegar, la regla y el aviso. Se pueden pasar dos veces.
 supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql
-supabase/staging/sql/20270102_3lkfl1_rec1_recorrido_prueba.sql
+supabase/migrations/20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera.sql
+supabase/staging/sql/20270102_3lkfl1_rec2_aviso_prueba.sql

@@ -2,7 +2,7 @@
 //
 // REC1 · Lo que dice «Qué falta por llegar»: los números de cada paso, cada entrada y cada cliente. Puro. Lo que no se comprueba nunca sale como cero.
 import { porqueDelAdjunto, porqueDelCorreo } from '@/modules/conta/automatizacion/porQueFalta'
-import type { ClienteRecorrido, DocRecorrido, GrupoDoc, Paso, Recorrido } from '@/modules/conta/services/recorridoService'
+import type { ClienteRecorrido, DocRecorrido, Falta, GrupoDoc, Paso, Recorrido } from '@/modules/conta/services/recorridoService'
 
 export const PASOS: readonly { paso: Paso; titulo: string; corto: string }[] = [
   { paso: 1, titulo: 'Recibido y no está en Sumied', corto: 'No está en Sumied' },
@@ -19,7 +19,21 @@ export const nombreFuente = (id: string) => FUENTES.find((f) => f.id === id)?.no
 
 /** faltan: cuántos · sin: por qué no se comprueba (del todo) · al dia: comprobado y nada · no_toca: ese paso no es suyo. */
 export type Celda = { faltan: number; curso: number; /** En su carpeta de Drive, que Sumied no lee. */ guardados: number; sin: string | null; noToca?: boolean }
-export type Filtro = { paso: Paso | null; fuente: string | null; busca: string }
+/** REC2 · La regla de Julio (02/01): si está activo y paga cuota, tiene carpeta, Sumied y Cegid. El resto se va filtrando. */
+export type Grupo = 'activos' | 'resto' | 'filtrados'
+export const GRUPOS: readonly { id: Grupo; nombre: string }[] = [{ id: 'activos', nombre: 'Activos con cuota' }, { id: 'resto', nombre: 'El resto' }, { id: 'filtrados', nombre: 'Ya filtrados' }]
+/** Lo que no tiene dueño va con los activos: puede ser de cualquiera de ellos, y nadie lo buscaría en el resto. */
+export const grupoDelCliente = (c: ClienteRecorrido): Grupo => (c.falta || c.clave === 'sin' ? 'activos' : c.filtrado ? 'filtrados' : 'resto')
+const LE_FALTA: Record<Falta, string> = { empresa: 'empresa en Sumied', carpeta: 'carpeta en lectura', cegid: 'Cegid' }
+export const leFalta = (c: ClienteRecorrido): string | null => (c.falta?.length ? `Le falta: ${c.falta.map((x) => LE_FALTA[x] ?? x).join(', ')}` : null)
+/** Cuántos activos hay, a cuántos les falta algo, y qué. */
+export function regla(r: Recorrido): { activos: number; incompletos: number; por: Record<Falta, number> } {
+  const a = r.clientes.filter((c) => c.falta)
+  const n = (f: Falta) => a.filter((c) => c.falta!.includes(f)).length
+  return { activos: a.length, incompletos: a.filter((c) => c.falta!.length).length, por: { empresa: n('empresa'), carpeta: n('carpeta'), cegid: n('cegid') } }
+}
+
+export type Filtro = { grupo?: Grupo; soloIncompletos?: boolean; paso: Paso | null; fuente: string | null; busca: string }
 export interface FilaCliente { cliente: ClienteRecorrido; celdas: [Celda, Celda, Celda]; faltan: number }
 
 const suma = (c: ClienteRecorrido, paso: Paso | null, fuente: string | null, grupo: GrupoDoc) =>
@@ -53,7 +67,7 @@ export function filasDe(r: Recorrido, f: Filtro): FilaCliente[] {
   const b = llano(f.busca.trim())
   return r.clientes
     .map((cliente): FilaCliente => ({ cliente, celdas: [celda(r, cliente, 1, f.fuente), celda(r, cliente, 2, f.fuente), celda(r, cliente, 3, f.fuente)], faltan: suma(cliente, f.paso, f.fuente, 'falta') }))
-    .filter(({ cliente, celdas }) => (!b || llano(`${cliente.nombre} ${cliente.nif ?? ''}`).includes(b))
+    .filter(({ cliente, celdas }) => (!f.grupo || grupoDelCliente(cliente) === f.grupo) && (!f.soloIncompletos || !!cliente.falta?.length) && (!b || llano(`${cliente.nombre} ${cliente.nif ?? ''}`).includes(b))
       && (f.fuente === null || celdas.some((x) => x.faltan || x.curso || x.guardados))
       && (f.paso === null || celdas[f.paso - 1].faltan > 0 || celdas[f.paso - 1].curso > 0 || (f.fuente === null && !!celdas[f.paso - 1].sin)))
     .sort((x, y) => Number(y.cliente.clave === 'sin' && y.faltan > 0) - Number(x.cliente.clave === 'sin' && x.faltan > 0) || y.faltan - x.faltan || y.celdas[0].guardados - x.celdas[0].guardados || x.cliente.nombre.localeCompare(y.cliente.nombre, 'es'))

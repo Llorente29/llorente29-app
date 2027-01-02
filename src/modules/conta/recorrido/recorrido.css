@@ -17,6 +17,15 @@
 .qf-acciones { display: flex; gap: var(--s-2); }
 .qf-acciones input { min-width: 0; width: 240px; min-height: var(--s-alto-control); padding: 0 var(--s-3); border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); background: var(--s-superficie); color: inherit; font: inherit; }
 
+.qf-regla { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3) var(--s-6); }
+.qf-regla h2 { font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
+.qf-regla p { color: var(--s-apoyo); }
+.qf-grupos { display: flex; flex-wrap: wrap; gap: var(--s-1); padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--s-borde-decorativo); }
+.qf .qf-grupos button { min-height: 36px; padding: 0 var(--s-3); border: 0; border-radius: var(--s-radio-boton); background: none; }
+.qf .qf-grupos button:hover { background: var(--s-fondo); }
+.qf .qf-grupos button[aria-pressed='true'] { background: var(--s-accion-suave); font-weight: var(--s-peso-medio); }
+.qf .qf-le-falta { display: block; color: var(--s-duda); font-size: var(--s-t-s); }
+
 .qf-pasos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); overflow: hidden; background: var(--s-superficie); }
 .qf-pasos button { display: grid; align-content: start; gap: 2px; padding: var(--s-3) var(--s-4); text-align: left; background: none; border: 0; border-bottom: 3px solid transparent; }
 .qf-pasos button + button { border-left: 1px solid var(--s-borde-decorativo); }

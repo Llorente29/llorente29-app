@@ -11,8 +11,8 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
 import { euros } from '@/modules/conta/lib/formato'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
-import { leerRecorrido, leerRecorridoDe, type ClienteRecorrido, type DocRecorrido, type GrupoDoc, type Paso } from '@/modules/conta/services/recorridoService'
-import { PASOS, celda, enlaceSeguro, entradas, filasDe, noCaben, nombreFuente, porqueDe, sinMirar, totalDelPaso, type Celda } from './recorrido'
+import { filtrarRecorrido, leerRecorrido, leerRecorridoDe, type ClienteRecorrido, type DocRecorrido, type GrupoDoc, type Paso } from '@/modules/conta/services/recorridoService'
+import { GRUPOS, PASOS, celda, enlaceSeguro, entradas, filasDe, grupoDelCliente, leFalta, noCaben, nombreFuente, porqueDe, regla, sinMirar, totalDelPaso, type Celda, type Grupo } from './recorrido'
 import './recorrido.css'
 
 const num = (n: number) => n.toLocaleString('es-ES')
@@ -52,12 +52,18 @@ function Lista({ docs, abrir }: { docs: DocRecorrido[]; abrir: (d: DocRecorrido)
   return <ul className="qf-docs">{docs.map((d, i) => <Documento key={`${d.tipo}:${d.ref}:${i}`} d={d} abrir={abrir} />)}</ul>
 }
 
-function Panel({ cuenta, cliente, fuentes, enParte, leido, paso, fuente, cerrar }: { cuenta: string; cliente: ClienteRecorrido; fuentes: Record<string, string>; enParte: boolean; leido: string; paso: Paso | null; fuente: string | null; cerrar: () => void }) {
+function Panel({ cuenta, cliente, fuentes, enParte, leido, paso, fuente, cerrar, filtrar }: { cuenta: string; cliente: ClienteRecorrido; fuentes: Record<string, string>; enParte: boolean; leido: string; paso: Paso | null; fuente: string | null; cerrar: () => void; filtrar: ((fuera: boolean) => Promise<void>) | null }) {
   const r = useLeer(() => leerRecorridoDe(cuenta, cliente.clave), `rec:${cuenta}:${cliente.clave}:${leido}`)
   const empresas = useEmpresasSiHay()
   const navegar = useNavigate()
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => { titulo.current?.focus() }, [cliente.clave])
+  const [ocupado, setOcupado] = useState(false)
+  const [fallo, setFallo] = useState<string | null>(null)
+  const pulsar = async (fuera: boolean) => {
+    setOcupado(true); setFallo(null)
+    try { await filtrar!(fuera) } catch (e) { setFallo(e instanceof Error ? e.message : String(e)) } finally { setOcupado(false) }
+  }
   const abrir = (d: DocRecorrido) => {
     if (cliente.company_id && empresas && cliente.company_id !== empresas.activa?.id) empresas.elegir(cliente.company_id)
     navegar(rutaRevisarFactura(d.ref!))
@@ -68,6 +74,14 @@ function Panel({ cuenta, cliente, fuentes, enParte, leido, paso, fuente, cerrar 
         <h2 id="qf-cliente" ref={titulo} tabIndex={-1}>{cliente.nombre}</h2>
         <button type="button" className="qf-enlace" onClick={cerrar}>Cerrar</button>
       </header>
+      {cliente.falta && <p className={cliente.falta.length ? 'qf-aviso' : 'qf-nota'}>{leFalta(cliente) ? `Está activo y paga cuota. ${leFalta(cliente)}.` : 'Está activo y paga cuota. Tiene carpeta, Sumied y Cegid.'}</p>}
+      {filtrar && (
+        <p className="qf-nota">
+          {cliente.filtrado ? `Filtrado por ${cliente.filtrado.por ?? 'alguien del despacho'} el ${diaYHora(cliente.filtrado.en)}. ` : 'No consta como activo con cuota. '}
+          <button type="button" className="qf-enlace" disabled={ocupado} onClick={() => void pulsar(!cliente.filtrado)}>{cliente.filtrado ? 'Volver a ponerlo en la lista' : 'No tiene que estar: filtrarlo'}</button>
+        </p>
+      )}
+      {fallo && <p className="qf-aviso" role="alert">No se ha podido cambiar: {fallo}</p>}
       {r.error && <p className="qf-aviso" role="alert">No se han podido leer sus documentos: {r.error}</p>}
       {PASOS.filter((p) => paso === null || p.paso === paso).map((p) => {
         const c = celda({ fuentes }, cliente, p.paso, fuente)
@@ -99,18 +113,29 @@ function Panel({ cuenta, cliente, fuentes, enParte, leido, paso, fuente, cerrar 
 }
 
 export default function QueFaltaPage() {
-  const { accountId } = useCuentaConta()
+  const { accountId, userName } = useCuentaConta()
   const r = useLeerConservando(accountId ? () => leerRecorrido(accountId) : null, `rec:${accountId}`, `rec:${accountId}`)
   const [paso, setPaso] = useState<Paso | null>(null)
   const [fuente, setFuente] = useState<string | null>(null)
   const [busca, setBusca] = useState('')
+  const [grupo, setGrupo] = useState<Grupo>('activos')
+  const [soloIncompletos, setSoloIncompletos] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
   const [abierto, setAbierto] = useState<string | null>(null)
   const d = r.datos
-  const filas = useMemo(() => (d ? filasDe(d, { paso, fuente, busca }) : []), [d, paso, fuente, busca])
+  const filas = useMemo(() => (d ? filasDe(d, { paso, fuente, busca, grupo, soloIncompletos }) : []), [d, paso, fuente, busca, grupo, soloIncompletos])
+  const r2 = useMemo(() => (d ? regla(d) : null), [d])
   const fuentes = useMemo(() => (d ? entradas(d) : []), [d])
   const faltaMirar = useMemo(() => (d ? sinMirar(d) : []), [d])
   const enParte = fuente === null && faltaMirar.length > 0
   const cliente = d?.clientes.find((c) => c.clave === abierto) ?? null
+
+  const filtrar = async (c: ClienteRecorrido, fuera: boolean) => {
+    await filtrarRecorrido(accountId!, c.clave, fuera, userName)
+    setHecho(fuera ? `${c.nombre} ya no sale en «El resto». Está en «Ya filtrados».` : `${c.nombre} vuelve a salir en «El resto».`)
+    setAbierto(null); r.recargar()
+  }
+  const quitarFiltros = () => { setPaso(null); setFuente(null); setBusca(''); setSoloIncompletos(false) }
 
   return (
     <div className="qf" data-prueba="que-falta">
@@ -126,8 +151,16 @@ export default function QueFaltaPage() {
       </header>
       {r.error && <p className="qf-aviso" role="alert">No se ha podido mirar qué falta: {r.error}{d ? ' Lo que ves es de la vez anterior.' : ''}</p>}
       {!d && !r.error && <p className="qf-nota" role="status">Mirando correo, Drive, Sumied y Cegid…</p>}
-      {d && (
+      {hecho && <p className="qf-nota" role="status">{hecho}</p>}
+      {d && r2 && (
         <>
+          <section className="qf-regla" aria-labelledby="qf-regla" data-prueba="que-falta-regla">
+            <div>
+              <h2 id="qf-regla">{r2.incompletos ? `A ${num(r2.incompletos)} de ${num(r2.activos)} clientes activos les falta carpeta, Sumied o Cegid` : r2.activos ? `Los ${num(r2.activos)} clientes activos tienen carpeta, Sumied y Cegid` : 'Ningún cliente consta como activo con cuota'}</h2>
+              {r2.incompletos > 0 && <p>Sin empresa en Sumied, {num(r2.por.empresa)}. Sin carpeta en lectura, {num(r2.por.carpeta)}. Sin Cegid, {num(r2.por.cegid)}.</p>}
+            </div>
+            {r2.incompletos > 0 && <button type="button" className="qf-boton" aria-pressed={soloIncompletos} onClick={() => { setGrupo('activos'); setSoloIncompletos(!soloIncompletos) }}>{soloIncompletos ? 'Ver todos los activos' : 'Ver solo esos'}</button>}
+          </section>
           <div className="qf-pasos" role="group" aria-label="Filtrar por paso">
             {PASOS.map((p) => {
               const t = totalDelPaso(d, p.paso, fuente)
@@ -153,21 +186,27 @@ export default function QueFaltaPage() {
               {fuente && d.fuentes[fuente] && <p className="qf-aviso">{d.fuentes[fuente]}</p>}
             </section>
             <section className="qf-tabla" aria-label="Clientes">
+              <div className="qf-grupos" role="group" aria-label="Qué clientes">
+                {GRUPOS.map((g) => (
+                  <button key={g.id} type="button" aria-pressed={grupo === g.id} onClick={() => { setGrupo(g.id); setSoloIncompletos(false); setAbierto(null) }}>{g.nombre} ({num(d.clientes.filter((c) => grupoDelCliente(c) === g.id).length)})</button>
+                ))}
+              </div>
               <table>
                 <thead><tr><th scope="col">{clientes(filas.length)}</th>{PASOS.map((p) => <th key={p.paso} scope="col">{p.corto}</th>)}</tr></thead>
                 <tbody>
                   {filas.map(({ cliente: c, celdas }) => (
                     <tr key={c.clave} data-abierta={abierto === c.clave ? 'si' : undefined} onClick={() => setAbierto(c.clave)}>
-                      <th scope="row"><button type="button" aria-expanded={abierto === c.clave}>{c.nombre}</button></th>
+                      <th scope="row"><button type="button" aria-expanded={abierto === c.clave}>{c.nombre}</button>{leFalta(c) && <span className="qf-le-falta">{leFalta(c)}</span>}</th>
                       {celdas.map((x, i) => <CeldaPaso key={PASOS[i].paso} c={x} titulo={PASOS[i].corto} enParte={enParte && i === 0} />)}
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {filas.length === 0 && <p className="qf-nota">{busca.trim() ? `Ningún cliente con «${busca.trim()}».` : 'Nada parado con este filtro.'}{(paso || fuente || busca) && <> <button type="button" className="qf-enlace" onClick={() => { setPaso(null); setFuente(null); setBusca('') }}>Quitar los filtros</button></>}</p>}
+              {filas.length === 0 && <p className="qf-nota">{busca.trim() ? `Ningún cliente con «${busca.trim()}».` : 'Nada parado con este filtro.'}{(paso || fuente || busca || soloIncompletos) && <> <button type="button" className="qf-enlace" onClick={quitarFiltros}>Quitar los filtros</button></>}</p>}
               <p className="qf-nota">«Al día» quiere decir comprobado y sin nada pendiente. «No se comprueba» quiere decir que Sumied no puede saberlo, y al abrir el cliente se lee por qué.</p>
             </section>
-            {cliente && accountId && <Panel key={cliente.clave} cuenta={accountId} cliente={cliente} fuentes={d.fuentes} enParte={enParte} leido={d.leido_at} paso={paso} fuente={fuente} cerrar={() => setAbierto(null)} />}
+            {cliente && accountId && <Panel key={cliente.clave} cuenta={accountId} cliente={cliente} fuentes={d.fuentes} enParte={enParte} leido={d.leido_at} paso={paso} fuente={fuente} cerrar={() => setAbierto(null)}
+              filtrar={grupoDelCliente(cliente) === 'activos' ? null : (fuera) => filtrar(cliente, fuera)} />}
           </div>
         </>
       )}
