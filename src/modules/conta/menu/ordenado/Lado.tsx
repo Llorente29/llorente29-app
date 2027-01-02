@@ -4,10 +4,12 @@
 // izquierda, que es el del despacho o el del cliente en el que se está. Pulsar un nombre entra en su primera pantalla; la
 // flecha abre todas las suyas (el panel de MarcoMenu). Plegado, solo los iconos.
 
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronRight, PanelLeftClose, PanelLeftOpen, Plus, X, type LucideIcon } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
+import { MARCA } from '@/marca/marca'
+import { CuadradoMarca, LogoHorizontal } from '@/marca/PiezasMarca'
 import { letrasDeEmpresa } from '../modeloMenu'
 import type { ClienteAbierto } from './clientesAbiertos'
 import type { AreaOrdenada } from './ordenar'
@@ -15,7 +17,21 @@ import { NUESTRA } from './reparto'
 
 const DESPACHO_Y = 'Despacho'
 
-export function PestanasClientes({ clientes, colores, actual, enElDespacho, irAlDespacho, ir, cerrar, abrirOtro }: {
+/**
+ * Cómo se llama el programa (Julio, 02/01/2027): siempre a la vista, también con el menú plegado. Un despacho lo lleva en la fila
+ * de los clientes abiertos; quien no tiene esa fila, encima del menú. Pulsarlo lleva a la primera pantalla.
+ */
+export function MarcaDelMenu({ a, nombre, donde, alIr }: { a: string; nombre: string; donde: 'fila' | 'menu'; alIr?: () => void }) {
+  return (
+    <Link to={a} className="mo-marca" data-donde={donde} aria-label={`${MARCA.nombre}, ${nombre}`} data-prueba="menu-marca" onClick={alIr}>
+      <LogoHorizontal alto={donde === 'fila' ? 25 : 24} blanco={donde === 'menu'} />
+      {donde === 'menu' && <span className="mo-marca-corta" aria-hidden="true"><CuadradoMarca lado={24} />{MARCA.nombre}</span>}
+    </Link>
+  )
+}
+
+export function PestanasClientes({ marca, clientes, colores, actual, enElDespacho, irAlDespacho, ir, cerrar, abrirOtro }: {
+  marca: ReactNode
   clientes: readonly ClienteAbierto[]
   /** El de cada uno, en el mismo orden. */
   colores: readonly string[]
@@ -24,6 +40,7 @@ export function PestanasClientes({ clientes, colores, actual, enElDespacho, irAl
 }) {
   return (
     <nav className="mo-pestanas" aria-label="Lo que tienes abierto" data-prueba="menu-clientes-abiertos">
+      {marca}
       <span className="mo-pestana" data-actual={enElDespacho || undefined}>
         <button type="button" aria-current={enElDespacho ? 'true' : undefined} data-prueba="menu-pestana-despacho" onClick={irAlDespacho}><b>{DESPACHO_Y}</b></button>
       </span>
@@ -45,7 +62,9 @@ export function PestanasClientes({ clientes, colores, actual, enElDespacho, irAl
 
 export interface ClienteDelMenu { nombre: string; nif: string | null; color: string; propia: boolean; sinEmpresa: boolean; enOtraCuenta?: boolean }
 
-export function LadoOrdenado({ areas, actual, abierta, cliente, otraPropia, plegado, plegar, cuantas, abrirPanel, alIr, nuestra }: {
+export function LadoOrdenado({ marca, areas, actual, abierta, cliente, otraPropia, plegado, plegar, cuantas, abrirPanel, alIr, nuestra }: {
+  /** El nombre del programa, si no está ya arriba. */
+  marca: ReactNode
   areas: readonly AreaOrdenada[]; actual: string | null; abierta: string | null
   /** El cliente en el que se está; sin él, es el menú del despacho. */
   cliente: ClienteDelMenu | null
@@ -63,6 +82,7 @@ export function LadoOrdenado({ areas, actual, abierta, cliente, otraPropia, pleg
   const estilo = cliente ? { '--c360-marca': cliente.color, '--c360-marca-suave': '#fff' } as CSSProperties : undefined
   return (
     <nav className="m-lado mo-lado" aria-label={cliente ? `Menú de ${cliente.nombre}` : 'Menú'} data-plegado={plegado || undefined} data-prueba={cliente ? 'menu-de-cliente' : 'menu-de-despacho'} style={estilo}>
+      {marca}
       {plegar && (
         <button type="button" className="m-boton mo-plegar" aria-expanded={!plegado} aria-label={plegado ? 'Desplegar menú' : 'Plegar menú'} title={plegado ? 'Desplegar menú' : 'Plegar menú'} data-prueba="menu-plegar" onClick={() => plegar(!plegado)}>
           {plegado ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}<span>Plegar menú</span>

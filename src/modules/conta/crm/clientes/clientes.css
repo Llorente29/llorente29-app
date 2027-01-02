@@ -41,6 +41,7 @@
 .cll-cabeza { min-height: 34px; background: var(--s-suave); }
 .cll-cabeza > :is(span, button) { padding: 0; border: 0; background: none; color: var(--s-apoyo); font: inherit; font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); text-align: left; white-space: nowrap; }
 .cll-cabeza > button { cursor: pointer; } .cll-cabeza > button:hover, .cll-cabeza > button[data-puesto='true'] { color: var(--s-tinta); }
+.cll-cabeza > button.cll-num { padding-block: 4px; line-height: 1.25; text-align: right; white-space: normal; } /* «Antes de noviembre, sin confirmar» va en dos líneas: en una se montaba en «Tareas». */
 .cll-cabeza > .cll-num, .cll-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cll-total, .cll-grupo { min-height: 36px; border-top: 1px solid var(--s-borde-decorativo); font-weight: var(--s-peso-fuerte); } .cll-total small, .cll-grupo small { font-size: 13px; font-weight: 400; color: var(--s-apoyo); margin-left: 6px; }
 .cll-fila { min-height: 38px; border-top: 1px solid var(--s-borde-decorativo); cursor: pointer; } .cll-fila:hover { background: var(--s-suave); }

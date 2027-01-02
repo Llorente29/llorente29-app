@@ -13,10 +13,10 @@
 .mo-pestanas { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: flex-end; gap: 4px; height: var(--mo-fila); padding: 4px 10px 0; background: #dfe2e9; overflow-x: auto; scrollbar-width: none; font-size: 14px; }
 .mo-pestanas::-webkit-scrollbar { display: none; }
 .mo-pestana { --mo-color: var(--c360-marca); flex: 0 1 auto; min-width: 96px; max-width: 250px; display: flex; align-items: center; height: 38px; border-radius: 9px 9px 0 0; background: #f3f4f7; color: #12151c; }
-.mo-pestana:first-child { flex: none; min-width: 0; }
+.mo-marca + .mo-pestana { flex: none; min-width: 0; }
 .mo-pestana[data-actual] { background: var(--mo-color); color: #fff; }
 .m-marco .mo-pestana button { min-width: 0; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 10px; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
-.mo-pestana:first-child button { padding-inline: 16px !important; }
+.mo-marca + .mo-pestana button { padding-inline: 16px !important; }
 .mo-pestana b { min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mo-pestana[data-actual] b { font-weight: 700; }
 .mo-pestana i { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: var(--mo-color); color: #fff; font-style: normal; font-size: 11px; font-weight: 700; }
@@ -28,6 +28,16 @@
 .mo-otro:hover { background: #f3f4f7; }
 .mo-pestanas :is(a, button):focus-visible { outline: 2px solid #1f4ed8; outline-offset: -3px; }
 .mo-pestana[data-actual] button:focus-visible { outline-color: #fff; }
+
+/* El nombre del programa: en la fila, del ancho del menú, o encima del menú; plegado, el símbolo con el nombre debajo. */
+.mo-marca { flex: none; display: block; text-decoration: none; border-radius: 6px; }
+.mo-marca[data-donde='fila'] { box-sizing: border-box; display: flex; align-items: center; height: 38px; min-width: max(calc(var(--m-ancho) - 10px), 118px); padding: 0 12px 2px 8px; }
+.mo-marca[data-donde='menu'] { padding: 2px 10px 12px; }
+.mo-marca-corta { display: none; }
+.m-marco[data-plegado] .mo-marca[data-donde='menu'] { padding: 2px 0 10px; }
+.m-marco[data-plegado] .mo-marca[data-donde='menu'] > img { display: none !important; }
+.m-marco[data-plegado] .mo-marca-corta { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #fff; font-size: 11px; font-weight: 700; line-height: 1; }
+.m-marco[data-movil] .mo-marca[data-donde='fila'] { min-width: 0; padding-left: 2px; }
 
 /* El menú */
 .mo-hueco { display: contents; }
@@ -72,6 +82,8 @@
   .m-marco[data-ordenado]:not([data-movil]) .mo-flecha, .m-marco[data-ordenado]:not([data-movil]) .mo-quien, .m-marco[data-ordenado]:not([data-movil]) .mo-nota { display: none; }
   .m-marco[data-ordenado]:not([data-movil]) .m-tarjetas { columns: auto var(--m-columna); }
   .m-marco[data-ordenado][data-plegado].c360 { --m-ancho: 60px; }
+  .m-marco:not([data-movil], [data-plegado]) .mo-marca[data-donde='menu'] { padding-inline: 2px; }
+  .m-marco:not([data-movil]) .mo-marca[data-donde='menu'] > img { max-width: 100%; height: auto !important; }
 }
 .m-marco[data-ordenado][data-movil] .c360-entera { height: calc(100dvh - 102px - var(--mo-fila)); }
 .m-marco[data-ordenado][data-movil] .mo-entrada .m-boton { width: auto; }

@@ -48,7 +48,7 @@ import { useMiAcceso } from '@/modules/conta/administracion/useMiAcceso'
 import { conMisPermisos } from './permisosDelMenu'
 import { alternarFavorita, cambiarMenu, MENU_DE_FABRICA, plegarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu, type CualMenu } from './preferencias'
 import { buscarClientes } from './ordenado/datosClientes'
-import { LadoOrdenado, PestanasClientes } from './ordenado/Lado'
+import { LadoOrdenado, MarcaDelMenu, PestanasClientes } from './ordenado/Lado'
 import { abreElDespacho, GRUPO_DEL_DESPACHO, type AreaOrdenada } from './ordenado/ordenar'
 import { usePestanasClientes } from './ordenado/usePestanasClientes'
 import { usePorRevisar } from './usePorRevisar'
@@ -297,6 +297,8 @@ function Marco({ children, entera, alElegirRef }: { children: ReactNode; entera:
   )
   // El logo de la empresa, si lo ha puesto en «Tu empresa»; si no, sus letras con su color.
   const ficha = ctx.logoEmpresa ? <img className="m-ficha" src={ctx.logoEmpresa} alt="" /> : <i className="m-ficha" style={{ background: (ordenado && orden.cliente?.color) || colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
+  const inicioDeLaMarca = (ctx.crm || conClientes) && arriba[0] ? arriba[0] : INICIO
+  const marcaDelMenu = (donde: 'fila' | 'menu') => <MarcaDelMenu a={rutaConta(inicioDeLaMarca.ruta)} nombre={inicioDeLaMarca.nombre} donde={donde} alIr={() => { setPanel(null); setCajonEn(null) }} />
   const hermanas = sitio.tarjeta && !sitio.tarjeta.pestanasPropias ? sitio.tarjeta.pantallas : []
   const estrella = sitio.exacta && pantalla && (
     <button type="button" className="m-fijar" aria-pressed={favoritas.includes(pantalla.id)}
@@ -316,10 +318,10 @@ function Marco({ children, entera, alElegirRef }: { children: ReactNode; entera:
   return (
     <MarcoContexto.Provider value={marco}>
       <div className="c360 m-marco cx-colores" data-densidad={densidad} data-movil={movil || undefined} data-abierto={algoAbierto || undefined} data-exacta={(area !== null && sitio.exacta) || undefined} data-ordenado={ordenado || undefined} data-plegado={(ordenado && plegado && !movil) || undefined} data-prueba="marco-menu" style={estilo}>
-        {ordenado && conClientes && <PestanasClientes {...orden.pestanas} />}
+        {ordenado && conClientes && <PestanasClientes marca={marcaDelMenu('fila')} {...orden.pestanas} />}
         {algoAbierto && <div className="m-velo" onClick={cerrar} data-prueba="menu-velo" />}
         {ordenado && (!movil || cajon) && (
-          <LadoOrdenado areas={orden.lado} actual={area?.id ?? null} abierta={panelId} cliente={orden.cliente} otraPropia={orden.otraPropia} plegado={plegado && !movil} plegar={movil ? null : plegarMenu}
+          <LadoOrdenado marca={conClientes ? null : marcaDelMenu('menu')} areas={orden.lado} actual={area?.id ?? null} abierta={panelId} cliente={orden.cliente} otraPropia={orden.otraPropia} plegado={plegado && !movil} plegar={movil ? null : plegarMenu}
             cuantas={(a: AreaOrdenada) => { const n = cuentaDelArea(a, cuentas); return { n, texto: cifraCorta(n) } }} abrirPanel={abrirPanel} alIr={() => { setPanel(null); setCajonEn(null) }}
             nuestra={conClientes && !orden.cliente ? { delante: abreElDespacho(orden.lado), rotulo: GRUPO_DEL_DESPACHO, ir: () => { setPanel(null); setCajonEn(null); if (!orden.irALaPropia()) { setAviso('Elige cuál es la empresa de tu despacho.'); sel?.abrirVentana() } } } : null} />
         )}
