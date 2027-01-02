@@ -2,9 +2,8 @@
 --
 -- SOLO STAGING (y la base local). Prueba de 20270102T0500_x04hbn_antes_de_noviembre, que el ensayo pone delante. Todo en ROLLBACK y con datos
 -- inventados. Nombra lo que añade: public.conta_clientes_antes_de_noviembre(uuid).
---   1 · Cuenta: un devuelto y un fallido de antes de noviembre, cada uno con su cliente.
---   2 · No cuenta: lo de noviembre, lo cobrado después, lo marcado «cobrado por otra vía» o «no se debe», lo pagado en el banco, lo de dos clientes
---       a la vez y lo de quien ya tiene deuda anterior apuntada en esa empresa.
+--   1 · Cuenta: un devuelto y un fallido de antes de noviembre, cada uno con su cliente; el de dos clientes a la vez, sin cliente.
+--   2 · No cuenta: lo de noviembre, lo cobrado después, lo marcado «cobrado por otra vía» o «no se debe», lo pagado en el banco y lo de quien ya tiene deuda anterior apuntada en esa empresa.
 --   3 · Quien no es de la cuenta no ve nada; anon no puede llamarla.
 --   4 · La vuelta atrás.
 \set ON_ERROR_STOP on
@@ -54,6 +53,9 @@ begin
     from jsonb_array_elements(public.conta_clientes_antes_de_noviembre(a)) x join _t t on t.ref = (x ->> 'party_id')::uuid
    where (x ->> 'empresa_id')::uuid = (select ref from _t where k = 'mia');
   if v is distinct from 'devuelto:6050 fallido:6050' then raise exception 'PRUEBA CLI30 · 1 y 2: %', v; end if;
+  select string_agg(x ->> 'gc_id', ' ') into v from jsonb_array_elements(public.conta_clientes_antes_de_noviembre(a)) x
+   where x ->> 'party_id' is null and (x ->> 'empresa_id')::uuid = (select ref from _t where k = 'mia');
+  if v is distinct from 'PM_dos' then raise exception 'PRUEBA CLI30 · 1: sin cliente %', v; end if;
 end $$;
 select set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
 do $$ begin
