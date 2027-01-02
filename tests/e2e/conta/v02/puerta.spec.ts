@@ -80,7 +80,11 @@ const GLOVO = { id: 'c-glovo', nombre: 'Glovo' }
 function fuentesHosteleria() {
   const hoyDia = Number(dias(0).slice(8, 10))
   // Un día del mes que ya pasó hace más del margen (y no de más de un mes): «Se retrasa N días».
-  const diaTarde = Math.max(1, hoyDia - 9)
+  // Del 1 al 9, hace nueve días es del mes pasado: lo llegado son los tres de antes de ese.
+  const haceNueve = new Date(`${dias(-9)}T00:00:00Z`)
+  const saltoTarde = haceNueve.getUTCMonth() === new Date(`${dias(0)}T00:00:00Z`).getUTCMonth() ? 0 : 1
+  const diaTarde = Math.min(28, haceNueve.getUTCDate())
+  const llegadasTarde = [1, 2, 3].map((i) => i + saltoTarde)
   // Un día de hace 3 (dentro del margen): la de este mes aún no se pide; la del mes pasado, a más de 30 días.
   const diaReciente = hoyDia <= 3 ? 1 : hoyDia - 3
   return {
@@ -91,9 +95,9 @@ function fuentesHosteleria() {
       // Tres personas, un local: una fila «Alquiler de Cañaveral 75»; la del mes no ha llegado de ninguna.
       ...['Lucía', 'Marta', 'Elena'].map((n, i) => fuente({ id: `f-alq${i}`, tipo: 'alquiler', familia: 'alquiler', nombre: `${n.toUpperCase()} PRIETO SANZ`, proveedor_id: `p-alq${i}`, local: NORTE, cadencia: 'mensual', dia: 1, tocada: true, llegadas: mensual(1, [1, 2, 3]) })),
       // La gestoría, con su correo, tarde.
-      fuente({ id: 'f-nominas', tipo: 'nominas', familia: 'gestoria', nombre: 'Nóminas · Asesoría QBO', cadencia: 'mensual', dia: diaTarde, correo: 'nominas@asesoria.test', llegadas: mensual(diaTarde, [1, 2, 3]) }),
+      fuente({ id: 'f-nominas', tipo: 'nominas', familia: 'gestoria', nombre: 'Nóminas · Asesoría QBO', cadencia: 'mensual', dia: diaTarde, correo: 'nominas@asesoria.test', llegadas: mensual(diaTarde, llegadasTarde) }),
       // Un proveedor tarde (en mayúsculas, como lo deja el libro).
-      fuente({ id: 'f-last', tipo: 'proveedor', nombre: 'LAST SYSTEMS S.L.', proveedor_id: 'p-last', cadencia: 'mensual', dia: diaTarde, llegadas: mensual(diaTarde, [1, 2, 3]) }),
+      fuente({ id: 'f-last', tipo: 'proveedor', nombre: 'LAST SYSTEMS S.L.', proveedor_id: 'p-last', cadencia: 'mensual', dia: diaTarde, llegadas: mensual(diaTarde, llegadasTarde) }),
       // Uno al que le falta la del mes pasado (la de este mes aún está en su margen): rojo, «Hace más de un mes».
       fuente({ id: 'f-viejo', tipo: 'proveedor', nombre: 'DISTRIBUCIONES DEL NORTE, S.L.', proveedor_id: 'p-viejo', cadencia: 'mensual', dia: diaReciente, llegadas: mensual(diaReciente, [2, 3, 4]) }),
       // Un suministro aún a tiempo.

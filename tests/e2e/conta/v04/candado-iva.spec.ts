@@ -92,7 +92,7 @@ test('El candado del IVA presentado: la ficha sin «Anular» y con el mensaje, e
 
   // 2 · El diario (en el ordenador, donde va la columna de la fecha): el candado junto a su fecha (24/09).
   if (lado(page) === 'ordenador') {
-    await page.goto('/conta/libros/diario?marca=sumied')
+    await page.goto('/conta/libros/diario?marca=sumied&ejercicio=2026')
     await cargada(page)
     const candado = page.locator('[data-prueba="candado-iva"]').first()
     await expect(candado).toBeAttached({ timeout: 20_000 })

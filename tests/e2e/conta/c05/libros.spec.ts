@@ -39,6 +39,7 @@ const cintaDe = (page: Page, pagina: string) => page.getByRole('toolbar', { name
  * Cambiar» delante de sus botones. La fila de serie del marco ya no sale (nada
  * dos veces). Cierre y Registro sigue con la fila de serie.
  */
+// La semilla C05 es de 2026: los libros que se leen con sus cifras se abren en ese ejercicio.
 const encabezadoDe = (page: Page) => page.locator('header.s-encabezado')
 
 test('Libros en el encabezado (S02 · PR 2): «Ver» con cada libro en su grupo, con su número escrito, y el buscador', async ({ page }) => {
@@ -114,7 +115,7 @@ test('Libros en el encabezado (S02 · PR 2): «Ver» con cada libro en su grupo,
 test('Balance de situación: cuadra, columna del 2025 traído y la barra de la IA', async ({ page }) => {
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
-  await page.goto('/conta/libros/balances/balance')
+  await page.goto('/conta/libros/balances/balance?ejercicio=2026')
   await expect(page.getByRole('heading', { name: 'Balance de situación' })).toBeVisible()
   const cuadre = page.getByRole('status', { name: 'Cuadre del balance' })
   await expect(cuadre).toContainText('Cuadra')
@@ -127,7 +128,7 @@ test('Balance de situación: cuadra, columna del 2025 traído y la barra de la I
 test('Pérdidas y ganancias por local: las columnas suman el total', async ({ page }) => {
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
-  await page.goto('/conta/libros/balances/pyg')
+  await page.goto('/conta/libros/balances/pyg?ejercicio=2026')
   await expect(page.getByRole('heading', { name: 'Pérdidas y ganancias' })).toBeVisible()
   await page.getByRole('button', { name: 'Por local' }).click()
   const tabla = page.getByRole('table', { name: 'Pérdidas y ganancias por local' })
@@ -142,7 +143,7 @@ test('Pérdidas y ganancias por local: las columnas suman el total', async ({ pa
 test('Sumas y saldos: cuadra y cada nivel suma a sus hijos', async ({ page }) => {
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
-  await page.goto('/conta/libros/mayor/sumas-saldos')
+  await page.goto('/conta/libros/mayor/sumas-saldos?ejercicio=2026')
   await expect(page.getByRole('table', { name: 'Sumas y saldos' }).first()).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Cuadra: Debe = Haber' }).first()).toBeVisible()
   await capturar(page, 'sumas-saldos')
@@ -151,7 +152,7 @@ test('Sumas y saldos: cuadra y cada nivel suma a sus hijos', async ({ page }) =>
 test('Expedidas: el resumen de tiques es F4 con su rango, y el libro cuadra con la 477', async ({ page }) => {
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
-  await page.goto('/conta/libros/registro/expedidas')
+  await page.goto('/conta/libros/registro/expedidas?ejercicio=2026')
   await expect(page.getByRole('heading', { name: 'Facturas expedidas' })).toBeVisible()
   await expect(page.getByText('F4 · resumen de tiques · T1-000101–T1-000105 · 5 tiques')).toBeVisible()
   await expect(page.getByRole('group', { name: 'Cifras del libro' })).toContainText('✓ Cuadra')
@@ -163,7 +164,7 @@ test('Expedidas: el resumen de tiques es F4 con su rango, y el libro cuadra con 
 test('Recibidas: la rectificativa R1 y los filtros dicen «N de M»', async ({ page }) => {
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
-  await page.goto('/conta/libros/registro/recibidas')
+  await page.goto('/conta/libros/registro/recibidas?ejercicio=2026')
   await page.getByLabel('Periodo').selectOption({ label: 'Todo el ejercicio' })
   await expect(page.getByText('R1 · rectificativa')).toBeVisible()
   await capturar(page, 'recibidas')
@@ -218,10 +219,10 @@ test('Cuentas anuales: el modelo que toca, con sus cifras y su cita', async ({ p
 test('Cuenta B (un solo local): la PyG no ofrece «Por local» y sus libros son suyos', async ({ page }) => {
   await entrarComo(page, CUENTA_B.email)
   vigilar(page)
-  await page.goto('/conta/libros/balances/pyg')
+  await page.goto('/conta/libros/balances/pyg?ejercicio=2026')
   await expect(page.getByRole('heading', { name: 'Pérdidas y ganancias' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Por local' })).toHaveCount(0)
-  await page.goto('/conta/libros/registro/expedidas')
+  await page.goto('/conta/libros/registro/expedidas?ejercicio=2026')
   await expect(page.getByText('T1-000101')).toHaveCount(0)
   await capturar(page, 'cuenta-b-pyg')
 })

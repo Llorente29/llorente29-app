@@ -63,6 +63,8 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     const errores: string[] = []
     page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
     await page.setViewportSize({ width: ancho, height: alto })
+    // La ficha enseña los saldos del ejercicio de hoy y la recibida de la prueba es del 20/10/2026: el navegador va a esos días.
+    await page.clock.setFixedTime(new Date('2026-10-22T10:00:00+02:00'))
     const s = await entrarEnLaGestoria(page)
     const n = `${Date.now() % 100000}`
     const nombre = `Proveedor Inventado X27 ${ancho}-${n}, S.L.`

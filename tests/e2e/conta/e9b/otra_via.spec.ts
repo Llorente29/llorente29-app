@@ -19,7 +19,7 @@ import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { elMarco } from '../empresa'
 import { rest } from '../api'
-import { MOV_4, MOV_OTRO, simular } from './siembra'
+import { alMesPasadoSiAcabaDeEmpezar, MOV_4, MOV_OTRO, simular } from './siembra'
 import { encender } from '../d5/comun'
 
 const DIR = 'docs/conta/capturas/e9b'
@@ -35,6 +35,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
     const Q = r.datos?.[0]?.id
     if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
+    await alMesPasadoSiAcabaDeEmpezar(page)
     const sim = await simular(page, Q)
     await encender(page, ['conta_nucleo'])
 

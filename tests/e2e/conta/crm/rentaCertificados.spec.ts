@@ -58,6 +58,8 @@ test('Renta y Certificados: las dos secciones de la ficha leen de sus módulos',
     await sembrar('conta_cyn_certificado', { party_id: CLIENTE, tipo: 'representante_pj', titular_nombre: 'Titular Inventado', emisor: 'FNMT', caduca_el: '2026-11-30', donde: 'despacho' })
 
     // Renta: una fila por persona y ejercicio, todas (regla 7); lo que pide trabajo, arriba.
+    // La campaña y las caducidades dependen del día: el navegador va a diciembre de 2026, el de la siembra.
+    await page.clock.setFixedTime(new Date('2026-12-15T10:00:00+01:00'))
     await page.goto(`/conta/crm/clientes/${CLIENTE}?s=renta`)
     const renta = page.getByRole('region', { name: 'Renta', exact: true })
     await expect(renta).toBeVisible({ timeout: 45_000 })

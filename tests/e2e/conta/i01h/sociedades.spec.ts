@@ -125,8 +125,10 @@ test('El 202 desde el último 200: el 200 a mano, «No hay que presentarlo» con
   test.skip(lado(page) === 'movil', 'Escribe un 200: una vez, en el ordenador. El móvil mira la misma pestaña.')
   await conEmpresa(page, 'ordenador', async (s, empresa) => {
     await ir(page, 'impuestos/sociedades')
-    // Sin ningún 200: el 2P de 2026 pide el de 2025, y no inventa la base.
-    await expect(pago(page, '2P', 2026)).toContainText('Falta el Impuesto de sociedades del 2025: escribe su cuota abajo y Sumied lo calcula.')
+    // Sin ningún 200: el 2P de este año pide el del año anterior, y no inventa la base. (Sin declaraciones, la base
+    // solo enseña los pagos del año en curso.)
+    const anio = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric' }).format(new Date()))
+    await expect(pago(page, '2P', anio)).toContainText(`Falta el Impuesto de sociedades del ${anio - 1}: escribe su cuota abajo y Sumied lo calcula.`)
     await expect(page.getByText('Aún no hay ninguno.')).toBeVisible()
     await sinDesbordar(page)
     await fotos(page, 'sociedades-sin-200')

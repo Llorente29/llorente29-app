@@ -23,7 +23,6 @@ import { loQueTapanSinPregunta } from '../solapes'
 
 const DIR = 'docs/conta/capturas/c12'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
-const RUTA = '/conta/libros/cierre/cerrar-mes'
 
 async function capturar(page: Page, nombre: string) {
   await page.evaluate(() => document.fonts.ready)
@@ -38,6 +37,9 @@ function mesAnterior(): string {
   const d = new Date(Date.UTC(hoy.getFullYear(), hoy.getMonth() - 1, 1))
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-01`
 }
+
+// En enero, el mes anterior es de otro ejercicio: la pantalla se abre en el ejercicio de ese mes.
+const RUTA = `/conta/libros/cierre/cerrar-mes?ejercicio=${mesAnterior().slice(0, 4)}`
 
 const revision = (o: Record<string, unknown> = {}) => ({
   mes: mesAnterior(), faltan: [], van: 120, ya_en_diez: 14, no_viajan: 2, mes_cerrado: false, modo: 'mensual', conectado: true, traspaso: null,
