@@ -148,8 +148,10 @@ export function marcarSuspendidos(clientes: readonly Cliente[], suspendidos: Rea
 
 /** Lo que la tabla enseña de cada cliente además de su estado (conta_crm_clientes_lista). */
 export interface ExtraCliente {
-  /** Las empresas que le cobran una cuota en marcha. */
+  /** Las empresas que le cobran una cuota en marcha o a las que paga por transferencia. */
   cobra: string[]
+  /** CLI29 · Paga cada mes por transferencia o Bizum, sin cuota domiciliada. */
+  transferencia?: boolean
   contable: string | null; tareas: number
   situacion: string | null; ultimo_mes: string | null; ultimo_cent: number | null
 }
@@ -178,6 +180,22 @@ export function enCorto(nombre: string): string {
   const persona = /,/.test(nombre) && !/,\s*S\.?\s*[LAC]/i.test(nombre)
   const p = (persona ? nombre.split(',')[1] : nombre).trim().split(/[\s,]+/)[0]
   return persona ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : p
+}
+
+const POR_TRANSFERENCIA = ' · transferencia'
+
+/** CLI29 · Quién le cobra, en palabras; quien paga por transferencia lo dice. */
+export function cobraEnPalabras(nombres: readonly (string | undefined)[], transferencia?: boolean): string | null {
+  const t = nombres.filter(Boolean).join(' y ')
+  return t ? t + (transferencia ? POR_TRANSFERENCIA : '') : null
+}
+
+/** Lo mismo en la columna estrecha: el nombre corto de cada empresa. */
+export function cobraEnCorto(f: { cobra: string | null }): string | undefined {
+  if (!f.cobra) return undefined
+  const transferencia = f.cobra.endsWith(POR_TRANSFERENCIA)
+  const t = (transferencia ? f.cobra.slice(0, -POR_TRANSFERENCIA.length) : f.cobra).split(' y ').map(enCorto).join(' y ')
+  return t + (transferencia ? ' · transf.' : '')
 }
 
 /** Una línea de la tabla: el cliente con lo suyo ya unido. */

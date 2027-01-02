@@ -1,0 +1,6 @@
+# CLI29 · Quien paga por transferencia cuenta como activo. Rama claude/project-thread-x04hbn.
+#
+#   0400  Una función nueva que solo lee y dos que cambian. Ninguna fila se toca al aplicarla: el motor de estados las recalcula en su pasada.
+#         Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-x04hbn.sql
+supabase/migrations/20270102T0400_x04hbn_clientes_transferencia.sql

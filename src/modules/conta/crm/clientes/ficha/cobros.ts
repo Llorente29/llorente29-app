@@ -6,6 +6,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { leerFicha } from '@/modules/conta/gestoria/g04/datos'
+import { leerCuotas } from '@/modules/conta/crm/clientes/api'
+import { conLoQueDebe, devueltosDelCliente } from '@/modules/conta/crm/clientes/ficha/loQueDebe'
 import { leerPantallaCompartida } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 import { modeloFicha, type ModeloFicha } from '@/modules/conta/gestoria/g04/modelo'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -37,7 +39,11 @@ export function useLoQuePaga(cuenta: string | null, partyId: string) {
     queryFn: async (): Promise<ModeloFicha | null> => {
       const [datos, extra] = await Promise.all([leerPantallaCompartida(qc, cuenta!), leerFicha(cuenta!, partyId)])
       const pendientes = extra.pendientes.map((x) => ({ id: String(x.id), tipo: String(x.tipo), porque: String(x.porque ?? '') }))
-      return modeloFicha(datos, extra, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), partyId, null, hoyEnMadrid(), pendientes)
+      const m = modeloFicha(datos, extra, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), partyId, null, hoyEnMadrid(), pendientes)
+      if (!m) return null
+      // CLI29 · Lo que debe, del motor de impagados (como la lista). Las empresas que cobran: las de los cargos que esta persona ve.
+      const cobradoras = [...new Set(datos.cargos.map((c) => String(c.empresa_id)))]
+      return conLoQueDebe(m, devueltosDelCliente(await leerCuotas(cobradoras), partyId))
     },
   })
 }

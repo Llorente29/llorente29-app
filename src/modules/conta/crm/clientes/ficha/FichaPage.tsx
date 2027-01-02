@@ -295,10 +295,9 @@ export default function FichaClientePage() {
   const plazos = venceQ.data ? resumir(venceQ.data) : null
   const sig = plazos?.siguiente ?? null
   const contacto = contactoCorto(haceCuanto(ctx.ultimoContacto, ahora))
-  // «—» es «no se sabe» (sin dato o sin leer); «0 €» y «Ninguno», lo comprobado. Con suspensión, «Debe» sale de la misma
-  // fuente que la banda (la deuda de la suspensión), para que nunca se contradigan.
-  const deudaSusp = suspensiones.length ? suspensiones.reduce((t, x) => t + Math.max(0, x.deuda_cent), 0) : null
-  const debeVisto = deudaSusp ?? debeCent
+  // «—» es «no se sabe» (sin dato o sin leer); «0 €» y «Ninguno», lo comprobado. CLI29 · «Debe» es siempre el de la lista de
+  // Clientes; la banda de suspensión suma además los recargos y lo dice.
+  const debeVisto = debeCent
   // Leído sin error: si no hay deuda, está comprobado que no debe nada.
   const debeComprobado = !paga.isLoading && !paga.isError
   const vencidas = plazos?.atrasadas ?? 0
@@ -314,8 +313,7 @@ export default function FichaClientePage() {
     // D1 · Comprobado y sin deuda: «0 €», no «—» («—» es solo «no se sabe»).
     { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading ? '…' : debeComprobado ? '0 €' : '—') : eurV4(debeVisto), rojo: debeEnRojo(debeVisto),
       pie: devueltos ? `${devueltos} ${devueltos === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : undefined,
-      tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'
-        : debeCent === null ? (debeComprobado ? 'Comprobado: no tiene recibos vencidos con el despacho' : 'No se sabe: no se han podido leer sus cobros') : cDebe?.sub || 'Lo vencido y sin cobrar',
+      tip: debeCent === null ? (debeComprobado ? 'Comprobado: no tiene recibos vencidos con el despacho' : 'No se sabe: no se han podido leer sus cobros') : cDebe?.sub || 'Lo vencido y sin cobrar',
       vacia: debeVisto === null && !debeComprobado, alPulsar: () => ir('cobros') },
     // Sin próximo plazo y con algo vencido, la casilla cuenta lo vencido, en rojo.
     { id: 'plazo', etiqueta: !sig && vencidas ? 'Fuera de plazo' : 'Próximo plazo',
@@ -373,7 +371,7 @@ export default function FichaClientePage() {
     <MarcoCrm actual="clientes">
       <ProveedorAvisos>
       <div className="f4" data-suspendido={suspensiones.length ? 'si' : undefined} data-bajado={bajado ? 'si' : undefined}>
-        {suspensiones.length > 0 && <div className="f4-banda" ref={medirBanda}><BandaSuspendido cuenta={cuenta!} partyId={cliente} ficha /></div>}
+        {suspensiones.length > 0 && <div className="f4-banda" ref={medirBanda}><BandaSuspendido cuenta={cuenta!} partyId={cliente} ficha sinRecargosCent={debeCent} /></div>}
         <TiraFicha vecinos={vec.vecinos} etiquetaLista={vec.etiqueta} porQueNo={vec.porQueNo} alAnterior={anterior} alSiguiente={siguiente}
           area={area} alCambiarArea={cambiarArea} alPersonalizar={esAdmin ? () => setCajon(true) : undefined} enlaceCrm={clave.enlaceCrm ?? null}
           tareas={tareas} alIrATareas={aTareas} />

@@ -77,10 +77,11 @@ export function fraseBanda(s: Suspendido): string {
  * y en el buscador): «Cliente suspendido desde el 12/11» y, debajo, «Motivo: impago · debe 370,00 € · lo suspendió Ana».
  * Solo se muestra: la suspensión no cambia.
  */
-export function fraseFicha(s: Pick<Suspendido, 'desde_at' | 'deuda_cent' | 'quien' | 'empresa'>): { titulo: string; detalle: string } {
+export function fraseFicha(s: Pick<Suspendido, 'desde_at' | 'deuda_cent' | 'quien' | 'empresa'>, sinRecargosCent?: number | null): { titulo: string; detalle: string } {
   const d = new Date(s.desde_at)
   const desde = Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit' })
-  const partes = ['Motivo: impago', s.deuda_cent > 0 ? `debe ${eurosCent(s.deuda_cent)}` : 'ya no debe nada vencido (se reactivará al leer el banco)']
+  const conRecargos = sinRecargosCent && sinRecargosCent < s.deuda_cent ? ` con recargos (${eurosCent(sinRecargosCent)} sin ellos)` : ''
+  const partes = ['Motivo: impago', s.deuda_cent > 0 ? `debe ${eurosCent(s.deuda_cent)}${conRecargos}` : 'ya no debe nada vencido (se reactivará al leer el banco)']
   if (s.empresa?.trim()) partes.push(`con ${s.empresa.trim()}`)
   if (s.quien?.trim()) partes.push(`lo suspendió ${s.quien.trim()}`)
   return { titulo: `Cliente suspendido${desde ? ` desde el ${desde}` : ''}`, detalle: partes.join(' · ') }
