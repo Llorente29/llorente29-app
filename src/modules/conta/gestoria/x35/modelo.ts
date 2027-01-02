@@ -11,6 +11,8 @@
 //     vueltas de GoCardless y los cobros del banco o con tarjeta).
 //   · Te deben = la lista del R20 («Te deben», cruzado con el banco). Mientras alguna empresa no esté cruzada, no sale.
 
+import { ANTES_NOMBRE, ANTES_NOTA } from '../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
+import { IMPAGADOS_DESDE } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
 import { euros, lista, nombreDelMes, type FilaDeLista, type Lista, type CifrasDeCuotas, type NoCobrado } from '../../../../../supabase/functions/_shared/tarifa/cifras'
 import type { CuadreVias, PlanCobro } from '../../../../../supabase/functions/_shared/cegidBanco'
 import type { PlanMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
@@ -69,6 +71,8 @@ export interface EntradaMes {
   mandadas: number
   /** «Te deben» del R20, a hoy (null: sin leer). */
   noCobrado: NoCobrado | null
+  /** CLI30 · Antes de noviembre sin pago comprobado, aparte. */
+  antes?: Lista | null
   /** Las cuotas del próximo cobro de GoCardless del R20 (null: sin leer). */
   cuotas: CifrasDeCuotas | null
   /** El nombre de cada cliente de Cegid, por su código. */
@@ -185,6 +189,11 @@ export function mesDeUnVistazo(e: EntradaMes): MesDeUnVistazo {
   // Lo de todos los meses junto sale aparte, en «Recibos sin cobrar desde hace más de 90 días» (solo en el mes actual).
   let teDeben: Lista | null = null
   if (!e.noCobrado) faltan.push('Te deben: no se ha podido leer lo que GoCardless no cobró.')
+  // CLI30 · Antes de noviembre no hay «Te deben»: es lo «sin confirmar» de Clientes, y no se propone reclamarlo.
+  else if (e.antes && e.mes < IMPAGADOS_DESDE.slice(0, 7)) {
+    const suyos = lista(`${ANTES_NOMBRE} · ${nombreDelMes(e.mes)}`, e.antes.filas.filter((f) => (f.fecha ?? '').slice(0, 7) === e.mes))
+    cifras.push({ id: 'teDeben', titulo: suyos.titulo, valor: euros(suyos.totalCent), tono: 'normal', lista: suyos, fuente: `${plural(suyos.filas.length, 'recibo', 'recibos')} sin pago comprobado · ${ANTES_NOTA}` })
+  }
   else if (!e.noCobrado.cruzado) faltan.push(`Te deben: falta cruzar con el banco ${e.noCobrado.faltanPorCruzar.join(', ') || 'alguna empresa'}; hasta entonces, lo que GoCardless no cobró no es aún deuda.`)
   else {
     const mesTexto = nombreDelMes(e.mes)
