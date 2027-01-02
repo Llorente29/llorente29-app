@@ -36,6 +36,8 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as TeclaReact } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { ElegirEjercicio } from './ElegirEjercicio'
+import { fechasAlEscribir } from './fechaDeOtroAnio'
 import { rutaAsiento, rutaLibros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -132,7 +134,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
   const navegar = useNavigate()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const hoy = hoyEnMadrid()
   // Su encabezado es el suyo (el segmento de la maqueta): sin el «Ver: …» que la pestaña pone a las pantallas de hoy.
   useConPropias()
@@ -150,7 +152,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   const ef: QueListado = que === 'iva' ? (texto(vals, 'tipoFacturas') === 'recibidas' ? 'recibidas' : 'emitidas') : que
   const comparar = texto(vals, 'comparar') || 'no'
 
-  // ── El ejercicio: el de arriba (?ejercicio=), o el de hoy.
+  // ── El ejercicio: el elegido al lado de las fechas (?ejercicio=), o el de hoy.
   const ejs = useLeer(accountId && activa ? () => leerEjerciciosLibros(accountId, activa.id) : null, `${accountId}:${activa?.id}`)
   const pedido = params.get('ejercicio')
   const ejercicio = ejs.datos ? (ejs.datos.find((e) => e.code === pedido) ?? ejs.datos.find((e) => hoy >= e.inicio && hoy <= e.fin) ?? ejs.datos[0] ?? null) : null
@@ -473,6 +475,16 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
   }, [imprimiendo])
 
   const ponerFechas = (d: string, h: string) => { if (ejercicio) setFechas({ ejercicio: ejercicio.id, desde: d, hasta: h }) }
+  // SAL4 · El año se elige aquí; escribir una fecha de otro año lleva a ese ejercicio.
+  const verEjercicio = (code: string) => { const n = new URLSearchParams(params); n.set('ejercicio', code); setParams(n, { replace: true }) }
+  const escribirFecha = (cual: 'desde' | 'hasta', f: string) => {
+    if (!f || f === (cual === 'desde' ? desde : hasta)) return
+    const r = fechasAlEscribir(ejs.datos ?? [], cual, f, cual === 'desde' ? hasta : desde)
+    if (!r) { setHecho('Esta empresa no tiene abierto el ejercicio de esa fecha.'); return }
+    setFechas({ ejercicio: r.ejercicio.id, desde: r.desde, hasta: r.hasta })
+    if (r.ejercicio.id !== ejercicio?.id) verEjercicio(r.ejercicio.code)
+  }
+  const elAnio = ejercicio && <ElegirEjercicio ejercicios={ejs.datos ?? []} elegido={ejercicio.code} alElegir={verEjercicio} />
   const columnas = av?.columnas ?? []
   const anchos = av?.anchos ?? ANCHOS[ef]
   const cargando = !faltaCuenta && !crudo.datos && !crudo.error
@@ -546,18 +558,19 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
                   <span aria-hidden="true">{panel ? '⌄' : '›'}</span> Datos del informe
                 </button>
                 {sinFechas(que) ? (
-                  // E4c · Acumulados, como ERP10: el Periodo contable (el ejercicio de arriba) y el «Mes» del panel; sin fechas.
-                  <span className="kl-apoyo" data-prueba="periodo-contable">Periodo contable <strong>{ejercicio ? `Ejercicio ${ejercicio.code}` : ''}</strong></span>
+                  // E4c · Acumulados, como ERP10: el Periodo contable (el ejercicio) y el «Mes» del panel; sin fechas.
+                  <span className="kl-rango" data-prueba="periodo-contable"><span className="kl-apoyo">Periodo contable</span> {elAnio}</span>
                 ) : (
                   <>
+                    {elAnio}
                     <select aria-label="Periodo" value={elegido} onChange={(e) => { const p = periodos.find((x) => x.id === e.target.value); if (p) ponerFechas(p.desde, p.hasta) }}>
                       {periodos.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
                       {elegido === 'otras' && <option value="otras">Otras fechas</option>}
                     </select>
                     <span className="kl-apoyo">del</span>
-                    <CasillaFecha id="kl-desde" etiqueta="Desde" iso={desde} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f, f > hasta ? f : hasta)} />
+                    <CasillaFecha id="kl-desde" etiqueta="Desde" iso={desde} hoy={hoy} casilla={false} poner={(f) => escribirFecha('desde', f)} />
                     <span className="kl-apoyo">al</span>
-                    <CasillaFecha id="kl-hasta" etiqueta="Hasta" iso={hasta} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f < desde ? f : desde, f)} />
+                    <CasillaFecha id="kl-hasta" etiqueta="Hasta" iso={hasta} hoy={hoy} casilla={false} poner={(f) => escribirFecha('hasta', f)} />
                   </>
                 )}
                 {conCuentas(que) && (

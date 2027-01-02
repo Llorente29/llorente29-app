@@ -34,6 +34,7 @@
 .kmn-boton { min-height: 28px; padding: 0 10px; border: 1px solid var(--k-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); cursor: pointer; }
 .kmn-boton[aria-pressed='true'] { background: var(--k-azul); border-color: var(--k-azul); color: var(--k-blanco); }
 .kmn-boton:disabled { color: var(--k-raya); cursor: default; }
+.kmn-fechas-grupo > select { height: 28px; padding: 0 6px; font: inherit; font-weight: 700; border: 1px solid var(--kf-casilla-borde); border-radius: 6px; background: var(--k-blanco); color: var(--k-tinta); cursor: pointer; }
 .kmn-otras { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .kmn-otras input { width: 108px; height: 28px; padding: 0 8px; font: inherit; border: 1px solid var(--kf-casilla-borde); border-radius: 4px; }
 

@@ -22,6 +22,8 @@ import { excelDeLaHoja, hojaDe, nombreDeFichero, pdfDeLaHoja, textoCelda, type H
 import { OPCIONES, marcada, texto, valoresPorDefecto, type Opcion, type ValoresOpciones } from '../listado/opciones'
 import { HojaEnPantalla, Orientacion } from '../listado/HojaEnPantalla'
 import { BarraSalidas } from '../listado/salidas'
+import { ElegirEjercicio } from '../listado/ElegirEjercicio'
+import { fechasAlEscribir } from '../listado/fechaDeOtroAnio'
 import { documentoDelAsiento } from '../listado/servicio'
 import { mandarPorCorreo, useSalidasPropias, type Salidas } from '../listado/salidasNucleo'
 import { cifra } from '../ficha/textos'
@@ -172,6 +174,14 @@ export default function MayorNuevo() {
   const [otras, setOtras] = useState(false)
   const activo = botones.find((b) => b.desde === desde && b.hasta === hasta)?.id
   const ponerFechas = (d: string, h: string) => ir({ desde: d, hasta: h, ejercicio: ejercicio?.code ?? null })
+  const verEjercicio = (code: string) => { setOtras(false); setSel(null); ir({ ejercicio: code, desde: null, hasta: null }) }
+  const escribirFecha = (cual: 'desde' | 'hasta', f: string) => {
+    if (!f || f === (cual === 'desde' ? desde : hasta)) return
+    setOtras(true)
+    const r = fechasAlEscribir(ejs.datos ?? [], cual, f, cual === 'desde' ? hasta : desde)
+    if (r) ir({ desde: r.desde, hasta: r.hasta, ejercicio: r.ejercicio.code })
+    else setHecho(`Esta empresa no tiene abierto el ejercicio del ${ddmmaaaa(f)}.`)
+  }
 
   const anterior = ejs.datos?.find((e) => ejercicio && e.fin < ejercicio.inicio) ?? null
   const pos = cuentas.findIndex((c) => c.codigo === cuenta)
@@ -217,15 +227,15 @@ export default function MayorNuevo() {
             </>
           )}
           <span className="kmn-fechas-grupo" role="group" aria-label="Fechas">
-            <strong>{ejercicio.code}</strong>
+            <ElegirEjercicio ejercicios={ejs.datos ?? []} elegido={ejercicio.code} alElegir={verEjercicio} />
             {botones.map((b) => (
               <button key={b.id} type="button" className="kmn-boton" aria-pressed={!otras && activo === b.id} onClick={() => { setOtras(false); ponerFechas(b.desde, b.hasta) }}>{b.nombre}</button>
             ))}
             <button type="button" className="kmn-boton" aria-pressed={otras || !activo} onClick={() => setOtras(true)}>Otras fechas</button>
             {(otras || !activo) && (
               <span className="kmn-otras">
-                del <CasillaFecha id="kmn-desde" etiqueta="Desde" iso={desde} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f, f > hasta ? f : hasta)} />
-                al <CasillaFecha id="kmn-hasta" etiqueta="Hasta" iso={hasta} hoy={hoy} casilla={false} poner={(f) => f && ponerFechas(f < desde ? f : desde, f)} />
+                del <CasillaFecha id="kmn-desde" etiqueta="Desde" iso={desde} hoy={hoy} casilla={false} poner={(f) => escribirFecha('desde', f)} />
+                al <CasillaFecha id="kmn-hasta" etiqueta="Hasta" iso={hasta} hoy={hoy} casilla={false} poner={(f) => escribirFecha('hasta', f)} />
               </span>
             )}
           </span>
@@ -247,6 +257,7 @@ export default function MayorNuevo() {
         </div>
       )}
 
+      {hecho && <p className="kmn-hecho" role="status">{hecho}</p>}
       {ejs.error && <p className="kmn-nota" data-tono="mal" role="alert">No se han podido leer los ejercicios: {ejs.error} <button type="button" className="kf-enlace" onClick={ejs.recargar}>Volver a intentarlo</button></p>}
       {ejs.datos && !ejercicio && <p className="kmn-nota">Esta empresa aún no tiene ningún ejercicio.</p>}
       {lista.error && <p className="kmn-nota" data-tono="mal" role="alert">No se han podido leer las cuentas: {lista.error} <button type="button" className="kf-enlace" onClick={lista.recargar}>Volver a intentarlo</button></p>}
@@ -255,7 +266,7 @@ export default function MayorNuevo() {
       {ejercicio && lista.datos && !cuentas.length && (
         <div className="kmn-nota">
           <p>En {ejercicio.code} todavía no hay nada apuntado{hasta < ejercicio.fin ? ` hasta el ${ddmmaaaa(hasta)}` : ''}.</p>
-          {anterior && <button type="button" className="kmn-boton" onClick={() => ir({ ejercicio: anterior.code, desde: null, hasta: null })}>Ver {anterior.code}</button>}
+          {anterior && <button type="button" className="kmn-boton" onClick={() => verEjercicio(anterior.code)}>Ver {anterior.code}</button>}
         </div>
       )}
 
@@ -284,9 +295,12 @@ export default function MayorNuevo() {
         <>
           {crudo.error && <p className="kmn-nota" data-tono="mal" role="alert">No se ha podido leer el mayor: {crudo.error} <button type="button" className="kf-enlace" onClick={crudo.recargar}>Volver a intentarlo</button></p>}
           {!crudo.datos && !crudo.error && <p className="kmn-nota" aria-busy="true">Leyendo el mayor…</p>}
-          {av && !hayMayor && <p className="kmn-nota">Sin movimientos en {cuenta} entre el {ddmmaaaa(desde)} y el {ddmmaaaa(hasta)}.</p>}
-
-          {hecho && <p className="kmn-hecho" role="status">{hecho}</p>}
+          {av && !hayMayor && (
+            <div className="kmn-nota" data-prueba="mayor-nuevo-vacio">
+              <p>{contrapartida || texto(vals, 'serie') ? `Sin movimientos que pasen el filtro en ${cuenta}` : `Sin saldo ni movimientos en ${cuenta}`} entre el {ddmmaaaa(desde)} y el {ddmmaaaa(hasta)}.</p>
+              {anterior && <button type="button" className="kmn-boton" onClick={() => verEjercicio(anterior.code)}>Ver {anterior.code}</button>}
+            </div>
+          )}
 
           {hoja && (
             <div className="kmn-hoja" data-prueba="mayor-nuevo-hoja">

@@ -8,6 +8,7 @@ import { cuentaDeRango } from '@/modules/conta/nucleo/mayorNuevo/fechas'
 import { alPonerDesde } from '@/modules/conta/nucleo/ficha/teclas'
 import { buscaCuentas, loEscrito } from '@/modules/conta/nucleo/mayorNuevo/buscaCuentas'
 import { cifrasDelMayor, cuentasDeLaLista, frasesDelSaldo } from '@/modules/conta/nucleo/mayorNuevo/cifras'
+import { fechasAlEscribir } from '@/modules/conta/nucleo/listado/fechaDeOtroAnio'
 import { botonesDeFechas, fechasDe, rangoDeCuenta } from '@/modules/conta/nucleo/mayorNuevo/fechas'
 import { arbolMayor, COLUMNAS } from '@/modules/conta/nucleo/listado/arbol'
 import { arbolMayorCon } from '@/modules/conta/nucleo/listado/arbolOpciones'
@@ -114,6 +115,15 @@ describe('MAY1 · fechas y dirección', () => {
   it('fechas de la dirección que no valen, las de entrar', () => {
     expect(fechasDe(e, '2026-11-20', '2025-01-01', '2026-02-01')).toEqual({ desde: '2026-01-01', hasta: '2026-11-20' })
     expect(fechasDe(e, '2026-11-20', '2026-04-01', '2026-06-30')).toEqual({ desde: '2026-04-01', hasta: '2026-06-30' })
+  })
+  it('SAL4 · una fecha de otro año lleva a ese ejercicio; manda la escrita', () => {
+    const ejs = [{ code: '2027', inicio: '2027-01-01', fin: '2027-12-31' }, { code: '2026', ...e }]
+    const dice = (r: ReturnType<typeof fechasAlEscribir<(typeof ejs)[number]>>) => r && [r.ejercicio.code, r.desde, r.hasta]
+    expect(dice(fechasAlEscribir(ejs, 'desde', '2026-10-01', '2027-01-02'))).toEqual(['2026', '2026-10-01', '2026-12-31'])
+    expect(dice(fechasAlEscribir(ejs, 'hasta', '2026-10-31', '2027-01-01'))).toEqual(['2026', '2026-01-01', '2026-10-31'])
+    expect(dice(fechasAlEscribir(ejs, 'desde', '2026-05-01', '2026-04-30'))).toEqual(['2026', '2026-05-01', '2026-05-01'])
+    expect(dice(fechasAlEscribir(ejs, 'hasta', '2026-06-30', '2026-04-01'))).toEqual(['2026', '2026-04-01', '2026-06-30'])
+    expect(fechasAlEscribir(ejs, 'desde', '2020-01-01', '2027-01-02')).toBeNull()
   })
   it('una cuenta o un rango', () => {
     expect(rangoDeCuenta('43')).toEqual({ desde: '43', hasta: '43', prefijo: '43' })

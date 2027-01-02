@@ -60,3 +60,44 @@ test('el mayor nuevo: una cuenta en corto, un movimiento y las cifras del mayor 
   expect(Math.round((numero(cifras[2]) - numero(cifras[3])) * 100) / 100, 'saldo').toBe(Math.round(saldo * 100) / 100)
   await expect(viejo.getByRole('link', { name: 'Abrir en el mayor nuevo' })).toHaveAttribute('href', new RegExp(`mayor-nuevo\\?cuenta=${codigo}`))
 })
+
+test('SAL4 · el año se elige al lado de las fechas, y escribir una de 2026 lleva a 2026; Intro pasa a la fecha siguiente', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'Con teclado, en el ordenador')
+  test.setTimeout(120_000)
+  // 2027 no es siempre «hoy» para quien pase esta prueba: el navegador va al 2 de enero.
+  await page.clock.setFixedTime(new Date('2027-01-02T10:00:00+01:00'))
+  await entrarComo(page, CUENTA_A.email)
+  await page.goto('/conta/libros/mayor/mayor-nuevo?cuenta=430', { timeout: 30_000 })
+  const anio = nuevo(page).getByRole('combobox', { name: 'Ejercicio' })
+  await expect(anio).toHaveValue('2027', { timeout: 60_000 })
+
+  await anio.selectOption('2026')
+  await expect(page).toHaveURL(/ejercicio=2026/)
+  await expect(nuevo(page).getByRole('button', { name: 'Todo el año' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(nuevo(page).locator('tbody tr[data-clase="cuenta"], tbody tr[data-clase="movimiento"]').first()).toBeVisible({ timeout: 60_000 })
+
+  await anio.selectOption('2027')
+  await nuevo(page).getByRole('button', { name: 'Otras fechas' }).click()
+  const desde = nuevo(page).getByRole('textbox', { name: 'Desde', exact: true })
+  const hasta = nuevo(page).getByRole('textbox', { name: 'Hasta', exact: true })
+  await desde.click()
+  await desde.fill('01/10/2026')
+  await desde.press('Enter')
+  await expect(hasta).toBeFocused()
+  await expect(anio).toHaveValue('2026')
+  await hasta.fill('31/10/2026')
+  await hasta.press('Enter')
+  await expect(hasta).not.toBeFocused()
+  await expect(page).toHaveURL(/desde=2026-10-01/)
+  await expect(page).toHaveURL(/hasta=2026-10-31/)
+
+  // Y en el mayor de siempre, Sumas y saldos y Acumulados, el mismo desplegable.
+  for (const libro of ['libro-mayor', 'sumas-saldos', 'acumulados']) {
+    await page.goto(`/conta/libros/mayor/${libro}`, { timeout: 30_000 })
+    const suyo = page.locator('[data-prueba="listado-nucleo"]').last().getByRole('combobox', { name: 'Ejercicio' })
+    await expect(suyo, libro).toHaveValue('2027', { timeout: 60_000 })
+    await suyo.selectOption('2026')
+    await expect(page).toHaveURL(/ejercicio=2026/)
+    await expect(suyo).toHaveValue('2026')
+  }
+})
