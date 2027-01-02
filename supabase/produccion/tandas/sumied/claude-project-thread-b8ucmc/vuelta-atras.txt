@@ -1,3 +1,3 @@
-# ENG1 · la vuelta atrás: la fecha vuelve al 01/10/2026.
+# WAF1 · la vuelta atrás. Se pierde la lista de lo que falta de WhatsApp; lo copiado a Drive se queda.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
-supabase/vuelta-atras/20270102T1200_b8ucmc_eng1_unir_a_cegid_todo_2026.down.sql
+supabase/vuelta-atras/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.down.sql

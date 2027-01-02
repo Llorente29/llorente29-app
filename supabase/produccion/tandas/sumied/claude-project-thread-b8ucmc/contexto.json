@@ -1,8 +1,8 @@
 {
- "_que": "ENG1 · el documento que llega tarde se une a su apunte de Cegid, en todo 2026. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2027-01-02T08:13Z",
+ "_que": "WAF1 · los ficheros de WhatsApp, a la carpeta del cliente. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2027-01-02T07:40Z",
  "tanda": {
-  "supabase/migrations/20270102T1200_b8ucmc_eng1_unir_a_cegid_todo_2026.sql": "893cb64c617ad576524a7a2f4e906122"
+  "supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql": "91c7e27928a89e62d16019caf3ec58ea"
  },
  "contexto": {
   "tablas": [],
