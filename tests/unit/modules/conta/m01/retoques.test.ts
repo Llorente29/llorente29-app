@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { aTexto, deTexto, enmascarar, fechaMal } from '@/modules/conta/ui/fecha/fecha'
 import { vivoPrimero } from '@/modules/conta/marco/nuevo/buscar'
 import { chipsQueSalen } from '@/modules/conta/marco/nuevo/teTocaHoy'
-import { pedirCierre, type CierreMes } from '@/modules/conta/lib/diario'
+import { mesDeUnEjercicioPorCerrar, pedirCierre, type CierreMes } from '@/modules/conta/lib/diario'
 
 describe('las fechas de las piezas, en dd/mm/aaaa', () => {
   it('se leen en español, sin depender del navegador', () => {
@@ -101,5 +101,20 @@ describe('no se pide cerrar un mes ya cerrado fuera', () => {
   })
   it('cerrado al presentar el impuesto, tampoco', () => {
     expect(pedirCierre('2026-09-01', '2026-10-01', [{ mes: '2026-09-01', tipo: 'tax_filed', quien: null }])).toBe(false)
+  })
+})
+
+describe('el cierre del mes anterior en el primer mes del año', () => {
+  const e2026 = { inicio: '2026-01-01', fin: '2026-12-31', abierto: true }
+  const e2027 = { inicio: '2027-01-01', fin: '2027-12-31', abierto: true }
+
+  it('en enero se mira diciembre mientras su ejercicio siga abierto', () => {
+    expect(mesDeUnEjercicioPorCerrar('2026-12-01', e2027, [e2027, e2026])).toBe(true)
+    expect(mesDeUnEjercicioPorCerrar('2026-12-01', e2027, [e2027, { ...e2026, abierto: false }])).toBe(false)
+  })
+
+  it('el mes de antes del primer ejercicio no es de nadie; el del que se ve, siempre', () => {
+    expect(mesDeUnEjercicioPorCerrar('2025-12-01', e2026, [e2027, e2026])).toBe(false)
+    expect(mesDeUnEjercicioPorCerrar('2026-11-01', { inicio: '2026-01-01' }, [])).toBe(true)
   })
 })

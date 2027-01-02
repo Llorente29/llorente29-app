@@ -20,6 +20,8 @@ import { FLOTANTES_CONTA, loQueTapan, loQueTapanSinPregunta } from '../solapes'
 import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c04'
+// La semilla C04 es de 2026: el libro y el extracto se abren en ese ejercicio, no en el de hoy.
+const LIBRO_2026 = '/conta/libros/diario?ejercicio=2026'
 const BARRA_FOLVY_MOVIL = 'nav[aria-label="Navegacion principal"]'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
 
@@ -57,7 +59,7 @@ async function abrirAsiento(page: Page, concepto: string) {
 test('A · libro diario (N11) en el marco: vistas que existen, el mes, estados, Diez y lo que he hecho yo', async ({ page }) => {
   const s = await entrarComo(page, CUENTA_A.email)
   vigilar(page)
-  await page.goto('/conta/libros/diario')
+  await page.goto(LIBRO_2026)
   // M01: el título lo dicen las pestañas del marco (Diario › Libro diario); el encabezado, para el lector.
   await expect(page.getByRole('heading', { name: 'Libro diario' })).toHaveCount(1)
   await estasEn(page, 'contabilidad', 'diario')
@@ -278,7 +280,7 @@ test('A · asiento (N12): por qué lo propongo así, cuadre y detalle contable',
   await expect(page.getByText('Acreedores por prestaciones de servicios (euros)')).toBeVisible()
 
   // Un validado: su número por serie y su huella, en Detalle contable.
-  await page.goto('/conta/libros/diario')
+  await page.goto(LIBRO_2026)
   await abrirAsiento(page, 'Nóminas de septiembre · Norte Centro')
   await expect(page.getByRole('button', { name: 'Validar asiento' })).toHaveCount(0)
   // Validado: sin «Cambiar cuenta» (lo validado no se toca, se anula).
@@ -290,7 +292,7 @@ test('A · asiento (N12): por qué lo propongo así, cuadre y detalle contable',
   await expect(page.getByText(/^La cadena está intacta: \d+ asientos validados/)).toBeVisible()
 
   // Un anulado lleva a su contraasiento, y vuelta.
-  await page.goto('/conta/libros/diario?ver=anulados')
+  await page.goto(`${LIBRO_2026}&ver=anulados`)
   await abrirAsiento(page, 'Publicidad en la plataforma · octubre')
   await expect(page.getByText(/Estaba repetido/)).toBeVisible()
   await page.getByRole('link', { name: 'Ver el contraasiento' }).click()
@@ -360,6 +362,7 @@ test('A · el extracto del proveedor lee del libro y lleva a su asiento', async 
   vigilar(page)
   await page.goto(`/kitchen/proveedores/${HERMANOS_RUIZ}/contabilidad`)
   await page.getByRole('button', { name: 'Ver extracto' }).click()
+  await page.getByRole('region', { name: 'Extracto' }).getByRole('combobox', { name: 'Ejercicio' }).selectOption({ label: 'Ejercicio 2026' })
   const enlace = page.getByRole('link', { name: 'Ver el asiento F-2026-0915' }).first()
   await expect(enlace).toBeVisible()
   await capturar(page, 'extracto-proveedor', true)

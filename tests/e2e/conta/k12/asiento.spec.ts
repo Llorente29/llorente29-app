@@ -280,6 +280,8 @@ test('K12 · 3 · con local y plataforma: llegan a la línea del asiento', async
     await elegirEmpresa(page, NUCLEO.id, e.id)
     await abrirNuevo(page)
     const v = ventana(page)
+    // La empresa de la prueba solo tiene el ejercicio 2026: la fecha, dentro de él (de serie sale la de hoy).
+    await v.locator('#ag-fecha').fill('12/11/2026')
     await v.locator('#ag-concepto').fill('Gasto con local y plataforma K12')
     await v.locator('#ag-ed-subcuenta').fill(atajo(e.gasto)); await v.locator('#ag-ed-subcuenta').press('Enter')
     await v.locator('#ag-ed-local').fill(nombreLocal); await v.locator('#ag-ed-local').press('Enter')
