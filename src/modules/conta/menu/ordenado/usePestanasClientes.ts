@@ -133,7 +133,7 @@ export function usePestanasClientes({ encendido, salen, sueltas, ctx, sabido, al
 
   const nombre = actual?.nombre ?? quien?.nombre ?? null
   const cliente: ClienteDelMenu | null = despacho && enCliente
-    ? { nombre: nombre ?? 'Abriendo el cliente…', nif: actual?.nif ?? quien?.nif ?? null, color: actual ? colores[abiertos.clientes.indexOf(actual)] : (quien?.empresa && elegidos.get(quien.empresa)?.color) || colorDe(colorLibre(nombre ?? '', abiertos.clientes)), propia: esPropia, sinEmpresa: !!ficha && del.listo && !suEmpresa }
+    ? { nombre: nombre ?? 'Abriendo el cliente…', nif: actual?.nif ?? quien?.nif ?? null, color: actual ? colores[abiertos.clientes.indexOf(actual)] : (quien?.empresa && elegidos.get(quien.empresa)?.color) || colorDe(colorLibre(nombre ?? '', abiertos.clientes)), propia: esPropia, sinEmpresa: !!ficha && del.listo && !suEmpresa, enOtraCuenta: !!empresaDeLaFicha && !suEmpresa }
     : null
   const laOtra = esPropia && propias.length > 1 ? propias[(propias.indexOf(activa!.id) + 1) % propias.length] : null
   const nombreActiva = activa?.nombre ?? ''
