@@ -1,0 +1,29 @@
+/* src/modules/conta/laboral/cno/cno.css
+ *
+ * Lo propio de «CNO de la plantilla» sobre las piezas de Sumied: las dos líneas de una celda, las opciones del panel y lo
+ * que se imprime. Todo con los tokens `--s-*`.
+ */
+.cx .lab-cno { min-width: 0; }
+.cx .lab-cno p { margin: 0; }
+.cx .lab-cno-gris { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-cno-dos { display: flex; flex-direction: column; gap: 2px; }
+.cx .lab-cno-dos small { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.cx .lab-cno-dos [data-mal] { color: var(--s-falta); }
+.cx .lab-cno-datos { display: grid; gap: var(--s-3); margin: 0 0 var(--s-3); }
+.cx .lab-cno-datos dt { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.cx .lab-cno-datos dd { margin: 0; }
+.cx .lab-cno-opciones { display: flex; flex-direction: column; gap: var(--s-2); border: 0; padding: 0; margin: 0 0 var(--s-3); min-width: 0; }
+.cx .lab-cno-opciones legend { font-size: var(--s-t-s); color: var(--s-apoyo); padding: 0; margin-bottom: var(--s-2); }
+.cx .lab-cno-opcion { display: flex; align-items: baseline; gap: var(--s-2); }
+.cx .lab-cno-impreso { display: none; }
+
+/* Imprimir (o guardar como PDF): solo la lista de lo filtrado, por empresa y cuenta de cotización. */
+@media print {
+  body:has(.lab-cno-impreso) * { visibility: hidden; }
+  body:has(.lab-cno-impreso) :has(.lab-cno-impreso) { overflow: visible !important; height: auto !important; position: static !important; }
+  .cx .lab-cno-impreso { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; font-size: 11px; }
+  .cx .lab-cno-impreso, .cx .lab-cno-impreso * { visibility: visible; }
+  .cx .lab-cno-impreso h2 { font-size: 12px; margin: 12px 0 4px; }
+  .cx .lab-cno-impreso table { width: 100%; border-collapse: collapse; }
+  .cx .lab-cno-impreso th, .cx .lab-cno-impreso td { border-bottom: 1px solid #999; padding: 4px; text-align: left; vertical-align: top; }
+}

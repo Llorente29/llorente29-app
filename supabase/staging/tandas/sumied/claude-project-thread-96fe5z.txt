@@ -1,0 +1,3 @@
+# CNO1 · Laboral › «CNO de la plantilla». Solo añade dos funciones; se puede pasar dos veces.
+supabase/migrations/20270102T1200_96fe5z_cno1_plantilla.sql
+supabase/staging/sql/20270102_96fe5z_cno1_prueba.sql

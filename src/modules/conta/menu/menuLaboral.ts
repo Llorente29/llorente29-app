@@ -7,7 +7,7 @@
 
 import {
   AlarmClock, ArrowLeftRight, Banknote, Building2, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand, LayoutDashboard, ListChecks, Sigma, UserRound,
-  History, Hourglass, MapPin, NotebookPen, Radio, ScrollText, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
+  History, Hourglass, IdCard, MapPin, NotebookPen, Radio, ScrollText, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
 } from 'lucide-react'
 import { CONTA } from '@/config/navegacion'
 import type { Pantalla, Tarjeta, TipoTarjeta } from './datosMenu'
@@ -48,6 +48,8 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
       'Lista a medida',
       // LAB9a · Los vencimientos de contratos de todas las empresas, con su número (pasado o a 7 días).
       { pantalla: { id: 'laboralVencimientos', nombre: 'Contratos que vencen', icono: CalendarClock, ruta: 'laboral/vencimientos', segun: true, cuenta: ['vencimientos'] } },
+      // CNO1 · Quién no tiene código de ocupación, en todas las empresas.
+      { pantalla: { id: 'laboralCno', nombre: 'CNO de la plantilla', icono: IdCard, ruta: 'laboral/cno', segun: true } },
       // LAB3a · En un despacho: la gente de todos sus clientes (no solo de la empresa abierta).
       { corto: 'De todos los clientes', pantalla: { id: 'laboralTodas', nombre: 'Trabajadores de todos los clientes', icono: UsersRound, ruta: 'laboral/empresas', solo: 'asesoria', segun: true } },
       // ALT1b · Dar de alta a un trabajador (formulario entero).

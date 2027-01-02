@@ -29,6 +29,8 @@ export const PESTANAS_LABORAL: Pestana[] = [
   { ...lab('empresas', 'Todas las empresas', 'empresa', 'empresas'), solo: 'asesoria' },
   // LAB9a · Lo que vence en los contratos de todas las empresas.
   lab('vencimientos', 'Vencimientos', 'fecha', 'vencimientos'),
+  // CNO1 · El código de ocupación de toda la plantilla, de todas las empresas.
+  lab('cno', 'CNO de la plantilla', 'certificados', 'cno'),
   lab('equipo', 'Equipo', 'usuarios', ''),
   lab('alta', 'Dar de alta', 'nuevo', 'alta', 'Personas'),
   lab('ahora', 'Ahora mismo', 'vigilancia', 'ahora-mismo'),
