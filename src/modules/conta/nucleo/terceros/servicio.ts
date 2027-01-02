@@ -172,7 +172,7 @@ export async function vecinos(accountId: string, companyId: string, tipo: TipoTe
 /** Su mayor: los apuntes de su subcuenta (la pestaña «Movimientos» y la de «Saldos»). */
 export async function movimientos(accountId: string, companyId: string, subcuentaId: string): Promise<Movimiento[]> {
   const ap = await apuntesDeCuentas(accountId, companyId, [subcuentaId])
-  return ap.map((a) => ({ fecha: a.fecha, documento: a.documento, concepto: a.concepto, debe: a.debe, haber: a.haber, asiento: a.enlace?.id ?? null, anulado: !!a.asiento?.anulado }))
+  return ap.map((a) => ({ fecha: a.fecha, documento: a.documento, concepto: a.concepto, debe: a.debe, haber: a.haber, asiento: a.enlace?.id ?? null, anulado: !!(a.asiento?.anulado || a.asiento?.contra) }))
 }
 
 // ── Guardar ────────────────────────────────────────────────────────────────

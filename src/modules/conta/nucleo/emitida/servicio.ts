@@ -27,7 +27,7 @@ import { crearCuentaCliente } from '@/modules/conta/services/tercerosService'
 import { validar } from '@/modules/conta/services/diarioService'
 import { leerExpedidaPdf } from '@/modules/conta/services/documentosService'
 import { urlDelPdf } from '@/modules/conta/services/ventasService'
-import type { Apunte } from '@/modules/conta/lib/cuentasProveedor'
+import { sinAnulados, type Apunte } from '@/modules/conta/lib/cuentasProveedor'
 import { cuentasParaMover } from '@/modules/conta/lib/cuentasParaMover'
 import { lineasParaLaBase, type BorradorEmitida, type CuentasEmitida, type QueHaceElCobro } from './asiento'
 
@@ -149,7 +149,7 @@ export async function deLaEmpresa(accountId: string, companyId: string, hoy: str
 /** El mayor del cliente (su 430): los apuntes validados, y lo que nos debe a hoy (debe − haber). */
 export async function mayorDelCliente(accountId: string, companyId: string, subcuentaId: string, hoy: string): Promise<{ apuntes: Apunte[]; saldo: number }> {
   const todos = await apuntesDeCuentas(accountId, companyId, [subcuentaId])
-  const apuntes = todos.filter((a) => a.fecha <= hoy && !a.asiento?.anulado)
+  const apuntes = sinAnulados(todos).filter((a) => a.fecha <= hoy)
   const saldo = apuntes.reduce((t, a) => t + Math.round(a.debe * 100) - Math.round(a.haber * 100), 0) / 100
   return { apuntes, saldo }
 }
