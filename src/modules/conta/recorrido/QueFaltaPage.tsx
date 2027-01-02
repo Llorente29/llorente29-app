@@ -22,7 +22,7 @@ const clientes = (n: number) => (n === 1 ? '1 cliente' : `${num(n)} clientes`)
 const limpio = (enParte: boolean) => (enParte ? 'Nada en lo mirado' : 'Al día')
 
 function CeldaPaso({ c, titulo, enParte }: { c: Celda; titulo: string; enParte: boolean }) {
-  const [texto, tono] = c.faltan ? [num(c.faltan), 'falta'] : c.sin ? ['No se comprueba', 'sin'] : c.noToca ? ['No aplica', 'nada'] : c.curso ? [`${num(c.curso)} en curso`, 'nada'] : [limpio(enParte), enParte ? 'nada' : 'bien']
+  const [texto, tono] = c.faltan ? [num(c.faltan), 'falta'] : c.guardados ? [`${num(c.guardados)} en su carpeta, sin leer`, 'sin'] : c.sin ? ['No se comprueba', 'sin'] : c.noToca ? ['No aplica', 'nada'] : c.curso ? [`${num(c.curso)} en curso`, 'nada'] : [limpio(enParte), enParte ? 'nada' : 'bien']
   return <td data-titulo={titulo}><span className="qf-celda" data-tono={tono}>{texto}</span>{c.faltan > 0 && c.sin && <span className="qf-y-sin">y no se comprueba todo</span>}</td>
 }
 
@@ -44,6 +44,7 @@ function Documento({ d, abrir }: { d: DocRecorrido; abrir: (d: DocRecorrido) => 
 
 const DETRAS: readonly { grupo: GrupoDoc; titulo: (n: number) => string }[] = [
   { grupo: 'curso', titulo: (n) => `En curso (${num(n)})` },
+  { grupo: 'guardado', titulo: (n) => `Guardados en su carpeta de Drive, que Sumied no lee (${num(n)})` },
   { grupo: 'aparte', titulo: (n) => `Apartados, no son facturas suyas o son anteriores (${num(n)})` },
 ]
 

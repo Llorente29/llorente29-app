@@ -2,7 +2,7 @@
  "_que": "REC1 · qué falta por llegar: seis funciones que solo leen. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2027-01-02T07:45Z",
  "tanda": {
-  "supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql": "f084aa7b12d21ff05fd9a12a90bc2a80"
+  "supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql": "8b2619263d47d57c82ba12b1a35513de"
  },
  "contexto": {
   "tablas": [

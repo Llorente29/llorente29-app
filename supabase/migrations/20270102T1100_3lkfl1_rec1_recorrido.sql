@@ -6,7 +6,7 @@
 --   2. En Sumied, sin validar: las recibidas que esperan (la misma regla que _conta_factura_espera, más los borradores y las que tienen discrepancias).
 --   3. Validado y no está en Cegid: _conta_erp10_gastos_sin_entrar y _conta_erp10_emitidas_sin_entrar, las de los avisos de cada día.
 -- Lo que Sumied no puede saber se dice («no se comprueba») con su porqué; nunca sale como cero.
---   · _conta_recorrido_docs: cada documento. grupo: falta · curso (se está haciendo) · aparte (apartado a propósito: se enseña, no cuenta como que falta).
+--   · _conta_recorrido_docs: cada documento. grupo: falta · curso (se está haciendo) · guardado (en la carpeta de quien no lleva la contabilidad) · aparte (apartado a propósito: se enseña, no cuenta como que falta).
 --   · _conta_recorrido_sin: qué no se comprueba de cada empresa. _conta_recorrido_fuentes: qué no se comprueba de cada entrada.
 --   · conta_recorrido_leer (los recuentos) y conta_recorrido_cliente (los documentos de uno): las dos, solo administrador o encargado. Los recuentos salen de la
 --     misma lista que se abre: no pueden decir otra cosa.
@@ -83,6 +83,21 @@ begin
     from public.conta_drive_carpeta k
     join lateral (select x.quedan, x.acabada_at from public.conta_drive_pasada x where x.carpeta_id = k.id and x.acabada_at is not null order by x.empezada_at desc limit 1) p on true
    where k.account_id = p_cuenta and k.activa and p.quedan > 0;
+
+  -- Lo copiado a la carpeta de un cliente cuya carpeta Sumied no lee: está en Drive y no pasa de ahí. Con la contabilidad aquí o en otra cuenta, falta; sin ella, «guardado» (se
+  -- enseña con su número y no cuenta como que falta). Lo que ya entró en la bandeja por otro lado, no. Y la cola de lo que aún no se ha podido copiar.
+  return query
+  select g.party_id, null::uuid, 1, g.origen, case when e.company_id is null then 'guardado' else 'falta' end, 'guardado'::text, g.id::text, g.nombre, g.ruta_drive, coalesce(g.guardado_at, g.creado_at), null::numeric,
+         'Está guardado en su carpeta de Drive y Sumied no lee esa carpeta.'::text, 1, case when g.drive_id ~ '^[A-Za-z0-9_-]{10,100}$' then 'https://drive.google.com/file/d/' || g.drive_id || '/view' end
+    from public.conta_drive_guardado g
+    left join lateral (select c.id as company_id from public.conta_despacho_empresa d join public.company c on c.id = d.company_id and c.is_active where d.account_id = p_cuenta and d.party_id = g.party_id limit 1) e on true
+   where g.account_id = p_cuenta and g.estado = 'guardado'
+     and not exists (select 1 from public.conta_despacho_empresa d join public.conta_drive_carpeta k on k.company_id = d.company_id and k.activa where d.account_id = p_cuenta and d.party_id = g.party_id)
+     and not exists (select 1 from public.document_inbox i where i.account_id = p_cuenta and i.sha256 = g.sha256 and i.status <> 'descartado')
+  union all
+  select g.party_id, null::uuid, 1, g.origen, case when g.estado = 'saltado' then 'aparte' when g.estado = 'pendiente' and g.creado_at > now() - interval '24 hours' then 'curso' else 'falta' end, 'guardado', g.id::text, g.nombre,
+         null::text, g.creado_at, null::numeric, coalesce(g.motivo, 'Espera a copiarse a su carpeta de Drive.'), 1, null::text
+    from public.conta_drive_guardado g where g.account_id = p_cuenta and g.mensaje_id is null and g.estado in ('pendiente', 'error', 'saltado');
 
   -- La bandeja: el correo de facturas de cada empresa, el portal, lo subido a mano y las respuestas a «pedir la factura». Lo de Drive ya está arriba.
   return query

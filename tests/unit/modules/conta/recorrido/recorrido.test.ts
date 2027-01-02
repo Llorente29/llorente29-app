@@ -21,7 +21,7 @@ const de = (n: string) => R.clientes.find((c) => c.nombre === n)!
 
 describe('las celdas', () => {
   it('lo que no se comprueba lleva su porqué, y no es un cero comprobado', () => {
-    expect(celda(R, de('Brezo'), 1, null)).toEqual({ faltan: 0, curso: 0, sin: 'No tiene carpeta.' })
+    expect(celda(R, de('Brezo'), 1, null)).toEqual({ faltan: 0, curso: 0, guardados: 0, sin: 'No tiene carpeta.' })
     expect(celda(R, de('Brezo'), 2, null).sin).toBeNull()
     expect(celda(R, de('Encina'), 3, null).sin).toMatch(/otra cuenta/)
   })
@@ -36,6 +36,11 @@ describe('las celdas', () => {
     expect(celda(R, de('Cedro'), 1, 'correo').sin).toBe('Está apagado.')
     expect(sinMirar(R).map((f) => f.id)).toEqual(['correo', 'personales'])
     expect(sinMirar({ fuentes: {} })).toEqual([])
+  })
+  it('lo guardado en una carpeta que no se lee se ve con su número y no cuenta como que falta', () => {
+    const d = cliente({ nombre: 'Fresno', contabilidad: 'ninguna', docs: [[1, 'correo', 'guardado', 6]] })
+    expect(celda(R, d, 1, null)).toMatchObject({ faltan: 0, guardados: 6 })
+    expect(filasDe({ ...R, clientes: [de('Dalia'), d] }, { paso: 1, fuente: null, busca: '' }).map((x) => x.cliente.nombre)).toEqual(['Fresno', 'Dalia'])
   })
   it('el total del paso, con los que no se comprueban aparte', () => {
     expect(totalDelPaso(R, 1, null)).toEqual({ faltan: 3, curso: 4, sin: 3 })

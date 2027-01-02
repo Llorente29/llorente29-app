@@ -35,6 +35,14 @@ insert into public.conta_drive_correo (buzon_id, gmail_id, account_id, estado, m
 insert into public.conta_drive_whatsapp (account_id, ref, nombre, momento_at, archivos, party_id, estado, motivo, adjuntos) values
   (pg_temp.i('a0'), 'bitrix:1', 'Este', now(), '[]', pg_temp.i('f3'), 'falta', 'fallo', '[{"n":"foto.jpg","e":"falta","m":"fallo"}]'),
   (pg_temp.i('a0'), 'bitrix:2', 'Norte', now(), '[]', pg_temp.i('f1'), 'completo', null, '[{"n":"bien.jpg","e":"guardado"}]');
+-- Copiado a la carpeta: el de Norte se lee y no sale; los de Este (sin empresa, y dado de baja) y Oeste, sí, menos el que ya entró en la bandeja. Uno de la cola, atascado.
+insert into public.conta_crm_cliente_estado (account_id, party_id, estado, porque) values (pg_temp.i('a0'), pg_temp.i('f3'), 'inactivo', 'Prueba');
+insert into public.conta_drive_guardado (account_id, party_id, origen, mensaje_id, nombre, sha256, estado, motivo, folder_id, guardado_at, creado_at) values
+  (pg_temp.i('a0'), pg_temp.i('f1'), 'correo', pg_temp.i('01'), 'norte.pdf', repeat('1', 64), 'guardado', null, 'n', now(), now()),
+  (pg_temp.i('a0'), pg_temp.i('f3'), 'correo', pg_temp.i('02'), 'este1.pdf', repeat('2', 64), 'guardado', null, 'e', now(), now()), (pg_temp.i('a0'), pg_temp.i('f3'), 'correo', pg_temp.i('03'), 'este2.pdf', repeat('3', 64), 'guardado', null, 'e', now(), now()),
+  (pg_temp.i('a0'), pg_temp.i('f3'), 'correo', pg_temp.i('04'), 'entro.pdf', repeat('4', 64), 'guardado', null, 'e', now(), now()), (pg_temp.i('a0'), pg_temp.i('f4'), 'whatsapp', pg_temp.i('05'), 'oeste.jpg', repeat('5', 64), 'guardado', null, 'o', now(), now()),
+  (pg_temp.i('a0'), pg_temp.i('f3'), 'whatsapp', null, 'atascado.pdf', repeat('6', 64), 'pendiente', null, null, null, now() - interval '3 days');
+insert into public.document_inbox (account_id, channel, status, sha256, file_name, supplier_invoice_id) values (pg_temp.i('a0'), 'subida', 'factura', repeat('4', 64), 'entro.pdf', pg_temp.i('71'));
 -- Drive: Norte tiene carpeta leída; Sur, ninguna.
 insert into public.conta_drive_carpeta (id, account_id, company_id, folder_id, desde, activa, ultima_pasada_at) values (pg_temp.i('d2'), pg_temp.i('a0'), pg_temp.i('c1'), 'carpetaInventada01', '2026-10-01', true, now());
 insert into public.conta_drive_fichero (carpeta_id, account_id, company_id, drive_id, md5, nombre, estado, texto, visto_at) values
@@ -77,8 +85,8 @@ begin
   if (select jsonb_agg(x order by x::text) from jsonb_array_elements(n -> 'Sin cliente conocido' -> 'docs') x) is distinct from
      (select jsonb_agg(x order by x::text) from jsonb_array_elements('[[1,"correo","falta",1],[1,"facturas","falta",1]]'::jsonb) x) then
     raise exception 'REC1 1 · Sin cliente: %', n -> 'Sin cliente conocido' -> 'docs'; end if;
-  if n -> 'Este Inventada' ->> 'contabilidad' <> 'ninguna' or jsonb_array_length(n -> 'Este Inventada' -> 'docs') <> 3 or not n -> 'Este Inventada' -> 'docs' @> '[[1,"whatsapp","falta",1]]' then raise exception 'REC1 1 · Este: %', n -> 'Este Inventada'; end if;
-  if n -> 'Oeste Inventada' ->> 'contabilidad' <> 'otra_cuenta' or jsonb_array_length(n -> 'Oeste Inventada' -> 'docs') <> 1 then raise exception 'REC1 7 · Oeste: %', n -> 'Oeste Inventada'; end if;
+  if n -> 'Este Inventada' ->> 'contabilidad' <> 'ninguna' or jsonb_array_length(n -> 'Este Inventada' -> 'docs') <> 4 or not n -> 'Este Inventada' -> 'docs' @> '[[1,"whatsapp","falta",2],[1,"correo","guardado",2]]' then raise exception 'REC1 1 · Este: %', n -> 'Este Inventada'; end if;
+  if n -> 'Oeste Inventada' ->> 'contabilidad' <> 'otra_cuenta' or jsonb_array_length(n -> 'Oeste Inventada' -> 'docs') <> 2 or not n -> 'Oeste Inventada' -> 'docs' @> '[[1,"whatsapp","falta",1]]' then raise exception 'REC1 7 · Oeste: %', n -> 'Oeste Inventada'; end if;
   if jsonb_array_length(v -> 'clientes') <> 5 then raise exception 'REC1 1 · clientes: %', v -> 'clientes'; end if;
   -- 3 · lo que no se comprueba.
   if n -> 'Norte Inventada, S.L.' -> 'sin' ? '1' then raise exception 'REC1 3 · la carpeta de Norte se ha leído: %', n -> 'Norte Inventada, S.L.' -> 'sin'; end if;

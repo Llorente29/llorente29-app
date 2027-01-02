@@ -4,8 +4,8 @@
 import { rpc } from '@/modules/conta/services/bd'
 
 export type Paso = 1 | 2 | 3
-/** falta: se ha quedado parado · curso: se está haciendo · aparte: se apartó a propósito. */
-export type GrupoDoc = 'falta' | 'curso' | 'aparte'
+/** falta: se ha quedado parado · curso: se está haciendo · guardado: en la carpeta de quien no lleva la contabilidad aquí · aparte: se apartó a propósito. */
+export type GrupoDoc = 'falta' | 'curso' | 'guardado' | 'aparte'
 export interface ClienteRecorrido {
   /** La empresa, la ficha o «sin» (no se sabe de quién es). */
   clave: string; nombre: string; nif: string | null; company_id: string | null; party_id: string | null

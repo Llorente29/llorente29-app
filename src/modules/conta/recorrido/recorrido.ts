@@ -2,7 +2,7 @@
 //
 // REC1 · Lo que dice «Qué falta por llegar»: los números de cada paso, cada entrada y cada cliente. Puro. Lo que no se comprueba nunca sale como cero.
 import { porqueDelAdjunto, porqueDelCorreo } from '@/modules/conta/automatizacion/porQueFalta'
-import type { ClienteRecorrido, DocRecorrido, Paso, Recorrido } from '@/modules/conta/services/recorridoService'
+import type { ClienteRecorrido, DocRecorrido, GrupoDoc, Paso, Recorrido } from '@/modules/conta/services/recorridoService'
 
 export const PASOS: readonly { paso: Paso; titulo: string; corto: string }[] = [
   { paso: 1, titulo: 'Recibido y no está en Sumied', corto: 'No está en Sumied' },
@@ -18,14 +18,14 @@ export const FUENTES: readonly { id: string; nombre: string; /** Solo sale si se
 export const nombreFuente = (id: string) => FUENTES.find((f) => f.id === id)?.nombre ?? id
 
 /** faltan: cuántos · sin: por qué no se comprueba (del todo) · al dia: comprobado y nada · no_toca: ese paso no es suyo. */
-export type Celda = { faltan: number; curso: number; sin: string | null; noToca?: boolean }
+export type Celda = { faltan: number; curso: number; /** En su carpeta de Drive, que Sumied no lee. */ guardados: number; sin: string | null; noToca?: boolean }
 export type Filtro = { paso: Paso | null; fuente: string | null; busca: string }
 export interface FilaCliente { cliente: ClienteRecorrido; celdas: [Celda, Celda, Celda]; faltan: number }
 
-const suma = (c: ClienteRecorrido, paso: Paso | null, fuente: string | null, grupo: 'falta' | 'curso' | 'aparte') =>
+const suma = (c: ClienteRecorrido, paso: Paso | null, fuente: string | null, grupo: GrupoDoc) =>
   c.docs.reduce((s, [p, f, g, n]) => s + (g === grupo && (paso === null || p === paso) && (fuente === null || f === fuente) ? n : 0), 0)
 
-const SIN_CONTABILIDAD = 'No lleva la contabilidad en Sumied: lo que manda se guarda en su carpeta y no pasa de ahí.'
+const SIN_CONTABILIDAD = 'No lleva la contabilidad en Sumied: lo que manda se guarda en su carpeta de Drive, y su carpeta no se lee.'
 const EN_OTRA_CUENTA = 'Su contabilidad está en otra cuenta de Sumied. Ábrela allí para ver lo suyo.'
 
 /** Por qué no se comprueba un paso de un cliente (o una sola entrada), o null si se comprueba. En el paso 1, lo que dice la base de cada empresa es su carpeta de Drive:
@@ -43,7 +43,7 @@ export const sinMirar = (r: Pick<Recorrido, 'fuentes'>) => entradas({ ...r, clie
 export function celda(r: Pick<Recorrido, 'fuentes'>, c: ClienteRecorrido, paso: Paso, fuente: string | null): Celda {
   const faltan = suma(c, paso, fuente, 'falta')
   const noToca = paso > 1 && (c.contabilidad === 'ninguna' || c.contabilidad === 'nadie') && !faltan
-  return { faltan, curso: suma(c, paso, fuente, 'curso'), sin: noToca ? null : porqueNo(r, c, paso, fuente), ...(noToca ? { noToca } : {}) }
+  return { faltan, curso: suma(c, paso, fuente, 'curso'), guardados: suma(c, paso, fuente, 'guardado'), sin: noToca ? null : porqueNo(r, c, paso, fuente), ...(noToca ? { noToca } : {}) }
 }
 
 const llano = (x: string) => x.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -54,9 +54,9 @@ export function filasDe(r: Recorrido, f: Filtro): FilaCliente[] {
   return r.clientes
     .map((cliente): FilaCliente => ({ cliente, celdas: [celda(r, cliente, 1, f.fuente), celda(r, cliente, 2, f.fuente), celda(r, cliente, 3, f.fuente)], faltan: suma(cliente, f.paso, f.fuente, 'falta') }))
     .filter(({ cliente, celdas }) => (!b || llano(`${cliente.nombre} ${cliente.nif ?? ''}`).includes(b))
-      && (f.fuente === null || celdas.some((x) => x.faltan || x.curso))
+      && (f.fuente === null || celdas.some((x) => x.faltan || x.curso || x.guardados))
       && (f.paso === null || celdas[f.paso - 1].faltan > 0 || celdas[f.paso - 1].curso > 0 || (f.fuente === null && !!celdas[f.paso - 1].sin)))
-    .sort((x, y) => Number(y.cliente.clave === 'sin' && y.faltan > 0) - Number(x.cliente.clave === 'sin' && x.faltan > 0) || y.faltan - x.faltan || x.cliente.nombre.localeCompare(y.cliente.nombre, 'es'))
+    .sort((x, y) => Number(y.cliente.clave === 'sin' && y.faltan > 0) - Number(x.cliente.clave === 'sin' && x.faltan > 0) || y.faltan - x.faltan || y.celdas[0].guardados - x.celdas[0].guardados || x.cliente.nombre.localeCompare(y.cliente.nombre, 'es'))
 }
 
 /** El número de arriba de un paso, y cuántos clientes no se comprueban en él. */
