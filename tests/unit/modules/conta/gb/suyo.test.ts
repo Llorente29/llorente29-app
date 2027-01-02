@@ -2,7 +2,7 @@
 // (supabase/functions/conta-bitrix-pestana/suyo.ts). Todo inventado (T11).
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { modeloPestana, reciboPrevisto } from '@/publicas/bitrixPestanaModelo'
+import { modeloPestana, pendientesDe, reciboPrevisto } from '@/publicas/bitrixPestanaModelo'
 import { veLaFicha } from '../../../../../supabase/functions/conta-bitrix-pestana/puro'
 import { soloLoSuyo } from '../../../../../supabase/functions/conta-bitrix-pestana/suyo'
 import { clientes, conNiveles, Q, respuesta } from '../../../../e2e/conta/gb/respuesta'
@@ -48,6 +48,10 @@ describe('la respuesta de la pestaña de Bitrix24', () => {
     const m = modeloPestana(soloLoSuyo(r), HOY)!
     expect(m.antes).toBe('Antes de noviembre, sin confirmar: 60,50 €. No suma en «Debe» y no se reclama.')
     expect((soloLoSuyo(r).clientes as Record<string, unknown>).motor_bd).toEqual([])
+    // Con el motor, un cobro fallido del historial no sale como pendiente.
+    expect(pendientesDe({ ...m, cobros: [{ fecha: '4 sept', importe: '60,50 €', estado: 'Devuelto', tono: 'mal' }] }, null).filter((x) => x.etiqueta === 'Cobros' && x.tono === 'mal' && x.texto.startsWith('Recibo'))).toEqual([])
+    // Y el motor se pregunta solo a las empresas que cobran.
+    expect(readFileSync('supabase/functions/conta-bitrix-pestana/index.ts', 'utf8')).toContain('Array.isArray(cl.cuotas_gc)')
   })
   it('Bitrix24 tiene que devolver, a quien mira, la ficha que pide', () => {
     expect(veLaFicha({ result: { ID: '123' } }, '123')).toBe(true)

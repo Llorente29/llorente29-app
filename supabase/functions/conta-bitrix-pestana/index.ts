@@ -224,7 +224,8 @@ async function lectura(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok
     // CLI30 · «Debe» del motor de impagados y lo de antes de noviembre: SOLO lo de este cliente (al navegador no va lo de nadie más).
     const cliente = String(d.cliente ?? '')
     const suyo = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]) : []).filter((f) => String(f.party_id) === cliente)
-    const empresas = (Array.isArray(d.empresas) ? (d.empresas as Record<string, unknown>[]) : []).map((e) => String(e.id))
+    // Solo las empresas que cobran (las de cuotas_gc), como Sumied: d.empresas trae todas las de la cuenta, cientos.
+    const empresas = [...new Set((Array.isArray(cl.cuotas_gc) ? (cl.cuotas_gc as Record<string, unknown>[]) : []).map((c) => String(c.empresa_id)))]
     const [antes, ...motor] = await Promise.all([
       db.rpc('conta_clientes_antes_de_noviembre', { p_cuenta: cuenta }),
       ...empresas.map((e) => db.rpc('conta_impagados', { p_company: e, p_hoy: null })),

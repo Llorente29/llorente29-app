@@ -67,6 +67,8 @@ export interface Pestana {
   aviso: { texto: string; tono: Tono } | null
   /** CLI30 · Antes de noviembre sin pago comprobado, en una frase; o nada. No suma en lo que debe. */
   antes: string | null
+  /** CLI30 · «Debe» viene del motor: lo pendiente no se deduce del historial de cobros. */
+  deudaDelMotor: boolean
   mesRecibo: string
   recibo: { texto: string; detalle: string; importe: string; porque: string[] }[]
   totalRecibo: string
@@ -112,6 +114,7 @@ export function modeloPestana(r: Fila, hoy: string): Pestana | null {
     cliente: String(r.cliente_nombre ?? f.nombre ?? 'Cliente'), clienteId, empresaId: f.empresaId ?? null,
     emisora: f.empresa ?? null, situacion, desde: m.clienteDesde,
     clienteDesde: m.clienteDesde ? m.clienteDesde.replace(/^Cobra desde /, '').replace(/^./, (c) => c.toUpperCase()) : null, personaDeContacto: !!r.de_empresa, aviso,
+    deudaDelMotor: !!d.motor,
     antes: f.antesCent > 0 ? `${ANTES_NOMBRE}: ${euros(f.antesCent)}. ${ANTES_NOTA}` : null,
     mesRecibo: m.mesRecibo,
     recibo: m.recibo.map((l) => ({ texto: l.texto, detalle: l.detalle, importe: l.importe, porque: l.etiquetas })),
@@ -276,7 +279,8 @@ export interface Pendiente { area: Exclude<Area, 'resumen'>; etiqueta: string; t
 /** «Lo pendiente con este cliente»: cada línea lleva a su pestaña. */
 export function pendientesDe(p: Pestana, pt: Portal | null): Pendiente[] {
   const out: Pendiente[] = []
-  const devueltos = p.cobros.filter((c) => c.tono === 'mal')
+  // Con el motor, un recibo fallido del historial puede ser de antes de noviembre o estar ya pagado: manda el aviso.
+  const devueltos = p.deudaDelMotor ? [] : p.cobros.filter((c) => c.tono === 'mal')
   for (const c of devueltos) out.push({ area: 'cobros', etiqueta: 'Cobros', tono: 'mal', texto: `Recibo del ${c.fecha} ${c.estado.toLowerCase()} · ${c.importe}`, boton: 'Resolver' })
   if (!devueltos.length && p.aviso?.tono === 'mal') out.push({ area: 'cobros', etiqueta: 'Cobros', tono: 'mal', texto: p.aviso.texto, boton: 'Resolver' })
   for (const x of p.pendientes) out.push({ area: 'cobros', etiqueta: 'Revisar', tono: 'aviso', texto: x.porque, boton: 'Ver' })
