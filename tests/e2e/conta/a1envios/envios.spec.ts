@@ -15,6 +15,7 @@ async function abrir(page: Page, movil: boolean) {
   await expect(page.locator('[data-prueba="marco-menu"]')).toBeVisible({ timeout: 40_000 })
   if (movil) await page.locator('[data-prueba="menu-cajon"]').click()
   await page.locator('[data-prueba="menu-personal"]').click()
+  await page.locator('[data-prueba="menu-panel-personal"]').getByRole('button', { name: 'Seguros sociales', exact: true }).click()
   await page.locator('[data-prueba="menu-ir-laboralEnvios"]').click()
   await expect(page).toHaveURL(/\/conta\/laboral\/envios/, { timeout: 30_000 })
   await expect(page.locator('[data-prueba="laboral-envios"] h1')).toContainText('Control de envíos', { timeout: 30_000 })
