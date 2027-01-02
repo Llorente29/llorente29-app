@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20270102_3lkfl1_rec1_recorrido_prueba.sql
 --
--- SOLO STAGING. Prueba de la 20270102T1000 (REC1 · qué falta por llegar). En una transacción con ROLLBACK. Todo inventado.
+-- SOLO STAGING. Prueba de la 20270102T1100 (REC1 · qué falta por llegar). En una transacción con ROLLBACK. Todo inventado.
 --   1 · Cada entrada sale con su grupo y a nombre de quien toca. 2 · Lo que llegó bien no sale. 3 · Lo que no se comprueba se dice con su porqué. 4 · Los recuentos son los de la
 --   lista que se abre, cliente a cliente. 5 · El cortado dice su total. 6 · Solo un administrador o encargado de la cuenta; otro, no. 7 · Otra cuenta no se cuela.
 \set ON_ERROR_STOP 1
@@ -10,8 +10,8 @@ do $$ begin
     raise exception 'PRUEBA REC1: esta base tiene cuentas de producción. No se toca nada.';
   end if;
 end $$;
-\i supabase/migrations/20270102T1000_3lkfl1_rec1_recorrido.sql
-\i supabase/migrations/20270102T1000_3lkfl1_rec1_recorrido.sql
+\i supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql
+\i supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql
 set local session_replication_role = replica;
 create function pg_temp.i(n text) returns uuid language sql immutable as $$ select ('9b040000-0000-4000-8000-0000000000' || n)::uuid $$;
 insert into public.accounts (id, name, slug, tax_advisor_since) values (pg_temp.i('a0'), 'Despacho de Prueba REC1', 'prueba-rec1', now()), (pg_temp.i('b0'), 'Ajena de Prueba REC1', 'prueba-rec1-b', null);
@@ -31,6 +31,10 @@ insert into public.conta_drive_correo (buzon_id, gmail_id, account_id, estado, m
   (pg_temp.i('d1'), 'g3', pg_temp.i('a0'), 'completo', null, pg_temp.i('f1'), 'Bien', 'norte@prueba.example', now(), '[{"n":"bien.pdf","e":"guardado"}]'),
   (pg_temp.i('d1'), 'g4', pg_temp.i('a0'), 'mirando', null, pg_temp.i('f3'), 'En ello', 'este@prueba.example', now(), '[]'),
   (pg_temp.i('d1'), 'g5', pg_temp.i('a0'), 'falta', 'sin_carpeta', pg_temp.i('f4'), 'Oeste', 'oeste@prueba.example', now(), '[]');
+-- WhatsApp: uno de Este que falta y uno de Norte ya copiado.
+insert into public.conta_drive_whatsapp (account_id, ref, nombre, momento_at, archivos, party_id, estado, motivo, adjuntos) values
+  (pg_temp.i('a0'), 'bitrix:1', 'Este', now(), '[]', pg_temp.i('f3'), 'falta', 'fallo', '[{"n":"foto.jpg","e":"falta","m":"fallo"}]'),
+  (pg_temp.i('a0'), 'bitrix:2', 'Norte', now(), '[]', pg_temp.i('f1'), 'completo', null, '[{"n":"bien.jpg","e":"guardado"}]');
 -- Drive: Norte tiene carpeta leída; Sur, ninguna.
 insert into public.conta_drive_carpeta (id, account_id, company_id, folder_id, desde, activa, ultima_pasada_at) values (pg_temp.i('d2'), pg_temp.i('a0'), pg_temp.i('c1'), 'carpetaInventada01', '2026-10-01', true, now());
 insert into public.conta_drive_fichero (carpeta_id, account_id, company_id, drive_id, md5, nombre, estado, texto, visto_at) values
@@ -73,14 +77,14 @@ begin
   if (select jsonb_agg(x order by x::text) from jsonb_array_elements(n -> 'Sin cliente conocido' -> 'docs') x) is distinct from
      (select jsonb_agg(x order by x::text) from jsonb_array_elements('[[1,"correo","falta",1],[1,"facturas","falta",1]]'::jsonb) x) then
     raise exception 'REC1 1 · Sin cliente: %', n -> 'Sin cliente conocido' -> 'docs'; end if;
-  if n -> 'Este Inventada' ->> 'contabilidad' <> 'ninguna' or jsonb_array_length(n -> 'Este Inventada' -> 'docs') <> 2 then raise exception 'REC1 1 · Este: %', n -> 'Este Inventada'; end if;
+  if n -> 'Este Inventada' ->> 'contabilidad' <> 'ninguna' or jsonb_array_length(n -> 'Este Inventada' -> 'docs') <> 3 or not n -> 'Este Inventada' -> 'docs' @> '[[1,"whatsapp","falta",1]]' then raise exception 'REC1 1 · Este: %', n -> 'Este Inventada'; end if;
   if n -> 'Oeste Inventada' ->> 'contabilidad' <> 'otra_cuenta' or jsonb_array_length(n -> 'Oeste Inventada' -> 'docs') <> 1 then raise exception 'REC1 7 · Oeste: %', n -> 'Oeste Inventada'; end if;
   if jsonb_array_length(v -> 'clientes') <> 5 then raise exception 'REC1 1 · clientes: %', v -> 'clientes'; end if;
   -- 3 · lo que no se comprueba.
   if n -> 'Norte Inventada, S.L.' -> 'sin' ? '1' then raise exception 'REC1 3 · la carpeta de Norte se ha leído: %', n -> 'Norte Inventada, S.L.' -> 'sin'; end if;
   if coalesce(n -> 'Sur Inventada, S.L.' -> 'sin' ->> '1', '') not like '%carpeta de Drive%' then raise exception 'REC1 3 · Sur: %', n -> 'Sur Inventada, S.L.' -> 'sin'; end if;
   if coalesce(n -> 'Norte Inventada, S.L.' -> 'sin' ->> '3', '') not like 'Esta empresa no tiene puesta la subida a Cegid.%' then raise exception 'REC1 3 · Cegid: %', n -> 'Norte Inventada, S.L.' -> 'sin'; end if;
-  if not (v -> 'fuentes' ? 'correo') or not (v -> 'fuentes' ? 'personales') then raise exception 'REC1 3 · entradas: %', v -> 'fuentes'; end if;
+  if not (v -> 'fuentes' ? 'correo') or not (v -> 'fuentes' ? 'whatsapp') or not (v -> 'fuentes' ? 'personales') then raise exception 'REC1 3 · entradas: %', v -> 'fuentes'; end if;
   -- 4 · los recuentos, los de la lista.
   for c in select * from jsonb_array_elements(v -> 'clientes') loop
     d := public.conta_recorrido_cliente(pg_temp.i('a0'), c ->> 'clave');
@@ -104,7 +108,7 @@ do $$ begin
   begin perform public.conta_recorrido_cliente(pg_temp.i('a0'), 'sin'); raise exception 'REC1 6 · un trabajador abre'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
-\i supabase/vuelta-atras/20270102T1000_3lkfl1_rec1_recorrido.down.sql
+\i supabase/vuelta-atras/20270102T1100_3lkfl1_rec1_recorrido.down.sql
 do $$ begin if exists (select 1 from pg_proc where proname like '%conta_recorrido%') then raise exception 'REC1 · la vuelta atrás deja algo'; end if; end $$;
 select 'PRUEBA REC1: bien' as resultado;
 rollback;

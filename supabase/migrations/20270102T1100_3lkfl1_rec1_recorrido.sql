@@ -1,4 +1,4 @@
--- supabase/migrations/20270102T1000_3lkfl1_rec1_recorrido.sql
+-- supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql
 --
 -- REC1 · QUÉ FALTA POR LLEGAR (Julio, 02/01/2027: «qué hay en drive o mail que no se haya subido a sumied y qué hay en sumied que no se haya subido a cegid»,
 -- «tiene que recoger cualquier fuente que se use para recibir documentos»). Una sola lista con todo lo que se ha quedado a mitad de camino, en tres pasos:
@@ -11,7 +11,7 @@
 --   · conta_recorrido_leer (los recuentos) y conta_recorrido_cliente (los documentos de uno): las dos, solo administrador o encargado. Los recuentos salen de la
 --     misma lista que se abre: no pueden decir otra cosa.
 -- Solo AÑADE seis funciones que SOLO LEEN. Ni tablas, ni filas, ni relojes. Nada en el camino del pedido.
--- Vuelta atrás: supabase/vuelta-atras/20270102T1000_3lkfl1_rec1_recorrido.down.sql
+-- Vuelta atrás: supabase/vuelta-atras/20270102T1100_3lkfl1_rec1_recorrido.down.sql
 
 set local lock_timeout = '5s';
 
@@ -25,7 +25,6 @@ $$;
 create or replace function public._conta_recorrido_docs(p_cuenta uuid)
 returns table (party_id uuid, company_id uuid, paso integer, fuente text, grupo text, tipo text, ref text, nombre text, detalle text, momento timestamptz, importe numeric, motivo text, n integer, enlace text)
 language plpgsql stable security definer set search_path = public as $$
-declare v_wa jsonb;
 begin
   -- ── 1 · Recibido y no está en Sumied ──────────────────────────────────────────────────────────────────────────────────
   -- El correo del despacho (CTL1): una fila por cada adjunto que falta o, si falta el correo entero, una por el correo.
@@ -39,18 +38,15 @@ begin
     left join lateral (select e.x from jsonb_array_elements(d.adjuntos) e(x) where d.estado in ('falta', 'otros') and e.x ->> 'e' in ('falta', 'a_mano', 'otro')) a on true
    where d.account_id = p_cuenta and d.estado in ('falta', 'otros', 'reintentar', 'mirando');
 
-  -- WhatsApp: la misma forma, cuando esté su control (conta_drive_whatsapp_leer). Hasta entonces, «no se comprueba» (_conta_recorrido_fuentes).
-  if to_regprocedure('public.conta_drive_whatsapp_leer(uuid)') is not null then
-    execute 'select public.conta_drive_whatsapp_leer($1)' into v_wa using p_cuenta;
-    return query
-    select nullif(w.x ->> 'party_id', '')::uuid, null::uuid, 1, 'whatsapp'::text,
-           case when w.x ->> 'estado' in ('reintentar', 'mirando') then 'curso' when w.x ->> 'estado' = 'otros' or w.x ->> 'motivo' in ('automatico', 'despacho') then 'aparte' else 'falta' end,
-           'whatsapp'::text, null::text, coalesce(a.x ->> 'n', w.x ->> 'asunto', 'Fichero de WhatsApp'), w.x ->> 'de', (w.x ->> 'momento_at')::timestamptz, null::numeric,
-           case when a.x ->> 'm' is not null then 'adjunto:' || (a.x ->> 'm') else 'correo:' || coalesce(w.x ->> 'motivo', '') end, 1, null::text
-      from jsonb_array_elements(coalesce(v_wa -> 'lista', '[]'::jsonb)) w(x)
-      left join lateral (select e.x from jsonb_array_elements(case when jsonb_typeof(w.x -> 'adjuntos') = 'array' then w.x -> 'adjuntos' else '[]'::jsonb end) e(x)
-                          where w.x ->> 'estado' in ('falta', 'otros') and e.x ->> 'e' in ('falta', 'a_mano', 'otro')) a on true;
-  end if;
+  -- WhatsApp (WAF1): un mensaje con ficheros, con los mismos estados y motivos que el correo. De la tabla y no de conta_drive_whatsapp_leer, que corta la lista.
+  return query
+  select d.party_id, null::uuid, 1, 'whatsapp'::text,
+         case when d.estado in ('reintentar', 'mirando') then 'curso' when d.estado = 'otros' or d.motivo in ('automatico', 'despacho') then 'aparte' else 'falta' end,
+         'whatsapp'::text, d.ref, coalesce(a.x ->> 'n', 'Mensaje con ficheros'), coalesce(d.nombre, d.contacto), d.momento_at, null::numeric,
+         case when a.x ->> 'm' is not null then 'adjunto:' || (a.x ->> 'm') else 'correo:' || coalesce(d.motivo, '') end, 1, null::text
+    from public.conta_drive_whatsapp d
+    left join lateral (select e.x from jsonb_array_elements(d.adjuntos) e(x) where d.estado in ('falta', 'otros') and e.x ->> 'e' in ('falta', 'a_mano', 'otro')) a on true
+   where d.account_id = p_cuenta and d.estado in ('falta', 'otros', 'reintentar', 'mirando');
 
   -- Las carpetas de Drive: lo último que se sabe de cada fichero.
   return query
@@ -213,8 +209,14 @@ begin
   elsif c.control_entero_at is null then
     return query select 'correo'::text, 'Aún se está mirando lo anterior, desde el ' || to_char(coalesce(c.control_desde, c.guardar_desde) at time zone 'Europe/Madrid', 'DD/MM/YYYY') || '. Lo de los últimos días sí está.';
   end if;
-  if to_regprocedure('public.conta_drive_whatsapp_leer(uuid)') is null and exists (select 1 from public.conta_crm_canal_conversacion w where w.account_id = p_cuenta and w.canal = 'whatsapp') then
-    return query select 'whatsapp'::text, 'Los ficheros que llegan por WhatsApp todavía no se cuadran.'::text;
+  -- WhatsApp llega por la copia de Bitrix24: si está apagada, parada o sin permiso, puede faltar algo (la misma regla que su aviso de cada mañana).
+  if public._conta_drive_whatsapp_desde(p_cuenta) is null then
+    return query select 'whatsapp'::text, 'El guardado en Drive está apagado o sin conectar: no se mira WhatsApp.'::text;
+  elsif not exists (select 1 from public.conta_crm_bitrix_copia b where b.account_id = p_cuenta and b.encendida) then
+    return query select 'whatsapp'::text, 'La copia de Bitrix24, por donde llega WhatsApp, está apagada.'::text;
+  elsif exists (select 1 from public.conta_crm_bitrix_copia b where b.account_id = p_cuenta
+                   and (b.ultima_pasada_at is null or b.ultima_pasada_at < now() - interval '6 hours' or b.ultimo_error is not null or b.ultima_pasada ->> 'avisos' like '%conversaciones de WhatsApp%')) then
+    return query select 'whatsapp'::text, 'La última copia de Bitrix24 no ha podido leer las conversaciones de WhatsApp: puede faltar algo.'::text;
   end if;
   if exists (select 1 from public.conta_crm_canal_buzon b where b.account_id = p_cuenta and b.compartido is not true) then
     return query select 'personales'::text, 'Solo se miran los buzones compartidos del despacho. Lo que un cliente mande al correo de una persona no se ve aquí.'::text;

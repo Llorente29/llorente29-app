@@ -1,4 +1,4 @@
 # REC1 · Qué falta por llegar: lo recibido que no está en Sumied, lo que está sin validar y lo validado que no está en Cegid. Rama claude/project-thread-3lkfl1.
 #   Solo añade seis funciones que solo leen. Ni tablas, ni filas, ni relojes. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
-supabase/migrations/20270102T1000_3lkfl1_rec1_recorrido.sql
+supabase/migrations/20270102T1100_3lkfl1_rec1_recorrido.sql
