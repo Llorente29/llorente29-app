@@ -1,0 +1,11 @@
+[
+ {
+  "id": "2106-1",
+  "pr": 2106,
+  "fecha": "2027-01-02T09:26:08Z",
+  "producto": "sumied",
+  "apartado": "Qué falta por llegar",
+  "frase": "Ves cliente a cliente qué documentos han llegado y no están en Sumied, cuáles faltan por validar y cuáles no están en Cegid, con su porqué.",
+  "ruta": "/conta/despacho/que-falta"
+ }
+]
