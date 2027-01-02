@@ -19,7 +19,7 @@ import { extracto, saldosPorMes, type Apunte, type Naturaleza } from '@/modules/
 
 export interface EjercicioExtracto { code: string; inicio: string; fin: string }
 
-export function ExtractoCuenta({ ejercicios, apuntes, vacio, documento, accion, titulo = 'Extracto', naturaleza = 'acreedora', origen }: {
+export function ExtractoCuenta({ ejercicios, apuntes, vacio, documento, accion, titulo = 'Extracto', naturaleza = 'acreedora', origen, aperturaDe }: {
   ejercicios: readonly EjercicioExtracto[]
   apuntes: readonly Apunte[]
   /** Qué se dice mientras no hay apuntes; recibe el ejercicio que se está mirando. */
@@ -32,6 +32,8 @@ export function ExtractoCuenta({ ejercicios, apuntes, vacio, documento, accion, 
   naturaleza?: Naturaleza
   /** I01e: el origen de cada apunte, en palabras; con él, la columna «Origen». */
   origen?: (a: Apunte) => ReactNode
+  /** SAL3: con cuánto empieza el ejercicio, si no es la suma de lo anterior (gastos, ingresos y la 129); null, la suma de siempre. */
+  aperturaDe?: (inicio: string) => number | null
 }) {
   const hoy = hoyEnMadrid()
   const [vista, setVista] = useState<'apuntes' | 'meses'>('apuntes')
@@ -41,9 +43,10 @@ export function ExtractoCuenta({ ejercicios, apuntes, vacio, documento, accion, 
   const rango = ej ?? { code: hoy.slice(0, 4), inicio: `${hoy.slice(0, 4)}-01-01`, fin: `${hoy.slice(0, 4)}-12-31` }
   const delEjercicio = apuntes.filter((a) => a.fecha >= rango.inicio && a.fecha <= rango.fin)
   const anteriores = apuntes.filter((a) => a.fecha < rango.inicio)
-  const apertura = extracto(anteriores, 0, naturaleza).at(-1)?.saldo ?? 0
+  const puesta = aperturaDe?.(rango.inicio) ?? null
+  const apertura = puesta ?? extracto(anteriores, 0, naturaleza).at(-1)?.saldo ?? 0
   const filas = extracto(delEjercicio, apertura, naturaleza)
-  const meses = saldosPorMes(apuntes, rango, 0, naturaleza)
+  const meses = saldosPorMes(delEjercicio, rango, apertura, naturaleza)
   const v = vacio(rango.code)
   return (
     <Tarjeta titulo={titulo} accion={accion}>

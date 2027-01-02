@@ -47,7 +47,7 @@ import { OPCIONES_POR_DEFECTO, sumasYSaldos, type SaldoPartido } from '@/modules
 import { cuadreConDiario, type AnotacionLibro, type Libro } from '@/modules/conta/lib/libroRegistro'
 import { calcularEstado, mapeoEfectivo, type Modelo } from '@/modules/conta/lib/cuentasAnuales'
 import {
-  aSaldoCuenta, cuentasConSaldo, cuentasDeSuplidos, datosFiscales, leerEjerciciosLibros, leerLibroRegistro, leerLineas, leerMapeo, movimientoIva, movimientos, nombresPgc, planDeEmpresa,
+  aSaldoCuenta, cuentasConSaldo, cuentasDeSuplidos, datosFiscales, leerEjerciciosLibros, leerLibroRegistro, leerLineas, leerMapeo, movimientoIva, movimientos, movimientosConSaldos, movimientosParaAcumular, nombresPgc, planDeEmpresa,
   retenciones, saldosCuentas,
   type Movimiento,
 } from '@/modules/conta/services/librosService'
@@ -206,7 +206,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
     if (que === 'mayor') {
       // Una sola cuenta: solo la suya (como el mayor de hoy, por su prefijo). Si no, todas las del rango.
       const una = rango.desde && rango.desde === rango.hasta ? rango.desde : undefined
-      const ms = await movimientos(accountId!, empresa, ejercicio!.inicio, hasta, una)
+      const ms = await movimientosConSaldos(accountId!, empresa, ejercicio!.inicio, hasta, una)
       const cp = contrapartida ? new Set((await movimientos(accountId!, empresa, desde, hasta, contrapartida)).map((m) => m.entryId)) : null
       return { que: 'mayor', ms, contrapartida: cp }
     }
@@ -215,8 +215,8 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       // E4c · Los movimientos del ejercicio entero (por páginas: la pantalla de antes cortaba en 1.000 filas) y, para
       // comparar, los del ejercicio anterior si está en Sumied.
       const ant = comparar === 'anio' ? (ejs.datos ?? []).filter((e) => e.fin < ejercicio!.inicio).sort((x, y) => y.fin.localeCompare(x.fin))[0] ?? null : null
-      const [ms, plan, msAnt] = await Promise.all([movimientos(accountId!, empresa, ejercicio!.inicio, ejercicio!.fin), planDeEmpresa(accountId!, empresa),
-        ant ? movimientos(accountId!, empresa, ant.inicio, ant.fin) : Promise.resolve(null)])
+      const [ms, plan, msAnt] = await Promise.all([movimientosParaAcumular(accountId!, empresa, ejercicio!.inicio, ejercicio!.fin), planDeEmpresa(accountId!, empresa),
+        ant ? movimientosParaAcumular(accountId!, empresa, ant.inicio, ant.fin) : Promise.resolve(null)])
       // Los nombres de los grupos, subgrupos y cuentas (Nivel del listado), de una vez: cambiar el nivel no vuelve a leer.
       const prefijos = [...new Set([...ms, ...(msAnt ?? [])].flatMap((m) => [1, 2, 3].map((n) => m.cuenta.slice(0, n))))]
       const nombres = await nombresPgc(plan, prefijos)
@@ -232,7 +232,7 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
     if (que === 'suplidos') {
       // Como la pantalla de siempre: el mayor de cada cuenta de suplidos, desde el primer día del ejercicio (el saldo inicial).
       const cuentasSup = await cuentasDeSuplidos(accountId!, empresa)
-      const ms = (await Promise.all(cuentasSup.map((x) => movimientos(accountId!, empresa, ejercicio!.inicio, hasta, x.code)))).flat()
+      const ms = (await Promise.all(cuentasSup.map((x) => movimientosConSaldos(accountId!, empresa, ejercicio!.inicio, hasta, x.code)))).flat()
       const lineas = await lineasDeLosAsientos(accountId!, ms.filter((m) => m.fecha >= desde).map((m) => m.entryId))
       const libroDe = new Map<string, 'expedidas' | 'recibidas'>()
       for (const [e, ls] of lineas) {
@@ -313,12 +313,12 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
       const codigos = ids.map((id) => base.filas.get(id)?.cuenta).filter((x): x is string => !!x)
       const porCuenta = new Map<string, Mov[]>()
       if (codigos.length > 3) {
-        for (const m of await movimientos(accountId, activa.id, ejercicio.inicio, hasta)) {
+        for (const m of await movimientosConSaldos(accountId, activa.id, ejercicio.inicio, hasta)) {
           if (!porCuenta.has(m.cuenta)) porCuenta.set(m.cuenta, [])
           porCuenta.get(m.cuenta)!.push(m)
         }
       } else {
-        for (const c of codigos) porCuenta.set(c, (await movimientos(accountId, activa.id, ejercicio.inicio, hasta, c)).filter((m) => m.cuenta === c))
+        for (const c of codigos) porCuenta.set(c, (await movimientosConSaldos(accountId, activa.id, ejercicio.inicio, hasta, c)).filter((m) => m.cuenta === c))
       }
       let x = base
       // Sumas y saldos acumula desde el primer día del ejercicio (como hoy): sus movimientos, también.

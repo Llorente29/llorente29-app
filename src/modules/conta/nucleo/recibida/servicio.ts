@@ -22,7 +22,7 @@ import { rpc, tabla } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
 import { cargarContexto } from '@/modules/conta/services/propuestasLibroService'
-import type { Apunte } from '@/modules/conta/lib/cuentasProveedor'
+import { sinAnulados, type Apunte } from '@/modules/conta/lib/cuentasProveedor'
 import type { CuentasFicha } from '@/modules/conta/documentos/fichaRecibida'
 import { claseIva, type FichaIva } from '@/modules/conta/lib/ivaProveedor'
 import { esOperacion, operacionDeLaClase, presentadosDe, type Operacion } from './cabecera'
@@ -89,7 +89,7 @@ export async function delProveedor(accountId: string, companyId: string, supplie
 /** El mayor del proveedor: sus apuntes validados, y el saldo a hoy (lo que le debes: haber − debe). */
 export async function mayorDelProveedor(accountId: string, companyId: string, subcuentaId: string, hoy: string): Promise<{ apuntes: Apunte[]; saldo: number }> {
   const todos = await apuntesDeCuentas(accountId, companyId, [subcuentaId])
-  const apuntes = todos.filter((a) => a.fecha <= hoy && !a.asiento?.anulado)
+  const apuntes = sinAnulados(todos).filter((a) => a.fecha <= hoy)
   const saldo = apuntes.reduce((t, a) => t + Math.round(a.haber * 100) - Math.round(a.debe * 100), 0) / 100
   return { apuntes, saldo }
 }

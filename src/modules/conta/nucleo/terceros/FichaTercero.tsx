@@ -100,6 +100,8 @@ export function FichaTercero({ tipo, id: idRuta }: { tipo: TipoTercero; id: stri
     return () => { vivo = false }
   }, [accountId, activa, ficha?.subcuenta, pestana, vuelta])
   const lista = movs?.clave === claveMovs ? movs.lista : null
+  // SAL3 · El ejercicio de «Saldos»: el de hoy, y se puede mirar cualquier otro (en enero, el que acaba).
+  const [ejElegido, setEjElegido] = useState('')
 
   const volver = () => navegar(rutaTerceros())
   const { pedirSalir, aviso: dialogoSalir } = useAvisoSalir({
@@ -290,7 +292,7 @@ export function FichaTercero({ tipo, id: idRuta }: { tipo: TipoTercero; id: stri
 
   // ── Las otras pestañas ──────────────────────────────────────────────────────
   const colSub: Columna[] = [{ clave: 'rol', titulo: 'Para qué', ancho: '30%' }, { clave: 'codigo', titulo: 'Subcuenta', ancho: '18%' }, { clave: 'nombre', titulo: 'Nombre' }]
-  const ejercicio = base.ejercicios.find((e) => hoy >= e.inicio && hoy <= e.fin) ?? base.ejercicios[0] ?? null
+  const ejercicio = base.ejercicios.find((e) => e.id === ejElegido) ?? base.ejercicios.find((e) => hoy >= e.inicio && hoy <= e.fin) ?? base.ejercicios[0] ?? null
   const conS = lista ? conSaldo(lista, tipo) : []
   const saldos = lista && ejercicio ? saldosPorMes(lista, ejercicio) : null
   const colMov: Columna[] = [
@@ -316,6 +318,15 @@ export function FichaTercero({ tipo, id: idRuta }: { tipo: TipoTercero; id: stri
   } else if (pestana === 'Saldos') {
     cuerpo = !sub ? sinSubcuenta : (
       <Bloque titulo={`Saldos de la ${sub.codigo}${ejercicio ? ` · ejercicio ${ejercicio.code}` : ''}`} crece>
+        {base.ejercicios.length > 1 && (
+          <div className="ft-fila">
+            <Casilla rotulo="Ejercicio" htmlFor="ft-ejercicio" mide="corto">
+              <select id="ft-ejercicio" value={ejercicio?.id ?? ''} onChange={(e) => setEjElegido(e.target.value)}>
+                {base.ejercicios.map((e) => <option key={e.id} value={e.id}>{e.code}</option>)}
+              </select>
+            </Casilla>
+          </div>
+        )}
         <Lineas etiqueta="Sus saldos por mes" columnas={colSaldo} filas={saldos?.meses ?? []} elegida={null} vacia={lista ? 'Sin ejercicio.' : 'Leyendo…'}
           celda={(m, c) => c === 'nombre' ? m.nombre : c === 'debe' ? cifra(m.debe) : c === 'haber' ? cifra(m.haber) : cifra(m.saldo)}
           suma={<span className="ft-suma">Apertura {cifra(saldos?.apertura ?? 0)}</span>} />
