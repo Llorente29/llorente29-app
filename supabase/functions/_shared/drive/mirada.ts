@@ -13,20 +13,19 @@ const DE_UNA_VEZ = 40
 const MAX_DENTRO = 2000
 
 export type Hallada = { party_id: string; folder_id: string; nombre: string; ruta: string; por: Por | 'suya'; en_clientes: boolean; de_varios: boolean; dentro: string[] }
-export type PorMirar = { party_id: string; folder_id: string; dentro: string[] }
+export type PorMirar = { party_id: string | null; folder_id: string; dentro: string[] }
 export type Acceso = { correo: string | null; tipo: string; rol: string; heredado: boolean; /** En una carpeta de dentro, no en la del cliente. */ dentro: boolean }
 export type Mano = { correo: string; n: number; ultimo: string }
 export type Mirada = {
-  party_id: string; folder_id: string; ficheros: number | null; hay_mas: boolean; ultimo_en: string | null; ultimo_por: string | null; ultimo_persona_en: string | null
+  party_id: string | null; folder_id: string; ficheros: number | null; hay_mas: boolean; ultimo_en: string | null; ultimo_por: string | null; ultimo_persona_en: string | null
   manos: Mano[]; dueno: string | null; unidad: string | null; accesos: Acceso[]; se_puede_guardar: boolean | null; fallo: string | null
 }
 
-/** Las carpetas de cada cliente: la que usa Sumied y las demás que pueden ser suyas, con todas las de dentro. */
-export function hallar(o: { carpetas: readonly CarpetaVista[]; madre: string; clientes: readonly SinCarpeta[]; puestas: readonly { party_id: string; folder_id: string }[]; ocupadas: readonly string[] }): Hallada[] {
-  const mapa = new Map(o.carpetas.map((c) => [c.id, c]))
+/** Las carpetas que hay dentro de una, a cualquier hondura. */
+function losDeDentro(carpetas: readonly CarpetaVista[]): (id: string) => string[] {
   const hijas = new Map<string, string[]>()
-  for (const c of o.carpetas) if (c.padre) (hijas.get(c.padre) ?? hijas.set(c.padre, []).get(c.padre)!).push(c.id)
-  const dentro = (id: string) => {
+  for (const c of carpetas) if (c.padre) (hijas.get(c.padre) ?? hijas.set(c.padre, []).get(c.padre)!).push(c.id)
+  return (id) => {
     const r: string[] = [], visto = new Set([id])
     for (let cola = [id]; cola.length && r.length < MAX_DENTRO;) {
       const sig = cola.flatMap((x) => hijas.get(x) ?? []).filter((x) => !visto.has(x) && visto.add(x))
@@ -34,6 +33,12 @@ export function hallar(o: { carpetas: readonly CarpetaVista[]; madre: string; cl
     }
     return r.slice(0, MAX_DENTRO)
   }
+}
+
+/** Las carpetas de cada cliente: la que usa Sumied y las demás que pueden ser suyas, con todas las de dentro. */
+export function hallar(o: { carpetas: readonly CarpetaVista[]; madre: string; clientes: readonly SinCarpeta[]; puestas: readonly { party_id: string; folder_id: string }[]; ocupadas: readonly string[] }): Hallada[] {
+  const mapa = new Map(o.carpetas.map((c) => [c.id, c]))
+  const dentro = losDeDentro(o.carpetas)
   const camino = (id: string) => {
     const r: string[] = []
     for (let x = mapa.get(id)?.padre ?? null; x && !r.includes(x) && r.length < 40; x = mapa.get(x)?.padre ?? null) r.push(x)
@@ -47,6 +52,15 @@ export function hallar(o: { carpetas: readonly CarpetaVista[]; madre: string; cl
     }),
     ...otras.map((x): Hallada => ({ party_id: x.company_id, folder_id: x.folder_id, nombre: x.nombre, ruta: x.ruta, por: x.por, en_clientes: x.en_clientes, de_varios: x.de_varios, dentro: dentro(x.folder_id) })),
   ]
+}
+
+/**
+ * REC5 · Las que alguien ha compartido: con dueño, y sin que se vea la de arriba (está en el Drive del dueño, y de ahí solo se ve esta). Quién es del despacho y de qué
+ * cliente es cada correo lo dice la base.
+ */
+export function compartidas(carpetas: readonly CarpetaVista[]): { folder_id: string; nombre: string; dueno: string; dentro: string[] }[] {
+  const vistas = new Set(carpetas.map((c) => c.id)), dentro = losDeDentro(carpetas)
+  return carpetas.filter((c) => c.dueno && !c.unidad && !(c.padre && vistas.has(c.padre))).map((c) => ({ folder_id: c.id, nombre: c.nombre, dueno: c.dueno!, dentro: dentro(c.id) }))
 }
 
 type Permiso = { type?: string; role?: string; emailAddress?: string; permissionDetails?: { inherited?: boolean }[] }
