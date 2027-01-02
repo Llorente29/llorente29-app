@@ -11,6 +11,9 @@
 
 import { modeloFicha, type Tono } from '../modules/conta/gestoria/g04/modelo'
 import type { DatosClientes, DatosFicha, Fila } from '../modules/conta/gestoria/g04/datos'
+import { cuotasDeLaBase } from '../../supabase/functions/_shared/cobros/desgloseCarta.ts'
+import { clasificar } from '../../supabase/functions/_shared/cobros/impagados.ts'
+import { ANTES_NOMBRE, ANTES_NOTA, leerAntes } from '../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
 import { mesSiguiente, totalDelRecibo } from '../../supabase/functions/conta-bitrix-pestana/escribir'
 import { diaYHora } from '../lib/fechas'
 
@@ -28,6 +31,12 @@ export function datosDeClientes(x: unknown): DatosClientes {
     lineasDePaquete: filas(d.lineas_de_paquete), ajustes: filas(d.ajustes), crm: filas(d.crm),
     // C0 · Lo fiscal del cobro (lo pone conta-bitrix-pestana · lectura): con tarifas sin IVA, la cuota es lo que se cobra.
     fiscal: objeto(d.fiscal),
+    // CLI30 · «Debe», del motor de impagados (solo lo de este cliente), y lo de antes de noviembre, aparte.
+    motor: Array.isArray(d.motor_bd) ? filas(d.motor_bd).map((m) => {
+      const { cuotas, sinCuota } = cuotasDeLaBase(filas(m.cuotas), filas(m.cobros_sin_cuota))
+      return { empresaId: String(m.empresa_id), cuotas: clasificar(cuotas, sinCuota, String(m.hoy)) }
+    }) : undefined,
+    antes: leerAntes(d.antes_de_noviembre),
     // La pestaña no pinta las cifras de GoCardless del mes (R20: conta_cifras_del_cobro, solo en Clientes).
   }
 }
@@ -56,6 +65,8 @@ export interface Pestana {
   personaDeContacto: boolean
   /** Lo que se le debe (devueltos), en una frase; o nada. */
   aviso: { texto: string; tono: Tono } | null
+  /** CLI30 · Antes de noviembre sin pago comprobado, en una frase; o nada. No suma en lo que debe. */
+  antes: string | null
   mesRecibo: string
   recibo: { texto: string; detalle: string; importe: string; porque: string[] }[]
   totalRecibo: string
@@ -89,8 +100,10 @@ export function modeloPestana(r: Fila, hoy: string): Pestana | null {
   const f = m.fila
   const situacion = { texto: f.situacionTexto, tono: f.situacionTono }
   const debe = f.debeCent || f.devueltos.reduce((s, x) => s + x.importeCent, 0)
+  // CLI30 · La deuda anterior apuntada a mano se debe, pero no es un recibo devuelto.
+  const devueltos = f.devueltos.filter((x) => !x.anterior).length
   const aviso = f.devueltos.length
-    ? { texto: `Tiene ${f.devueltos.length === 1 ? 'un recibo devuelto' : `${f.devueltos.length} recibos devueltos`} sin cobrar: ${euros(debe)}.`, tono: 'mal' as Tono }
+    ? { texto: devueltos === f.devueltos.length ? `Tiene ${devueltos === 1 ? 'un recibo devuelto' : `${devueltos} recibos devueltos`} sin cobrar: ${euros(debe)}.` : `Debe ${euros(debe)}.`, tono: 'mal' as Tono }
     : f.aviso ? { texto: [f.aviso.titulo, f.aviso.texto].filter(Boolean).join('. '), tono: 'aviso' as Tono } : null
   const vistos = new Set<string>()
   const trabajadores = m.recibo.flatMap((l) => l.trabajadores).filter((t) => (vistos.has(t.nombre) ? false : (vistos.add(t.nombre), true)))
@@ -99,6 +112,7 @@ export function modeloPestana(r: Fila, hoy: string): Pestana | null {
     cliente: String(r.cliente_nombre ?? f.nombre ?? 'Cliente'), clienteId, empresaId: f.empresaId ?? null,
     emisora: f.empresa ?? null, situacion, desde: m.clienteDesde,
     clienteDesde: m.clienteDesde ? m.clienteDesde.replace(/^Cobra desde /, '').replace(/^./, (c) => c.toUpperCase()) : null, personaDeContacto: !!r.de_empresa, aviso,
+    antes: f.antesCent > 0 ? `${ANTES_NOMBRE}: ${euros(f.antesCent)}. ${ANTES_NOTA}` : null,
     mesRecibo: m.mesRecibo,
     recibo: m.recibo.map((l) => ({ texto: l.texto, detalle: l.detalle, importe: l.importe, porque: l.etiquetas })),
     totalRecibo: m.totalRecibo,

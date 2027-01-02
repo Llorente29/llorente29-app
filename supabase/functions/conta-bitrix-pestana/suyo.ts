@@ -36,6 +36,11 @@ export function soloLoSuyo(r: Fila): Fila {
   const empresas = filas(r.empresas).filter((e) => conEmpresa.has(String(e.id)))
   const deEsas = (l: unknown) => filas(l).filter((x) => conEmpresa.has(String(x.company_id)))
 
+  // CLI30 · Las cuotas del motor de impagados y lo de antes de noviembre: por su ficha. Una empresa sin nada suyo no sale.
+  const deEste = (l: unknown) => (cliente ? filas(l).filter((f) => String(f.party_id) === cliente) : [])
+  const motor = filas(d.motor_bd).map((m) => ({ empresa_id: m.empresa_id, hoy: m.hoy, cuotas: deEste(m.cuotas), cobros_sin_cuota: deEste(m.cobros_sin_cuota) }))
+    .filter((m) => m.cuotas.length || m.cobros_sin_cuota.length)
+
   const fiscal = objeto(d.fiscal)
   const clientes: Fila = {
     ...Object.fromEntries(DEL_DESPACHO.filter((k) => k in d).map((k) => [k, d[k]])),
@@ -43,6 +48,8 @@ export function soloLoSuyo(r: Fila): Fila {
     asignaciones,
     cargos,
     precios: filas(d.precios).filter((p) => !p.cliente_id || String(p.cliente_id) === cliente),
+    ...('motor_bd' in d ? { motor_bd: motor } : {}),
+    ...('antes_de_noviembre' in d ? { antes_de_noviembre: deEste(d.antes_de_noviembre) } : {}),
     // Cifras de toda la cartera: la pestaña no las pinta.
     cuotas_gc: [],
     proximos: [],

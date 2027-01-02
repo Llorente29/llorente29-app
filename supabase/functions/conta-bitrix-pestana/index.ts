@@ -221,7 +221,22 @@ async function lectura(db: ReturnType<typeof baseDeDatos>, m: Extract<Mira, { ok
   if (cl && typeof cuenta === 'string') {
     const { data: fiscal, error: eFis } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
     if (eFis) return { ok: false, respuesta: json(500, { estado: 'error', frase: 'No se ha podido leer Sumied. Vuelve a abrir la pestaña en un momento.' }) }
-    d.clientes = { ...cl, fiscal }
+    // CLI30 · «Debe» del motor de impagados y lo de antes de noviembre: SOLO lo de este cliente (al navegador no va lo de nadie más).
+    const cliente = String(d.cliente ?? '')
+    const suyo = (x: unknown) => (Array.isArray(x) ? (x as Record<string, unknown>[]) : []).filter((f) => String(f.party_id) === cliente)
+    const empresas = (Array.isArray(d.empresas) ? (d.empresas as Record<string, unknown>[]) : []).map((e) => String(e.id))
+    const [antes, ...motor] = await Promise.all([
+      db.rpc('conta_clientes_antes_de_noviembre', { p_cuenta: cuenta }),
+      ...empresas.map((e) => db.rpc('conta_impagados', { p_company: e, p_hoy: null })),
+    ])
+    if (antes.error || motor.some((m) => m.error)) return { ok: false, respuesta: json(500, { estado: 'error', frase: 'No se ha podido leer Sumied. Vuelve a abrir la pestaña en un momento.' }) }
+    d.clientes = {
+      ...cl, fiscal, antes_de_noviembre: suyo(antes.data),
+      motor_bd: motor.map((m, i) => {
+        const imp = (m.data ?? {}) as Record<string, unknown>
+        return { empresa_id: empresas[i], hoy: imp.hoy, cuotas: suyo(imp.cuotas), cobros_sin_cuota: suyo(imp.cobros_sin_cuota) }
+      }),
+    }
   }
   // Hacia el navegador (y para lo que sigue), solo lo del cliente de esta ficha: suyo.ts.
   return { ok: true, d: { ...soloLoSuyo(d), portal: m.portal } }
