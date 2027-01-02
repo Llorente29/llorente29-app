@@ -24,6 +24,6 @@
   .cx .lab-cno-impreso { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; font-size: 11px; }
   .cx .lab-cno-impreso, .cx .lab-cno-impreso * { visibility: visible; }
   .cx .lab-cno-impreso h2 { font-size: 12px; margin: 12px 0 4px; }
-  .cx .lab-cno-impreso table { width: 100%; border-collapse: collapse; }
+  .cx .lab-cno-impreso table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   .cx .lab-cno-impreso th, .cx .lab-cno-impreso td { border-bottom: 1px solid #999; padding: 4px; text-align: left; vertical-align: top; }
 }
