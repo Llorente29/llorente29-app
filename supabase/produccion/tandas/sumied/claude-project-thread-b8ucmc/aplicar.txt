@@ -1,4 +1,4 @@
-# WAF1 · Los ficheros que los clientes mandan por WhatsApp, a la carpeta del cliente. Rama claude/project-thread-b8ucmc.
-#   Solo añade: dos tablas nuevas, funciones nuevas y un reloj a las 6:35 UTC. No cambia ninguna función ni dato. Nada en el camino del pedido.
+# ENG1 · El documento que llega tarde se une a su apunte de Cegid, en todo 2026 y no solo desde octubre. Rama claude/project-thread-b8ucmc.
+#   Solo cambia una fecha en dos funciones internas. No toca datos. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
-supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql
+supabase/migrations/20270102T1200_b8ucmc_eng1_unir_a_cegid_todo_2026.sql
