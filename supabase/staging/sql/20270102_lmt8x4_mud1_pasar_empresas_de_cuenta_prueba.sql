@@ -105,9 +105,13 @@ begin
 end $$;
 -- 4
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.i('e1'), 'role', 'authenticated')::text, true);
-do $$ begin if not public._conta_carpeta_mudada(pg_temp.i('b0')::text) or public._conta_carpeta_mudada(pg_temp.i('d0')::text) then raise exception 'PRUEBA MUD1: la jefa no lee la carpeta.'; end if; end $$;
+set local role authenticated;
+do $$ begin if not public._conta_carpeta_mudada('9a030000-0000-4000-8000-0000000000b0') or public._conta_carpeta_mudada('9a030000-0000-4000-8000-0000000000d0') then raise exception 'PRUEBA MUD1: la jefa no lee la carpeta.'; end if; end $$;
+reset role;
 select set_config('request.jwt.claims', json_build_object('sub', pg_temp.i('e3'), 'role', 'authenticated')::text, true);
-do $$ begin if public._conta_carpeta_mudada(pg_temp.i('b0')::text) then raise exception 'PRUEBA MUD1: uno de fuera lee la carpeta.'; end if; end $$;
+set local role authenticated;
+do $$ begin if public._conta_carpeta_mudada('9a030000-0000-4000-8000-0000000000b0') then raise exception 'PRUEBA MUD1: uno de fuera lee la carpeta.'; end if; end $$;
+reset role;
 select set_config('request.jwt.claims', '', true);
 -- 5
 savepoint antes_de_deshacer;
