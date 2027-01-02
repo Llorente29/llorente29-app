@@ -1,4 +1,3 @@
-# REC5 · Las carpetas de Drive que comparten los clientes, de quién son y si Sumied las lee. Solo mira Drive. Rama claude/project-thread-3lkfl1.
-#   Añade dos tablas y cinco funciones, y pide una búsqueda. REC1 a REC4 ya están aplicadas; REC3b (crear carpetas) está deshecha y no se vuelve a poner sin otro sí de Julio.
+# REC6 · solo para medir, siempre en ensayo. No se aplica.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
-supabase/migrations/20270102T1830_3lkfl1_rec5_las_que_comparten_los_clientes.sql
+supabase/migrations/20270102T1900_3lkfl1_rec6_solo_para_medir.sql

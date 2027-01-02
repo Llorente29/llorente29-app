@@ -1,3 +1,3 @@
-# REC5 · quita la búsqueda y lo que apuntó. En Drive no hay nada que deshacer. Para quitar también REC4, después: 20270102T1700.
+# REC6 · solo para medir.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
-supabase/vuelta-atras/20270102T1830_3lkfl1_rec5_las_que_comparten_los_clientes.down.sql
+supabase/vuelta-atras/20270102T1900_3lkfl1_rec6_solo_para_medir.down.sql
