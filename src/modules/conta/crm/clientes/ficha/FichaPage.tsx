@@ -326,7 +326,7 @@ export default function FichaClientePage() {
         vencidas ? `${vencidas} fuera de plazo y sin presentar` : null].filter(Boolean).join(' · '),
       vacia: !sig && !vencidas, alPulsar: () => ir('obligaciones') },
     { id: 'sincontab', etiqueta: 'Sin contabilizar', valor: sinContabQ.isError ? '—' : !sc ? '…' : !sc.lleva ? '—' : sc.n === null ? '—' : String(sc.n),
-      pie: sc && !sc.lleva ? 'Sin contabilidad aquí' : undefined,
+      pie: sc && !sc.lleva ? (sc.otraCuenta ? 'En otra cuenta' : 'Sin contabilidad aquí') : undefined,
       tip: sinContabQ.isError || (sc?.lleva && sc.n === null) ? 'No se ha podido contar' : sc && !sc.lleva ? 'Su contabilidad no está en esta cuenta de Sumied' : 'Facturas, asientos y movimientos del banco que esperan',
       vacia: !!sc && (!sc.lleva || !sc.n), alPulsar: () => ir('contabilidad') },
     { id: 'contacto', etiqueta: 'Último contacto', valor: contacto ?? 'Nunca', tip: contacto ? 'Último correo, WhatsApp o llamada' : 'Sin correos, WhatsApp ni llamadas apuntados', vacia: !contacto, alPulsar: () => ir('actividad') },

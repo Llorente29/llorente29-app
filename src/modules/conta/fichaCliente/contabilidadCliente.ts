@@ -7,6 +7,7 @@
 // que se aprueban allí) y lo que necesita a la persona, de conta_pendientes (lo que cuenta Hoy).
 
 import type { EmpresaResumen } from '@/modules/conta/empresa/contexto'
+import type { CuentaMia } from '@/modules/multitenancy/lib/misEmpresas'
 import type { Pendientes } from '@/modules/conta/lib/cifrasLibro'
 import { TRABAJOS, numeroEs, pluralEs, type ClaveTrabajo } from '@/modules/conta/hoy/hoyDespacho'
 import { NOMBRE_TIPO, TIPOS_BANDEJA, itemsDe, type BandejaEmpresa, type ItemBandeja, type TipoBandeja } from '@/modules/conta/bandeja/bandeja'
@@ -29,7 +30,7 @@ export type ContabilidadDe =
   /** Está en el despacho, pero su contabilidad aún no está en Sumied (las de ERP10 sin traer, las de solo renta). */
   | { que: 'sin_contabilidad' }
   /** La lleva en su propia cuenta de Sumied: desde esta no se lee. */
-  | { que: 'otra_cuenta' }
+  | { que: 'otra_cuenta'; companyId: string }
 
 /**
  * La empresa de contabilidad de un cliente. Solo vale una de las de ESTA cuenta (activas o inactivas): las lecturas
@@ -39,7 +40,12 @@ export function contabilidadDe(fila: FilaDespacho | null, empresas: readonly Emp
   if (!fila) return { que: 'sin_unir' }
   if (!fila.company_id) return { que: 'sin_contabilidad' }
   const empresa = empresas.find((e) => e.id === fila.company_id)
-  return empresa ? { que: 'empresa', empresa } : { que: 'otra_cuenta' }
+  return empresa ? { que: 'empresa', empresa } : { que: 'otra_cuenta', companyId: fila.company_id }
+}
+
+/** La cuenta de las tuyas que tiene esa empresa, o null. */
+export function cuentaDeLaEmpresa(cuentas: readonly CuentaMia[], companyId: string): CuentaMia | null {
+  return cuentas.find((c) => c.sociedades.some((s) => s.id === companyId)) ?? null
 }
 
 // ── «Solo necesito que me digas esto», de este cliente ───────────────────────────────────────────

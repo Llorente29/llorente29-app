@@ -4,6 +4,9 @@
 // CLI27 (Julio, 1/01/2027, con «Tareas» de referencia) · Una tabla: una línea por cliente con quién lo lleva, su situación, su cuota, lo que debe y
 // sus tareas. Cada cliente está en un grupo y solo en uno, y los grupos suman «Todos» (regla 9). Nada se esconde (regla 7).
 // El nombre abre su ficha; «Entrar», su contabilidad. Lo nuevo de Bitrix24 sin cliente sigue abajo (NuevasDeBitrix.tsx).
+import { cuentaDeLaEmpresa } from '@/modules/conta/fichaCliente/contabilidadCliente'
+import { useMisEmpresas } from '@/modules/multitenancy/hooks/useMisEmpresas'
+import { abrirEmpresa } from '@/modules/multitenancy/services/empresasService'
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
@@ -113,7 +116,14 @@ export default function ClientesPage() {
     performance.mark?.('ficha-clic') // lo que tarda en abrir la ficha se mide desde aquí
     guardarListaDeOrigen({ ids: lista.map((f) => f.id), etiqueta: `Clientes · ${GRUPOS.find((g) => g.id === grupo)!.etiqueta}${texto.trim() ? ` · «${texto.trim()}»` : ''}` })
   }
-  const entrar = (e: string) => { if (e !== activa?.id) elegir(e); navegar(DE_SIEMPRE.libros()) }
+  // Si la lleva en otra cuenta tuya, se abre esa cuenta (no se puede elegir desde esta).
+  const misCuentas = useMisEmpresas()
+  const entrar = (e: string) => {
+    const otra = cuentaDeLaEmpresa(misCuentas, e)
+    if (otra && !otra.activa) { void abrirEmpresa(otra.account_id, e, DE_SIEMPRE.libros()); return }
+    if (e !== activa?.id) elegir(e)
+    navegar(DE_SIEMPRE.libros())
+  }
   const listo = !q.isPending && !extrasQ.isPending && !(cobradoras.length > 0 && debeQ.isPending)
   const elegirGrupo = (g: Grupo | 'todos') => { setGrupo(g); setHasta(DE_100_EN_100) }
   // Al buscar en un grupo lo que está en otro, se dice: nada se queda sin encontrar en silencio.
