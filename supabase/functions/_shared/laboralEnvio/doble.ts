@@ -11,7 +11,8 @@ const referencia = (e: Envio) => `PRUEBA-${e.intento}`
 const aceptado = (e: Envio): Respuesta => ({ resultado: 'aceptado', texto: 'Aceptado por el organismo de prueba.', referencia: referencia(e) })
 
 export class CarteroDoble implements Cartero {
-  constructor(private readonly escenario: Escenario) {}
+  private readonly escenario: Escenario
+  constructor(escenario: Escenario) { this.escenario = escenario }
 
   async mandar(e: Envio): Promise<Respuesta> {
     switch (this.escenario) {
