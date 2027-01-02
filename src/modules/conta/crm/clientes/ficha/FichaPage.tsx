@@ -20,6 +20,7 @@ import { leerCobrosCliente, leerFichaResto, leerFiscalCliente, leerResponsableBi
 import { datosClave, haceCuanto, lineaDeTiempo } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { clienteDesdeTexto, resumenCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
+import { ANTES_NOMBRE, ANTES_NOTA } from '../../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
 import { recibosDevueltos } from '@/modules/conta/crm/clientes/ficha/loQueDebe'
 import { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 import { PanelUltimaFactura } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/PanelNota'
@@ -299,6 +300,7 @@ export default function FichaClientePage() {
   // «—» es «no se sabe» (sin dato o sin leer); «0 €» y «Ninguno», lo comprobado. CLI29 · «Debe» es siempre el de la lista de
   // Clientes; la banda de suspensión suma además los recargos y lo dice.
   const debeVisto = debeCent
+  const antesCent = paga.data?.fila.antesCent ?? 0
   // Leído sin error: si no hay deuda, está comprobado que no debe nada.
   const debeComprobado = !paga.isLoading && !paga.isError
   const vencidas = plazos?.atrasadas ?? 0
@@ -313,7 +315,7 @@ export default function FichaClientePage() {
       vacia: !nota.isLoading && !prox?.hay, alPulsar: () => ir('cobros') },
     // D1 · Comprobado y sin deuda: «0 €», no «—» («—» es solo «no se sabe»).
     { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading ? '…' : debeComprobado ? '0 €' : '—') : eurV4(debeVisto), rojo: debeEnRojo(debeVisto),
-      pie: devueltos ? `${devueltos} ${devueltos === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : undefined,
+      pie: [devueltos ? `${devueltos} ${devueltos === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : null, antesCent ? `aparte, ${eurV4(antesCent)} de antes de nov.` : null].filter(Boolean).join(' · ') || undefined,
       tip: debeCent === null ? (debeComprobado ? 'Comprobado: no tiene recibos vencidos con el despacho' : 'No se sabe: no se han podido leer sus cobros') : cDebe?.sub || 'Lo vencido y sin cobrar',
       vacia: debeVisto === null && !debeComprobado, alPulsar: () => ir('cobros') },
     // Sin próximo plazo y con algo vencido, la casilla cuenta lo vencido, en rojo.
@@ -403,6 +405,7 @@ export default function FichaClientePage() {
                 <button type="button" className="f4-enlace" onClick={() => setVerFactura(true)}>Última factura</button>
               </div>
             )}
+            {pestana === 'cobros' && antesCent > 0 && <p className="cll-nota" data-cifra="antes">{ANTES_NOMBRE}: <b>{eurV4(antesCent)}</b>. {ANTES_NOTA}</p>}
             {pestana === 'mas' && (
               <DatosLado ir={ir} datos={datosDeLado({
                 razon: ctx.fiscal?.legal_name ?? d.party.name, nif: clave.nif, forma: formaJuridica(ctx.fiscal?.entity_kind),

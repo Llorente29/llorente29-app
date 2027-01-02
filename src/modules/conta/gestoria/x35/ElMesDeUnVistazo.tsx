@@ -150,7 +150,7 @@ export function ElMesDeUnVistazo() {
             ))}
           </section>
           {nc && cobros6.datos && (() => {
-            const g = grafica(hoy, cobros6.datos, nc)
+            const g = grafica(hoy, cobros6.datos, nc, cuenta.datos?.antes.filas)
             const tope = Math.max(1, ...g.map((x) => x.cobrado.totalCent + x.sinCobrar.totalCent))
             return (
               <section aria-labelledby="x35-grafica" style={{ flex: '1 1 440px', minWidth: 0, background: '#fff', border: `1px solid ${C.borde}`, borderRadius: 16, padding: '20px 22px' }} data-testid="x35-grafica">

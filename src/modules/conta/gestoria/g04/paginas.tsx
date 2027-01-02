@@ -205,7 +205,7 @@ export function FichaClienteG04Page() {
       }}
       acciones={{
         cobradoPorOtraVia: async (cargos, via, fecha) => {
-          for (const c of cargos) await acciones.cobradoPorOtraVia(e!, c, via, fecha)
+          for (const c of cargos) await acciones.cobradoPorOtraVia(modelo!.fila.devueltos.find((x) => x.id === c)?.empresaId ?? e!, c, via, fecha)
           d.recargar()
           return cargos.length === 1 ? 'Guardado: ese cargo ya no sale en «Te deben». En GoCardless no cambia nada.' : `Guardados ${cargos.length} cargos como cobrados ${via === 'transferencia' ? 'por transferencia' : 'en efectivo'}. Ya no salen en «Te deben». En GoCardless no cambia nada.`
         },

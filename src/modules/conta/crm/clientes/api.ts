@@ -6,6 +6,7 @@ import { rpc, tabla } from '@/modules/conta/services/bd'
 import { cuotasDelMotor, type ImpagadosBd } from '@/modules/conta/facturacion/recibos/modelo'
 import { debePorCliente } from '@/modules/conta/facturacion/recibos/teDeben'
 import { clasificar, type CuotaClasificada } from '../../../../../supabase/functions/_shared/cobros/impagados.ts'
+import { leerAntes as antesDeLaBase, antesPorCliente } from '../../../../../supabase/functions/_shared/cobros/antesDeNoviembre.ts'
 import {
   armarClientes, contactosPorCliente, duplicadosPorCliente,
   type Cliente, type ExtrasClientes, type FilaEstado,
@@ -85,4 +86,9 @@ export async function leerCuotas(cobradoras: readonly string[]): Promise<{ empre
     const { cuotas, sinCuota } = cuotasDelMotor(imp)
     return { empresaId, cuotas: clasificar(cuotas, sinCuota, imp.hoy) }
   }))
+}
+
+/** CLI30 · Lo de antes de noviembre sin pago comprobado, por cliente, en céntimos. Aparte de «Debe»: no suma en él. */
+export async function leerAntes(cuenta: string): Promise<Map<string, number>> {
+  return antesPorCliente(antesDeLaBase(await rpc<unknown>('conta_clientes_antes_de_noviembre', { p_cuenta: cuenta })))
 }

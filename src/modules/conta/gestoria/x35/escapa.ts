@@ -10,7 +10,7 @@
 //     deben» de más de 90 días.
 // Cada cifra lleva su lista, y la cifra ES su suma. Sin «Te deben» fiable (sin cruzar con el banco), no sale nada de esto.
 
-import { euros, lista, nombreDelMes, type Lista, type NoCobrado } from '../../../../../supabase/functions/_shared/tarifa/cifras'
+import { euros, lista, nombreDelMes, type Lista, type NoCobrado, type FilaDeLista } from '../../../../../supabase/functions/_shared/tarifa/cifras'
 import { COBRADO_GC } from '../../../../../supabase/functions/_shared/cegidMandar'
 import { mesDe } from './modelo'
 
@@ -33,12 +33,12 @@ const pctDe = (sin: number, total: number) => (total ? `${(Math.round((sin / tot
 /** Los seis meses que acaban en el de hoy. */
 export const seisMeses = (hoy: string) => [-5, -4, -3, -2, -1, 0].map((n) => mesDe(hoy.slice(0, 7), n))
 
-export function grafica(hoy: string, cobros: readonly CobroGc[], nc: NoCobrado): MesDeLaGrafica[] {
+export function grafica(hoy: string, cobros: readonly CobroGc[], nc: NoCobrado, antes: readonly FilaDeLista[] = []): MesDeLaGrafica[] {
   return seisMeses(hoy).map((mes) => {
     const cobrado = lista(`Cobrado por GoCardless en ${nombreDelMes(mes)}`, cobros
       .filter((c) => c.fecha.slice(0, 7) === mes && (COBRADO_GC as readonly string[]).includes(c.estado))
       .map((c) => ({ id: c.gcId, texto: c.nombre ?? c.gcId, detalle: `Cobrado el ${Number(c.fecha.slice(8, 10))}/${Number(c.fecha.slice(5, 7))}`, importeCent: Math.round(c.importe * 100), fichaId: null, fecha: c.fecha })))
-    const sinCobrar = lista(`Sin cobrar de ${nombreDelMes(mes)}`, nc.lista.filas.filter((f) => (f.fecha ?? '').slice(0, 7) === mes))
+    const sinCobrar = lista(`Sin cobrar de ${nombreDelMes(mes)}`, [...nc.lista.filas, ...antes].filter((f) => (f.fecha ?? '').slice(0, 7) === mes))
     return { mes, nombre: CORTO[Number(mes.slice(5, 7)) - 1], cobrado, sinCobrar, pct: pctDe(sinCobrar.totalCent, cobrado.totalCent + sinCobrar.totalCent) }
   })
 }
