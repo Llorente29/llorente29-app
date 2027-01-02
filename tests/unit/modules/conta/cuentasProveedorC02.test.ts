@@ -15,7 +15,7 @@ import ref from '../../../../docs/conta/referencia/serie.json'
 import { activar } from '@/modules/conta/lib/planEmpresa'
 import type { CuentaPlan } from '@/modules/conta/lib/planVista'
 import {
-  CITAS, cuentasDelProveedor, extracto, saldosPorMes, textoSaldo, tipoDeOperacion, vaAl347,
+  CITAS, cuentasDelProveedor, extracto, saldosPorMes, sinAnulados, textoSaldo, tipoDeOperacion, vaAl347,
   type Apunte, type EnlaceCuenta, type EntradaCuentas, type ProveedorConta,
 } from '@/modules/conta/lib/cuentasProveedor'
 
@@ -177,6 +177,12 @@ describe('extracto (semilla: los apuntes llegan con el C04)', () => {
     { fecha: '2025-12-20', documento: 'F-1220', concepto: 'Factura del año anterior', debe: 0, haber: 100, enlace: null },
     { fecha: '2027-01-02', documento: 'F-0102', concepto: 'Factura del año siguiente', debe: 0, haber: 50, enlace: null },
   ]
+  it('SAL3 · un asiento anulado y el que lo anula salen los dos o ninguno: el saldo no se mueve al revés', () => {
+    const de = (numero: number, debe: number, haber: number, mas = {}): Apunte => ({ fecha: '2026-10-05', documento: `1/${numero}`, concepto: 'x', debe, haber, enlace: null, asiento: { serie: 1, numero, anulado: false, ...mas } })
+    const leidos = [de(1, 0, 121, { anulado: true }), de(2, 121, 0, { contra: true }), de(3, 0, 50)]
+    expect(sinAnulados(leidos).map((a) => a.documento)).toEqual(['1/3'])
+    expect(extracto(sinAnulados(leidos)).at(-1)!.saldo).toBe(extracto(leidos).at(-1)!.saldo)
+  })
   it('vista 1: por fecha, con el saldo acumulado desde la apertura', () => {
     const x = extracto(A.filter((a) => a.fecha.startsWith('2026')), 100)
     expect(x.map((a) => [a.documento, a.saldo])).toEqual([['F-0115', 705.5], ['P-0205', 100], ['F-0310', 1310]])

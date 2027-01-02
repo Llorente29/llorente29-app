@@ -1,0 +1,20 @@
+[
+ {
+  "id": "2104-1",
+  "pr": 2104,
+  "fecha": "2027-01-02T08:13:24Z",
+  "producto": "sumied",
+  "apartado": "El Mayor de enero empieza con el saldo de diciembre",
+  "frase": "también Acumulados y el saldo de cada cuenta en el asiento, aunque 2026 no esté cerrado.",
+  "ruta": null
+ },
+ {
+  "id": "2104-2",
+  "pr": 2104,
+  "fecha": "2027-01-02T08:13:24Z",
+  "producto": "sumied",
+  "apartado": "Saldos de otros años en la ficha",
+  "frase": "en la ficha de un proveedor o un cliente puedes elegir el ejercicio, y un asiento anulado ya no mueve su saldo.",
+  "ruta": null
+ }
+]

@@ -32,6 +32,7 @@ import { ocultarCuenta, renombrarCuenta, type DatosPlan } from '@/modules/conta/
 import { ExtractoCuenta } from '@/modules/conta/plan/ExtractoCuenta'
 import { RegistroPlan } from '@/modules/conta/plan/RegistroPlan'
 import { extracto, type Apunte } from '@/modules/conta/lib/cuentasProveedor'
+import { saldosQueVienen, type Movimiento } from '@/modules/conta/services/librosService'
 import { apuntesDeCuentas, sumasYSaldos, type SumaCuenta } from '@/modules/conta/services/libroService'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 
@@ -72,7 +73,6 @@ function Mayor({ n, p }: { n: NodoPlan; p: DatosPlan }) {
   const libro = useDelLibro<Apunte[]>(n.cuentaId ? () => apuntesDeCuentas(quien.accountId, quien.companyId, [n.cuentaId!]) : null,
     `${quien.accountId}:${quien.companyId}:${n.cuentaId}`)
   const apuntes = libro.datos ?? []
-  const saldo = apuntes.length ? extracto(apuntes, 0, 'deudora').at(-1)!.saldo : null
   const h = useHacer(plan.recargar)
   const [renombrando, setRenombrando] = useState(false)
   const c = p.cuentas.find((x) => x.id === n.cuentaId)!
@@ -80,6 +80,16 @@ function Mayor({ n, p }: { n: NodoPlan; p: DatosPlan }) {
   const dueno = duenoDeCuenta(c, p.enlaces)
   const ejercicios = (datos.datos?.ejercicios ?? []).map((e) => ({ code: e.code, inicio: e.startsOn, fin: e.endsOn }))
   const ej = ejercicioActual(datos.datos?.ejercicios ?? [], hoy)
+  // SAL3 · Con qué empieza el ejercicio, como en Sumas y saldos: los gastos e ingresos, de cero; la 129, con el resultado del año anterior
+  // aunque no esté cerrado. Las demás, la suma de lo anterior.
+  const es129 = c.code.startsWith('129')
+  const vienen = useDelLibro<Movimiento[]>(es129 && ej ? () => saldosQueVienen(quien.companyId, ej.startsOn, c.code) : null, `${quien.companyId}:${c.code}:${ej?.startsOn}`)
+  const aperturaDe = (inicio: string): number | null => (/^[67]/.test(c.code) ? 0
+    : es129 && inicio === ej?.startsOn && vienen.datos?.length ? Math.round(vienen.datos.reduce((t, m) => t + m.debe - m.haber, 0) * 100) / 100 : null)
+  const puesta = ej ? aperturaDe(ej.startsOn) : null
+  const saldo = !apuntes.length && !puesta ? null
+    : puesta === null ? extracto(apuntes, 0, 'deudora').at(-1)?.saldo ?? 0
+      : extracto(apuntes.filter((a) => a.fecha >= ej!.startsOn), puesta, 'deudora').at(-1)?.saldo ?? puesta
   const propia = c.kind === 'own'
   const enlaces = [
     dueno?.tipo === 'proveedor' && (
@@ -144,7 +154,7 @@ function Mayor({ n, p }: { n: NodoPlan; p: DatosPlan }) {
         <Resultado hecho={h.hecho} fallo={h.fallo} />
       </section>
       {libro.error ? <ErrorConReintento mensaje={libro.error} reintentar={libro.recargar} /> : (
-        <ExtractoCuenta ejercicios={ejercicios} apuntes={apuntes} naturaleza="deudora"
+        <ExtractoCuenta ejercicios={ejercicios} apuntes={apuntes} naturaleza="deudora" aperturaDe={aperturaDe}
           vacio={(e) => ({
             titulo: libro.datos ? 'Aún no hay apuntes en esta cuenta.' : 'Leyendo los apuntes…',
             explicacion: `Cuando se valide un asiento que la use, aquí verás cada apunte con su saldo y, por meses, el debe, el haber y el saldo del ejercicio ${e}, con su apertura y su cierre.`,

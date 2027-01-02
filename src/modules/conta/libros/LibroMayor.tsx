@@ -22,7 +22,7 @@ import { extracto } from '@/modules/conta/lib/extractos'
 import { useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { excelTabla, pdfTabla, type FilaTabla } from '@/modules/conta/libros/exportar'
 import { cuentaDeListado } from '@/modules/conta/nucleo/ficha/teclas'
-import { cuentasConSaldo, movimientos } from '@/modules/conta/services/librosService'
+import { cuentasConSaldo, movimientosConSaldos, VIENE_DEL_ANTERIOR } from '@/modules/conta/services/librosService'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { EncabezadoLibro } from '@/modules/conta/libros/EncabezadoLibro'
 import { fraseDelPeriodo } from '@/modules/conta/libros/encabezado'
@@ -43,13 +43,16 @@ export function LibroMayor() {
   const [hecho, setHecho] = useState<string | null>(null)
 
   const cuentas = useLeer(() => cuentasConSaldo(L.companyId, L.ejercicio.inicio, L.ejercicio.fin), `${L.companyId}:${L.ejercicio.id}:${L.vuelta}`)
-  const d = useLeer(cuenta ? () => movimientos(L.accountId, L.companyId, L.ejercicio.inicio, hasta, cuenta) : null, `${L.companyId}:${L.ejercicio.id}:${cuenta}:${hasta}:${L.vuelta}`)
+  const d = useLeer(cuenta ? () => movimientosConSaldos(L.accountId, L.companyId, L.ejercicio.inicio, hasta, cuenta) : null, `${L.companyId}:${L.ejercicio.id}:${cuenta}:${hasta}:${L.vuelta}`)
   const x = useMemo(() => (d.datos ? extracto(d.datos, {
     desde, hasta,
     localId: local === '' ? undefined : local === 'comun' ? null : local,
     marcaId: marca === '' ? undefined : marca === 'sin' ? null : marca,
     soloComun: local === 'comun',
   }) : null), [d.datos, desde, hasta, local, marca])
+
+  // SAL3 · Con el año anterior sin cerrar no hay asiento de apertura: el saldo inicial viene sumado de él.
+  const viene = d.datos?.find((m) => m.origen === VIENE_DEL_ANTERIOR)?.fecha.slice(0, 4) ?? null
 
   const elegir = (c: string) => { const p = new URLSearchParams(params); if (c) p.set('cuenta', c); else p.delete('cuenta'); setParams(p, { replace: true }) }
   const nombreCuenta = cuentas.datos?.find((c) => c.code === cuenta)?.name ?? (cuenta.length < 4 ? `Nivel ${cuenta}` : '')
@@ -113,7 +116,7 @@ export function LibroMayor() {
           <table className="cxl-tabla cxl-apilada" aria-label={`Mayor de la ${cuenta}`}>
             <thead><tr><th>Fecha</th><th>Asiento</th>{cuenta.length < 4 && <th>Cuenta</th>}<th>Concepto</th><th className="cxl-der">Debe</th><th className="cxl-der">Haber</th><th className="cxl-der">Saldo</th></tr></thead>
             <tbody>
-              <tr><td>{ddmm(desde)}</td><td />{cuenta.length < 4 && <td />}<td><em>Saldo inicial</em>{desde === L.ejercicio.inicio ? ' (apertura)' : ''}</td><td /><td /><td className="cxl-der" data-titulo="Saldo">{textoSaldo(x.inicial)}</td></tr>
+              <tr><td>{ddmm(desde)}</td><td />{cuenta.length < 4 && <td />}<td><em>Saldo inicial</em>{desde !== L.ejercicio.inicio ? '' : viene ? ` (viene de ${viene}, aún sin cerrar)` : ' (apertura)'}</td><td /><td /><td className="cxl-der" data-titulo="Saldo">{textoSaldo(x.inicial)}</td></tr>
               {x.filas.map((m, i) => (
                 <tr key={`${m.entryId}-${i}`}>
                   <td>{ddmm(m.fecha)}</td>

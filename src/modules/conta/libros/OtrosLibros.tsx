@@ -29,7 +29,7 @@ import { trimestre } from '@/modules/conta/lib/libroRegistro'
 import { delTrimestre, periodosDelEjercicio, useLeer, useLibros } from '@/modules/conta/libros/contexto'
 import { excelTabla, pdfTabla, type FilaTabla } from '@/modules/conta/libros/exportar'
 import { cuantas } from '@/modules/conta/lib/plural'
-import { altaBien, cuentasDeSuplidos, leerBienes, movimientos, retenciones, type BienInversion } from '@/modules/conta/services/librosService'
+import { altaBien, cuentasDeSuplidos, leerBienes, movimientosConSaldos, retenciones, type BienInversion } from '@/modules/conta/services/librosService'
 import { useImpuestoEmpresa } from '@/modules/conta/hooks/useImpuestoEmpresa'
 
 const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
@@ -218,7 +218,7 @@ export function Suplidos() {
   const imp = useImpuestoEmpresa(L.accountId, L.companyId)
   const d = useLeer(async () => {
     const cuentas = await cuentasDeSuplidos(L.accountId, L.companyId)
-    const ms = (await Promise.all(cuentas.map((x) => movimientos(L.accountId, L.companyId, L.ejercicio.inicio, L.ejercicio.fin, x.code)))).flat()
+    const ms = (await Promise.all(cuentas.map((x) => movimientosConSaldos(L.accountId, L.companyId, L.ejercicio.inicio, L.ejercicio.fin, x.code)))).flat()
     return { cuentas, ms }
   }, `${L.companyId}:${L.ejercicio.id}:${L.vuelta}`)
   const encabezado = (

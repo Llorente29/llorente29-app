@@ -149,12 +149,18 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await expect(fichaProv(page).locator('[data-prueba="saldo-final"]')).toHaveText(/^Saldo -?[\d.]+,\d\d$/)
     console.log(`[X27] Movimientos · ${await suya.textContent()} · ${await fichaProv(page).locator('[data-prueba="saldo-final"]').textContent()}`)
     await fichaProv(page).getByRole('tab', { name: 'Saldos' }).click()
+    await fichaProv(page).getByLabel('Ejercicio', { exact: true }).selectOption({ label: '2026' })
     const octubre = fichaProv(page).getByRole('table', { name: 'Sus saldos por mes' }).locator('tbody tr', { hasText: 'Octubre 2026' })
     await expect(octubre).toBeVisible({ timeout: 30_000 })
     const haberOct = await octubre.locator('td').nth(2).textContent()
     expect(Number((haberOct ?? '0').replace(/\./g, '').replace(',', '.')), 'el haber de octubre lleva la recibida').toBeGreaterThanOrEqual(121)
     console.log(`[X27] Saldos · ${await octubre.textContent()}`)
     await page.screenshot({ path: `${DIR}/saldos-${ancho}.png` })
+    // SAL3 · El ejercicio se elige: 2027 empieza con lo que deja diciembre de 2026.
+    const diciembre = ((await fichaProv(page).getByRole('table', { name: 'Sus saldos por mes' }).locator('tbody tr', { hasText: 'Diciembre 2026' }).locator('td').nth(3).textContent()) ?? '').trim()
+    await fichaProv(page).getByLabel('Ejercicio', { exact: true }).selectOption({ label: '2027' })
+    await expect(fichaProv(page).getByRole('table', { name: 'Sus saldos por mes' }).locator('tbody tr', { hasText: 'Enero 2027' })).toBeVisible()
+    await expect(fichaProv(page).getByText(`Apertura ${diciembre}`, { exact: true })).toBeVisible()
 
     // 4 · La ficha del cliente, con su «Subcuenta de cobro».
     await page.goto(`/conta/clientes-y-proveedores/${CLIENTE()}`, { timeout: 30_000 })

@@ -184,7 +184,7 @@ export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCo
     if (!accountId || !activa || !ed.cuentaId) return
     let vivo = true
     const clave = `${ed.cuentaId}:${cab.fecha}`
-    saldoALaFecha(accountId, activa.id, ed.cuentaId, cab.fecha).then((x) => { if (vivo) setSaldo({ clave, valor: x }) }, () => { if (vivo) setSaldo({ clave, valor: null }) })
+    saldoALaFecha(activa.id, ed.cuentaId, cab.fecha).then((x) => { if (vivo) setSaldo({ clave, valor: x }) }, () => { if (vivo) setSaldo({ clave, valor: null }) })
     return () => { vivo = false }
   }, [accountId, activa, ed.cuentaId, cab.fecha])
   const saldo = ed.cuentaId && saldoLeido?.clave === claveSaldo ? saldoLeido.valor : null
