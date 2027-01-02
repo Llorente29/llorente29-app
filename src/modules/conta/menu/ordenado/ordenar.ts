@@ -30,7 +30,8 @@ const CUENTAS: Readonly<Record<string, Pantalla['cuenta']>> = { hoy: ['hoy'], re
 export function ordenarMenu(salen: readonly Area[], sueltas: readonly Pantalla[], ctx: Contexto, de: { ficha: string | null; hayEmpresa: boolean }): MenuOrdenado {
   const despacho = esUnDespacho(ctx)
   const hay = new Map<string, Pantalla>()
-  for (const p of [...sueltas, INICIO]) hay.set(p.id, CUENTAS[p.id] ? { ...p, cuenta: CUENTAS[p.id] } : p)
+  // Con solo el CRM contratado no hay contabilidad que resumir: sin Inicio, y lo del CRM por delante de Ajustes.
+  for (const p of ctx.soloCrm ? sueltas : [...sueltas, INICIO]) hay.set(p.id, CUENTAS[p.id] ? { ...p, cuenta: CUENTAS[p.id] } : p)
   const deLaboral: Tarjeta[] = []
   for (const { area, tarjeta, pantalla } of todasLasQueSalen(salen)) {
     hay.set(pantalla.id, pantalla)
@@ -64,7 +65,10 @@ export function ordenarMenu(salen: readonly Area[], sueltas: readonly Pantalla[]
     cliente.push({ ...ficha, tarjetas: [...ficha.tarjetas, ...(de.hayEmpresa ? inicio.flatMap((a) => a.tarjetas.map((t) => ({ ...t, titulo: 'Su empresa' }))) : [])] })
     if (de.hayEmpresa) cliente.push(...trabajo.map((a, i) => (i === 0 ? { ...a, grupo: GRUPO_DEL_CLIENTE } : a)))
   } else if (de.hayEmpresa) cliente.push(...inicio, ...trabajo)
-  if (!despacho) cliente.push(...sinRepetirGrupo(montar(DE_UNA_EMPRESA, 'todos')))
+  if (!despacho) {
+    const suyo = sinRepetirGrupo(montar(DE_UNA_EMPRESA, 'todos'))
+    if (ctx.soloCrm) cliente.unshift(...suyo.map((a) => ({ ...a, grupo: undefined }))); else cliente.push(...suyo)
+  }
   const persona = montar(PERSONA, 'todos')
 
   // Red de seguridad (regla 7): una pantalla nueva que nadie ha colocado sale igual, al final de Ajustes, y la prueba lo canta.
