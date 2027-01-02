@@ -88,3 +88,35 @@ export function esEmpresa(nombre: string | null | undefined, nif: string | null 
   if (NIF_ESPANOL.test(n)) return false
   return FORMA.test(llano(String(nombre ?? '')).trim())
 }
+
+/** La ficha donde se apuntan juntos los clientes sin nombre: no es una persona. Solo si el nombre entero es uno de estos. */
+const GENERICOS = /^(?:(?:clientes?|ventas?|publico)(?: (?:varios|varias|contado|al contado|de contado|general|generico|genericos|particulares|mostrador))?|varios clientes)$/
+export const esGenerico = (nombre: string | null | undefined): boolean => GENERICOS.test(palabras(nombre).map((p) => p.q).join(' '))
+
+const palabras = (x: string | null | undefined) => [...String(x ?? '').matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((m) => ({ q: llano(m[0]), en: m.index, fin: m.index + m[0].length }))
+
+/** «S.L.U.» y «SLU» son lo mismo. */
+const juntaForma = (x: string) => x.replace(/(?<![\p{L}\p{N}])(s)\.\s?([la])\.?(?:\s?(u)\.?)?(?![\p{L}\p{N}])/giu, (_, a: string, b: string, u?: string) => a + b + (u ?? ''))
+
+/**
+ * El concepto sin el nombre que ya sale en su columna, entero o cortado por el final. Solo quita, nunca enseña: lo que queda se tapa igual.
+ * Con una sola palabra en común no basta, si el nombre tiene más.
+ */
+export function sinElNombre(concepto: unknown, nombres: readonly string[]): string {
+  let t = juntaForma(String(concepto ?? ''))
+  for (const nombre of nombres) {
+    const n = palabras(juntaForma(nombre)).map((p) => p.q), c = palabras(t)
+    if (!n.length) continue
+    for (let i = 0; i < c.length; i++) {
+      let k = 0
+      while (k < n.length && c[i + k]?.q === n[k]) k++
+      // La última palabra puede venir cortada, si ahí acaba el concepto.
+      const resto = c[i + k]
+      if (k > 0 && k < n.length && i + k === c.length - 1 && (k > 1 || resto.q.length > 1) && n[k].startsWith(resto.q)) k++
+      if (k < Math.min(2, n.length)) continue
+      t = `${t.slice(0, c[i].en)} ${t.slice(c[i + k - 1].fin)}`
+      break
+    }
+  }
+  return t.replace(/\s+/g, ' ').replace(/^[\s.,;:/-]+|[\s.,;:/-]+$/g, '')
+}
