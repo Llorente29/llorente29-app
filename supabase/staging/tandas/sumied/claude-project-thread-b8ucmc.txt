@@ -1,5 +1,4 @@
-# CNX1 y DSP1 · Conectar el banco y el Drive sin ayuda. Solo añaden, y cambian una función con la misma firma. Se pueden pasar dos veces.
-supabase/migrations/20270101T2330_b8ucmc_cnx1_banco_con_su_credencial.sql
-supabase/migrations/20270101T2340_b8ucmc_dsp1_carpetas_compartidas_del_despacho.sql
-supabase/staging/sql/20270101_b8ucmc_cnx1_banco_con_su_credencial_prueba.sql
-supabase/staging/sql/20270101_b8ucmc_dsp1_carpetas_compartidas_del_despacho_prueba.sql
+# CTL1 y CTL2 · Que ningún documento del correo se pierda en silencio. Solo añaden; se pueden pasar dos veces. En staging no hay ninguna conexión encendida: CTL2 no toca nada.
+supabase/migrations/20270102T0900_b8ucmc_ctl1_control_del_correo.sql
+supabase/migrations/20270102T0910_b8ucmc_ctl2_recuperar_diciembre.sql
+supabase/staging/sql/20270102_b8ucmc_ctl1_control_del_correo_prueba.sql

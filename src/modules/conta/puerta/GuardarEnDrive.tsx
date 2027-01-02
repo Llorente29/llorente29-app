@@ -46,8 +46,8 @@ export function GuardarEnDrive({ cuenta, quien }: { cuenta: string; quien: strin
       <header className="cxdo-columna-cabeza"><h2 className="cxdo-columna-titulo">Guardar en Drive lo que mandan tus clientes</h2></header>
       <div className="cxdo-correo-cuerpo">
         <p className="cxdo-correo-nota">
-          Las facturas (PDF, fotos y XML) que un cliente reconocido te manda por correo se copian a su carpeta de Drive, en
-          «RECIBIDO DEL CLIENTE», pase lo que pase con la tarea. Si el cliente no tiene carpeta, se crea en la carpeta que tú indiques. No se copian firmas, nóminas ni DNI.
+          Las facturas (PDF, fotos, XML, Excel, Word y lo que venga dentro de un ZIP) que un cliente reconocido te manda por correo se copian a su carpeta de Drive, en
+          «RECIBIDO DEL CLIENTE», pase lo que pase con la tarea. Si el cliente no tiene carpeta, se crea en la carpeta que tú indiques. No se copian firmas, nóminas ni DNI. Lo que no se pueda copiar sale en la lista de documentos que no han llegado a su sitio.
         </p>
 
         {(!c || c.estado !== 'conectada') && (

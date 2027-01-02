@@ -1,10 +1,11 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
 --
--- CNX1 y DSP1 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda no escribe en ninguna fila: todo tiene que salir igual. Con corte fijo, el 01/01/2027 a las 20:00 UTC.
+-- CTL1 y CTL2 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda solo escribe control_desde en conta_drive_conexion: lo demás tiene que salir
+-- igual. Con corte fijo, el 02/01/2027 a las 06:00 UTC.
 select clave, valor from (
-  select 1 o, 'conexiones de banco' clave, count(*)::text valor from public.bank_aggregator_connection where created_at < timestamptz '2027-01-01 20:00:00+00'
-  union all select 2, 'conexiones de banco encendidas', count(*)::text from public.bank_aggregator_connection where enabled and created_at < timestamptz '2027-01-01 20:00:00+00'
-  union all select 3, 'huella de las conexiones', md5(coalesce(string_agg(id::text || company_id::text || bank_name || coalesce(secret_name, '') || enabled::text, ',' order by id), '')) from public.bank_aggregator_connection where created_at < timestamptz '2027-01-01 20:00:00+00'
-  union all select 4, 'carpetas de Drive', count(*)::text from public.conta_drive_carpeta where cambiada_at < timestamptz '2027-01-01 20:00:00+00'
-  union all select 5, 'huella de las carpetas', md5(coalesce(string_agg(id::text || company_id::text || folder_id || activa::text || automatica::text, ',' order by id), '')) from public.conta_drive_carpeta where cambiada_at < timestamptz '2027-01-01 20:00:00+00'
+  select 1 o, 'conexiones de Drive' clave, count(*)::text valor from public.conta_drive_conexion
+  union all select 2, 'huella de las conexiones', md5(coalesce(string_agg(account_id::text || estado || activa::text || coalesce(carpeta_madre_id, '') || guardar_desde::text, ',' order by account_id), '')) from public.conta_drive_conexion
+  union all select 3, 'ficheros guardados', count(*)::text from public.conta_drive_guardado where creado_at < timestamptz '2027-01-02 06:00:00+00'
+  union all select 4, 'correos mirados', count(*)::text from public.conta_drive_mensaje where visto_at < timestamptz '2027-01-02 06:00:00+00'
+  union all select 5, 'correos de proveedores', count(*)::text from public.conta_drive_proveedor_correo where visto_at < timestamptz '2027-01-02 06:00:00+00'
 ) t order by o, clave;
