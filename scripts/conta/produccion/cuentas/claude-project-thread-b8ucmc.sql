@@ -1,7 +1,6 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
 --
--- WAF1 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda solo añade tablas y funciones nuevas: todo esto tiene que salir igual.
--- Con corte fijo, el 02/01/2027 a las 06:00 UTC.
+-- CTL3 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda no toca ningún dato: todo esto tiene que salir igual. Corte: 02/01/2027, 06:00 UTC.
 select clave, valor from (
   select 1 o, 'conexiones de Drive' clave, count(*)::text valor -- quieta: solo crece cuando una persona conecta el Drive de un despacho
     from public.conta_drive_conexion
@@ -9,5 +8,4 @@ select clave, valor from (
     from public.conta_drive_conexion
   union all select 3, 'ficheros guardados', count(*)::text from public.conta_drive_guardado where creado_at < timestamptz '2027-01-02 06:00:00+00'
   union all select 4, 'correos mirados', count(*)::text from public.conta_drive_mensaje where visto_at < timestamptz '2027-01-02 06:00:00+00'
-  union all select 5, 'correos de proveedores', count(*)::text from public.conta_drive_proveedor_correo where visto_at < timestamptz '2027-01-02 06:00:00+00'
 ) t order by o, clave;

@@ -1,4 +1,4 @@
-# WAF1 · Los ficheros que los clientes mandan por WhatsApp, a la carpeta del cliente. Rama claude/project-thread-b8ucmc.
-#   Solo añade: dos tablas nuevas, funciones nuevas y un reloj a las 6:35 UTC. No cambia ninguna función ni dato. Nada en el camino del pedido.
+# CTL3 · Que la recuperación de documentos no se pare entre pasadas ni se quede colgada. Rama claude/project-thread-b8ucmc.
+#   Dos funciones nuevas y tres de Drive que cambian (con su copia). No borra ni mueve datos. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
-supabase/migrations/20270102T1000_b8ucmc_waf1_ficheros_de_whatsapp.sql
+supabase/migrations/20270102T1100_b8ucmc_ctl3_resumen_del_control.sql

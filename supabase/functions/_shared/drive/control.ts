@@ -23,7 +23,10 @@ const ZIP_TIPO = /^application\/(x-)?zip(-compressed)?$/i
 /** Lo que acompaña a un correo y no es un documento: invitaciones, tarjetas de visita y firmas digitales. */
 const ACOMPANA = /\.(ics|vcf|p7s|asc)$/i
 
-export type Veredicto = { que: 'copiar' | 'abrir' | 'a_mano' } | { que: 'logo' | 'otro' | 'falta'; m: string }
+/** CTL3 · Una imagen que por su tamaño parece una firma, pero que por su nombre puede ser un tique o una foto: ante la duda, se copia. */
+const PUEDE_SER = /^(img[_-]?\d|pxl_|photo|foto|20\d{2})|ticket|tique|factura|\bfra\b|scan|escane|whatsapp|recibo/i
+
+export type Veredicto = { que: 'copiar' | 'abrir' } | { que: 'a_mano'; m: string } | { que: 'logo' | 'otro' | 'falta'; m: string }
 
 /** Qué se hace con un adjunto. `soloLegible`: la carpeta de gastos de una empresa, donde solo sirve lo que se puede leer. */
 export function mirarAdjunto(a: Adjunto, soloLegible = false): Veredicto {
@@ -33,13 +36,14 @@ export function mirarAdjunto(a: Adjunto, soloLegible = false): Veredicto {
   if (/\.zip$/i.test(n) || (ZIP_TIPO.test(a.tipo) && !/\.[a-z0-9]{2,8}$/i.test(n))) return { que: 'abrir' }
   const motivo = porQueNoSeGuarda({ ...a, tamano: Math.min(a.tamano, 1024 * 1024) })
   if (!motivo) return { que: 'copiar' }
-  if (/firma|logo|icono/.test(motivo)) return { que: 'logo', m: 'logo' }
+  if (/firma|logo|icono/.test(motivo)) return PUEDE_SER.test(n) ? { que: 'copiar' } : { que: 'logo', m: 'logo' }
   if (/el nombre dice/.test(motivo)) return { que: 'otro', m: 'otro_documento' }
   // De aquí abajo, el formato. Una imagen de otro tipo y pequeña también es una firma.
-  if (/^image\//i.test(a.tipo) && a.tamano < (a.enLinea ? 150 * 1024 : MIN_BYTES)) return { que: 'logo', m: 'logo' }
+  if (/^image\//i.test(a.tipo) && !PUEDE_SER.test(n) && a.tamano < (a.enLinea ? 150 * 1024 : MIN_BYTES)) return { que: 'logo', m: 'logo' }
   if (!soloLegible && OFICINA.test(n)) return porQueNoSeGuarda({ ...a, nombre: n.replace(/\.[^.]+$/, '.pdf'), tipo: 'application/pdf' }) ? { que: 'otro', m: 'otro_documento' } : { que: 'copiar' }
-  if (!soloLegible && CERRADO.test(n)) return { que: 'a_mano' }
-  return { que: 'falta', m: 'formato' }
+  if (!soloLegible && CERRADO.test(n)) return { que: 'a_mano', m: 'cerrado' }
+  // CTL3 · Un formato que no se conoce también llega a la carpeta, y queda a la vista para que lo mire una persona.
+  return soloLegible ? { que: 'falta', m: 'formato' } : { que: 'a_mano', m: 'formato_raro' }
 }
 
 /** Todos los ficheros de un mensaje, también los que Gmail manda sin nombre o con el contenido dentro: ninguno se salta sin decirlo. */
@@ -133,7 +137,7 @@ export async function traer(adjuntos: AdjuntoCompleto[], previos: Apunte[], p: P
         apuntes.push({ n: nombre, e: 'falta', m: `zip_${x.tipo}` }); continue
       }
       if (v.que === 'abrir' && nivel < HONDO) { if (await abrir(nombre, bytes, nivel + 1)) return true; continue }
-      await copiar(nombre, tipo, bytes, v.que === 'copiar' ? undefined : 'cerrado')
+      await copiar(nombre, tipo, bytes, v.que === 'copiar' ? undefined : v.que === 'a_mano' ? v.m : 'cerrado')
     }
     return false
   }
@@ -153,7 +157,7 @@ export async function traer(adjuntos: AdjuntoCompleto[], previos: Apunte[], p: P
       if (await abrir(a.nombre, bytes, 1)) return { apuntes: [...apuntes, ...pendiente()], aMedias: true }
       if (!apuntes.some((x) => x.n === a.nombre)) apuntes.push({ n: a.nombre, e: 'abierto' })
     }
-    else await copiar(a.nombre, a.tipo, bytes, v.que === 'a_mano' ? 'cerrado' : undefined)
+    else await copiar(a.nombre, a.tipo, bytes, v.que === 'a_mano' ? v.m : undefined)
   }
   return { apuntes, aMedias: false }
 }
