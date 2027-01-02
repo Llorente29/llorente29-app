@@ -64,10 +64,12 @@ function vigilar(page: Page): string[] {
 }
 
 // ── Lo simulado: fechas relativas a hoy ──────────────────────────────────────
-const dias = (n: number) => { const d = new Date(); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
-const hace = (horas: number) => new Date(Date.now() - horas * 3_600_000).toISOString()
+// Qué va tarde y en qué orden depende del día del mes: las fuentes y el navegador van a un día a mitad de mes.
+const AHORA = new Date('2026-12-15T10:00:00+01:00')
+const dias = (n: number) => { const d = new Date(AHORA); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
+const hace = (horas: number) => new Date(AHORA.getTime() - horas * 3_600_000).toISOString()
 /** El mismo día de los meses de antes (1 = el mes pasado). */
-const mensual = (dia: number, meses: number[]) => meses.map((i) => { const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); d.setUTCDate(dia); return d.toISOString().slice(0, 10) })
+const mensual = (dia: number, meses: number[]) => meses.map((i) => { const d = new Date(AHORA); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - i); d.setUTCDate(dia); return d.toISOString().slice(0, 10) })
 const fuente = (o: Record<string, unknown>) => ({
   grupo: null, proveedor_id: null, dia: null, dia_semana: null, cada: null, margen: null, activa: true, origen: 'aprendido', cubierta: false,
   llegadas: [], pedida: null, local: null, tocada: false, cubre: [], familia: 'proveedor', canal: null, correo: null, ...o,
@@ -80,11 +82,7 @@ const GLOVO = { id: 'c-glovo', nombre: 'Glovo' }
 function fuentesHosteleria() {
   const hoyDia = Number(dias(0).slice(8, 10))
   // Un día del mes que ya pasó hace más del margen (y no de más de un mes): «Se retrasa N días».
-  // Del 1 al 9, hace nueve días es del mes pasado: lo llegado son los tres de antes de ese.
-  const haceNueve = new Date(`${dias(-9)}T00:00:00Z`)
-  const saltoTarde = haceNueve.getUTCMonth() === new Date(`${dias(0)}T00:00:00Z`).getUTCMonth() ? 0 : 1
-  const diaTarde = Math.min(28, haceNueve.getUTCDate())
-  const llegadasTarde = [1, 2, 3].map((i) => i + saltoTarde)
+  const diaTarde = Math.max(1, hoyDia - 9)
   // Un día de hace 3 (dentro del margen): la de este mes aún no se pide; la del mes pasado, a más de 30 días.
   const diaReciente = hoyDia <= 3 ? 1 : hoyDia - 3
   return {
@@ -95,9 +93,9 @@ function fuentesHosteleria() {
       // Tres personas, un local: una fila «Alquiler de Cañaveral 75»; la del mes no ha llegado de ninguna.
       ...['Lucía', 'Marta', 'Elena'].map((n, i) => fuente({ id: `f-alq${i}`, tipo: 'alquiler', familia: 'alquiler', nombre: `${n.toUpperCase()} PRIETO SANZ`, proveedor_id: `p-alq${i}`, local: NORTE, cadencia: 'mensual', dia: 1, tocada: true, llegadas: mensual(1, [1, 2, 3]) })),
       // La gestoría, con su correo, tarde.
-      fuente({ id: 'f-nominas', tipo: 'nominas', familia: 'gestoria', nombre: 'Nóminas · Asesoría QBO', cadencia: 'mensual', dia: diaTarde, correo: 'nominas@asesoria.test', llegadas: mensual(diaTarde, llegadasTarde) }),
+      fuente({ id: 'f-nominas', tipo: 'nominas', familia: 'gestoria', nombre: 'Nóminas · Asesoría QBO', cadencia: 'mensual', dia: diaTarde, correo: 'nominas@asesoria.test', llegadas: mensual(diaTarde, [1, 2, 3]) }),
       // Un proveedor tarde (en mayúsculas, como lo deja el libro).
-      fuente({ id: 'f-last', tipo: 'proveedor', nombre: 'LAST SYSTEMS S.L.', proveedor_id: 'p-last', cadencia: 'mensual', dia: diaTarde, llegadas: mensual(diaTarde, llegadasTarde) }),
+      fuente({ id: 'f-last', tipo: 'proveedor', nombre: 'LAST SYSTEMS S.L.', proveedor_id: 'p-last', cadencia: 'mensual', dia: diaTarde, llegadas: mensual(diaTarde, [1, 2, 3]) }),
       // Uno al que le falta la del mes pasado (la de este mes aún está en su margen): rojo, «Hace más de un mes».
       fuente({ id: 'f-viejo', tipo: 'proveedor', nombre: 'DISTRIBUCIONES DEL NORTE, S.L.', proveedor_id: 'p-viejo', cadencia: 'mensual', dia: diaReciente, llegadas: mensual(diaReciente, [2, 3, 4]) }),
       // Un suministro aún a tiempo.
@@ -152,6 +150,7 @@ function puertaPapeleria() {
 
 /** Simula las funciones de Documentos (solo esas: lo demás es staging). Devuelve lo que se ha llamado. */
 async function simular(page: Page, datos: { puerta: unknown; fuentes: unknown }): Promise<{ llamadas: { f: string; cuerpo: Record<string, unknown> }[] }> {
+  await page.clock.setFixedTime(AHORA)
   const llamadas: { f: string; cuerpo: Record<string, unknown> }[] = []
   const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo) })
   const apuntar = (f: string, respuesta: unknown) => (r: Route) => { llamadas.push({ f, cuerpo: r.request().postDataJSON() }); return json(r, respuesta) }

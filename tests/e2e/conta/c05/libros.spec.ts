@@ -154,6 +154,8 @@ test('Expedidas: el resumen de tiques es F4 con su rango, y el libro cuadra con 
   vigilar(page)
   await page.goto('/conta/libros/registro/expedidas?ejercicio=2026')
   await expect(page.getByRole('heading', { name: 'Facturas expedidas' })).toBeVisible()
+  // En un ejercicio que no es el de hoy, el libro abre por el 1T: los tiques se miran en el año entero.
+  await page.getByLabel('Periodo').selectOption({ label: 'Todo el ejercicio' })
   await expect(page.getByText('F4 · resumen de tiques · T1-000101–T1-000105 · 5 tiques')).toBeVisible()
   await expect(page.getByRole('group', { name: 'Cifras del libro' })).toContainText('✓ Cuadra')
   // «1 anotación.», no «1 anotaciones.» (lo enseñó la captura del e2e 153).
