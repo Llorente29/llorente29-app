@@ -81,7 +81,7 @@ function Analitica() {
       {/* MFC · Las subcuentas de ventas de cada marca, con las de sus nombres comerciales. */}
       {accountId && <MarcasSubcuentas accountId={accountId} companyId={activa.id} quien={userName} />}
       {/* K13 · El código corto de cada local, marca y plataforma (se escribe en la analítica de la recibida). */}
-      {accountId && <CodigosCortos accountId={accountId} />}
+      {accountId && <CodigosCortos accountId={accountId} companyId={activa.id} />}
     </div>
   )
 }

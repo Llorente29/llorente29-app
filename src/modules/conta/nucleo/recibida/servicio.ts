@@ -17,6 +17,7 @@
 //   · La marca que tiene la factura (no se puede cambiar desde aquí: 0790 no
 //     la guarda).
 
+import { conMarcasYPlataformas } from '@/modules/conta/services/localesDeEmpresaService'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { apuntesDeCuentas } from '@/modules/conta/services/libroService'
@@ -285,7 +286,8 @@ export async function cabeceraDeLaFactura(accountId: string, invoiceId: string):
 }
 
 /** Las marcas de la cuenta que se pueden poner: activas y sin archivar. Sin ninguna, la casilla no sale. */
-export async function marcasParaPoner(accountId: string): Promise<{ id: string; nombre: string; codigo: string }[]> {
+export async function marcasParaPoner(accountId: string, companyId: string | null): Promise<{ id: string; nombre: string; codigo: string }[]> {
+  if (!(await conMarcasYPlataformas(accountId, companyId))) return []
   const { data, error } = await tabla('brand').select('id, name, slug, is_active, archived_at').eq('account_id', accountId).order('name')
   if (error) throw new Error(`No se han podido leer las marcas: ${error.message}`)
   // K11b · El código corto (su slug, el de la analítica) para cuando el nombre no cabe en la casilla.

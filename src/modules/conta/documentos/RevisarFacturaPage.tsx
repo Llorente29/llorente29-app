@@ -200,7 +200,7 @@ export default function RevisarFacturaPage() {
   `${accountId}:${invoiceId}:${fac?.company_id}:${fac?.fecha}:${fac?.asiento ? 'con' : 'sin'}-asiento:${fac?.estado}:${fac?.proveedor?.id}:${localPropuesto}:${vuelta}`)
   const extra = useLeer(accountId && invoiceId ? () => leerExtrasFacturas(accountId, [invoiceId]).then((m) => m.get(invoiceId) ?? null) : null, `${accountId}:${invoiceId}:extra:${vuelta}`)
   const proveedores = useLeer(accountId && (empresaProv || !cargandoEmpresas) ? () => proveedoresDeLaCuenta(accountId, empresaProv) : null, `${accountId}:${empresaProv}:${cargandoEmpresas}:proveedores`)
-  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
+  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, empresa) : null, `${accountId}:${empresa}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   const cuentas = useLeer(accountId && fac?.company_id ? () => cuentasDeGasto(accountId, fac.company_id!) : null, `${accountId}:${fac?.company_id}:gastos`)
   // X21 · Lo que no está en el buscador de cuentas se crea aquí (código y nombre), en la empresa de la factura, y queda elegido.
   const crearCuenta = (q: string, elegir: (c: { codigo: string; nombre: string }) => void) => (fac?.company_id

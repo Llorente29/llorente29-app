@@ -218,7 +218,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   /** EMI2 · Por dónde va mientras se emite (Julio, 30/12: «Emitiendo…» sin decir nada más). */
   const [avance, setAvance] = useState<string | null>(null)
   const [vista, setVista] = useState<{ clave: string; url: string | null; fallo: string | null } | null>(null)
-  const locales = useLeer(() => localesDeLaCuenta(accountId), `${accountId}:e8-locales`).datos ?? []
+  const locales = useLeer(() => localesDeLaCuenta(accountId, antes?.companyId ?? null), `${accountId}:${antes?.companyId}:e8-locales`).datos ?? []
   // Quitado el recargo, la casilla sigue a la vista para volver a ponerlo.
   const [recargoDelCliente, setRecargoDelCliente] = useState(false)
   const [enviarAlEmitir, setEnviarAlEmitir] = useState(false)

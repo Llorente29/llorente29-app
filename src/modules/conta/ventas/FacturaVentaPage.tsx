@@ -123,7 +123,7 @@ export default function FacturaVentaPage() {
   // EMI3: con Diez apagado (casi todas), ni se nombra ni se ofrece mandarla.
   const diez = useEnvioDiez(accountId, companyId).envio
   const mensual = diez?.mensual === true
-  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
+  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, activa?.id ?? null) : null, `${accountId}:${activa?.id}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   const asiento = useLeer(accountId && f?.entryId ? () => leerAsiento(accountId, f.entryId!) : null, `${accountId}:${f?.entryId}:asiento`)
   const pdfUrl = useLeer(f?.pdf ? () => urlDelPdf(f.pdf!.ruta) : null, `${f?.pdf?.ruta}:url`)
   // G05 · T4 · La factura de un recibo: su ficha es la de la maqueta (Factura.dc.html), en una lectura.

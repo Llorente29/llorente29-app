@@ -83,7 +83,7 @@ export default function FacturasPage() {
   const f = filtrosFacturas(query)
   const { desde, hasta } = f.mes ? limites(f.mes) : ventanaParaRevisar(hoy)
   const datos = useLeer(accountId && activa ? () => leerFacturasVenta(accountId, activa.id, desde, hasta) : null, `${accountId}:${activa?.id}:${desde}:${hasta}:ventas`)
-  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
+  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, activa?.id ?? null) : null, `${accountId}:${activa?.id}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   // V03 E2: el modo de Verifactu y el estado de cada emitida con Hacienda.
   const hacienda = useLeer(accountId && activa ? async () => {
     const [modo, estados] = await Promise.all([modoVerifactu(accountId, activa.id), estadosHacienda(accountId, activa.id)])

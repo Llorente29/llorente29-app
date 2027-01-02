@@ -14,7 +14,7 @@ interface Fila { tabla: TablaCodigo; id: string; nombre: string }
 const QUE: Record<TablaCodigo, string> = { locations: 'Locales', brand: 'Marcas', sales_channel: 'Plataformas' }
 const ORIGEN: Record<CodigoCorto['origen'], string> = { propuesto: 'propuesto', a_mano: 'a mano', erp10: 'de ERP10' }
 
-export function CodigosCortos({ accountId }: { accountId: string }) {
+export function CodigosCortos({ accountId, companyId }: { accountId: string; companyId: string | null }) {
   const [filas, setFilas] = useState<Fila[] | null>(null)
   const [codigos, setCodigos] = useState<CodigoCorto[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -23,7 +23,7 @@ export function CodigosCortos({ accountId }: { accountId: string }) {
 
   useEffect(() => {
     let vivo = true
-    Promise.all([localesDeLaCuenta(accountId), marcasParaPoner(accountId), plataformasDeLaCuenta(accountId), leerCodigosCortos(accountId)])
+    Promise.all([localesDeLaCuenta(accountId, companyId), marcasParaPoner(accountId, companyId), plataformasDeLaCuenta(accountId, companyId), leerCodigosCortos(accountId)])
       .then(([l, m, p, c]) => {
         if (!vivo) return
         setFilas([
@@ -34,7 +34,7 @@ export function CodigosCortos({ accountId }: { accountId: string }) {
         setCodigos(c); setError(null)
       }, (e: unknown) => { if (vivo) setError(e instanceof Error ? e.message : String(e)) })
     return () => { vivo = false }
-  }, [accountId, vuelta])
+  }, [accountId, companyId, vuelta])
 
   return (
     <Tarjeta titulo="Códigos cortos" apoyo="El código de cada local, marca y plataforma: se escribe en la analítica de la recibida (código e Intro), como en ERP10. Sale propuesto a partir del nombre; aquí lo cambias. No se repite en la cuenta.">

@@ -70,7 +70,7 @@ export default function ListaExpedidas() {
   const { desde, hasta } = ventanaExpedidas(f.mes, hoy, fp)
   const empresa = activa?.id ?? null
   const datos = useLeer(accountId && empresa ? () => leerFacturasVenta(accountId, empresa, desde, hasta) : null, `${accountId}:${empresa}:${desde}:${hasta}:ventas`)
-  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId) : null, `${accountId}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
+  const locales = useLeer(accountId && ejeLocal ? () => localesDeLaCuenta(accountId, activa?.id ?? null) : null, `${accountId}:${activa?.id}:${ejeLocal ? 'con' : 'sin'}-local:locales`)
   const hacienda = useLeer(accountId && empresa ? async () => {
     const [modo, estados] = await Promise.all([modoVerifactu(accountId, empresa), estadosHacienda(accountId, empresa)])
     return { modo, estados }
