@@ -1,3 +1,2 @@
-# CLI30 · Lo de antes de noviembre sin confirmar, aparte de «Debe». Se puede pasar dos veces.
-supabase/migrations/20270102T0500_x04hbn_antes_de_noviembre.sql
-supabase/staging/sql/20270102_antes_de_noviembre_prueba.sql
+# CLI30 · La deuda de Anny de antes de noviembre, cerrada. Se puede pasar dos veces.
+supabase/migrations/20270102T0800_x04hbn_anny_deuda_cerrada.sql

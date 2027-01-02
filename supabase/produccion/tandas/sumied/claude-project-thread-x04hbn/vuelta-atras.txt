@@ -1,3 +1,3 @@
-# CLI30 · la vuelta atrás: fuera la función y las marcas que puso.
+# CLI30 · la vuelta atrás: fuera las marcas que puso.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-x04hbn.sql
-supabase/vuelta-atras/20270102T0500_x04hbn_antes_de_noviembre.down.sql
+supabase/vuelta-atras/20270102T0800_x04hbn_anny_deuda_cerrada.down.sql
