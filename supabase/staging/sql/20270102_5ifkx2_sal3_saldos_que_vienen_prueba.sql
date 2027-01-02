@@ -244,5 +244,5 @@ reset role;
 do $$ begin
   if exists (select 1 from _f where antes is distinct from md5(pg_get_functiondef(firma::regprocedure))) then raise exception 'PRUEBA SAL3 7: la vuelta atrás no deja las funciones como estaban.'; end if;
 end $$;
+do $$ begin raise notice 'PRUEBA SAL3 superada'; end $$;
 rollback;
-select 'PRUEBA SAL3 superada' as resultado;
