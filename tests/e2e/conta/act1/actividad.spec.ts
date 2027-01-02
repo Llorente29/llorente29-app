@@ -178,6 +178,9 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
   await page.goto(`/conta/estimacion/libro-ingresos?empresa=${Q}`, { timeout: 30_000 })
   await enElNucleo(page)
   const li = page.locator('[data-prueba="libro-ingresos"]')
+  // Las facturas son de 2026: el libro se abre en el año en curso.
+  await page.getByRole('spinbutton', { name: 'Año' }).fill('2026')
+  await page.getByRole('group', { name: 'Trimestre' }).getByRole('button', { name: '4T' }).click()
   await expect(li.locator('tr.au-tot')).toContainText('4 anotaciones', { timeout: 40_000 })
   await expect(li.locator('[data-prueba="libro-por-asignar"]')).toContainText('1 factura con la actividad por asignar (25,00 € de base)')
   await expect(li.locator('tr', { hasText: '2026/3/1' })).toContainText('Por asignar')
