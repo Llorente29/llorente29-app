@@ -139,7 +139,7 @@ test('ACT1 · la actividad de cada factura: por la serie, por lo facturado, el a
   mkdirSync(DIR, { recursive: true })
 
   // 1 · Facturas expedidas.
-  await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}`, { timeout: 30_000 })
+  await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}&anio=2026`, { timeout: 30_000 })
   await enElNucleo(page)
   const exp = page.locator('[data-prueba="facturas-ingresos"]')
   await expect(exp.getByRole('heading', { name: 'Introducción de facturas expedidas' })).toBeVisible({ timeout: 40_000 })

@@ -35,7 +35,13 @@ const mid = (n: number) => `b1700000-0000-4000-8000-${String(n).padStart(12, '0'
 const rid = (n: number) => `b1710000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const eid = (n: number) => `b1720000-0000-4000-8000-${String(n).padStart(12, '0')}`
 const R1 = 'b1730000-0000-4000-8000-000000000001', R3 = 'b1730000-0000-4000-8000-000000000003'
-const ANIO = new Date().getFullYear()
+const ANIO = 2026
+
+/** Los datos inventados son del 4T de 2026: la pantalla abre en el trimestre de hoy, así que se eligen. */
+async function elegir4T2026(page: Page) {
+  await page.getByRole('combobox', { name: 'Ejercicio' }).selectOption('2026', { timeout: 40_000 })
+  await page.getByRole('group', { name: 'Trimestre' }).getByRole('button', { name: '4T' }).click()
+}
 const T4 = (md: string) => `${ANIO}-${md}`
 
 // [n, fecha, importe, concepto]: sin casar (1–9), por aprobar (10–11), casados (20–21), por regla (30) y a mano (33).
@@ -153,6 +159,7 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
 
   // 1 · La pantalla (en la cinta, Ingresos / Gastos › Banco › «Revisar el banco»).
   await page.goto(`/conta/estimacion/revisar-el-banco?empresa=${Q}`, { timeout: 30_000 })
+  await elegir4T2026(page)
   await expect(page.getByRole('heading', { name: 'Revisar el banco' })).toBeVisible({ timeout: 40_000 })
   await expect(page.getByText('Nada entra en el libro ni en el 130 sin que alguien lo apruebe.')).toBeVisible({ timeout: 30_000 })
   // El menú ya es el de estimación (el contexto de la empresa ha llegado), sin diario ni mayor.
@@ -328,6 +335,7 @@ test('PED1 · Pedir la factura: dice qué falta, avisa si el correo no ha salido
   estado.como = { encendido: false, puedo_encender: true, desde: 'despacho@ejemplo.test', del_despacho: ['despacho@ejemplo.test'] }
   mkdirSync(DIR, { recursive: true })
   await page.goto(`/conta/estimacion/revisar-el-banco?empresa=${Q}`, { timeout: 30_000 })
+  await elegir4T2026(page)
   await expect(page.locator('.bn-tabla tbody tr')).toHaveCount(9, { timeout: 40_000 })
 
   // 1 · Falta encender: se dice, se enciende ahí mismo y entonces deja enviar.

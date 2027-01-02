@@ -179,7 +179,7 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   await page.screenshot({ path: `${DIR}/0_ficha-con-el-regimen-1366.png` })
 
   // 2 · El menú de Contabilidad con estimación: los ingresos y los gastos, sin diario ni mayor.
-  await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}`, { timeout: 30_000 })
+  await page.goto(`/conta/estimacion/facturas-expedidas?empresa=${Q}&anio=2026`, { timeout: 30_000 })
   const exp = page.locator('[data-prueba="facturas-ingresos"]')
   await expect(exp.getByRole('heading', { name: 'Introducción de facturas expedidas' })).toBeVisible({ timeout: 40_000 })
   await elMenuDeEstimacion(page)
