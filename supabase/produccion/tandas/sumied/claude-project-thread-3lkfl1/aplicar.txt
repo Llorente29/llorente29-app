@@ -1,5 +1,5 @@
 # REC2 y REC3 · La regla: todo cliente activo con cuota tiene carpeta, Sumied y Cegid. Aviso cada mañana, el resto aparte, y la carpeta desde el primer día (apagada hasta que se encienda). Rama claude/project-thread-3lkfl1.
-#   REC2 cambia dos funciones que solo leen y añade una tabla, cuatro funciones y un reloj a las 6:45 UTC. REC3 añade dos columnas, una tabla y dos funciones, y cambia dos funciones. Nada en el camino del pedido. (REC1 ya está aplicada.)
+#   REC2 cambia dos funciones que solo leen y añade una tabla, cuatro funciones y un reloj a las 6:45 UTC. REC3 añade dos columnas, una tabla, tres funciones y un reloj cada diez minutos. Nada en el camino del pedido. (REC1 ya está aplicada.)
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3lkfl1.sql
 supabase/migrations/20270102T1300_3lkfl1_rec2_aviso_de_los_que_se_quedan_fuera.sql
 supabase/migrations/20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia.sql

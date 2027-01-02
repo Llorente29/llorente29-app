@@ -1,6 +1,5 @@
 -- supabase/migrations/20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia.sql
 --
--- cambia: public.conta_clientes_a_punto(integer) · prueba: supabase/staging/sql/20270102_3lkfl1_rec3_carpeta_prueba.sql
 -- cambia: public._conta_recorrido_aviso(uuid) · prueba: supabase/staging/sql/20270102_3lkfl1_rec3_carpeta_prueba.sql
 --
 -- REC3 · LA CARPETA, DESDE EL PRIMER DÍA (Julio, 02/01/2027: «si está activo, si paga cuota, tiene que tener carpeta»). Hasta ahora la carpeta se creaba al llegar el primer documento,
@@ -8,19 +7,19 @@
 --   · carpetas_de_activos: el interruptor de cada despacho. Nace APAGADO: aplicar esto no crea ninguna carpeta ni empieza a leer ninguna.
 --   · Encendido: a cada cliente activo sin carpeta, conta-drive-guardar se la busca o se la crea, unas pocas por pasada; y la de su empresa se lee aunque no esté en Cegid.
 --   · Si puede que ya la tenga con otro nombre, no se crea otra: se apunta, sale en el aviso de cada mañana y se vuelve a mirar al día siguiente.
--- AÑADE dos columnas con su valor por defecto, una tabla y dos funciones. CAMBIA dos funciones con la misma firma. Nada en el camino del pedido.
+-- AÑADE dos columnas con su valor por defecto, una tabla, tres funciones y un reloj cada diez minutos. CAMBIA el aviso de REC2. No toca conta_clientes_a_punto, que sigue preparando a
+-- las que tienen Cegid. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia.down.sql
 
 set local lock_timeout = '5s';
 
 -- La de antes, guardada para la vuelta atrás.
-select public._respaldar_funcion('public.conta_clientes_a_punto(integer)', '20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia');
 select public._respaldar_funcion('public._conta_recorrido_aviso(uuid)', '20270102T1500_3lkfl1_rec3_carpeta_desde_el_primer_dia');
 
 alter table public.conta_drive_conexion add column if not exists carpetas_de_activos boolean not null default false;
 comment on column public.conta_drive_conexion.carpetas_de_activos is 'REC3 · Con esto encendido, todo cliente activo tiene su carpeta creada y leída sin esperar a su primer documento ni a estar en Cegid.';
 alter table public.conta_cliente_a_punto add column if not exists antes_de_cegid boolean not null default false;
-comment on column public.conta_cliente_a_punto.antes_de_cegid is 'REC3 · Entró por ser cliente activo, aún sin código de Cegid. Al tenerlo, se termina de preparar y pasa a falso.';
+comment on column public.conta_cliente_a_punto.antes_de_cegid is 'REC3 · Entró por ser cliente activo, aún sin código de Cegid. Al tenerlo, se quita y la prepara conta_clientes_a_punto, como a cualquier otra.';
 
 create table if not exists public.conta_drive_sin_carpeta (
   account_id uuid not null references public.accounts(id) on delete cascade,
@@ -65,39 +64,15 @@ begin
      and exists (select 1 from public.conta_despacho_empresa d where d.account_id = p_cuenta and d.party_id = p_party and d.company_id = a.company_id);
 end $$;
 
-create or replace function public.conta_clientes_a_punto(p_limite integer default 50) returns integer
+-- Las empresas de los clientes activos, esté o no cada una en Cegid: su carpeta se busca y se lee desde el primer día. Solo con el interruptor del despacho encendido.
+-- Cuando una ya tiene su código de Cegid, se quita de aquí y conta_clientes_a_punto la prepara entera en su siguiente vuelta. Su carpeta en lectura no se toca.
+create or replace function public._conta_activos_a_punto(p_limite integer default 50) returns integer
 language plpgsql security definer set search_path = public as $$
-declare v record; v_solas text; v_n integer := 0; v_otras integer;
+declare v_n integer;
 begin
   if not pg_try_advisory_xact_lock(hashtext('conta_clientes_a_punto')) then return 0; end if;
-  for v in
-    select z.company_id, z.account_id, p.tax_regime
-      from public.conta_erp10_salida_empresa z
-      join public.company c on c.id = z.company_id and c.is_active
-      left join public.company_tax_profile p on p.company_id = z.company_id
-     where nullif(btrim(z.codigo_erp10), '') is not null and not coalesce(z.es_pruebas, false) and public.cuenta_puede_salir(z.account_id)
-       and not exists (select 1 from public.conta_cliente_a_punto a where a.company_id = z.company_id and not a.antes_de_cegid)
-       -- Su última alta en bloque, si la tuvo, ya ha acabado (la misma regla que la traída sola, TLA1).
-       and coalesce((select x.estado from public.conta_alta_bloque_item x where x.company_id = z.company_id or x.id = z.en_prueba_item
-                      order by x.creado_en desc, x.id = z.en_prueba_item desc limit 1), '') not in ('pendiente', 'en_curso', 'fallo')
-     order by z.company_id
-     limit greatest(1, least(coalesce(p_limite, 50), 500))
-  loop
-    v_solas := 'no_toca';
-    if v.tax_regime in ('directa_normal', 'directa_simplificada', 'objetiva') then
-      insert into public.company_purchase_setting (company_id, account_id, receives_goods, receives_goods_reason, post_safe_invoices, updated_by_name)
-      values (v.company_id, v.account_id, false, 'Cliente del despacho venido de ERP10.', true, 'Sumied (cliente a punto)')
-      on conflict (company_id) do nothing;
-      v_solas := case when found then 'encendida' else 'ya_decidida' end;
-    end if;
-    insert into public.conta_cliente_a_punto (company_id, account_id, solas, drive, drive_mirado_en)
-    select v.company_id, v.account_id, v_solas, case when t.tiene then 'a_mano' else 'por_buscar' end, case when t.tiene then now() end
-      from (select exists (select 1 from public.conta_drive_carpeta k where k.company_id = v.company_id) as tiene) t
-    -- REC3 · La que entró antes de tener Cegid: su carpeta ya se busca o se lee, y solo le faltaba esto.
-    on conflict (company_id) do update set solas = excluded.solas, antes_de_cegid = false;
-    v_n := v_n + 1;
-  end loop;
-  -- REC3 · Los clientes activos, esté o no su empresa en Cegid: su carpeta se busca y se lee desde el primer día. Solo con el interruptor del despacho encendido.
+  delete from public.conta_cliente_a_punto a using public.conta_erp10_salida_empresa z
+   where a.antes_de_cegid and z.company_id = a.company_id and nullif(btrim(z.codigo_erp10), '') is not null and not coalesce(z.es_pruebas, false);
   insert into public.conta_cliente_a_punto (company_id, account_id, solas, drive, drive_mirado_en, antes_de_cegid)
   select c.id, c.account_id, 'no_toca', case when t.tiene then 'a_mano' else 'por_buscar' end, case when t.tiene then now() end, true
     from public.conta_drive_conexion x
@@ -111,8 +86,8 @@ begin
      and not exists (select 1 from public.conta_erp10_salida_empresa z where z.company_id = c.id and (coalesce(z.es_pruebas, false) or nullif(btrim(z.codigo_erp10), '') is not null))
    limit greatest(1, least(coalesce(p_limite, 50), 500))
   on conflict (company_id) do nothing;
-  get diagnostics v_otras = row_count;
-  return v_n + v_otras;
+  get diagnostics v_n = row_count;
+  return v_n;
 end $$;
 
 -- El aviso, con el porqué al lado de quien no tiene carpeta. Lo demás, igual que en REC2.
@@ -166,5 +141,13 @@ begin
       'Están todos, uno a uno y con su porqué, en Clientes › Qué falta por llegar.'));
 end $$;
 
-revoke all on function public._conta_drive_activos_sin_carpeta(uuid, integer), public._conta_drive_activo_mirado(uuid, uuid, text) from public, anon, authenticated;
-grant execute on function public._conta_drive_activos_sin_carpeta(uuid, integer), public._conta_drive_activo_mirado(uuid, uuid, text) to service_role;
+revoke all on function public._conta_drive_activos_sin_carpeta(uuid, integer), public._conta_drive_activo_mirado(uuid, uuid, text), public._conta_activos_a_punto(integer) from public, anon, authenticated;
+grant execute on function public._conta_drive_activos_sin_carpeta(uuid, integer), public._conta_drive_activo_mirado(uuid, uuid, text), public._conta_activos_a_punto(integer) to service_role;
+
+do $$
+begin
+  if to_regclass('cron.job') is not null and exists (select 1 from pg_extension where extname = 'pg_cron') then
+    if exists (select 1 from cron.job where jobname = 'conta-activos-a-punto') then perform cron.unschedule('conta-activos-a-punto'); end if;
+    perform cron.schedule('conta-activos-a-punto', '8-58/10 * * * *', $cron$select public._conta_activos_a_punto()$cron$);
+  end if;
+end $$;
