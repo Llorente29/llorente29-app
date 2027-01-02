@@ -1,12 +1,15 @@
 -- supabase/migrations/20270102T1200_b8ucmc_eng1_unir_a_cegid_todo_2026.sql
--- cambia: public._conta_recibida_en_cegid · prueba: supabase/staging/sql/20270102_b8ucmc_eng1_unir_a_cegid_todo_2026_prueba.sql
--- cambia: public._conta_recibidas_unir_a_cegid · prueba: supabase/staging/sql/20270102_b8ucmc_eng1_unir_a_cegid_todo_2026_prueba.sql
+-- cambia: public._conta_recibida_en_cegid(uuid) · prueba: supabase/staging/sql/20270102_b8ucmc_eng1_unir_a_cegid_todo_2026_prueba.sql
+-- cambia: public._conta_recibidas_unir_a_cegid(uuid) · prueba: supabase/staging/sql/20270102_b8ucmc_eng1_unir_a_cegid_todo_2026_prueba.sql
 --
 -- ENG1 (Julio, 02/01: «¿estás trayendo todo el año o solo lo no contabilizado?») · EL DOCUMENTO QUE LLEGA TARDE SE UNE A SU APUNTE, EN TODO 2026.
 -- La DRV5 une cada hora la factura leída con la que ya está contabilizada en Cegid, pero solo desde el 01/10/2026. Un cliente manda en diciembre un ZIP con todo el
 -- año, y lo de enero a septiembre se quedaba «Por revisar» aunque ya estuviera en Cegid. Aquí solo cambia esa fecha, al 01/01/2026. La regla es la misma.
 -- No toca ningún dato al aplicarse: une la pasada de cada hora (conta-unir-a-cegid), sin crear ni cambiar ningún asiento, importe, fecha ni número.
 -- Vuelta atrás: supabase/vuelta-atras/20270102T1200_b8ucmc_eng1_unir_a_cegid_todo_2026.down.sql
+
+select public._respaldar_funcion('public._conta_recibida_en_cegid(uuid)', '20270102T1200_b8ucmc_eng1_unir_a_cegid_todo_2026');
+select public._respaldar_funcion('public._conta_recibidas_unir_a_cegid(uuid)', '20270102T1200_b8ucmc_eng1_unir_a_cegid_todo_2026');
 
 CREATE OR REPLACE FUNCTION public._conta_recibida_en_cegid(p_invoice uuid)
  RETURNS uuid
