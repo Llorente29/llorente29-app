@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-b8ucmc.sql
 --
--- CTL1 y CTL2 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda solo escribe control_desde en conta_drive_conexion: lo demás tiene que salir
--- igual. Con corte fijo, el 02/01/2027 a las 06:00 UTC.
+-- WAF1 · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE. La tanda solo añade tablas y funciones nuevas: todo esto tiene que salir igual.
+-- Con corte fijo, el 02/01/2027 a las 06:00 UTC.
 select clave, valor from (
   select 1 o, 'conexiones de Drive' clave, count(*)::text valor -- quieta: solo crece cuando una persona conecta el Drive de un despacho
     from public.conta_drive_conexion
